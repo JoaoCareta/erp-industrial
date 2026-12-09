@@ -1,7 +1,14 @@
 package erp.stock.domain
 
+import erp.engineering.api.CatalogEntry
+import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedPiece
+import erp.engineering.api.PublishedProduct
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
+import erp.shared.kernel.Page
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
@@ -81,7 +88,10 @@ class PartStageRulesTest {
     @Test fun systemMovesAreNotManual() {
         val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK)
         assertEquals(system, PartMoveKind.entries.filterNot { it.manual })
-        for (key in listOf("gain", "excess", "allocate", "giveBack")) assertEquals(key, PartMoveKind.parse(key).key)
+        assertEquals(PartMoveKind.GAIN, PartMoveKind.parse("gain"))
+        for (key in listOf("excess", "allocate", "giveBack")) {
+            assertEquals("Tipo de movimento inválido", assertThrows<DomainError.Invalid> { PartMoveKind.parse(key) }.message)
+        }
         val excess = move(PartMoveKind.EXCESS, 5, "Corte", cost("4"), orderId = order)
         val events = record(emptyList(), excess, PartBalance())
         conflict("Este movimento se desfaz pela OS") {
@@ -197,5 +207,81 @@ class PartStageRulesTest {
                 """"reason":"Achei","origin":null,"reversed":false,"stage":"Corte","unitCost":"2.50","orderId":"$key"}]""",
             json.writeValueAsString(listOf(ready, cut)),
         )
+    }
+
+    /** A rota aceita custo só no inventário inicial, só de quem vê custos e com duas casas (ADR 0016). */
+    @Test fun typedCostIsOnlyForTheOpeningOfWhoSeesCosts() {
+        assertNull(PartCost.typed(PartMoveKind.LOSS, null, false))
+        assertEquals(cost("2.5"), PartCost.typed(PartMoveKind.OPENING, "2.50", true))
+        val invalid = { text: String -> assertThrows<DomainError.Invalid> { PartCost.typed(PartMoveKind.OPENING, text, true) }.message }
+        assertEquals(PartCost.INVALID_COST, invalid("2.555"))
+        assertEquals(PartCost.INVALID_COST, invalid("-1"))
+        val elsewhere = assertThrows<DomainError.Invalid> { PartCost.typed(PartMoveKind.GAIN, "1", true) }
+        assertEquals("Informe o custo somente no inventário inicial", elsewhere.message)
+        assertThrows<DomainError.Forbidden> { PartCost.typed(PartMoveKind.OPENING, "1", false) }
+    }
+
+    @Test fun stageMustBeInTheRoutesExceptToReverse() {
+        val names = listOf("Corte", "Dobra")
+        PartStages.requireStage(move(PartMoveKind.OPENING, 1), emptyList())
+        PartStages.requireStage(move(PartMoveKind.OPENING, 1, "Dobra"), names)
+        PartStages.requireStage(move(PartMoveKind.REVERSAL, 1, "Pintura", origin = UUID.randomUUID()), names)
+        conflict("Etapa ausente no roteiro da peça") { PartStages.requireStage(move(PartMoveKind.OPENING, 1, "Pintura"), names) }
+    }
+
+    @Test fun theLedgerChecksTheBalanceOfItsStage() {
+        val totals = listOf(PartStageTotal(part, null, 9, 1, 0), PartStageTotal(part, "Corte", 7, 2, 0))
+        assertEquals(PartBalance(30, 4), PartStages.current(null, PartBalance(30, 4), totals))
+        assertEquals(PartBalance(), PartStages.current(null, null, totals))
+        assertEquals(PartBalance(7, 2), PartStages.current("Corte", PartBalance(30, 4), totals))
+        assertEquals(PartBalance(), PartStages.current("Dobra", PartBalance(30, 4), totals))
+    }
+
+    /** As sub-linhas saem fora da pronta, pelo alfabeto; o custo médio só para quem vê custos. */
+    @Test fun stageRowsShowTheAverageOnlyWithCosts() {
+        val other = UUID.randomUUID()
+        val totals = listOf(
+            PartStageTotal(part, null, 4, 0, 0),
+            PartStageTotal(part, "Dobra", 3, 1, 0),
+            PartStageTotal(part, "Corte", 10, 0, 0),
+            PartStageTotal(other, "Corte", 1, 0, 0),
+        )
+        val averages = mapOf(PartStage(part, "Corte") to cost("2.505"), PartStage(part, null) to cost("1"))
+        val shown = StagedStock(totals, averages, costs = true)
+        assertEquals(
+            listOf(PartStageRow("Corte", 10, 0, 10, Money.of(BigDecimal("2.51"))), PartStageRow("Dobra", 3, 1, 2, null)),
+            shown.rows(part),
+        )
+        assertEquals(Money.of(BigDecimal.ONE), shown.average(part, null))
+        assertEquals(setOf(part, other), shown.parts)
+        val hidden = StagedStock(totals, averages, costs = false)
+        assertEquals(listOf(null, null), hidden.rows(part).map { it.averageCost })
+        assertNull(hidden.average(part, null))
+    }
+
+    /** As etapas da peça saem dos roteiros vigentes, sem repetir e sem a última de cada roteiro, que é a pronta. */
+    @Test fun stageNamesLeaveOutTheLastStepOfEachRoute() {
+        val (a, b) = UUID.randomUUID() to UUID.randomUUID()
+        fun sheet(product: UUID, vararg route: String) = ProductionSheet(
+            PublishedProduct(product, "P", "Produto", 1, null),
+            listOf(PublishedPiece("Peça", 1, route.map { RouteStep(it) }, part)),
+            emptyList(),
+            emptyMap<String, Quantity>(),
+        )
+        val sheets = listOf(sheet(a, "Corte", "Dobra", "Montagem"), sheet(b, "Corte", "Pintura"))
+        val read = partSheets(sheets.map { it.product }, setOf(a, b)) { sheets }
+        assertEquals(listOf("Corte", "Dobra"), read.stages[part])
+    }
+
+    @Test fun historyHidesTheCostFromWhoDoesNotSeeCosts() {
+        val key = UUID.randomUUID()
+        val entry = PartEntry(key, part, PartMoveKind.OPENING, 1, 1, 0, "Inventário", null, false, "Corte", Money.of(BigDecimal.ONE))
+        val history = Page(listOf(entry), null)
+        val sheets = PartSheets(emptyMap(), emptyMap())
+        val catalog = CatalogEntry(part, "A", "Peça A")
+        fun detail(costs: Boolean) =
+            PartDetail.of(catalog, null, emptyList(), null, sheets, StagedStock(emptyList(), emptyMap(), costs), history)
+        assertEquals(Money.of(BigDecimal.ONE), detail(true).history.items.single().unitCost)
+        assertNull(detail(false).history.items.single().unitCost)
     }
 }

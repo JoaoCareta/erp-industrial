@@ -35,6 +35,8 @@ class PartStockRulesTest {
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
 
+    private val noStages = StagedStock(emptyList(), emptyMap(), costs = true)
+
     private fun move(kind: PartMoveKind, quantity: Int, origin: UUID? = null, id: UUID = UUID.randomUUID()) =
         PartMove(id, part, kind, quantity, "Inventário", origin)
 
@@ -80,17 +82,27 @@ class PartStockRulesTest {
             PartMoveTotal(PartMoveKind.LOSS, null, -1, 0),
             PartMoveTotal(PartMoveKind.REVERSAL, PartMoveKind.LOSS, 1, 0),
         )
-        val detail = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), 30, manual, AssemblyEffect(5, 10), uses, history)
-        assertEquals(PartDetail(part, "CH-A", "Chalé A", 30, 20, 11, 39, 11, 28, uses, history), detail)
+        val sheets = PartSheets(mapOf(part to uses), mapOf(part to listOf("Corte")))
+        val detail = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), 30, manual, AssemblyEffect(5, 10), sheets, noStages, history)
+        val expected = PartDetail(part, "CH-A", "Chalé A", 30, 20, 11, 39, 11, 28, uses, history, null, emptyList(), listOf("Corte"))
+        assertEquals(expected, detail)
         assertEquals(detail.physical, detail.produced + detail.adjusted - detail.assembled)
         assertEquals(
             """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":30,"adjusted":20,"assembled":11,"physical":39,""" +
                 """"reserved":11,"free":28,"usedIn":[{"productId":"${uses[0].productId}","productName":"Vila Natalina 1",""" +
-                """"perKit":2}],"history":{"items":[],"next":null}}""",
+                """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"]}""",
             json.writeValueAsString(detail),
         )
-        val empty = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), null, emptyList(), null, emptyList(), history)
-        assertEquals(PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, emptyList(), history), empty)
+        val empty = PartDetail.of(
+            CatalogEntry(part, "CH-A", "Chalé A"),
+            null,
+            emptyList(),
+            null,
+            PartSheets(emptyMap(), emptyMap()),
+            noStages,
+            history,
+        )
+        assertEquals(PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, emptyList(), history, null, emptyList(), emptyList()), empty)
     }
 
     private fun sheet(product: UUID, name: String, version: Int, vararg lines: Pair<UUID?, Int>, output: PublishedOutput? = null) =
@@ -104,10 +116,10 @@ class PartStockRulesTest {
 
     /** As [sheets] como o catálogo: os cabeçalhos de todas as versões, e os corpos só das versões pedidas, anotadas em [asked]. */
     private fun uses(sheets: List<ProductionSheet>, active: Set<UUID>, asked: MutableList<Set<SheetVersion>> = mutableListOf()) =
-        partUses(sheets.map { it.product }, active) { versions ->
+        partSheets(sheets.map { it.product }, active) { versions ->
             asked += versions
             sheets.filter { SheetVersion(it.product.productId, it.product.version) in versions }
-        }
+        }.uses
 
     /**
      * Foco de revisão 4: a peça usada em duas fichas aparece nos dois produtos, só pela versão vigente de cada um. O produto
@@ -146,18 +158,19 @@ class PartStockRulesTest {
             listOf(StockItemReference(roof, "T-1", "Telhado"), StockItemReference(tree, "A-1", "Árvore")),
             mapOf(tree to PartBalance(5, 2)),
             mapOf(roof to listOf(PartUse(tree, "Árvore", 1))),
+            noStages,
         )
         assertEquals(
             listOf(
-                PartStockRow(tree, "A-1", "Árvore", 5, 2, 3, emptyList()),
-                PartStockRow(roof, "T-1", "Telhado", 0, 0, 0, listOf(PartUse(tree, "Árvore", 1))),
+                PartStockRow(tree, "A-1", "Árvore", 5, 2, 3, emptyList(), null, emptyList()),
+                PartStockRow(roof, "T-1", "Telhado", 0, 0, 0, listOf(PartUse(tree, "Árvore", 1)), null, emptyList()),
             ),
             rows,
         )
         assertEquals(
-            """[{"partId":"$tree","code":"A-1","name":"Árvore","physical":5,"reserved":2,"free":3,"usedIn":[]},""" +
-                """{"partId":"$roof","code":"T-1","name":"Telhado","physical":0,"reserved":0,"free":0,""" +
-                """"usedIn":[{"productId":"$tree","productName":"Árvore","perKit":1}]}]""",
+            """[{"partId":"$tree","code":"A-1","name":"Árvore","physical":5,"reserved":2,"free":3,"usedIn":[],""" +
+                """"averageCost":null,"stages":[]},{"partId":"$roof","code":"T-1","name":"Telhado","physical":0,"reserved":0,""" +
+                """"free":0,"usedIn":[{"productId":"$tree","productName":"Árvore","perKit":1}],"averageCost":null,"stages":[]}]""",
             json.writeValueAsString(rows),
         )
     }

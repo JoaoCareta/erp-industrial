@@ -1240,7 +1240,7 @@
     "/api/units/{plant}/stock/parts": {
       "get": {
         "summary": "Listar as peças com saldo e onde cada uma é usada",
-        "description": "As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora.",
+        "description": "As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora. O saldo e averageCost são da peça pronta; stages traz as etapas em que a peça parou (ADR 0017). O custo médio sai nulo sem stock.data.costs.",
         "parameters": [
           {
             "name": "plant",
@@ -1277,7 +1277,7 @@
     "/api/units/{plant}/stock/parts/{partId}": {
       "get": {
         "summary": "Consultar saldo e histórico de uma peça",
-        "description": "Físico = produzidas na última etapa do roteiro + inventário e ajustes - usadas na montagem; reservado = reserva manual + separações em aberto.",
+        "description": "Saldo da peça pronta: físico = produzidas na última etapa do roteiro + inventário e ajustes - usadas na montagem; reservado = reserva manual + separações em aberto. stages traz as etapas em que a peça parou e stageNames as etapas em que ela pode parar. Custo médio e custo do histórico só com stock.data.costs.",
         "parameters": [
           {
             "name": "plant",
@@ -1334,7 +1334,7 @@
     },
     "/api/units/{plant}/stock/parts/{partId}/movements/{key}": {
       "put": {
-        "summary": "Lançar movimento de peça (só administrador)",
+        "summary": "Lançar movimento de peça (stock.write ou administrador)",
         "parameters": [
           {
             "name": "plant",
@@ -1363,7 +1363,7 @@
             }
           }
         ],
-        "description": "Inventário, reserva, liberação, montagem, perda ou estorno. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
+        "description": "Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017). O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1392,13 +1392,13 @@
             "description": "Credencial inválida"
           },
           "403": {
-            "description": "Sem permissão de lançar estoque ou sem acesso de administrador"
+            "description": "Sem stock.write nesta unidade, ou custo informado sem stock.data.costs"
           },
           "404": {
             "description": "Peça ausente"
           },
           "409": {
-            "description": "Saldo insuficiente, estorno repetido, origem inexistente ou chave usada em outro lançamento"
+            "description": "Saldo insuficiente, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas"
           }
         }
       }
@@ -7815,7 +7815,10 @@
           "reversed": {
             "type": "boolean",
             "description": "Já existe estorno deste movimento"
-          }
+          },
+          "stage": {"type": "string", "description": "Etapa do movimento; ausente na peça pronta"},
+          "unitCost": {"type": "string", "description": "Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs"},
+          "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"}
         },
         "required": [
           "id",
@@ -11103,7 +11106,8 @@
               "assembly",
               "assembleReserved",
               "loss",
-              "reversal"
+              "reversal",
+              "gain"
             ]
           },
           "quantity": {
@@ -11119,7 +11123,9 @@
             "format": "uuid",
             "nullable": true,
             "description": "Movimento estornado; só no estorno"
-          }
+          },
+          "stage": {"type": "string", "nullable": true, "maxLength": 80, "description": "Etapa do roteiro vigente da peça; nula é a peça pronta"},
+          "unitCost": {"type": "string", "nullable": true, "pattern": "^\\d{1,13}(\\.\\d{1,2})?$", "description": "Reais com até duas casas decimais; só no inventário inicial, com stock.data.costs"}
         },
         "required": [
           "kind",
@@ -11178,7 +11184,9 @@
             "items": {
               "$ref": "#/components/schemas/PartUse"
             }
-          }
+          },
+          "averageCost": {"type": "string", "nullable": true, "description": "Custo médio da peça pronta em reais; nulo sem custo ou sem stock.data.costs"},
+          "stages": {"type": "array", "items": {"$ref": "#/components/schemas/PartStageRow"}, "description": "Etapas em que a peça parou, pela ordem alfabética"}
         },
         "required": [
           "partId",
@@ -11187,8 +11195,21 @@
           "physical",
           "reserved",
           "free",
-          "usedIn"
+          "usedIn",
+          "averageCost",
+          "stages"
         ]
+      },
+      "PartStageRow": {
+        "type": "object",
+        "properties": {
+          "stage": {"type": "string"},
+          "physical": {"type": "integer", "format": "int64"},
+          "reserved": {"type": "integer", "format": "int64"},
+          "free": {"type": "integer", "format": "int64"},
+          "averageCost": {"type": "string", "nullable": true, "description": "Custo médio da peça nesta etapa em reais; nulo sem custo ou sem stock.data.costs"}
+        },
+        "required": ["stage", "physical", "reserved", "free", "averageCost"]
       },
       "PartDetail": {
         "type": "object",
@@ -11239,7 +11260,10 @@
           },
           "history": {
             "$ref": "#/components/schemas/PartEntryPage"
-          }
+          },
+          "averageCost": {"type": "string", "nullable": true, "description": "Custo médio da peça pronta em reais; nulo sem custo ou sem stock.data.costs"},
+          "stages": {"type": "array", "items": {"$ref": "#/components/schemas/PartStageRow"}, "description": "Etapas em que a peça parou, pela ordem alfabética"},
+          "stageNames": {"type": "array", "items": {"type": "string"}, "description": "Etapas da peça nos roteiros vigentes, sem a última de cada roteiro (a pronta)"}
         },
         "required": [
           "partId",
@@ -11252,7 +11276,10 @@
           "reserved",
           "free",
           "usedIn",
-          "history"
+          "history",
+          "averageCost",
+          "stages",
+          "stageNames"
         ]
       },
       "PartCapacity": {

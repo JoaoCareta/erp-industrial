@@ -383,8 +383,8 @@ erp.stock.domain.LedgerEntry
   {"requestId":"97cc535a-1e08-3913-9c1a-c9d89f565754","kind":"opening","quantity":"7.25","sourceId":"5b88a593-6322-3727-aee4-c8328ca8354f"}
   {"requestId":"7426e609-42e0-3268-a30c-6cfbecdb4ef3","kind":"return","quantity":"3.5","sourceId":"71f3c1b3-bbd4-3253-9800-032b9b8ed0ba"}
 erp.stock.domain.PartDetail
-  {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","code":"code-a","name":"name-a","produced":7,"adjusted":7,"assembled":7,"physical":7,"reserved":7,"free":7,"usedIn":[{"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productName":"productName-a","perKit":7}],"history":{"items":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"physical":7,"reserved":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee","reversed":true,"stage":"stage-a","unitCost":"7.25","orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd"}],"next":"next-a"}}
-  {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","code":"code-b","name":"name-b","produced":3,"adjusted":3,"assembled":3,"physical":3,"reserved":3,"free":3,"usedIn":[{"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productName":"productName-b","perKit":3}],"history":{"items":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"giveBack","quantity":3,"physical":3,"reserved":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2","reversed":false,"stage":"stage-b","unitCost":"3.50","orderId":"8d917831-3202-3edd-a543-211c39bdd804"}],"next":"next-b"}}
+  {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","code":"code-a","name":"name-a","produced":7,"adjusted":7,"assembled":7,"physical":7,"reserved":7,"free":7,"usedIn":[{"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productName":"productName-a","perKit":7}],"history":{"items":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"physical":7,"reserved":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee","reversed":true,"stage":"stage-a","unitCost":"7.25","orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd"}],"next":"next-a"},"averageCost":"7.25","stages":[{"stage":"stage-a","physical":7,"reserved":7,"free":7,"averageCost":"7.25"}],"stageNames":["stageNames-a"]}
+  {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","code":"code-b","name":"name-b","produced":3,"adjusted":3,"assembled":3,"physical":3,"reserved":3,"free":3,"usedIn":[{"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productName":"productName-b","perKit":3}],"history":{"items":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"giveBack","quantity":3,"physical":3,"reserved":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2","reversed":false,"stage":"stage-b","unitCost":"3.50","orderId":"8d917831-3202-3edd-a543-211c39bdd804"}],"next":"next-b"},"averageCost":"3.50","stages":[{"stage":"stage-b","physical":3,"reserved":3,"free":3,"averageCost":"3.50"}],"stageNames":["stageNames-b"]}
 erp.stock.domain.PartEntry
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"physical":7,"reserved":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee","reversed":true,"stage":"stage-a","unitCost":"7.25","orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"giveBack","quantity":3,"physical":3,"reserved":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2","reversed":false,"stage":"stage-b","unitCost":"3.50","orderId":"8d917831-3202-3edd-a543-211c39bdd804"}
@@ -397,12 +397,21 @@ erp.stock.domain.PartMove
 erp.stock.domain.PartMoveTotal
   {"kind":"opening","reverses":"opening","physical":7,"reserved":7}
   {"kind":"giveBack","reverses":"giveBack","physical":3,"reserved":3}
+erp.stock.domain.PartSheets
+  {"uses":{"61e6ff35-6d16-3065-a97d-88507f9639ee":[{"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productName":"productName-a","perKit":7}]},"stages":{"14616367-040f-3fff-9332-15e2dec10121":["stages-a"]}}
+  {"uses":{"07b7ab0c-9da2-391c-9dc3-df3dd924f75e":[{"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productName":"productName-b","perKit":3}]},"stages":{"0ce73dc6-513f-3bed-a3d5-9f27239a75fd":["stages-b"]}}
 erp.stock.domain.PartStage
   {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","stage":"stage-a"}
   {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","stage":"stage-b"}
+erp.stock.domain.PartStageRow
+  {"stage":"stage-a","physical":7,"reserved":7,"free":7,"averageCost":"7.25"}
+  {"stage":"stage-b","physical":3,"reserved":3,"free":3,"averageCost":"3.50"}
+erp.stock.domain.PartStageTotal
+  {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","stage":"stage-a","physical":7,"reserved":7,"allocated":7}
+  {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","stage":"stage-b","physical":3,"reserved":3,"allocated":3}
 erp.stock.domain.PartStockRow
-  {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","code":"code-a","name":"name-a","physical":7,"reserved":7,"free":7,"usedIn":[{"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productName":"productName-a","perKit":7}]}
-  {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","code":"code-b","name":"name-b","physical":3,"reserved":3,"free":3,"usedIn":[{"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productName":"productName-b","perKit":3}]}
+  {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","code":"code-a","name":"name-a","physical":7,"reserved":7,"free":7,"usedIn":[{"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productName":"productName-a","perKit":7}],"averageCost":"7.25","stages":[{"stage":"stage-a","physical":7,"reserved":7,"free":7,"averageCost":"7.25"}]}
+  {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","code":"code-b","name":"name-b","physical":3,"reserved":3,"free":3,"usedIn":[{"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productName":"productName-b","perKit":3}],"averageCost":"3.50","stages":[{"stage":"stage-b","physical":3,"reserved":3,"free":3,"averageCost":"3.50"}]}
 erp.stock.domain.PartUse
   {"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productName":"productName-a","perKit":7}
   {"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productName":"productName-b","perKit":3}
@@ -421,6 +430,9 @@ erp.stock.domain.ReservableAccount
 erp.stock.domain.ShortageCover
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","quantity":7.25}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","orderId":"8d917831-3202-3edd-a543-211c39bdd804","quantity":3.50}
+erp.stock.domain.StagedStock
+  {"totals":[{"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","stage":"stage-a","physical":7,"reserved":7,"allocated":7}],"averages":{"PartStage(partId=ca68d453-0f8d-3401-b731-8d01a1819751, stage=stage-a)":{"amount":7.25}},"costs":true,"parts":["ca68d453-0f8d-3401-b731-8d01a1819751"]}
+  {"totals":[{"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","stage":"stage-b","physical":3,"reserved":3,"allocated":3}],"averages":{"PartStage(partId=9edd1127-71c3-31db-98a4-8a31df90f9ca, stage=stage-b)":{"amount":3.50}},"costs":false,"parts":["9edd1127-71c3-31db-98a4-8a31df90f9ca"]}
 erp.stock.domain.StockAccount
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","code":"code-a","name":"name-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a"}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","code":"code-b","name":"name-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b"}

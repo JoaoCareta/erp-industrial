@@ -44,7 +44,7 @@ object PartBalances {
 /** Produto cuja ficha vigente usa a peça, com quantas entram num kit. */
 data class PartUse(val productId: UUID, val productName: String, val perKit: Int)
 
-/** Linha da aba Peças. */
+/** Linha da aba Peças: o saldo e o custo médio são da pronta; [stages], as etapas em que a peça parou. */
 data class PartStockRow(
     val partId: UUID,
     val code: String,
@@ -53,41 +53,52 @@ data class PartStockRow(
     val reserved: Long,
     val free: Long,
     val usedIn: List<PartUse>,
+    val averageCost: Money?,
+    val stages: List<PartStageRow>,
 )
 
 /**
- * Linhas da aba Peças: cada peça com o saldo ([balances], zerado se ela não tem nenhum) e onde é usada ([uses]), na ordem
- * alfabética do português e, no empate, pelo id.
+ * Linhas da aba Peças: cada peça com o saldo pronto ([balances], zerado se ela não tem nenhum), as etapas ([staged]) e onde é
+ * usada ([uses]), na ordem alfabética do português e, no empate, pelo id.
  */
-fun partRows(parts: List<StockItemReference>, balances: Map<UUID, PartBalance>, uses: Map<UUID, List<PartUse>>): List<PartStockRow> =
-    parts.map {
-        val balance = balances[it.id] ?: PartBalance()
-        PartStockRow(it.id, it.code, it.name, balance.physical, balance.reserved, balance.free, uses[it.id].orEmpty())
-    }.sortedWith(compareBy<PartStockRow, String>(Text.ALPHABETICAL) { it.name }.thenBy { it.partId })
+fun partRows(
+    parts: List<StockItemReference>,
+    balances: Map<UUID, PartBalance>,
+    uses: Map<UUID, List<PartUse>>,
+    staged: StagedStock,
+): List<PartStockRow> = parts.map {
+    val balance = balances[it.id] ?: PartBalance()
+    PartStockRow(
+        it.id, it.code, it.name, balance.physical, balance.reserved, balance.free, uses[it.id].orEmpty(),
+        staged.average(it.id, null), staged.rows(it.id),
+    )
+}.sortedWith(compareBy<PartStockRow, String>(Text.ALPHABETICAL) { it.name }.thenBy { it.partId })
+
+/** Das fichas vigentes, por peça: onde ela é usada ([uses]) e as etapas em que pode parar no estoque ([stages]). */
+data class PartSheets(val uses: Map<UUID, List<PartUse>>, val stages: Map<UUID, List<String>>)
 
 /**
  * Por peça, onde ela é usada: dos produtos ativos ([active]), como nos insumos das fichas vigentes, só a última versão
  * publicada de cada um ([published]); se ela tem saída (subproduto), o produto fica de fora, e as linhas sem `partId`
- * também. Só os corpos das versões escolhidas são lidos, de uma vez ([read]). Cada lista sai pelo nome do produto.
+ * também. Só os corpos das versões escolhidas são lidos, de uma vez ([read]). Cada lista sai pelo nome do produto. Das
+ * mesmas fichas saem as etapas da peça, na ordem dos roteiros, sem a última de cada um: depois dela a peça é pronta.
  */
-fun partUses(
-    published: List<PublishedProduct>,
-    active: Set<UUID>,
-    read: (Set<SheetVersion>) -> List<ProductionSheet>,
-): Map<UUID, List<PartUse>> {
+fun partSheets(published: List<PublishedProduct>, active: Set<UUID>, read: (Set<SheetVersion>) -> List<ProductionSheet>): PartSheets {
     val kits = published.filter { it.productId in active }.groupBy { it.productId }.values
         .map { versions -> versions.maxBy { it.version } }
         .filter { it.outputUnitCode == null }
         .mapTo(HashSet()) { SheetVersion(it.productId, it.version) }
-    val uses = read(kits).flatMap { sheet ->
-        val product = sheet.product
-        sheet.pieces.mapNotNull { piece -> piece.partId?.let { it to PartUse(product.productId, product.name, piece.perKit) } }
-    }
+    val pieces = read(kits).flatMap { sheet -> sheet.pieces.mapNotNull { piece -> piece.partId?.let { Triple(it, sheet.product, piece) } } }
     val order = compareBy<PartUse, String>(Text.ALPHABETICAL) { it.productName }.thenBy { it.productId }
-    return uses.groupBy({ it.first }, { it.second }).mapValues { (_, list) -> list.sortedWith(order) }
+    val uses = pieces.groupBy({ it.first }, { (_, product, piece) -> PartUse(product.productId, product.name, piece.perKit) })
+    val stages = pieces.groupBy({ it.first }, { (_, _, piece) -> piece.steps.dropLast(1).map { it.name } })
+    return PartSheets(uses.mapValues { (_, list) -> list.sortedWith(order) }, stages.mapValues { (_, names) -> names.flatten().distinct() })
 }
 
-/** Saldo de uma peça com a origem do físico e uma página do histórico de lançamentos. */
+/**
+ * Saldo pronto de uma peça com a origem do físico, o custo médio, as etapas em que ela parou, as etapas em que pode parar
+ * ([stageNames]) e uma página do histórico de lançamentos.
+ */
 data class PartDetail(
     val partId: UUID,
     val code: String,
@@ -100,6 +111,9 @@ data class PartDetail(
     val free: Long,
     val usedIn: List<PartUse>,
     val history: Page<PartEntry>,
+    val averageCost: Money?,
+    val stages: List<PartStageRow>,
+    val stageNames: List<String>,
 ) {
     companion object {
         private val ASSEMBLING = setOf(PartMoveKind.ASSEMBLY, PartMoveKind.ASSEMBLE_RESERVED)
@@ -107,14 +121,16 @@ data class PartDetail(
         /**
          * Produzidas nas OS ([completed]), lançamentos manuais ([manual]) e separações ([effect]), como em [PartBalances.of].
          * Montadas = usadas pelas separações + o que os lançamentos de montagem tiraram, líquido dos estornos deles; os
-         * demais lançamentos são inventário e ajustes. Assim, físico = produzidas + ajustes - montadas.
+         * demais lançamentos são inventário e ajustes. Assim, físico = produzidas + ajustes - montadas, tudo da pronta. O custo
+         * do histórico só aparece para quem vê custos ([StagedStock.costs]).
          */
         fun of(
             part: CatalogEntry,
             completed: Long?,
             manual: List<PartMoveTotal>,
             effect: AssemblyEffect?,
-            usedIn: List<PartUse>,
+            sheets: PartSheets,
+            staged: StagedStock,
             history: Page<PartEntry>,
         ): PartDetail {
             val moved = PartBalance(manual.sumOf { it.physical }, manual.sumOf { it.reserved })
@@ -122,9 +138,11 @@ data class PartDetail(
             val (assembly, adjustments) = manual.partition { (it.reverses ?: it.kind) in ASSEMBLING }
             val adjusted = adjustments.sumOf { it.physical }
             val assembled = (effect?.used ?: 0) - assembly.sumOf { it.physical }
+            val shown = history.map { page -> page.map { it.copy(unitCost = it.unitCost?.takeIf { staged.costs }) } }
             return PartDetail(
-                part.id, part.code, part.name, completed ?: 0, adjusted, assembled,
-                balance.physical, balance.reserved, balance.free, usedIn, history,
+                part.id, part.code, part.name, completed ?: 0, adjusted, assembled, balance.physical, balance.reserved,
+                balance.free, sheets.uses[part.id].orEmpty(), shown, staged.average(part.id, null), staged.rows(part.id),
+                sheets.stages[part.id].orEmpty(),
             )
         }
     }
@@ -164,7 +182,8 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
         private val SYSTEM = setOf(EXCESS, ALLOCATE, GIVE_BACK)
         private val STAGED = setOf(OPENING, GAIN, LOSS, REVERSAL)
 
-        fun parse(text: String) = ensureNotNull(keyed<PartMoveKind>(text)) { "Tipo de movimento inválido" }
+        /** O tipo de um lançamento manual: os de sistema também são recusados. */
+        fun parse(text: String) = ensureNotNull(keyed<PartMoveKind>(text)?.takeIf { it.manual }) { "Tipo de movimento inválido" }
     }
 }
 

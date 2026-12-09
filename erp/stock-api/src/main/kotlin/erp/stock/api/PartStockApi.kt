@@ -23,5 +23,5 @@ interface PartStock {
     fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
 }
 
-/** Um lançamento manual alterou o saldo ou a reserva de uma peça. */
-data class PartMoved(override val plant: PlantId, val partId: UUID) : PlantEvent
+/** Um lançamento alterou o saldo ou a reserva de uma peça na etapa [stage] (nula é a pronta). */
+data class PartMoved(override val plant: PlantId, val partId: UUID, val stage: String? = null) : PlantEvent

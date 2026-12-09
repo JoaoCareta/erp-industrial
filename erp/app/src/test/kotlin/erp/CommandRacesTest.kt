@@ -468,7 +468,20 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 200), twice(putting("$separation/cancellation")))
     }
 
-    /** O lançamento do administrador e a separação travam a mesma conta da peça: só um leva a última peça livre. */
+    /** Quem tem `stock.write`, sem ser administrador, lança peças (ADR 0017). */
+    private val stockKeeper by lazy {
+        val id = UUID.randomUUID()
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)", id, group, issuer, id.toString(), "Estoque")
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, id)
+        for (key in listOf("stock.open", "stock.write")) {
+            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,?,'allow')", plant, id, key)
+        }
+        jwt().jwt { it.subject(id.toString()).issuer(issuer) }
+    }
+
+    /**
+     * O lançamento de quem cuida do estoque e a separação travam a mesma conta da peça: só um leva a última peça livre.
+     */
     @Test
     @Tag("concurrency")
     @Races(
@@ -483,7 +496,8 @@ class CommandRacesTest @Autowired constructor(
         val id = UUID.randomUUID()
         put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 1))
         put("$base/$id/release")
-        val assembly = putting("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
+        val body = json.writeValueAsString(mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
+        val assembly = Command(HttpMethod.PUT, "$part/movements/${UUID.randomUUID()}", body, stockKeeper)
         val separation = putting("$unitPath/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         assertEquals(listOf(200, 409), race(assembly, separation))
         assertEquals(0, get(part)["free"].intValue())

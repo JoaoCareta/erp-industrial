@@ -2398,7 +2398,7 @@ export interface paths {
         };
         /**
          * Listar as peças com saldo e onde cada uma é usada
-         * @description As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora.
+         * @description As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora. O saldo e averageCost são da peça pronta; stages traz as etapas em que a peça parou (ADR 0017). O custo médio sai nulo sem stock.data.costs.
          */
         get: {
             parameters: {
@@ -2453,7 +2453,7 @@ export interface paths {
         };
         /**
          * Consultar saldo e histórico de uma peça
-         * @description Físico = produzidas na última etapa do roteiro + inventário e ajustes - usadas na montagem; reservado = reserva manual + separações em aberto.
+         * @description Saldo da peça pronta: físico = produzidas na última etapa do roteiro + inventário e ajustes - usadas na montagem; reservado = reserva manual + separações em aberto. stages traz as etapas em que a peça parou e stageNames as etapas em que ela pode parar. Custo médio e custo do histórico só com stock.data.costs.
          */
         get: {
             parameters: {
@@ -2526,8 +2526,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Lançar movimento de peça (só administrador)
-         * @description Inventário, reserva, liberação, montagem, perda ou estorno. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
+         * Lançar movimento de peça (stock.write ou administrador)
+         * @description Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017). O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
          */
         put: {
             parameters: {
@@ -2569,7 +2569,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Sem permissão de lançar estoque ou sem acesso de administrador */
+                /** @description Sem stock.write nesta unidade, ou custo informado sem stock.data.costs */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2583,7 +2583,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Saldo insuficiente, estorno repetido, origem inexistente ou chave usada em outro lançamento */
+                /** @description Saldo insuficiente, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9973,6 +9973,15 @@ export interface components {
             origin?: string | null;
             /** @description Já existe estorno deste movimento */
             reversed: boolean;
+            /** @description Etapa do movimento; ausente na peça pronta */
+            stage?: string;
+            /** @description Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs */
+            unitCost?: string;
+            /**
+             * Format: uuid
+             * @description OS do movimento de sistema; ausente nos manuais
+             */
+            orderId?: string;
         };
         /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
         PartEntryPage: {
@@ -11179,7 +11188,7 @@ export interface components {
         };
         PartMoveInput: {
             /** @enum {string} */
-            kind: "opening" | "reserve" | "release" | "assembly" | "assembleReserved" | "loss" | "reversal";
+            kind: "opening" | "reserve" | "release" | "assembly" | "assembleReserved" | "loss" | "reversal" | "gain";
             quantity: number;
             reason: string;
             /**
@@ -11187,6 +11196,10 @@ export interface components {
              * @description Movimento estornado; só no estorno
              */
             origin?: string | null;
+            /** @description Etapa do roteiro vigente da peça; nula é a peça pronta */
+            stage?: string | null;
+            /** @description Reais com até duas casas decimais; só no inventário inicial, com stock.data.costs */
+            unitCost?: string | null;
         };
         PartUse: {
             /** Format: uuid */
@@ -11207,6 +11220,21 @@ export interface components {
             /** Format: int64 */
             free: number;
             usedIn: components["schemas"]["PartUse"][];
+            /** @description Custo médio da peça pronta em reais; nulo sem custo ou sem stock.data.costs */
+            averageCost: string | null;
+            /** @description Etapas em que a peça parou, pela ordem alfabética */
+            stages: components["schemas"]["PartStageRow"][];
+        };
+        PartStageRow: {
+            stage: string;
+            /** Format: int64 */
+            physical: number;
+            /** Format: int64 */
+            reserved: number;
+            /** Format: int64 */
+            free: number;
+            /** @description Custo médio da peça nesta etapa em reais; nulo sem custo ou sem stock.data.costs */
+            averageCost: string | null;
         };
         PartDetail: {
             /** Format: uuid */
@@ -11237,6 +11265,12 @@ export interface components {
             /** @description Produtos cuja ficha vigente usa a peça */
             usedIn: components["schemas"]["PartUse"][];
             history: components["schemas"]["PartEntryPage"];
+            /** @description Custo médio da peça pronta em reais; nulo sem custo ou sem stock.data.costs */
+            averageCost: string | null;
+            /** @description Etapas em que a peça parou, pela ordem alfabética */
+            stages: components["schemas"]["PartStageRow"][];
+            /** @description Etapas da peça nos roteiros vigentes, sem a última de cada roteiro (a pronta) */
+            stageNames: string[];
         };
         PartCapacity: {
             /** Format: uuid */

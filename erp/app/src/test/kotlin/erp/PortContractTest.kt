@@ -34,6 +34,7 @@ import erp.stock.api.PartStock
 import erp.stock.api.PricesInUse
 import erp.stock.api.StockReservations
 import erp.stock.api.WaitingOrders
+import erp.stock.application.PieceMovements
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -79,6 +80,7 @@ class PortContractTest @Autowired constructor(
     private val partReversals: PartReversals,
     private val issuers: TrustedIssuers,
     private val catalog: CatalogService,
+    private val pieceMovements: PieceMovements,
     private val db: JdbcTemplate,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
@@ -166,6 +168,14 @@ class PortContractTest @Autowired constructor(
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant))
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant, setOf(UUID.randomUUID())))
         assertEquals(emptyList<Any>(), partCatalog.parts(group, setOf(UUID.randomUUID())))
+    }
+
+    /** O saldo e o custo médio por etapa (ADR 0017): a peça sem movimento fica fora, nunca com erro. */
+    @Test fun aPartWithoutMovementsHasNoStagesNorAverages() {
+        val part = setOf(UUID.randomUUID())
+        assertEquals(emptyList<Any>(), pieceMovements.stages(plant, part))
+        assertEquals(emptyMap<Any, Any>(), pieceMovements.averages(plant, part))
+        assertEquals(emptyList<Any>(), pieceMovements.stages(plant, null))
     }
 
     /** O "Usado em" do Estoque (composição, 4.9): o item sem ficha vigente não usa material, e a lista vem vazia, nunca com erro. */

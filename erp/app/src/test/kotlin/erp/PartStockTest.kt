@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
-/** O estoque de peças no Estoque: saldo com a origem do físico, histórico por peça e lançamento só do administrador. */
+/** O estoque de peças no Estoque: saldo com a origem do físico, histórico por peça e lançamento de quem tem `stock.write`. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @RecordApplicationEvents
@@ -108,13 +108,17 @@ class PartStockTest @Autowired constructor(
 
     private fun balance(detail: JsonNode, vararg fields: String) = fields.map { detail[it].longValue() }
 
-    @Test fun onlyAdministratorsMovePartsAndStockReadersSeeThem() {
+    /** ADR 0017: quem tem `stock.write` lança, como o administrador; só `stock.open` ou só o Planejamento, não. */
+    @Test fun stockWritersAndAdministratorsMovePartsAndReadersSeeThem() {
         val opening = mapOf("kind" to "opening", "quantity" to 20, "reason" to "Contagem")
         val path = "$parts/$chalet/movements/${UUID.randomUUID()}"
-        put(path, opening, 403, person("stock.open", "stock.write"))
+        put(path, opening, 403, person("stock.open"))
         put(path, opening, 403, person("planning.open", "planning.write"))
+        assertEquals(listOf(20L, 20L), balance(put(path, opening, actor = person("stock.open", "stock.write")), "physical", "free"))
         assertEquals(listOf(20L, 20L), balance(put(path, opening), "physical", "free"))
-        assertEquals(listOf(20L), balance(get("$parts/$chalet", actor = person("stock.open")), "physical"))
+        val loss = mapOf("kind" to "loss", "quantity" to 1, "reason" to "Quebrou")
+        assertEquals(listOf(19L), balance(put("$parts/$chalet/movements/${UUID.randomUUID()}", loss), "physical"))
+        assertEquals(listOf(19L), balance(get("$parts/$chalet", actor = person("stock.open")), "physical"))
         get("$parts/${UUID.randomUUID()}", 404)
         put("$parts/${UUID.randomUUID()}/movements/${UUID.randomUUID()}", opening, 404)
     }

@@ -1,7 +1,15 @@
 package erp.stock.domain
 
+import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Money
+import erp.shared.kernel.Text
 import erp.shared.kernel.UnitCost
+import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.forbidden
+import erp.shared.kernel.moneyText
+import erp.stock.api.PartBalance
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.UUID
@@ -11,6 +19,19 @@ data class PartStage(val partId: UUID, val stage: String?)
 
 /** Custo médio móvel de uma peça·etapa (ADR 0017). */
 object PartCost {
+    const val INVALID_COST = "Informe o custo unitário em reais, com até duas casas decimais"
+
+    /**
+     * O custo digitado num lançamento manual ([text], nulo quando não veio): só no inventário inicial, só por quem vê os
+     * custos do estoque ([showsCosts], senão 403) e em reais com até duas casas.
+     */
+    fun typed(kind: PartMoveKind, text: String?, showsCosts: Boolean): UnitCost? {
+        if (text == null) return null
+        ensure(kind == PartMoveKind.OPENING) { "Informe o custo somente no inventário inicial" }
+        if (!showsCosts) forbidden()
+        return UnitCost.of(moneyText(text, Caps.UNIT_PRICE) { INVALID_COST }.amount)
+    }
+
     /**
      * Médio depois de um movimento de [physical] peças sobre [quantity] peças ao [average]. Entrada valorada ([unitCost])
      * recalcula; entrada sem valor entra pelo médio; saída mantém; o estorno ([reversing]) tira ou devolve pelo valor da
@@ -34,4 +55,43 @@ object PartStages {
      * automaticamente ([moved]), dentro do livre; as peças que outra OS concluiu no lote nunca são tomadas (Decisão 4).
      */
     fun offerable(stage: String?, free: Long, moved: Long): Long = if (stage == null) minOf(free, moved) else free
+
+    /**
+     * Fora da pronta, a etapa precisa estar entre as da peça nos roteiros vigentes ([names]); o estorno não confere, para
+     * desfazer o lançamento de uma etapa que saiu do roteiro (a origem já é conferida na mesma etapa).
+     */
+    fun requireStage(move: PartMove, names: List<String>) = ensureNoConflict(
+        move.stage == null || move.kind == PartMoveKind.REVERSAL || move.stage in names,
+    ) { "Etapa ausente no roteiro da peça" }
+
+    /** O saldo que o [PartLedger] confere: o da pronta ([ready]) ou o dos movimentos da peça·etapa ([totals]). */
+    fun current(stage: String?, ready: PartBalance?, totals: List<PartStageTotal>): PartBalance = if (stage == null) {
+        ready ?: PartBalance()
+    } else {
+        totals.find { it.stage == stage }?.let { PartBalance(it.physical, it.reserved) } ?: PartBalance()
+    }
+}
+
+/** Soma dos movimentos de uma peça·etapa ([stage] nulo é a pronta); [allocated], as peças da reserva automática. */
+data class PartStageTotal(val partId: UUID, val stage: String?, val physical: Long, val reserved: Long, val allocated: Long)
+
+/** Sub-linha da aba Peças: a peça parada numa etapa; [averageCost] só para quem vê custos. */
+data class PartStageRow(val stage: String, val physical: Long, val reserved: Long, val free: Long, val averageCost: Money?)
+
+/** As etapas com movimento ([totals]) e o custo médio vigente de cada peça·etapa ([averages]), mostrado só com [costs]. */
+data class StagedStock(val totals: List<PartStageTotal>, val averages: Map<PartStage, UnitCost>, val costs: Boolean) {
+    /** Custo médio em reais da peça·etapa, ou nulo sem custo ou para quem não vê custos. */
+    fun average(part: UUID, stage: String?): Money? = averages[PartStage(part, stage)]?.takeIf { costs }?.let { Money.of(it.amount) }
+
+    /** As etapas da peça fora da pronta, na ordem alfabética do português. */
+    fun rows(part: UUID): List<PartStageRow> = totals.filter { it.partId == part }
+        .mapNotNull { total ->
+            total.stage?.let {
+                val balance = PartBalance(total.physical, total.reserved)
+                PartStageRow(it, balance.physical, balance.reserved, balance.free, average(part, it))
+            }
+        }.sortedWith(compareBy(Text.ALPHABETICAL) { it.stage })
+
+    /** As peças que têm movimento em alguma etapa. */
+    val parts: Set<UUID> get() = totals.mapTo(HashSet()) { it.partId }
 }

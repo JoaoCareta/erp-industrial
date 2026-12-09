@@ -134,7 +134,7 @@ route|PUT /api/units/{plant}/sales/{id}|erp.sales.adapters.web.SalesController#s
 route|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}|erp.stock.adapters.web.StockController#open|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|erp.stock.adapters.web.StockController#receipt|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}|erp.stock.adapters.web.StockController#reverse|auth=RequiresAction:stock.open+stock.write|unit=stock
-route|PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}|erp.stock.adapters.web.PartStockController#move|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
+route|PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}|erp.stock.adapters.web.PartStockController#move|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/subproducts/{subproduct}/drafts/{id}|erp.engineering.adapters.web.SubproductSheetController#edit|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|PUT /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#updatePerson|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#updateProfile|auth=Authorizer|unit=administration
@@ -408,6 +408,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|15|V15__p
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|16|V16__production_report_materials_from_movements.sql|849662667
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|17|V17__production_report_reversals.sql|-1696067974
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|18|V18__production_closure_materials.sql|802018567
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|19|V19__stock_piece_movement_stage_and_cost.sql|-1408482587
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -1227,23 +1228,28 @@ class|erp.stock.domain.LedgerKt
 class|erp.stock.domain.MaterialLedger
 class|erp.stock.domain.MaterialLedger$Companion
 class|erp.stock.domain.PartBalances
+class|erp.stock.domain.PartCost
 class|erp.stock.domain.PartDetail
 class|erp.stock.domain.PartDetail$Companion
 class|erp.stock.domain.PartEntry
 class|erp.stock.domain.PartEvent
 class|erp.stock.domain.PartLedger
-class|erp.stock.domain.PartLedger$WhenMappings
 class|erp.stock.domain.PartMove
 class|erp.stock.domain.PartMoveKind
 class|erp.stock.domain.PartMoveKind$Companion
 class|erp.stock.domain.PartMoveTotal
+class|erp.stock.domain.PartSheets
+class|erp.stock.domain.PartStage
+class|erp.stock.domain.PartStageRow
+class|erp.stock.domain.PartStageTotal
+class|erp.stock.domain.PartStages
 class|erp.stock.domain.PartStockRow
 class|erp.stock.domain.PartUse
 class|erp.stock.domain.PartsKt
 class|erp.stock.domain.PartsKt$partRows$$inlined$compareBy$1
 class|erp.stock.domain.PartsKt$partRows$$inlined$thenBy$1
-class|erp.stock.domain.PartsKt$partUses$$inlined$compareBy$1
-class|erp.stock.domain.PartsKt$partUses$$inlined$thenBy$1
+class|erp.stock.domain.PartsKt$partSheets$$inlined$compareBy$1
+class|erp.stock.domain.PartsKt$partSheets$$inlined$thenBy$1
 class|erp.stock.domain.Posting
 class|erp.stock.domain.Posting$Incoming
 class|erp.stock.domain.Posting$Reversal
@@ -1254,6 +1260,8 @@ class|erp.stock.domain.ReservableAccountKt$consumable$$inlined$sortedBy$1
 class|erp.stock.domain.ReservableAccountKt$reservable$$inlined$sortedBy$1
 class|erp.stock.domain.ReservableAccountKt$reservable$reserved$2$1
 class|erp.stock.domain.ShortageCover
+class|erp.stock.domain.StagedStock
+class|erp.stock.domain.StagedStock$rows$$inlined$compareBy$1
 class|erp.stock.domain.StockAccount
 resource|application.properties|9d0cb91c093bda22835f7aed18ea0106fc05c4bed4be30b980cafb26519f907c
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
@@ -1266,6 +1274,7 @@ resource|db/erp/V15__production_report_materials.sql|e9616d317d2a9e99f4e32e74a96
 resource|db/erp/V16__production_report_materials_from_movements.sql|0f9e73db9937fa1d5920b062c7b4a959cfc7214a9f2fcf83181492bf26bf9983
 resource|db/erp/V17__production_report_reversals.sql|24fe48f3989bd5c1dac43bc8e3f76412e1ccde5cc78646f6a01b67f6e1d538fd
 resource|db/erp/V18__production_closure_materials.sql|a07d12d0d80f4a858e59f7d91f854628a73106a6aeb46a8859d09a1338797eb0
+resource|db/erp/V19__stock_piece_movement_stage_and_cost.sql|9b82b559f256d9898401295008e8edf131700e78a3144778e8b9b680a12ef9ca
 resource|db/erp/V1__erp_baseline_tables.sql|a84df6a9523b1597b395783a5ab504d0881b493f3364dae472c181c0e26843ab
 resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191cc89a808d839b3e0cf10b2e9f70
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003

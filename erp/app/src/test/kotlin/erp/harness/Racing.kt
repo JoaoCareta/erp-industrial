@@ -10,17 +10,17 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Um comando de uma corrida: o método, o caminho e o corpo JSON, quando há. */
-data class Command(val method: HttpMethod, val path: String, val body: String? = null)
+/** Um comando de uma corrida: o método, o caminho, o corpo JSON, quando há, e quem o envia, quando não é o ator da corrida. */
+data class Command(val method: HttpMethod, val path: String, val body: String? = null, val actor: RequestPostProcessor? = null)
 
-/** Solta os [commands] juntos, atrás de uma barreira, como [actor], e devolve os status em ordem crescente. */
+/** Solta os [commands] juntos, atrás de uma barreira, como [actor] (ou o do comando), e devolve os status em ordem crescente. */
 fun MockMvc.race(actor: RequestPostProcessor, vararg commands: Command): List<Int> {
     val barrier = CyclicBarrier(commands.size)
     return Executors.newFixedThreadPool(commands.size).use { pool ->
         pool.invokeAll(
             commands.map { command ->
                 Callable {
-                    val request = MockMvcRequestBuilders.request(command.method, command.path).with(actor)
+                    val request = MockMvcRequestBuilders.request(command.method, command.path).with(command.actor ?: actor)
                     command.body?.let { request.contentType(MediaType.APPLICATION_JSON).content(it) }
                     barrier.await(RACE_SECONDS, TimeUnit.SECONDS)
                     perform(request).andReturn().response.status

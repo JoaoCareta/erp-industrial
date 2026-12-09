@@ -4,6 +4,7 @@ import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.UnitCost
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalReceiving
@@ -21,6 +22,8 @@ import erp.stock.domain.LedgerEntry
 import erp.stock.domain.PartEntry
 import erp.stock.domain.PartEvent
 import erp.stock.domain.PartMoveTotal
+import erp.stock.domain.PartStage
+import erp.stock.domain.PartStageTotal
 import erp.stock.domain.ReservableAccount
 import erp.stock.domain.StockAccount
 import java.math.BigDecimal
@@ -212,10 +215,16 @@ interface PieceMovements {
     /** Histórico da peça [part], do mais novo para o mais antigo. */
     fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry>
 
-    /** O saldo manual de cada peça; com [parts], só delas. */
+    /** O saldo manual pronto (etapa nula) de cada peça; com [parts], só delas. */
     fun totals(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
 
-    /** Os lançamentos da peça [part] somados por tipo e, no estorno, pelo tipo da origem. */
+    /** Os movimentos somados por peça·etapa, a pronta inclusive; com [parts], só delas. */
+    fun stages(plant: PlantId, parts: Set<UUID>?): List<PartStageTotal>
+
+    /** O custo médio depois do último movimento de cada peça·etapa, quando há; com [parts], só delas. */
+    fun averages(plant: PlantId, parts: Set<UUID>?): Map<PartStage, UnitCost>
+
+    /** Os lançamentos prontos da peça [part] somados por tipo e, no estorno, pelo tipo da origem. */
     fun byKind(plant: PlantId, part: UUID): List<PartMoveTotal>
 
     fun insert(plant: PlantId, event: PartEvent, actor: Actor)

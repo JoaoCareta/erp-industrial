@@ -108,6 +108,9 @@ fun JsonNode.decimalText(message: String): String {
     return stringValue()
 }
 
+/** Como [decimalText], para um campo opcional: ausente ou `null` no JSON vira nulo. */
+fun JsonNode?.optionalDecimalText(message: String): String? = this?.takeUnless { it.isNull }?.decimalText(message)
+
 /**
  * Decimal positivo digitado, enviado como texto com até 12 inteiros e duas casas (ADR 0016); negativo bem formado recebe
  * [positive], como o zero.
