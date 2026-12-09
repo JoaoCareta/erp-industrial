@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 export async function loginToFactory(page: Page, user = "admin"): Promise<string> {
   const login = page.waitForRequest((request) => request.url().endsWith("/api/me/context"));
@@ -73,4 +73,16 @@ export async function finishRouting(request: APIRequestContext, authorization: s
     const report = await request.put(path + "/reports/" + randomUUID(), { headers, data });
     expect(report.ok(), await report.text()).toBe(true);
   }, Promise.resolve());
+}
+
+/** O cartão da etapa [step] no roteiro em edição, achado pela legenda (o botão de arrastar com o nome da etapa). */
+export const stepCard = (page: Page, step: string, scope: Page | Locator = page) =>
+  scope.locator("fieldset.route-step").filter({ has: page.locator("legend").getByText(step, { exact: true }) });
+
+/** Dá à etapa [step] um parâmetro Tempo com [minutes] minutos por [per] (peça, unidade ou kit), no cartão dela. */
+export async function stepTime(page: Page, step: string, minutes: string, per = "peça") {
+  const card = stepCard(page, step);
+  await card.getByRole("button", { name: "Incluir parâmetro", exact: true }).click();
+  await card.getByLabel("Nome do parâmetro", { exact: true }).fill("Tempo");
+  await card.getByLabel("Minutos por " + per, { exact: true }).fill(minutes);
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, stepSectors } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, stepSectors, stepTime } from "./catalog";
 
 /**
  * Composição, Fase 2: a placa branca pintada do plano. 1 PL de placa crua (R$ 39,60) e 0,15 L de tinta (R$ 30,00 o L)
@@ -57,7 +57,7 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   await page.getByLabel("Quantidade por unidade", { exact: true }).nth(1).fill("0.15");
   await page.getByLabel("Nova etapa", { exact: true }).fill(step);
   await page.getByRole("button", { name: "Incluir etapa", exact: true }).click();
-  await page.getByLabel("Minutos por unidade em " + step, { exact: true }).fill("10");
+  await stepTime(page, step, "10", "unidade");
   await page.getByRole("button", { name: "Salvar rascunho", exact: true }).click();
 
   const cost = page.getByRole("region", { name: "Custo por unidade" });

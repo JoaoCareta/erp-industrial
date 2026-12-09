@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginToFactory, stepSectors } from "./catalog";
+import { loginToFactory, stepCard, stepSectors } from "./catalog";
 
 /**
  * Composição, 4.8: o produto leva as peças pela ficha publicada delas e o item direto. A V1 congela a ficha da Roda; a
@@ -91,8 +91,11 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
     await click(name === "Roda" ? "RO · Roda" : "BA · Base");
     await field("Quantidade por kit").last().fill(qty);
   }
-  // A peça segue a ficha publicada dela: a linha não tem roteiro.
-  await expect(page.getByLabel("Nova etapa")).toHaveCount(0);
+  // A peça segue a ficha publicada dela: a linha não tem roteiro; só o roteiro do produto pede etapa.
+  await expect(page.getByLabel("Nova etapa")).toHaveCount(1);
+  await expect(
+    page.getByRole("group", { name: "Roteiro do produto", exact: true }).getByLabel("Nova etapa"),
+  ).toHaveCount(1);
   await click("Adicionar item");
   await page.getByLabel("Tipo de item").last().selectOption("material");
   await field("Item direto").fill("MDF");
@@ -127,7 +130,7 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
   const productRoute = page.getByRole("group", { name: "Roteiro do produto", exact: true });
   await productRoute.getByLabel("Nova etapa", { exact: true }).fill("Embalagem");
   await productRoute.getByRole("button", { name: "Incluir etapa", exact: true }).click();
-  const packing = productRoute.getByRole("group", { name: "Embalagem", exact: true });
+  const packing = stepCard(page, "Embalagem", productRoute);
   await packing.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: "Montagem" });
   await packing.getByRole("button", { name: "Incluir parâmetro", exact: true }).click();
   await packing.getByRole("combobox", { name: "Tipo do parâmetro", exact: true }).selectOption({ label: "Material" });

@@ -75,6 +75,9 @@ test("a conversão assistida cria os rascunhos das fichas das peças sem publica
   const versions = await page.request.get(unit + "/products/" + village + "/versions", { headers });
   expect(await versions.json()).toEqual([1]);
   const partDraft = await page.request.get(unit + "/parts/" + chalet + "/draft", { headers });
-  const { draft: open } = (await partDraft.json()) as { draft: { sheet: { stageMinutes: Record<string, number> } } };
-  expect(open.sheet.stageMinutes).toEqual({ [assembly]: 0.666667 });
+  type Step = { name: string; parameters: { kind: string; minutes?: number }[] };
+  const { draft: open } = (await partDraft.json()) as { draft: { sheet: { steps: Step[] } } };
+  // Os 2 min por kit da montagem, ÷ 3 Chalés, viram o Tempo da etapa na ficha da peça.
+  const times = open.sheet.steps.find((step) => step.name === assembly)?.parameters.filter((p) => p.kind === "time");
+  expect(times?.map((p) => p.minutes)).toEqual([0.666667]);
 });
