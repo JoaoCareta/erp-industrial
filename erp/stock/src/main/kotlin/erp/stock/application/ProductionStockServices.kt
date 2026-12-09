@@ -13,6 +13,7 @@ import erp.stock.api.KitBalance
 import erp.stock.api.MaterialPosted
 import erp.stock.api.MovementKind
 import erp.stock.api.NegativeStock
+import erp.stock.api.OrderDebit
 import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import erp.stock.api.StockAlert
@@ -22,10 +23,12 @@ import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.FinishedDebit
 import erp.stock.domain.FinishedOpening
 import erp.stock.domain.InternalLot
+import erp.stock.domain.ReportDebit
 import erp.stock.domain.ReservableAccount
+import erp.stock.domain.afterUse
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
-import erp.stock.domain.consumable
+import erp.stock.domain.consumableInTurn
 import erp.stock.domain.relinquishable
 import erp.stock.domain.reservable
 import org.springframework.context.ApplicationEventPublisher
@@ -53,13 +56,23 @@ class ReservationService(
     override fun available(plant: PlantId, materialIds: Collection<UUID>): Map<UUID, Quantity> =
         windows.free(plant, materialIds).let { free -> materialIds.associateWith { Quantity.of(free[it] ?: BigDecimal.ZERO) } }
 
-    /** O chamador bloqueou a OS e conferiu que ela ainda é rascunho. */
+    /** O chamador bloqueou a OS e conferiu que ela ainda é rascunho. O que as peças poupam entra depois do reservado. */
     @Transactional(propagation = MANDATORY)
-    override fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>, partial: Boolean): List<ReservationLine> {
-        val locked = accounts.lockForReservation(plant, lines.map { it.materialId }.toSet())
-        return reservable(lines, locked, partial).onEach { (material, _, quantity) ->
+    override fun reserve(
+        plant: PlantId,
+        orderId: UUID,
+        lines: List<ReservationLine>,
+        partial: Boolean,
+        spared: List<ReservationLine>,
+    ): List<ReservationLine> {
+        val locked = accounts.lockForReservation(plant, (lines + spared).map { it.materialId }.toSet())
+        val reserved = reservable(lines, locked, partial).onEach { (material, _, quantity) ->
             reservations.insert(plant, material, orderId, quantity.value)
         }
+        for ((material, _, quantity) in spared.filter { it.materialId in locked }) {
+            reservations.spare(plant, material, orderId, quantity.value)
+        }
+        return reserved
     }
 
     /**
@@ -76,20 +89,19 @@ class ReservationService(
         lines: List<ReservationLine>,
         actor: Actor,
         occurredAt: LocalDateTime,
-    ) {
-        val materials = lines.map { it.materialId }.toSet()
+    ) = consume(group, plant, listOf(OrderDebit(orderId, reportId, lines)), actor, occurredAt)
+
+    /** As contas travam e a reserva e as entradas internas são lidas uma vez para todas as OS; cada OS baixa na sua vez. */
+    @Transactional(propagation = MANDATORY)
+    override fun consume(group: GroupId, plant: PlantId, debits: List<OrderDebit>, actor: Actor, occurredAt: LocalDateTime) {
+        val materials = debits.flatMap { debit -> debit.lines.map { it.materialId } }.toSet()
         val locked = lockOpening(group, plant, materials)
-        val debits = consumable(lines, locked, reservations.left(plant, listOf(orderId), materials)[orderId].orEmpty())
-        val remaining = lots.remaining(plant, materials)
-        for ((material, quantity, draw) in debits) {
-            val movement = NewMovement(
-                plant, material, UUID.randomUUID(), MovementKind.CONSUMPTION, quantity.negate(), actor,
-                order = orderId, report = reportId, occurredAt = occurredAt, draw = draw,
-            )
-            take(movement, draw, remaining[material].orEmpty())
-        }
-        for ((material, _, draw) in debits.filter { it.draw.beyondFree.signum() > 0 }) {
-            events.publishEvent(StockWentNegative(plant, material, orderId, Quantity.of(draw.beyondFree)))
+        val left = reservations.left(plant, debits.map { it.orderId }, materials)
+        val drawn = consumableInTurn(debits, locked, left).flatMap { (debit, lines) -> lines.map { debit to it } }
+        val remaining = lots.remaining(plant, materials).toMutableMap()
+        for ((debit, line) in drawn) take(Draw(plant, debit, line, actor, occurredAt), remaining)
+        for ((debit, line) in drawn.filter { it.second.draw.beyondFree.signum() > 0 }) {
+            events.publishEvent(StockWentNegative(plant, line.materialId, debit.orderId, Quantity.of(line.draw.beyondFree)))
         }
     }
 
@@ -105,14 +117,24 @@ class ReservationService(
         return accounts.lockForReservation(plant, materials)
     }
 
-    /** Uma linha da baixa: o livre entra na reserva, a reserva baixa com teto e o movimento liga as entradas internas que há. */
-    private fun take(movement: NewMovement, draw: ConsumptionDraw, remaining: List<InternalLot>) {
-        val (plant, material, request) = movement
-        drawReservation(plant, material, checkNotNull(movement.order), draw)
+    /** Uma linha da baixa de uma OS, com o momento e quem baixa. */
+    private class Draw(val plant: PlantId, val debit: OrderDebit, val line: ReportDebit, val actor: Actor, val occurredAt: LocalDateTime)
+
+    /**
+     * Uma linha da baixa: o livre entra na reserva, a reserva baixa com teto e o movimento liga as entradas internas que há, que
+     * encolhem para a linha seguinte ([remaining]).
+     */
+    private fun take(draw: Draw, remaining: MutableMap<UUID, List<InternalLot>>) {
+        val (material, quantity, split) = draw.line
+        val movement = NewMovement(
+            draw.plant, material, UUID.randomUUID(), MovementKind.CONSUMPTION, quantity.negate(), draw.actor,
+            order = draw.debit.orderId, report = draw.debit.reportId, occurredAt = draw.occurredAt, draw = split,
+        )
+        drawReservation(draw.plant, material, draw.debit.orderId, split)
         accounts.append(movement)
-        for ((receipt, used) in allocateLots(remaining, Quantity.of(movement.quantity.negate()))) {
-            lots.link(plant, receipt, request, used.value)
-        }
+        val uses = allocateLots(remaining[material].orEmpty(), Quantity.of(quantity))
+        for ((receipt, used) in uses) lots.link(draw.plant, receipt, movement.request, used.value)
+        remaining[material] = afterUse(remaining[material].orEmpty(), uses)
     }
 
     private fun drawReservation(plant: PlantId, material: UUID, order: UUID, draw: ConsumptionDraw) {

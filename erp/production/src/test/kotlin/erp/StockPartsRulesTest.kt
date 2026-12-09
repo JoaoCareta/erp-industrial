@@ -212,6 +212,13 @@ class StockPartsRulesTest {
         assertEquals(listOf(Quantity.ZERO, q("100")), PartNeeds.reservation(boxed, listOf(stock(3, 100))).map { it.required })
     }
 
+    /** O que as peças poupam na liberação (o necessário menos o líquido) é lançado como reservado e devolvido; sem economia, nada. */
+    @Test fun releaseSparesWhatStockCovers() {
+        assertEquals(listOf(q("0.5")), PartNeeds.spared(boxed, listOf(stock(1, 5))).map { it.required })
+        assertEquals(emptyList<Quantity>(), PartNeeds.spared(boxed, emptyList()).map { it.required })
+        assertEquals(listOf(q("10")), PartNeeds.spared(boxed, listOf(stock(3, 100))).map { it.required })
+    }
+
     /** Várias OS de uma vez: só as peças novas entram, o material sai pela OS e só quem recebe pronta completa kits. */
     @Test fun manyOrdersReceiveAtOnce() {
         val first = stock(1, 5)

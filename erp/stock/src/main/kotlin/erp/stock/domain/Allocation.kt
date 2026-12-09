@@ -41,3 +41,9 @@ fun allocateLots(lots: List<InternalLot>, quantity: Quantity): List<Pair<UUID, Q
     }
     return uses
 }
+
+/** As entradas que restam depois dos [uses] de uma baixa ([allocateLots]), para a baixa seguinte; a gasta até o fim sai. */
+fun afterUse(lots: List<InternalLot>, uses: List<Pair<UUID, Quantity>>): List<InternalLot> {
+    val used = uses.toMap()
+    return lots.map { it.copy(remainder = it.remainder - (used[it.movement] ?: Quantity.ZERO)) }.filterNot { it.remainder.isZero }
+}

@@ -18,6 +18,7 @@ import erp.stock.api.NegativeStock
 import erp.stock.api.PartDemand
 import erp.stock.api.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -463,6 +464,20 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(setOf(key(order) to 3, key(order) to 4), allocated().toSet())
         assertEquals(listOf(3L, 0L), listOf(row()["free"].longValue(), checkNotNull(cut())["free"].longValue()))
         assertEquals(listOf("0", "0"), fromStock(anotherOrder()))
+    }
+
+    /**
+     * Com 100 L de tinta e 4 A·Corte livres, a OS libera com falta: recebe as 4, reserva 100 L e falta 92 L (os 192 das 96 que
+     * corta). Os 8 L que as peças poupam entram reservados e devolvidos, e a entrada de 500 L cobre só os 92.
+     */
+    @Test fun releaseWithShortageAndStockPartsShowsTheNetShortage() {
+        published(paintStock = "100")
+        move("opening", "Corte", quantity = 4)
+        val order = anotherOrder(withShortage = true)
+        assertEquals("92", read(order)["shortages"].single()["quantity"].stringValue())
+        send("$units/stock/materials/${paint.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "500"))
+        assertNull(read(order)["shortages"])
+        assertEquals("192", paint()["reserved"].stringValue())
     }
 
     /** A OS-1 concluiu as 100 A do lote (pronta 100, sem movimento): liberar a OS-2 não toma nenhuma. */

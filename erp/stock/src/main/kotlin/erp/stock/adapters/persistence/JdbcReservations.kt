@@ -136,6 +136,18 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
         )
     }
 
+    override fun spare(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal) {
+        db.update(
+            """insert into stock_reservation(plant_id, material_id, order_id, quantity, relinquished) values(?,?,?,?,?)
+                on duplicate key update quantity=quantity+values(quantity), relinquished=relinquished+values(relinquished)""",
+            plant.value,
+            material,
+            order,
+            quantity,
+            quantity,
+        )
+    }
+
     override fun totals(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(

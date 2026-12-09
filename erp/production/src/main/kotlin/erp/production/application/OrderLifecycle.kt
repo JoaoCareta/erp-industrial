@@ -11,6 +11,7 @@ import erp.production.api.InternalCostGate
 import erp.production.api.MaterialCosts
 import erp.production.api.OrderClosed
 import erp.production.api.OrderCreated
+import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderReleased
@@ -101,9 +102,9 @@ class OrderLifecycle(
         }
         val received = stockParts.atRelease(group, plant, order, actor)
         val materials = PartNeeds.reservation(order, received)
-        val lines = materials.filter { it.required > Quantity.ZERO }
-            .map { ReservationLine(it.materialId, it.unitId, it.required, it.name, it.unitCode) }
-        val reserved = reservations.reserve(plant, id, lines, withShortage).groupBy({ it.materialId }) { it.quantity }
+        val lines = materials.filter { it.required > Quantity.ZERO }.map(::line)
+        val spared = PartNeeds.spared(order, received).map(::line)
+        val reserved = reservations.reserve(plant, id, lines, withShortage, spared).groupBy({ it.materialId }) { it.quantity }
             .mapValues { (_, quantities) -> quantities.reduce(Quantity::plus) }
         orders.markReleased(plant, id, actor, MaterialNeed.shortage(materials, reserved))
         stockParts.debitBox(group, plant, order, emptyList(), received, actor)
@@ -154,4 +155,7 @@ class OrderLifecycle(
         reservations.consume(group, plant, order.id, order.id, ReportMaterials.debit(order, lines), actor, occurredAt)
         orders.insertClosure(plant, order.id, lines)
     }
+
+    private fun line(material: OrderMaterial) =
+        ReservationLine(material.materialId, material.unitId, material.required, material.name, material.unitCode)
 }

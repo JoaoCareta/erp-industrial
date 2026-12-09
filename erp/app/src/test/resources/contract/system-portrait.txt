@@ -1199,6 +1199,7 @@ class|erp.stock.api.MaterialWindow
 class|erp.stock.api.Movement
 class|erp.stock.api.MovementKind
 class|erp.stock.api.NegativeStock
+class|erp.stock.api.OrderDebit
 class|erp.stock.api.PartBalance
 class|erp.stock.api.PartDemand
 class|erp.stock.api.PartMoved
@@ -1251,6 +1252,7 @@ class|erp.stock.application.PieceMovements
 class|erp.stock.application.PieceMovements$DefaultImpls
 class|erp.stock.application.ReportConsumption
 class|erp.stock.application.ReservationService
+class|erp.stock.application.ReservationService$Draw
 class|erp.stock.application.ReservationService$restore-VnjxfUc$$inlined$sortedBy$1
 class|erp.stock.application.Reservations
 class|erp.stock.application.Separations

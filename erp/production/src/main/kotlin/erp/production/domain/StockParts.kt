@@ -149,4 +149,12 @@ object PartNeeds {
         val released = StockParts.materialsToRelease(order, parts).associate { it.materialId to it.quantity }
         return order.materials.map { it.copy(required = maxOf(Quantity.ZERO, it.required - (released[it.materialId] ?: Quantity.ZERO))) }
     }
+
+    /**
+     * O que as [parts] recebidas na liberação poupam de cada material (o necessário menos o [reservation]), só onde poupam: a
+     * liberação o lança como reservado e devolvido (Decisão 9), para a falta e a cobertura contarem o necessário inteiro.
+     */
+    fun spared(order: ProductionOrder, parts: List<StockPart>): List<OrderMaterial> =
+        order.materials.zip(reservation(order, parts)) { full, net -> full.copy(required = full.required - net.required) }
+            .filter { it.required > Quantity.ZERO }
 }

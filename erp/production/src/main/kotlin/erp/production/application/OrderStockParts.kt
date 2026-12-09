@@ -8,6 +8,7 @@ import erp.production.domain.StockParts
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.stock.api.OrderDebit
 import erp.stock.api.PartDemand
 import erp.stock.api.PartStockEntries
 import erp.stock.api.StockNeed
@@ -50,12 +51,11 @@ class OrderStockParts(
         debitBoxes(group, plant, StockParts.completing(received), actor)
     }
 
-    /** A caixa de cada OS que recebeu prontas, com os apontamentos das OS abertas lidos uma vez. */
+    /** A caixa de cada OS que recebeu prontas numa baixa só, com os apontamentos das OS abertas lidos uma vez. */
     private fun debitBoxes(group: GroupId, plant: PlantId, ready: Map<ProductionOrder, List<StockPart>>, actor: Actor) {
         if (ready.isEmpty()) return
         val reported = reports.forOpenOrders(plant)
-        // ponytail: uma baixa da caixa por OS que recebeu prontas; muitas OS de uma vez pedem uma baixa em lote no Estoque.
-        ready.forEach { (order, fresh) -> debitBox(group, plant, order, reported[order.id].orEmpty(), fresh, actor) }
+        debit(group, plant, ready.mapNotNull { (order, fresh) -> box(order, reported[order.id].orEmpty(), fresh) }, actor)
     }
 
     /**
@@ -84,15 +84,20 @@ class OrderStockParts(
         return parts
     }
 
-    /**
-     * A caixa dos kits que as [fresh] completam ao chegar à OS [order] ([StockParts.directDebit]) sai pela reserva, com a chave
-     * da recepção; sem kit completo, nada sai.
-     */
-    fun debitBox(group: GroupId, plant: PlantId, order: ProductionOrder, reports: List<StageReport>, fresh: List<StockPart>, actor: Actor) {
+    /** A caixa dos kits que as [fresh] completam ao chegar à OS [order] ([StockParts.directDebit]) sai pela reserva. */
+    fun debitBox(group: GroupId, plant: PlantId, order: ProductionOrder, reports: List<StageReport>, fresh: List<StockPart>, actor: Actor) =
+        debit(group, plant, listOfNotNull(box(order, reports, fresh)), actor)
+
+    /** A baixa da caixa da OS, com a chave da recepção; sem kit completo, nenhuma. */
+    private fun box(order: ProductionOrder, reports: List<StageReport>, fresh: List<StockPart>): OrderDebit? {
         val box = StockParts.directDebit(order, reports, fresh)
-        if (box.isEmpty()) return
-        val key = UUID.nameUUIDFromBytes("receive:${order.id}:${fresh.first().movementId}".toByteArray())
-        reservations.consume(group, plant, order.id, key, box, actor, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS))
+        if (box.isEmpty()) return null
+        return OrderDebit(order.id, UUID.nameUUIDFromBytes("receive:${order.id}:${fresh.first().movementId}".toByteArray()), box)
+    }
+
+    private fun debit(group: GroupId, plant: PlantId, debits: List<OrderDebit>, actor: Actor) {
+        if (debits.isEmpty()) return
+        reservations.consume(group, plant, debits, actor, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS))
     }
 
     /**
