@@ -68,7 +68,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   const submit = (publish: boolean) =>
     void run(async () => {
       if (!sheet) return;
-      const clean = draft && draft.saved === sheet && !draft.rounded ? draft : null;
+      const clean = draft?.saved === sheet && !draft.rounded ? draft : null;
       const next = clean ?? (await sheets.saveDraft(item, draft, model.request(sheet)));
       setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
       if (!publish) return;
