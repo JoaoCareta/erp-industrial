@@ -272,16 +272,23 @@ class RoutingRulesTest {
     }
 
     @Test fun reversalReturnsTheConsumptionAndThePlannedUse() {
+        // A Pintura, mais nova, terminou os kits que as Rodas completam: sai antes (a caixa é dela).
         val wheels = reports[2]
-        assertTrue(reverses(wheels))
-        val material = RoutingProgress.of(order, reversing(wheels)).materials.single()
+        val painted = reversing(reports[1])
+        assertTrue(reverses(wheels, on = painted))
+        val after = painted.map { if (it == wheels) it.copy(reversed = true) else it }
+        val material = RoutingProgress.of(order, after).materials.single()
         assertEquals(listOf(q("1.5"), q("3.5")), listOf(material.consumed, material.remaining))
         val again = StageCommand(1, 0, 10, emptyList())
-        assertTrue(RoutingProgress.accepts(order, RoutingProgress.of(order, reversing(wheels)), UUID.randomUUID(), again))
+        assertTrue(RoutingProgress.accepts(order, RoutingProgress.of(order, after), UUID.randomUUID(), again))
         assertEquals(
-            MaterialUse.planned(order, reports - wheels, again),
-            MaterialUse.planned(order, reversing(wheels), again),
+            MaterialUse.planned(order, painted - wheels, again),
+            MaterialUse.planned(order, after, again),
         )
+    }
+
+    @Test fun reversalOfThePartnerOfFinishedKitsWaitsForTheNewerLastStep() {
+        assertEquals("Estorne antes o apontamento mais recente que terminou kits", refusal { reverses(reports[2]) })
     }
 
     @Test fun reversalIsRefusedWhenTheNextStageUsedThePieces() {

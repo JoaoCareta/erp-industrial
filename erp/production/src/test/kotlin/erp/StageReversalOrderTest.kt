@@ -12,6 +12,7 @@ import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.stock.api.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
@@ -55,7 +56,52 @@ class StageReversalOrderTest {
 
     @Test fun aReportOfAnotherStepOrPieceDoesNotHoldTheReversal() {
         val other = StageReport(UUID.randomUUID(), 1, 0, 5, emptyList(), "Ana", now)
-        val two = order.copy(pieces = listOf(cut, cut.copy(name = "Roda")))
+        val two = order.copy(pieces = listOf(cut, cut.copy(name = "Roda", steps = listOf(RouteStep("Corte"), RouteStep("Pintura")))))
         assertTrue(RoutingProgress.acceptsReversal(two, listOf(other, a), emptyMap(), UUID.randomUUID(), a.requestId) { it })
+    }
+
+    /**
+     * A caixa sai com o apontamento que termina o kit. A e B (uma etapa cada): A aponta 10, B aponta 10 e leva as 10 caixas.
+     * Estornar A derrubaria os kits que B pagou, e o novo apontamento de A levaria a caixa de novo: espera-se o estorno de B.
+     */
+    @Test fun theReportThatUndoesKitsFinishedByANewerOneWaitsForIt() {
+        val pair = order.copy(quantity = 10, pieces = listOf(cut, cut.copy(name = "Roda")))
+        val r1 = StageReport(UUID.randomUUID(), 0, 0, 10, emptyList(), "Ana", now)
+        val r2 = StageReport(UUID.randomUUID(), 1, 0, 10, emptyList(), "Ana", now)
+        fun reverses(on: List<StageReport>, target: StageReport) =
+            RoutingProgress.acceptsReversal(pair, on, emptyMap(), UUID.randomUUID(), target.requestId) { it }
+        val refusal = assertThrows<DomainError.Conflict> { reverses(listOf(r2, r1), r1) }
+        assertEquals("Estorne antes o apontamento mais recente que terminou kits", refusal.message)
+        assertTrue(reverses(listOf(r2, r1), r2))
+        assertTrue(reverses(listOf(r2.copy(reversed = true), r1), r1))
+        // Sem kit terminado, o parceiro não segura: a Roda parcial não fecha kit nenhum.
+        val partial = r2.copy(quantity = 0, lost = 10)
+        assertTrue(reverses(listOf(partial, r1), r1))
+    }
+
+    /**
+     * As 10 Rodas prontas do estoque e as 10 Casas de A terminam 10 kits. A caixa saiu com quem chegou por último: a recepção,
+     * se as Rodas vieram depois de A, e então o estorno de A desfaria kits que a recepção pagou; ou o próprio A, que a devolve.
+     */
+    @Test fun theReportWhoseKitsTheReadyStockPartsPaidIsNotReversed() {
+        val box = OrderMaterial(UUID.randomUUID(), "Caixa", UUID.randomUUID(), "CX", q(1), q(10))
+        val ready = StockPart(UUID.randomUUID(), 1, 1, 10, null)
+        val pair = order.copy(
+            quantity = 10,
+            pieces = listOf(cut, cut.copy(name = "Roda")),
+            materials = listOf(plate, box),
+            stockParts = listOf(ready),
+        )
+        val unpaid = StageReport(UUID.randomUUID(), 0, 0, 10, emptyList(), "Ana", now)
+        val refusal = assertThrows<DomainError.Conflict> {
+            RoutingProgress.acceptsReversal(pair, listOf(unpaid), emptyMap(), UUID.randomUUID(), unpaid.requestId) { it }
+        }
+        assertEquals("As peças prontas do estoque já completaram kits com este apontamento", refusal.message)
+        val paid = unpaid.copy(consumption = listOf(Consumption(box.materialId, q(10))))
+        assertTrue(RoutingProgress.acceptsReversal(pair, listOf(paid), emptyMap(), UUID.randomUUID(), paid.requestId) { it })
+        val half = unpaid.copy(consumption = listOf(Consumption(box.materialId, q(5))))
+        assertThrows<DomainError.Conflict> {
+            RoutingProgress.acceptsReversal(pair, listOf(half), emptyMap(), UUID.randomUUID(), half.requestId) { it }
+        }
     }
 }

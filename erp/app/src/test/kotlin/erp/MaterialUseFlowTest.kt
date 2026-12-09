@@ -471,4 +471,47 @@ class MaterialUseFlowTest @Autowired constructor(
         ok(report(order, 1, 0, 10))
         assertEquals(listOf("90", "0", "90"), balance(carton))
     }
+
+    /** Aponta com chave conhecida, para estornar depois. */
+    private fun reported(order: String, piece: Int, step: Int, done: Int): UUID = UUID.randomUUID().also {
+        ok(put("$order/reports/$it", mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done)))
+    }
+
+    private fun reversal(order: String, report: UUID) = put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
+
+    private fun refused(response: MockHttpServletResponse, message: String) {
+        assertEquals(409, response.status, response.contentAsString)
+        assertEquals(message, json.readTree(response.contentAsString)["error"].stringValue())
+    }
+
+    /**
+     * Revisão do 2b (defeito do 2a): as Casinhas, mais novas, terminam os 10 kits e levam as 10 caixas. Estornar o Chalé,
+     * parceiro que não levou caixa, desfaria esses kits e o novo apontamento as levaria de novo: espera o das Casinhas. Em toda
+     * ordem aceita, as caixas baixadas nunca passam dos kits terminados.
+     */
+    @Test fun theReversalThatUndoesKitsOfANewerReportWaitsForIt() {
+        val order = releasedVillage()
+        ok(report(order, 0, 0, 10))
+        val chalets = reported(order, 0, 1, 10)
+        val houses = reported(order, 1, 0, 20)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+        refused(reversal(order, chalets), "Estorne antes o apontamento mais recente que terminou kits")
+        ok(reversal(order, houses))
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        ok(reversal(order, chalets))
+        ok(report(order, 0, 1, 10))
+        ok(report(order, 1, 0, 20))
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /** As Casinhas prontas chegam depois do Chalé e levam a caixa na recepção: o estorno do Chalé não desfaz esses kits. */
+    @Test fun theReversalThatUndoesKitsTheReadyStockPaidIsRefused() {
+        val order = releasedVillage()
+        ok(report(order, 0, 0, 10))
+        val chalets = reported(order, 0, 1, 10)
+        receiveReady(order, 0, 20)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+        refused(reversal(order, chalets), "As peças prontas do estoque já completaram kits com este apontamento")
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
 }

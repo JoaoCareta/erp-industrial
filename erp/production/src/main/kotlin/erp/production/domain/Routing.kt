@@ -234,7 +234,27 @@ object RoutingProgress {
         ensureNoConflict(newer.none { !it.reversed && it.pieceIndex == target.pieceIndex && it.stepIndex == target.stepIndex }) {
             "Estorne antes os apontamentos mais recentes desta etapa"
         }
+        val kits = finished(order, after) to finished(order, reports)
+        if (kits.first < kits.second) undoesKits(order, target, newer, kits)
         return true
+    }
+
+    /**
+     * O estorno que derruba [kits] terminados (depois e antes) só vale para quem os terminou, porque a caixa (item direto) saiu
+     * com ele: com apontamento vivo mais novo numa última etapa, foi esse que terminou; com peças prontas do estoque, a recepção
+     * paga a caixa dos kits que completa, e o [target] só desfaz os kits cuja caixa levou. Senão o novo apontamento a levaria de
+     * novo.
+     */
+    private fun undoesKits(order: ProductionOrder, target: StageReport, newer: List<StageReport>, kits: Pair<Long, Long>) {
+        fun last(report: StageReport) =
+            report.stepIndex == (order.pieces.getOrNull(report.pieceIndex)?.steps ?: order.productSteps).lastIndex
+        ensureNoConflict(newer.none { !it.reversed && last(it) }) { "Estorne antes o apontamento mais recente que terminou kits" }
+        if (order.pieces.indices.none { StockParts.ready(order, it) > 0 }) return
+        val paid = target.consumption.associate { it.materialId to it.quantity.value }
+        val undone = MaterialUse.direct(order, kits.first, kits.second)
+        ensureNoConflict(undone.all { (material, boxes) -> (paid[material] ?: BigDecimal.ZERO) >= boxes }) {
+            "As peças prontas do estoque já completaram kits com este apontamento"
+        }
     }
 
     /**
