@@ -127,14 +127,18 @@ object MaterialUse {
         return automatic(order, command.pieceIndex, command.stepIndex, before, command.quantity.toLong() + command.lost)
             .plus(direct(order, reports, reports + reported))
     }
+}
 
+/** O previsto da baixa automática ([MaterialUse.planned]) com nome e unidade de cada material, como o Kanban o mostra. */
+object PlannedMaterials {
     /**
      * O previsto que o Kanban preenche no apontamento: o [planned] de [available] peças (ou kits) na etapa, com nome e unidade
      * do material. A tela o reparte pelo que o operador apontar; com o disponível inteiro, é o previsto exato do servidor.
      */
     fun plan(order: ProductionOrder, reports: List<StageReport>, pieceIndex: Int, stepIndex: Int, available: Long): List<PlannedMaterial> {
         if (available <= 0) return emptyList()
-        return named(order, planned(order, reports, StageCommand(pieceIndex, stepIndex, minOf(available, Int.MAX_VALUE.toLong()).toInt())))
+        val command = StageCommand(pieceIndex, stepIndex, minOf(available, Int.MAX_VALUE.toLong()).toInt())
+        return named(order, MaterialUse.planned(order, reports, command))
     }
 
     /** O previsto ([planned]) de cada material que consome algo, com nome e unidade, na ordem dos materiais da OS. */

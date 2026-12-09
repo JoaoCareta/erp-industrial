@@ -184,9 +184,10 @@ class ProductionVisibility(
         return view.projection(sectors(plant), reading, writing)
     }
 
-    private fun unavailableOrder(): Nothing = notFound("OS ausente nesta unidade")
-
     private companion object {
         val FINANCIAL_FIELDS = listOf(ProtectedField.COSTS, ProtectedField.PRICES, ProtectedField.MARGIN)
     }
 }
+
+/** A OS fora do alcance responde como inexistente: a pessoa não descobre que ela existe. */
+private fun unavailableOrder(): Nothing = notFound("OS ausente nesta unidade")

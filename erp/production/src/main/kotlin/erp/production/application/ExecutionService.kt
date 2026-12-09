@@ -8,6 +8,7 @@ import erp.production.api.StageReported
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
 import erp.production.domain.MaterialUse
+import erp.production.domain.PlannedMaterials
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
@@ -50,7 +51,7 @@ class ExecutionService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun planned(plant: PlantId, id: UUID, command: StageCommand): List<PlannedMaterial> {
         val order = repository.required(plant, id)
-        return MaterialUse.named(order, MaterialUse.planned(order, reports.forOrder(plant, id), command))
+        return PlannedMaterials.named(order, MaterialUse.planned(order, reports.forOrder(plant, id), command))
     }
 
     /** Histórico consolidado para quem administra a fábrica: os últimos [HISTORY_LIMIT] apontamentos, do mais recente. */
