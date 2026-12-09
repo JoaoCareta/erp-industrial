@@ -6,6 +6,7 @@ import erp.production.api.OrderView
 import erp.production.api.ProtectedField
 import erp.production.api.StageSectors
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.forbidden
 
 /**
@@ -30,6 +31,10 @@ class StageProjection(
     fun allowsField(key: ProtectedField, stage: String, sectorId: String?) = field(key, sector(stage, sectorId))
 
     fun permits(stage: String, sectorId: String?) = unrestricted || sectors.allows(stage, sectorId, allowed)
+
+    /** A etapa [stepIndex] da peça [pieceIndex] (índices da OS inteira), se a pessoa a vê; nula fora do roteiro ou do alcance. */
+    fun step(order: OrderView, pieceIndex: Int, stepIndex: Int): RouteStep? =
+        order.route(pieceIndex)?.getOrNull(stepIndex)?.takeIf { permits(it.name, it.sectorId) }
 
     /**
      * O setor da etapa que [command] aponta, com a leitura [reading] e o apontamento [writing] da pessoa. Quem alcança só

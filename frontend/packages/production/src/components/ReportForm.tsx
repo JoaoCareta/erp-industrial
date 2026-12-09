@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { INT_MAX } from "@erp/shared/commands/intent";
+import { typedDecimal } from "@erp/shared/domain/decimal";
 import {
   prefilledConsumption,
   typedConsumption,
@@ -8,8 +9,11 @@ import {
   type StepProgress,
 } from "../domain/execution";
 import { ConsumptionFields, type ConsumptionLine } from "./ConsumptionFields";
+import { useExactPlanned } from "./useExactPlanned";
 
 type Props = {
+  orderId: string;
+  pieceIndex: number;
   step: StepProgress;
   /** Os materiais da OS; vazio na visão do setor. */
   materials: MaterialUse[];
@@ -18,9 +22,10 @@ type Props = {
 
 /**
  * Peças concluídas e perdidas na etapa e o consumo real de cada material (Economia). O previsto acompanha concluídas mais
- * perdidas até o operador alterar o campo; o material que ele inclui começa vazio. A lista vai inteira, mesmo vazia.
+ * perdidas até o operador alterar o campo: o exato do servidor quando ele responde, senão o estimado proporcional. Só vai o
+ * material que o operador alterou (o zero inclusive) ou incluiu; o resto o servidor baixa pelo seu previsto exato.
  */
-export function ReportForm({ step, materials, save }: Readonly<Props>) {
+export function ReportForm({ orderId, pieceIndex, step, materials, save }: Readonly<Props>) {
   const [pieces, setPieces] = useState("");
   const [losses, setLosses] = useState("");
   const [edited, setEdited] = useState<Record<string, string>>({});
@@ -30,7 +35,14 @@ export function ReportForm({ step, materials, save }: Readonly<Props>) {
   const quantity = Number(pieces || 0);
   const lost = Number(losses || 0);
   const counted = [quantity, lost].every((n) => Number.isInteger(n) && n >= 0);
-  const planned = prefilledConsumption(step, counted ? quantity + lost : 0);
+  const estimate = prefilledConsumption(step, counted ? quantity + lost : 0);
+  const exact = useExactPlanned(
+    { orderId, pieceIndex, stepIndex: step.stepIndex, quantity, lost },
+    counted && estimate.length > 0,
+  );
+  const planned = estimate.map((line) =>
+    exact ? { ...line, planned: typedDecimal(exact[line.materialId] ?? "0") } : { ...line, estimated: true },
+  );
   const listed = new Set([...planned.map((line) => line.materialId), ...added]);
   const lines: ConsumptionLine[] = [
     ...planned.map((line) => ({ ...line, real: edited[line.materialId] ?? line.planned })),
@@ -44,7 +56,9 @@ export function ReportForm({ step, materials, save }: Readonly<Props>) {
       return setError(
         "Informe peças concluídas ou perdidas como quantidade inteira, somando até " + max + " (saldo da etapa).",
       );
-    const consumption = typedConsumption(lines);
+    const consumption = typedConsumption(
+      lines.filter((line) => line.materialId in edited || added.includes(line.materialId)),
+    );
     if (typeof consumption === "string") return setError(consumption);
     save(quantity, consumption, lost);
   }

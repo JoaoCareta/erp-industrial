@@ -171,6 +171,16 @@ class StageProjectionTest {
         assertEquals(work, ProductionView.BOARD.projection(labels, scope(true)).execution(work))
     }
 
+    /** O previsto do Kanban só sai da etapa que a pessoa vê: a do seu setor, pelos índices originais da OS inteira. */
+    @Test fun thePlannedIsReadOnlyFromAVisibleStep() {
+        val painter = ProductionView.BOARD.projection(labels, scope(false, "paint"))
+        assertEquals(RouteStep("Pintura"), painter.step(order, 0, 1))
+        assertNull(painter.step(order, 0, 0))
+        assertNull(painter.step(order, 0, 5))
+        assertNull(painter.step(order, 9, 0))
+        assertEquals(RouteStep("Corte"), ProductionView.BOARD.projection(labels, scope(true)).step(order, 1, 0))
+    }
+
     /** Quem alcança só alguns setores aponta somente nas etapas desses setores; o material da etapa ele confere no serviço. */
     @Test fun aPartialReporterReportsOnlyInItsSectors() {
         val use = Consumption(UUID.randomUUID(), q("2"))

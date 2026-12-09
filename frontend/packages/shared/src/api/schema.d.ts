@@ -5776,6 +5776,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/{id}/planned-materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Previsto exato de quantity concluídas e lost perdidas na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto dos kits que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa. */
+        get: {
+            parameters: {
+                query: {
+                    pieceIndex: number;
+                    stepIndex: number;
+                    quantity: number;
+                    lost?: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlannedMaterial"][];
+                    };
+                };
+                /** @description Índice ou quantidade fora do formato */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente nesta unidade, ou etapa fora do roteiro ou do alcance */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/consumption": {
         parameters: {
             query?: never;

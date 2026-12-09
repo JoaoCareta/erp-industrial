@@ -231,6 +231,7 @@ integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchase
 integration|erp.MaterialUseFlowTest#consumptionBeyondTheReserveGoesNegativeAndAlerts
 integration|erp.MaterialUseFlowTest#eachReportConsumesTheInputsOfItsStepFromTheReservation
 integration|erp.MaterialUseFlowTest#reportStoresPlannedActualAndAverageCost
+integration|erp.MaterialUseFlowTest#theBoardReadsTheExactPlannedOfTheTypedPieces
 integration|erp.MaterialUseFlowTest#theLossAddsToTheShortageAndTheArrivalCoversIt
 integration|erp.MaterialUseFlowTest#theMigrationCopiesEachOldReportFromItsStockDebit
 integration|erp.MaterialUseFlowTest#theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss
@@ -808,7 +809,7 @@ ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libe
 ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#a perda de acesso à peça entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#apontamento registra só a perda da etapa e mostra as perdas no histórico
-ui|tests/kanban.test.tsx#apontar sem material envia lista vazia
+ui|tests/kanban.test.tsx#apontar sem mexer envia lista vazia
 ui|tests/kanban.test.tsx#ausência de ordem liberada e falha da consulta permitem atualizar o quadro
 ui|tests/kanban.test.tsx#bloqueia clique duplo e conserva um apontamento posterior no armazenamento
 ui|tests/kanban.test.tsx#campos liberados da etapa aparecem no cartão e no detalhe do operador sem acesso às ordens
@@ -822,6 +823,7 @@ ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto e informa
 ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
 ui|tests/kanban.test.tsx#o histórico da fábrica marca o apontamento estornado
 ui|tests/kanban.test.tsx#o histórico de apontamentos fica oculto para quem só aponta
+ui|tests/kanban.test.tsx#o previsto exato do servidor substitui o estimado
 ui|tests/kanban.test.tsx#quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas
 ui|tests/kanban.test.tsx#recusa do estorno mostra a mensagem do servidor
 ui|tests/kanban.test.tsx#uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave
@@ -1339,6 +1341,7 @@ unit|erp.StageProjectionTest#recordedSectorWinsOverTheName
 unit|erp.StageProjectionTest#removesUnknownAndAmbiguousStepsAndOrphanReports
 unit|erp.StageProjectionTest#sectorialExecutionKeepsTheProductSegment
 unit|erp.StageProjectionTest#sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut
+unit|erp.StageProjectionTest#thePlannedIsReadOnlyFromAVisibleStep
 unit|erp.StageProjectionTest#theResponsibleIsTheLatestReportThatWasNotReversed
 unit|erp.StageProjectionTest#unknownSectorAndWithoutMatchOnlyWholePlantSees
 unit|erp.StageProjectionTest#unknownSectorFallsBackToTheName

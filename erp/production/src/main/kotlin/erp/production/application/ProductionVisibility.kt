@@ -11,6 +11,7 @@ import erp.production.api.Execution
 import erp.production.api.OrderLabel
 import erp.production.api.OrderView
 import erp.production.api.PieceProgress
+import erp.production.api.PlannedMaterial
 import erp.production.api.PreviewField
 import erp.production.api.ProtectedField
 import erp.production.api.StageLocator
@@ -85,6 +86,14 @@ class ProductionVisibility(
         val filter = viewing(actor, plant, view)
         if (filter.order(orders.get(plant, id)) == null) unavailableOrder()
         return execution(plant, filter, view, execution.detail(plant, id)) ?: unavailableOrder()
+    }
+
+    /** O previsto exato de [command] para o formulário do Kanban: só da etapa que a pessoa vê. */
+    fun planned(actor: Actor, plant: PlantId, id: UUID, command: StageCommand): List<PlannedMaterial> {
+        val filter = viewing(actor, plant, ProductionView.BOARD)
+        val order = orders.get(plant, id)
+        filter.order(order)?.let { filter.step(order, command.pieceIndex, command.stepIndex) } ?: unavailableOrder()
+        return execution.planned(plant, id, command)
     }
 
     /** Quem alcança só alguns setores aponta somente nas etapas desses setores e só o material previsto na etapa. */

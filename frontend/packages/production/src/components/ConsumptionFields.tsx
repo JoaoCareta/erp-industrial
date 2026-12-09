@@ -2,8 +2,18 @@ import React from "react";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import type { MaterialUse } from "../domain/execution";
 
-/** Um material do apontamento: o previsto da etapa (ausente no material incluído) e o consumo real digitado. */
-export type ConsumptionLine = { materialId: string; name: string; unitCode: string; planned?: string; real: string };
+/**
+ * Um material do apontamento: o previsto da etapa (ausente no material incluído; [estimated] enquanto o exato do servidor não
+ * chega) e o consumo real digitado.
+ */
+export type ConsumptionLine = {
+  materialId: string;
+  name: string;
+  unitCode: string;
+  planned?: string;
+  estimated?: boolean;
+  real: string;
+};
 
 type Props = {
   lines: ConsumptionLine[];
@@ -15,7 +25,7 @@ type Props = {
 
 /**
  * O consumo real de cada material do apontamento (Economia): a tela traz o previsto da etapa, o operador zera, altera ou inclui
- * outro material da OS. Tudo o que aparece aqui vai no apontamento, o zero inclusive.
+ * outro material da OS. Vai no apontamento só o que ele alterou ou incluiu, o zero inclusive.
  */
 export function ConsumptionFields({ lines, others, change, include }: Readonly<Props>) {
   if (!lines.length && !others.length) return null;
@@ -35,7 +45,11 @@ export function ConsumptionFields({ lines, others, change, include }: Readonly<P
             />{" "}
             {line.unitCode}
           </span>
-          {line.planned !== undefined && <small>{"Previsto " + displayQuantity(line.planned, line.unitCode)}</small>}
+          {line.planned !== undefined && (
+            <small>
+              {"Previsto " + displayQuantity(line.planned, line.unitCode) + (line.estimated ? " (estimado)" : "")}
+            </small>
+          )}
         </label>
       ))}
       {others.length > 0 && (

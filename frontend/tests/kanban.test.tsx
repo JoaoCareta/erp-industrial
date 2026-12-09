@@ -55,6 +55,9 @@ const afterCut = {
 const board = "production-orders/kanban",
   execution = "production-orders/vila/execution?view=board";
 type Handler = (path: string, method: string, body?: string) => unknown;
+/** O previsto exato do servidor; por padrão indisponível, e a tela fica com o estimado. */
+const offline = () => new Response("", { status: 503 });
+let exact: (path: string) => unknown = offline;
 function portal(handler: Handler, actions = ["production.read", "production.report"], managed = false) {
   vi.stubGlobal(
     "fetch",
@@ -64,17 +67,20 @@ function portal(handler: Handler, actions = ["production.read", "production.repo
           ? { accountId: "ana", units: [{ ...plant, actions, managed }] }
           : url.endsWith("/team")
             ? []
-            : await handler(
-                url.replace("/api/units/eduk/", ""),
-                checkNotNull(init.method, "método"),
-                init.body as string,
-              );
+            : url.includes("/planned-materials?")
+              ? exact(url.replace("/api/units/eduk/", ""))
+              : await handler(
+                  url.replace("/api/units/eduk/", ""),
+                  checkNotNull(init.method, "método"),
+                  init.body as string,
+                );
       return result instanceof Response ? result : new Response(JSON.stringify(result));
     }),
   );
   return render(<Workspace token={async () => "token"} logout={() => {}} />);
 }
 afterEach(() => {
+  exact = offline;
   cleanup();
   sessionStorage.clear();
   vi.unstubAllGlobals();
@@ -138,7 +144,7 @@ test("o apontamento já traz os materiais da etapa com o previsto e envia o real
   await change("Peças concluídas", "50");
   await change("Peças perdidas", "10");
   expect(field.value).toBe("12");
-  expect(screen.getByText("Previsto 12 PL")).toBeTruthy();
+  expect(screen.getByText("Previsto 12 PL (estimado)")).toBeTruthy();
   await change(plateField, "11,5");
   await change("Peças concluídas", "40");
   expect(field.value).toBe("11,5");
@@ -181,26 +187,41 @@ test("incluir outro material da OS só aparece para quem vê a OS inteira", asyn
   expect(screen.queryByRole("combobox", { name: "Incluir material da OS" })).toBeNull();
 });
 
-test("apontar sem material envia lista vazia", async () => {
+/** O previsto que o operador não alterou não vai: o servidor baixa o seu previsto exato, sem excesso nem economia. */
+test("apontar sem mexer envia lista vazia", async () => {
   let sent: unknown;
-  const bare = {
-    ...initial,
-    materials: [],
-    pieces: [{ ...initial.pieces[0], steps: [{ ...initial.pieces[0].steps[0], planned: undefined }] }],
-  };
   portal((path, method, body) => {
-    if (path === board) return [bare];
-    if (path === execution) return bare;
+    if (path === board) return [initial];
+    if (path === execution) return initial;
     sent = sentConsumption(body);
-    return bare;
+    return afterCut;
   });
   await click("Kanban");
   await click(cut);
-  await change("Peças concluídas", "2");
-  expect(screen.queryByLabelText(plateField)).toBeNull();
+  await change("Peças concluídas", "60");
+  expect(((await screen.findByLabelText(plateField)) as HTMLInputElement).value).toBe("12");
   await click("Registrar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   expect(sent).toEqual([]);
+});
+
+/** Economia: com o servidor à vista, a tela mostra o previsto exato da baixa automática, uma consulta por pausa na digitação. */
+test("o previsto exato do servidor substitui o estimado", async () => {
+  const asked: string[] = [];
+  exact = (path) => {
+    asked.push(path);
+    return [{ ...plates, quantity: "2" }];
+  };
+  portal((path) => (path === board ? [initial] : initial));
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "5");
+  await change("Peças concluídas", "50");
+  await change("Peças perdidas", "10");
+  expect(screen.getByText("Previsto 12 PL (estimado)")).toBeTruthy();
+  expect(await screen.findByText("Previsto 2 PL")).toBeTruthy();
+  expect(((await screen.findByLabelText(plateField)) as HTMLInputElement).value).toBe("2");
+  expect(asked).toEqual(["production-orders/vila/planned-materials?pieceIndex=0&stepIndex=0&quantity=50&lost=10"]);
 });
 
 /** A reserva não limita o apontamento: o que passa dela sai do livre ou deixa o estoque negativo, com alerta no painel. */
@@ -232,7 +253,7 @@ test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limp
       pieceIndex: 0,
       stepIndex: 0,
       quantity: 60,
-      consumption: [{ materialId: "branca", quantity: "12" }],
+      consumption: [],
     });
     saved = true;
     return afterCut;
@@ -521,7 +542,7 @@ test("apontamento registra só a perda da etapa e mostra as perdas no histórico
       pieceIndex: 0,
       stepIndex: 0,
       quantity: 0,
-      consumption: [{ materialId: "branca", quantity: "0.8" }],
+      consumption: [],
       lost: 4,
     });
     saved = true;

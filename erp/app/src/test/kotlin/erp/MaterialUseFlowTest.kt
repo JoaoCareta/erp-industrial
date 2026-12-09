@@ -168,6 +168,27 @@ class MaterialUseFlowTest @Autowired constructor(
     }
 
     /**
+     * Economia: o Kanban lê o previsto exato de N concluídas e M perdidas na etapa, com a mesma conta da baixa automática. Com
+     * 30 Chalés já cortados (um corte de 2 PL cobre 66), mais 3 não abrem corte; mais 30 e 10 perdidos abrem o segundo.
+     */
+    @Test fun theBoardReadsTheExactPlannedOfTheTypedPieces() {
+        publishVillage()
+        stockOf(painted, plate, "10")
+        stockOf(glue, gram, "50")
+        stockOf(carton, box, "100")
+        val order = create(100)
+        ok(put("$order/release"))
+        ok(report(order, 0, 0, 30))
+        fun planned(query: String) = read("$order/planned-materials?$query").values().associate {
+            it["name"].stringValue() to it["quantity"].stringValue() + " " + it["unitCode"].stringValue()
+        }
+        assertEquals(emptyMap<String, String>(), planned("pieceIndex=0&stepIndex=0&quantity=3"))
+        assertEquals(mapOf("Placa branca pintada" to "2 PL-$code"), planned("pieceIndex=0&stepIndex=0&quantity=30&lost=10"))
+        assertEquals(mapOf("Cola" to "5 G-$code"), planned("pieceIndex=0&stepIndex=1&quantity=10"))
+        assertEquals(404, mvc.get("$order/planned-materials?pieceIndex=0&stepIndex=9&quantity=1") { with(admin) }.andReturn().response.status)
+    }
+
+    /**
      * Composição, 7.2, e Economia: a OS liberada com falta baixa o que tem reservado; o que passar da reserva sai do saldo livre
      * e, sem os dois, o apontamento é aceito e o estoque fica negativo.
      */

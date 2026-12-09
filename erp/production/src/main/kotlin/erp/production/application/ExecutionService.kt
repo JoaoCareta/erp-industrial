@@ -2,10 +2,12 @@ package erp.production.application
 
 import erp.production.api.Execution
 import erp.production.api.MaterialCosts
+import erp.production.api.PlannedMaterial
 import erp.production.api.StageReportEntry
 import erp.production.api.StageReported
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
+import erp.production.domain.MaterialUse
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
@@ -43,6 +45,13 @@ class ExecutionService(
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun detail(plant: PlantId, id: UUID): Execution = RoutingProgress.of(repository.required(plant, id), reports.forOrder(plant, id))
+
+    /** O previsto exato do apontamento [command] sobre os já gravados, pela conta da baixa automática (o Kanban o mostra). */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun planned(plant: PlantId, id: UUID, command: StageCommand): List<PlannedMaterial> {
+        val order = repository.required(plant, id)
+        return MaterialUse.named(order, MaterialUse.planned(order, reports.forOrder(plant, id), command))
+    }
 
     /** Histórico consolidado para quem administra a fábrica: os últimos [HISTORY_LIMIT] apontamentos, do mais recente. */
     @Transactional(readOnly = true)

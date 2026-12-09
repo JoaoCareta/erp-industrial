@@ -134,10 +134,12 @@ object MaterialUse {
      */
     fun plan(order: ProductionOrder, reports: List<StageReport>, pieceIndex: Int, stepIndex: Int, available: Long): List<PlannedMaterial> {
         if (available <= 0) return emptyList()
-        val planned = planned(order, reports, StageCommand(pieceIndex, stepIndex, minOf(available, Int.MAX_VALUE.toLong()).toInt()))
-        return order.materials.mapNotNull { material ->
-            planned[material.materialId]?.takeIf { it.signum() > 0 }
-                ?.let { PlannedMaterial(material.materialId, material.name, material.unitCode, Quantity.of(it)) }
-        }
+        return named(order, planned(order, reports, StageCommand(pieceIndex, stepIndex, minOf(available, Int.MAX_VALUE.toLong()).toInt())))
+    }
+
+    /** O previsto ([planned]) de cada material que consome algo, com nome e unidade, na ordem dos materiais da OS. */
+    fun named(order: ProductionOrder, planned: Map<UUID, BigDecimal>): List<PlannedMaterial> = order.materials.mapNotNull { material ->
+        planned[material.materialId]?.takeIf { it.signum() > 0 }
+            ?.let { PlannedMaterial(material.materialId, material.name, material.unitCode, Quantity.of(it)) }
     }
 }

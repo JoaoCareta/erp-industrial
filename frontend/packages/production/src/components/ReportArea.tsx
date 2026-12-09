@@ -52,6 +52,8 @@ export function ReportArea({ work, target, step, command, send, resume }: Readon
   if (target.finished || step.available === "0") return null;
   return (
     <ReportForm
+      orderId={work.orderId}
+      pieceIndex={target.pieceIndex}
       step={step}
       materials={work.materials}
       save={(quantity, consumption, lost) => {

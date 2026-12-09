@@ -37,6 +37,11 @@ export const productionPaths = {
   receiptLines: (id: string) => order(id) + "/receipt-lines",
   /** Necessário, disponível e falta de cada material da OS (composição, 5.4). */
   materials: (id: string) => order(id) + "/materials",
+  /** O previsto exato de concluídas e perdidas na etapa, pela conta da baixa automática (Economia). */
+  plannedMaterials: (id: string, at: { pieceIndex: number; stepIndex: number; quantity: number; lost: number }) =>
+    order(id) +
+    "/planned-materials?" +
+    new URLSearchParams(Object.entries(at).map(([k, v]) => [k, String(v)])).toString(),
   /** O mesmo aviso antes de criar a OS, pela versão e pelo lote escolhidos. */
   preview: (productId: string, version: number, quantity: string) =>
     orders + "/materials?" + new URLSearchParams({ productId, version: String(version), quantity }).toString(),
