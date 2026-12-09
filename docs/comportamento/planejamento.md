@@ -37,7 +37,7 @@ A interface testa `planning.write` e, para a reposição, `stock.unit` (conta ge
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
 | Capacidade limitada pela peça mais escassa (livre ÷ por kit) | — | `PlanningRulesTest#capacityIsLimitedByTheScarcestPart()` |
-| Saldo de peça vem do Estoque (`PartStock`): concluídas na última etapa das OS de montagem + lançamentos manuais − efeito das separações | — | `ProductionOrderTest#capacityUsesFreePartsAndIgnoresReplayedAssembly()`; `ProductionOrderTest#mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce()` |
+| Saldo de peça vem do Estoque (`PartStock`): concluídas na última etapa das OS de montagem + lançamentos manuais − efeito das separações; a capacidade e a separação só veem a peça pronta (o movimento antigo sem etapa é pronto), nunca as paradas numa etapa (ADR 0017); a conferência do estorno, que antes morava aqui (`PartReversalCheck`), saiu para o Estoque | — | `PartStageStockTest#capacityIgnoresPartsStoppedAtOtherStages()`; `PartStageStockTest#oldMovementsWithoutStageStayReady()`; `ProductionOrderTest#capacityUsesFreePartsAndIgnoresReplayedAssembly()`; `ProductionOrderTest#mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce()` |
 | Separação só em OS liberada, de montagem, até os kits a separar | 409 "Confira o saldo a separar da OS" | `ProductionOrderTest#concurrentAssemblyOrdersCannotSeparateTheLastKitTwice()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
 | Estorno da última etapa da peça (Economia; desde o estoque de peças, pelo Estoque, `PartStockEntries.reverse`): na transação do estorno, depois da trava da OS, trava as peças e exige livre que cubra o que sai das concluídas, com o excedente pronto contado uma vez | 409 "As peças deste apontamento já seguiram no roteiro" | `PartStageRulesTest#aReversalTakesOnlyFreeCompletedParts()`; `PortContractTest#reversingPartsWithoutFreeBalanceIsAConflict()`; `ProductionOrderTest#reversalRacingTheSeparationNeverTakesSeparatedParts()`; `ExcessStockFlowTest#reversingTheLastStepCountsReadyOnce()` |
 | Separação exige livre suficiente de cada peça do kit | 409 "Saldo livre insuficiente para {peça}" | `ProductionOrderTest#separationMovesSharedCapacityAndReceiptConsumesItOnce()` |
@@ -64,7 +64,7 @@ O único ouvinte é `PlantChangeRelay` (Painel), `@TransactionalEventListener(AF
 
 - Produção: `ProductionOrders` (OS liberadas, bloqueio, kits conferidos).
 - Engenharia: `ProductionCatalog` (fichas).
-- Estoque: `PartStock` (saldo de peças), `AssemblyStock` (bloqueio de peças, separações, efeitos), `MaterialBalances` (consumo e saldos por janela).
+- Estoque: `PartStock` (saldo de peças, só o pronto), `AssemblyStock` (bloqueio de peças, separações, efeitos), `MaterialBalances` (consumo e saldos por janela).
 - Acesso: `OperationAudit` (`SEPARATION_CANCEL`).
 - Publica `PlanningQueries` (`week`, `assembly`) para o Painel.
 - Janela semanal fixa de 168 horas; sem `offset`, a reposição usa o fuso do calendário da fábrica (`plant_calendar`, padrão `America/Sao_Paulo`), o mesmo do Painel e do período padrão da tela; `MAX_OFFSET_MINUTES = 1080`.

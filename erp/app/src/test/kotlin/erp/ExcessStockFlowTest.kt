@@ -17,6 +17,7 @@ import erp.shared.kernel.UnitCost
 import erp.stock.api.NegativeStock
 import erp.stock.api.PartDemand
 import erp.stock.api.StockPart
+import erp.stock.api.StockPartsAllocated
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
@@ -27,6 +28,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
@@ -47,6 +50,7 @@ import java.util.UUID
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class ExcessStockFlowTest @Autowired constructor(
     val mvc: MockMvc,
     val json: ObjectMapper,
@@ -412,7 +416,7 @@ class ExcessStockFlowTest @Autowired constructor(
      * A OS-1 (liberada antes, Corte sem apontar) e a OS-2 precisam de A; as 5 de A·Corte que a OS-3 manda ao estoque vão para a
      * OS-1, que corta 5 a menos e devolve ao livre os 10 L de tinta delas.
      */
-    @Test fun entryIsReservedForTheOldestReleasedOrderThatStillNeedsIt() {
+    @Test fun entryIsReservedForTheOldestReleasedOrderThatStillNeedsIt(events: ApplicationEvents) {
         val first = releasedOrder(paintStock = "1000")
         anotherOrder()
         report(anotherOrder(), 0, "stock")
@@ -421,6 +425,8 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(listOf(key(first) to "10"), releases())
         assertEquals(0L, checkNotNull(cut())["free"].longValue())
         assertEquals(listOf(key(first) to 5), allocated())
+        val given = events.stream(StockPartsAllocated::class.java).toList()
+        assertEquals(listOf(UUID.fromString(key(first))), given.map { it.orderId })
     }
 
     /** A OS-1 precisa de 3 e a OS-2 de 1: das 5 que entram, 3 e 1 são reservadas e 1 fica livre. */
