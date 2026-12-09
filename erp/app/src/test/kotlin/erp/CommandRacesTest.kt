@@ -538,7 +538,8 @@ class CommandRacesTest @Autowired constructor(
         val order = "$base/$id"
         put(order, mapOf("productId" to product, "version" to 1, "quantity" to 10))
         put("$order/release")
-        transaction.executeWithoutResult { demand.receive(PlantId(plant), id, listOf(StockPart(UUID.randomUUID(), 0, 1, 5, null))) }
+        val parts = listOf(StockPart(UUID.randomUUID(), 0, 1, 5, null))
+        transaction.executeWithoutResult { demand.receive(GroupId(group), PlantId(plant), id, parts, Actor("teste", "Estoque")) }
         put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 35))
         put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 38))
         val closure = putting("$order/closure", mapOf("reason" to "Lote encerrado"))

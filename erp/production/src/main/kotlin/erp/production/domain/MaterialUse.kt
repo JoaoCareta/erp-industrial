@@ -107,14 +107,12 @@ object MaterialUse {
 
     /**
      * Correção 1 da Fase 7 (decisão do controlador): o item direto sai na última etapa, pelos kits que o roteiro terminou entre
-     * [before] e [after], com conta cumulativa: com o lote inteiro terminado, sai o necessário inteiro da OS. Sem apontamento
-     * vivo, nenhum kit saiu: os kits das peças prontas do estoque levam o item direto no primeiro apontamento.
+     * [from] e [to], com conta cumulativa: com o lote inteiro terminado, sai o necessário inteiro da OS. Os kits que as peças
+     * prontas do estoque completam saem na recepção ([StockParts.directDebit]): o apontamento os tem nos dois lados.
      */
-    private fun direct(order: ProductionOrder, before: List<StageReport>, after: List<StageReport>): Map<UUID, BigDecimal> {
+    internal fun direct(order: ProductionOrder, from: Long, to: Long): Map<UUID, BigDecimal> {
         val lot = order.quantity.toBigDecimal()
         fun BigDecimal.consumed(kits: Long) = (this * kits.toBigDecimal()).divide(lot, Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
-        fun kits(reports: List<StageReport>) = if (reports.all { it.reversed }) 0 else RoutingProgress.finished(order, reports)
-        val (from, to) = kits(before) to kits(after)
         return order.direct().mapValues { (_, total) -> total.consumed(to) - total.consumed(from) }.filterValues { it.signum() != 0 }
     }
 
@@ -126,7 +124,7 @@ object MaterialUse {
         reports.groupBy { it.pieceIndex to it.stepIndex }.flatMap { (at, work) ->
             automatic(order, at.first, at.second, Pieces(0), work.pieces()).entries
         }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.fold(BigDecimal.ZERO, BigDecimal::add) }
-            .plus(direct(order, emptyList(), reports))
+            .plus(direct(order, RoutingProgress.finished(order, emptyList()), RoutingProgress.finished(order, reports)))
 
     /**
      * O previsto de um apontamento ([command]) sobre os já gravados ([reports]): o que a baixa automática leva de cada material
@@ -140,7 +138,7 @@ object MaterialUse {
             StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, emptyList(), "", Instant.EPOCH, command.lost)
         val units = Pieces(command.quantity.toLong() + command.lost, command.excess.toLong() + command.excessLost)
         return automatic(order, command.pieceIndex, command.stepIndex, before, units)
-            .plus(direct(order, reports, reports + reported))
+            .plus(direct(order, RoutingProgress.finished(order, reports), RoutingProgress.finished(order, reports + reported)))
     }
 }
 

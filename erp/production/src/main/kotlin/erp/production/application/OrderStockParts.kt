@@ -14,6 +14,9 @@ import erp.stock.api.StockedParts
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /**
@@ -28,15 +31,23 @@ class OrderStockParts(
     private val reservations: StockReservations,
     private val entries: PartStockEntries,
     private val catalog: ProductionCatalog,
+    private val clock: Clock,
 ) : PartDemand {
-    /** Grava as peças novas na OS e devolve ao livre o material que ela deixa de usar (Decisão 9); a repetição não muda nada. */
+    /**
+     * Grava as peças novas na OS, devolve ao livre o material que ela deixa de usar (Decisão 9) e baixa a caixa dos kits que
+     * elas completam ([StockParts.directDebit]), pela reserva, com a chave da recepção; a repetição não muda nada.
+     */
     @Transactional(propagation = MANDATORY)
-    override fun receive(plant: PlantId, order: UUID, parts: List<StockPart>) {
+    override fun receive(group: GroupId, plant: PlantId, order: UUID, parts: List<StockPart>, actor: Actor) {
         val current = orders.required(plant, order)
         val fresh = StockParts.receivable(current, parts)
         if (fresh.isEmpty()) return
         stockParts.add(plant, order, fresh)
         reservations.reduce(plant, order, StockParts.materialsToRelease(current, fresh))
+        val box = StockParts.directDebit(current, reports.forOrder(plant, order, emptyMap()), fresh)
+        if (box.isEmpty()) return
+        val key = UUID.nameUUIDFromBytes("receive:$order:${fresh.first().movementId}".toByteArray())
+        reservations.consume(group, plant, order, key, box, actor, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS))
     }
 
     /**

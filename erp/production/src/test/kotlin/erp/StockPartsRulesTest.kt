@@ -115,19 +115,41 @@ class StockPartsRulesTest {
         assertEquals(listOf<Any>(plate.materialId, plate.unitId, "PL"), listOf(line.materialId, line.unitId, line.unitCode))
     }
 
-    /** Os kits das peças prontas do estoque levam o item direto (a caixa) no primeiro apontamento, nunca antes. */
-    @Test fun readyStockKitsTakeTheirBoxAtTheFirstReport() {
-        val ink = OrderMaterial(UUID.randomUUID(), "Tinta", UUID.randomUUID(), "L", q("0.1"), q("10"))
-        val box = OrderMaterial(UUID.randomUUID(), "Caixa", UUID.randomUUID(), "un", q("1"), q("100"))
-        val inked = panel.copy(inputs = listOf(PieceInput(ink.materialId, "Corte", q("0.1"))))
-        val boxed = order.copy(pieces = listOf(inked), materials = listOf(ink, box), stockParts = listOf(stock(3, 5)))
-        assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(boxed, emptyList()))
-        val first = MaterialUse.planned(boxed, emptyList(), StageCommand(0, 0, 10))
-        assertEquals(listOf(q("1"), q("5")), listOf(ink, box).map { Quantity.of(checkNotNull(first[it.materialId])) })
+    /** O Painel leva 0,10 L de tinta por peça no Corte; a caixa (1 por kit) é item direto, que sai com os kits terminados. */
+    private val ink = OrderMaterial(UUID.randomUUID(), "Tinta", UUID.randomUUID(), "L", q("0.1"), q("10"))
+    private val box = OrderMaterial(UUID.randomUUID(), "Caixa", UUID.randomUUID(), "un", q("1"), q("100"))
+    private val boxed = order.copy(
+        pieces = listOf(panel.copy(inputs = listOf(PieceInput(ink.materialId, "Corte", q("0.1"))))),
+        materials = listOf(ink, box),
+    )
+
+    private fun boxes(on: ProductionOrder, reports: List<StageReport>, vararg parts: StockPart) =
+        StockParts.directDebit(on, reports, parts.toList()).associate { it.name to it.quantity }
+
+    /** A caixa dos kits que as prontas do estoque completam sai na recepção, uma vez: antes ou depois dos apontamentos. */
+    @Test fun readyStockPaysTheBoxOfTheKitsItCompletes() {
+        assertEquals(mapOf("Caixa" to q("5")), boxes(boxed, emptyList(), stock(3, 5)))
+        assertEquals(mapOf("Caixa" to q("5")), boxes(boxed, listOf(report(0, 10), report(1, 10)), stock(3, 5)))
+        assertEquals(mapOf("Caixa" to q("100")), boxes(boxed, emptyList(), stock(3, 100)))
+        assertEquals(mapOf("Caixa" to q("3")), boxes(boxed.copy(stockParts = listOf(stock(3, 2))), emptyList(), stock(3, 3)))
+        assertEquals(emptyMap<String, Any>(), boxes(boxed, emptyList(), stock(1, 5)))
+        val pair = boxed.copy(pieces = boxed.pieces + panel.copy(name = "Fundo", partId = UUID.randomUUID()))
+        assertEquals(emptyMap<String, Any>(), boxes(pair, emptyList(), stock(3, 5)))
+        assertEquals(emptyMap<String, Any>(), boxes(boxed.copy(productSteps = listOf(RouteStep("Embalagem"))), emptyList(), stock(3, 5)))
+    }
+
+    /**
+     * Depois da recepção, os apontamentos só levam a caixa dos kits novos: o previsto do Corte não mostra a caixa, com ou sem
+     * apontamento vivo, e a última etapa leva a dos kits que ela termina.
+     */
+    @Test fun reportsNeverPayTheBoxOfReadyStockKits() {
+        val received = boxed.copy(stockParts = listOf(stock(3, 5)))
+        assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(received, emptyList()))
         val cut = report(0, 10)
-        assertEquals(null, MaterialUse.planned(boxed, listOf(cut), StageCommand(0, 0, 10))[box.materialId])
-        val again = MaterialUse.planned(boxed, listOf(cut.copy(reversed = true)), StageCommand(0, 0, 10))
-        assertEquals(q("5"), Quantity.of(checkNotNull(again[box.materialId])))
+        assertNull(MaterialUse.planned(received, emptyList(), StageCommand(0, 0, 10))[box.materialId])
+        assertNull(MaterialUse.planned(received, listOf(cut.copy(reversed = true)), StageCommand(0, 0, 10))[box.materialId])
+        val painted = listOf(cut, report(1, 10))
+        assertEquals(q("10"), Quantity.of(checkNotNull(MaterialUse.planned(received, painted, StageCommand(0, 2, 10))[box.materialId])))
     }
 
     @Test fun closingReturnsWhatIsStillWaiting() {

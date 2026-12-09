@@ -7,6 +7,7 @@ import erp.shared.kernel.RouteStep
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockPart
 import java.math.BigDecimal
+import java.util.UUID
 
 /**
  * Peças do estoque na OS (Decisões 3, 4, 8 e 9 do plano do estoque de peças). A peça recebida na etapa k do roteiro dela não
@@ -60,10 +61,22 @@ object StockParts {
                 used(order).map { (material, used) -> material to used - (now[material] ?: BigDecimal.ZERO) }
             }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.fold(BigDecimal.ZERO, BigDecimal::add) }
-        return order.materials.mapNotNull { material ->
-            released[material.materialId]?.takeIf { it.signum() > 0 }?.let {
-                ReservationLine(material.materialId, material.unitId, Quantity.of(it), material.name, material.unitCode)
-            }
+        return lines(order, released)
+    }
+
+    /**
+     * O item direto (a caixa) dos kits que as [parts] completam ao chegar, com os [reports] da OS: sai na recepção, porque
+     * nenhum apontamento termina esses kits; os kits que o apontamento termina seguem levando o dele.
+     */
+    fun directDebit(order: ProductionOrder, reports: List<StageReport>, parts: List<StockPart>): List<ReservationLine> {
+        val received = order.copy(stockParts = order.stockParts + parts)
+        val kits = RoutingProgress.finished(order, reports) to RoutingProgress.finished(received, reports)
+        return lines(order, MaterialUse.direct(order, kits.first, kits.second))
+    }
+
+    private fun lines(order: ProductionOrder, amounts: Map<UUID, BigDecimal>) = order.materials.mapNotNull { material ->
+        amounts[material.materialId]?.takeIf { it.signum() > 0 }?.let {
+            ReservationLine(material.materialId, material.unitId, Quantity.of(it), material.name, material.unitCode)
         }
     }
 

@@ -58,7 +58,10 @@ interface PartStockEntries {
  */
 data class StockPart(val movementId: UUID, val pieceIndex: Int, val stepIndex: Int, val quantity: Int, val unitCost: UnitCost?)
 
-/** Implementado pela Produção (ADR 0002). Na transação de quem chama; a OS já está travada. */
+/**
+ * Implementado pela Produção (ADR 0002). Na transação de quem chama; a OS já está travada. A caixa dos kits que as peças
+ * prontas completam sai na recepção, em nome do [Actor].
+ */
 interface PartDemand {
-    fun receive(plant: PlantId, order: UUID, parts: List<StockPart>)
+    fun receive(group: GroupId, plant: PlantId, order: UUID, parts: List<StockPart>, actor: Actor)
 }

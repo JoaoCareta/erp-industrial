@@ -282,7 +282,7 @@ class ExcessStockFlowTest @Autowired constructor(
 
     /** 5 de A·Corte entram na Pintura da OS ao custo da reserva, R$ 4,00, como o Estoque as entrega. */
     private fun receive(order: String, movement: UUID = UUID.randomUUID()) =
-        demand.receive(plant, id(order), listOf(StockPart(movement, 0, 1, 5, UnitCost.of(BigDecimal("4")))))
+        demand.receive(group, plant, id(order), listOf(StockPart(movement, 0, 1, 5, UnitCost.of(BigDecimal("4")))), Actor("t", "E"))
 
     private fun paint() = read("$units/stock/materials/${paint.id}")
 

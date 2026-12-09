@@ -1,6 +1,7 @@
 package erp.stock.adapters.persistence
 
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -57,13 +58,18 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         part,
     )
 
-    override fun forMoves(plant: PlantId, ids: Collection<UUID>, parts: Collection<UUID>): List<PartEvent> = db.query(
-        "select * from piece_movement where plant_id=? and (id in (${ids.toList().marks()}) or part_id in (${parts.toList().marks()})) order by created_at,id",
-        event,
-        plant.value,
-        *ids.toTypedArray(),
-        *parts.toTypedArray(),
-    )
+    /** Os movimentos de cada peça saem inteiros e em ordem no lote dela: o [erp.stock.domain.PartLedger] só os compara na peça. */
+    override fun forMoves(plant: PlantId, ids: Collection<UUID>, parts: Collection<UUID>): List<PartEvent> {
+        fun read(column: String, keys: Collection<UUID>) = keys.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                "select * from piece_movement where plant_id=? and $column in (${chunk.marks()}) order by created_at,id",
+                event,
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }
+        return (read("part_id", parts) + read("id", ids)).distinctBy { it.id }
+    }
 
     override fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry> {
         val after = pageCursor(cursor, 2) { listOf(LocalDateTime.parse(it[0]), UUID.fromString(it[1])) }

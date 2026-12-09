@@ -13,6 +13,8 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
 import erp.stock.api.NegativeStock
+import erp.stock.api.PartDemand
+import erp.stock.api.StockPart
 import erp.stock.api.StockWentNegative
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -50,6 +52,7 @@ class MaterialUseFlowTest @Autowired constructor(
     val parts: PartSheetService,
     val db: JdbcTemplate,
     val negative: NegativeStock,
+    val demand: PartDemand,
 ) {
     private val group = GroupId("mundo-eduk")
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
@@ -414,5 +417,58 @@ class MaterialUseFlowTest @Autowired constructor(
             ),
             pieces.values().map { piece -> piece["inputs"].values().map { it.texts(*fields) } },
         )
+    }
+
+    /** Uma OS de 10 Vilas liberada, com saldo para o lote inteiro; a caixa tem 100. */
+    private fun releasedVillage(): String {
+        publishVillage()
+        stockOf(painted, plate, "10")
+        stockOf(glue, gram, "50")
+        stockOf(carton, box, "100")
+        return create(10).also { ok(put("$it/release")) }
+    }
+
+    /** O Estoque entrega à OS [chalets] Chalés e [houses] Casinhas prontos (na etapa depois da última de cada roteiro). */
+    private fun receiveReady(order: String, chalets: Int, houses: Int) {
+        val parts = listOf(StockPart(UUID.randomUUID(), 0, 2, chalets, null), StockPart(UUID.randomUUID(), 1, 1, houses, null))
+        val id = UUID.fromString(order.substringAfterLast('/'))
+        demand.receive(group, PlantId("eduk"), id, parts.filter { it.quantity > 0 }, Actor("teste", "Estoque"))
+    }
+
+    /** Correção do I1: o lote inteiro coberto por peças prontas leva a caixa na recepção, e o encerramento não a devolve. */
+    @Test fun readyStockCoveringTheWholeLotTakesTheBoxOnArrival() {
+        val order = releasedVillage()
+        receiveReady(order, 10, 20)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+        ok(put("$order/closure", mapOf("reason" to "Lote encerrado")))
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /** Correção do I1: as prontas que chegam depois de um apontamento vivo levam a caixa dos kits que elas completam. */
+    @Test fun readyStockAfterAReportTakesTheBoxOfTheKitsItCompletes() {
+        val order = releasedVillage()
+        ok(report(order, 1, 0, 20))
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        receiveReady(order, 10, 0)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /**
+     * Correção do I1: o estorno do apontamento que terminou kits, com outros vivos, devolve só a caixa dele; a dos kits das
+     * prontas continua baixada, e o novo apontamento a leva de novo.
+     */
+    @Test fun reversingAReportKeepsTheBoxOfTheReadyStockKits() {
+        val order = releasedVillage()
+        receiveReady(order, 5, 10)
+        assertEquals(listOf("95", "5", "90"), balance(carton))
+        ok(report(order, 0, 0, 5))
+        ok(report(order, 0, 1, 5))
+        val houses = UUID.randomUUID()
+        ok(put("$order/reports/$houses", mapOf("pieceIndex" to 1, "stepIndex" to 0, "quantity" to 10)))
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+        ok(put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to houses)))
+        assertEquals(listOf("95", "5", "90"), balance(carton))
+        ok(report(order, 1, 0, 10))
+        assertEquals(listOf("90", "0", "90"), balance(carton))
     }
 }

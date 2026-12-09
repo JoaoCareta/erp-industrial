@@ -147,7 +147,10 @@ class PortContractTest @Autowired constructor(
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun receivingStockPartsOutsideATransactionIsRefused() {
-        assertThrows<IllegalTransactionStateException> { demand.receive(plant, order, listOf(StockPart(order, 0, 1, 1, null))) }
+        val parts = listOf(StockPart(order, 0, 1, 1, null))
+        assertThrows<IllegalTransactionStateException> {
+            demand.receive(GroupId("mundo-eduk"), plant, order, parts, Actor("local", "contrato"))
+        }
     }
 
     /** A OS que recebe peças do estoque reserva menos (Decisão 9): a OS sem reserva não tem o que devolver, e nada muda. */
