@@ -128,5 +128,23 @@ fun JsonNode.nonZeroDecimal(format: String, zero: String): java.math.BigDecimal 
     return if (text.startsWith("-")) value.negate() else value
 }
 
+/** Decimal digitado, zero ou mais, como texto com até 12 inteiros e duas casas (ADR 0016); fora do formato, [format]. */
+fun JsonNode.typedDecimal(format: String): java.math.BigDecimal = erp.shared.kernel.DecimalText.parse(decimalText(format)) { format }
+
+/** Item `{materialId, quantity}` de uma lista de material: o material e a quantidade ainda por ler; sem os dois, [message]. */
+fun JsonNode.materialItem(message: String): Pair<java.util.UUID, JsonNode> {
+    val id = get("materialId")?.takeIf { it.isString }?.let { runCatching { java.util.UUID.fromString(it.stringValue()) }.getOrNull() }
+    return erp.shared.kernel.ensureNotNull(id?.let { material -> get("quantity")?.let { material to it } }) { message }
+}
+
+/**
+ * O campo que virou lista e ainda aceita o objeto único da versão anterior: o array passa cada item por [item]; o objeto,
+ * por [single]. Ausente ou `null`, a lista vazia e nenhum objeto.
+ */
+fun <T, S> JsonNode?.listOrSingle(item: (JsonNode) -> T, single: (JsonNode) -> S): Pair<List<T>, S?> {
+    val node = this?.takeUnless { it.isNull } ?: return emptyList<T>() to null
+    return if (node.isArray) node.values().map(item) to null else emptyList<T>() to single(node)
+}
+
 /** Quantidade de material de uma entrada no estoque. */
 fun JsonNode.materialQuantity() = positiveDecimal("Informe uma quantidade com até duas casas decimais", "Informe uma quantidade positiva")

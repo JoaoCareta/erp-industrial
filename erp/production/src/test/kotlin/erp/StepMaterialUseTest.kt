@@ -8,6 +8,7 @@ import erp.production.api.PieceInput
 import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
+import erp.production.domain.ReportMaterials
 import erp.production.domain.StageCommand
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
@@ -48,10 +49,13 @@ class StepMaterialUseTest {
         quantity = perKit.toBigDecimal(),
     )
 
-    private fun report(piece: Int, step: Int, done: Int) = StageReport(UUID.randomUUID(), piece, step, done, null, "Ana", now)
+    private fun report(piece: Int, step: Int, done: Int) = StageReport(UUID.randomUUID(), piece, step, done, emptyList(), "Ana", now)
 
     private fun debit(piece: Int, step: Int, done: Int, reports: List<StageReport> = emptyList()) =
-        MaterialUse.debit(order, reports, StageCommand(piece, step, done, null, 0)).associate { it.materialId to it.quantity.toString() }
+        lines(order, reports, StageCommand(piece, step, done)).associate { it.materialId to it.quantity.toString() }
+
+    private fun lines(order: ProductionOrder, reports: List<StageReport>, command: StageCommand) =
+        ReportMaterials.debit(order, ReportMaterials.of(order, reports, command))
 
     /** A tinta da Pintura sai por Casa apontada (0,5 L por kit ÷ 2 Casas por kit), com conta cumulativa nas seis casas. */
     @Test fun thePieceStepMaterialLeavesPerReportedPiece() {
@@ -79,11 +83,11 @@ class StepMaterialUseTest {
         val box = OrderMaterial(UUID.randomUUID(), "Caixa", UUID.randomUUID(), "CX", q("1"), q("10"))
         val old = order.copy(materials = listOf(paint, plate, box), productSteps = emptyList())
         assertEquals(listOf(true, false, false), old.materials.map { MaterialUse.isAutomatic(old, it) })
-        val typed = StageCommand(0, 0, 20, Consumption(plate.materialId, q("2")), 0)
-        val cut = MaterialUse.debit(old, emptyList(), typed).associate { it.materialId to it.quantity.toString() }
+        val typed = StageCommand(0, 0, 20, adjustment = Consumption(plate.materialId, q("2")))
+        val cut = lines(old, emptyList(), typed).associate { it.materialId to it.quantity.toString() }
         assertEquals(mapOf(plate.materialId to "2"), cut)
         val painted = listOf(report(0, 0, 20))
-        val paintedAll = MaterialUse.debit(old, painted, StageCommand(0, 1, 20, null, 0)).associate {
+        val paintedAll = lines(old, painted, StageCommand(0, 1, 20)).associate {
             it.materialId to
                 it.quantity.toString()
         }

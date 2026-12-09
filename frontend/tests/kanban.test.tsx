@@ -34,7 +34,7 @@ const report = {
   quantity: 60,
   actor: "Ana",
   occurredAt: "2026-11-27T13:00:00Z",
-  consumption: { materialId: "branca", quantity: "12" },
+  consumption: [{ materialId: "branca", quantity: "12" }],
 };
 const afterCut = {
   ...initial,
@@ -327,7 +327,7 @@ test("ausência de ordem liberada e falha da consulta permitem atualizar o quadr
 test("valida quantidade e consumo, atualiza saldos recusados e registra uma etapa sem material", async () => {
   let put = 0,
     reads = 0;
-  const noMaterial = { ...initial, materials: [], reports: [{ ...report, consumption: null }] };
+  const noMaterial = { ...initial, materials: [], reports: [{ ...report, consumption: [] }] };
   portal((path, method) => {
     if (path === board) return [initial];
     if (path === execution) {
@@ -465,7 +465,7 @@ test("duas peças no mesmo corte compartilham a coluna e um envio pendente ident
 
 test("apontamento registra só a perda da etapa e mostra as perdas no histórico", async () => {
   let saved = false;
-  const lostReport = { ...report, requestId: "loss", quantity: 0, lost: 4, consumption: null };
+  const lostReport = { ...report, requestId: "loss", quantity: 0, lost: 4, consumption: [] };
   const afterLoss = {
     ...initial,
     reports: [lostReport],
@@ -511,7 +511,7 @@ test("quem administra os acessos consulta o histórico de apontamentos com pesso
     stage: "Corte Laser",
     quantity: 58,
     lost: 2,
-    consumption: null,
+    consumption: [],
     actor: "Ana",
     occurredAt: "2026-11-27T13:00:00Z",
   };

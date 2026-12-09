@@ -505,7 +505,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
       "put": {
-        "summary": "Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. O apontamento baixa sozinho os insumos das peças marcados na etapa (composição, 7.2): da reserva da OS e, no que passar dela, do saldo livre. Reenviar a mesma chave com os mesmos dados preserva peças e saldos.",
+        "summary": "Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos.",
         "parameters": [
           {
             "name": "plant",
@@ -568,7 +568,7 @@
             "description": "OS ausente ou fora dos setores visíveis"
           },
           "409": {
-            "description": "OS não liberada, quantidade indisponível na etapa, material sem reserva nem saldo livre (\"Faltam {quantidade} {unidade} de {material} para apontar\") ou chave reutilizada com outros dados"
+            "description": "OS não liberada, quantidade indisponível na etapa, material repetido no apontamento ou fora da ficha da OS, sobra maior que o previsto no ajuste da versão anterior, ou chave reutilizada com outros dados"
           }
         }
       }
@@ -7788,6 +7788,41 @@
           }
         ]
       },
+      "TypedConsumption": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "quantity"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[0-9]{1,12}(\\.[0-9]{1,2})?$",
+            "description": "Consumo real do material no apontamento, na unidade de referência do material da OS, com até duas casas (ADR 0016); zero não consome."
+          }
+        }
+      },
+      "ReportedConsumption": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "quantity"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Consumo real que o apontamento baixou do material, em texto decimal na unidade de referência do material da OS."
+          }
+        }
+      },
       "StageConsumption": {
         "type": "object",
         "required": [
@@ -7802,7 +7837,7 @@
           "quantity": {
             "type": "string",
             "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,2})?$",
-            "description": "Ajuste do operador sobre a baixa automática (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. Na OS antiga, sem insumos nas peças, é o consumo informado."
+            "description": "Versão anterior: ajuste do operador sobre o previsto do material (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. O consumo real é o previsto mais o ajuste."
           }
         },
         "nullable": true
@@ -7839,7 +7874,18 @@
             "description": "Peças perdidas na etapa: saem do saldo e não seguem para a próxima. Concluídas mais perdidas precisam ser positivas."
           },
           "consumption": {
-            "$ref": "#/components/schemas/StageConsumption"
+            "description": "A lista do consumo real, um item por material da OS, sem repetir; vazia é permitida. O objeto único da versão anterior é o ajuste sobre o previsto de um material.",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TypedConsumption"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/StageConsumption"
+              }
+            ]
           }
         }
       },
@@ -8025,7 +8071,10 @@
             "maximum": 2147483647
           },
           "consumption": {
-            "$ref": "#/components/schemas/StageConsumption"
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportedConsumption"
+            }
           },
           "actor": {
             "type": "string"
@@ -8075,7 +8124,10 @@
             "maximum": 2147483647
           },
           "consumption": {
-            "$ref": "#/components/schemas/StageConsumption"
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportedConsumption"
+            }
           },
           "actor": {
             "type": "string"
@@ -8083,6 +8135,10 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "O apontamento foi estornado; ausente quando não foi."
           }
         }
       },

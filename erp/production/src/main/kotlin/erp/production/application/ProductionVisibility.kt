@@ -86,7 +86,7 @@ class ProductionVisibility(
         return execution(plant, filter, view, execution.detail(plant, id)) ?: unavailableOrder()
     }
 
-    /** Quem alcança só alguns setores aponta somente nas etapas desses setores, sem consumo de material da OS inteira. */
+    /** Quem alcança só alguns setores aponta somente nas etapas desses setores e só o material previsto na etapa. */
     fun report(actor: Actor, plant: PlantId, id: UUID, request: UUID, command: StageCommand): Execution {
         val view = ProductionView.BOARD
         val reading = authorizer.scope(actor, view.open, plant)
@@ -96,7 +96,8 @@ class ProductionVisibility(
         if (filter.order(order) == null) unavailableOrder()
         val sector = filter.reportSector(order, command, reading, writing)
         val access = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector)
-        val result = execution.report(access.group, plant, id, request, command, actor, access.actorName)
+        val whole = StageProjection.wholePlant(reading, writing)
+        val result = execution.report(access.group, plant, id, request, command, actor, access.actorName, whole)
         return execution(plant, filter, view, result) ?: unavailableOrder()
     }
 

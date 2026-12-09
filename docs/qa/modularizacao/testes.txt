@@ -227,10 +227,14 @@ integration|erp.MaterialPriceTest#competingEqualPricesAuditOnce
 integration|erp.MaterialPriceTest#onlyWhoSeesPricesChangesThem
 integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase
 integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
+integration|erp.MaterialUseFlowTest#consumptionBeyondTheReserveGoesNegativeAndAlerts
 integration|erp.MaterialUseFlowTest#eachReportConsumesTheInputsOfItsStepFromTheReservation
+integration|erp.MaterialUseFlowTest#reportStoresPlannedActualAndAverageCost
 integration|erp.MaterialUseFlowTest#theLossAddsToTheShortageAndTheArrivalCoversIt
+integration|erp.MaterialUseFlowTest#theMigrationCopiesEachOldReportFromItsStockDebit
 integration|erp.MaterialUseFlowTest#theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss
 integration|erp.MaterialUseFlowTest#theOrderCopiesTheInputsOfEachPartWithTheirStep
+integration|erp.MaterialUseFlowTest#theTypedConsumptionIsCheckedBeforeAnythingLeaves
 integration|erp.MaterialUseFlowTest#withoutReservationNorFreeBalanceTheReportLeavesTheStockNegative
 integration|erp.OrderShortageFlowTest#releasingAnywayReservesWhatIsFreeAndShowsTheShortage
 integration|erp.OrderShortageFlowTest#theOrderNeedsTheCuttingPlateByWholeCut
@@ -614,6 +618,7 @@ ui|tests/domain-engineering.test.ts#catálogo > rótulos, tipos e valores inicia
 ui|tests/domain-engineering.test.ts#corte > capacidade do corte
 ui|tests/domain-engineering.test.ts#corte > etapa de corte pelo nome ou a primeira do roteiro
 ui|tests/domain-engineering.test.ts#corte > minutos por kit só na etapa de corte com rendimento e tempo
+ui|tests/domain-engineering.test.ts#ficha técnica > a ficha abre com duas casas e recusa antes de enviar o número com mais casas
 ui|tests/domain-engineering.test.ts#ficha técnica > a ficha só publica com o setor de cada etapa, das peças e do produto
 ui|tests/domain-engineering.test.ts#ficha técnica > a linha sem roteiro segue a ficha da peça; a antiga que perde as etapas também
 ui|tests/domain-engineering.test.ts#ficha técnica > com parâmetros de corte, os minutos antigos da etapa de corte ficam de fora, como no servidor
@@ -652,6 +657,7 @@ ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
 ui|tests/domain-operations.test.ts#remessas > texto do pagamento
 ui|tests/domain-operations.test.ts#remessas > totais, perdas e conclusão
 ui|tests/domain-part.test.ts#ficha da peça no editor > Consumido em, sem escolha, é a etapa de corte para a placa e a primeira etapa para os demais
+ui|tests/domain-part.test.ts#ficha da peça no editor > a ficha da peça abre com duas casas e recusa antes de enviar o número com mais casas
 ui|tests/domain-part.test.ts#ficha da peça no editor > abre a versão publicada com a quantidade por peça em texto e a placa sem quantidade
 ui|tests/domain-part.test.ts#ficha da peça no editor > começa com um insumo em branco e sem etapas, com o roteiro de uma peça
 ui|tests/domain-part.test.ts#ficha da peça no editor > envia a quantidade por peça como número JSON exato; a placa vai sem quantidade e o padrão sem etapa
@@ -698,6 +704,7 @@ ui|tests/domain-production.test.ts#ordem de produção > rótulos e unidade do l
 ui|tests/domain-production.test.ts#ordem de produção > texto da liberação
 ui|tests/domain-production.test.ts#ordem de produção > título da liberação
 ui|tests/domain-subproduct.test.ts#custo por unidade > diz o que falta para calcular, preços antes das etapas
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a ficha do subproduto abre com duas casas e recusa antes de enviar o número com mais casas
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > começa com uma matéria-prima em branco e sem etapas
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > envia a quantidade como número JSON exato e o tempo nos parâmetros da etapa
@@ -708,7 +715,9 @@ ui|tests/engineering-conversion.test.tsx#a peça com ficha publicada usa essa fi
 ui|tests/engineering-conversion.test.tsx#a quantidade inválida não sai da tela e a recusa diz de qual peça é; cancelar volta à ficha
 ui|tests/engineering-conversion.test.tsx#quem não edita fichas não vê a conversão
 ui|tests/engineering-conversion.test.tsx#só converte a última versão do formato antigo, e só quem edita fichas
+ui|tests/engineering-draft.test.tsx#o rascunho com mais de duas casas retomado e publicado grava antes o valor arredondado
 ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depois de confirmar
+ui|tests/engineering-draft.test.tsx#o rascunho já com duas casas retomado e publicado não grava de novo
 ui|tests/engineering-draft.test.tsx#o rascunho salvo volta depois de recarregar e continua na mesma revisão
 ui|tests/engineering-draft.test.tsx#quem não edita fichas não consulta o rascunho
 ui|tests/engineering-editor.test.tsx#Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo peça
@@ -732,6 +741,7 @@ ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção
 ui|tests/engineering-part.test.tsx#a ficha da peça leva subproduto e matéria-prima, com Consumido em e a placa do corte, e grava a publicação
 ui|tests/engineering-part.test.tsx#a peça republicada lista os produtos que usam a ficha anterior e publica a nova versão de cada um
 ui|tests/engineering-part.test.tsx#a versão publicada mostra os insumos, onde são consumidos e o custo por peça
+ui|tests/engineering-part.test.tsx#o rascunho da peça com mais de duas casas retomado e publicado grava antes o valor arredondado
 ui|tests/engineering-part.test.tsx#quem não publica fichas vê os produtos desatualizados sem o botão
 ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem material, e grava rascunho e publicação
 ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
@@ -879,7 +889,9 @@ ui|tests/shared.test.tsx#datas no fuso da fábrica > a semana vai do domingo at�
 ui|tests/shared.test.tsx#datas no fuso da fábrica > o dia civil depende do fuso, não do navegador
 ui|tests/shared.test.tsx#datas no fuso da fábrica > período de consulta vai até 1 ano
 ui|tests/shared.test.tsx#datas no fuso da fábrica > semana ISO pertence ao ano da quinta-feira
-ui|tests/shared.test.tsx#decimal > aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 6 casas
+ui|tests/shared.test.tsx#decimal > aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 2 casas (ADR 0016)
+ui|tests/shared.test.tsx#decimal > o número bem formado com mais de 2 casas recebe a mesma recusa do servidor
+ui|tests/shared.test.tsx#decimal > o valor salvo ou calculado com mais casas abre no campo arredondado meio para cima
 ui|tests/shared.test.tsx#decimal > positivo exige um dígito diferente de zero
 ui|tests/shared.test.tsx#dinheiro preserva centavos além do inteiro seguro
 ui|tests/shared.test.tsx#formatos e chaves > chave pelo conteúdo numera as repetições
@@ -1031,7 +1043,7 @@ unit|erp.CostRollupTest#theSubproductGoesUpWithFullPrecision
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
 unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
 unit|erp.CostRulesTest#channelChangesValidateNameAndRatesBeforeSaving
-unit|erp.CostRulesTest#channelPercentagesTakeUpToSixDecimals
+unit|erp.CostRulesTest#channelPercentagesTakeUpToTwoDecimals
 unit|erp.CostRulesTest#hiddenFieldsLeaveOnlyTheRecipe
 unit|erp.CostRulesTest#inputsAreChecked
 unit|erp.CostRulesTest#internalCostSpreadsTheFinalTotalOverApprovedUnits
@@ -1081,6 +1093,7 @@ unit|erp.FactoryChangesLimitTest#theFactoryKeepsAtMostTwoHundredWaits
 unit|erp.FilteredQueryTest#onlyTheFiltersWithAValueEnterTheTextAndTheArguments
 unit|erp.FoundationRulesTest#applicationClockIsUtc
 unit|erp.FoundationRulesTest#clientAddressIsTheCurrentRequestAddressUpTo45Characters
+unit|erp.FoundationRulesTest#listsStillAcceptTheLegacySingleObject
 unit|erp.FoundationRulesTest#positiveDecimalsRejectZero
 unit|erp.FoundationRulesTest#requestsWithoutTokenAreForbidden
 unit|erp.FoundationRulesTest#signedDecimalsKeepTheSignAndRejectZero
@@ -1109,6 +1122,7 @@ unit|erp.KernelValuesTest#moneyKeepsCentsAndComparesByValue
 unit|erp.KernelValuesTest#quantityIsExactAndPlain
 unit|erp.KernelValuesTest#reasonDropsInvisibleCharacters
 unit|erp.KernelValuesTest#reasonRefusalNamesTheLimit
+unit|erp.KernelValuesTest#typedDecimalsTakeAtMostTwoPlaces
 unit|erp.KernelValuesTest#unitCostKeepsTheIntermediatePrecision
 unit|erp.KernelValuesTest#wholeDivisionRoundsHalfAwayFromZero
 unit|erp.KitCostTest#theKitOfThePlanCostsFiveReaisAndFourteenCents
@@ -1153,6 +1167,7 @@ unit|erp.PartSheetTest#thePartDraftKeepsTheRevisionRules
 unit|erp.PartSheetTest#thePlateIsCountedByThePiecesPerPlate
 unit|erp.PartSheetTest#thePlateOfTheCutNeedsThePiecesPerPlate
 unit|erp.PartSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
+unit|erp.PartSheetTest#whatIsTypedInThePartSheetTakesAtMostTwoPlaces
 unit|erp.PermissionRulesTest#aJoiningMemberKeepsTheRulesItsLegacyRecordShows
 unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit
 unit|erp.PermissionRulesTest#oldActionsTranslateToTheCatalogAndBack
@@ -1208,8 +1223,19 @@ unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
 unit|erp.ReadinessTest#readyOnlyWithMigrationsAndDirectory
 unit|erp.ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp
 unit|erp.ReportGateTest#whoWaitsForASlotHoldsNoConnection
+unit|erp.ReportMaterialsTest#emptyListIsAccepted
+unit|erp.ReportMaterialsTest#plannedFollowsCompletedAndLostPieces
+unit|erp.ReportMaterialsTest#remainingReserveNeverGoesBelowZero
+unit|erp.ReportMaterialsTest#repeatedMaterialInOneReportIsRefused
+unit|erp.ReportMaterialsTest#replayWithTheListInAnotherOrderIsTheSameReport
+unit|erp.ReportMaterialsTest#sectorOperatorConsumesOnlyTheMaterialsOfTheStep
+unit|erp.ReportMaterialsTest#theLegacyAdjustmentChangesThePlanned
 unit|erp.RepublicationTest#aProductIsOutdatedWhenItFreezesAnEarlierVersionOfThePart
 unit|erp.RepublicationTest#onlyTheLatestVersionOfTheProductIsRepublished
+unit|erp.RouteStepJsonTest#aStepWithoutNameReadsAsEmptyForTheRuleToRefuse
+unit|erp.RouteStepJsonTest#readsLegacyStringStepsAndNewRecords
+unit|erp.RouteStepJsonTest#sumsTimesAndPicksMaterials
+unit|erp.RouteStepJsonTest#writesStepsAsRecords
 unit|erp.RouteTest#fieldsAndKindKeys
 unit|erp.RouteTest#materialsAreOnlyTheMaterialParameters
 unit|erp.RouteTest#minutesSumOnlyTheTimeParameters
@@ -1251,7 +1277,8 @@ unit|erp.SheetTest#stepMaterialsJoinReferencesAndTheCycleCheck
 unit|erp.SheetTest#theFirstStepMentioningCutOrLaserTakesTheCuttingTime
 unit|erp.SheetTest#theOutputIsNotARawMaterialOfAPublishedSubproduct
 unit|erp.SheetTest#timeParametersAddToTheStageAndTheCuttingStepAddsThemToTheCalculatedTime
-unit|erp.StageProjectionTest#aPartialReporterReportsOnlyInItsSectorsAndWithoutConsumption
+unit|erp.SheetTest#whatIsTypedInTheSheetTakesAtMostTwoPlaces
+unit|erp.StageProjectionTest#aPartialReporterReportsOnlyInItsSectors
 unit|erp.StageProjectionTest#aPieceFinishesOnTheLastStepOfTheWholeRouting
 unit|erp.StageProjectionTest#aProductionViewProjectsItsFieldsAndWhoMayReport
 unit|erp.StageProjectionTest#inSectorNeedsAResolvedSectorThatPassesTheCheck
@@ -1281,6 +1308,7 @@ unit|erp.SubproductSheetTest#thePublishedSubproductReadsAsAProductionSheet
 unit|erp.SubproductSheetTest#theStepsFollowTheRouteRules
 unit|erp.SubproductSheetTest#theSubproductDraftKeepsTheRevisionRules
 unit|erp.SubproductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
+unit|erp.SubproductSheetTest#whatIsTypedInTheSubproductSheetTakesAtMostTwoPlaces
 unit|erp.TenantLoginsTest#aSingleClientAnswersAnyAddressButNotWhenAnotherIsSuspended
 unit|erp.TenantLoginsTest#theAddressChoosesItsClientIgnoringCase
 unit|erp.TenantLoginsTest#theLoginCarriesTheShownNameAndTheRealm

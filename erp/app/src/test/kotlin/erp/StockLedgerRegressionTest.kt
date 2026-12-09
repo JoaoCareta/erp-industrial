@@ -110,7 +110,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val order = createOrder(productId, 20)
         orders.release(PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
-        execution.report(GroupId(group), PlantId(plant), order, UUID.randomUUID(), StageCommand(0, 0, 20, null), operator, "Operador")
+        execution.report(GroupId(group), PlantId(plant), order, UUID.randomUUID(), StageCommand(0, 0, 20), operator, "Operador")
         put("costs/internal-orders/$order/estimate", mapOf("unitCost" to "2", "source" to "Ficha de ensaio"))
         return order
     }
@@ -126,7 +126,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             PlantId(plant),
             id,
             UUID.randomUUID(),
-            StageCommand(0, 0, 1, Consumption(material, Quantity.of(quantity.toBigDecimal()))),
+            StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal())))),
             operator,
             "Operador",
         )
@@ -251,7 +251,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                 PlantId(plant),
                 order,
                 report,
-                StageCommand(0, 0, 1, Consumption(material, Quantity.of(quantity.toBigDecimal()))),
+                StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal())))),
                 operator,
                 "Operador",
             )
@@ -373,7 +373,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             val required = kits * 25
             val consumed = random.nextInt(1, required)
             val report = key()
-            val command = StageCommand(0, 0, 1, Consumption(material, Quantity.of(units(consumed))))
+            val command = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(units(consumed)))))
             chains.add(
                 ArrayDeque(
                     listOf(

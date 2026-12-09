@@ -11,14 +11,20 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
+import erp.stock.api.NegativeStock
+import erp.stock.api.StockWentNegative
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
@@ -36,11 +42,14 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@RecordApplicationEvents
 class MaterialUseFlowTest @Autowired constructor(
     val mvc: MockMvc,
     val json: ObjectMapper,
     val catalog: CatalogService,
     val parts: PartSheetService,
+    val db: JdbcTemplate,
+    val negative: NegativeStock,
 ) {
     private val group = GroupId("mundo-eduk")
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
@@ -199,11 +208,17 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("40.5", "40.5", "0"), balance(glue))
         assertEquals(409, report(order, 0, 1, 2, glue to "-1.01").status)
         assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "2", "Cola" to "9.5"), used(order))
-        val adjustments = read("$order/execution")["reports"].values().mapNotNull { it["consumption"]?.get("quantity")?.stringValue() }
-        assertEquals(listOf("-1", "0.5"), adjustments.sorted())
+        // Economia: o apontamento mostra o consumo real (o previsto mais o ajuste), e a mesma chave com o mesmo ajuste é repetição.
+        val glued = read("$order/execution")["reports"].values().flatMap { it["consumption"].values() }
+            .filter { it["materialId"].stringValue() == glue.id.toString() }.map { it["quantity"].stringValue() }
+        assertEquals(listOf("4", "5.5"), glued.sorted())
         // Composição, 7.4: a OS mostra a baixa automática e os ajustes em separado.
         val glueUse = read("$order/execution")["materials"].values().single { it["name"].stringValue() == "Cola" }
         assertEquals(listOf("10", "-0.5", "9.5"), listOf("automatic", "adjusted", "consumed").map { glueUse[it].stringValue() })
+        val key = "$order/reports/${UUID.randomUUID()}"
+        val legacy = mapOf("materialId" to glue.id, "quantity" to "1")
+        repeat(2) { ok(put(key, mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1, "consumption" to legacy))) }
+        assertEquals(listOf("39", "39", "0"), balance(glue))
     }
 
     /**
@@ -227,6 +242,129 @@ class MaterialUseFlowTest @Autowired constructor(
         ok(put("$units/stock/materials/${painted.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to plate.id, "quantity" to "6")))
         assertEquals(null, shortage())
         assertEquals(listOf("6", "6", "0"), balance(painted))
+    }
+
+    private fun list(order: String, piece: Int, step: Int, done: Int, vararg used: Pair<Item, String>, key: UUID = UUID.randomUUID()) = put(
+        "$order/reports/$key",
+        mapOf(
+            "pieceIndex" to piece,
+            "stepIndex" to step,
+            "quantity" to done,
+            "consumption" to used.map { (material, quantity) -> mapOf("materialId" to material.id, "quantity" to quantity) },
+        ),
+    )
+
+    private fun error(response: MockHttpServletResponse, status: Int): String {
+        assertEquals(status, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString)["error"].stringValue()
+    }
+
+    /** As linhas gravadas do apontamento [key]: material, previsto, real e custo. */
+    private fun recorded(key: UUID) = db.queryForList(
+        "select material_id,planned,actual,unit_cost from production_report_material where request_id=?",
+        key,
+    ).map { row -> listOf("material_id", "planned", "actual", "unit_cost").map { row[it]?.let(::plain) } }.toSet()
+
+    private fun plain(value: Any) = (value as? java.math.BigDecimal)?.stripTrailingZeros()?.toPlainString() ?: value.toString()
+
+    /**
+     * Economia: o apontamento grava, por material, o previsto da baixa automática, o real da lista e o custo médio do momento.
+     * 10 Chalés montados preveem 5 g de cola; o operador gastou 4 g e mais 1 caixa, fora do previsto. O material previsto que a
+     * lista omite sai pelo previsto (a placa do corte), e o zero digitado não consome.
+     */
+    @Test fun reportStoresPlannedActualAndAverageCost() {
+        publishVillage()
+        stockOf(painted, plate, "10")
+        stockOf(glue, gram, "50")
+        stockOf(carton, box, "100")
+        ok(put("$units/purchases/prices/${glue.id}", mapOf("unitPrice" to "0.2")))
+        val order = create(100)
+        ok(put("$order/release"))
+        val cut = UUID.randomUUID()
+        ok(list(order, 0, 0, 30, key = cut))
+        assertEquals(setOf(listOf(painted.id.toString(), "2", "2", null)), recorded(cut))
+        val glued = UUID.randomUUID()
+        ok(list(order, 0, 1, 10, glue to "4", carton to "1", key = glued))
+        val expected = setOf(listOf(glue.id.toString(), "5", "4", "0.2"), listOf(carton.id.toString(), "0", "1", null))
+        assertEquals(expected, recorded(glued))
+        assertEquals(listOf(listOf("46", "46", "0"), listOf("99", "99", "0")), listOf(glue, carton).map(::balance))
+        ok(list(order, 0, 1, 10, glue to "0"))
+        assertEquals(listOf("46", "46", "0"), balance(glue))
+        val shown = read("$order/execution")["reports"].values().first { it["requestId"].stringValue() == glued.toString() }
+        assertEquals(
+            setOf(glue.id.toString() to "4", carton.id.toString() to "1"),
+            shown["consumption"].values().map {
+                it["materialId"].stringValue() to it["quantity"].stringValue()
+            }.toSet(),
+        )
+    }
+
+    /**
+     * Economia: o consumo além da reserva sai do livre e, sem livre, deixa o estoque negativo com alerta; o apontamento não
+     * é recusado, e a repetição não baixa nem avisa de novo. A cola reservada são 50 g, e há 1 g livre; a lista leva 52 g.
+     */
+    @Test fun consumptionBeyondTheReserveGoesNegativeAndAlerts(events: ApplicationEvents) {
+        publishVillage()
+        stockOf(painted, plate, "10")
+        stockOf(glue, gram, "51")
+        stockOf(carton, box, "100")
+        val order = create(100)
+        ok(put("$order/release"))
+        ok(list(order, 0, 0, 10))
+        val key = UUID.randomUUID()
+        repeat(2) { ok(list(order, 0, 1, 10, glue to "52", key = key)) }
+        assertEquals(listOf("-1", "0", "-1"), balance(glue))
+        val alert = negative.alerts(PlantId("eduk")).single { it.materialId == glue.id }
+        assertEquals(listOf("-1", order.substringAfterLast('/')), listOf(alert.free.toString(), alert.orderId.toString()))
+        assertEquals(1, events.stream(StockWentNegative::class.java).filter { it.materialId == glue.id }.count())
+    }
+
+    /** O consumo digitado tem até duas casas e não é negativo; o material não se repete e é da OS. */
+    @Test fun theTypedConsumptionIsCheckedBeforeAnythingLeaves() {
+        publishVillage()
+        stockOf(glue, gram, "50")
+        val order = create(100)
+        ok(put("$order/release", mapOf("withShortage" to true)))
+        assertEquals(TYPED_DECIMALS_REFUSAL, error(list(order, 0, 0, 1, glue to "1.234"), 400))
+        val format = "Informe o consumo real de cada material em até duas casas decimais"
+        assertEquals(format, error(list(order, 0, 0, 1, glue to "-1"), 400))
+        assertEquals("Material repetido no apontamento", error(list(order, 0, 0, 1, glue to "1", glue to "2"), 409))
+        assertEquals("Material ausente na ficha da OS", error(list(order, 0, 0, 1, product to "1"), 409))
+        val noMaterial = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, "consumption" to listOf(mapOf("quantity" to "1")))
+        assertEquals(
+            "Informe o material e a quantidade de cada consumo",
+            error(put("$order/reports/${UUID.randomUUID()}", noMaterial), 400),
+        )
+        assertEquals(listOf("50", "50", "0"), balance(glue))
+    }
+
+    /**
+     * V15: o apontamento anterior à lista vira linhas com previsto = real = o que a baixa dele tirou do estoque. O ensaio roda o
+     * preenchimento da migração numa cópia vazia da tabela e compara com o que o apontamento novo gravou sem ajuste.
+     */
+    @Test fun theMigrationCopiesEachOldReportFromItsStockDebit() {
+        publishVillage()
+        stockOf(painted, plate, "10")
+        stockOf(glue, gram, "50")
+        val order = create(100)
+        ok(put("$order/release", mapOf("withShortage" to true)))
+        val (cut, glued) = UUID.randomUUID() to UUID.randomUUID()
+        ok(list(order, 0, 0, 30, key = cut))
+        ok(list(order, 0, 1, 10, key = glued))
+        val migration = javaClass.getResource("/db/erp/V15__production_report_materials.sql")?.readText().orEmpty()
+        val backfill = Regex("""insert into production_report_material[\s\S]*?;""").find(migration)?.value
+        db.execute("create temporary table report_material_copy like production_report_material")
+        db.execute(
+            checkNotNull(backfill) {
+                "V15 sem o preenchimento"
+            }.trimEnd(';').replace("production_report_material", "report_material_copy"),
+        )
+        val copied = db.queryForList(
+            "select request_id,material_id,planned,actual,unit_cost from report_material_copy where request_id in (?,?)",
+            cut,
+            glued,
+        ).map { row -> row.values.map { it?.let(::plain) } }.toSet()
+        assertEquals(setOf(cut, glued).flatMap { key -> recorded(key).map { listOf(key.toString()) + it } }.toSet(), copied)
     }
 
     private fun JsonNode.texts(vararg fields: String) = fields.map { this[it]?.takeUnless(JsonNode::isNull)?.asString() }

@@ -45,7 +45,13 @@ export type ReportData = {
   /** Só vai ao servidor quando há perda: peças perdidas saem da etapa e não seguem no roteiro. */
   lost?: number;
 };
-export type StageReport = ReportData & { requestId: string; actor?: string; occurredAt: string };
+/** O apontamento gravado traz o consumo real de cada material que ele baixou (Economia). */
+export type StageReport = Omit<ReportData, "consumption"> & {
+  consumption: Consumption[];
+  requestId: string;
+  actor?: string;
+  occurredAt: string;
+};
 export type Execution = {
   orderId: string;
   number: number;

@@ -42,11 +42,14 @@ data class MaterialNeed(
     val cuts: List<PublishedCut> = emptyList(),
 ) {
     companion object {
-        /** O necessário, o disponível ([available]; sem valor, zero) e a falta de cada material da OS (composição, 5.3). */
+        /**
+         * O necessário, o disponível ([available]; sem valor, zero) e a falta de cada material da OS (composição, 5.3). O livre
+         * negativo (Economia) não cobre nada e não aumenta a falta: ela nunca passa do necessário.
+         */
         fun availability(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialAvailability> =
             materials.map { material ->
                 val free = available[material.materialId] ?: Quantity.ZERO
-                val missing = (material.required - free).takeIf { it > Quantity.ZERO } ?: Quantity.ZERO
+                val missing = (material.required - maxOf(free, Quantity.ZERO)).takeIf { it > Quantity.ZERO } ?: Quantity.ZERO
                 MaterialAvailability(material.materialId, material.name, material.unitCode, material.required, free, missing)
             }
 

@@ -113,15 +113,17 @@ fun routeAt(pieces: List<OrderPiece>, productSteps: List<RouteStep>, pieceIndex:
 
 data class Consumption(val materialId: UUID, val quantity: Quantity)
 
+/** Apontamento de etapa; [consumption] é o consumo real de cada material que ele baixou do estoque. */
 data class StageReport(
     val requestId: UUID,
     val pieceIndex: Int,
     val stepIndex: Int,
     val quantity: Int,
-    val consumption: Consumption?,
+    val consumption: List<Consumption>,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val actor: String?,
     val occurredAt: Instant,
     val lost: Int = 0,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
 )
 
 /** Rótulo da OS na tela e na busca: `OS-0007`, com ao menos [DIGITS] dígitos. */
@@ -142,7 +144,7 @@ data class StageReportEntry(
     val stage: String,
     val quantity: Int,
     val lost: Int,
-    val consumption: Consumption?,
+    val consumption: List<Consumption>,
     val actor: String,
     val occurredAt: Instant,
 )

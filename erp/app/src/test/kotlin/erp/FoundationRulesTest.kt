@@ -2,10 +2,14 @@ package erp
 
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
 import erp.shared.web.ClientAddress
 import erp.shared.web.ErrorHandler
 import erp.shared.web.currentActor
+import erp.shared.web.listOrSingle
+import erp.shared.web.materialItem
 import erp.shared.web.nonZeroDecimal
+import erp.shared.web.typedDecimal
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -46,6 +50,30 @@ class FoundationRulesTest {
             -1 to "formato",
         )) {
             assertEquals(message, assertThrows<DomainError.Invalid> { read(bad) }.message, bad.toString())
+        }
+    }
+
+    /** Economia: o campo que virou lista aceita o objeto único da versão anterior; o item de material e o decimal digitado. */
+    @Test fun listsStillAcceptTheLegacySingleObject() {
+        val json = tools.jackson.databind.ObjectMapper()
+        fun tree(text: String) = json.readTree(text)
+        val id = java.util.UUID.randomUUID()
+        val item = """{"materialId":"$id","quantity":"1.5"}"""
+        assertEquals(listOf(id) to null, tree("[$item]").listOrSingle({ it.materialItem("m").first }, { it }))
+        assertEquals(emptyList<Any>() to id, tree(item).listOrSingle({ it }, { it.materialItem("m").first }))
+        assertEquals(emptyList<Any>() to null, tree("null").listOrSingle({ it }, { it }))
+        assertEquals(emptyList<Any>() to null, null.listOrSingle({ it }, { it }))
+        for (bad in listOf(
+            """{"quantity":"1"}""",
+            """{"materialId":"x","quantity":"1"}""",
+            """{"materialId":"$id"}""",
+            """{"materialId":1}""",
+        )) {
+            assertEquals("m", assertThrows<DomainError.Invalid> { tree(bad).materialItem("m") }.message, bad)
+        }
+        assertEquals(listOf("0", "1.25"), listOf("\"0\"", "\"1.25\"").map { tree(it).typedDecimal("f").toPlainString() })
+        for ((bad, message) in listOf("\"-1\"" to "f", "1" to "f", "\"1.234\"" to TYPED_DECIMALS_REFUSAL)) {
+            assertEquals(message, assertThrows<DomainError.Invalid> { tree(bad).typedDecimal("f") }.message, bad)
         }
     }
 

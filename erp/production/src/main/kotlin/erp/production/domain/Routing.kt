@@ -17,8 +17,18 @@ import erp.shared.kernel.ensureNotNull
 import java.math.BigDecimal
 import java.util.UUID
 
-/** Apontamento de etapa: peças concluídas seguem para a próxima etapa; peças perdidas saem do roteiro. */
-data class StageCommand(val pieceIndex: Int, val stepIndex: Int, val quantity: Int, val consumption: Consumption?, val lost: Int = 0)
+/**
+ * Apontamento de etapa: peças concluídas seguem para a próxima etapa; peças perdidas saem do roteiro. [consumption] é o consumo
+ * real de cada material; [adjustment], o objeto único da versão anterior, o ajuste com sinal sobre o previsto de um material.
+ */
+data class StageCommand(
+    val pieceIndex: Int,
+    val stepIndex: Int,
+    val quantity: Int,
+    val consumption: List<Consumption> = emptyList(),
+    val lost: Int = 0,
+    val adjustment: Consumption? = null,
+)
 
 /**
  * Saldo de cada etapa do roteiro. A etapa pode receber o volume concluído na anterior, descontadas as peças já apontadas nela;
@@ -86,13 +96,12 @@ object RoutingProgress {
                 product = piece == null,
             )
         }
-        val informed = reports.mapNotNull { it.consumption }.groupBy { it.materialId }
+        val consumed = reports.flatMap { it.consumption }.groupBy { it.materialId }
             .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
         val automatic = MaterialUse.automatic(order, reports)
         val materials = order.materials.map { material ->
-            val adjusted = informed.getOrDefault(material.materialId, Quantity.ZERO)
+            val used = consumed.getOrDefault(material.materialId, Quantity.ZERO)
             val auto = Quantity.of(automatic[material.materialId] ?: BigDecimal.ZERO)
-            val used = auto + adjusted
             // A perda que passou da reserva saiu do saldo livre (composição, 7.2): a reserva restante não fica negativa.
             val remaining = if (order.closedAt == null) maxOf(material.required - used, Quantity.ZERO) else Quantity.ZERO
             MaterialProgress(
@@ -103,7 +112,7 @@ object RoutingProgress {
                 used,
                 remaining,
                 auto.takeIf { MaterialUse.isAutomatic(order, material) },
-                adjusted,
+                used - auto,
             )
         }
         return Execution(
@@ -113,13 +122,17 @@ object RoutingProgress {
     }
 
     /**
-     * Valida um apontamento contra o saldo atual. Devolve falso quando a mesma chave já registrou os mesmos dados.
-     * O chamador mantém o bloqueio da OS até gravar o apontamento e o consumo.
+     * Valida um apontamento contra o saldo atual. Devolve falso quando a mesma chave já registrou os mesmos dados: o consumo
+     * real, em qualquer ordem da lista, com o previsto refeito sobre os apontamentos anteriores a ela (a versão anterior manda o
+     * ajuste). O chamador mantém o bloqueio da OS até gravar o apontamento e o consumo.
      */
     fun accepts(order: ProductionOrder, before: Execution, request: UUID, command: StageCommand): Boolean {
-        before.reports.find { it.requestId == request }?.let { replay ->
-            val recorded = StageCommand(replay.pieceIndex, replay.stepIndex, replay.quantity, replay.consumption, replay.lost)
-            ensureNoConflict(recorded == command) {
+        val listed = command.consumption.map { it.materialId } + listOfNotNull(command.adjustment?.materialId)
+        ensureNoConflict(listed.size == listed.toSet().size) { "Material repetido no apontamento" }
+        if (listed.any { id -> order.materials.none { it.materialId == id } }) conflict("Material ausente na ficha da OS")
+        val replayed = before.reports.indexOfFirst { it.requestId == request }
+        if (replayed >= 0) {
+            ensureNoConflict(sameReport(order, before.reports.drop(replayed + 1), before.reports[replayed], command)) {
                 "Chave de apontamento reutilizada com outros dados"
             }
             return false
@@ -134,10 +147,15 @@ object RoutingProgress {
         ensureNoConflict(command.quantity.toLong() + command.lost <= step.available) {
             "Peças concluídas e perdidas acima do saldo disponível nesta etapa (${step.available})"
         }
-        command.consumption?.let { used ->
-            if (before.materials.none { it.materialId == used.materialId }) conflict("Material ausente na ficha da OS")
-        }
         return true
+    }
+
+    /** O apontamento gravado [recorded] tem as mesmas peças e o mesmo consumo real do [command]; [earlier] veio antes dele. */
+    private fun sameReport(order: ProductionOrder, earlier: List<StageReport>, recorded: StageReport, command: StageCommand): Boolean {
+        val same = StageCommand(recorded.pieceIndex, recorded.stepIndex, recorded.quantity, lost = recorded.lost)
+        if (same != command.copy(consumption = emptyList(), adjustment = null)) return false
+        val actual = ReportMaterials.of(order, earlier, command).map { Consumption(it.materialId, it.actual) }
+        return ReportMaterials.used(actual) == ReportMaterials.used(recorded.consumption)
     }
 
     /**

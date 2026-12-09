@@ -32,7 +32,9 @@ function History({ work, target }: Readonly<{ work: Execution; target: WorkTarge
             {r.lost ? " · " + integerFormat.format(r.lost) + " perdidas" : ""}
           </strong>
           {r.actor && <span>{r.actor}</span>}
-          {r.consumption && <small>{consumptionLabel(work.materials, r.consumption)}</small>}
+          {r.consumption.length > 0 && (
+            <small>{r.consumption.map((used) => consumptionLabel(work.materials, used)).join(", ")}</small>
+          )}
         </div>
       ))}
     </section>

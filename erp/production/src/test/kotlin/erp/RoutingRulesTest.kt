@@ -47,7 +47,7 @@ class RoutingRulesTest {
         piece,
         step,
         quantity,
-        used?.let { Consumption(mdf.materialId, q(it)) },
+        listOfNotNull(used?.let { Consumption(mdf.materialId, q(it)) }),
         "Ana",
         now,
         lost,
@@ -99,18 +99,26 @@ class RoutingRulesTest {
     }
 
     @Test fun reportsStayWithinTheStepBalance() {
-        assertTrue(accepts(StageCommand(0, 0, 0, null, lost = 1)))
-        assertTrue(accepts(StageCommand(0, 0, 4, Consumption(mdf.materialId, q("1")), lost = 2)))
-        assertTrue(accepts(StageCommand(0, 1, 7, null)))
-        conflict { accepts(StageCommand(0, 0, 5, null, lost = 2)) }
-        conflict { accepts(StageCommand(0, 1, 8, null)) }
-        conflict { accepts(StageCommand(1, 0, 1, null)) }
-        conflict { accepts(StageCommand(0, 0, 1, Consumption(UUID.randomUUID(), q("1")))) }
-        conflict { accepts(StageCommand(0, 0, 1, null), on = order.copy(closedAt = now)) }
-        for (wrong in listOf(StageCommand(0, 0, 0, null), StageCommand(0, 0, -1, null, 2), StageCommand(0, 0, 2, null, -1))) {
+        assertTrue(accepts(StageCommand(0, 0, 0, emptyList(), lost = 1)))
+        assertTrue(accepts(StageCommand(0, 0, 4, listOf(Consumption(mdf.materialId, q("1"))), lost = 2)))
+        assertTrue(accepts(StageCommand(0, 1, 7, emptyList())))
+        conflict { accepts(StageCommand(0, 0, 5, emptyList(), lost = 2)) }
+        conflict { accepts(StageCommand(0, 1, 8, emptyList())) }
+        conflict { accepts(StageCommand(1, 0, 1, emptyList())) }
+        conflict { accepts(StageCommand(0, 0, 1, listOf(Consumption(UUID.randomUUID(), q("1"))))) }
+        conflict { accepts(StageCommand(0, 0, 1, emptyList()), on = order.copy(closedAt = now)) }
+        for (wrong in listOf(
+            StageCommand(0, 0, 0, emptyList()),
+            StageCommand(0, 0, -1, emptyList(), 2),
+            StageCommand(0, 0, 2, emptyList(), -1),
+        )) {
             assertThrows<DomainError.Invalid> { accepts(wrong) }
         }
-        for (missing in listOf(StageCommand(0, 2, 1, null), StageCommand(2, 0, 1, null), StageCommand(-1, 0, 1, null))) {
+        for (missing in listOf(
+            StageCommand(0, 2, 1, emptyList()),
+            StageCommand(2, 0, 1, emptyList()),
+            StageCommand(-1, 0, 1, emptyList()),
+        )) {
             assertThrows<DomainError> { accepts(missing) }
         }
     }
@@ -193,14 +201,14 @@ class RoutingRulesTest {
 
     @Test fun acceptsProductStepReportsWithinBalance() {
         val work = RoutingProgress.of(kit, painted)
-        assertTrue(RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 3, null, lost = 1)))
+        assertTrue(RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 3, emptyList(), lost = 1)))
         assertEquals(
             "Peças concluídas e perdidas acima do saldo disponível nesta etapa (4)",
-            conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 5, null)) }.message,
+            conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 5, emptyList())) }.message,
         )
-        conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 1, 1, null)) }
-        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 2, 1, null)) }
-        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(3, 0, 1, null)) }
+        conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 1, 1, emptyList())) }
+        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 2, 1, emptyList())) }
+        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(3, 0, 1, emptyList())) }
     }
 
     @Test fun productColumnsComeAfterPiecesEvenWithTheSameName() {

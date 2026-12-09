@@ -34,7 +34,10 @@ import erp.shared.kernel.Reason
 import erp.shared.kernel.forbidden
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
+import erp.shared.web.listOrSingle
+import erp.shared.web.materialItem
 import erp.shared.web.nonZeroDecimal
+import erp.shared.web.typedDecimal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
@@ -50,13 +53,15 @@ data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity:
 
 data class CloseOrder(val reason: String, val totalCost: String? = null)
 
-data class ActualMaterial(val materialId: UUID, val quantity: JsonNode)
+/** A recusa do consumo real fora do formato: negativo, texto ou número JSON. */
+private const val REAL_FORMAT = "Informe o consumo real de cada material em até duas casas decimais"
 
 data class ReportInput(
     val pieceIndex: JsonNode,
     val stepIndex: JsonNode,
     val quantity: JsonNode,
-    val consumption: ActualMaterial? = null,
+    /** A lista do consumo real; o objeto único da versão anterior é o ajuste com sinal sobre o previsto de um material. */
+    val consumption: JsonNode? = null,
     val lost: JsonNode? = null,
 )
 
@@ -170,19 +175,25 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
         @PathVariable requestId: UUID,
         @RequestBody input: ReportInput,
     ): Execution {
-        val consumption = input.consumption?.let { Consumption(it.materialId, Quantity.of(it.quantity.consumed())) }
+        val (consumption, adjustment) =
+            input.consumption.listOrSingle({ it.material { typedDecimal(REAL_FORMAT) } }, { it.material { consumed() } })
         val command = StageCommand(
             input.pieceIndex.integerAtLeast(0),
             input.stepIndex.integerAtLeast(0),
             input.quantity.integerAtLeast(0),
             consumption,
             input.lost?.integerAtLeast(0) ?: 0,
+            adjustment,
         )
         return visibility.report(currentActor(), PlantId(plant), id, requestId, command)
     }
 
     /** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
     private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até duas casas decimais", "Informe um ajuste diferente de zero")
+
+    /** Um item do consumo, `{materialId, quantity}`, com a quantidade lida por [amount]. */
+    private fun JsonNode.material(amount: JsonNode.() -> BigDecimal) = materialItem("Informe o material e a quantidade de cada consumo")
+        .let { (id, quantity) -> Consumption(id, Quantity.of(quantity.amount())) }
 }
 
 /** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */

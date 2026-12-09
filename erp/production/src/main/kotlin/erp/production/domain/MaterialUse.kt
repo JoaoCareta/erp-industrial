@@ -5,11 +5,8 @@ import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
 import erp.production.api.StageReport
 import erp.shared.kernel.Limits
-import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
-import erp.shared.kernel.conflict
 import erp.shared.kernel.materials
-import erp.stock.api.ReservationLine
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -116,25 +113,15 @@ object MaterialUse {
             .plus(direct(order, emptyList(), reports))
 
     /**
-     * A baixa de um apontamento ([command]) sobre os já gravados ([reports]): o consumo automático mais o ajuste opcional do
-     * operador, por material da OS. O ajuste positivo é perda (sai a mais); o negativo é sobra, e não passa do consumo
-     * automático do mesmo material neste apontamento. O material que fica sem baixa não volta.
+     * O previsto de um apontamento ([command]) sobre os já gravados ([reports]): o que a baixa automática leva de cada material
+     * (os insumos das peças, o material da etapa e o item direto dos kits que ele termina), nas seis casas do razão. O consumo
+     * real sai da lista do operador ([ReportMaterials]).
      */
-    fun debit(order: ProductionOrder, reports: List<StageReport>, command: StageCommand): List<ReservationLine> {
+    fun planned(order: ProductionOrder, reports: List<StageReport>, command: StageCommand): Map<UUID, BigDecimal> {
         val before = reports.filter { it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }.sumOf { it.pieces() }
         val reported =
-            StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, null, "", Instant.EPOCH, command.lost)
-        val use = automatic(order, command.pieceIndex, command.stepIndex, before, command.quantity.toLong() + command.lost)
-            .plus(direct(order, reports, reports + reported)).toMutableMap()
-        command.consumption?.let { adjustment ->
-            val total = (use[adjustment.materialId] ?: BigDecimal.ZERO) + adjustment.quantity.value
-            if (total.signum() < 0) conflict("A sobra passa do consumo automático do material neste apontamento")
-            use[adjustment.materialId] = total
-        }
-        return order.materials.mapNotNull { material ->
-            use[material.materialId]?.takeIf { it.signum() > 0 }?.let {
-                ReservationLine(material.materialId, material.unitId, Quantity.of(it), material.name, material.unitCode)
-            }
-        }
+            StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, emptyList(), "", Instant.EPOCH, command.lost)
+        return automatic(order, command.pieceIndex, command.stepIndex, before, command.quantity.toLong() + command.lost)
+            .plus(direct(order, reports, reports + reported))
     }
 }

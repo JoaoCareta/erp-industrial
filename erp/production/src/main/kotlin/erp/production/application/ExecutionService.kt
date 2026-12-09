@@ -1,11 +1,12 @@
 package erp.production.application
 
 import erp.production.api.Execution
+import erp.production.api.MaterialCosts
 import erp.production.api.StageReportEntry
 import erp.production.api.StageReported
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
-import erp.production.domain.MaterialUse
+import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
@@ -30,6 +31,7 @@ class ExecutionService(
     private val repository: OrderRepository,
     private val reports: StageReports,
     private val reservations: StockReservations,
+    private val costs: MaterialCosts,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
 ) : StageTotals {
@@ -50,7 +52,8 @@ class ExecutionService(
 
     /**
      * O mesmo bloqueio protege a liberação, o saldo por etapa e a deduplicação da OS até o commit do consumo. O apontamento
-     * baixa sozinho os insumos da etapa, mais o ajuste do operador (composição, 7.2).
+     * baixa o consumo real de cada material e grava o previsto e o custo médio daquele momento (Economia). Sem [wholePlant], só
+     * o material previsto na etapa.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun report(
@@ -61,13 +64,17 @@ class ExecutionService(
         command: StageCommand,
         actor: Actor,
         actorName: String,
+        wholePlant: Boolean = true,
     ): Execution {
         val order = repository.required(plant, id, lock = true)
         val before = RoutingProgress.of(order, reports.forOrder(plant, id))
         if (!RoutingProgress.accepts(order, before, request, command)) return before
+        val used = ReportMaterials.of(order, before.reports, command, wholePlant)
+        val prices = if (used.isEmpty()) emptyMap() else costs.average(group, plant, used.map { it.materialId }.toSet())
+        val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
-        reservations.consume(group, plant, id, request, MaterialUse.debit(order, before.reports, command), actor, occurredAt)
-        reports.insert(plant, id, request, command, actor, actorName, occurredAt)
+        reservations.consume(group, plant, id, request, ReportMaterials.debit(order, materials), actor, occurredAt)
+        reports.insert(plant, id, request, command, materials, actor, actorName, occurredAt)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
         return RoutingProgress.of(order, reports.forOrder(plant, id))
     }

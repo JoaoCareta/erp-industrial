@@ -11,6 +11,7 @@ import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
+import erp.production.domain.ReportMaterial
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
@@ -77,7 +78,10 @@ interface StageReports {
 
     fun forOpenOrders(plant: PlantId): Map<UUID, List<StageReport>>
 
-    /** A soma dos ajustes de material (a perda positiva, a sobra negativa) de cada material de cada uma das [orders]. */
+    /**
+     * A soma dos ajustes de material (a perda positiva, a sobra negativa) de cada material de cada uma das [orders]: o real
+     * menos o previsto de cada apontamento e, no apontamento anterior à lista, o ajuste informado.
+     */
     fun adjusted(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
 
     /** Apontamentos mais recentes da fábrica, já com o número da OS, a peça e a etapa. */
@@ -88,7 +92,19 @@ interface StageReports {
     /** Etapa (nome e setor) de cada apontamento, pela OS e pela chave do apontamento. */
     fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef>
 
-    fun insert(plant: PlantId, order: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String, at: LocalDateTime)
+    /** O previsto, o real e o custo de cada material de cada apontamento da OS, pela chave do apontamento. */
+    fun materials(plant: PlantId, order: UUID): Map<UUID, List<ReportMaterial>>
+
+    fun insert(
+        plant: PlantId,
+        order: UUID,
+        request: UUID,
+        command: StageCommand,
+        materials: List<ReportMaterial>,
+        actor: Actor,
+        actorName: String,
+        at: LocalDateTime,
+    )
 }
 
 interface KitReceiptRepository {

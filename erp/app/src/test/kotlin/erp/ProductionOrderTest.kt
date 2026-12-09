@@ -452,7 +452,9 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     @Test fun scopedReadersCannotActOnForeignOrdersOrConsumeUnitWideStock() {
-        publish()
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.30")
         val id = UUID.randomUUID()
         val path = "$base/$id"
         put(path, command())
@@ -484,7 +486,8 @@ class ProductionOrderTest @Autowired constructor(
         val event = "$path/reports/" + UUID.randomUUID()
         fun report(step: Int = 0, code: Int, consume: Boolean = false) {
             val body = mutableMapOf<String, Any>("pieceIndex" to 0, "stepIndex" to step, "quantity" to 1)
-            if (consume) body["consumption"] = mapOf("materialId" to UUID.randomUUID(), "quantity" to "1")
+            // Economia: o operador do setor só informa o material previsto na etapa; a placa é da OS inteira.
+            if (consume) body["consumption"] = listOf(mapOf("materialId" to plates, "quantity" to "1"))
             put(event, body, code, operator)
         }
         allow("board.open", "paint")

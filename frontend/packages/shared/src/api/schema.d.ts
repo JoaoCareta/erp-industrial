@@ -1360,7 +1360,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. O apontamento baixa sozinho os insumos das peças marcados na etapa (composição, 7.2): da reserva da OS e, no que passar dela, do saldo livre. Reenviar a mesma chave com os mesmos dados preserva peças e saldos. */
+        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos. */
         put: {
             parameters: {
                 query?: never;
@@ -1415,7 +1415,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description OS não liberada, quantidade indisponível na etapa, material sem reserva nem saldo livre ("Faltam {quantidade} {unidade} de {material} para apontar") ou chave reutilizada com outros dados */
+                /** @description OS não liberada, quantidade indisponível na etapa, material repetido no apontamento ou fora da ficha da OS, sobra maior que o previsto no ajuste da versão anterior, ou chave reutilizada com outros dados */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9821,10 +9821,22 @@ export interface components {
         CostProduct: components["schemas"]["ProductionProduct"] & {
             visibleFields?: components["schemas"]["FinancialVisibility"];
         };
+        TypedConsumption: {
+            /** Format: uuid */
+            materialId: string;
+            /** @description Consumo real do material no apontamento, na unidade de referência do material da OS, com até duas casas (ADR 0016); zero não consome. */
+            quantity: string;
+        };
+        ReportedConsumption: {
+            /** Format: uuid */
+            materialId: string;
+            /** @description Consumo real que o apontamento baixou do material, em texto decimal na unidade de referência do material da OS. */
+            quantity: string;
+        };
         StageConsumption: {
             /** Format: uuid */
             materialId: string;
-            /** @description Ajuste do operador sobre a baixa automática (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. Na OS antiga, sem insumos nas peças, é o consumo informado. */
+            /** @description Versão anterior: ajuste do operador sobre o previsto do material (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. O consumo real é o previsto mais o ajuste. */
             quantity: string;
         } | null;
         ReportStageInput: {
@@ -9839,7 +9851,8 @@ export interface components {
              * @description Peças perdidas na etapa: saem do saldo e não seguem para a próxima. Concluídas mais perdidas precisam ser positivas.
              */
             lost?: number;
-            consumption?: components["schemas"]["StageConsumption"];
+            /** @description A lista do consumo real, um item por material da OS, sem repetir; vazia é permitida. O objeto único da versão anterior é o ajuste sobre o previsto de um material. */
+            consumption?: components["schemas"]["TypedConsumption"][] | components["schemas"]["StageConsumption"];
         };
         OrderStage: {
             /** Format: int32 */
@@ -9895,7 +9908,7 @@ export interface components {
             quantity: number;
             /** Format: int32 */
             lost: number;
-            consumption: components["schemas"]["StageConsumption"];
+            consumption: components["schemas"]["ReportedConsumption"][];
             actor: string;
             /** Format: date-time */
             occurredAt: string;
@@ -9911,10 +9924,12 @@ export interface components {
             quantity: number;
             /** Format: int32 */
             lost: number;
-            consumption: components["schemas"]["StageConsumption"];
+            consumption: components["schemas"]["ReportedConsumption"][];
             actor?: string;
             /** Format: date-time */
             occurredAt: string;
+            /** @description O apontamento foi estornado; ausente quando não foi. */
+            reversed?: boolean;
         };
         OrderExecution: {
             /** Format: uuid */
