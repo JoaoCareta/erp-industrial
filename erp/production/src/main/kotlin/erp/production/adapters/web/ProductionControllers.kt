@@ -9,11 +9,9 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
-import erp.production.api.Consumption
 import erp.production.api.Execution
 import erp.production.api.FinishedBalance
 import erp.production.api.OrderView
-import erp.production.api.StageReportEntry
 import erp.production.application.BoardPreview
 import erp.production.application.Correction
 import erp.production.application.ExecutionService
@@ -25,21 +23,16 @@ import erp.production.application.ReceiptService
 import erp.production.application.RecountRequest
 import erp.production.application.RecountService
 import erp.production.application.ReportReversals
+import erp.production.application.StageReportEntry
 import erp.production.domain.RecountState
-import erp.production.domain.StageCommand
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.forbidden
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
-import erp.shared.web.listOrSingle
-import erp.shared.web.materialItem
-import erp.shared.web.nonZeroDecimal
 import erp.shared.web.positiveDecimal
-import erp.shared.web.typedDecimal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
@@ -55,22 +48,6 @@ data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity:
 
 /** O encerramento com a perda de cada material conferido, `{materialId, quantity}` (Economia). */
 data class CloseOrder(val reason: String, val totalCost: String? = null, val materials: List<JsonNode> = emptyList())
-
-/** A recusa do consumo real fora do formato: negativo, texto ou número JSON. */
-private const val REAL_FORMAT = "Informe o consumo real de cada material em até duas casas decimais"
-
-/** Um item do consumo ou da perda, `{materialId, quantity}`, com a quantidade lida por [amount]. */
-private fun JsonNode.material(amount: JsonNode.() -> BigDecimal) = materialItem("Informe o material e a quantidade de cada consumo")
-    .let { (id, quantity) -> Consumption(id, Quantity.of(quantity.amount())) }
-
-data class ReportInput(
-    val pieceIndex: JsonNode,
-    val stepIndex: JsonNode,
-    val quantity: JsonNode,
-    /** A lista do consumo real; o objeto único da versão anterior é o ajuste com sinal sobre o previsto de um material. */
-    val consumption: JsonNode? = null,
-    val lost: JsonNode? = null,
-)
 
 /** O apontamento que o estorno desfaz. */
 data class ReportReversal(val reportId: UUID)
@@ -191,28 +168,13 @@ class ExecutionController(
         @PathVariable id: UUID,
         @PathVariable requestId: UUID,
         @RequestBody input: ReportInput,
-    ): Execution {
-        val (consumption, adjustment) =
-            input.consumption.listOrSingle({ it.material { typedDecimal(REAL_FORMAT) } }, { it.material { consumed() } })
-        val command = StageCommand(
-            input.pieceIndex.integerAtLeast(0),
-            input.stepIndex.integerAtLeast(0),
-            input.quantity.integerAtLeast(0),
-            consumption,
-            input.lost?.integerAtLeast(0) ?: 0,
-            adjustment,
-        )
-        return visibility.report(currentActor(), PlantId(plant), id, requestId, command)
-    }
+    ): Execution = visibility.report(currentActor(), PlantId(plant), id, requestId, input.command())
 
     /** Estorno do apontamento errado; sem projeção, como a recontagem: unidade inteira com todos os campos. */
     @PutMapping("/{id}/report-reversals/{requestId}")
     @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)
     fun reverse(access: PlantAccess, @PathVariable id: UUID, @PathVariable requestId: UUID, @RequestBody input: ReportReversal): Execution =
         reversals.reverse(access.group, access.plant, id, requestId, input.reportId, access.actor, access.actorName)
-
-    /** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
-    private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até duas casas decimais", "Informe um ajuste diferente de zero")
 }
 
 /** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */

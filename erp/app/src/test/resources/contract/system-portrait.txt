@@ -875,13 +875,13 @@ class|erp.production.adapters.web.FinishedTotals
 class|erp.production.adapters.web.OrderConsumptionController
 class|erp.production.adapters.web.OrderMaterialsController
 class|erp.production.adapters.web.PlannedMaterialsController
-class|erp.production.adapters.web.ProductionControllersKt
 class|erp.production.adapters.web.ProductionOrderController
 class|erp.production.adapters.web.ReasonInput
 class|erp.production.adapters.web.ReceiptController
 class|erp.production.adapters.web.Recount
 class|erp.production.adapters.web.ReleaseOrder
 class|erp.production.adapters.web.ReportInput
+class|erp.production.adapters.web.ReportInputsKt
 class|erp.production.adapters.web.ReportReversal
 class|erp.production.api.BoardAmount
 class|erp.production.api.BoardFinances
@@ -893,7 +893,6 @@ class|erp.production.api.FinishedBalance$Companion
 class|erp.production.api.InternalCostGate
 class|erp.production.api.KitReceiving
 class|erp.production.api.KitsReceived
-class|erp.production.api.MaterialAvailability
 class|erp.production.api.MaterialCosts
 class|erp.production.api.MaterialProgress
 class|erp.production.api.MaterialShortage
@@ -921,7 +920,6 @@ class|erp.production.api.StageLocator
 class|erp.production.api.StageProgress
 class|erp.production.api.StageRef
 class|erp.production.api.StageReport
-class|erp.production.api.StageReportEntry
 class|erp.production.api.StageReportReversed
 class|erp.production.api.StageReported
 class|erp.production.api.StageSectors
@@ -954,6 +952,7 @@ class|erp.production.application.RecountRequest
 class|erp.production.application.RecountService
 class|erp.production.application.ReportReversals
 class|erp.production.application.ReversalGuard
+class|erp.production.application.StageReportEntry
 class|erp.production.application.StageReports
 class|erp.production.application.StageReports$DefaultImpls
 class|erp.production.application.StoredRecount
@@ -966,6 +965,7 @@ class|erp.production.domain.Economy$of$lambda$4$0$$inlined$thenBy$1
 class|erp.production.domain.IntermediateCheck
 class|erp.production.domain.KitRecount
 class|erp.production.domain.KitRecount$Companion
+class|erp.production.domain.MaterialAvailability
 class|erp.production.domain.MaterialNeed
 class|erp.production.domain.MaterialNeed$Companion
 class|erp.production.domain.MaterialUsage

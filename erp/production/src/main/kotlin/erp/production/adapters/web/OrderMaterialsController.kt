@@ -6,8 +6,8 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
-import erp.production.api.MaterialAvailability
 import erp.production.application.OrderService
+import erp.production.domain.MaterialAvailability
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping

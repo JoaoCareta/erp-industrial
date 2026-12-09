@@ -67,16 +67,6 @@ data class OrderMaterial(
 /** O que falta de um material da OS: o que o saldo livre não cobre ou o que a liberação "mesmo assim" não reservou (composição, 5). */
 data class MaterialShortage(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
 
-/** Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). */
-data class MaterialAvailability(
-    val materialId: UUID,
-    val name: String,
-    val unitCode: String,
-    val required: Quantity,
-    val available: Quantity,
-    val shortage: Quantity,
-)
-
 data class OrderView(
     val id: UUID,
     val number: Long,
@@ -135,20 +125,6 @@ object OrderLabel {
 
 /** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
 data class PreviewField(val label: Shown.Label, val value: Shown)
-
-/** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */
-data class StageReportEntry(
-    val orderId: UUID,
-    val number: Long,
-    val piece: String,
-    val stage: String,
-    val quantity: Int,
-    val lost: Int,
-    val consumption: List<Consumption>,
-    val actor: String,
-    val occurredAt: Instant,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
-)
 
 /** O que a baixa automática leva de um material se o disponível inteiro da etapa for apontado (Economia, apontamento no Kanban). */
 data class PlannedMaterial(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)

@@ -5,7 +5,6 @@ import erp.access.api.RecordScope
 import erp.engineering.api.PublishedCut
 import erp.production.api.Consumption
 import erp.production.api.FinishedBalance
-import erp.production.api.MaterialAvailability
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -15,6 +14,7 @@ import erp.production.api.StageReport
 import erp.production.domain.ClosureMaterials
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitRecount
+import erp.production.domain.MaterialAvailability
 import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy

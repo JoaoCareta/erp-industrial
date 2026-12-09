@@ -1,6 +1,6 @@
 # 0014: o estoque de peças mora no Estoque
 
-Data: 07/12/2026. Situação: aceita.
+Data: 07/12/2026. Situação: aceita; ampliada pelo [0017](0017-etapa-e-reserva-automatica-no-estoque-de-pecas.md), que também troca quem lança movimento de peça.
 
 ## Contexto
 

@@ -3,7 +3,6 @@ package erp.production.domain
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.PublishedCut
-import erp.production.api.MaterialAvailability
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -28,6 +27,16 @@ import java.util.UUID
 
 /** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
+
+/** Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). */
+data class MaterialAvailability(
+    val materialId: UUID,
+    val name: String,
+    val unitCode: String,
+    val required: Quantity,
+    val available: Quantity,
+    val shortage: Quantity,
+)
 
 /**
  * Linha de material da ficha publicada, antes de multiplicar pelo lote. Na placa do corte das peças (composição, decisão 2),

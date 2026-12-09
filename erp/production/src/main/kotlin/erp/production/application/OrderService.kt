@@ -3,10 +3,10 @@ package erp.production.application
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.SheetVersion
-import erp.production.api.MaterialAvailability
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
+import erp.production.domain.MaterialAvailability
 import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
 import erp.shared.kernel.GroupId

@@ -1,13 +1,14 @@
 package erp.production.application
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import erp.access.api.PlantAccess
+import erp.production.api.Consumption
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.StageRef
 import erp.production.api.StageReport
-import erp.production.api.StageReportEntry
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
@@ -21,6 +22,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.notFound
+import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -79,6 +81,20 @@ interface OrderRepository {
     /** A perda de cada material conferida no encerramento da OS, com o custo gravado; vazia antes do encerramento. */
     fun closure(plant: PlantId, id: UUID): List<ReportMaterial>
 }
+
+/** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */
+data class StageReportEntry(
+    val orderId: UUID,
+    val number: Long,
+    val piece: String,
+    val stage: String,
+    val quantity: Int,
+    val lost: Int,
+    val consumption: List<Consumption>,
+    val actor: String,
+    val occurredAt: Instant,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
+)
 
 interface StageReports {
     /** Os apontamentos da OS, do mais recente; [used] são os materiais deles, quando quem chama já os leu. */

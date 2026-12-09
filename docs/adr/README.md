@@ -17,9 +17,10 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0011](0011-migracoes-por-modulo.md) | Migrações por módulo, só para frente, com prova de equivalência; o corte das 72 migrações antigas |
 | [0012](0012-modulos-por-contexto.md) | Um módulo do Gradle e um pacote do npm por contexto; outro contexto só pelo `-api` |
 | [0013](0013-harness-confere-o-comportamento.md) | O harness confere o comportamento: cada item do padrão que dá para reconhecer no código reprova por teste |
-| [0014](0014-estoque-de-pecas-no-estoque.md) | O Estoque é dono do saldo e dos lançamentos de peças; só o administrador lança |
+| [0014](0014-estoque-de-pecas-no-estoque.md) | O Estoque é dono do saldo e dos lançamentos de peças |
 | [0015](0015-composicao-em-camadas-e-custo-calculado.md) | A composição sobe em camadas; a versão do produto congela as fichas das peças; o custo é calculado com o preço do dia, e o preço em uso é o mais recente |
 | [0016](0016-campo-digitado-com-duas-casas.md) | Todo campo decimal digitado tem no máximo duas casas, na tela e na API; a conta interna e a versão publicada mantêm a precisão |
+| [0017](0017-etapa-e-reserva-automatica-no-estoque-de-pecas.md) | O saldo de peças guarda a etapa e o custo médio, a peça do estoque é reservada sozinha para a OS liberada há mais tempo, e quem tem `stock.write` lança peças |
 
 ## Formato
 

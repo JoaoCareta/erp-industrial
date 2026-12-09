@@ -9,10 +9,6 @@ import erp.stock.api.AssemblyEffect
 import erp.stock.api.AssemblyStock
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.FinishedStock
-import erp.stock.api.InternalProductionStock
-import erp.stock.api.InternalReceipt
-import erp.stock.api.InternalReceiving
-import erp.stock.api.InternalUse
 import erp.stock.api.KitBalance
 import erp.stock.api.MaterialPosted
 import erp.stock.api.MovementKind
@@ -36,7 +32,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
-import java.time.Clock
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -265,45 +260,5 @@ class AssemblyStockService(private val separations: Separations) : AssemblyStock
         if (current.isEmpty()) return
         val changes = allocateAssembly(current, separations.assigned(plant, order, receipt), quantity, changeInReceipt)
         changes.forEach { (separation, assigned) -> separations.assign(plant, order, separation, receipt, assigned) }
-    }
-}
-
-@Service
-class InternalStockService(
-    private val accounts: MaterialAccounts,
-    private val lots: InternalLots,
-    private val coverage: ShortageCoverage,
-    private val clock: Clock,
-) : InternalProductionStock {
-    override fun receipts(plant: PlantId, order: UUID): List<InternalReceipt> = lots.receipts(plant, order)
-
-    override fun available(plant: PlantId, material: UUID): Quantity = Quantity.of(lots.available(plant, material))
-
-    override fun consumptions(plant: PlantId, order: UUID): List<InternalUse> = lots.consumptions(plant, order)
-
-    /** Unidades aceitas entram no extrato como movimento interno; as perdas ficam só na conferência. */
-    @Transactional(propagation = MANDATORY)
-    override fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String) {
-        val now = LocalDateTime.now(clock)
-        val movement = if (receiving.quantity > 0) {
-            accounts.open(plant, receiving.material).requireUnit(receiving.material.unitId)
-            UUID.randomUUID().also {
-                accounts.append(
-                    NewMovement(
-                        plant,
-                        receiving.material.id,
-                        it,
-                        MovementKind.INTERNAL,
-                        receiving.quantity.toBigDecimal(),
-                        actor,
-                        occurredAt = now,
-                    ),
-                )
-            }
-        } else {
-            null
-        }
-        lots.record(plant, receiving, movement, actor, actorName, now)
-        coverage.cover(plant, listOf(receiving.material.id))
     }
 }
