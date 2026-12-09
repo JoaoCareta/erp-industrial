@@ -14,6 +14,7 @@ import erp.outsourcing.api.PendingServices
 import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
+import erp.production.api.MaterialCosts
 import erp.production.api.StageLocator
 import erp.production.api.StageTotals
 import erp.purchasing.api.PriceMethod
@@ -59,6 +60,7 @@ class PortContractTest @Autowired constructor(
     private val stages: StageLocator,
     private val totals: StageTotals,
     private val prices: PurchasePrices,
+    private val materialCosts: MaterialCosts,
     private val inUse: PricesInUse,
     private val completed: CompletedParts,
     private val parts: PartStock,
@@ -133,6 +135,11 @@ class PortContractTest @Autowired constructor(
     /** A simulação de custos trata material sem compra nem preço digitado como sem preço, nunca como zero. */
     @Test fun purchasePricesListOnlyBoughtMaterials() {
         for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method, setOf(UUID.randomUUID())))
+    }
+
+    /** O custo médio para a Produção também deixa o material sem compra nem preço digitado fora do mapa, nunca como zero. */
+    @Test fun materialCostsListOnlyPricedMaterials() {
+        assertEquals(emptyMap<UUID, Any>(), materialCosts.average(plant, setOf(UUID.randomUUID())))
     }
 
     /** O Estoque mostra "sem preço" para o material sem compra nem preço digitado: o preço em uso é nulo, nunca zero. */

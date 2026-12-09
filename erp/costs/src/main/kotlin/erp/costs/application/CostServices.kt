@@ -22,6 +22,7 @@ import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.InternalCostGate
+import erp.production.api.MaterialCosts
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.purchasing.api.PriceMethod
@@ -31,6 +32,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
@@ -117,6 +119,13 @@ class CostingService(
         audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, changed.toString())
         events.publishEvent(StageRatesChanged(plant, changed.keys))
     }
+}
+
+/** O custo médio que a Produção grava no apontamento é o preço em uso de Compras no método da média, o mesmo da simulação. */
+@Service
+class AverageMaterialCosts(private val prices: PurchasePrices) : MaterialCosts {
+    override fun average(plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost> =
+        prices.unitCosts(plant, PriceMethod.AVERAGE, materials)
 }
 
 /**

@@ -11,6 +11,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
 import erp.shared.kernel.StepParameter
+import erp.shared.kernel.UnitCost
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -323,6 +324,11 @@ data class BoardAmount(val field: ProtectedField, val label: Shown.Label, val va
 fun interface BoardFinances {
     /** [orders] associa cada OS ao seu produto; devolve os valores por OS. */
     fun values(plant: PlantId, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>>
+}
+
+/** Implementado por Custos: o custo médio de cada material (compras na média ou preço digitado), como a simulação; sem custo, fora do mapa. */
+fun interface MaterialCosts {
+    fun average(plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
 }
 
 /** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */
