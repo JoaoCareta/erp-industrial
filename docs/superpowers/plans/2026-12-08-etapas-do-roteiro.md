@@ -116,7 +116,7 @@
 ### Task 4: OS guarda o roteiro do produto e lê os dois formatos
 
 **Files:**
-- Create: `erp/app/src/main/resources/db/erp/V6__production_order_product_steps.sql` (coluna `product_steps longtext NULL CHECK (json_valid(product_steps))` em `production_order`), `erp/app/src/main/resources/db/erp/V7__stage_names_from_records.sql` (recria `production_shift_event`)
+- Create: `erp/app/src/main/resources/db/erp/V11__production_order_product_steps.sql` (coluna `product_steps longtext NULL CHECK (json_valid(product_steps))` em `production_order`), `erp/app/src/main/resources/db/erp/V12__stage_names_from_records.sql` (recria `production_shift_event`)
 - Modify: `erp/production-api/src/main/kotlin/erp/production/api/ProductionApi.kt` (`OrderPiece`), `erp/production/src/main/kotlin/erp/production/domain/ProductionOrder.kt`, `erp/production/src/main/kotlin/erp/production/application/OrderLifecycle.kt:52-58`, `erp/production/src/main/kotlin/erp/production/application/Ports.kt:30`, `erp/production/src/main/kotlin/erp/production/adapters/persistence/JdbcOrders.kt`, `erp/production/src/main/kotlin/erp/production/adapters/persistence/JdbcStageReports.kt:63-110`, `erp/production-api/.../ProductionApi.kt:213` (`StageLocator`)
 - Test: `erp/app/src/test/kotlin/erp/ProductionOrderTest.kt`
 
