@@ -7801,7 +7801,7 @@
           },
           "quantity": {
             "type": "string",
-            "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$",
+            "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,2})?$",
             "description": "Ajuste do operador sobre a baixa automática (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. Na OS antiga, sem insumos nas peças, é o consumo informado."
           }
         },
@@ -8899,8 +8899,8 @@
           },
           "quantity": {
             "type": "string",
-            "pattern": "^[0-9]{1,12}(\\.[0-9]{1,6})?$",
-            "description": "Quantidade maior que zero em DECIMAL(18,6).",
+            "pattern": "^[0-9]{1,12}(\\.[0-9]{1,2})?$",
+            "description": "Quantidade maior que zero, digitada com até duas casas (ADR 0016); o saldo guarda DECIMAL(18,6).",
             "example": "100"
           }
         }
