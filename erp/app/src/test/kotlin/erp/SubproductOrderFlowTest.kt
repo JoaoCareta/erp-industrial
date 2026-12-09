@@ -252,6 +252,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         stockOf(raw, plate, "6")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
+        assertTrue(read("$orders/$id/execution")["subproduct"].booleanValue())
         fun report(step: Int, excessTo: String) = put(
             "$orders/$id/reports/${UUID.randomUUID()}",
             mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 4, "excess" to 2, "excessTo" to excessTo),

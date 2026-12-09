@@ -133,6 +133,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
                 StageReportEntry(
                     row.getObject("order_id", UUID::class.java), row.getLong("number"), row.getString("piece_name"),
                     row.getString("stage"), r.quantity, r.lost, r.consumption, r.actor.orEmpty(), r.occurredAt, r.reversed,
+                    r.excess, r.excessLost, r.excessTo,
                 )
             },
             plant.value,

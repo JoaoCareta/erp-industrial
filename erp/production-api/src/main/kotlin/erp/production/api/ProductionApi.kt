@@ -201,6 +201,8 @@ data class Execution(
     val reports: List<StageReport>,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
     @get:JsonIgnore val productId: UUID,
+    /** OS de subproduto: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val subproduct: Boolean = false,
 )
 
 data class StageCard(

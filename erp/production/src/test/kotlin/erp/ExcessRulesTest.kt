@@ -167,6 +167,9 @@ class ExcessRulesTest {
      */
     @Test fun intermediateExcessGoesToStockOnlyReady() {
         val intermediate = subproduct
+        // A tela só oferece "segue" no meio do roteiro da OS de subproduto: a execução diz que ela é de subproduto.
+        assertTrue(RoutingProgress.of(intermediate, emptyList()).subproduct)
+        assertFalse(RoutingProgress.of(order, emptyList()).subproduct)
         val middle = refusal(command(0, 100, excess = 5, to = STOCK), on = intermediate)
         assertEquals("O excedente do subproduto só vai ao estoque pronto", middle)
         assertTrue(accepts(command(0, 100, excess = 5, to = NEXT), on = intermediate))

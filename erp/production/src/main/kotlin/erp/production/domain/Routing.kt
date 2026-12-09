@@ -168,7 +168,7 @@ object RoutingProgress {
         }
         return Execution(
             order.id, order.number, order.productName, order.quantity, order.version, pieces, materials, reports,
-            productId = order.productId,
+            productId = order.productId, subproduct = order.producesSubproduct,
         )
     }
 

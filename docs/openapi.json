@@ -8467,6 +8467,28 @@
           "reversed": {
             "type": "boolean",
             "description": "O apontamento foi estornado; ausente quando não foi."
+          },
+          "excess": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças além do lote concluídas; ausente quando zero."
+          },
+          "excessLost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças do excedente perdidas; ausente quando zero."
+          },
+          "excessTo": {
+            "type": "string",
+            "enum": [
+              "next",
+              "stock"
+            ],
+            "description": "Destino do excedente concluído; ausente sem excedente ou na última etapa, em que ele entra pronto no estoque."
           }
         }
       },
@@ -8607,6 +8629,11 @@
             "type": "boolean",
             "default": false,
             "description": "Verdadeiro para uma visão restrita a setores. Os índices de execução identificam as posições originais."
+          },
+          "subproduct": {
+            "type": "boolean",
+            "default": false,
+            "description": "OS de subproduto: no meio do roteiro o excedente só segue para a próxima etapa (o estoque é recusado); pronto, entra pela conferência no estoque do próprio subproduto. Omitido nas outras OS."
           }
         }
       },

@@ -10237,6 +10237,21 @@ export interface components {
             occurredAt: string;
             /** @description O apontamento foi estornado; ausente quando não foi. */
             reversed?: boolean;
+            /**
+             * Format: int32
+             * @description Peças além do lote concluídas; ausente quando zero.
+             */
+            excess?: number;
+            /**
+             * Format: int32
+             * @description Peças do excedente perdidas; ausente quando zero.
+             */
+            excessLost?: number;
+            /**
+             * @description Destino do excedente concluído; ausente sem excedente ou na última etapa, em que ele entra pronto no estoque.
+             * @enum {string}
+             */
+            excessTo?: "next" | "stock";
         };
         StageReport: {
             /** Format: uuid */
@@ -10289,6 +10304,11 @@ export interface components {
              * @default false
              */
             partial: boolean;
+            /**
+             * @description OS de subproduto: no meio do roteiro o excedente só segue para a próxima etapa (o estoque é recusado); pronto, entra pela conferência no estoque do próprio subproduto. Omitido nas outras OS.
+             * @default false
+             */
+            subproduct: boolean;
         };
         ProductionProduct: {
             /** Format: uuid */

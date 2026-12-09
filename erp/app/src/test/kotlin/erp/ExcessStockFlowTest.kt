@@ -192,6 +192,10 @@ class ExcessStockFlowTest @Autowired constructor(
         val fields = listOf("kind", "stage", "orderId").map { entry[it].stringValue() }
         assertEquals(listOf("excess", "Corte", order.substringAfterLast('/')), fields)
         assertEquals(0L, row()["physical"].longValue())
+        // Decisão 15: o histórico de apontamentos da fábrica mostra o excedente e o destino dele.
+        val reported = read("$units/production-orders/reports").single()
+        assertEquals(listOf("5", "stock"), listOf("excess", "excessTo").map { reported[it].asString() })
+        assertNull(reported["excessLost"])
     }
 
     /** Na última etapa o excedente entra pronto, uma vez: 100 do lote (concluídas) + 5 do movimento, a R$ 4,50. */

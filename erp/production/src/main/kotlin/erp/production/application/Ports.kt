@@ -3,6 +3,7 @@ package erp.production.application
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.access.api.PlantAccess
 import erp.production.api.Consumption
+import erp.production.api.ExcessDestination
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -104,6 +105,10 @@ data class StageReportEntry(
     val actor: String,
     val occurredAt: Instant,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
+    /** O excedente do apontamento, como em [StageReport] (Decisão 15 do plano do estoque de peças). */
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excess: Int = 0,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excessLost: Int = 0,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
 )
 
 interface StageReports {
