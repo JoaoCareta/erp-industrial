@@ -887,6 +887,7 @@ class|erp.production.adapters.web.ReportReversal
 class|erp.production.api.BoardAmount
 class|erp.production.api.BoardFinances
 class|erp.production.api.Consumption
+class|erp.production.api.ExcessDestination
 class|erp.production.api.Execution
 class|erp.production.api.ExternalKitBacklog
 class|erp.production.api.FinishedBalance
@@ -963,6 +964,7 @@ class|erp.production.domain.Economy
 class|erp.production.domain.Economy$Line
 class|erp.production.domain.Economy$of$lambda$4$0$$inlined$compareBy$1
 class|erp.production.domain.Economy$of$lambda$4$0$$inlined$thenBy$1
+class|erp.production.domain.ExcessRules
 class|erp.production.domain.IntermediateCheck
 class|erp.production.domain.KitRecount
 class|erp.production.domain.KitRecount$Companion
@@ -971,6 +973,7 @@ class|erp.production.domain.MaterialNeed
 class|erp.production.domain.MaterialNeed$Companion
 class|erp.production.domain.MaterialUsage
 class|erp.production.domain.MaterialUse
+class|erp.production.domain.MaterialUse$Pieces
 class|erp.production.domain.PlannedMaterials
 class|erp.production.domain.ProductionOrder
 class|erp.production.domain.ProductionOrder$Companion
@@ -987,10 +990,10 @@ class|erp.production.domain.RecountState$Companion
 class|erp.production.domain.ReportMaterial
 class|erp.production.domain.ReportMaterials
 class|erp.production.domain.RoutingProgress
-class|erp.production.domain.RoutingProgress$StepBalance
 class|erp.production.domain.StageCommand
 class|erp.production.domain.StageProjection
 class|erp.production.domain.StageProjection$Companion
+class|erp.production.domain.StepBalance
 class|erp.production.domain.StepTotal
 class|erp.production.domain.StepUsage
 class|erp.purchasing.adapters.persistence.JdbcMaterialPrices
