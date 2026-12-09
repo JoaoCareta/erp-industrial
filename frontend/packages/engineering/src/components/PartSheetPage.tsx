@@ -1,7 +1,9 @@
 import React from "react";
+import { decimalFromNumber } from "@erp/shared/domain/decimal";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import type { Catalog, Kind } from "../domain/catalog";
 import {
+  blankPartLine,
   consumedAt,
   editPart,
   firstPart,
@@ -33,14 +35,15 @@ function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
         {view.part.value.name} · V{view.version}
       </h3>
       <ul>
-        {editPart(sheet).lines.map((line, i) => {
+        {sheet.inputs.map((input, i) => {
           const unit = materials[i].unit.value.code;
+          const line = { ...blankPartLine(i), step: input.step ?? "", plate: input.plate ?? false };
           return (
-            <li key={line.materialId}>
+            <li key={input.materialId}>
               {materials[i].material.value.name} ·{" "}
               {line.plate
                 ? "1 " + unit + " a cada " + sheet.piecesPerPlate + " peças"
-                : displayQuantity(line.perPiece, unit)}{" "}
+                : displayQuantity(decimalFromNumber(input.perPiece ?? 0), unit)}{" "}
               · Consumido em {consumedAt(line, sheet.steps)}
             </li>
           );

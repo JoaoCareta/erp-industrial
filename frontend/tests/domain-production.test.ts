@@ -6,20 +6,27 @@ import {
   piecesInLot,
   plannedMaterial,
   plannedMinutes,
+  prefilledConsumption,
   stepPercent,
+  typedConsumption,
   type Execution,
   type MaterialUse,
 } from "../packages/production/src/domain/execution";
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
 import { finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
 import {
+  closureDefaults,
+  closureLeftover,
+  closureLosses,
   initialChoice,
+  quantityDifference,
   lotUnit,
   publishedChoices,
   subproductOrders,
   releaseHeading,
   releaseText,
   statusLabels,
+  type ConsumptionSummary,
   type Order,
 } from "../packages/production/src/domain/order";
 
@@ -229,6 +236,45 @@ describe("execução", () => {
     expect(perKitOf({ ...piece, product: true }, 3)).toBe(1);
     expect(perKitOf(piece, 0)).toBe(1);
   });
+
+  /** Economia: o servidor manda o previsto do disponível inteiro; a tela o reparte pelas concluídas mais as perdidas. */
+  test("o consumo previsto acompanha concluídas mais perdidas", () => {
+    const paint = { materialId: "tinta", name: "Tinta", unitCode: "L", quantity: "1" };
+    const plate = { materialId: "placa", name: "Placa", unitCode: "PL", quantity: "0.333333" };
+    const step = { stepIndex: 1, name: "Pintura", completed: "0", available: "20", planned: [paint, plate] };
+    const line = ({ materialId, name, unitCode }: typeof paint, planned: string) => ({
+      materialId,
+      name,
+      unitCode,
+      planned,
+    });
+    expect(prefilledConsumption(step, 8)).toEqual([line(paint, "0.4"), line(plate, "0.13")]);
+    expect(prefilledConsumption(step, 20)).toEqual([line(paint, "1"), line(plate, "0.33")]);
+    expect(
+      prefilledConsumption({ ...step, available: "1", planned: [{ ...paint, quantity: "0.025" }] }, 1)[0].planned,
+    ).toBe("0.03");
+    expect(prefilledConsumption({ ...step, planned: undefined }, 8)).toEqual([]);
+    expect(prefilledConsumption(step, 0).map((l) => l.planned)).toEqual(["0", "0"]);
+  });
+
+  /** O operador pode zerar o previsto: o zero vai explícito, e o servidor não baixa nada daquele material. */
+  test("material zerado vai no apontamento como zero", () => {
+    expect(
+      typedConsumption([
+        { materialId: "tinta", real: "0" },
+        { materialId: "cola", real: "1,5" },
+      ]),
+    ).toEqual([
+      { materialId: "tinta", quantity: "0" },
+      { materialId: "cola", quantity: "1.5" },
+    ]);
+    expect(typedConsumption([])).toEqual([]);
+    expect(typedConsumption([{ materialId: "tinta", real: "1,125" }])).toBe("Informe no máximo 2 casas decimais");
+    for (const real of ["", "-1", "abc"])
+      expect(typedConsumption([{ materialId: "tinta", real }])).toBe(
+        "Informe o consumo real de cada material com até duas casas decimais.",
+      );
+  });
 });
 
 describe("kanban", () => {
@@ -340,5 +386,80 @@ describe("OS de subproduto pela falta (composição, 6.3)", () => {
     });
     expect(initialChoice(published, { productId: "sumiu", quantity: 4 })).toEqual(blank);
     expect(initialChoice(published)).toEqual(blank);
+  });
+});
+
+describe("conferência do encerramento (Economia)", () => {
+  const use = (materialId: string, consumed: string, remaining: string): MaterialUse => ({
+    materialId,
+    name: materialId === "mdf" ? "Placa de MDF" : "Caixa",
+    unitCode: "PL",
+    initial: "30",
+    consumed,
+    remaining,
+  });
+  const summary: ConsumptionSummary = {
+    saving: null,
+    excess: null,
+    net: null,
+    materials: [
+      {
+        materialId: "mdf",
+        name: "Placa de MDF",
+        unitCode: "PL",
+        planned: "12",
+        actual: "11.5",
+        amount: null,
+        uncosted: false,
+        steps: [],
+      },
+    ],
+  };
+
+  test("a conferência começa sem perda e a sobra pelo reservado restante", () => {
+    expect(closureDefaults(summary, [use("mdf", "11.5", "18.5"), use("box", "0", "100")])).toEqual([
+      {
+        materialId: "mdf",
+        name: "Placa de MDF",
+        unitCode: "PL",
+        planned: "12",
+        actual: "11.5",
+        leftover: "18.5",
+        loss: "",
+      },
+      { materialId: "box", name: "Caixa", unitCode: "PL", planned: null, actual: "0", leftover: "100", loss: "" },
+    ]);
+  });
+
+  test("a sobra nunca fica negativa", () => {
+    expect(closureDefaults(summary, [use("mdf", "31", "-1")])[0].leftover).toBe("0");
+  });
+
+  test("a sobra mostrada desconta a perda digitada, sem ficar negativa", () => {
+    expect(closureLeftover("18.5", "")).toBe("18.5");
+    expect(closureLeftover("18.5", "1,5")).toBe("17");
+    expect(closureLeftover("18.5", "20")).toBe("0");
+    expect(closureLeftover("18.5", "1.555")).toBe("18.5");
+  });
+
+  test("o encerramento envia só a perda maior que zero e recusa a terceira casa", () => {
+    expect(
+      closureLosses([
+        { materialId: "mdf", loss: "1,5" },
+        { materialId: "box", loss: "" },
+        { materialId: "cola", loss: "0" },
+      ]),
+    ).toEqual([{ materialId: "mdf", quantity: "1.5" }]);
+    expect(closureLosses([{ materialId: "mdf", loss: "1.555" }])).toBe("Informe no máximo 2 casas decimais");
+    expect(closureLosses([{ materialId: "mdf", loss: "-1" }])).toBe(
+      "Informe a perda de cada material com até duas casas decimais.",
+    );
+  });
+
+  test("a diferença é o real menos o previsto, sem ponto flutuante", () => {
+    expect(quantityDifference("11.5", "12")).toBe("-0.5");
+    expect(quantityDifference("0.3", "0.1")).toBe("0.2");
+    expect(quantityDifference("12", "12")).toBe("0");
+    expect(quantityDifference("1.000001", "0")).toBe("1.000001");
   });
 });

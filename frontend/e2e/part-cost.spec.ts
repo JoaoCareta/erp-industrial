@@ -4,8 +4,8 @@ import { addCatalogItem, countingUnit, loginToFactory, stepSectors, stepTime } f
 
 /**
  * Composição, Fase 3: o Chalé leva 1/33 da placa branca pintada (subproduto de R$ 49,10, como no subproduct-cost.spec) e
- * 0,002 KG de cola (R$ 25,00 o KG): R$ 1,54 de materiais. O corte de 57 minutos rende 66 peças (0,863636 min a R$ 60,00 a
- * hora) e a montagem leva 2 minutos a R$ 30,00 a hora: R$ 1,86 de mão de obra e R$ 3,40 por peça.
+ * 0,01 KG de cola (R$ 25,00 o KG; duas casas, ADR 0016): R$ 1,74 de materiais. O corte de 57 minutos rende 66 peças (0,863636 min a R$ 60,00 a
+ * hora) e a montagem leva 2 minutos a R$ 30,00 a hora: R$ 1,86 de mão de obra e R$ 3,60 por peça.
  */
 test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça no rascunho e na versão publicada", async ({
   page,
@@ -85,7 +85,7 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
   await page.getByRole("checkbox", { name: "Placa do corte", exact: true }).check();
   await page.getByRole("button", { name: "Adicionar insumo", exact: true }).click();
   await choose(1, "COLA", "Cola");
-  await field("Quantidade por peça").fill("0.002");
+  await field("Quantidade por peça").fill("0.01");
   for (const step of [cutting, assembly]) {
     await page.getByRole("textbox", { name: "Nova etapa", exact: true }).fill(step);
     await page.getByRole("button", { name: "Incluir etapa", exact: true }).click();
@@ -99,10 +99,10 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
 
   const cost = page.getByRole("region", { name: "Custo por peça" });
   await expect(cost.getByText("Custo do rascunho salvo", { exact: true })).toBeVisible();
-  await expect(cost.getByRole("definition").last()).toHaveText("R$ 3,40");
+  await expect(cost.getByRole("definition").last()).toHaveText("R$ 3,60");
 
   await page.getByRole("button", { name: "Publicar ficha", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Chalé " + suffix + " · V1" })).toBeVisible();
   await expect(cost.getByText("Custo da V1", { exact: true })).toBeVisible();
-  await expect(cost.getByRole("definition")).toHaveText(["R$ 1,54", "R$ 1,86", "R$ 3,40"]);
+  await expect(cost.getByRole("definition")).toHaveText(["R$ 1,74", "R$ 1,86", "R$ 3,60"]);
 });

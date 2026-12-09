@@ -3,13 +3,12 @@ package erp.production.domain
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
+import erp.production.api.PlannedMaterial
 import erp.production.api.StageReport
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
-import erp.shared.kernel.conflict
 import erp.shared.kernel.materials
-import erp.stock.api.ReservationLine
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -116,25 +115,35 @@ object MaterialUse {
             .plus(direct(order, emptyList(), reports))
 
     /**
-     * A baixa de um apontamento ([command]) sobre os já gravados ([reports]): o consumo automático mais o ajuste opcional do
-     * operador, por material da OS. O ajuste positivo é perda (sai a mais); o negativo é sobra, e não passa do consumo
-     * automático do mesmo material neste apontamento. O material que fica sem baixa não volta.
+     * O previsto de um apontamento ([command]) sobre os já gravados ([reports]): o que a baixa automática leva de cada material
+     * (os insumos das peças, o material da etapa e o item direto dos kits que ele termina), nas seis casas do razão. O consumo
+     * real sai da lista do operador ([ReportMaterials]).
      */
-    fun debit(order: ProductionOrder, reports: List<StageReport>, command: StageCommand): List<ReservationLine> {
-        val before = reports.filter { it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }.sumOf { it.pieces() }
+    fun planned(order: ProductionOrder, reports: List<StageReport>, command: StageCommand): Map<UUID, BigDecimal> {
+        val before = reports.filter { !it.reversed && it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }
+            .sumOf { it.pieces() }
         val reported =
-            StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, null, "", Instant.EPOCH, command.lost)
-        val use = automatic(order, command.pieceIndex, command.stepIndex, before, command.quantity.toLong() + command.lost)
-            .plus(direct(order, reports, reports + reported)).toMutableMap()
-        command.consumption?.let { adjustment ->
-            val total = (use[adjustment.materialId] ?: BigDecimal.ZERO) + adjustment.quantity.value
-            if (total.signum() < 0) conflict("A sobra passa do consumo automático do material neste apontamento")
-            use[adjustment.materialId] = total
-        }
-        return order.materials.mapNotNull { material ->
-            use[material.materialId]?.takeIf { it.signum() > 0 }?.let {
-                ReservationLine(material.materialId, material.unitId, Quantity.of(it), material.name, material.unitCode)
-            }
-        }
+            StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, emptyList(), "", Instant.EPOCH, command.lost)
+        return automatic(order, command.pieceIndex, command.stepIndex, before, command.quantity.toLong() + command.lost)
+            .plus(direct(order, reports, reports + reported))
+    }
+}
+
+/** O previsto da baixa automática ([MaterialUse.planned]) com nome e unidade de cada material, como o Kanban o mostra. */
+object PlannedMaterials {
+    /**
+     * O previsto que o Kanban preenche no apontamento: o [planned] de [available] peças (ou kits) na etapa, com nome e unidade
+     * do material. A tela o reparte pelo que o operador apontar; com o disponível inteiro, é o previsto exato do servidor.
+     */
+    fun plan(order: ProductionOrder, reports: List<StageReport>, pieceIndex: Int, stepIndex: Int, available: Long): List<PlannedMaterial> {
+        if (available <= 0) return emptyList()
+        val command = StageCommand(pieceIndex, stepIndex, minOf(available, Int.MAX_VALUE.toLong()).toInt())
+        return named(order, MaterialUse.planned(order, reports, command))
+    }
+
+    /** O previsto ([planned]) de cada material que consome algo, com nome e unidade, na ordem dos materiais da OS. */
+    fun named(order: ProductionOrder, planned: Map<UUID, BigDecimal>): List<PlannedMaterial> = order.materials.mapNotNull { material ->
+        planned[material.materialId]?.takeIf { it.signum() > 0 }
+            ?.let { PlannedMaterial(material.materialId, material.name, material.unitCode, Quantity.of(it)) }
     }
 }

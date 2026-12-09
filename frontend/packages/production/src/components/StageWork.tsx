@@ -1,43 +1,21 @@
 import React, { useState } from "react";
 import { refusalDetail } from "@erp/shared/api/http";
-import { formatDateTime } from "@erp/shared/format/dates";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths, reportStage } from "../api";
-import { consumptionLabel, perKitOf, type Execution, type StepProgress } from "../domain/execution";
+import { perKitOf, type Execution, type StepProgress } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
 import { MaterialTotals, ProductionError } from "./common";
 import type { ReportCommand } from "./KanbanBoard";
 import { ReportArea } from "./ReportArea";
+import { StageHistory } from "./StageHistory";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { StepParametersView } from "./StepParametersView";
 import { WorkHeader } from "./WorkHeader";
 
 type Props = { target: WorkTarget; canReport: boolean; back: () => void; command: ReportCommand; resume: () => void };
-
-function History({ work, target }: Readonly<{ work: Execution; target: WorkTarget }>) {
-  const timeZone = useTimeZone();
-  const reports = work.reports.filter((r) => r.pieceIndex === target.pieceIndex && r.stepIndex === target.stepIndex);
-  return (
-    <section className="order-pieces work-history" aria-label="Apontamentos da etapa">
-      <h2>Apontamentos da etapa</h2>
-      {!reports.length && <p>Nenhum apontamento nesta etapa.</p>}
-      {reports.map((r) => (
-        <div className="work-event" key={r.requestId}>
-          <time dateTime={r.occurredAt}>{formatDateTime(r.occurredAt, timeZone)}</time>
-          <strong>
-            {integerFormat.format(r.quantity)} peças
-            {r.lost ? " · " + integerFormat.format(r.lost) + " perdidas" : ""}
-          </strong>
-          {r.actor && <span>{r.actor}</span>}
-          {r.consumption && <small>{consumptionLabel(work.materials, r.consumption)}</small>}
-        </div>
-      ))}
-    </section>
-  );
-}
 
 type Feedback = { notice: string; error: string };
 type StepProps = Omit<Props, "back"> & {
@@ -79,7 +57,7 @@ function StepSection({
       setFeedback({ ...quiet, notice: "Apontamento registrado." });
     } else if (outcome.status === "refused") {
       reload();
-      const detail = refusalDetail(outcome.error, "Confira a quantidade disponível na etapa e a reserva do material.");
+      const detail = refusalDetail(outcome.error, "Confira a quantidade disponível na etapa e o consumo informado.");
       setFeedback({ ...quiet, error: "Apontamento recusado. " + detail });
     } else if (outcome.status === "unconfirmed")
       setFeedback({ ...quiet, error: "A confirmação não chegou. Reenvie o apontamento para verificar o resultado." });
@@ -116,7 +94,7 @@ function StepSection({
         <ReportArea
           work={work}
           target={target}
-          available={step.available}
+          step={step}
           command={command}
           send={(intent) => void send(intent)}
           resume={resume}
@@ -178,7 +156,14 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
             {!work.materials.length && <p>Esta ficha não exige reserva de material.</p>}
           </section>
         )}
-        <History work={work} target={props.target} />
+        <StageHistory
+          work={work}
+          target={props.target}
+          reversed={() => {
+            setFeedback({ ...quiet, notice: "Apontamento estornado." });
+            read.refresh();
+          }}
+        />
       </div>
     </div>
   );

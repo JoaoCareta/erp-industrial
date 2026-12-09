@@ -7,6 +7,7 @@ import erp.production.api.OrderPiece
 import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
 import erp.production.domain.ProductionOrder
+import erp.production.domain.ReportMaterial
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
@@ -140,4 +141,18 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
             id,
         )
     }
+
+    override fun insertClosure(plant: PlantId, id: UUID, lines: List<ReportMaterial>) {
+        db.batchUpdate(
+            "insert into production_closure_material(plant_id,order_id,material_id,planned,actual,unit_cost) values(?,?,?,?,?,?)",
+            lines.map { arrayOf<Any?>(plant.value, id, it.materialId, it.planned.value, it.actual.value, it.unitCost?.amount) },
+        )
+    }
+
+    override fun closure(plant: PlantId, id: UUID): List<ReportMaterial> = db.query(
+        "select material_id,planned,actual,unit_cost from production_closure_material where plant_id=? and order_id=? order by material_id",
+        { row, _ -> row.reportMaterial() },
+        plant.value,
+        id,
+    )
 }

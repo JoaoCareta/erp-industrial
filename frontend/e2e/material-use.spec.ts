@@ -5,8 +5,9 @@ import { plant, prepareVillage } from "./village";
 
 /**
  * Composição, Fase 7: a baixa automática do material no apontamento. A Vila por peça leva a Casinha Branca no corte, 49 por
- * placa e 2 placas por corte: 98 Casinhas cortadas baixam sozinhas 2 placas brancas, sem o operador informar o consumo; a
- * sobra de meia placa sai a menos, a OS mostra a baixa automática e o ajuste em separado, e a caixa sai no Checklist.
+ * placa e 2 placas por corte: 98 Casinhas cortadas baixam sozinhas 2 placas brancas, sem o operador informar o consumo; o
+ * real informado de 1,5 placa deixa meia placa de sobra, a OS mostra a baixa automática e o ajuste em separado, e a caixa
+ * sai no Checklist.
  */
 test("98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a menos", async ({ page }) => {
   test.slow(); // Publish one part sheet per piece and open stock for each material before exercising the UI.
@@ -29,11 +30,8 @@ test("98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a 
     .getByRole("button", { name: number + " · Casinha Branca · Corte Laser", exact: true })
     .click();
   await page.getByLabel("Peças concluídas", { exact: true }).fill("98");
-  await page
-    .getByRole("combobox", { name: "Ajuste de material (sobra ou perda)", exact: true })
-    .selectOption(stock[0].materialId);
-  await page.getByRole("combobox", { name: "Tipo do ajuste", exact: true }).selectOption("sobra");
-  await page.getByLabel("Quantidade do ajuste", { exact: true }).fill("0,5");
+  // Economia: a tela traz o previsto da placa; o operador informa o real, meia placa a menos que as 2 do corte.
+  await page.getByLabel("Consumo real de Placa MDF 2,5mm UF Branca", { exact: true }).fill("1,5");
   await button("Registrar apontamento").click();
   await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
 

@@ -11,9 +11,6 @@ import java.util.UUID
 /** A conta de um material, travada para a reserva: a unidade e o saldo livre (o físico menos o reservado). */
 data class ReservableAccount(val unitId: UUID, val free: BigDecimal)
 
-/** A baixa do reservado é condicional no banco: a gravação que não achou saldo reservado volta falsa. */
-fun requireReservedConsumed(consumed: Boolean) = ensureNoConflict(consumed) { "Saldo reservado insuficiente para esta OS" }
-
 /**
  * As linhas da reserva de uma OS, na ordem dos materiais, conferidas contra as contas travadas ([accounts]: só os
  * materiais com conta na fábrica). Uma linha conta o que as anteriores do mesmo material já tomaram, como quando cada
@@ -22,6 +19,9 @@ fun requireReservedConsumed(consumed: Boolean) = ensureNoConflict(consumed) { "S
  * menor entre o pedido e o livre, e a linha que não toma nada fica de fora.
  */
 fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>, partial: Boolean = false): List<ReservationLine> {
+    ensureNoConflict(partial || lines.none { (accounts[it.materialId]?.free ?: BigDecimal.ZERO).signum() < 0 }) {
+        "Saldo disponível insuficiente para a reserva"
+    }
     val taken = mutableMapOf<UUID, BigDecimal>()
     val missing = mutableListOf<String>()
     val reserved = lines.sortedBy { it.materialId }.mapNotNull { line ->
@@ -39,25 +39,43 @@ fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccou
     return reserved
 }
 
-/** A baixa de um material num apontamento (composição, 7.2): [quantity] sai da reserva da OS e, dela, [fromFree] vem do livre. */
-data class ReportDebit(val materialId: UUID, val quantity: BigDecimal, val fromFree: BigDecimal)
+/**
+ * De onde sai a baixa de um material (Economia): [fromReserve] da reserva que resta da OS, [fromFree] do saldo livre (que entra
+ * antes na reserva da OS, composição, 7.2) e [beyondFree] do que passa dos dois, que deixa o estoque negativo.
+ */
+data class ConsumptionDraw(val fromReserve: BigDecimal, val fromFree: BigDecimal, val beyondFree: BigDecimal) {
+    /** O que a baixa tira da reserva da OS: o reservado e o livre que entrou nela. */
+    val reserved: BigDecimal get() = fromReserve + fromFree
+
+    companion object {
+        fun of(quantity: BigDecimal, reservedLeft: BigDecimal, freeBefore: BigDecimal): ConsumptionDraw {
+            val fromReserve = quantity.min(reservedLeft)
+            val fromFree = (quantity - fromReserve).min(freeBefore.max(BigDecimal.ZERO))
+            return ConsumptionDraw(fromReserve, fromFree, quantity - fromReserve - fromFree)
+        }
+    }
+}
+
+/** A baixa de um material num apontamento: [quantity] sai do físico, como [draw] reparte. */
+data class ReportDebit(val materialId: UUID, val quantity: BigDecimal, val draw: ConsumptionDraw)
 
 /**
- * A baixa de um apontamento ([lines]) contra as contas travadas ([accounts]) e o que resta da reserva da OS ([left]). Cada
- * material sai primeiro da reserva e, no que passar dela (a OS liberada com falta, a perda), do saldo livre. Sem reserva nem
- * livre bastante, nada sai e a recusa diz o que falta de cada material (decisão 1 da composição).
+ * A baixa de um apontamento ([lines]) contra as contas travadas ([accounts]) e o que resta da reserva da OS ([left]). Nada é
+ * recusado por falta de saldo: o que passar da reserva e do livre deixa o estoque negativo (Economia). Só o material sem conta
+ * na fábrica é recusado, com o que falta de cada um, e nada sai.
  */
 fun consumable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>, left: Map<UUID, BigDecimal>): List<ReportDebit> {
     val missing = mutableListOf<String>()
-    val debits = lines.sortedBy { it.materialId }.map { line ->
+    val debits = lines.sortedBy { it.materialId }.mapNotNull { line ->
         val quantity = line.quantity.value
         requireLedgerQuantity(quantity)
         val account = accounts[line.materialId]
         line.requireUnitOf(account)
-        val fromFree = (quantity - (left[line.materialId] ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
-        val free = account?.free ?: BigDecimal.ZERO
-        if (fromFree > free) missing += line.missing(fromFree - free)
-        ReportDebit(line.materialId, quantity, fromFree)
+        if (account == null) {
+            missing += line.missing(quantity)
+            return@mapNotNull null
+        }
+        ReportDebit(line.materialId, quantity, ConsumptionDraw.of(quantity, left[line.materialId] ?: BigDecimal.ZERO, account.free))
     }
     ensureNoConflict(missing.isEmpty()) { "Faltam ${missing.joinToString(" e ")} para apontar" }
     return debits

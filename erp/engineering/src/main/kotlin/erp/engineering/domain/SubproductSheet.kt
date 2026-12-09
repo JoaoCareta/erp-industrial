@@ -38,7 +38,7 @@ data class SubproductSheet(
         ensure(materials.distinctBy { it.materialId }.size == materials.size) { "Matéria-prima repetida" }
         materials.forEachIndexed { index, line ->
             ensure(line.perUnit.fitsMaterialLedger()) {
-                "Matéria-prima ${index + 1}: informe uma quantidade positiva com até 12 inteiros e seis casas decimais"
+                "Matéria-prima ${index + 1}: informe uma quantidade positiva com até 12 inteiros e duas casas decimais"
             }
         }
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }

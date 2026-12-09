@@ -35,3 +35,28 @@ test("apontamento offline aceita ajuste de sobra negativo", () => {
     expect(parseReport(intent({ quantity: 1, consumption: { materialId: "m1", quantity } }))).toBeNull();
   }
 });
+
+/** Economia: a intenção guardada antes da lista mantém o ajuste antigo, que o servidor ainda entende. */
+test("intenção guardada com consumption objeto continua o ajuste antigo", () => {
+  const legacy = { materialId: "m1", quantity: "1.5" };
+  expect(parseReport(intent({ quantity: 1, consumption: legacy }))?.data.consumption).toEqual(legacy);
+  const list = [
+    { materialId: "m1", quantity: "0" },
+    { materialId: "m2", quantity: "2.5", extra: true },
+  ];
+  expect(parseReport(intent({ quantity: 1, consumption: list }))?.data.consumption).toEqual([
+    { materialId: "m1", quantity: "0" },
+    { materialId: "m2", quantity: "2.5" },
+  ]);
+  expect(parseReport(intent({ quantity: 1, consumption: [] }))?.data.consumption).toEqual([]);
+});
+
+test("lista com material repetido é descartada", () => {
+  const twice = [
+    { materialId: "m1", quantity: "1" },
+    { materialId: "m1", quantity: "2" },
+  ];
+  expect(parseReport(intent({ quantity: 1, consumption: twice }))).toBeNull();
+  for (const bad of [[{ materialId: "m1", quantity: "-1" }], [{ materialId: "", quantity: "1" }], ["m1"]])
+    expect(parseReport(intent({ quantity: 1, consumption: bad }))).toBeNull();
+});

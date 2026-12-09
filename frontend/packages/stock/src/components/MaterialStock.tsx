@@ -78,6 +78,7 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
         physical={display(balance.physical, balance.unitCode)}
         reserved={display(balance.reserved, balance.unitCode)}
         available={display(balance.available, balance.unitCode)}
+        negative={balance.available.startsWith("-")}
       />
       <RelatedItems category={material.category} items={material.usedIn} />
       <PriceInUseLine balance={balance} />

@@ -3,6 +3,7 @@ package erp
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.PublishedCut
+import erp.production.api.Consumption
 import erp.production.api.FinishedBalance
 import erp.production.api.MaterialAvailability
 import erp.production.api.MaterialShortage
@@ -11,6 +12,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.StageReport
+import erp.production.domain.ClosureMaterials
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitRecount
 import erp.production.domain.MaterialNeed
@@ -18,6 +20,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
+import erp.production.domain.ReportMaterial
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
@@ -200,6 +203,9 @@ class ProductionRulesTest {
             MaterialNeed.shortage(materials, mapOf(board to q("6"), box to q("100"))),
         )
         assertEquals(listOf<MaterialShortage>(), MaterialNeed.shortage(materials, mapOf(board to q("12"), box to q("100"))))
+        // Economia: o livre negativo não cobre nada, e a falta não passa do necessário.
+        val negative = MaterialNeed.availability(materials, mapOf(board to q("-3"))).first()
+        assertEquals(listOf(q("-3"), q("10")), listOf(negative.available, negative.shortage))
     }
 
     @Test fun materialsSumRepeatedLinesWithinLedgerPrecision() {
@@ -289,7 +295,7 @@ class ProductionRulesTest {
                 OrderPiece("Teto", 1, listOf(RouteStep("Corte"))),
             ),
         )
-        fun report(piece: Int, step: Int, quantity: Int) = StageReport(UUID.randomUUID(), piece, step, quantity, null, null, now)
+        fun report(piece: Int, step: Int, quantity: Int) = StageReport(UUID.randomUUID(), piece, step, quantity, emptyList(), null, now)
         assertEquals(0L, RoutingProgress.finished(twoSteps, emptyList()))
         val cutOnly = listOf(report(0, 0, 20), report(1, 0, 10))
         assertEquals(0L, RoutingProgress.finished(twoSteps, cutOnly))
@@ -405,25 +411,48 @@ class ProductionRulesTest {
             id(), 2, id(), "VN1", "Vila", 1, 150, now, now,
             listOf(OrderPiece("Casinha Branca", 2, listOf(RouteStep("Corte Laser"), RouteStep("Limpeza")))), emptyList(),
         )
-        val cut = StageReport(id(), 0, 0, 60, null, "Operador", now, lost = 4)
+        val cut = StageReport(id(), 0, 0, 60, emptyList(), "Operador", now, lost = 4)
         val execution = RoutingProgress.of(order, listOf(cut))
         val (laser, cleaning) = execution.pieces.single().steps
         assertEquals("236", laser.available.toString())
         assertEquals("4", laser.lost.toString())
         assertEquals("60", cleaning.available.toString())
-        assertTrue(RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, null, lost = 60)))
+        assertTrue(RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, emptyList(), lost = 60)))
         val over = assertThrows<DomainError.Conflict> {
-            RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, null, lost = 11))
+            RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, emptyList(), lost = 11))
         }
         assertEquals("Peças concluídas e perdidas acima do saldo disponível nesta etapa (60)", over.message)
-        for (bad in listOf(StageCommand(0, 1, 0, null), StageCommand(0, 1, -1, null, lost = 2), StageCommand(0, 1, 2, null, lost = -1))) {
+        for (bad in listOf(
+            StageCommand(0, 1, 0, emptyList()),
+            StageCommand(0, 1, -1, emptyList(), lost = 2),
+            StageCommand(0, 1, 2, emptyList(), lost = -1),
+        )) {
             assertThrows<DomainError.Invalid> { RoutingProgress.accepts(order, execution, id(), bad) }
         }
-        for (missing in listOf(StageCommand(1, 0, 1, null), StageCommand(0, 2, 1, null))) {
+        for (missing in listOf(StageCommand(1, 0, 1, emptyList()), StageCommand(0, 2, 1, emptyList()))) {
             assertThrows<DomainError> { RoutingProgress.accepts(order, execution, id(), missing) }
         }
         assertThrows<DomainError.Conflict> {
-            RoutingProgress.accepts(order, execution, cut.requestId, StageCommand(0, 0, 60, null, lost = 0))
+            RoutingProgress.accepts(order, execution, cut.requestId, StageCommand(0, 0, 60, emptyList(), lost = 0))
         }
+    }
+
+    /** Encerramento (Economia): a perda de cada material é uma linha, na ordem da OS; o material omitido não gera linha. */
+    @Test fun closureLossesAreOneLinePerMaterialOfTheOrder() {
+        val paint = OrderMaterial(id(), "Tinta", id(), "L", q("0.15"), q("1.5"))
+        val glue = OrderMaterial(id(), "Cola", id(), "G", q("1"), q("10"))
+        val order = released.copy(materials = listOf(paint, glue))
+        val lines = ClosureMaterials.of(order, listOf(Consumption(glue.materialId, q("2")), Consumption(paint.materialId, q("0.5"))))
+        assertEquals(
+            listOf(ReportMaterial(paint.materialId, Quantity.ZERO, q("0.5")), ReportMaterial(glue.materialId, Quantity.ZERO, q("2"))),
+            lines,
+        )
+        val paintOnly = ClosureMaterials.of(order, listOf(Consumption(paint.materialId, q("1"))))
+        assertEquals(listOf(paint.materialId), paintOnly.map { it.materialId })
+        assertEquals(emptyList<ReportMaterial>(), ClosureMaterials.of(order, emptyList()))
+        val repeated = conflict { ClosureMaterials.of(order, List(2) { Consumption(paint.materialId, q("1")) }) }
+        assertEquals("Material repetido no encerramento", repeated.message)
+        val foreign = conflict { ClosureMaterials.of(order, listOf(Consumption(id(), q("1")))) }
+        assertEquals("Material ausente na ficha da OS", foreign.message)
     }
 }

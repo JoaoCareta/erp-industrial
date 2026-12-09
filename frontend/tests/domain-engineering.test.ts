@@ -310,8 +310,59 @@ describe("ficha técnica", () => {
     });
     const zero = { productSteps: [], lines: [{ key: 1, item: { materialId: "m1", quantity: "0", unitId: "u1" } }] };
     expect(() => toSheet(zero)).toThrow(
-      new Error("Informe a quantidade de material com até 12 dígitos inteiros e 6 casas decimais."),
+      new Error("Informe a quantidade de material com até 12 dígitos inteiros e 2 casas decimais."),
     );
+  });
+
+  /** ADR 0016: o valor salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. */
+  test("a ficha abre com duas casas e recusa antes de enviar o número com mais casas", () => {
+    const paint = { kind: "material" as const, name: "Tinta", materialId: "m2", unitId: "u2", quantity: 0.125 };
+    const drying = { kind: "time" as const, name: "Secagem", minutes: 1.005 };
+    const color = { kind: "info" as const, name: "Cor", text: "Azul" };
+    const piece = {
+      partId: "a",
+      quantity: 3,
+      steps: ["corte", "lixa", { name: "pintura", parameters: [paint, drying, color] }],
+      stageMinutes: { lixa: 0.666667 },
+      thicknessMm: 2.125,
+      piecesPerPlate: 33,
+      minutesPerCut: 57.125,
+    };
+    const editor = editPublishedSheet(
+      { pieces: [piece], materials: [{ materialId: "m1", quantity: 0.083333, unitId: "u1" }] },
+      [],
+    );
+    expect(editor.lines.map(({ item }) => item)).toStrictEqual([
+      {
+        partId: "a",
+        quantity: 3,
+        thicknessMm: 2.13,
+        piecesPerPlate: 33,
+        minutesPerCut: 57.13,
+        steps: [
+          step("corte"),
+          step("lixa", null, [{ kind: "time", name: "Tempo da etapa", minutes: 0.67 }] as never),
+          step("pintura", null, [{ ...paint, quantity: 0.13 }, { ...drying, minutes: 1.01 }, color] as never),
+        ],
+      },
+      { materialId: "m1", quantity: "0.08", unitId: "u1" },
+    ]);
+    expect(toSheet(editor).materials).toEqual([{ materialId: "m1", quantity: new JsonDecimal("0.08"), unitId: "u1" }]);
+    const typed = new Error("Informe no máximo 2 casas decimais");
+    const [line, material] = editor.lines;
+    const withPiece = (changed: object) => ({
+      ...editor,
+      lines: [{ key: 1, item: { ...line.item, ...changed } }, material],
+    });
+    expect(() => toSheet(withPiece({ thicknessMm: 2.125 }))).toThrow(typed);
+    expect(() => toSheet(withPiece({ minutesPerCut: 0.001 }))).toThrow(typed);
+    expect(() => toSheet(withPiece({ steps: [step("corte", null, [{ ...drying }] as never)] }))).toThrow(typed);
+    expect(() => toSheet({ ...editor, productSteps: [step("Embalagem", null, [paint] as never)] })).toThrow(typed);
+    const precise = {
+      ...editor,
+      lines: [line, { key: 2, item: { materialId: "m1", quantity: "0,125", unitId: "u1" } }],
+    };
+    expect(() => toSheet(precise)).toThrow(typed);
   });
 
   test("a ficha só publica com o setor de cada etapa, das peças e do produto", () => {

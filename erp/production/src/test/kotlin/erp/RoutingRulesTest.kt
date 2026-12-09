@@ -4,13 +4,17 @@ import erp.production.api.Consumption
 import erp.production.api.Execution
 import erp.production.api.MaterialProgress
 import erp.production.api.OrderMaterial
+import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.PieceProgress
 import erp.production.api.StageCard
 import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageTotal
+import erp.production.domain.IntermediateCheck
+import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
+import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
@@ -47,7 +51,7 @@ class RoutingRulesTest {
         piece,
         step,
         quantity,
-        used?.let { Consumption(mdf.materialId, q(it)) },
+        listOfNotNull(used?.let { Consumption(mdf.materialId, q(it)) }),
         "Ana",
         now,
         lost,
@@ -99,18 +103,26 @@ class RoutingRulesTest {
     }
 
     @Test fun reportsStayWithinTheStepBalance() {
-        assertTrue(accepts(StageCommand(0, 0, 0, null, lost = 1)))
-        assertTrue(accepts(StageCommand(0, 0, 4, Consumption(mdf.materialId, q("1")), lost = 2)))
-        assertTrue(accepts(StageCommand(0, 1, 7, null)))
-        conflict { accepts(StageCommand(0, 0, 5, null, lost = 2)) }
-        conflict { accepts(StageCommand(0, 1, 8, null)) }
-        conflict { accepts(StageCommand(1, 0, 1, null)) }
-        conflict { accepts(StageCommand(0, 0, 1, Consumption(UUID.randomUUID(), q("1")))) }
-        conflict { accepts(StageCommand(0, 0, 1, null), on = order.copy(closedAt = now)) }
-        for (wrong in listOf(StageCommand(0, 0, 0, null), StageCommand(0, 0, -1, null, 2), StageCommand(0, 0, 2, null, -1))) {
+        assertTrue(accepts(StageCommand(0, 0, 0, emptyList(), lost = 1)))
+        assertTrue(accepts(StageCommand(0, 0, 4, listOf(Consumption(mdf.materialId, q("1"))), lost = 2)))
+        assertTrue(accepts(StageCommand(0, 1, 7, emptyList())))
+        conflict { accepts(StageCommand(0, 0, 5, emptyList(), lost = 2)) }
+        conflict { accepts(StageCommand(0, 1, 8, emptyList())) }
+        conflict { accepts(StageCommand(1, 0, 1, emptyList())) }
+        conflict { accepts(StageCommand(0, 0, 1, listOf(Consumption(UUID.randomUUID(), q("1"))))) }
+        conflict { accepts(StageCommand(0, 0, 1, emptyList()), on = order.copy(closedAt = now)) }
+        for (wrong in listOf(
+            StageCommand(0, 0, 0, emptyList()),
+            StageCommand(0, 0, -1, emptyList(), 2),
+            StageCommand(0, 0, 2, emptyList(), -1),
+        )) {
             assertThrows<DomainError.Invalid> { accepts(wrong) }
         }
-        for (missing in listOf(StageCommand(0, 2, 1, null), StageCommand(2, 0, 1, null), StageCommand(-1, 0, 1, null))) {
+        for (missing in listOf(
+            StageCommand(0, 2, 1, emptyList()),
+            StageCommand(2, 0, 1, emptyList()),
+            StageCommand(-1, 0, 1, emptyList()),
+        )) {
             assertThrows<DomainError> { accepts(missing) }
         }
     }
@@ -193,14 +205,14 @@ class RoutingRulesTest {
 
     @Test fun acceptsProductStepReportsWithinBalance() {
         val work = RoutingProgress.of(kit, painted)
-        assertTrue(RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 3, null, lost = 1)))
+        assertTrue(RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 3, emptyList(), lost = 1)))
         assertEquals(
             "Peças concluídas e perdidas acima do saldo disponível nesta etapa (4)",
-            conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 5, null)) }.message,
+            conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 5, emptyList())) }.message,
         )
-        conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 1, 1, null)) }
-        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 2, 1, null)) }
-        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(3, 0, 1, null)) }
+        conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 1, 1, emptyList())) }
+        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 2, 1, emptyList())) }
+        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(3, 0, 1, emptyList())) }
     }
 
     @Test fun productColumnsComeAfterPiecesEvenWithTheSameName() {
@@ -239,5 +251,126 @@ class RoutingRulesTest {
         val cards = listOf(card(0, "A", 0, "12", sector = "s1"), card(1, "B", 0, "5", sector = "s2"))
         assertEquals(StageTotal("Pintura", cards), columns.first())
         assertEquals(listOf("Pintura", null), columns.map { it.stage })
+    }
+
+    private fun reverses(report: StageReport, on: List<StageReport> = reports, delivered: Long = 0, key: UUID = UUID.randomUUID()) =
+        RoutingProgress.acceptsReversal(order, on, emptyMap(), key, report.requestId) { finished -> finished - delivered }
+
+    private fun reversing(report: StageReport) = reports.map { if (it == report) it.copy(reversed = true) else it }
+
+    private fun refusal(block: () -> Unit) = conflict(block).message
+
+    @Test fun reversalGivesThePiecesBackToTheStage() {
+        val painting = reports[1]
+        assertTrue(reverses(painting))
+        val after = RoutingProgress.of(order, reversing(painting))
+        val step = after.pieces[0].steps[1]
+        assertEquals(listOf(q("12"), q("0")), listOf(step.available, step.completed))
+        assertEquals(listOf(false, true, false), after.reports.map { it.reversed })
+        assertEquals(2L, RoutingProgress.finished(order, reports))
+        assertEquals(0L, RoutingProgress.finished(order, reversing(painting)))
+    }
+
+    @Test fun reversalReturnsTheConsumptionAndThePlannedUse() {
+        val wheels = reports[2]
+        assertTrue(reverses(wheels))
+        val material = RoutingProgress.of(order, reversing(wheels)).materials.single()
+        assertEquals(listOf(q("1.5"), q("3.5")), listOf(material.consumed, material.remaining))
+        val again = StageCommand(1, 0, 10, emptyList())
+        assertTrue(RoutingProgress.accepts(order, RoutingProgress.of(order, reversing(wheels)), UUID.randomUUID(), again))
+        assertEquals(
+            MaterialUse.planned(order, reports - wheels, again),
+            MaterialUse.planned(order, reversing(wheels), again),
+        )
+    }
+
+    @Test fun reversalIsRefusedWhenTheNextStageUsedThePieces() {
+        assertEquals("As peças deste apontamento já seguiram no roteiro", refusal { reverses(reports[0]) })
+    }
+
+    @Test fun reversalIsRefusedWhenKitsWereAlreadyReceived() {
+        assertEquals("As peças deste apontamento já seguiram no roteiro", refusal { reverses(reports[2], delivered = 1) })
+        assertTrue(reverses(reports[1], delivered = 0))
+        assertEquals("As peças deste apontamento já seguiram no roteiro", refusal { reverses(reports[1], delivered = 1) })
+    }
+
+    /**
+     * Só conta o que a conferência da própria OS tirou do roteiro: os kits que voltaram de terceiros (e os montados pela
+     * separação) não passaram por ele, então não prendem o estorno.
+     */
+    @Test fun reversalCountsOnlyWhatTheOrderOwnConferenceTookFromTheRoute() {
+        val painting = reports[1]
+        val returned = { finished: Long -> ReceiptPolicy.unchecked(2, 2, emptyList(), finished) }
+        assertTrue(RoutingProgress.acceptsReversal(order, reports, emptyMap(), UUID.randomUUID(), painting.requestId, returned))
+        val checked = { finished: Long -> ReceiptPolicy.unchecked(2, 0, emptyList(), finished) }
+        assertEquals(
+            "As peças deste apontamento já seguiram no roteiro",
+            refusal { RoutingProgress.acceptsReversal(order, reports, emptyMap(), UUID.randomUUID(), painting.requestId, checked) },
+        )
+    }
+
+    /** O estorno da última etapa da peça tira das concluídas o que ele pôs no estoque de peças; as outras etapas, nada. */
+    @Test fun aReversedLastStepGivesBackItsCompletedParts() {
+        val (house, wheel) = UUID.randomUUID() to UUID.randomUUID()
+        val registered = order.copy(pieces = order.pieces.zip(listOf(house, wheel)) { piece, part -> piece.copy(partId = part) })
+        val sheet = { error("A OS com a peça gravada não lê a ficha") }
+        assertEquals(mapOf(house to 5L), registered.completedBy(reports[1], sheet))
+        assertEquals(emptyMap<UUID, Long>(), registered.completedBy(reports[0], sheet))
+        assertEquals(emptyMap<UUID, Long>(), registered.completedBy(report(0, 1, 0, lost = 2), sheet))
+        assertEquals(mapOf(wheel to 10L), order.completedBy(reports[2]) { listOf(house, wheel) })
+        val intermediate = registered.copy(output = OrderOutput(UUID.randomUUID(), "INT", "Intermediário", UUID.randomUUID(), "un"))
+        assertEquals(emptyMap<UUID, Long>(), intermediate.completedBy(reports[1], sheet))
+        val packing = registered.copy(productSteps = listOf(RouteStep("Embalagem")))
+        assertEquals(emptyMap<UUID, Long>(), packing.completedBy(report(2, 0, 2), sheet))
+    }
+
+    /** No intermediário, a conferência tira do roteiro as aprovadas e as perdidas. */
+    @Test fun anIntermediateConferenceTakesApprovedAndLostFromTheRoute() {
+        val entries = listOf(IntermediateCheck(UUID.randomUUID(), 3, 1), IntermediateCheck(UUID.randomUUID(), 2, 0))
+        assertEquals(1L, ReceiptPolicy.unchecked(entries, 7))
+        assertEquals(-1L, ReceiptPolicy.unchecked(entries, 5))
+    }
+
+    @Test fun reversalIsRefusedOnAClosedOrder() {
+        val closed = order.copy(closedAt = now)
+        val key = UUID.randomUUID()
+        val message = refusal { RoutingProgress.acceptsReversal(closed, reports, emptyMap(), key, reports[1].requestId, Long::unaryPlus) }
+        assertEquals("OS encerrada", message)
+    }
+
+    @Test fun reversalIsRefusedTwiceAndItsKeyOnlyRepeatsTheSameReport() {
+        val painting = reports[1]
+        val key = UUID.randomUUID()
+        val reversed = reversing(painting)
+        val done = mapOf(key to painting.requestId)
+        assertFalse(RoutingProgress.acceptsReversal(order, reversed, done, key, painting.requestId) { it })
+        assertFalse(RoutingProgress.acceptsReversal(order.copy(closedAt = now), reversed, done, key, painting.requestId) { it })
+        assertEquals(
+            "Apontamento já estornado",
+            refusal { RoutingProgress.acceptsReversal(order, reversed, done, UUID.randomUUID(), painting.requestId) { it } },
+        )
+        assertEquals(
+            "Chave de estorno reutilizada com outros dados",
+            refusal { RoutingProgress.acceptsReversal(order, reversed, done, key, reports[2].requestId) { it } },
+        )
+    }
+
+    @Test fun reversalOfAMissingReportOrOfAReversalIsNotFound() {
+        val key = UUID.randomUUID()
+        val done = mapOf(key to reports[1].requestId)
+        for (missing in listOf(UUID.randomUUID(), key)) {
+            val error = assertThrows<DomainError.NotFound> {
+                RoutingProgress.acceptsReversal(order, reversing(reports[1]), done, UUID.randomUUID(), missing) { it }
+            }
+            assertEquals("Apontamento ausente nesta OS", error.message)
+        }
+    }
+
+    @Test fun reversalOfAReportWithoutMaterialWorks() {
+        val painting = reports[1]
+        assertTrue(painting.consumption.isEmpty())
+        assertTrue(reverses(painting))
+        val material = RoutingProgress.of(order, reversing(painting)).materials.single()
+        assertEquals(listOf(q("2"), q("3")), listOf(material.consumed, material.remaining))
     }
 }

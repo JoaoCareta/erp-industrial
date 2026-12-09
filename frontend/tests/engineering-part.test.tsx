@@ -28,7 +28,7 @@ const sheet = {
 };
 /** O rascunho grava a etapa em registro, com o tempo da montagem no parâmetro. */
 const sent = {
-  inputs: sheet.inputs,
+  inputs: [sheet.inputs[0], { ...sheet.inputs[1], perPiece: 0.01 }],
   steps: [
     { name: "corte", sectorId: null, parameters: [] },
     { name: "montagem", sectorId: null, parameters: [{ kind: "time", name: "Montar", minutes: 2 }] },
@@ -107,7 +107,7 @@ test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e a pl
   fireEvent.click(button("Adicionar insumo"));
   fireEvent.change(screen.getAllByLabelText("Insumo da peça")[1], { target: { value: "cola" } });
   fireEvent.click(button("COLA · Cola"));
-  change("Quantidade por peça", "0.002");
+  change("Quantidade por peça", "0.01");
   expect(screen.getByText("KG")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: "montagem" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
@@ -189,4 +189,26 @@ test("quem não publica fichas vê os produtos desatualizados sem o botão", asy
   await openPart([1], ["engineering.edit"], { "parts/chale/outdated-products": outdated });
   const block = await screen.findByRole("region", { name: "Produtos desatualizados" });
   expect(within(block).queryByRole("button")).toBeNull();
+});
+
+/** ADR 0016: o rascunho da peça com mais de duas casas (o criado pela conversão, ou antigo) grava o arredondado antes de publicar. */
+test("o rascunho da peça com mais de duas casas retomado e publicado grava antes o valor arredondado", async () => {
+  const precise = { ...sheet, inputs: [sheet.inputs[0], { ...sheet.inputs[1], perPiece: 0.13333 }] };
+  const { write } = await openPart([1], ["engineering.edit", "engineering.publish"], {
+    "parts/chale/draft": { draft: { id: "d9", revision: 4, sheet: precise } },
+  });
+  await act(async () => {
+    fireEvent.click(button("Retomar rascunho"));
+  });
+  expect(screen.getByDisplayValue("0.13")).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  const [put, publication] = write.mock.calls;
+  expect(put.slice(0, 2)).toEqual(["parts/chale/drafts/d9", "PUT"]);
+  expect(put[2]).toMatchObject({
+    revision: 4,
+    sheet: { inputs: [sheet.inputs[0], { materialId: "cola", perPiece: 0.13 }] },
+  });
+  expect(publication).toEqual(["parts/chale/drafts/d1/publication", "POST", { revision: 1 }]);
 });

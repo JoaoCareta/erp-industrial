@@ -51,6 +51,21 @@ class ReceiptService(
         return intermediates.balance(plant, order, output)
     }
 
+    /**
+     * Para o total que o roteiro terminar, o que sobra depois da conferência desta OS: nos kits, sem os que voltaram de terceiros
+     * e com os montados pela separação ([ReceiptPolicy.unchecked]); no intermediário, as aprovadas e as perdidas.
+     */
+    fun unchecked(plant: PlantId, order: ProductionOrder): (Long) -> Long {
+        if (order.producesIntermediate) {
+            val entries = intermediates.checks(plant, order)
+            return { ReceiptPolicy.unchecked(entries, it) }
+        }
+        val received = receipts.received(plant, order.id)
+        val returned = external.returnedKits(plant, order.id)
+        val separations = assembly.forOrder(plant, order.id)
+        return { ReceiptPolicy.unchecked(received, returned, separations, it) }
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun current(plant: PlantId, id: UUID): FinishedBalance = balance(plant, orders.aggregate(plant, id))
 

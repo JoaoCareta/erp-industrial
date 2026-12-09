@@ -18,7 +18,9 @@ import erp.engineering.domain.RouteChoice
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -71,7 +73,7 @@ class ConversionTest {
     private val chaletSheet = PartSheet(
         emptyList(),
         listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
-        mapOf("Montagem" to "0.666667".toBigDecimal()),
+        mapOf("Montagem" to "0.67".toBigDecimal()),
         "2.5".toBigDecimal(),
         33,
         "6.6".toBigDecimal(),
@@ -81,7 +83,8 @@ class ConversionTest {
 
     /**
      * A linha vira a ficha da peça: o mesmo roteiro e o mesmo corte, e os minutos por kit ÷ a quantidade, com a precisão cheia
-     * arredondada só no fim, nas seis casas da ficha. O corte por peça fica igual ao da linha: 6,6 ÷ 66 = 0,1 min.
+     * arredondada só no fim, nas duas casas do campo digitado (ADR 0016). O corte por peça fica igual ao da linha: 6,6 ÷ 66 =
+     * 0,1 min. O material da etapa também: 0,25 por kit de 3 peças dá 0,08 por peça.
      */
     @Test fun aRoutedLineBecomesAPartSheetWithTheMinutesPerPiece() {
         val sheet = Conversion.partSheet(routed)
@@ -89,7 +92,10 @@ class ConversionTest {
         val perKit = sheet.minutesPerPiece().mapValues { it.value * 3.toBigDecimal() }
         assertEquals(0, routed.minutesPerKit().getValue("Corte Laser").compareTo(perKit.getValue("Corte Laser")))
         val single = routed.copy(quantity = 1, stageMinutes = mapOf("Montagem" to "0.4".toBigDecimal()))
-        assertEquals(mapOf("Montagem" to "0.400000".toBigDecimal()), Conversion.partSheet(single).stageMinutes)
+        assertEquals(mapOf("Montagem" to "0.40".toBigDecimal()), Conversion.partSheet(single).stageMinutes)
+        val glue = StepParameter(ParameterKind.MATERIAL, "Cola", materialId = board.id, unitId = plate.id, quantity = "0.25".toBigDecimal())
+        val glued = routed.copy(steps = listOf(RouteStep("Corte Laser"), RouteStep("Montagem", parameters = listOf(glue))))
+        assertEquals(listOf(PartInput(board.id, plate.id, "0.08".toBigDecimal(), "Montagem")), Conversion.partSheet(glued).inputs)
     }
 
     /**
@@ -107,7 +113,7 @@ class ConversionTest {
                 minutesPerCut = 3.toBigDecimal(),
             )
         val sheet = Conversion.partSheet(legacy.copy(stageMinutes = mapOf("Pintura" to 1.toBigDecimal())))
-        assertEquals(mapOf("Pintura" to "0.500000".toBigDecimal(), "Corte" to "0.333333".toBigDecimal()), sheet.stageMinutes)
+        assertEquals(mapOf("Pintura" to "0.50".toBigDecimal(), "Corte" to "0.33".toBigDecimal()), sheet.stageMinutes)
         assertEquals(listOf("3".toBigDecimal(), null, null), listOf(sheet.thicknessMm, sheet.piecesPerPlate, sheet.minutesPerCut))
         val uncut = Conversion.partSheet(legacy.copy(minutesPerCut = null))
         assertEquals(emptyMap<String, BigDecimal>(), uncut.stageMinutes)

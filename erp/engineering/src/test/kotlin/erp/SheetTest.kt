@@ -5,6 +5,8 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.engineering.domain.typed
+import erp.shared.kernel.DomainError
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
@@ -28,6 +30,41 @@ class SheetTest {
     @Test fun rejectsDuplicateParts() {
         assertThrows(erp.shared.kernel.DomainError::class.java) {
             Sheet(listOf(wheel, wheel.copy(quantity = 1)), emptyList()).validate()
+        }
+    }
+
+    /**
+     * ADR 0016: o que a pessoa digita na ficha tem no máximo duas casas (quantidade do item direto, tempo e material da etapa,
+     * espessura, minutos por corte e o tempo antigo); a ficha salva antes, com seis casas, segue válida para publicar.
+     */
+    @Test fun whatIsTypedInTheSheetTakesAtMostTwoPlaces() {
+        val time = StepParameter(ParameterKind.TIME, "Secagem", minutes = "1.25".toBigDecimal())
+        val paint =
+            StepParameter(
+                ParameterKind.MATERIAL,
+                "Tinta",
+                materialId = UUID.randomUUID(),
+                unitId = UUID.randomUUID(),
+                quantity = "0.15".toBigDecimal(),
+            )
+        val steps = listOf(RouteStep("corte"), RouteStep("pintura", parameters = listOf(time, paint)))
+        val line = wheel.copy(steps = steps, thicknessMm = "2.5".toBigDecimal(), piecesPerPlate = 33, minutesPerCut = "6.6".toBigDecimal())
+        val typed =
+            Sheet(listOf(line), listOf(MaterialLine(UUID.randomUUID(), UUID.randomUUID(), "0.25".toBigDecimal())), productSteps = steps)
+        assertEquals(typed, typed.typed())
+        val tooPrecise = "0.125".toBigDecimal()
+        for (bad in listOf(
+            typed.copy(materials = typed.materials.map { it.copy(quantity = tooPrecise) }),
+            typed.copy(pieces = listOf(line.copy(thicknessMm = tooPrecise))),
+            typed.copy(pieces = listOf(line.copy(minutesPerCut = tooPrecise))),
+            typed.copy(pieces = listOf(line.copy(stageMinutes = mapOf("pintura" to tooPrecise)))),
+            typed.copy(
+                pieces = listOf(line.copy(steps = listOf(RouteStep("corte", parameters = listOf(time.copy(minutes = tooPrecise)))))),
+            ),
+            typed.copy(productSteps = listOf(RouteStep("embalagem", parameters = listOf(paint.copy(quantity = tooPrecise))))),
+        )) {
+            bad.validate()
+            assertEquals("Informe no máximo 2 casas decimais", assertThrows(DomainError.Invalid::class.java) { bad.typed() }.message)
         }
     }
 
@@ -81,14 +118,14 @@ class SheetTest {
         )
         val times = mapOf("corte" to 1.toBigDecimal(), "pintura" to (-1).toBigDecimal())
         assertEquals(
-            "Tempo de etapa inválido: até 100000 minutos com seis casas",
+            "Tempo de etapa inválido: até 100000 minutos com duas casas",
             problem(Sheet(listOf(wheel.copy(stageMinutes = times)), emptyList())),
         )
         val cut = wheel.copy(thicknessMm = 3.toBigDecimal(), minutesPerCut = 0.toBigDecimal())
         assertEquals("Peça 1: parâmetros de corte devem ser positivos", problem(Sheet(listOf(cut), emptyList())))
         val materials = listOf("1", "0").map { MaterialLine(UUID.randomUUID(), UUID.randomUUID(), it.toBigDecimal()) }
         assertEquals(
-            "Material 2: informe uma quantidade positiva com até 12 inteiros e seis casas decimais",
+            "Material 2: informe uma quantidade positiva com até 12 inteiros e duas casas decimais",
             problem(Sheet(listOf(wheel), materials)),
         )
         assertEquals("Inclua uma peça", problem(Sheet(emptyList(), emptyList())))
@@ -157,7 +194,7 @@ class SheetTest {
         assertEquals("Peça 1: etapa repetida no roteiro", problem(one(wheel.copy(steps = listOf(RouteStep("corte"), RouteStep("corte"))))))
         for (time in listOf("100000.000001", "1E+18", "0.0000001")) {
             val message = problem(one(wheel.copy(stageMinutes = mapOf("corte" to time.toBigDecimal()))))
-            assertEquals("Tempo de etapa inválido: até 100000 minutos com seis casas", message, time)
+            assertEquals("Tempo de etapa inválido: até 100000 minutos com duas casas", message, time)
         }
         for (line in listOf(
             wheel.copy(thicknessMm = "1000.1".toBigDecimal()),
@@ -261,10 +298,10 @@ class SheetTest {
         assertEquals("Peça 1: use até 20 parâmetros na etapa Pintura", problem(withStep(step(*Array(21) { info("n$it") }))))
         for (bad in listOf("0", "-1", "100000.000001", "0.0000001")) {
             val message = problem(withStep(step(time(bad))))
-            assertEquals("Peça 1: o tempo da etapa Pintura deve ser positivo, até 100000 minutos com seis casas", message, bad)
+            assertEquals("Peça 1: o tempo da etapa Pintura deve ser positivo, até 100000 minutos com duas casas", message, bad)
         }
         assertEquals(
-            "Peça 1: o tempo da etapa Pintura deve ser positivo, até 100000 minutos com seis casas",
+            "Peça 1: o tempo da etapa Pintura deve ser positivo, até 100000 minutos com duas casas",
             problem(withStep(step(StepParameter(ParameterKind.TIME, "Tempo")))),
         )
         for (bad in listOf("", "x".repeat(81), "a\u200Bb")) {
@@ -294,7 +331,7 @@ class SheetTest {
                 listOf(wheel.copy(steps = listOf(step(consumes(paint, "999999999999"), consumes(UUID.randomUUID(), "1"))))),
                 listOf(MaterialLine(paint, UUID.nameUUIDFromBytes("un".toByteArray()), "1".toBigDecimal())),
             )
-        assertEquals("Material 1: informe uma quantidade positiva com até 12 inteiros e seis casas decimais", problem(summed))
+        assertEquals("Material 1: informe uma quantidade positiva com até 12 inteiros e duas casas decimais", problem(summed))
     }
 
     @Test fun productStepsFollowTheSameNameRules() {

@@ -31,10 +31,11 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
   const materials: { materialId: string; unitId: string; quantity: string }[] = [];
   const stock: { materialId: string; path: string; opening: string; reserved: string }[] = [];
   const ids: Record<string, string> = {};
+  // ADR 0016: a ficha digitada tem duas casas; os 0,13333 e 0,0164 da planilha entram como 0,13 e 0,02 por kit.
   const rows = [
     ["BR", "Placa MDF 2,5mm UF Branca", "0.2", plates, wood, "100", "30"],
-    ["VM", "Placa MDF 2,5mm UF Vermelha", "0.13333", plates, wood, "100", "19.9995"],
-    ["VD", "Placa MDF 2,5mm UF Verde", "0.0164", plates, wood, "100", "2.46"],
+    ["VM", "Placa MDF 2,5mm UF Vermelha", "0.13", plates, wood, "100", "19.5"],
+    ["VD", "Placa MDF 2,5mm UF Verde", "0.02", plates, wood, "100", "3"],
     ["CX", "Caixa 29x18x11", "1", boxes, packaging, "150", "150"],
   ] as const;
   // Um cadastro por vez, na ordem das linhas: os códigos e as listas seguem a planilha.

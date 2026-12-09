@@ -3,10 +3,17 @@ package erp
 import erp.access.api.AdministrationChanged
 import erp.dashboard.adapters.web.FactoryChanges
 import erp.dashboard.adapters.web.FactoryRevision
+import erp.engineering.application.CatalogService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
+import erp.stock.api.ReservationLine
+import erp.stock.api.StockReservations
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -19,6 +26,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.*
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch
 import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
@@ -31,7 +39,91 @@ class DashboardChangesTest @Autowired constructor(
     val signals: FactoryChanges,
     val transactions: TransactionTemplate,
     val events: ApplicationEventPublisher,
+    val catalog: CatalogService,
+    val reservations: StockReservations,
 ) {
+    private val created = mutableListOf<UUID>()
+
+    @AfterEach fun cleanup() {
+        for (id in created.reversed()) {
+            db.rewritingLedger("stock_movement") {
+                db.update("delete from stock_movement where material_id=? and source_id is not null", id)
+                db.update("delete from stock_movement where material_id=?", id)
+            }
+            db.update("delete from stock_reservation where material_id=?", id)
+            db.update("delete from stock_account where material_id=?", id)
+            db.update("delete from item where id=?", id)
+        }
+    }
+
+    /** Economia: o consumo além do livre abre o alerta no Painel com a OS, avisa o painel, e a entrada fecha o alerta sozinha. */
+    @Test fun negativeStockAlertOpensAndClosesByItself() {
+        val code = UUID.randomUUID().toString()
+        val group = GroupId("mundo-eduk")
+        val category = catalog.save(group, Kind.CATEGORY, ItemInput(code, "Madeira"), null)
+        val unit = catalog.save(group, Kind.UNIT, ItemInput(code, "Placa", "contagem"), null)
+        val plate = catalog.save(group, Kind.MATERIAL, ItemInput(code, "Painel", categoryId = category.id, unitId = unit.id), null)
+        created.addAll(listOf(category.id, unit.id, plate.id))
+        val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
+        val regional = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000006").issuer(System.getenv("OIDC_ISSUER")) }
+        val route = "/api/units/eduk/dashboard/current/stock-alerts"
+        fun alert(): JsonNode? = json.readTree(mvc.get(route) { with(admin) }.andReturn().response.contentAsString)["rows"]
+            .values().firstOrNull { it["materialId"].stringValue() == plate.id.toString() }
+        val someone = Actor(System.getenv("OIDC_ISSUER"), "someone")
+        fun revision() = (signals.listen(PlantId("eduk"), null, someone).result as FactoryRevision).revision
+        val order = UUID.randomUUID()
+        val before = revision()
+        transactions.executeWithoutResult {
+            reservations.consume(
+                group,
+                PlantId("eduk"),
+                order,
+                UUID.randomUUID(),
+                listOf(ReservationLine(plate.id, unit.id, Quantity.of("5".toBigDecimal()), "Placa", "PL")),
+                someone,
+                java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
+            )
+        }
+        assertNotEquals(before, revision())
+        val shown = checkNotNull(alert())
+        assertEquals(listOf("Painel", "-5"), listOf("name", "free").map { shown[it].stringValue() })
+        assertEquals(code, shown["unitCode"].stringValue())
+        mvc.get(route) { with(regional) }.andExpect { status { isForbidden() } }
+        mvc.put("/api/units/eduk/stock/materials/${plate.id}/receipts/${UUID.randomUUID()}") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"quantity":"5","unitId":"${unit.id}"}"""
+        }.andExpect { status { isOk() } }
+        assertNull(alert())
+    }
+
+    /** Economia: o material que fica negativo só pela reserva, sem nenhuma baixa, aparece no Painel sem número de OS. */
+    @Test fun negativeStockAlertWithoutAConsumptionHasNoOrderNumber() {
+        val code = UUID.randomUUID().toString()
+        val group = GroupId("mundo-eduk")
+        val category = catalog.save(group, Kind.CATEGORY, ItemInput(code, "Madeira"), null)
+        val unit = catalog.save(group, Kind.UNIT, ItemInput(code, "Placa", "contagem"), null)
+        val plate = catalog.save(group, Kind.MATERIAL, ItemInput(code, "Painel", categoryId = category.id, unitId = unit.id), null)
+        created.addAll(listOf(category.id, unit.id, plate.id))
+        db.update(
+            "insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code) values('eduk',?,?,'Painel',?,?)",
+            plate.id,
+            code,
+            unit.id,
+            code,
+        )
+        db.update("insert into stock_reservation(plant_id,material_id,order_id,quantity) values('eduk',?,?,3)", plate.id, UUID.randomUUID())
+        val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
+        val rows = json.readTree(
+            mvc.get("/api/units/eduk/dashboard/current/stock-alerts") {
+                with(admin)
+            }.andReturn().response.contentAsString,
+        )["rows"]
+        val shown = checkNotNull(rows.values().firstOrNull { it["materialId"].stringValue() == plate.id.toString() })
+        assertEquals("-3", shown["free"].stringValue())
+        assertTrue(shown["orderNumber"] == null || shown["orderNumber"].isNull)
+    }
+
     /** Caracterização (Fase 0): o catálogo acorda todas as fábricas do grupo, e a administração só a sua, depois do commit. */
     @Test fun catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant() {
         val group = UUID.randomUUID().toString()

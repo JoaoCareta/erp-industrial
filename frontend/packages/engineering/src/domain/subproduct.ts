@@ -1,6 +1,13 @@
-import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
+import {
+  decimalFromNumber,
+  decimalRefusal,
+  JsonDecimal,
+  parsePositiveDecimal,
+  typedDecimal,
+} from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
 import { normalizeSteps, type RouteSector, type RouteStep, type StoredStep } from "./sheet";
+import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 /** Matéria-prima na ficha do subproduto; no editor a quantidade por unidade é texto decimal, como na ficha do produto. */
 export type SubproductLine = { key: number; materialId: string; unitId: string; perUnit: string };
@@ -22,23 +29,34 @@ export type SubproductSnapshot = {
 export const blankSubproductLine = (key: number): SubproductLine => ({ key, materialId: "", unitId: "", perUnit: "1" });
 export const firstSubproduct = (): EditableSubproduct => ({ lines: [blankSubproductLine(1)], steps: [] });
 
-/** A ficha no editor: os minutos antigos por etapa viram o parâmetro "Tempo da etapa", e o setor vem pelo nome. */
+/**
+ * A ficha no editor: os minutos antigos por etapa viram o parâmetro "Tempo da etapa", e o setor vem pelo nome; os números
+ * salvos com mais de duas casas abrem arredondados meio para cima (ADR 0016).
+ */
 export function editSubproduct(sheet: PublishedSubproduct, sectors: RouteSector[] = []): EditableSubproduct {
   return {
-    lines: sheet.materials.map((m, index) => ({ ...m, key: index + 1, perUnit: decimalFromNumber(m.perUnit) })),
-    steps: normalizeSteps(sheet.steps, sheet.stageMinutes, sectors),
+    lines: sheet.materials.map((m, index) => ({
+      ...m,
+      key: index + 1,
+      perUnit: typedDecimal(decimalFromNumber(m.perUnit)),
+    })),
+    steps: typedSteps(normalizeSteps(sheet.steps, sheet.stageMinutes, sectors)),
   };
 }
 
 /** O pedido do rascunho, com quantidades exatas; o tempo de cada etapa vai nos parâmetros dela. */
 export function toSubproductSheet(editor: EditableSubproduct) {
+  requireTypedRoute({ steps: editor.steps });
   const materials = editor.lines.map(({ materialId, unitId, perUnit }, index) => {
     const quantity = parsePositiveDecimal(perUnit);
     if (quantity === null)
       throw new Error(
-        "Matéria-prima " +
-          (index + 1) +
-          ": informe a quantidade por unidade com até 12 dígitos inteiros e 6 casas decimais.",
+        decimalRefusal(
+          perUnit,
+          "Matéria-prima " +
+            (index + 1) +
+            ": informe a quantidade por unidade com até 12 dígitos inteiros e 2 casas decimais.",
+        ),
       );
     return { materialId, unitId, perUnit: new JsonDecimal(quantity) };
   });

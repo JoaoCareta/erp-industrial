@@ -6,9 +6,9 @@ import erp.shared.kernel.RouteStep
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.materials
+import erp.shared.kernel.roundedTyped
 import java.math.BigDecimal
 import java.math.MathContext
-import java.math.RoundingMode
 import java.util.UUID
 
 /** O roteiro da mesma peça na última versão de outro produto do formato antigo, para a escolha lado a lado. */
@@ -43,11 +43,11 @@ data class ConversionProposal(val version: Int, val parts: List<PartProposal>, v
 object Conversion {
     /**
      * A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha, sem insumos, e os minutos por kit ÷ a
-     * quantidade, com a precisão cheia arredondada só no fim, nas seis casas da ficha (ADR 0008). A ficha antiga que só
-     * guarda as peças por corte leva o corte por peça para os minutos da etapa de corte, porque a ficha da peça conta o
-     * corte pelas peças por placa. Cada etapa mantém o setor e os parâmetros, com o tempo por peça; o material da etapa (por
-     * kit) vira insumo da peça "Consumido em" a etapa, por peça, porque a ficha da peça não tem material na etapa (D1). O mesmo
-     * material em duas etapas fica num insumo só, na primeira.
+     * quantidade, com a precisão cheia arredondada só no fim, nas duas casas do campo digitado (ADR 0016: 0,25 ÷ 3 dá 0,08). A
+     * ficha antiga que só guarda as peças por corte leva o corte por peça para os minutos da etapa de corte, porque a ficha da
+     * peça conta o corte pelas peças por placa. Cada etapa mantém o setor e os parâmetros, com o tempo por peça; o material da
+     * etapa (por kit) vira insumo da peça "Consumido em" a etapa, por peça, porque a ficha da peça não tem material na etapa
+     * (D1). O mesmo material em duas etapas fica num insumo só, na primeira.
      */
     fun partSheet(line: PieceLine): PartSheet {
         val quantity = line.quantity.toBigDecimal()
@@ -90,7 +90,7 @@ object Conversion {
         pieces.filter(PieceLine::routed).flatMap { line -> line.steps.flatMap { it.materials() } }.mapNotNull { it.materialId }.toSet()
 
     private fun perPiece(perKit: BigDecimal, quantity: BigDecimal): BigDecimal =
-        perKit.divide(quantity, MathContext.DECIMAL128).setScale(DECIMAL_PLACES, RoundingMode.HALF_UP)
+        perKit.divide(quantity, MathContext.DECIMAL128).roundedTyped()
 
     /**
      * A proposta: cada peça com roteiro na linha de [published], com os roteiros diferentes dela na última versão de outros

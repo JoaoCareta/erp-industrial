@@ -15,9 +15,12 @@ import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.SubproductSnapshot
 import erp.engineering.domain.asSubproduct
+import erp.engineering.domain.typed
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
@@ -52,6 +55,21 @@ class SubproductSheetTest {
     private fun snapshot(sheet: SubproductSheet, items: Map<UUID, Item> = found, subproducts: Set<UUID> = setOf(painted.id)) =
         SubproductSnapshot.of(painted, sheet, items, subproducts)
 
+    /** ADR 0016: a quantidade por unidade e o tempo digitados têm no máximo duas casas; a ficha antiga segue válida. */
+    @Test fun whatIsTypedInTheSubproductSheetTakesAtMostTwoPlaces() {
+        assertSame(sheet, sheet.typed())
+        val tooPrecise = "0.125".toBigDecimal()
+        val time = StepParameter(ParameterKind.TIME, "Secagem", minutes = tooPrecise)
+        for (bad in listOf(
+            sheet.copy(materials = listOf(line(raw, "1"), line(paint, "0.125"))),
+            sheet.copy(stageMinutes = mapOf("Pintura" to tooPrecise)),
+            sheet.copy(steps = listOf(RouteStep("Pintura", parameters = listOf(time)))),
+        )) {
+            bad.validate()
+            assertEquals("Informe no máximo 2 casas decimais", assertThrows<DomainError.Invalid> { bad.typed() }.message)
+        }
+    }
+
     @Test fun thePaintedPlateNamesItsReferencesAndMinutes() {
         sheet.validate()
         assertEquals(setOf(raw.id, plate.id, paint.id, liter.id), sheet.references())
@@ -76,7 +94,7 @@ class SubproductSheetTest {
         }
         for (value in listOf("0", "-1", "0.0000001", "1000000000000")) {
             assertEquals(
-                "Matéria-prima 2: informe uma quantidade positiva com até 12 inteiros e seis casas decimais",
+                "Matéria-prima 2: informe uma quantidade positiva com até 12 inteiros e duas casas decimais",
                 problem(sheet.copy(materials = listOf(line(raw, "1"), line(paint, value)))),
             )
         }
@@ -95,7 +113,7 @@ class SubproductSheetTest {
             "Subproduto: etapa repetida no roteiro",
             problem(sheet.copy(steps = listOf(RouteStep("Pintura"), RouteStep("Pintura")))),
         )
-        val time = "Tempo de etapa inválido: até 100000 minutos com seis casas"
+        val time = "Tempo de etapa inválido: até 100000 minutos com duas casas"
         assertEquals(time, problem(sheet.copy(stageMinutes = mapOf("Corte" to BigDecimal.ONE))))
         assertEquals(time, problem(sheet.copy(stageMinutes = mapOf("Pintura" to "-1".toBigDecimal()))))
         assertEquals(time, problem(sheet.copy(stageMinutes = mapOf("Pintura" to "100000.000001".toBigDecimal()))))

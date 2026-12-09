@@ -11,8 +11,8 @@ import java.math.BigDecimal
 import java.util.UUID
 
 /**
- * Composição, 7.2 (decisão 1): a baixa do apontamento sai primeiro da reserva da OS e, no que passar dela, do saldo livre; sem
- * os dois, a recusa diz o que falta de cada material.
+ * Composição, 7.2, e Economia: a baixa do apontamento sai primeiro da reserva da OS, depois do saldo livre, e o que passar dos
+ * dois deixa o estoque negativo. Só o material sem conta na fábrica é recusado, com o que falta.
  */
 @Tag("unit")
 class ReportDebitTest {
@@ -30,21 +30,23 @@ class ReportDebitTest {
 
     private fun debits(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>, left: Map<UUID, String>) =
         consumable(lines, accounts, left.mapValues { BigDecimal(it.value) }).map {
-            Triple(it.materialId, it.quantity.toPlainString(), it.fromFree.toPlainString())
+            listOf(it.materialId, it.quantity.toPlainString(), it.draw.fromReserve.toPlainString(), it.draw.beyondFree.toPlainString())
         }
 
     @Test fun theReservationGoesFirstAndTheFreeBalanceTakesWhatPassesIt() {
-        assertEquals(listOf(Triple(plate, "4", "0")), debits(listOf(line(plate, "4")), free(plate to "0"), mapOf(plate to "10")))
-        assertEquals(listOf(Triple(plate, "4", "2")), debits(listOf(line(plate, "4")), free(plate to "2"), mapOf(plate to "2")))
-        assertEquals(listOf(Triple(plate, "4", "4")), debits(listOf(line(plate, "4")), free(plate to "5"), emptyMap()))
+        assertEquals(listOf(listOf(plate, "4", "4", "0")), debits(listOf(line(plate, "4")), free(plate to "0"), mapOf(plate to "10")))
+        assertEquals(listOf(listOf(plate, "4", "2", "0")), debits(listOf(line(plate, "4")), free(plate to "2"), mapOf(plate to "2")))
+        assertEquals(listOf(listOf(plate, "4", "0", "0")), debits(listOf(line(plate, "4")), free(plate to "5"), emptyMap()))
+        assertEquals(listOf(listOf(plate, "4", "2", "1")), debits(listOf(line(plate, "4")), free(plate to "1"), mapOf(plate to "2")))
     }
 
-    /** Sem reserva nem livre bastante, nada sai: a recusa diz o que falta, e o material sem conta na fábrica falta inteiro. */
-    @Test fun withoutReservationNorFreeBalanceTheReportIsRefusedWithWhatIsMissing() {
+    /** O material sem conta na fábrica não tem saldo que possa ficar negativo: a recusa diz o que falta, e nada sai. */
+    @Test fun aMaterialWithoutAccountIsRefusedWithWhatIsMissing() {
         val lines = listOf(line(plate, "4"), line(box, "1.5", "Caixa", "CX")).sortedByDescending { it.materialId }
-        val refused = assertThrows<DomainError.Conflict> { consumable(lines, free(plate to "1"), mapOf(plate to BigDecimal("2"))) }
-        val expected = listOf(plate to "1 PL de Placa branca pintada", box to "1,5 CX de Caixa").sortedBy { it.first }.map { it.second }
+        val refused = assertThrows<DomainError.Conflict> { consumable(lines, emptyMap(), emptyMap()) }
+        val expected = listOf(plate to "4 PL de Placa branca pintada", box to "1,5 CX de Caixa").sortedBy { it.first }.map { it.second }
         assertEquals("Faltam ${expected.joinToString(" e ")} para apontar", refused.message)
+        assertEquals(listOf(plate), consumable(listOf(line(plate, "4")), free(plate to "-3"), emptyMap()).map { it.materialId })
         val wrongUnit = assertThrows<DomainError.Conflict> {
             consumable(listOf(line(plate, "1")), mapOf(plate to ReservableAccount(UUID.randomUUID(), BigDecimal.TEN)), emptyMap())
         }

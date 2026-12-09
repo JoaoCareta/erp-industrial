@@ -21,7 +21,7 @@ export type ProductBalance = {
   disputed: number;
   subproducts: StockItem[];
 };
-export type MovementKind = "opening" | "receipt" | "reversal" | "consumption" | "internal";
+export type MovementKind = "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return";
 export type Movement = {
   requestId: string;
   kind: MovementKind;
@@ -61,6 +61,7 @@ export const movementTitles: Record<MovementKind, string> = {
   reversal: "Estorno",
   consumption: "Consumo da produção",
   internal: "Produção interna",
+  return: "Devolução de apontamento",
 };
 
 /** Só inventário inicial e entradas manuais podem ser estornados, uma única vez. */

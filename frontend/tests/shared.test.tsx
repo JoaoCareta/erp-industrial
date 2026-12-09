@@ -6,7 +6,15 @@ import { actionLabels } from "../packages/access/src/domain/actionLabels";
 import { fromSearch, toSearch } from "../packages/app/src/navigation";
 import { ApiError, apiUrl, createHttpClient } from "../packages/shared/src/api/http";
 import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/commands/useIdempotentCommand";
-import { parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
+import {
+  decimalRefusal,
+  hasExtraPlaces,
+  parseDecimal,
+  parsePositiveDecimal,
+  TYPED_DECIMALS_REFUSAL,
+  typedDecimal,
+  typedNumber,
+} from "../packages/shared/src/domain/decimal";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money } from "../packages/shared/src/format/money";
@@ -16,14 +24,37 @@ import type { Route } from "../packages/shared/src/navigation/routes";
 import { keyed } from "../packages/shared/src/ui/keyed";
 
 describe("decimal", () => {
-  test("aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 6 casas", () => {
+  test("aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 2 casas (ADR 0016)", () => {
     expect(parseDecimal(" 1,25 ")).toBe("1.25");
-    expect(parseDecimal("999999999999.999999")).toBe("999999999999.999999");
-    for (const bad of ["", "1.", ".5", "-1", "1e3", "1.0000001", "1000000000000"]) expect(parseDecimal(bad)).toBeNull();
+    expect(parseDecimal("999999999999.99")).toBe("999999999999.99");
+    for (const bad of ["", "1.", ".5", "-1", "1e3", "1.125", "1000000000000"]) expect(parseDecimal(bad)).toBeNull();
   });
   test("positivo exige um dígito diferente de zero", () => {
-    expect(parsePositiveDecimal("0,000001")).toBe("0.000001");
-    expect(parsePositiveDecimal("0.000000")).toBeNull();
+    expect(parsePositiveDecimal("0,01")).toBe("0.01");
+    expect(parsePositiveDecimal("0.00")).toBeNull();
+  });
+  test("o número bem formado com mais de 2 casas recebe a mesma recusa do servidor", () => {
+    expect(TYPED_DECIMALS_REFUSAL).toBe("Informe no máximo 2 casas decimais");
+    for (const extra of ["0,125", " 1.0001 ", "-0.125"]) expect(hasExtraPlaces(extra)).toBe(true);
+    for (const fine of ["0,12", "1", "abc", "1,", "1e-7"]) expect(hasExtraPlaces(fine)).toBe(false);
+    expect(decimalRefusal("0,125", "Informe uma quantidade")).toBe(TYPED_DECIMALS_REFUSAL);
+    expect(decimalRefusal("abc", "Informe uma quantidade")).toBe("Informe uma quantidade");
+  });
+  test("o valor salvo ou calculado com mais casas abre no campo arredondado meio para cima", () => {
+    const cases = [
+      ["0.125", "0.13"],
+      ["0.124", "0.12"],
+      ["0.083333", "0.08"],
+      ["0.995", "1"],
+      ["10.004", "10"],
+      ["0.001", "0"],
+      ["-0.125", "-0.13"],
+      ["1.5", "1.5"],
+      ["7", "7"],
+    ];
+    for (const [saved, field] of cases) expect(typedDecimal(saved)).toBe(field);
+    expect(typedNumber(0.666667)).toBe(0.67);
+    expect(typedNumber(undefined)).toBeUndefined();
   });
 });
 

@@ -15,6 +15,7 @@ import erp.outsourcing.api.ServiceGroup
 import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningQueries
 import erp.planning.api.PlanningWeek
+import erp.production.api.ProductionOrders
 import erp.production.api.StageLocator
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
@@ -25,7 +26,9 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.plain
+import erp.stock.api.NegativeStock
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -79,6 +82,9 @@ data class ManagementEntry(
 )
 
 data class ManagementPeriod(val total: Money, val entries: List<ManagementEntry>)
+
+/** Material com o estoque livre negativo no Painel; [orderNumber] é o da OS da baixa mais recente, quando ela existe. */
+data class StockAlertRow(val materialId: UUID, val name: String, val unitCode: String, val free: Quantity, val orderNumber: Long?)
 
 data class CurrentRows<T>(val asOf: Instant, val rows: List<T>)
 
@@ -193,6 +199,8 @@ class CurrentSituation(
     private val planning: PlanningQueries,
     private val stages: StageTotals,
     private val outsourcing: PendingServices,
+    private val negativeStock: NegativeStock,
+    private val orders: ProductionOrders,
     private val clock: Clock,
     private val authorizer: Authorizer,
     private val locator: StageLocator,
@@ -216,6 +224,16 @@ class CurrentSituation(
         CurrentRows(clock.instant(), planning.assembly(group, plant))
 
     fun outsourcing(plant: PlantId): CurrentRows<ServiceGroup> = CurrentRows(clock.instant(), outsourcing.groups(plant))
+
+    /** Materiais com o livre negativo; o alerta some sozinho quando a entrada devolve o livre a zero ou mais. */
+    fun stockAlerts(plant: PlantId): CurrentRows<StockAlertRow> {
+        val alerts = negativeStock.alerts(plant)
+        val numbers = orders.numbers(plant, alerts.mapNotNullTo(mutableSetOf()) { it.orderId })
+        return CurrentRows(
+            clock.instant(),
+            alerts.map { StockAlertRow(it.materialId, it.name, it.unitCode, it.free, it.orderId?.let(numbers::get)) },
+        )
+    }
 }
 
 /** Transforma os fatos dos outros módulos em avisos ao Painel, somente depois do commit. */

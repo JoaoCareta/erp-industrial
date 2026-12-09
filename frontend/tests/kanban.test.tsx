@@ -5,6 +5,8 @@ import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { checkNotNull } from "./support/checkNotNull";
 
 const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", sectors: [{ id: "corte", name: "Corte" }] };
+/** Economia: o previsto do disponível inteiro, que a tela reparte pelas peças apontadas (60 peças, 12 placas). */
+const plates = { materialId: "branca", name: "Placa branca", unitCode: "PL", quantity: "60" };
 const initial = {
   orderId: "vila",
   number: 1,
@@ -17,7 +19,7 @@ const initial = {
       name: "Casinha Branca",
       total: "300",
       steps: [
-        { stepIndex: 0, name: "Corte Laser", available: "300", completed: "0" },
+        { stepIndex: 0, name: "Corte Laser", available: "300", completed: "0", planned: [plates] },
         { stepIndex: 1, name: "Limpeza", available: "0", completed: "0" },
       ],
     },
@@ -34,7 +36,7 @@ const report = {
   quantity: 60,
   actor: "Ana",
   occurredAt: "2026-11-27T13:00:00Z",
-  consumption: { materialId: "branca", quantity: "12" },
+  consumption: [{ materialId: "branca", quantity: "12" }],
 };
 const afterCut = {
   ...initial,
@@ -53,6 +55,9 @@ const afterCut = {
 const board = "production-orders/kanban",
   execution = "production-orders/vila/execution?view=board";
 type Handler = (path: string, method: string, body?: string) => unknown;
+/** O previsto exato do servidor; por padrão indisponível, e a tela fica com o estimado. */
+const offline = () => new Response("", { status: 503 });
+let exact: (path: string) => unknown = offline;
 function portal(handler: Handler, actions = ["production.read", "production.report"], managed = false) {
   vi.stubGlobal(
     "fetch",
@@ -62,17 +67,20 @@ function portal(handler: Handler, actions = ["production.read", "production.repo
           ? { accountId: "ana", units: [{ ...plant, actions, managed }] }
           : url.endsWith("/team")
             ? []
-            : await handler(
-                url.replace("/api/units/eduk/", ""),
-                checkNotNull(init.method, "método"),
-                init.body as string,
-              );
+            : url.includes("/planned-materials?")
+              ? exact(url.replace("/api/units/eduk/", ""))
+              : await handler(
+                  url.replace("/api/units/eduk/", ""),
+                  checkNotNull(init.method, "método"),
+                  init.body as string,
+                );
       return result instanceof Response ? result : new Response(JSON.stringify(result));
     }),
   );
   return render(<Workspace token={async () => "token"} logout={() => {}} />);
 }
 afterEach(() => {
+  exact = offline;
   cleanup();
   sessionStorage.clear();
   vi.unstubAllGlobals();
@@ -117,74 +125,121 @@ test.each([
   expect(await screen.findByRole("button", { name: cut })).toBeTruthy();
 });
 
-/** Composição, 7.3: a sobra sai a menos que a baixa automática; o formulário envia o ajuste negativo. */
-test("UI-KAN ajuste de sobra envia a quantidade negativa", async () => {
+const sentConsumption = (body?: string) => JSON.parse(checkNotNull(body, "corpo do apontamento")).consumption;
+const plateField = "Consumo real de Placa branca";
+
+/** Economia: a tela preenche o previsto do servidor pelas peças apontadas; o operador corrige e envia o real. */
+test("o apontamento já traz os materiais da etapa com o previsto e envia o real corrigido", async () => {
   let sent: unknown;
-  const automatic = { ...initial, materials: [{ ...initial.materials[0], automatic: "0", adjusted: "0" }] };
   portal((path, method, body) => {
-    if (path === board) return [automatic];
-    if (path === execution) return automatic;
-    sent = JSON.parse(checkNotNull(body, "corpo do apontamento")).consumption;
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent = sentConsumption(body);
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  const field = (await screen.findByLabelText(plateField)) as HTMLInputElement;
+  expect(field.value).toBe("0");
+  await change("Peças concluídas", "50");
+  await change("Peças perdidas", "10");
+  expect(field.value).toBe("12");
+  expect(screen.getByText("Previsto 12 PL (estimado)")).toBeTruthy();
+  await change(plateField, "11,5");
+  await change("Peças concluídas", "40");
+  expect(field.value).toBe("11,5");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual([{ materialId: "branca", quantity: "11.5" }]);
+});
+
+/** Só quem vê a OS inteira conhece os outros materiais dela; o zerado vai como zero. */
+test("incluir outro material da OS só aparece para quem vê a OS inteira", async () => {
+  let sent: unknown;
+  const glue = { ...initial.materials[0], materialId: "cola", name: "Cola", unitCode: "G" };
+  const whole = { ...initial, materials: [...initial.materials, glue] };
+  portal((path, method, body) => {
+    if (path === board) return [whole];
+    if (path === execution) return whole;
+    sent = sentConsumption(body);
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  const include = await screen.findByRole("combobox", { name: "Incluir material da OS" });
+  expect(within(include).queryByRole("option", { name: "Placa branca" })).toBeNull();
+  await change("Incluir material da OS", "cola");
+  expect(screen.queryByRole("combobox", { name: "Incluir material da OS" })).toBeNull();
+  await change("Peças concluídas", "60");
+  await change(plateField, "0");
+  await change("Consumo real de Cola", "250");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual([
+    { materialId: "branca", quantity: "0" },
+    { materialId: "cola", quantity: "250" },
+  ]);
+  cleanup();
+  const partial = { ...initial, partial: true, materials: [] };
+  portal((path) => (path === board ? [partial] : partial), ["board.open", "board.report"], true);
+  await click(cut);
+  expect(await screen.findByLabelText(plateField)).toBeTruthy();
+  expect(screen.queryByRole("combobox", { name: "Incluir material da OS" })).toBeNull();
+});
+
+/** O previsto que o operador não alterou não vai: o servidor baixa o seu previsto exato, sem excesso nem economia. */
+test("apontar sem mexer envia lista vazia", async () => {
+  let sent: unknown;
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent = sentConsumption(body);
     return afterCut;
   });
   await click("Kanban");
   await click(cut);
   await change("Peças concluídas", "60");
-  await change("Ajuste de material (sobra ou perda)", "branca");
-  expect((await screen.findByLabelText("Tipo do ajuste")) as HTMLSelectElement).toHaveProperty("value", "perda");
-  await change("Tipo do ajuste", "sobra");
-  await change("Quantidade do ajuste", "1,5");
+  expect(((await screen.findByLabelText(plateField)) as HTMLInputElement).value).toBe("12");
   await click("Registrar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
-  expect(sent).toEqual({ materialId: "branca", quantity: "-1.5" });
+  expect(sent).toEqual([]);
 });
 
-/**
- * Correção 1 da Fase 7: a OS antiga, sem baixa automática, não oferece a sobra, que o servidor sempre recusa.
- * Revisão final do PR #44: nela o operador informa o consumo, com os textos de antes e só o material ainda reservado.
- */
-test("UI-KAN OS antiga sem baixa automática não oferece a sobra", async () => {
-  const spent = { ...initial.materials[0], materialId: "tinta", name: "Tinta gasta", remaining: "0" };
-  const old = { ...initial, materials: [...initial.materials, spent] };
-  portal((path) => (path === board ? [old] : old));
+/** Economia: com o servidor à vista, a tela mostra o previsto exato da baixa automática, uma consulta por pausa na digitação. */
+test("o previsto exato do servidor substitui o estimado", async () => {
+  const asked: string[] = [];
+  exact = (path) => {
+    asked.push(path);
+    return [{ ...plates, quantity: "2" }];
+  };
+  portal((path) => (path === board ? [initial] : initial));
   await click("Kanban");
   await click(cut);
-  const select = await screen.findByRole("combobox", { name: "Material consumido" });
-  expect(within(select).getByRole("option", { name: "Sem consumo de material" })).toBeTruthy();
-  expect(within(select).queryByRole("option", { name: "Tinta gasta" })).toBeNull();
-  await change("Material consumido", "branca");
-  expect(await screen.findByLabelText("Quantidade consumida")).toBeTruthy();
-  expect(screen.queryByLabelText("Tipo do ajuste")).toBeNull();
+  await change("Peças concluídas", "5");
+  await change("Peças concluídas", "50");
+  await change("Peças perdidas", "10");
+  expect(screen.getByText("Previsto 12 PL (estimado)")).toBeTruthy();
+  expect(await screen.findByText("Previsto 2 PL")).toBeTruthy();
+  expect(((await screen.findByLabelText(plateField)) as HTMLInputElement).value).toBe("2");
+  expect(asked).toEqual(["production-orders/vila/planned-materials?pieceIndex=0&stepIndex=0&quantity=50&lost=10"]);
 });
 
-/**
- * Decisão A do merge do #44 no #45: na OS antiga com material de etapa, só ele tem baixa automática e recebe ajuste; a placa
- * e os itens diretos seguem com o consumo informado.
- */
-test("UI-KAN OS antiga com material de etapa ajusta a tinta e informa a placa", async () => {
+/** A reserva não limita o apontamento: o que passa dela sai do livre ou deixa o estoque negativo, com alerta no painel. */
+test("consumo acima do reservado é enviado e confirmado como qualquer apontamento", async () => {
   let sent: unknown;
-  const paint = { ...initial.materials[0], materialId: "tinta", name: "Tinta", automatic: "0", adjusted: "0" };
-  const mixed = { ...initial, materials: [...initial.materials, paint] };
   portal((path, method, body) => {
-    if (path === board) return [mixed];
-    if (path === execution) return mixed;
-    sent = JSON.parse(checkNotNull(body, "corpo do apontamento")).consumption;
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent = sentConsumption(body);
     return afterCut;
   });
   await click("Kanban");
   await click(cut);
   await change("Peças concluídas", "60");
-  const select = await screen.findByRole("combobox", { name: "Material consumido ou ajuste" });
-  expect(within(select).getByRole("option", { name: "Sem consumo nem ajuste de material" })).toBeTruthy();
-  await change("Material consumido ou ajuste", "branca");
-  expect(await screen.findByLabelText("Quantidade consumida")).toBeTruthy();
-  expect(screen.queryByLabelText("Tipo do ajuste")).toBeNull();
-  await change("Material consumido ou ajuste", "tinta");
-  await change("Tipo do ajuste", "sobra");
-  await change("Quantidade do ajuste", "0,5");
+  await change(plateField, "45");
   await click("Registrar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
-  expect(sent).toEqual({ materialId: "tinta", quantity: "-0.5" });
+  expect(sent).toEqual([{ materialId: "branca", quantity: "45" }]);
 });
 
 test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza", async () => {
@@ -198,7 +253,7 @@ test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limp
       pieceIndex: 0,
       stepIndex: 0,
       quantity: 60,
-      consumption: { materialId: "branca", quantity: "12" },
+      consumption: [],
     });
     saved = true;
     return afterCut;
@@ -206,8 +261,6 @@ test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limp
   await click("Kanban");
   await click(cut);
   await change("Peças concluídas", "60");
-  await change("Material consumido", "branca");
-  await change("Quantidade consumida", "12");
   await click("Registrar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   const materials = screen.getByRole("region", { name: "Materiais da etapa" });
@@ -327,7 +380,12 @@ test("ausência de ordem liberada e falha da consulta permitem atualizar o quadr
 test("valida quantidade e consumo, atualiza saldos recusados e registra uma etapa sem material", async () => {
   let put = 0,
     reads = 0;
-  const noMaterial = { ...initial, materials: [], reports: [{ ...report, consumption: null }] };
+  const noMaterial = {
+    ...initial,
+    materials: [],
+    reports: [{ ...report, consumption: [] }],
+    pieces: [{ ...initial.pieces[0], steps: [{ ...initial.pieces[0].steps[0], planned: undefined }] }],
+  };
   portal((path, method) => {
     if (path === board) return [initial];
     if (path === execution) {
@@ -349,19 +407,25 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   fireEvent.submit(form);
   expect((await screen.findByRole("alert")).textContent).toMatch(/inteira/);
   await change("Peças concluídas", "1");
-  await change("Material consumido", "branca");
-  await change("Quantidade consumida", "0");
+  await change(plateField, "");
   fireEvent.submit(form);
-  expect((await screen.findByRole("alert")).textContent).toMatch(/consumo positivo/);
-  await change("Quantidade consumida", "0,0000007");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/consumo real de cada material/);
+  await change(plateField, "-1");
   fireEvent.submit(form);
   expect(put).toBe(0);
-  await change("Quantidade consumida", "1,25");
+  // ADR 0016: o consumo digitado tem no máximo duas casas, com a recusa do servidor.
+  await change(plateField, "1,125");
+  fireEvent.submit(form);
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe no máximo 2 casas decimais");
+  expect(put).toBe(0);
+  await change(plateField, "1,25");
   await click("Registrar apontamento");
-  expect((await screen.findByRole("alert")).textContent).toMatch(/recusado/i);
+  const refusal = (await screen.findByRole("alert")).textContent;
+  expect(refusal).toMatch(/recusado/i);
+  expect(refusal).not.toMatch(/reserva/);
   expect(sessionStorage).toHaveLength(0);
   await screen.findByText("Esta ficha não exige reserva de material.");
-  expect(screen.queryByRole("combobox", { name: "Material consumido" })).toBeNull();
+  expect(screen.queryByLabelText(plateField)).toBeNull();
   await change("Peças concluídas", "1");
   await click("Registrar apontamento");
   await screen.findByText("Apontamento registrado.");
@@ -386,6 +450,7 @@ test("ligação entre OS e quadro preserva a seleção e mostra as reservas apó
     if (path === board) return [afterCut, { ...initial, orderId: "other", number: 2 }];
     if (path.endsWith("/finished-receipts")) return { received: 0, lost: 0, remaining: order.quantity, stock: 0 };
     if (path === "production-orders") return { items: [order], next: null };
+    if (path.endsWith("/consumption")) return { saving: null, excess: null, net: null, materials: [] };
     if (path === execution || path === "production-orders/vila/execution")
       return ++reads === 1 ? new Response("", { status: 503 }) : afterCut;
     return order;
@@ -460,7 +525,7 @@ test("duas peças no mesmo corte compartilham a coluna e um envio pendente ident
 
 test("apontamento registra só a perda da etapa e mostra as perdas no histórico", async () => {
   let saved = false;
-  const lostReport = { ...report, requestId: "loss", quantity: 0, lost: 4, consumption: null };
+  const lostReport = { ...report, requestId: "loss", quantity: 0, lost: 4, consumption: [] };
   const afterLoss = {
     ...initial,
     reports: [lostReport],
@@ -478,7 +543,7 @@ test("apontamento registra só a perda da etapa e mostra as perdas no histórico
       pieceIndex: 0,
       stepIndex: 0,
       quantity: 0,
-      consumption: null,
+      consumption: [],
       lost: 4,
     });
     saved = true;
@@ -506,7 +571,7 @@ test("quem administra os acessos consulta o histórico de apontamentos com pesso
     stage: "Corte Laser",
     quantity: 58,
     lost: 2,
-    consumption: null,
+    consumption: [],
     actor: "Ana",
     occurredAt: "2026-11-27T13:00:00Z",
   };
@@ -526,4 +591,89 @@ test("o histórico de apontamentos fica oculto para quem só aponta", async () =
   await click("Kanban");
   await screen.findByRole("region", { name: "Corte Laser" });
   expect(screen.queryByText("Histórico de apontamentos")).toBeNull();
+});
+
+const reversedCut = { ...initial, reports: [{ ...report, reversed: true }] };
+const reversal = /^production-orders\/vila\/report-reversals\/[\w-]+$/;
+const correcting = ["production.read", "production.report", "production.correct"];
+
+/** Economia, estorno: o apontamento errado volta à etapa com as peças e o consumo, depois da confirmação. */
+test("Estornar pede confirmação, devolve as peças e marca o apontamento como estornado", async () => {
+  const sent: unknown[] = [];
+  let reversed = false;
+  portal((path, method, body) => {
+    if (path === board) return [reversed ? reversedCut : afterCut];
+    if (path === execution) return reversed ? reversedCut : afterCut;
+    expect(method).toBe("PUT");
+    expect(path).toMatch(reversal);
+    sent.push(JSON.parse(checkNotNull(body, "corpo do estorno")));
+    reversed = true;
+    return { ...reversedCut, partial: false };
+  }, correcting);
+  await click("Kanban");
+  await click(cut);
+  const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
+  await click("Estornar");
+  await click("Manter apontamento");
+  expect(sent).toEqual([]);
+  await click("Estornar");
+  expect(screen.getByText(/devolve as 60 peças à etapa e o consumo ao estoque/)).toBeTruthy();
+  await click("Estornar apontamento");
+  expect(await screen.findByText("Apontamento estornado.")).toBeTruthy();
+  expect(sent).toEqual([{ reportId: "saved" }]);
+  expect(await within(history).findByText("Estornado")).toBeTruthy();
+  expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
+  expect(await screen.findByText("300", { selector: "dd" })).toBeTruthy();
+});
+
+test("Estornar não aparece sem orders.correct", async () => {
+  portal((path) => (path === board ? [afterCut] : afterCut));
+  await click("Kanban");
+  await click(cut);
+  const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
+  expect(within(history).getByText("Ana")).toBeTruthy();
+  expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
+});
+
+test("recusa do estorno mostra a mensagem do servidor", async () => {
+  const message = "As peças deste apontamento já seguiram para a etapa seguinte";
+  portal((path) => {
+    if (path === board) return [afterCut];
+    if (path === execution) return afterCut;
+    return new Response(JSON.stringify({ error: message }), { status: 409 });
+  }, correcting);
+  await click("Kanban");
+  await click(cut);
+  await click("Estornar");
+  await click("Estornar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe("Estorno recusado. " + message);
+  expect(screen.getByRole("button", { name: "Estornar" })).toBeTruthy();
+});
+
+test("o histórico da fábrica marca o apontamento estornado", async () => {
+  const entry = {
+    orderId: "vila",
+    number: 1,
+    piece: "Casinha Branca",
+    stage: "Corte Laser",
+    quantity: 60,
+    lost: 0,
+    consumption: [],
+    actor: "Ana",
+    occurredAt: "2026-11-27T13:00:00Z",
+  };
+  portal(
+    (path) =>
+      path === "production-orders/reports"
+        ? [
+            { ...entry, reversed: true },
+            { ...entry, actor: "Bia" },
+          ]
+        : [initial],
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  fireEvent.click(await screen.findByText("Histórico de apontamentos"));
+  expect(await screen.findByRole("row", { name: /Ana .* 60 0 Estornado/ })).toBeTruthy();
+  expect(within(screen.getByRole("row", { name: /Bia/ })).queryByText("Estornado")).toBeNull();
 });

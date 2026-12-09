@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.access.api.PlantAccess
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -11,6 +12,7 @@ import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
+import erp.production.domain.ReportMaterial
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
@@ -70,14 +72,24 @@ interface OrderRepository {
     fun markReleased(plant: PlantId, id: UUID, actor: Actor, shortages: List<MaterialShortage> = emptyList())
 
     fun markClosed(plant: PlantId, id: UUID, actor: Actor, reason: String)
+
+    /** Grava a perda de cada material conferida no encerramento ([lines]; vazia, nada é gravado). */
+    fun insertClosure(plant: PlantId, id: UUID, lines: List<ReportMaterial>)
+
+    /** A perda de cada material conferida no encerramento da OS, com o custo gravado; vazia antes do encerramento. */
+    fun closure(plant: PlantId, id: UUID): List<ReportMaterial>
 }
 
 interface StageReports {
-    fun forOrder(plant: PlantId, order: UUID): List<StageReport>
+    /** Os apontamentos da OS, do mais recente; [used] são os materiais deles, quando quem chama já os leu. */
+    fun forOrder(plant: PlantId, order: UUID, used: Map<UUID, List<ReportMaterial>> = materials(plant, order)): List<StageReport>
 
     fun forOpenOrders(plant: PlantId): Map<UUID, List<StageReport>>
 
-    /** A soma dos ajustes de material (a perda positiva, a sobra negativa) de cada material de cada uma das [orders]. */
+    /**
+     * A soma dos ajustes de material (a perda positiva, a sobra negativa) de cada material de cada uma das [orders]: o real
+     * menos o previsto de cada apontamento e, no apontamento anterior à lista, o ajuste informado.
+     */
     fun adjusted(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
 
     /** Apontamentos mais recentes da fábrica, já com o número da OS, a peça e a etapa. */
@@ -85,10 +97,19 @@ interface StageReports {
 
     fun assemblyProgress(plant: PlantId): List<StepTotal>
 
-    /** Etapa (nome e setor) de cada apontamento, pela OS e pela chave do apontamento. */
+    /** Etapa (nome e setor) de cada apontamento, pela OS e pela chave do apontamento; a chave de um estorno dá a do estornado. */
     fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef>
 
-    fun insert(plant: PlantId, order: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String, at: LocalDateTime)
+    /** O previsto, o real e o custo de cada material de cada apontamento da OS, pela chave do apontamento. */
+    fun materials(plant: PlantId, order: UUID): Map<UUID, List<ReportMaterial>>
+
+    /** O apontamento estornado por cada estorno da OS, pela chave do estorno. */
+    fun reversals(plant: PlantId, order: UUID): Map<UUID, UUID>
+
+    fun reverse(plant: PlantId, order: UUID, request: UUID, report: UUID, actor: Actor, actorName: String, at: LocalDateTime)
+
+    /** Grava o apontamento na unidade de [access], assinado por quem aponta. */
+    fun insert(access: PlantAccess, order: UUID, request: UUID, command: StageCommand, materials: List<ReportMaterial>, at: LocalDateTime)
 }
 
 interface KitReceiptRepository {

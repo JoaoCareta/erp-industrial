@@ -259,6 +259,9 @@ erp.planning.domain.KitPart
 erp.planning.domain.PartCapacity
   {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","name":"name-a","perKit":7,"ready":7,"reserved":7,"free":7,"kits":7}
   {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","name":"name-b","perKit":3,"ready":3,"reserved":3,"free":3,"kits":3}
+erp.production.domain.ConsumptionSummary
+  {"saving":"7.25","excess":"7.25","net":"7.25","materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitCode":"unitCode-a","planned":"7.25","actual":"7.25","amount":"7.25","uncosted":true,"steps":[{"pieceIndex":7,"stepIndex":7,"stage":"stage-a","planned":"7.25","actual":"7.25","amount":"7.25","uncosted":true}]}]}
+  {"saving":"3.50","excess":"3.50","net":"3.50","materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitCode":"unitCode-b","planned":"3.5","actual":"3.5","amount":"3.50","uncosted":false,"steps":[{"pieceIndex":3,"stepIndex":3,"stage":"stage-b","planned":"3.5","actual":"3.5","amount":"3.50","uncosted":false}]}]}
 erp.production.domain.IntermediateCheck
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","quantity":7,"lost":7}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","quantity":3,"lost":3}
@@ -268,18 +271,27 @@ erp.production.domain.KitRecount
 erp.production.domain.MaterialNeed
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a","perKit":"7.25","loosePerKit":"7.25","cuts":[{"piecesPerKit":7,"piecesPerPlate":7,"platesPerCut":7}]}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b","perKit":"3.5","loosePerKit":"3.5","cuts":[{"piecesPerKit":3,"piecesPerPlate":3,"platesPerCut":3}]}
+erp.production.domain.MaterialUsage
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitCode":"unitCode-a","planned":"7.25","actual":"7.25","amount":"7.25","uncosted":true,"steps":[{"pieceIndex":7,"stepIndex":7,"stage":"stage-a","planned":"7.25","actual":"7.25","amount":"7.25","uncosted":true}]}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitCode":"unitCode-b","planned":"3.5","actual":"3.5","amount":"3.50","uncosted":false,"steps":[{"pieceIndex":3,"stepIndex":3,"stage":"stage-b","planned":"3.5","actual":"3.5","amount":"3.50","uncosted":false}]}
 erp.production.domain.ProductionOrder
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","number":7,"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productCode":"productCode-a","productName":"productName-a","version":7,"quantity":7,"createdAt":"2026-11-20T11:30:00Z","releasedAt":"2026-11-20T11:30:00Z","pieces":[{"name":"name-a","perKit":7,"steps":[{"name":"name-a","sectorId":"sectorId-a","parameters":[{"kind":"time","name":"name-a","minutes":7.25,"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25,"text":"text-a"}]}],"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","inputs":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","step":"step-a","perPiece":"7.25","piecesPerPlate":7,"platesPerCut":7}]}],"materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a","perKit":"7.25","required":"7.25"}],"closedAt":"2026-11-20T11:30:00Z","closureReason":"closureReason-a","output":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","materialCode":"materialCode-a","materialName":"materialName-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a"},"shortages":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitCode":"unitCode-a","quantity":"7.25"}],"productSteps":[{"name":"name-a","sectorId":"sectorId-a","parameters":[{"kind":"time","name":"name-a","minutes":7.25,"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25,"text":"text-a"}]}],"producesIntermediate":true,"status":"closed","waits":false}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","number":3,"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productCode":"productCode-b","productName":"productName-b","version":3,"quantity":3,"createdAt":"2026-11-21T11:30:00Z","releasedAt":"2026-11-21T11:30:00Z","pieces":[{"name":"name-b","perKit":3,"steps":[{"name":"name-b","sectorId":"sectorId-b","parameters":[{"kind":"info","name":"name-b","minutes":3.50,"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50,"text":"text-b"}]}],"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","inputs":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","step":"step-b","perPiece":"3.5","piecesPerPlate":3,"platesPerCut":3}]}],"materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b","perKit":"3.5","required":"3.5"}],"closedAt":"2026-11-21T11:30:00Z","closureReason":"closureReason-b","output":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","materialCode":"materialCode-b","materialName":"materialName-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b"},"shortages":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitCode":"unitCode-b","quantity":"3.5"}],"productSteps":[{"name":"name-b","sectorId":"sectorId-b","parameters":[{"kind":"info","name":"name-b","minutes":3.50,"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50,"text":"text-b"}]}],"producesIntermediate":true,"status":"closed","waits":false}
 erp.production.domain.ReceiptRevision
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","quantity":7,"effective":7,"revision":7}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","quantity":3,"effective":3,"revision":3}
+erp.production.domain.ReportMaterial
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","planned":"7.25","actual":"7.25","unitCost":{"amount":7.25}}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","planned":"3.5","actual":"3.5","unitCost":{"amount":3.50}}
 erp.production.domain.StageCommand
-  {"pieceIndex":7,"stepIndex":7,"quantity":7,"consumption":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"7.25"},"lost":7}
-  {"pieceIndex":3,"stepIndex":3,"quantity":3,"consumption":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"3.5"},"lost":3}
+  {"pieceIndex":7,"stepIndex":7,"quantity":7,"consumption":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"7.25"}],"lost":7,"adjustment":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"7.25"}}
+  {"pieceIndex":3,"stepIndex":3,"quantity":3,"consumption":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"3.5"}],"lost":3,"adjustment":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"3.5"}}
 erp.production.domain.StepTotal
   {"order":"b148e079-962e-3330-a349-726c2d1eb8d4","piece":7,"step":7,"amount":7}
   {"order":"0feeb79a-da1a-3d97-9c69-c75a35a7f5ca","piece":3,"step":3,"amount":3}
+erp.production.domain.StepUsage
+  {"pieceIndex":7,"stepIndex":7,"stage":"stage-a","planned":"7.25","actual":"7.25","amount":"7.25","uncosted":true}
+  {"pieceIndex":3,"stepIndex":3,"stage":"stage-b","planned":"3.5","actual":"3.5","amount":"3.50","uncosted":false}
 erp.purchasing.domain.MaterialPrice
   {"unitPrice":"7.25","setAt":"2026-11-20T08:30:00"}
   {"unitPrice":"3.50","setAt":"2026-11-21T08:30:00"}
@@ -358,12 +370,15 @@ erp.shared.kernel.Shown.Reais
 erp.shared.kernel.StepParameter
   {"kind":"time","name":"name-a","minutes":7.25,"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25,"text":"text-a"}
   {"kind":"info","name":"name-b","minutes":3.50,"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50,"text":"text-b"}
+erp.stock.domain.ConsumptionDraw
+  {"fromReserve":7.25,"fromFree":7.25,"beyondFree":7.25,"reserved":14.50}
+  {"fromReserve":3.50,"fromFree":3.50,"beyondFree":3.50,"reserved":7.00}
 erp.stock.domain.InternalLot
   {"movement":"d0d39376-6825-39df-a67a-14cb7aa3b356","remainder":"7.25"}
   {"movement":"68ca2fa9-c94f-3d44-a917-99a0dae99fd4","remainder":"3.5"}
 erp.stock.domain.LedgerEntry
   {"requestId":"97cc535a-1e08-3913-9c1a-c9d89f565754","kind":"opening","quantity":"7.25","sourceId":"5b88a593-6322-3727-aee4-c8328ca8354f"}
-  {"requestId":"7426e609-42e0-3268-a30c-6cfbecdb4ef3","kind":"internal","quantity":"3.5","sourceId":"71f3c1b3-bbd4-3253-9800-032b9b8ed0ba"}
+  {"requestId":"7426e609-42e0-3268-a30c-6cfbecdb4ef3","kind":"return","quantity":"3.5","sourceId":"71f3c1b3-bbd4-3253-9800-032b9b8ed0ba"}
 erp.stock.domain.PartDetail
   {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","code":"code-a","name":"name-a","produced":7,"adjusted":7,"assembled":7,"physical":7,"reserved":7,"free":7,"usedIn":[{"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productName":"productName-a","perKit":7}],"history":{"items":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"physical":7,"reserved":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee","reversed":true}],"next":"next-a"}}
   {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","code":"code-b","name":"name-b","produced":3,"adjusted":3,"assembled":3,"physical":3,"reserved":3,"free":3,"usedIn":[{"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productName":"productName-b","perKit":3}],"history":{"items":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"reversal","quantity":3,"physical":3,"reserved":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2","reversed":false}],"next":"next-b"}}
@@ -392,8 +407,8 @@ erp.stock.domain.Posting.Reversal
   {"request":"1e68b6fd-d82f-3af6-9e04-7bde9f077891","source":"3dbc3aff-2d82-381b-aee5-74e0d135953e"}
   {"request":"12aed580-6235-3eb7-9440-a428470df5ab","source":"27b33daf-e19b-3b5a-bd96-e95953b9095d"}
 erp.stock.domain.ReportDebit
-  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":7.25,"fromFree":7.25}
-  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":3.50,"fromFree":3.50}
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":7.25,"draw":{"fromReserve":7.25,"fromFree":7.25,"beyondFree":7.25,"reserved":14.50}}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":3.50,"draw":{"fromReserve":3.50,"fromFree":3.50,"beyondFree":3.50,"reserved":7.00}}
 erp.stock.domain.ReservableAccount
   {"unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","free":7.25}
   {"unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","free":3.50}

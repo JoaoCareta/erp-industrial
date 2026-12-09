@@ -1352,6 +1352,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/{id}/report-reversals/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReportReversalInput"];
+                };
+            };
+            responses: {
+                /** @description Estorno confirmado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderExecution"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente nesta unidade ou apontamento ausente nesta OS */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro ou chave reutilizada com outros dados */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
         parameters: {
             query?: never;
@@ -1360,7 +1439,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. O apontamento baixa sozinho os insumos das peças marcados na etapa (composição, 7.2): da reserva da OS e, no que passar dela, do saldo livre. Reenviar a mesma chave com os mesmos dados preserva peças e saldos. */
+        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos. */
         put: {
             parameters: {
                 query?: never;
@@ -1415,7 +1494,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description OS não liberada, quantidade indisponível na etapa, material sem reserva nem saldo livre ("Faltam {quantidade} {unidade} de {material} para apontar") ou chave reutilizada com outros dados */
+                /** @description OS não liberada, quantidade indisponível na etapa, material repetido no apontamento ou fora da ficha da OS, sobra maior que o previsto no ajuste da versão anterior, ou chave reutilizada com outros dados */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5546,7 +5625,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Encerrar a OS e liberar a reserva restante */
+        /** Encerrar a OS, baixar a perda conferida de cada material e liberar a reserva restante */
         put: {
             parameters: {
                 query?: never;
@@ -5563,6 +5642,13 @@ export interface paths {
                         reason: string;
                         /** @description Total final em reais, exigido no encerramento do intermediário. */
                         totalCost?: string;
+                        /** @description A perda de cada material conferido (Economia), um item por material da OS, sem repetir: baixa a mais, da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. A sobra é a reserva restante, que volta ao livre. O material omitido não perde nada; ausente, o encerramento só devolve a reserva. */
+                        materials?: {
+                            /** Format: uuid */
+                            materialId: string;
+                            /** @description Perda positiva do material, na unidade de referência do material da OS, com até duas casas (ADR 0016). */
+                            quantity: string;
+                        }[];
                     };
                 };
             };
@@ -5674,6 +5760,138 @@ export interface paths {
                     content?: never;
                 };
                 /** @description Ficha publicada ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/production-orders/{id}/planned-materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Previsto exato de quantity concluídas e lost perdidas na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto dos kits que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa. */
+        get: {
+            parameters: {
+                query: {
+                    pieceIndex: number;
+                    stepIndex: number;
+                    quantity: number;
+                    lost?: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlannedMaterial"][];
+                    };
+                };
+                /** @description Índice ou quantidade fora do formato */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente nesta unidade, ou etapa fora do roteiro ou do alcance */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/production-orders/{id}/consumption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Economia, excesso e economia líquida da OS por material e etapa: a diferença de quantidade (real − previsto) dos apontamentos não estornados de cada etapa, valorada pelo custo médio gravado da linha, e a perda do encerramento como excesso. Exige orders.open na unidade inteira; sem orders.data.costs, os valores em R$ vêm nulos. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsumptionSummary"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente nesta unidade, ou leitura só de alguns setores */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -9207,6 +9425,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/dashboard/current/stock-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar materiais com estoque negativo com dashboard.read, stock.read */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            asOf: string;
+                            rows: components["schemas"]["StockAlertRow"][];
+                        };
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/planning/weekly": {
         parameters: {
             query?: never;
@@ -9821,12 +10095,31 @@ export interface components {
         CostProduct: components["schemas"]["ProductionProduct"] & {
             visibleFields?: components["schemas"]["FinancialVisibility"];
         };
+        TypedConsumption: {
+            /** Format: uuid */
+            materialId: string;
+            /** @description Consumo real do material no apontamento, na unidade de referência do material da OS, com até duas casas (ADR 0016); zero não consome. */
+            quantity: string;
+        };
+        ReportedConsumption: {
+            /** Format: uuid */
+            materialId: string;
+            /** @description Consumo real que o apontamento baixou do material, em texto decimal na unidade de referência do material da OS. */
+            quantity: string;
+        };
         StageConsumption: {
             /** Format: uuid */
             materialId: string;
-            /** @description Ajuste do operador sobre a baixa automática (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. Na OS antiga, sem insumos nas peças, é o consumo informado. */
+            /** @description Versão anterior: ajuste do operador sobre o previsto do material (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. O consumo real é o previsto mais o ajuste. */
             quantity: string;
         } | null;
+        ReportReversalInput: {
+            /**
+             * Format: uuid
+             * @description Chave do apontamento estornado.
+             */
+            reportId: string;
+        };
         ReportStageInput: {
             /** Format: int32 */
             pieceIndex: number;
@@ -9839,7 +10132,8 @@ export interface components {
              * @description Peças perdidas na etapa: saem do saldo e não seguem para a próxima. Concluídas mais perdidas precisam ser positivas.
              */
             lost?: number;
-            consumption?: components["schemas"]["StageConsumption"];
+            /** @description A lista do consumo real, um item por material da OS, sem repetir; vazia é permitida. O objeto único da versão anterior é o ajuste sobre o previsto de um material. */
+            consumption?: components["schemas"]["TypedConsumption"][] | components["schemas"]["StageConsumption"];
         };
         OrderStage: {
             /** Format: int32 */
@@ -9858,6 +10152,16 @@ export interface components {
             /** @description Setor gravado na etapa; a etapa antiga, só com o nome, resolve o setor pelo nome */
             sectorId?: string | null;
             parameters?: components["schemas"]["StepParameter"][];
+            /** @description O que a baixa automática leva de cada material se todo o disponível da etapa for apontado; o Kanban preenche o apontamento com ele, repartido pelas peças apontadas. Omitido quando vazio. */
+            planned?: components["schemas"]["PlannedMaterial"][];
+        };
+        PlannedMaterial: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            /** @description Previsto do material, em texto decimal na unidade de referência do material da OS. */
+            quantity: string;
         };
         ExecutionPiece: {
             /** Format: int32 */
@@ -9895,10 +10199,12 @@ export interface components {
             quantity: number;
             /** Format: int32 */
             lost: number;
-            consumption: components["schemas"]["StageConsumption"];
+            consumption: components["schemas"]["ReportedConsumption"][];
             actor: string;
             /** Format: date-time */
             occurredAt: string;
+            /** @description O apontamento foi estornado; ausente quando não foi. */
+            reversed?: boolean;
         };
         StageReport: {
             /** Format: uuid */
@@ -9911,10 +10217,12 @@ export interface components {
             quantity: number;
             /** Format: int32 */
             lost: number;
-            consumption: components["schemas"]["StageConsumption"];
+            consumption: components["schemas"]["ReportedConsumption"][];
             actor?: string;
             /** Format: date-time */
             occurredAt: string;
+            /** @description O apontamento foi estornado; ausente quando não foi. */
+            reversed?: boolean;
         };
         OrderExecution: {
             /** Format: uuid */
@@ -9966,6 +10274,47 @@ export interface components {
             unitCode: string;
             /** @description O que falta reservar do material. */
             quantity: string;
+        };
+        ConsumptionSummary: {
+            /** @description Economia: soma das etapas com diferença valorada negativa, positiva. Nula sem orders.data.costs. */
+            saving: string | null;
+            /** @description Excesso: soma das etapas com diferença valorada positiva, com a perda do encerramento. Nulo sem orders.data.costs. */
+            excess: string | null;
+            /** @description Economia líquida: economia − excesso. Nula sem orders.data.costs. */
+            net: string | null;
+            materials: components["schemas"]["MaterialUsage"][];
+        };
+        MaterialUsage: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            planned: string;
+            actual: string;
+            /** @description Soma das diferenças valoradas das etapas: positiva é excesso, negativa é economia. Nula sem custo gravado ou sem orders.data.costs. */
+            amount: string | null;
+            /** @description Algum apontamento do material não tem custo gravado e fica fora dos totais. */
+            uncosted: boolean;
+            steps: components["schemas"]["StepUsage"][];
+        };
+        StepUsage: {
+            /**
+             * Format: int32
+             * @description Nulo na linha do encerramento.
+             */
+            pieceIndex: number | null;
+            /**
+             * Format: int32
+             * @description Nulo na linha do encerramento.
+             */
+            stepIndex: number | null;
+            /** @description Nome da etapa no roteiro da OS; Encerramento na perda do encerramento. */
+            stage: string;
+            planned: string;
+            actual: string;
+            /** @description Diferença de quantidade (real − previsto) da etapa × o custo médio gravado da linha, ponderado pelo real de cada apontamento (pelo previsto quando o real é zero); o sinal da quantidade decide economia ou excesso. Nulo sem custo gravado ou sem orders.data.costs. */
+            amount: string | null;
+            uncosted: boolean;
         };
         MaterialAvailability: {
             /** Format: uuid */
@@ -10191,7 +10540,7 @@ export interface components {
             /** Format: uuid */
             unitId: string;
             /**
-             * @description Quantidade maior que zero em DECIMAL(18,6).
+             * @description Quantidade maior que zero, digitada com até duas casas (ADR 0016); o saldo guarda DECIMAL(18,6).
              * @example 100
              */
             quantity: string;
@@ -11200,6 +11549,15 @@ export interface components {
             /** Format: int64 */
             pending: number;
             lots: components["schemas"]["PendingLot"][];
+        };
+        StockAlertRow: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            free: components["schemas"]["StockQuantity"];
+            /** Format: int64 */
+            orderNumber?: number | null;
         };
         Separation: {
             /** Format: uuid */

@@ -10,8 +10,11 @@ import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PartSnapshot
 import erp.engineering.domain.SheetLimits
 import erp.engineering.domain.asPart
+import erp.engineering.domain.typed
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
@@ -49,6 +52,23 @@ class PartSheetTest {
     )
 
     private fun problem(sheet: PartSheet) = assertThrows<DomainError.Invalid> { sheet.validate() }.message
+
+    /** ADR 0016: a quantidade por peça, o tempo e o corte digitados têm no máximo duas casas; a ficha antiga segue válida. */
+    @Test fun whatIsTypedInThePartSheetTakesAtMostTwoPlaces() {
+        assertSame(sheet, sheet.typed())
+        val tooPrecise = "0.125".toBigDecimal()
+        val time = StepParameter(ParameterKind.TIME, "Secagem", minutes = tooPrecise)
+        for (bad in listOf(
+            sheet.copy(inputs = listOf(board, drop.copy(perPiece = tooPrecise))),
+            sheet.copy(stageMinutes = mapOf("Limpeza" to tooPrecise)),
+            sheet.copy(thicknessMm = tooPrecise),
+            sheet.copy(minutesPerCut = tooPrecise),
+            sheet.copy(steps = sheet.steps.dropLast(1) + RouteStep("Montagem", parameters = listOf(time))),
+        )) {
+            bad.validate()
+            assertEquals("Informe no máximo 2 casas decimais", assertThrows<DomainError.Invalid> { bad.typed() }.message)
+        }
+    }
 
     @Test fun thePlateIsCountedByThePiecesPerPlate() {
         sheet.validate()
@@ -89,7 +109,7 @@ class PartSheetTest {
         sheet.copy(steps = many, stageMinutes = emptyMap()).validate()
         assertEquals(steps, problem(sheet.copy(steps = many + RouteStep("Etapa extra"), stageMinutes = emptyMap())))
         assertEquals("Peça: etapa repetida no roteiro", problem(sheet.copy(steps = listOf(RouteStep("Limpeza"), RouteStep("Limpeza")))))
-        val time = "Tempo de etapa inválido: até 100000 minutos com seis casas"
+        val time = "Tempo de etapa inválido: até 100000 minutos com duas casas"
         assertEquals(time, problem(sheet.copy(stageMinutes = mapOf("Pintura" to BigDecimal.ONE))))
     }
 
@@ -98,7 +118,7 @@ class PartSheetTest {
         for (value in listOf("0.000001", "999999999999.999999")) {
             sheet.copy(inputs = listOf(board, drop.copy(perPiece = value.toBigDecimal()))).validate()
         }
-        val quantity = "Insumo 2: informe uma quantidade por peça positiva com até 12 inteiros e seis casas decimais"
+        val quantity = "Insumo 2: informe uma quantidade por peça positiva com até 12 inteiros e duas casas decimais"
         for (value in listOf("0", "-1", "0.0000001", "1000000000000")) {
             assertEquals(quantity, problem(sheet.copy(inputs = listOf(board, drop.copy(perPiece = value.toBigDecimal())))))
         }

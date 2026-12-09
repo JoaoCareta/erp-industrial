@@ -503,9 +503,79 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/{id}/report-reversals/{requestId}": {
+      "put": {
+        "summary": "Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportReversalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estorno confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderExecution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida nesta fábrica"
+          },
+          "404": {
+            "description": "OS ausente nesta unidade ou apontamento ausente nesta OS"
+          },
+          "409": {
+            "description": "OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro ou chave reutilizada com outros dados"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
       "put": {
-        "summary": "Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. O apontamento baixa sozinho os insumos das peças marcados na etapa (composição, 7.2): da reserva da OS e, no que passar dela, do saldo livre. Reenviar a mesma chave com os mesmos dados preserva peças e saldos.",
+        "summary": "Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos.",
         "parameters": [
           {
             "name": "plant",
@@ -568,7 +638,7 @@
             "description": "OS ausente ou fora dos setores visíveis"
           },
           "409": {
-            "description": "OS não liberada, quantidade indisponível na etapa, material sem reserva nem saldo livre (\"Faltam {quantidade} {unidade} de {material} para apontar\") ou chave reutilizada com outros dados"
+            "description": "OS não liberada, quantidade indisponível na etapa, material repetido no apontamento ou fora da ficha da OS, sobra maior que o previsto no ajuste da versão anterior, ou chave reutilizada com outros dados"
           }
         }
       }
@@ -3750,7 +3820,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/closure": {
       "put": {
-        "summary": "Encerrar a OS e liberar a reserva restante",
+        "summary": "Encerrar a OS, baixar a perda conferida de cada material e liberar a reserva restante",
         "parameters": [
           {
             "name": "plant",
@@ -3813,6 +3883,28 @@
                   "totalCost": {
                     "type": "string",
                     "description": "Total final em reais, exigido no encerramento do intermediário."
+                  },
+                  "materials": {
+                    "type": "array",
+                    "description": "A perda de cada material conferido (Economia), um item por material da OS, sem repetir: baixa a mais, da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. A sobra é a reserva restante, que volta ao livre. O material omitido não perde nada; ausente, o encerramento só devolve a reserva.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "materialId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "materialId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^[0-9]{1,12}(\\.[0-9]{1,2})?$",
+                          "description": "Perda positiva do material, na unidade de referência do material da OS, com até duas casas (ADR 0016)."
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -3889,6 +3981,142 @@
           },
           "404": {
             "description": "Ficha publicada ausente"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/production-orders/{id}/planned-materials": {
+      "get": {
+        "summary": "Previsto exato de quantity concluídas e lost perdidas na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto dos kits que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pieceIndex",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "stepIndex",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "lost",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlannedMaterial"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Índice ou quantidade fora do formato"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida nesta fábrica"
+          },
+          "404": {
+            "description": "OS ausente nesta unidade, ou etapa fora do roteiro ou do alcance"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/production-orders/{id}/consumption": {
+      "get": {
+        "summary": "Economia, excesso e economia líquida da OS por material e etapa: a diferença de quantidade (real − previsto) dos apontamentos não estornados de cada etapa, valorada pelo custo médio gravado da linha, e a perda do encerramento como excesso. Exige orders.open na unidade inteira; sem orders.data.costs, os valores em R$ vêm nulos.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumptionSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida nesta fábrica"
+          },
+          "404": {
+            "description": "OS ausente nesta unidade, ou leitura só de alguns setores"
           }
         }
       }
@@ -6797,6 +7025,55 @@
         }
       }
     },
+    "/api/units/{plant}/dashboard/current/stock-alerts": {
+      "get": {
+        "summary": "Consultar materiais com estoque negativo com dashboard.read, stock.read",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asOf",
+                    "rows"
+                  ],
+                  "properties": {
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StockAlertRow"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/planning/weekly": {
       "get": {
         "summary": "Consultar saldos e consumo nas últimas 168 horas com planning.read e stock.read",
@@ -7788,6 +8065,41 @@
           }
         ]
       },
+      "TypedConsumption": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "quantity"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[0-9]{1,12}(\\.[0-9]{1,2})?$",
+            "description": "Consumo real do material no apontamento, na unidade de referência do material da OS, com até duas casas (ADR 0016); zero não consome."
+          }
+        }
+      },
+      "ReportedConsumption": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "quantity"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Consumo real que o apontamento baixou do material, em texto decimal na unidade de referência do material da OS."
+          }
+        }
+      },
       "StageConsumption": {
         "type": "object",
         "required": [
@@ -7801,11 +8113,24 @@
           },
           "quantity": {
             "type": "string",
-            "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$",
-            "description": "Ajuste do operador sobre a baixa automática (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. Na OS antiga, sem insumos nas peças, é o consumo informado."
+            "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,2})?$",
+            "description": "Versão anterior: ajuste do operador sobre o previsto do material (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. O consumo real é o previsto mais o ajuste."
           }
         },
         "nullable": true
+      },
+      "ReportReversalInput": {
+        "type": "object",
+        "required": [
+          "reportId"
+        ],
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chave do apontamento estornado."
+          }
+        }
       },
       "ReportStageInput": {
         "type": "object",
@@ -7839,7 +8164,18 @@
             "description": "Peças perdidas na etapa: saem do saldo e não seguem para a próxima. Concluídas mais perdidas precisam ser positivas."
           },
           "consumption": {
-            "$ref": "#/components/schemas/StageConsumption"
+            "description": "A lista do consumo real, um item por material da OS, sem repetir; vazia é permitida. O objeto único da versão anterior é o ajuste sobre o previsto de um material.",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TypedConsumption"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/StageConsumption"
+              }
+            ]
           }
         }
       },
@@ -7897,6 +8233,38 @@
             "items": {
               "$ref": "#/components/schemas/StepParameter"
             }
+          },
+          "planned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedMaterial"
+            },
+            "description": "O que a baixa automática leva de cada material se todo o disponível da etapa for apontado; o Kanban preenche o apontamento com ele, repartido pelas peças apontadas. Omitido quando vazio."
+          }
+        }
+      },
+      "PlannedMaterial": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "name",
+          "unitCode",
+          "quantity"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Previsto do material, em texto decimal na unidade de referência do material da OS."
           }
         }
       },
@@ -8025,7 +8393,10 @@
             "maximum": 2147483647
           },
           "consumption": {
-            "$ref": "#/components/schemas/StageConsumption"
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportedConsumption"
+            }
           },
           "actor": {
             "type": "string"
@@ -8033,6 +8404,10 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "O apontamento foi estornado; ausente quando não foi."
           }
         }
       },
@@ -8075,7 +8450,10 @@
             "maximum": 2147483647
           },
           "consumption": {
-            "$ref": "#/components/schemas/StageConsumption"
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportedConsumption"
+            }
           },
           "actor": {
             "type": "string"
@@ -8083,6 +8461,10 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "O apontamento foi estornado; ausente quando não foi."
           }
         }
       },
@@ -8237,6 +8619,43 @@
             "type": "string",
             "description": "O que falta reservar do material."
           }
+        }
+      },
+      "ConsumptionSummary": {
+        "type": "object",
+        "required": ["saving", "excess", "net", "materials"],
+        "properties": {
+          "saving": {"type": "string", "nullable": true, "description": "Economia: soma das etapas com diferença valorada negativa, positiva. Nula sem orders.data.costs."},
+          "excess": {"type": "string", "nullable": true, "description": "Excesso: soma das etapas com diferença valorada positiva, com a perda do encerramento. Nulo sem orders.data.costs."},
+          "net": {"type": "string", "nullable": true, "description": "Economia líquida: economia − excesso. Nula sem orders.data.costs."},
+          "materials": {"type": "array", "items": {"$ref": "#/components/schemas/MaterialUsage"}}
+        }
+      },
+      "MaterialUsage": {
+        "type": "object",
+        "required": ["materialId", "name", "unitCode", "planned", "actual", "amount", "uncosted", "steps"],
+        "properties": {
+          "materialId": {"type": "string", "format": "uuid"},
+          "name": {"type": "string"},
+          "unitCode": {"type": "string"},
+          "planned": {"type": "string", "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$"},
+          "actual": {"type": "string", "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$"},
+          "amount": {"type": "string", "nullable": true, "description": "Soma das diferenças valoradas das etapas: positiva é excesso, negativa é economia. Nula sem custo gravado ou sem orders.data.costs."},
+          "uncosted": {"type": "boolean", "description": "Algum apontamento do material não tem custo gravado e fica fora dos totais."},
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/StepUsage"}}
+        }
+      },
+      "StepUsage": {
+        "type": "object",
+        "required": ["pieceIndex", "stepIndex", "stage", "planned", "actual", "amount", "uncosted"],
+        "properties": {
+          "pieceIndex": {"type": "integer", "format": "int32", "nullable": true, "description": "Nulo na linha do encerramento."},
+          "stepIndex": {"type": "integer", "format": "int32", "nullable": true, "description": "Nulo na linha do encerramento."},
+          "stage": {"type": "string", "description": "Nome da etapa no roteiro da OS; Encerramento na perda do encerramento."},
+          "planned": {"type": "string", "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$"},
+          "actual": {"type": "string", "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$"},
+          "amount": {"type": "string", "nullable": true, "description": "Diferença de quantidade (real − previsto) da etapa × o custo médio gravado da linha, ponderado pelo real de cada apontamento (pelo previsto quando o real é zero); o sinal da quantidade decide economia ou excesso. Nulo sem custo gravado ou sem orders.data.costs."},
+          "uncosted": {"type": "boolean"}
         }
       },
       "MaterialAvailability": {
@@ -8899,8 +9318,8 @@
           },
           "quantity": {
             "type": "string",
-            "pattern": "^[0-9]{1,12}(\\.[0-9]{1,6})?$",
-            "description": "Quantidade maior que zero em DECIMAL(18,6).",
+            "pattern": "^[0-9]{1,12}(\\.[0-9]{1,2})?$",
+            "description": "Quantidade maior que zero, digitada com até duas casas (ADR 0016); o saldo guarda DECIMAL(18,6).",
             "example": "100"
           }
         }
@@ -11851,6 +12270,35 @@
             "items": {
               "$ref": "#/components/schemas/PendingLot"
             }
+          }
+        }
+      },
+      "StockAlertRow": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "name",
+          "unitCode",
+          "free"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "free": {
+            "$ref": "#/components/schemas/StockQuantity"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
           }
         }
       },

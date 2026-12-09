@@ -112,7 +112,7 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await button("Confirmar liberação").click();
   await expect(page.getByText("Liberada", { exact: true }).first()).toBeVisible();
   const materialsPanel = page.getByRole("region", { name: "Materiais da ordem" });
-  for (const amount of ["30 PL", "19,9995 PL", "2,46 PL", "150 CX"]) {
+  for (const amount of ["30 PL", "19,5 PL", "3 PL", "150 CX"]) {
     await expect(materialsPanel.getByText(amount, { exact: true })).toBeVisible();
   }
   const release = await page.request.put(creation.url() + "/release", { headers });
@@ -193,8 +193,8 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   expect((await details).status()).toBe(200);
   await expect(page.locator(".work-detail")).not.toHaveCSS("animation-name", "none");
   await page.getByLabel("Peças concluídas", { exact: true }).fill("60");
-  await page.getByRole("combobox", { name: "Material consumido", exact: true }).selectOption(stock[0].materialId);
-  await page.getByLabel("Quantidade consumida", { exact: true }).fill("12");
+  await page.getByRole("combobox", { name: "Incluir material da OS", exact: true }).selectOption(stock[0].materialId);
+  await page.getByLabel("Consumo real de Placa MDF 2,5mm UF Branca", { exact: true }).fill("12");
 
   // Commit the report, then lose its first response. A retry must reuse the same request ID.
   const puts: string[] = [];
@@ -405,5 +405,107 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toMatchObject({
     received: 10,
     remaining: 0,
+  });
+});
+
+test("o real corrigido passa da reserva, é estornado, e o encerramento com perda fecha a economia da OS", async ({
+  page,
+}) => {
+  test.slow(); // Publish one part sheet per piece, report twice in the Kanban, reverse, close and read the economy.
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const { productId, stock } = await prepareVillage(page.request, authorization, true);
+  const white = stock[0];
+  const plate = "Placa MDF 2,5mm UF Branca";
+  // O custo médio gravado no apontamento é o preço em uso de Compras: R$ 10,00 a placa.
+  const price = await page.request.put(plant + "/purchases/prices/" + white.materialId, {
+    headers,
+    data: { unitPrice: "10.00" },
+  });
+  expect(price.ok(), await price.text()).toBe(true);
+  const orderPath = plant + "/production-orders/" + randomUUID();
+  await expect(await page.request.put(orderPath, { headers, data: { productId, version: 1, quantity: 100 } })).toBeOK();
+  const release = await page.request.put(orderPath + "/release", { headers });
+  const number = "OS-" + String((await release.json()).number).padStart(4, "0");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const balance = async () => (await page.request.get(white.path, { headers })).json();
+  const reserved = (await balance()).reserved;
+  const cut = async (real: string) => {
+    await page
+      .getByRole("region", { name: "Corte Laser", exact: true })
+      .getByRole("button", { name: number + " · Casinha Branca · Corte Laser", exact: true })
+      .click();
+    await page.getByLabel("Peças concluídas", { exact: true }).fill("98");
+    // O previsto exato do servidor: 98 Casinhas, 49 por placa, saem num corte de 2 placas.
+    await expect(page.getByText("Previsto 2 PL", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Consumo real de " + plate, { exact: true })).toHaveValue(/^2([.,]0+)?$/);
+    await page.getByLabel("Consumo real de " + plate, { exact: true }).fill(real);
+    await button("Registrar apontamento").click();
+    await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
+  };
+
+  await test.step("o real de 102 placas passa da reserva e do livre e deixa o estoque negativo", async () => {
+    await button("Kanban").click();
+    await cut("102");
+    expect(await balance()).toMatchObject({ physical: "-2", reserved: "0", available: "-2" });
+  });
+
+  await test.step("o estorno devolve as peças à etapa e as 102 placas ao estoque", async () => {
+    const history = page.getByRole("region", { name: "Apontamentos da etapa" });
+    await history.getByRole("button", { name: "Estornar", exact: true }).click();
+    await expect(page.getByText("O estorno devolve as 98 peças à etapa e o consumo ao estoque.")).toBeVisible();
+    await button("Estornar apontamento").click();
+    await expect(page.getByText("Apontamento estornado.", { exact: true })).toBeVisible();
+    await expect(history.getByText("Estornado", { exact: true })).toBeVisible();
+    await expect(history.getByRole("button", { name: "Estornar", exact: true })).toHaveCount(0);
+    expect(await balance()).toMatchObject({ physical: "100", reserved });
+    await button("Voltar ao Kanban").click();
+  });
+
+  await test.step("o novo apontamento corrige o real para 1,5 placa: meia placa de economia", async () => {
+    await cut("1,5");
+    await button("Voltar ao Kanban").click();
+  });
+
+  const badge = page.locator(".consumption-badge");
+  const consumptionTab = page.getByRole("tab", { name: "Consumo", exact: true });
+  const orderTab = page.getByRole("tab", { name: "Ordem", exact: true });
+  const materials = page.getByRole("region", { name: "Materiais da ordem" });
+  const consumption = page.getByRole("table", { name: "Consumo da ordem" });
+  const plateRow = consumption.getByRole("row").filter({ has: page.getByRole("button", { name: plate, exact: true }) });
+
+  await test.step("o topo mostra a economia e abre a aba Consumo, que esconde a aba Ordem", async () => {
+    await button("Ordens de produção").click();
+    await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
+    for (const text of ["Economia R$ 5,00", "Excesso R$ 0,00", "Economia líquida R$ 5,00"])
+      await expect(badge).toContainText(text);
+    await expect(materials).toBeVisible();
+    await badge.click();
+    await expect(consumptionTab).toHaveAttribute("aria-selected", "true");
+    await expect(plateRow.getByRole("cell")).toHaveText(["2 PL", "1,5 PL", "-0,5 PL", "R$ -5,00"]);
+    // O display: grid das colunas não pode vencer o [hidden] da aba Ordem.
+    await expect(materials).toBeHidden();
+    await orderTab.click();
+    await expect(materials).toBeVisible();
+    await expect(consumption).toBeHidden();
+  });
+
+  await test.step("o encerramento confere a perda de um quarto de placa, que entra como excesso", async () => {
+    await page.getByText("Encerrar OS", { exact: true }).click();
+    const review = page.getByRole("table", { name: "Conferência dos materiais" });
+    const row = review.getByRole("row").filter({ has: page.getByRole("rowheader", { name: plate, exact: true }) });
+    await expect(row.getByRole("cell").first()).toHaveText("2 PL");
+    await page.getByLabel("Perda de " + plate, { exact: true }).fill("0,25");
+    await page.getByLabel("Motivo do encerramento").fill("Fim do lote");
+    await button("Confirmar encerramento").click();
+    await expect(page.getByText("Encerrada", { exact: true }).first()).toBeVisible();
+    for (const text of ["Economia R$ 5,00", "Excesso R$ 2,50", "Economia líquida R$ 2,50"])
+      await expect(badge).toContainText(text);
+    await consumptionTab.click();
+    await expect(plateRow.getByRole("cell")).toHaveText(["2 PL", "1,75 PL", "-0,25 PL", "R$ -2,50"]);
+    await plateRow.getByRole("button", { name: plate, exact: true }).click();
+    const closure = consumption.getByRole("row").filter({ has: page.getByRole("cell", { name: "Encerramento" }) });
+    await expect(closure.getByRole("cell")).toHaveText(["Encerramento", "0 PL", "0,25 PL", "0,25 PL", "R$ 2,50"]);
+    expect(Number((await balance()).physical)).toBe(100 - 1.5 - 0.25);
   });
 });

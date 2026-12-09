@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.PlantAccess
 import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
@@ -12,6 +13,7 @@ import erp.planning.application.PartPlanning
 import erp.production.api.Consumption
 import erp.production.application.ExecutionService
 import erp.production.application.OrderLifecycle
+import erp.production.application.ReportReversals
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
@@ -52,6 +54,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     private val windows: MaterialBalances,
     private val orders: OrderLifecycle,
     private val execution: ExecutionService,
+    private val reversals: ReportReversals,
     private val catalog: CatalogService,
     private val sheets: SheetService,
     private val mvc: MockMvc,
@@ -62,6 +65,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     private val plant = "$group-factory"
     private val actor = Actor("test", "ledger-operator")
     private val operator = Actor(actor.issuer, actor.subject)
+    private fun operating(plant: String = this.plant) = PlantAccess(PlantId(plant), GroupId(group), operator, "Operador")
     private lateinit var unit: UUID
     private lateinit var material: UUID
     private lateinit var product: UUID
@@ -110,7 +114,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val order = createOrder(productId, 20)
         orders.release(PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
-        execution.report(PlantId(plant), order, UUID.randomUUID(), StageCommand(0, 0, 20, null), operator, "Operador")
+        execution.report(operating(), order, UUID.randomUUID(), StageCommand(0, 0, 20))
         put("costs/internal-orders/$order/estimate", mapOf("unitCost" to "2", "source" to "Ficha de ensaio"))
         return order
     }
@@ -122,12 +126,10 @@ class StockLedgerRegressionTest @Autowired constructor(
         val early = createOrder(product, 5)
         orders.release(PlantId(plant), early, operator)
         fun consume(id: UUID, quantity: Int) = execution.report(
-            PlantId(plant),
+            operating(),
             id,
             UUID.randomUUID(),
-            StageCommand(0, 0, 1, Consumption(material, Quantity.of(quantity.toBigDecimal()))),
-            operator,
-            "Operador",
+            StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal())))),
         )
         consume(early, 5)
 
@@ -246,12 +248,10 @@ class StockLedgerRegressionTest @Autowired constructor(
         for ((instant, quantity) in consumptions) {
             val report = UUID.randomUUID()
             execution.report(
-                PlantId(plant),
+                operating(),
                 order,
                 report,
-                StageCommand(0, 0, 1, Consumption(material, Quantity.of(quantity.toBigDecimal()))),
-                operator,
-                "Operador",
+                StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal())))),
             )
             val updated = db.rewritingLedger("stock_movement") {
                 db.update(
@@ -276,6 +276,37 @@ class StockLedgerRegressionTest @Autowired constructor(
         // A baixa de 167h59 ainda conta. Um minuto depois cruza o limite inferior exclusivo.
         check(asOf, "3", true)
         check(asOf.plusSeconds(60), "1", false)
+    }
+
+    /**
+     * Economia: o estorno devolve a baixa ao estoque e a janela de consumo deixa de contá-la. A devolução desconta no instante
+     * da baixa: o estorno de hoje de uma baixa anterior à janela não deixa o consumo da janela negativo.
+     */
+    @Test fun aReversedReportLeavesTheConsumptionWindow() {
+        publish(BigDecimal.ONE)
+        stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 10.toBigDecimal(), unit)
+        val order = createOrder(product, 5)
+        orders.release(PlantId(plant), order, operator)
+        val (recent, old) = UUID.randomUUID() to UUID.randomUUID()
+        for ((report, quantity) in listOf(recent to 3, old to 2)) {
+            val used = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal()))))
+            execution.report(operating(), order, report, used)
+        }
+        val before = LocalDateTime.now(ZoneOffset.UTC).minusDays(30)
+        db.rewritingLedger("stock_movement") {
+            db.update("update stock_movement set occurred_at=? where plant_id=? and report_id=?", before, plant, old)
+        }
+        fun consumed(): String {
+            val now = Instant.now()
+            val window = windows.between(GroupId(group), PlantId(plant), now.minus(1, ChronoUnit.HOURS), now.plusSeconds(60), material)
+            return window.rows.single().consumed.toString()
+        }
+        assertEquals("3", consumed())
+        // Na mesma etapa, o estorno vai do apontamento mais novo ao mais antigo (revisão final da Economia, I1).
+        for (report in listOf(old, recent)) {
+            reversals.reverse(GroupId(group), PlantId(plant), order, UUID.randomUUID(), report, operator, "Operador")
+        }
+        assertEquals("0", consumed())
     }
 
     /** Volta ao 10/10, 9.4: a reposição de um material lê só o extrato e as reservas dele, com o mesmo saldo. */
@@ -371,7 +402,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             val required = kits * 25
             val consumed = random.nextInt(1, required)
             val report = key()
-            val command = StageCommand(0, 0, 1, Consumption(material, Quantity.of(units(consumed))))
+            val command = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(units(consumed)))))
             chains.add(
                 ArrayDeque(
                     listOf(
@@ -380,7 +411,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                             orders.release(PlantId(plant), order, operator)
                         },
                         Step("consumo OS $index", -consumed, LedgerEntry(MovementKind.CONSUMPTION, report, -consumed, order)) {
-                            execution.report(PlantId(plant), order, report, command, operator, "Operador")
+                            execution.report(operating(plant), order, report, command)
                         },
                         Step("encerra OS $index", consumed - required) {
                             val reading = erp.access.api.RecordScope(erp.shared.kernel.GroupId(plant), true, emptySet(), true) { _, _ ->

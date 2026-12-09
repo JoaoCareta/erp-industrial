@@ -48,8 +48,9 @@ sealed interface Posting {
 }
 
 /**
- * Livro-razão de um material na fábrica. Garante: disponível nunca negativo, estorno único e somente de abertura ou entrada,
- * unidade igual à da conta, abertura só em extrato vazio e estorno sem atingir unidades internas já vinculadas.
+ * Livro-razão de um material na fábrica. Garante: estorno único, somente de abertura ou entrada, sem deixar o disponível
+ * negativo e sem atingir unidades internas já vinculadas; unidade igual à da conta e abertura só em extrato vazio. A entrada
+ * é aceita mesmo com o físico negativo pela baixa do apontamento (Economia).
  *
  * O extrato não vem inteiro, porque cresce com o tempo: [keyed] traz só os lançamentos das [Posting.keys] (a repetição, a
  * origem do estorno e o estorno já feito), e o saldo [physical] e o tamanho do extrato ([movements]) vêm somados do banco.
@@ -74,8 +75,8 @@ class MaterialLedger(
             is Posting.Reversal -> reversal(posting.source)
             is Posting.Incoming -> incoming(posting, activeUnit)
         }
-        ensureNoConflict(available + delta >= Quantity.ZERO) { "Saldo disponível insuficiente" }
         if (posting is Posting.Reversal) {
+            ensureNoConflict(available + delta >= Quantity.ZERO) { "Saldo disponível insuficiente" }
             ensureNoConflict(physical + delta >= unspentInternal()) {
                 "O estorno atingiria unidades de produção interna vinculadas a outras entradas"
             }

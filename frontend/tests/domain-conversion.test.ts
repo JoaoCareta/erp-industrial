@@ -52,7 +52,7 @@ const proposal: ConversionProposal = {
     { materialId: "cola", code: "COLA", name: "Cola", unitCode: "KG", quantity: 0.01 },
   ],
 };
-const glue = { key: 1, materialId: "cola", unitId: "kg", perPiece: "0.002", step: "Montagem", plate: false };
+const glue = { key: 1, materialId: "cola", unitId: "kg", perPiece: "0.01", step: "Montagem", plate: false };
 
 describe("conversão para as fichas das peças", () => {
   test("começa pelo roteiro desta ficha em cada peça, sem insumos, com todos os itens mantidos diretos", () => {
@@ -68,7 +68,8 @@ describe("conversão para as fichas das peças", () => {
     ]);
     const { inputs, stageMinutes, ...route } = own;
     expect([inputs, stageMinutes]).toEqual([[], { Montagem: 0.666667 }]);
-    const steps = [step("Corte Laser"), step("Montagem", 0.666667)];
+    // ADR 0016: o tempo antigo de 0,666667 min abre no editor com duas casas; o roteiro lado a lado o mostra inteiro.
+    const steps = [step("Corte Laser"), step("Montagem", 0.67)];
     expect(chalet.editor).toEqual({ route: { partId: "", quantity: 1, ...route, steps }, lines: [] });
   });
 
@@ -99,12 +100,12 @@ describe("conversão para as fichas das peças", () => {
     });
     expect(painted.editor.lines).toEqual([{ ...glue, step: "" }]);
     const back = chooseRoute(painted, 0);
-    expect([back.route, back.editor.route.steps]).toEqual([0, [step("Corte Laser"), step("Montagem", 0.666667)]]);
+    expect([back.route, back.editor.route.steps]).toEqual([0, [step("Corte Laser"), step("Montagem", 0.67)]]);
   });
 
   test("a ficha publicada da peça vem primeiro e é o padrão; escolhida, a peça fica fora do pedido e não ganha rascunho", () => {
     const publishedSheet = {
-      inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.002 }],
+      inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.01 }],
       steps: named("Corte Laser"),
     };
     const withPublished = {
@@ -126,7 +127,7 @@ describe("conversão para as fichas das peças", () => {
     const own = chooseRoute(chalet, 1);
     expect([usesPublished(own), own.editor.route.steps]).toEqual([
       false,
-      [step("Corte Laser"), step("Montagem", 0.666667)],
+      [step("Corte Laser"), step("Montagem", 0.67)],
     ]);
     expect(Object.keys(conversionRequest({ ...conversion, parts: [own, house] }).parts)).toEqual(["chale", "casinha"]);
   });
@@ -148,8 +149,8 @@ describe("conversão para as fichas das peças", () => {
       version: 7,
       parts: {
         chale: {
-          inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.002, step: "Montagem" }],
-          steps: [step("Corte Laser"), step("Montagem", 0.666667)],
+          inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.01, step: "Montagem" }],
+          steps: [step("Corte Laser"), step("Montagem", 0.67)],
           thicknessMm: 2.5,
           piecesPerPlate: 33,
           minutesPerCut: 6.6,
@@ -160,7 +161,7 @@ describe("conversão para as fichas das peças", () => {
     });
     const wrong = [house, { ...chalet, editor: { ...chalet.editor, lines: [{ ...glue, perPiece: "0" }] } }];
     expect(() => conversionRequest({ ...conversion, parts: wrong })).toThrow(
-      "Chalé: Insumo 1: informe a quantidade por peça com até 12 dígitos inteiros e 6 casas decimais.",
+      "Chalé: Insumo 1: informe a quantidade por peça com até 12 dígitos inteiros e 2 casas decimais.",
     );
   });
 });

@@ -13,6 +13,7 @@ import erp.dashboard.application.ManagementPeriod
 import erp.dashboard.application.ManagementQuery
 import erp.dashboard.application.ShiftEvent
 import erp.dashboard.application.ShiftQuery
+import erp.dashboard.application.StockAlertRow
 import erp.dashboard.domain.ManagementMetric
 import erp.dashboard.domain.PanelWaits
 import erp.outsourcing.api.ServiceGroup
@@ -119,4 +120,9 @@ class CurrentDashboardController(private val current: CurrentSituation) {
     @GetMapping("/outsourcing")
     @RequiresAction(Permission.DASHBOARD_OPEN, Permission.OUTSOURCING_OPEN)
     fun outsourcing(access: PlantAccess): CurrentRows<ServiceGroup> = current.outsourcing(access.plant)
+
+    @ScopedProjection
+    @GetMapping("/stock-alerts")
+    @RequiresAction(Permission.DASHBOARD_OPEN, Permission.STOCK_OPEN)
+    fun stockAlerts(access: PlantAccess): CurrentRows<StockAlertRow> = current.stockAlerts(access.plant)
 }

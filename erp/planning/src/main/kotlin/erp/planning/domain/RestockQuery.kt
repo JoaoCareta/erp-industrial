@@ -6,6 +6,7 @@ import erp.shared.kernel.browserOffset
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
+import erp.shared.kernel.requireTyped
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -24,7 +25,10 @@ enum class RestockBasis(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-/** O pedido de reposição conferido: período em ordem, base conhecida, limite não negativo e fuso a até 18 horas de UTC. */
+/**
+ * O pedido de reposição conferido: período em ordem, base conhecida, limite não negativo com até duas casas (ADR 0016) e fuso a
+ * até 18 horas de UTC.
+ */
 class RestockQuery private constructor(
     val from: LocalDate,
     val until: LocalDate,
@@ -46,6 +50,7 @@ class RestockQuery private constructor(
             ensure(from <= until) { REFUSAL }
             val chosen = ensureNotNull(keyed<RestockBasis>(basis)) { REFUSAL }
             ensure(threshold == null || threshold.signum() >= 0) { REFUSAL }
+            threshold?.requireTyped()
             val zone = browserOffset(offset) { REFUSAL }
             BusinessDate.period(from, until)
             return RestockQuery(from, until, chosen, threshold, zone)

@@ -67,7 +67,8 @@ data class RoutedMaterial(val materialId: UUID, val name: String, val unitCode: 
 /** Minutos numa hora: o R$/hora da etapa vale por minuto dividido por isto. */
 internal val HOUR = 60.toBigDecimal()
 
-private fun String.amount() = DecimalText.parse(this) { "Informe valores com até seis casas decimais" }
+/** Comissão, imposto e margem digitados, em percentual: até duas casas, como nos campos da tela (ADR 0016). */
+private fun String.amount() = DecimalText.parse(this) { "Informe valores com até duas casas decimais" }
 
 /** Valores em reais da simulação (R$/hora e serviço externo): até duas casas, como nos campos da tela. */
 private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores em reais com até duas casas decimais" }.amount

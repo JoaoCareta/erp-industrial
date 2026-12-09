@@ -12,7 +12,9 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.production.api.MaterialCosts
 import erp.purchasing.api.PriceMethod
+import erp.purchasing.application.MaterialPriceService
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
@@ -40,6 +42,8 @@ class IndustrialCostingTest @Autowired constructor(
     private val sheets: SheetService,
     private val purchases: PurchaseService,
     private val costing: CostingService,
+    private val materialCosts: MaterialCosts,
+    private val typedPrices: MaterialPriceService,
     private val db: JdbcTemplate,
 ) {
     private val group = "mundo-eduk"
@@ -204,5 +208,24 @@ class IndustrialCostingTest @Autowired constructor(
         purchases.reverse(GroupId(group), PlantId(plant), buy(materials[1], "2026-11-25", "30.00"), admin)
         val costs = purchases.unitCosts(PlantId(plant), PriceMethod.LAST, materials.toSet())
         assertEquals(mapOf(materials[0] to "6", materials[1] to "10"), costs.mapValues { it.value.toString() })
+    }
+
+    /** A Produção grava o custo médio do material no apontamento: o mesmo da simulação (compras na média ou preço digitado). */
+    @Test fun averageCostForProductionMatchesTheSimulation() {
+        val unit = item(Kind.UNIT, "Peça")
+        val category = item(Kind.CATEGORY, "Ferragem")
+        val (bought, typed, none) = (1..3).map { item(Kind.MATERIAL, "Rebite $it", category, unit) }
+        fun buy(quantity: String, amount: String) = purchases.record(
+            GroupId(group),
+            PlantId(plant),
+            PurchaseOrder.of(UUID.randomUUID(), bought, unit, quantity.toBigDecimal(), amount, LocalDate.parse("2026-11-20"), "Ferragista"),
+            admin,
+        )
+        buy("10", "20.00")
+        buy("30", "120.00")
+        typedPrices.setPrice(GroupId(group), PlantId(plant), typed, "1.50", admin)
+        val average = materialCosts.average(GroupId(group), PlantId(plant), setOf(bought, typed, none))
+        assertEquals(mapOf(bought to "3.5", typed to "1.5"), average.mapValues { it.value.toString() })
+        assertEquals(purchases.unitCosts(PlantId(plant), PriceMethod.AVERAGE, setOf(bought, typed, none)), average)
     }
 }

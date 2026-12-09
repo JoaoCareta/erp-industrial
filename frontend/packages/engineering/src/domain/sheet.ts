@@ -1,7 +1,15 @@
 import type { components } from "@erp/shared/api/schema";
-import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
+import {
+  decimalFromNumber,
+  decimalRefusal,
+  JsonDecimal,
+  parsePositiveDecimal,
+  typedDecimal,
+  typedNumber,
+} from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
 import { cutCapacity, cuttingStep, type CutParameters } from "./cutting";
+import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 export type RouteStep = components["schemas"]["RouteStep"];
 export type StepParameter = components["schemas"]["StepParameter"];
@@ -150,33 +158,46 @@ export function editRoute(
   return normalizeSteps(route.steps, minutes, sectors);
 }
 
-/** O editor mantém a ordem de inclusão entre tipos de item. A API agrupa as linhas por tipo. */
+/**
+ * O editor mantém a ordem de inclusão entre tipos de item. A API agrupa as linhas por tipo. Os números salvos com mais de
+ * duas casas abrem arredondados meio para cima (ADR 0016).
+ */
 export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]): EditableSheet {
   const pieces = structuredClone(sheet.pieces).map(({ stageMinutes, ...stored }): Piece => {
-    const piece = { ...stored, steps: editRoute(stored, stageMinutes, sectors) };
+    const piece = { ...stored, steps: typedSteps(editRoute(stored, stageMinutes, sectors)) };
+    if (piece.thicknessMm !== undefined) piece.thicknessMm = typedNumber(piece.thicknessMm);
+    if (piece.minutesPerCut !== undefined) piece.minutesPerCut = typedNumber(piece.minutesPerCut);
     // Fichas antigas guardam peças por corte; o editor trabalha com peças por placa (duas placas por corte).
     if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % PLATES_PER_CUT === 0)
       piece.piecesPerPlate = piece.piecesPerCut / PLATES_PER_CUT;
     delete piece.piecesPerCut;
     return piece;
   });
-  const materials = sheet.materials.map((m) => ({ ...m, quantity: decimalFromNumber(m.quantity) }));
+  const materials = sheet.materials.map((m) => ({ ...m, quantity: typedDecimal(decimalFromNumber(m.quantity)) }));
   return {
     lines: [...pieces, ...materials].map((item, index) => ({ key: index + 1, item })),
-    productSteps: normalizeSteps(sheet.productSteps ?? [], undefined, sectors),
+    productSteps: typedSteps(normalizeSteps(sheet.productSteps ?? [], undefined, sectors)),
   };
 }
 
+/** O pedido do rascunho; o número digitado com mais de duas casas para aqui, com a recusa do servidor (ADR 0016). */
 export function toSheet(editor: EditableSheet): SheetRequest {
   const sheet: SheetRequest = { pieces: [], materials: [], productSteps: editor.productSteps };
+  requireTypedRoute({ steps: editor.productSteps });
   for (const { item } of editor.lines) {
     if (isPiece(item)) {
+      requireTypedRoute(item);
       sheet.pieces.push(item);
       continue;
     }
     const quantity = parsePositiveDecimal(item.quantity);
     if (quantity === null)
-      throw new Error("Informe a quantidade de material com até 12 dígitos inteiros e 6 casas decimais.");
+      throw new Error(
+        decimalRefusal(
+          item.quantity,
+          "Informe a quantidade de material com até 12 dígitos inteiros e 2 casas decimais.",
+        ),
+      );
     sheet.materials.push({ ...item, quantity: new JsonDecimal(quantity) });
   }
   return sheet;

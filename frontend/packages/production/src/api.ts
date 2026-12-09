@@ -37,6 +37,13 @@ export const productionPaths = {
   receiptLines: (id: string) => order(id) + "/receipt-lines",
   /** Necessário, disponível e falta de cada material da OS (composição, 5.4). */
   materials: (id: string) => order(id) + "/materials",
+  /** Economia, Excesso e Economia líquida da OS, por material e etapa (Economia). */
+  consumption: (id: string) => order(id) + "/consumption",
+  /** O previsto exato de concluídas e perdidas na etapa, pela conta da baixa automática (Economia). */
+  plannedMaterials: (id: string, at: { pieceIndex: number; stepIndex: number; quantity: number; lost: number }) =>
+    order(id) +
+    "/planned-materials?" +
+    new URLSearchParams(Object.entries(at).map(([k, v]) => [k, String(v)])).toString(),
   /** O mesmo aviso antes de criar a OS, pela versão e pelo lote escolhidos. */
   preview: (productId: string, version: number, quantity: string) =>
     orders + "/materials?" + new URLSearchParams({ productId, version: String(version), quantity }).toString(),
@@ -52,6 +59,10 @@ export const closeOrder = (api: ApiClient, id: string, body: unknown) => api(ord
 
 export const reportStage = (api: ApiClient, intent: ReportIntent) =>
   api<Execution>(order(intent.orderId) + "/" + urlPath("reports", intent.requestId), "PUT", intent.data);
+
+/** Estorno do apontamento [reportId] (Economia): devolve as peças à etapa e o consumo ao estoque; [requestId] o torna repetível. */
+export const reverseReport = (api: ApiClient, orderId: string, requestId: string, reportId: string) =>
+  api<Execution>(order(orderId) + "/" + urlPath("report-reversals", requestId), "PUT", { reportId });
 
 export const receiveKits = (api: ApiClient, orderId: string, intent: ReceiptIntent) =>
   api<FinishedBalance>(productionPaths.finishedReceipts(orderId) + "/" + urlPath(intent.id), "PUT", {

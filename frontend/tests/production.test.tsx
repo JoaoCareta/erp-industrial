@@ -30,9 +30,13 @@ const covered = [
 ];
 /** Necessário, disponível e falta que o servidor devolve para a OS e para a prévia da criação (composição, 5.4). */
 let availability: unknown = covered;
+const noEconomy = { saving: null, excess: null, net: null, materials: [] };
+/** Economia, Excesso e Economia líquida que o servidor devolve para a OS (Economia). */
+let economy: unknown = noEconomy;
 
 afterEach(() => {
   availability = covered;
+  economy = noEconomy;
   cleanup();
   sessionStorage.clear();
   vi.unstubAllGlobals();
@@ -48,6 +52,7 @@ function portal(handler: Handler, actions = grants, managed = false) {
       if (!actions.includes("production.receive") && url.endsWith("/finished-receipts"))
         return new Response(JSON.stringify({ received: 0, remaining: 100, stock: 0 }));
       if (url.endsWith("/team")) return new Response("[]");
+      if (url.endsWith("/consumption")) return new Response(JSON.stringify(economy));
       if (/production-orders\/(materials\?|[^/]+\/materials$)/.test(url))
         return new Response(JSON.stringify(availability));
       if (url.endsWith("/execution"))
@@ -132,7 +137,10 @@ async function newOrder() {
  * Produção interna custeada: o servidor guarda estimativa, conferência e encerramento; [start] diz o que já aconteceu.
  * A jornada fica em dois testes para que cada um caiba no tempo de um teste mesmo com a máquina carregada.
  */
-async function costedOrder(start: { estimated: boolean; checked: boolean }) {
+async function costedOrder(
+  start: { estimated: boolean; checked: boolean },
+  closure: unknown = { reason: "Fim do lote", totalCost: "290" },
+) {
   const order = {
     ...released,
     output: {
@@ -183,7 +191,7 @@ async function costedOrder(start: { estimated: boolean; checked: boolean }) {
       }
       if (path.endsWith("/receipt-lines")) return [];
       if (path.endsWith("/closure")) {
-        expect(body).toEqual({ reason: "Fim do lote", totalCost: "290" });
+        expect(body).toEqual(closure);
         closed = true;
       }
       return { ...order, status: closed ? "closed" : "released" };
@@ -638,4 +646,155 @@ test("a liberação recusada por falta oferece liberar mesmo assim e a OS mostra
   expect(await screen.findByText("Liberada", { exact: true })).toBeTruthy();
   expect(screen.getByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
   expect(bodies).toEqual([null, { withShortage: true }]);
+});
+
+const costed = {
+  saving: "30.00",
+  excess: "10.00",
+  net: "20.00",
+  materials: [
+    {
+      materialId: "mdf",
+      name: "Placa de MDF",
+      unitCode: "PL",
+      planned: "12",
+      actual: "11.5",
+      amount: "-20.00",
+      uncosted: false,
+      steps: [
+        { pieceIndex: 0, stepIndex: 0, stage: "Corte", planned: "12", actual: "11", amount: "-30.00", uncosted: false },
+        {
+          pieceIndex: null,
+          stepIndex: null,
+          stage: "Encerramento",
+          planned: "0",
+          actual: "0.5",
+          amount: "10.00",
+          uncosted: false,
+        },
+      ],
+    },
+  ],
+};
+
+async function openReleased(actions = grants) {
+  portal((path) => (path === base ? page([released]) : released), actions);
+  await open();
+  await click(/OS-0019/);
+}
+
+test("o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Consumo", async () => {
+  economy = costed;
+  await openReleased();
+  const badge = await screen.findByRole("button", { name: /Economia líquida/ });
+  expect(badge.textContent).toContain("Economia R$ 30,00");
+  expect(badge.textContent).toContain("Excesso R$ 10,00");
+  expect(badge.textContent).toContain("Economia líquida R$ 20,00");
+  expect(screen.getByRole("tab", { name: "Ordem" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(badge);
+  expect(screen.getByRole("tab", { name: "Consumo" }).getAttribute("aria-selected")).toBe("true");
+  const table = screen.getByRole("table", { name: "Consumo da ordem" });
+  expect(within(table).getByText("12 PL")).toBeTruthy();
+  expect(within(table).getByText("11,5 PL")).toBeTruthy();
+  expect(within(table).getByText("-0,5 PL")).toBeTruthy();
+  expect(within(table).getByText("R$ -20,00")).toBeTruthy();
+});
+
+test("economia líquida negativa aparece como Excesso líquido em vermelho", async () => {
+  economy = { ...costed, saving: "5.00", excess: "10.00", net: "-5.00" };
+  await openReleased();
+  const net = await screen.findByText("Excesso líquido");
+  expect(net.closest("[data-tone]")?.getAttribute("data-tone")).toBe("excess");
+  expect(net.closest("[data-tone]")?.textContent).toBe("Excesso líquido R$ 5,00");
+  expect(screen.queryByText("Economia líquida")).toBeNull();
+});
+
+test("a linha do material expande o detalhe por etapa e a linha Encerramento", async () => {
+  economy = costed;
+  await openReleased();
+  fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
+  expect(screen.queryByText("Encerramento")).toBeNull();
+  const row = await screen.findByRole("button", { name: "Placa de MDF" });
+  expect(row.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(row);
+  expect(row.getAttribute("aria-expanded")).toBe("true");
+  const table = screen.getByRole("table", { name: "Consumo da ordem" });
+  expect(within(table).getByText("Corte")).toBeTruthy();
+  expect(within(table).getByText("Encerramento")).toBeTruthy();
+  expect(within(table).getByText("R$ 10,00")).toBeTruthy();
+});
+
+test("sem orders.data.costs a aba mostra só quantidades", async () => {
+  const material = { ...costed.materials[0], amount: null, steps: [] };
+  economy = { saving: null, excess: null, net: null, materials: [material] };
+  await openReleased();
+  fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
+  const table = await screen.findByRole("table", { name: "Consumo da ordem" });
+  expect(within(table).getByText("-0,5 PL")).toBeTruthy();
+  expect(within(table).queryByText("R$")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Economia líquida/ })).toBeNull();
+});
+
+test("material com parte sem custo mostra o R$ e avisa a parte sem custo", async () => {
+  economy = { ...costed, materials: [{ ...costed.materials[0], uncosted: true, steps: [] }] };
+  await openReleased();
+  fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
+  const table = await screen.findByRole("table", { name: "Consumo da ordem" });
+  expect(within(table).getByText("R$ -20,00 (parte sem custo)")).toBeTruthy();
+});
+
+test("material sem custo mostra sem custo", async () => {
+  economy = { ...costed, materials: [{ ...costed.materials[0], amount: null, uncosted: true, steps: [] }] };
+  await openReleased();
+  fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
+  const table = await screen.findByRole("table", { name: "Consumo da ordem" });
+  expect(within(table).getByText("sem custo")).toBeTruthy();
+});
+
+test("Encerrar OS abre a conferência e envia a perda por material", async () => {
+  economy = costed;
+  const bodies: unknown[] = [];
+  portal(
+    (path, init) => {
+      if (path === base) return page([released]);
+      if (path.endsWith("/closure")) bodies.push(JSON.parse(String(init.body)));
+      if (path.endsWith("/receipt-lines")) return [];
+      return released;
+    },
+    [...grants, "production.close"],
+  );
+  await open();
+  await click(/OS-0019/);
+  fireEvent.click(await screen.findByText("Encerrar OS"));
+  const review = await screen.findByRole("table", { name: "Conferência dos materiais" });
+  const row = within(review).getByText("Placa de MDF").closest("tr");
+  expect(row?.textContent).toContain("12 PL");
+  expect(row?.textContent).toContain("0 PL");
+  expect(row?.textContent).toContain("30 PL");
+  await enter("Perda de Placa de MDF", "1,555");
+  expect(await screen.findByText("Informe no máximo 2 casas decimais")).toBeTruthy();
+  await enter("Perda de Placa de MDF", "1,5");
+  expect(row?.textContent).toContain("28,5 PL");
+  await enter("Motivo do encerramento", "Fim do turno");
+  fireEvent.click(screen.getByRole("tab", { name: "Consumo" }));
+  expect(screen.queryByRole("table", { name: "Conferência dos materiais" })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Ordem" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Perda de Placa de MDF").value).toBe("1,5");
+  expect(screen.getByLabelText<HTMLInputElement>("Motivo do encerramento").value).toBe("Fim do turno");
+  await click("Confirmar encerramento");
+  await waitFor(() =>
+    expect(bodies).toEqual([{ reason: "Fim do turno", materials: [{ materialId: "mdf", quantity: "1.5" }] }]),
+  );
+});
+
+test("a OS de intermediário continua pedindo o custo total", async () => {
+  await costedOrder(
+    { estimated: true, checked: true },
+    { reason: "Fim do lote", totalCost: "290", materials: [{ materialId: "mdf", quantity: "2" }] },
+  );
+  await enter("Motivo do encerramento", "Fim do lote");
+  await enter("Custo total apurado (R$)", "290");
+  await enter("Perda de Placa de MDF", "2");
+  await click("Confirmar encerramento");
+  await screen.findByRole("heading", { name: "OS encerrada" });
 });

@@ -11,6 +11,7 @@ import erp.production.api.Execution
 import erp.production.api.OrderLabel
 import erp.production.api.OrderView
 import erp.production.api.PieceProgress
+import erp.production.api.PlannedMaterial
 import erp.production.api.PreviewField
 import erp.production.api.ProtectedField
 import erp.production.api.StageLocator
@@ -20,6 +21,7 @@ import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
 import erp.production.domain.finishing
+import erp.production.domain.responsible
 import erp.production.domain.stageLanes
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
@@ -86,7 +88,15 @@ class ProductionVisibility(
         return execution(plant, filter, view, execution.detail(plant, id)) ?: unavailableOrder()
     }
 
-    /** Quem alcança só alguns setores aponta somente nas etapas desses setores, sem consumo de material da OS inteira. */
+    /** O previsto exato de [command] para o formulário do Kanban: só da etapa que a pessoa vê. */
+    fun planned(actor: Actor, plant: PlantId, id: UUID, command: StageCommand): List<PlannedMaterial> {
+        val filter = viewing(actor, plant, ProductionView.BOARD)
+        val order = orders.get(plant, id)
+        filter.order(order)?.let { filter.step(order, command.pieceIndex, command.stepIndex) } ?: unavailableOrder()
+        return execution.planned(plant, id, command)
+    }
+
+    /** Quem alcança só alguns setores aponta somente nas etapas desses setores e só o material previsto na etapa. */
     fun report(actor: Actor, plant: PlantId, id: UUID, request: UUID, command: StageCommand): Execution {
         val view = ProductionView.BOARD
         val reading = authorizer.scope(actor, view.open, plant)
@@ -95,8 +105,9 @@ class ProductionVisibility(
         val order = orders.get(plant, id)
         if (filter.order(order) == null) unavailableOrder()
         val sector = filter.reportSector(order, command, reading, writing)
-        val actorName = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector).actorName
-        val result = execution.report(plant, id, request, command, actor, actorName)
+        val access = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector)
+        val whole = StageProjection.wholePlant(reading, writing)
+        val result = execution.report(access, id, request, command, whole)
         return execution(plant, filter, view, result) ?: unavailableOrder()
     }
 
@@ -127,8 +138,7 @@ class ProductionVisibility(
                 PreviewField(Shown.Label.Product, Shown.Plain(order.productName)),
             )
         fields.addAll(step.fields)
-        order.reports.firstOrNull { it.pieceIndex == piece.pieceIndex && it.stepIndex == step.stepIndex }
-            ?.actor?.let { fields.add(PreviewField(Shown.Label.Responsible, Shown.Plain(it))) }
+        order.responsible(piece.pieceIndex, step.stepIndex)?.let { fields.add(PreviewField(Shown.Label.Responsible, Shown.Plain(it))) }
         return PreviewCard(OrderLabel.of(order.number), piece.name, fields)
     }
 
@@ -174,9 +184,10 @@ class ProductionVisibility(
         return view.projection(sectors(plant), reading, writing)
     }
 
-    private fun unavailableOrder(): Nothing = notFound("OS ausente nesta unidade")
-
     private companion object {
         val FINANCIAL_FIELDS = listOf(ProtectedField.COSTS, ProtectedField.PRICES, ProtectedField.MARGIN)
     }
 }
+
+/** A OS fora do alcance responde como inexistente: a pessoa não descobre que ela existe. */
+private fun unavailableOrder(): Nothing = notFound("OS ausente nesta unidade")

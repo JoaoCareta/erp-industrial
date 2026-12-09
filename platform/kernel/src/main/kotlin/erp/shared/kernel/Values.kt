@@ -29,16 +29,19 @@ value class Reason private constructor(val text: String) {
     }
 }
 
-/** Quantidades e valores decimais trafegam como texto com até 12 inteiros e seis casas, sem arredondamento. */
+/**
+ * Quantidades e valores decimais digitados trafegam como texto com até 12 inteiros, sem arredondamento. Fora do formato, a
+ * recusa é a do chamador; com mais de [Limits.TYPED_SCALE] casas, a mensagem única [TYPED_DECIMALS_REFUSAL] (ADR 0016).
+ */
 object DecimalText {
-    private val pattern = Regex("""\d{1,12}(\.\d{1,6})?""")
+    private val pattern = Regex("""\d{1,12}(\.\d+)?""")
 
     fun matches(text: String) = pattern.matches(text)
 
-    /** Converte um decimal não negativo, ou falha com a mensagem informada. */
+    /** Converte um decimal não negativo com até duas casas, ou falha com a mensagem informada. */
     fun parse(text: String, message: () -> String): BigDecimal {
         ensure(matches(text), message)
-        return text.toBigDecimal()
+        return text.toBigDecimal().requireTyped()
     }
 
     /** Converte um decimal estritamente positivo, ou falha com a mensagem informada. */
@@ -67,12 +70,33 @@ object Limits {
 
     /** Casas do custo unitário antes do arredondamento final. */
     const val UNIT_COST_SCALE = 12
+
+    /** Casas de qualquer decimal que uma pessoa digita: dinheiro, tempo, peso, quantidade (ADR 0016). */
+    const val TYPED_SCALE = 2
 }
+
+/** A recusa única do decimal digitado com mais de [Limits.TYPED_SCALE] casas; a tela mostra o mesmo texto. */
+const val TYPED_DECIMALS_REFUSAL = "Informe no máximo ${Limits.TYPED_SCALE} casas decimais"
 
 private val ledgerLimit = BigDecimal("1000000000000")
 
 /** Quantidade positiva representável no razão de estoque, DECIMAL(18,6), sem arredondamento. */
 fun BigDecimal.fitsMaterialLedger(): Boolean = signum() > 0 && this < ledgerLimit && stripTrailingZeros().scale() <= Limits.LEDGER_SCALE
+
+/** Tem no máximo [Limits.TYPED_SCALE] casas, pelo valor: `1.100` é `1.1`. */
+private fun BigDecimal.hasTypedScale() = stripTrailingZeros().scale() <= Limits.TYPED_SCALE
+
+/**
+ * Decimal que uma pessoa digita (ADR 0016): positivo (ou zero, com [zero], onde o campo aceita zero), abaixo de 10¹² e com até
+ * [Limits.TYPED_SCALE] casas.
+ */
+fun BigDecimal.fitsTyped(zero: Boolean = false): Boolean = signum() >= (if (zero) 0 else 1) && this < ledgerLimit && hasTypedScale()
+
+/** O decimal digitado, ou a recusa [TYPED_DECIMALS_REFUSAL] quando ele tem mais de [Limits.TYPED_SCALE] casas. */
+fun BigDecimal.requireTyped(): BigDecimal = also { ensure(hasTypedScale()) { TYPED_DECIMALS_REFUSAL } }
+
+/** O valor salvo ou calculado arredondado meio para cima a [Limits.TYPED_SCALE] casas, para virar um campo digitado. */
+fun BigDecimal.roundedTyped(): BigDecimal = setScale(Limits.TYPED_SCALE, RoundingMode.HALF_UP)
 
 /** Representação decimal canônica usada nos contratos: sem zeros à direita e sem notação científica. */
 fun BigDecimal.plain(): String = stripTrailingZeros().toPlainString()

@@ -70,7 +70,8 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
         materials.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(
                 """select r.material_id,r.movement_id,r.accepted-coalesce((select sum(c.quantity) from internal_consumption c
-                    where c.plant_id=r.plant_id and c.receipt_movement=r.movement_id),0) as remainder
+                    where c.plant_id=r.plant_id and c.receipt_movement=r.movement_id and not exists(select 1 from stock_movement x
+                    where x.plant_id=c.plant_id and x.material_id=r.material_id and x.source_id=c.consumption_movement)),0) as remainder
                 from internal_receipt r join stock_movement m on m.plant_id=r.plant_id and m.request_id=r.movement_id
                 where r.plant_id=? and r.material_id in (${chunk.marks()}) having remainder>0 order by m.sequence_id""",
                 { row, _ ->
@@ -96,7 +97,9 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
         """select m.order_id,m.report_id,m.request_id,sum(c.quantity) from internal_receipt r
             join internal_consumption c on c.plant_id=r.plant_id and c.receipt_movement=r.movement_id
             join stock_movement m on m.plant_id=c.plant_id and m.request_id=c.consumption_movement
-            where r.plant_id=? and r.order_id=? group by m.sequence_id,m.order_id,m.report_id,m.request_id order by m.sequence_id""",
+            where r.plant_id=? and r.order_id=? and not exists(select 1 from stock_movement x
+                where x.plant_id=m.plant_id and x.material_id=m.material_id and x.source_id=m.request_id)
+            group by m.sequence_id,m.order_id,m.report_id,m.request_id order by m.sequence_id""",
         { row, _ ->
             InternalUse(
                 row.getObject(1, UUID::class.java),

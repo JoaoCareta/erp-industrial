@@ -6,6 +6,7 @@ import erp.production.api.OrderView
 import erp.production.api.ProtectedField
 import erp.production.api.StageSectors
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.forbidden
 
 /**
@@ -31,18 +32,22 @@ class StageProjection(
 
     fun permits(stage: String, sectorId: String?) = unrestricted || sectors.allows(stage, sectorId, allowed)
 
+    /** A etapa [stepIndex] da peça [pieceIndex] (índices da OS inteira), se a pessoa a vê; nula fora do roteiro ou do alcance. */
+    fun step(order: OrderView, pieceIndex: Int, stepIndex: Int): RouteStep? =
+        order.route(pieceIndex)?.getOrNull(stepIndex)?.takeIf { permits(it.name, it.sectorId) }
+
     /**
      * O setor da etapa que [command] aponta, com a leitura [reading] e o apontamento [writing] da pessoa. Quem alcança só
-     * alguns setores aponta somente nas etapas desses setores, sem consumo de material da OS inteira. A etapa fora do roteiro
-     * é inválida para quem lê e aponta na fábrica inteira; para os demais, é negada como qualquer etapa fora do alcance.
+     * alguns setores aponta somente nas etapas desses setores e só o material previsto na etapa ([ReportMaterials]). A etapa
+     * fora do roteiro é inválida para quem lê e aponta na fábrica inteira; para os demais, é negada como qualquer etapa fora do
+     * alcance.
      */
     fun reportSector(order: OrderView, command: StageCommand, reading: RecordScope, writing: RecordScope): String? {
-        val whole = reading.unrestricted && writing.unrestricted
+        val whole = wholePlant(reading, writing)
         val step = order.route(command.pieceIndex)?.getOrNull(command.stepIndex)
             ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
         val outsideSector = !writing.unrestricted && !inSector(step.name, step.sectorId) { writing.allows(it) }
         if (!permits(step.name, step.sectorId) || outsideSector) forbidden()
-        if (command.consumption != null && !whole) forbidden()
         return sector(step.name, step.sectorId)
     }
 
@@ -101,7 +106,7 @@ class StageProjection(
                 actor = report.actor.takeIf {
                     field(ProtectedField.PEOPLE, visible[key])
                 },
-                consumption = report.consumption.takeIf { unrestricted },
+                consumption = report.consumption.takeIf { unrestricted }.orEmpty(),
             )
         }
         return work.copy(
@@ -112,5 +117,10 @@ class StageProjection(
             reports = reports,
             partial = !unrestricted,
         )
+    }
+
+    companion object {
+        /** Quem lê e aponta na fábrica inteira: aponta qualquer etapa e qualquer material da OS. */
+        fun wholePlant(reading: RecordScope, writing: RecordScope) = reading.unrestricted && writing.unrestricted
     }
 }

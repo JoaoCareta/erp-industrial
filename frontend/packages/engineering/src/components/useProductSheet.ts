@@ -10,10 +10,12 @@ import {
   type DraftRef,
 } from "../api";
 import { editPublishedSheet, firstSheet, requireSectors, type EditableSheet, type Snapshot } from "../domain/sheet";
+import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
 import type { Run } from "./useRun";
 
-type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number };
+/** [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). */
+type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number; rounded?: boolean };
 
 /**
  * Estado da ficha de um produto: versões publicadas, versão em consulta e rascunho em edição.
@@ -38,7 +40,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
     return list;
   };
   const persist = async (editor: EditableSheet): Promise<DraftRef> => {
-    if (draft?.saved === editor) return draft;
+    if (draft?.saved === editor && !draft.rounded) return draft;
     const next = await saveDraft(api, product, draft, editor);
     setDraft({ ...next, saved: editor, baseVersion: view?.version });
     return next;
@@ -47,7 +49,13 @@ export function useProductSheet(initialProduct: string, run: Run) {
   const loadDraft = async (id: string, base?: number) => {
     const open = canEdit ? (await openDraft(api, id)).draft : null;
     const loaded = open
-      ? { id: open.id, revision: open.revision, saved: editPublishedSheet(open.sheet, sectors), baseVersion: base }
+      ? {
+          id: open.id,
+          revision: open.revision,
+          saved: editPublishedSheet(open.sheet, sectors),
+          baseVersion: base,
+          rounded: hasUntypedNumber(open.sheet),
+        }
       : null;
     setDraft(loaded);
     return loaded;

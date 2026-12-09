@@ -206,11 +206,44 @@ class StockDomainTest {
         FinishedOpening.registered(true) { error("não consulta") }
         FinishedOpening.registered(false) { true }
         assertEquals("Inventário inicial já registrado", conflict { FinishedOpening.registered(false) { false } })
-        requireReservedConsumed(true)
-        assertEquals("Saldo reservado insuficiente para esta OS", conflict { requireReservedConsumed(false) })
         requireFreeKey(false)
         assertEquals("Chave já utilizada para outro material", conflict { requireFreeKey(true) })
         account.requireUnit(unit)
         assertEquals("A unidade de estoque difere da unidade da ficha publicada", conflict { account.requireUnit(id()) })
+    }
+
+    private fun draw(quantity: String, reservedLeft: String, freeBefore: String) =
+        ConsumptionDraw.of(BigDecimal(quantity), BigDecimal(reservedLeft), BigDecimal(freeBefore)).let {
+            listOf(it.fromReserve, it.fromFree, it.beyondFree).map(BigDecimal::toPlainString)
+        }
+
+    /** Economia: a baixa sai da reserva da OS, depois do livre, e o que passar dos dois deixa o estoque negativo, sem recusa. */
+    @Test fun consumptionTakesTheReserveFirstThenTheFree() {
+        assertEquals(listOf("6", "3", "1"), draw("10", "6", "3"))
+        assertEquals(listOf("4", "0", "0"), draw("4", "6", "3"))
+        assertEquals(listOf("0", "0", "5"), draw("5", "0", "-2"))
+        assertEquals(BigDecimal("9"), ConsumptionDraw.of(BigDecimal("10"), BigDecimal("6"), BigDecimal("3")).reserved)
+    }
+
+    /** Economia: a entrada é aceita com o material negativo; o estorno de entrada continua sem deixar o livre negativo. */
+    @Test fun receiptIsAcceptedWhileTheMaterialIsNegative() {
+        val negative = MaterialLedger(account, emptyList(), q("-5"), 3, q("0")) { q("0") }
+        assertEquals(q("2"), negative.post(Posting.Incoming(id(), MovementKind.RECEIPT, q("2"), unit), unit))
+        val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("2"), null)
+        val reversal = Posting.Reversal(id(), receipt.requestId)
+        val refused = MaterialLedger(account, listOf(receipt), q("-3"), 4, q("0")) { q("0") }
+        assertEquals("Saldo disponível insuficiente", assertThrows<DomainError.Conflict> { refused.post(reversal, unit) }.message)
+    }
+
+    /** Economia: enquanto o livre de um material estiver negativo, uma nova reserva dele é recusada. */
+    @Test fun reservationIsRefusedWhileTheFreeIsNegative() {
+        val material = id()
+        val refused = assertThrows<DomainError.Conflict> {
+            reservable(listOf(line(material, "1")), mapOf(material to ReservableAccount(unit, BigDecimal("-1"))))
+        }
+        assertEquals("Saldo disponível insuficiente para a reserva", refused.message)
+        // "Liberar mesmo assim" não recusa: o material negativo só fica de fora da reserva.
+        val negative = mapOf(material to ReservableAccount(unit, BigDecimal("-1")))
+        assertEquals(emptyList<ReservationLine>(), reservable(listOf(line(material, "1")), negative, partial = true))
     }
 }

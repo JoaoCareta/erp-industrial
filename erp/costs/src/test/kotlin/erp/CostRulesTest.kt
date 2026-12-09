@@ -29,6 +29,7 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
+import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -167,13 +168,15 @@ class CostRulesTest {
         assertEquals(reais, invalid { quote(shop.copy(stages = shop.stages.map { it.copy(rate = "10.555") })) }.message)
     }
 
-    @Test fun channelPercentagesTakeUpToSixDecimals() {
-        quote(shop.copy(commission = "1.123456", tax = "0.000001", margin = "0"))
-        val six = "Informe valores com até seis casas decimais"
-        for (wrong in listOf("1.1234567", "-1", "1,5", "", "1e2")) {
-            assertEquals(six, invalid { quote(shop.copy(commission = wrong)) }.message, wrong)
-            assertEquals(six, invalid { quote(shop.copy(tax = wrong)) }.message, wrong)
-            assertEquals(six, invalid { quote(shop.copy(margin = wrong)) }.message, wrong)
+    /** ADR 0016: comissão, imposto e margem digitados têm no máximo duas casas, com a recusa única do kernel. */
+    @Test fun channelPercentagesTakeUpToTwoDecimals() {
+        quote(shop.copy(commission = "1.12", tax = "0.01", margin = "0"))
+        val format = "Informe valores com até duas casas decimais"
+        val cases = listOf("1.125" to TYPED_DECIMALS_REFUSAL) + listOf("-1", "1,5", "", "1e2").map { it to format }
+        for ((wrong, message) in cases) {
+            assertEquals(message, invalid { quote(shop.copy(commission = wrong)) }.message, wrong)
+            assertEquals(message, invalid { quote(shop.copy(tax = wrong)) }.message, wrong)
+            assertEquals(message, invalid { quote(shop.copy(margin = wrong)) }.message, wrong)
         }
     }
 

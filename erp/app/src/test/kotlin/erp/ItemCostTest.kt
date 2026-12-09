@@ -11,6 +11,7 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
+import erp.production.api.MaterialCosts
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -45,6 +46,7 @@ class ItemCostTest @Autowired constructor(
     val catalog: CatalogService,
     val sheets: SubproductSheetService,
     val productSheets: SheetService,
+    val materialCosts: MaterialCosts,
 ) {
     private val account = UUID.randomUUID()
     private val group = "cost-group-$account"
@@ -232,5 +234,14 @@ class ItemCostTest @Autowired constructor(
         val calculated = """{"unitPrice":null,"source":"calculated","date":null}"""
         assertEquals(calculated, read("$units/purchases/summary?materialId=${painted.id}")["priceInUse"].toString())
         assertEquals(calculated, read("$units/stock/materials/${painted.id}")["priceInUse"].toString())
+    }
+
+    /** O custo médio para a Produção troca o subproduto com ficha publicada pelo custo calculado (R$ 49,10), como a simulação do kit. */
+    @Test fun averageCostForProductionPricesTheSubproductByItsCalculatedCost() {
+        send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
+        publish()
+        prices()
+        val average = materialCosts.average(GroupId(group), PlantId(plant), setOf(painted.id, raw.id))
+        assertEquals(mapOf(painted.id to "49.1", raw.id to "39.6"), average.mapValues { it.value.toString() })
     }
 }

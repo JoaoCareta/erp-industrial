@@ -14,6 +14,8 @@ import erp.stock.api.MovementKind
 import erp.stock.api.PartBalance
 import erp.stock.api.ReservationRelease
 import erp.stock.api.Separation
+import erp.stock.api.StockAlert
+import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.InternalLot
 import erp.stock.domain.LedgerEntry
 import erp.stock.domain.PartEntry
@@ -37,6 +39,8 @@ data class NewMovement(
     val order: UUID? = null,
     val report: UUID? = null,
     val occurredAt: LocalDateTime? = null,
+    /** Só na baixa do apontamento: de onde ela saiu, para a devolução desfazer exatamente isso. */
+    val draw: ConsumptionDraw? = null,
 )
 
 interface MaterialAccounts {
@@ -77,6 +81,9 @@ interface MaterialAccounts {
     fun append(movement: NewMovement)
 }
 
+/** Uma baixa sem devolução: a [quantity] baixada (positiva) e de onde ela saiu ([draw]). */
+data class ReportConsumption(val movement: UUID, val material: UUID, val quantity: BigDecimal, val draw: ConsumptionDraw)
+
 data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal, val firstConsumptionAt: Instant?)
 
 interface MaterialWindows {
@@ -88,6 +95,9 @@ interface MaterialWindows {
 
     /** O saldo livre (físico menos reservado) dos materiais entre [materials] que têm movimento ou reserva na fábrica. */
     fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
+
+    /** Os materiais da fábrica com o saldo livre negativo, numa consulta só, com a OS da baixa mais recente de cada um. */
+    fun negative(plant: PlantId): List<StockAlert>
 }
 
 interface Reservations {
@@ -95,6 +105,15 @@ interface Reservations {
 
     /** Falso quando a reserva da OS não cobre a quantidade. */
     fun consume(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal): Boolean
+
+    /**
+     * Desfaz na reserva da OS o que a baixa [draw] tirou dela: o baixado volta ([ConsumptionDraw.reserved]) e o que entrou do livre
+     * sai da reserva ([ConsumptionDraw.fromFree]); a reserva que só nasceu do livre some. Falso quando a reserva não comporta.
+     */
+    fun releaseDraw(plant: PlantId, material: UUID, order: UUID, draw: ConsumptionDraw): Boolean
+
+    /** As baixas do apontamento [report] da OS [order] que ainda não têm devolução, com a quantidade baixada (positiva). */
+    fun unreturned(plant: PlantId, order: UUID, report: UUID): List<ReportConsumption>
 
     fun relinquishRemaining(plant: PlantId, material: UUID, order: UUID)
 

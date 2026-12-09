@@ -229,6 +229,38 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
   expect(screen.getByText("70 PL")).toBeTruthy();
 });
 
+test("material com disponível negativo mostra Estoque negativo em destaque", async () => {
+  portal((path) => (path === "stock/materials" ? [material] : { ...balance, physical: "-3", available: "-3" }));
+  await openStock();
+  expect((await screen.findByRole("alert")).textContent).toBe("Estoque negativo");
+  expect(screen.getAllByText("-3 PL").length).toBeGreaterThan(0);
+});
+
+test("material com saldo positivo não mostra o alerta de estoque negativo", async () => {
+  portal((path) => (path === "stock/materials" ? [material] : balance));
+  await openStock();
+  await screen.findByText("Inventário inicial");
+  expect(screen.queryByText("Estoque negativo")).toBeNull();
+});
+
+test("o extrato nomeia a devolução de apontamento", async () => {
+  const returned = {
+    requestId: "return-id",
+    kind: "return",
+    sourceId: "consumption-id",
+    orderId: "order-id",
+    reportId: "report-id",
+    quantity: "12",
+    occurredAt: "2026-11-27T14:10:00Z",
+  };
+  portal((path) =>
+    path === "stock/materials" ? [material] : { ...balance, movements: [...balance.movements, returned] },
+  );
+  await openStock();
+  const row = checkNotNull((await screen.findByText("Devolução de apontamento")).closest("tr"), "linha do extrato");
+  expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
+});
+
 test("encerramento identifica a OS e a quantidade liberada no extrato", async () => {
   portal((path) =>
     path === "stock/materials" ? [material] : { ...balance, releases: [{ orderId: "os-vila", quantity: "18" }] },
@@ -242,13 +274,13 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
     requestId: "addition",
     kind: "receipt",
     sourceId: null,
-    quantity: "0.123456",
+    quantity: "0.12",
     occurredAt: "2026-11-27T14:01:00Z",
   };
   const after = {
     ...balance,
-    physical: "100.123456",
-    available: "100.123456",
+    physical: "100.12",
+    available: "100.12",
     movements: [...balance.movements, addition],
     movementCount: 2,
   };
@@ -257,7 +289,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
     if (init.method !== "PUT") return balance;
     const data = JSON.parse(String(init.body));
     if (path.includes("/receipts/")) {
-      expect(data).toEqual({ quantity: "0.123456", unitId: "placa" });
+      expect(data).toEqual({ quantity: "0.12", unitId: "placa" });
       return after;
     }
     expect(path).toContain("/reversals/");
@@ -272,7 +304,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
         {
           ...addition,
           requestId: "reversed",
-          quantity: "-0.123456",
+          quantity: "-0.12",
           kind: "reversal",
           sourceId: "addition",
           sourceKind: "receipt",
@@ -283,19 +315,25 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
   });
   await openStock();
   await screen.findByLabelText("Quantidade de entrada");
-  for (const invalid of ["0", "-1", "1000000000000", "0,1234567"]) {
+  for (const invalid of ["0", "-1", "1000000000000", "abc"]) {
     enter("Quantidade de entrada", invalid);
     click("Registrar entrada");
     expect(screen.getByRole("alert").textContent).toContain("quantidade positiva");
   }
-  enter("Quantidade de entrada", "0,123456");
+  // ADR 0016: a quantidade digitada tem no máximo duas casas, com a recusa do servidor.
+  for (const extra of ["0,125", "0,1234567"]) {
+    enter("Quantidade de entrada", extra);
+    click("Registrar entrada");
+    expect(screen.getByRole("alert").textContent).toBe("Informe no máximo 2 casas decimais");
+  }
+  enter("Quantidade de entrada", "0,12");
   click("Registrar entrada");
   const entry = checkNotNull((await screen.findByRole("cell", { name: "Entrada" })).closest("tr"), "linha da entrada");
   fireEvent.click(within(entry).getByRole("button", { name: "Estornar" }));
   click("Cancelar");
   fireEvent.click(within(entry).getByRole("button", { name: "Estornar" }));
   click("Confirmar estorno");
-  expect(await screen.findByText("-0,123456 PL")).toBeTruthy();
+  expect(await screen.findByText("-0,12 PL")).toBeTruthy();
   expect(screen.getByRole("link", { name: /Origem: Entrada/ }).getAttribute("href")).toBe("#movement-addition");
   expect(within(entry).queryByRole("button")).toBeNull();
 });

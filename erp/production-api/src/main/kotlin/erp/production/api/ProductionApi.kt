@@ -3,6 +3,7 @@ package erp.production.api
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
@@ -11,6 +12,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
 import erp.shared.kernel.StepParameter
+import erp.shared.kernel.UnitCost
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -111,15 +113,17 @@ fun routeAt(pieces: List<OrderPiece>, productSteps: List<RouteStep>, pieceIndex:
 
 data class Consumption(val materialId: UUID, val quantity: Quantity)
 
+/** Apontamento de etapa; [consumption] é o consumo real de cada material que ele baixou do estoque. */
 data class StageReport(
     val requestId: UUID,
     val pieceIndex: Int,
     val stepIndex: Int,
     val quantity: Int,
-    val consumption: Consumption?,
+    val consumption: List<Consumption>,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val actor: String?,
     val occurredAt: Instant,
     val lost: Int = 0,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
 )
 
 /** Rótulo da OS na tela e na busca: `OS-0007`, com ao menos [DIGITS] dígitos. */
@@ -140,10 +144,14 @@ data class StageReportEntry(
     val stage: String,
     val quantity: Int,
     val lost: Int,
-    val consumption: Consumption?,
+    val consumption: List<Consumption>,
     val actor: String,
     val occurredAt: Instant,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
 )
+
+/** O que a baixa automática leva de um material se o disponível inteiro da etapa for apontado (Economia, apontamento no Kanban). */
+data class PlannedMaterial(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
 
 data class StageProgress(
     val stepIndex: Int,
@@ -155,6 +163,7 @@ data class StageProgress(
     val lost: Quantity = Quantity.ZERO,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val parameters: List<StepParameter> = emptyList(),
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val planned: List<PlannedMaterial> = emptyList(),
 )
 
 /**
@@ -325,6 +334,14 @@ fun interface BoardFinances {
     fun values(plant: PlantId, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>>
 }
 
+/**
+ * Implementado por Custos: o custo médio de cada material como a simulação o usa (compras na média ou preço digitado; o subproduto
+ * com ficha publicada, pelo custo calculado dela); sem custo, fora do mapa.
+ */
+fun interface MaterialCosts {
+    fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
+}
+
 /** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */
 interface InternalCostGate {
     fun requireEstimate(plant: PlantId, order: UUID)
@@ -342,10 +359,24 @@ data class StageReported(
     val lost: Int,
 ) : PlantEvent
 
+/**
+ * Implementado pelo Planejamento (ADR 0002). Na transação do estorno, depois da trava da OS, trava as peças na ordem da
+ * separação e recusa quando o livre de alguma não cobre o que o estorno tira das concluídas ([parts]: peça → quantidade).
+ */
+fun interface PartReversals {
+    fun requireFree(group: GroupId, plant: PlantId, parts: Map<UUID, Long>)
+}
+
+/** Um apontamento foi estornado: as peças voltaram à etapa e o consumo ao estoque. A repetição não publica outro fato. */
+data class StageReportReversed(override val plant: PlantId, val orderId: UUID, val reportId: UUID) : PlantEvent
+
 /** A OS foi liberada e reservou os materiais. */
 data class OrderReleased(override val plant: PlantId, val orderId: UUID) : PlantEvent
 
-/** A OS foi encerrada: a reserva restante voltou ao estoque e as separações abertas foram canceladas. */
+/**
+ * A OS foi encerrada: a perda conferida de cada material saiu do estoque, a reserva restante (a sobra) voltou ao livre e as
+ * separações abertas foram canceladas.
+ */
 data class OrderClosed(override val plant: PlantId, val orderId: UUID) : PlantEvent
 
 /** Uma OS foi criada como rascunho a partir de uma ficha publicada. */

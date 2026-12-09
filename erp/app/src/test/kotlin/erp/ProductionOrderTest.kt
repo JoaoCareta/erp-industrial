@@ -22,6 +22,7 @@ import erp.production.api.OrderCreated
 import erp.production.api.OrderReleased
 import erp.production.api.ReceiptRecounted
 import erp.production.api.RecountResolved
+import erp.production.api.StageReportReversed
 import erp.production.api.StageReported
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
@@ -36,6 +37,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.shared.kernel.RouteStep
 import erp.stock.api.FinishedStock
+import erp.stock.api.NegativeStock
 import erp.stock.api.PartMoved
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
@@ -77,6 +79,7 @@ class ProductionOrderTest @Autowired constructor(
     val production: ProductionCatalog,
     val finished: FinishedStock,
     val transactions: TransactionTemplate,
+    val negative: NegativeStock,
 ) {
     private val account = UUID.randomUUID()
     private val group = "os-group-$account"
@@ -452,7 +455,9 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     @Test fun scopedReadersCannotActOnForeignOrdersOrConsumeUnitWideStock() {
-        publish()
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.30")
         val id = UUID.randomUUID()
         val path = "$base/$id"
         put(path, command())
@@ -484,7 +489,8 @@ class ProductionOrderTest @Autowired constructor(
         val event = "$path/reports/" + UUID.randomUUID()
         fun report(step: Int = 0, code: Int, consume: Boolean = false) {
             val body = mutableMapOf<String, Any>("pieceIndex" to 0, "stepIndex" to step, "quantity" to 1)
-            if (consume) body["consumption"] = mapOf("materialId" to UUID.randomUUID(), "quantity" to "1")
+            // Economia: o operador do setor só informa o material previsto na etapa; a placa é da OS inteira.
+            if (consume) body["consumption"] = listOf(mapOf("materialId" to plates, "quantity" to "1"))
             put(event, body, code, operator)
         }
         allow("board.open", "paint")
@@ -1209,8 +1215,11 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
     }
 
-    /** Quantidade da compra em texto decimal positivo com até seis casas; negativo e zero recebem a mesma mensagem (F0-B1). */
-    @Test fun purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces() {
+    /**
+     * Quantidade da compra em texto decimal positivo com até duas casas (ADR 0016); negativo e zero recebem a mesma mensagem
+     * (F0-B1).
+     */
+    @Test fun purchaseQuantityIsAPositiveDecimalWithUpToTwoPlaces() {
         val material = plate()
         val path = "/api/units/$plant/purchases"
         val row = mapOf(
@@ -1221,16 +1230,18 @@ class ProductionOrderTest @Autowired constructor(
             "supplier" to "Madeireira",
         )
         for ((quantity, error) in listOf(
-            "1.1234567" to "Informe uma quantidade com até seis casas decimais",
+            "1.125" to "Informe no máximo 2 casas decimais",
+            "1.1234567" to "Informe no máximo 2 casas decimais",
+            "1,5" to "Informe uma quantidade com até duas casas decimais",
             "0" to "Informe uma quantidade positiva",
             "-1" to "Informe uma quantidade positiva",
-            "-1.1234567" to "Informe uma quantidade com até seis casas decimais",
+            "-1.125" to "Informe uma quantidade positiva",
         )) {
             assertEquals(error, put("$path/${UUID.randomUUID()}", row + ("quantity" to quantity), 400)["error"].stringValue(), quantity)
         }
         put("$path/${UUID.randomUUID()}", row + ("quantity" to 1), 400)
-        put("$path/${UUID.randomUUID()}", row + ("quantity" to "1.123456"))
-        balances(material, "1.123456", "0", "1.123456")
+        put("$path/${UUID.randomUUID()}", row + ("quantity" to "1.12"))
+        balances(material, "1.12", "0", "1.12")
     }
 
     /** Caracterização (0.6): o estorno da compra não deixa o disponível do material negativo; a compra segue ativa. */
@@ -1782,6 +1793,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("20.00", result["direct"].stringValue())
         assertEquals("33.33", result["price"].stringValue())
         simulate(body + ("margin" to "85"), 400)
+        // ADR 0016: comissão, imposto e margem digitados têm no máximo duas casas.
+        assertEquals("Informe no máximo 2 casas decimais", simulate(body + ("commission" to "10.125"), 400)["error"].stringValue())
     }
 
     @Test fun costsUsePublishedTimesAndRoundAfterSumming() {
@@ -2265,7 +2278,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/reports/${UUID.randomUUID()}", work(material = material, used = "12"))
         balances(material, "88", "18", "70")
 
-        val closure = mapOf("reason" to "Fim do lote")
+        val closure = mapOf("reason" to "Fim do lote", "materials" to listOf(mapOf("materialId" to material, "quantity" to "1")))
         val reportId = UUID.randomUUID()
         val report = work(material = material, used = "5")
         val reportPath = "$path/reports/$reportId"
@@ -2273,8 +2286,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(200, closeStatus)
         assertTrue(reportStatus in listOf(200, 409), "Unexpected report status $reportStatus")
         val consumedBeforeClosure = reportStatus == 200
-        val physical = if (consumedBeforeClosure) "83" else "88"
-        val released = if (consumedBeforeClosure) "13" else "18"
+        val physical = if (consumedBeforeClosure) "82" else "87"
+        val released = if (consumedBeforeClosure) "12" else "17"
         put("$path/closure", closure)
         put(reportPath, report, reportStatus)
         put("$path/reports/${UUID.randomUUID()}", report, 409)
@@ -2285,6 +2298,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(id.toString(), release["orderId"].stringValue())
         assertEquals(released, release["quantity"].stringValue())
         val movements = statement["movements"].filter { it["reportId"]?.asString() == reportId.toString() }
+        assertEquals("-1", statement["movements"].single { it["reportId"]?.asString() == id.toString() }["quantity"].stringValue())
         if (consumedBeforeClosure) {
             assertEquals("-5", movements.single()["quantity"].stringValue())
         } else {
@@ -3139,6 +3153,9 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("0", check(date.plusDays(1), date.plusDays(2))["consumed"].stringValue())
         assertEquals("0", check(date.minusDays(2), date.minusDays(1))["consumed"].stringValue())
         check(date.plusDays(1), date, 400)
+        // ADR 0016: o limite digitado no simulador tem no máximo duas casas.
+        assertEquals("12", get("$local&threshold=12.5")["consumed"].stringValue())
+        assertEquals("Informe no máximo 2 casas decimais", get("$local&threshold=12.125", 400)["error"].stringValue())
     }
 
     @Test fun replenishmentWithoutOffsetUsesTheFactoryCalendar() {
@@ -3261,11 +3278,14 @@ class ProductionOrderTest @Autowired constructor(
         for (bad in listOf(-12, "-0", "0", "-", "12,1", "1.1234567", "-1.1234567", "1000000000000")) {
             put(report, work() + ("consumption" to mapOf("materialId" to plates, "quantity" to bad)), 400)
         }
+        // ADR 0016: o ajuste digitado tem no máximo duas casas, perda ou sobra.
+        for (typed in listOf("1.125", "-1.125")) {
+            val refused = put(report, work() + ("consumption" to mapOf("materialId" to plates, "quantity" to typed)), 400)
+            assertEquals("Informe no máximo 2 casas decimais", refused["error"].stringValue())
+        }
         put(report, work(material = UUID.randomUUID()), 409)
         // Composição, 7.3: a sobra é o ajuste negativo; na OS sem baixa automática não há do que descontar.
         put(report, work(material = plates, used = "-12"), 409)
-        // Composição, 7.2: o que passa das 30 reservadas sai das 70 livres; além das 100, nada sai.
-        put(report, work(material = plates, used = "100.000001"), 409)
         val unknown = "$base/${UUID.randomUUID()}"
         get("$unknown/execution", 404)
         put("$unknown/reports/${UUID.randomUUID()}", work(), 404)
@@ -3346,14 +3366,14 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     /**
-     * Composição, 7.2 (decisão 1): o que passa da reserva sai do saldo livre. Dois apontamentos de OS diferentes disputam a
-     * última placa livre, cada um baixando 31 placas com 30 reservadas. A trava da conta serializa: um leva a placa, o outro é
-     * recusado com o que falta, e o físico nunca fica abaixo do reservado.
+     * Composição, 7.2, e Economia: o que passa da reserva sai do saldo livre e, sem ele, deixa o estoque negativo. Dois
+     * apontamentos de OS diferentes disputam a última placa livre, cada um baixando 31 placas com 30 reservadas. A trava da
+     * conta serializa: um leva a placa, o outro deixa o estoque em -1, e nenhuma baixa se perde.
      */
     @Test
     @Tag("concurrency")
     @Races("PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
-    fun reportsRacingForTheLastFreePlateNeverOverdraw() {
+    fun reportsRacingForTheLastFreePlateAreSerialized() {
         val plates = plate()
         open(plates, "61")
         publish(plates to "0.30")
@@ -3364,8 +3384,268 @@ class ProductionOrderTest @Autowired constructor(
         }
         balances(plates, "61", "60", "1")
         val reports = orders.map { "$it/reports/${UUID.randomUUID()}" to work(material = plates, used = "31") }
-        assertEquals(listOf(200, 409), raced(*reports.toTypedArray()))
-        balances(plates, "30", "30", "0")
+        assertEquals(listOf(200, 200), raced(*reports.toTypedArray()))
+        balances(plates, "-1", "0", "-1")
+    }
+
+    /**
+     * Economia, estorno: a OS reservou 18 placas e apontou 20 (1 do livre e 1 além dele, estoque negativo). O estorno devolve
+     * 18 à reserva e 2 ao livre, o alerta fecha, o extrato mostra a devolução ligada à baixa e a auditoria grava uma vez.
+     */
+    @Test fun reversalReturnsConsumptionToTheReserveThenTheFree(events: ApplicationEvents) {
+        val plates = plate()
+        open(plates, "19")
+        publish(plates to "0.18")
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        val report = UUID.randomUUID()
+        val plateUse = listOf(mapOf("materialId" to plates, "quantity" to "20"))
+        put("$path/reports/$report", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4, "consumption" to plateUse))
+        balances(plates, "-1", "0", "-1")
+        assertTrue(negative.alerts(PlantId(plant)).any { it.materialId == plates })
+        val reversal = "$path/report-reversals/${UUID.randomUUID()}"
+        val reversed = put(reversal, mapOf("reportId" to report))
+        assertEquals(reversed, put(reversal, mapOf("reportId" to report)))
+        assertTrue(reversed["reports"].single()["reversed"].booleanValue())
+        assertTrue(get("$base/reports").values().single()["reversed"].booleanValue())
+        val lanes = get("/api/units/$plant/user-administration/people/$account/preview")["lanes"].values()
+        assertFalse(lanes.single { it["name"].stringValue() == "Corte" }.toString().contains("Responsável"))
+        val cut = reversed["pieces"][0]["steps"][0]
+        assertEquals(listOf("400", "0"), listOf(cut["available"], cut["completed"]).map { it.stringValue() })
+        assertEquals("0", reversed["materials"].single()["consumed"].stringValue())
+        balances(plates, "19", "18", "1")
+        assertTrue(negative.alerts(PlantId(plant)).none { it.materialId == plates })
+        val returned = get(stock(plates))["movements"].first()
+        assertEquals(listOf("return", "20", report.toString()), listOf("kind", "quantity", "reportId").map { returned[it].stringValue() })
+        val consumption = db.queryForObject(
+            "select request_id from stock_movement where plant_id=? and report_id=? and kind='consumption'",
+            UUID::class.java,
+            plant,
+            report,
+        )
+        assertEquals(consumption.toString(), returned["sourceId"].stringValue())
+        val audited = db.queryForList(
+            "select reason from access_audit where action='production.report.reverse' and target=?",
+            String::class.java,
+            "$plant/$id",
+        )
+        assertEquals(listOf("Estorno do apontamento $report"), audited)
+        assertEquals(1, events.stream(StageReportReversed::class.java).filter { it.reportId == report }.count())
+        val twice = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report), 409)
+        assertEquals("Apontamento já estornado", twice["error"].stringValue())
+        put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to UUID.randomUUID()), 404)
+        val shift = get("/api/units/$plant/dashboard?$ANY_YEAR").filter { it["kind"].stringValue() == "stage" }
+        assertEquals(listOf(-4, 4), shift.map { it["quantity"].stringValue().toBigDecimal().toInt() }.sorted())
+        val negativeLine = shift.single { it["quantity"].stringValue().startsWith("-") }["label"].stringValue()
+        assertTrue(negativeLine.startsWith("Estorno · "), negativeLine)
+        put("$path/closure", mapOf("reason" to "Fim do lote"))
+        put(reversal, mapOf("reportId" to report))
+    }
+
+    /**
+     * Economia, encerramento: a OS reservou 30 placas e 5 colas e apontou 12 placas. A perda de 1 placa sai da reserva e as 17
+     * que sobram voltam ao livre; a perda de 7 colas leva as 5 reservadas e deixa o estoque em -2, com alerta. A repetição não
+     * baixa de novo e o fato sai uma vez.
+     */
+    @Test fun closureWritesOffLossesThenReturnsTheRest(events: ApplicationEvents) {
+        val plates = plate()
+        val glue = plate()
+        open(plates)
+        open(glue, "5")
+        publish(plates to "0.30", glue to "0.05")
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(material = plates, used = "12"))
+        val loss = { material: UUID, quantity: String -> mapOf("materialId" to material, "quantity" to quantity) }
+        val closure = mapOf("reason" to "Fim do lote", "materials" to listOf(loss(plates, "1"), loss(glue, "7")))
+        for ((typed, message) in listOf("0.125" to "Informe no máximo 2 casas decimais", "0" to "Informe uma perda positiva")) {
+            val refused = put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to listOf(loss(plates, typed))), 400)
+            assertEquals(message, refused["error"].stringValue())
+        }
+        val twice = put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to List(2) { loss(plates, "1") }), 409)
+        assertEquals("Material repetido no encerramento", twice["error"].stringValue())
+        put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to listOf(loss(UUID.randomUUID(), "1"))), 409)
+        balances(plates, "88", "18", "70")
+
+        assertEquals("closed", put("$path/closure", closure)["status"].stringValue())
+        put("$path/closure", closure)
+
+        balances(plates, "87", "0", "87")
+        balances(glue, "-2", "0", "-2")
+        assertTrue(negative.alerts(PlantId(plant)).any { it.materialId == glue })
+        assertEquals("-1", get(stock(plates))["movements"].single { it["reportId"]?.asString() == id.toString() }["quantity"].stringValue())
+        val stored = db.queryForList(
+            "select material_id,planned,actual from production_closure_material where plant_id=? and order_id=?",
+            plant,
+            id,
+        ).associate { row -> row["material_id"].toString() to listOf("planned", "actual").map { row[it].toString() } }
+        assertEquals(mapOf(plates.toString() to listOf("0.000000", "1.000000"), glue.toString() to listOf("0.000000", "7.000000")), stored)
+        assertEquals(1, events.stream(OrderClosed::class.java).filter { it.orderId == id }.count())
+    }
+
+    /** Sem perdas, o encerramento só devolve a reserva restante, como antes da conferência. */
+    @Test fun closureWithoutMaterialsBehavesAsToday() {
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.30")
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to emptyList<Any>()))
+        balances(plates, "100", "0", "100")
+        assertEquals(0, db.queryForObject("select count(*) from production_closure_material where order_id=?", Int::class.java, id))
+    }
+
+    /**
+     * Economia: 1 placa além do previsto no Corte e 1 perdida no encerramento, a R$ 8, são R$ 16 de excesso. Quem não vê os
+     * custos das OS recebe as quantidades sem R$; quem alcança só um setor não encontra a OS.
+     */
+    @Test fun consumptionSummaryShowsMoneyOnlyToWhoSeesCosts() {
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.30")
+        put("/api/units/$plant/purchases/prices/$plates", mapOf("unitPrice" to "8"))
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(material = plates, used = "1"))
+        put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to listOf(mapOf("materialId" to plates, "quantity" to "1"))))
+        val summary = get("$path/consumption")
+        assertEquals(listOf("0.00", "16.00", "-16.00"), listOf("saving", "excess", "net").map { summary[it].stringValue() })
+        val usage = summary["materials"].single()
+        assertEquals(listOf(plates.toString(), "16.00", "false"), listOf("materialId", "amount", "uncosted").map { usage[it].asString() })
+        val steps = usage["steps"].values().map { listOf(it["stage"].stringValue(), it["amount"].stringValue()) }
+        assertEquals(listOf(listOf("Corte", "8.00"), listOf("Encerramento", "8.00")), steps)
+        assertTrue(usage["steps"].last()["pieceIndex"].isNull)
+        assertEquals("1", usage["steps"].last()["actual"].stringValue())
+
+        val member = UUID.randomUUID()
+        val operator = user(member)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            member,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            member.toString(),
+            "Operador",
+        )
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
+        db.update("insert into sector(plant_id,id,name) values(?,?,?)", plant, "cut", "Corte")
+        fun allow(key: String, sector: String? = null) = db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",
+            plant,
+            member,
+            key,
+            sector,
+        )
+        get("$path/consumption", 403, operator)
+        allow("orders.open", "cut")
+        get("$path/consumption", 404, operator)
+        allow("orders.open")
+        val hidden = get("$path/consumption", actor = operator)
+        assertTrue(listOf("saving", "excess", "net").all { hidden[it].isNull })
+        val material = hidden["materials"].single()
+        assertTrue(material["amount"].isNull && material["steps"].all { it["amount"].isNull })
+        assertEquals(usage["actual"], material["actual"])
+        allow("orders.data.costs")
+        assertEquals("-16.00", get("$path/consumption", actor = operator)["net"].stringValue())
+    }
+
+    /**
+     * Os kits que voltaram de terceiros não passaram pelo roteiro: o corte que a etapa seguinte não usou ainda se estorna. Na
+     * mesma etapa, estorna-se do apontamento mais novo para o mais antigo (revisão final da Economia, I1).
+     */
+    @Test fun kitsReturnedByPartnersDoNotHoldTheReversal() {
+        publish()
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command(kits = 10))
+        put("$path/release")
+        val shipment = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        val lot = mapOf("orderId" to id, "contractUnit" to "kit", "quantity" to 5, "date" to "2026-11-26", "partner" to "Montagem")
+        put(shipment, lot + ("unitPrice" to "2"))
+        put("$shipment/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 5, "lost" to 0, "note" to "Tudo"))
+        val cut = UUID.randomUUID()
+        put("$path/reports/$cut", work(quantity = 4))
+        val newer = UUID.randomUUID().also { put("$path/reports/$it", work(quantity = 2)) }
+        val older = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut), 409)
+        assertEquals("Estorne antes os apontamentos mais recentes desta etapa", older["error"].stringValue())
+        put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to newer))
+        val reversed = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut))
+        assertEquals("0", reversed["pieces"][0]["steps"][0]["completed"].stringValue())
+    }
+
+    /**
+     * O estorno da última etapa tira as peças das concluídas: com elas separadas, é recusado; correndo com a separação,
+     * as duas travam a OS e depois as peças, e só uma passa.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/report-reversals/{requestId}",
+        "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}",
+    )
+    fun reversalRacingTheSeparationNeverTakesSeparatedParts() {
+        publish()
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        val separations = "/api/units/$plant/planning/orders/$id/separations"
+        put(path, command(kits = 10))
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 12))
+        val assembled = List(2) { UUID.randomUUID().also { put("$path/reports/$it", work(step = 1, quantity = 4)) } }
+        put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        val separated = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to assembled[1]), 409)
+        assertEquals("As peças deste apontamento já seguiram no roteiro", separated["error"].stringValue())
+        val last = UUID.randomUUID().also { put("$path/reports/$it", work(step = 1, quantity = 4)) }
+        val statuses = raced(
+            "$path/report-reversals/${UUID.randomUUID()}" to mapOf("reportId" to last),
+            "$separations/${UUID.randomUUID()}" to mapOf("quantity" to 1),
+        )
+        assertEquals(listOf(200, 409), statuses)
+        assertTrue(get(parts(wheel))["produced"].intValue() >= 0)
+    }
+
+    /**
+     * O estorno e o apontamento da etapa seguinte travam a mesma OS: um dos dois é recusado e nenhuma etapa fica com saldo
+     * negativo. Dois estornos do mesmo apontamento com chaves diferentes devolvem o consumo uma vez só.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/report-reversals/{requestId}",
+        "PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}",
+    )
+    fun reversalRacingTheNextStageNeverLeavesNegativePieces() {
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.30")
+        val path = "$base/${UUID.randomUUID()}"
+        put(path, command(kits = 10))
+        put("$path/release")
+        val used = UUID.randomUUID()
+        val plateUse = listOf(mapOf("materialId" to plates, "quantity" to "2"))
+        put("$path/reports/$used", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, "consumption" to plateUse))
+        balances(plates, "98", "1", "97")
+        val twice = List(2) { "$path/report-reversals/${UUID.randomUUID()}" to mapOf("reportId" to used) }
+        assertEquals(listOf(200, 409), raced(*twice.toTypedArray()))
+        balances(plates, "100", "3", "97")
+        val cut = UUID.randomUUID()
+        put("$path/reports/$cut", work(quantity = 4))
+        val statuses = raced(
+            "$path/report-reversals/${UUID.randomUUID()}" to mapOf("reportId" to cut),
+            "$path/reports/${UUID.randomUUID()}" to work(step = 1, quantity = 4),
+        )
+        assertEquals(listOf(200, 409), statuses)
+        val steps = get("$path/execution")["pieces"][0]["steps"]
+        assertTrue(steps.all { it["available"].stringValue().toInt() >= 0 }, steps.toString())
     }
 
     @Test fun releasesOneHundredKitsReservingThirtyOfOneHundredPlates() {

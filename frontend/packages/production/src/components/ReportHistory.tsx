@@ -27,6 +27,7 @@ function HistoryBody({ entries, reload }: Readonly<{ entries: Entry[] | "error" 
           <th>Etapa</th>
           <th>Concluídas</th>
           <th>Perdidas</th>
+          <th>Situação</th>
         </tr>
       </thead>
       <tbody>
@@ -39,6 +40,7 @@ function HistoryBody({ entries, reload }: Readonly<{ entries: Entry[] | "error" 
             <td>{entry.stage}</td>
             <td>{entry.quantity}</td>
             <td>{entry.lost}</td>
+            <td>{entry.reversed ? "Estornado" : ""}</td>
           </tr>
         ))}
       </tbody>

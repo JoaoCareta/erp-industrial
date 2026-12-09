@@ -29,6 +29,9 @@ object ReceiptPolicy {
     fun unchecked(received: Int, returned: Long, separations: List<Separation>, finished: Long): Long =
         finished + separations.sumOf { (if (it.cancelled) it.consumed else it.quantity).toLong() } - (received - returned)
 
+    /** Intermediário: o que o roteiro terminou ([finished]) além do que as conferências [entries] aprovaram e perderam. */
+    fun unchecked(entries: List<IntermediateCheck>, finished: Long): Long = finished - entries.sumOf { it.quantity.toLong() + it.lost }
+
     /**
      * Kits acabados. Devolve falso quando a mesma chave já conferiu a mesma quantidade. Entradas internas não ocupam
      * o saldo reservado para os kits que ainda estão com terceiros e não passam de [unchecked], os kits que o roteiro

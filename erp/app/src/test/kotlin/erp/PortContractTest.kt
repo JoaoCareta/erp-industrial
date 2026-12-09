@@ -14,10 +14,13 @@ import erp.outsourcing.api.PendingServices
 import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
+import erp.production.api.MaterialCosts
+import erp.production.api.PartReversals
 import erp.production.api.StageLocator
 import erp.production.api.StageTotals
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
+import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
@@ -26,6 +29,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.web.TrustedIssuers
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
+import erp.stock.api.NegativeStock
 import erp.stock.api.PartStock
 import erp.stock.api.PricesInUse
 import erp.stock.api.StockReservations
@@ -39,6 +43,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 /**
@@ -55,6 +61,7 @@ class PortContractTest @Autowired constructor(
     private val stages: StageLocator,
     private val totals: StageTotals,
     private val prices: PurchasePrices,
+    private val materialCosts: MaterialCosts,
     private val inUse: PricesInUse,
     private val completed: CompletedParts,
     private val parts: PartStock,
@@ -68,6 +75,8 @@ class PortContractTest @Autowired constructor(
     private val available: AvailableMaterials,
     private val waiting: WaitingOrders,
     private val reservations: StockReservations,
+    private val negative: NegativeStock,
+    private val partReversals: PartReversals,
     private val issuers: TrustedIssuers,
     private val catalog: CatalogService,
     private val db: JdbcTemplate,
@@ -96,6 +105,25 @@ class PortContractTest @Autowired constructor(
     /** A Produção mostra a falta que resta pelo reservado (composição, 5.7): a OS sem reserva fica fora do mapa. */
     @Test fun anOrderWithoutReservationIsLeftOutOfTheReserved() = assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())
 
+    /** A Produção estorna o apontamento (Economia): o apontamento sem baixa não tem o que devolver, e nada é gravado. */
+    @Test fun restoringAReportWithoutConsumptionWritesNothing() {
+        reservations.restore(plant, order, UUID.randomUUID(), Actor("local", "contrato"), LocalDateTime.now(ZoneOffset.UTC))
+        assertEquals(0, db.queryForObject("select count(*) from stock_movement where plant_id=?", Int::class.java, plant.value))
+    }
+
+    /** A Produção estorna a última etapa da peça (Economia): sem peças a tirar passa; a peça sem saldo livre recusa. */
+    @Test fun reversingPartsWithoutFreeBalanceIsAConflict() {
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", plant.value, "mundo-eduk", plant.value)
+        val group = GroupId("mundo-eduk")
+        val part = catalog.save(group, Kind.PART, ItemInput("PECA-${UUID.randomUUID().toString().take(8)}", "Peça sem saldo"), null).id
+        partReversals.requireFree(group, plant, emptyMap())
+        val refusal = assertThrows<DomainError.Conflict> { partReversals.requireFree(group, plant, mapOf(part to 1L)) }
+        assertEquals("As peças deste apontamento já seguiram no roteiro", refusal.message)
+    }
+
+    /** O Painel e o Estoque mostram o estoque negativo (Economia): a fábrica sem conta de material não tem alerta. */
+    @Test fun aNewPlantHasNoNegativeStock() = assertTrue(negative.alerts(plant).isEmpty())
+
     /** O Kanban mostra só as OS presentes no mapa; sem estimativa nem preço publicado, a OS fica de fora. */
     @Test fun boardFinancesOmitOrdersWithoutValues() {
         assertEquals(emptyMap<UUID, Any>(), finances.values(plant, emptyMap()))
@@ -119,6 +147,11 @@ class PortContractTest @Autowired constructor(
     /** A simulação de custos trata material sem compra nem preço digitado como sem preço, nunca como zero. */
     @Test fun purchasePricesListOnlyBoughtMaterials() {
         for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method, setOf(UUID.randomUUID())))
+    }
+
+    /** O custo médio para a Produção também deixa o material sem compra nem preço digitado fora do mapa, nunca como zero. */
+    @Test fun materialCostsListOnlyPricedMaterials() {
+        assertEquals(emptyMap<UUID, Any>(), materialCosts.average(GroupId("mundo-eduk"), plant, setOf(UUID.randomUUID())))
     }
 
     /** O Estoque mostra "sem preço" para o material sem compra nem preço digitado: o preço em uso é nulo, nunca zero. */

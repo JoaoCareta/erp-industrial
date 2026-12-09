@@ -8,6 +8,7 @@ import erp.production.api.PieceInput
 import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
+import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
@@ -53,14 +54,19 @@ class MaterialUseTest {
 
     private fun q(text: String) = Quantity.of(text.toBigDecimal())
 
-    private fun report(piece: Int, step: Int, done: Int, lost: Int = 0, used: Consumption? = null) =
-        StageReport(UUID.randomUUID(), piece, step, done, used, "Ana", now, lost)
+    /** Apontamento gravado com o consumo real [used] de cada material. */
+    private fun report(piece: Int, step: Int, done: Int, lost: Int = 0, vararg used: Consumption) =
+        StageReport(UUID.randomUUID(), piece, step, done, used.toList(), "Ana", now, lost)
+
+    private fun lines(order: ProductionOrder, reports: List<StageReport>, command: StageCommand) =
+        ReportMaterials.debit(order, ReportMaterials.of(order, reports, command))
 
     private fun debit(command: StageCommand, reports: List<StageReport> = emptyList()) =
-        MaterialUse.debit(order, reports, command).map { it.materialId to it.quantity.toString() }
+        lines(order, reports, command).map { it.materialId to it.quantity.toString() }
 
+    /** O apontamento com o ajuste com sinal [used] da versão anterior sobre o previsto. */
     private fun command(piece: Int, step: Int, done: Int, lost: Int = 0, used: Consumption? = null) =
-        StageCommand(piece, step, done, used, lost)
+        StageCommand(piece, step, done, lost = lost, adjustment = used)
 
     /**
      * A placa sai por corte inteiro, à medida que os cortes são apontados: 30 Chalés abrem 1 corte (2 PL); com 70 apontados,
@@ -107,8 +113,8 @@ class MaterialUseTest {
     /** A OS antiga, sem insumos nas peças, não baixa nada sozinha: segue só com o consumo informado pelo operador. */
     @Test fun anOldOrderWithoutInputsKeepsTheInformedConsumption() {
         val old = order.copy(pieces = order.pieces.map { it.copy(inputs = emptyList()) })
-        assertEquals(emptyList<Any>(), MaterialUse.debit(old, emptyList(), command(0, 0, 100)))
-        val informed = MaterialUse.debit(old, emptyList(), command(0, 0, 100, used = Consumption(painted.materialId, q("4"))))
+        assertEquals(emptyList<Any>(), lines(old, emptyList(), command(0, 0, 100)))
+        val informed = lines(old, emptyList(), command(0, 0, 100, used = Consumption(painted.materialId, q("4"))))
         assertEquals(
             listOf(listOf(painted.materialId, painted.unitId, "4", "Placa branca pintada", "PL")),
             informed.map {
@@ -127,9 +133,9 @@ class MaterialUseTest {
      */
     @Test fun theOrderShowsTheAutomaticUseAndTheAdjustmentsApart() {
         val reports = listOf(
-            report(0, 0, 70),
-            report(0, 1, 10, used = Consumption(glue.materialId, q("-1"))),
-            report(0, 1, 1, used = Consumption(carton.materialId, q("101"))),
+            report(0, 0, 70, 0, Consumption(painted.materialId, q("4"))),
+            report(0, 1, 10, 0, Consumption(glue.materialId, q("4"))),
+            report(0, 1, 1, 0, Consumption(glue.materialId, q("0.5")), Consumption(carton.materialId, q("101"))),
         )
         val totals = RoutingProgress.of(order, reports).materials.map {
             listOf(it.name, it.automatic.toString(), it.adjusted.toString(), it.consumed.toString(), it.remaining.toString())

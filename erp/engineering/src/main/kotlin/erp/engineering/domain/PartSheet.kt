@@ -90,7 +90,7 @@ data class PartSheet(
             }
         } else {
             ensure(input.perPiece?.fitsMaterialLedger() == true) {
-                "Insumo $position: informe uma quantidade por peça positiva com até 12 inteiros e seis casas decimais"
+                "Insumo $position: informe uma quantidade por peça positiva com até 12 inteiros e duas casas decimais"
             }
         }
     }

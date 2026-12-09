@@ -10,6 +10,7 @@ import erp.access.api.PlantLock
 import erp.costs.api.InternalCostEstimated
 import erp.costs.api.StageRatesChanged
 import erp.costs.domain.CostFields
+import erp.costs.domain.CostRollup
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
 import erp.costs.domain.InternalCost
@@ -22,6 +23,7 @@ import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.InternalCostGate
+import erp.production.api.MaterialCosts
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.purchasing.api.PriceMethod
@@ -31,6 +33,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
@@ -116,6 +119,16 @@ class CostingService(
         rates.store(plant, changed)
         audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, changed.toString())
         events.publishEvent(StageRatesChanged(plant, changed.keys))
+    }
+}
+
+/** O custo médio que a Produção grava no apontamento é o da simulação: o preço em uso de Compras, com o subproduto pelo custo calculado. */
+@Service
+class AverageMaterialCosts(private val prices: PurchasePrices, private val itemCosts: ItemCostService) : MaterialCosts {
+    override fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost> {
+        val purchased = prices.unitCosts(plant, PriceMethod.AVERAGE, materials).mapValues { it.value.amount }
+        val calculated = itemCosts.calculated(group, plant, PriceMethod.AVERAGE, materials)
+        return CostRollup.priced(purchased, calculated).mapValues { UnitCost.of(it.value) }
     }
 }
 

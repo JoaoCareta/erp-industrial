@@ -59,6 +59,7 @@ function portal(shown: object, actions = ["production.read", "production.create"
     "production-orders/kits": shown,
     "production-orders/kits/materials": availability,
     "production-orders/kits/execution": { reports: [], materials: [] },
+    "production-orders/kits/consumption": { saving: null, excess: null, net: null, materials: [] },
     "production-orders/kits/finished-receipts": { received: 0, remaining: 100, stock: 0 },
   };
   vi.stubGlobal(
