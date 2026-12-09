@@ -5776,6 +5776,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/{id}/consumption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Economia, excesso e economia líquida da OS por material e etapa: a diferença (real − previsto) de cada apontamento não estornado, valorada pelo custo gravado nele, e a perda do encerramento como excesso. Exige orders.open na unidade inteira; sem orders.data.costs, os valores em R$ vêm nulos. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsumptionSummary"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente nesta unidade, ou leitura só de alguns setores */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/materials": {
         parameters: {
             query?: never;
@@ -10074,6 +10134,47 @@ export interface components {
             unitCode: string;
             /** @description O que falta reservar do material. */
             quantity: string;
+        };
+        ConsumptionSummary: {
+            /** @description Economia: soma das etapas com diferença valorada negativa, positiva. Nula sem orders.data.costs. */
+            saving: string | null;
+            /** @description Excesso: soma das etapas com diferença valorada positiva, com a perda do encerramento. Nulo sem orders.data.costs. */
+            excess: string | null;
+            /** @description Economia líquida: economia − excesso. Nula sem orders.data.costs. */
+            net: string | null;
+            materials: components["schemas"]["MaterialUsage"][];
+        };
+        MaterialUsage: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            planned: string;
+            actual: string;
+            /** @description Soma das diferenças valoradas das etapas: positiva é excesso, negativa é economia. Nula sem custo gravado ou sem orders.data.costs. */
+            amount: string | null;
+            /** @description Algum apontamento do material não tem custo gravado e fica fora dos totais. */
+            uncosted: boolean;
+            steps: components["schemas"]["StepUsage"][];
+        };
+        StepUsage: {
+            /**
+             * Format: int32
+             * @description Nulo na linha do encerramento.
+             */
+            pieceIndex: number | null;
+            /**
+             * Format: int32
+             * @description Nulo na linha do encerramento.
+             */
+            stepIndex: number | null;
+            /** @description Nome da etapa no roteiro da OS; Encerramento na perda do encerramento. */
+            stage: string;
+            planned: string;
+            actual: string;
+            /** @description (real − previsto) × custo gravado de cada apontamento da etapa. Nulo sem custo gravado ou sem orders.data.costs. */
+            amount: string | null;
+            uncosted: boolean;
         };
         MaterialAvailability: {
             /** Format: uuid */

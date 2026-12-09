@@ -74,10 +74,14 @@ interface OrderRepository {
 
     /** Grava a perda de cada material conferida no encerramento ([lines]; vazia, nada é gravado). */
     fun insertClosure(plant: PlantId, id: UUID, lines: List<ReportMaterial>)
+
+    /** A perda de cada material conferida no encerramento da OS, com o custo gravado; vazia antes do encerramento. */
+    fun closure(plant: PlantId, id: UUID): List<ReportMaterial>
 }
 
 interface StageReports {
-    fun forOrder(plant: PlantId, order: UUID): List<StageReport>
+    /** Os apontamentos da OS, do mais recente; [used] são os materiais deles, quando quem chama já os leu. */
+    fun forOrder(plant: PlantId, order: UUID, used: Map<UUID, List<ReportMaterial>> = materials(plant, order)): List<StageReport>
 
     fun forOpenOrders(plant: PlantId): Map<UUID, List<StageReport>>
 

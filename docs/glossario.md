@@ -35,6 +35,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Tela de produção (Ordens, Kanban) | `ProductionView` | Production | A chave da rota, a permissão de consultar, a de apontar e os campos protegidos de cada tela. Só o Kanban aponta. |
 | Apontamento de etapa | `StageReport` | Production | |
 | Estorno do apontamento | `ReportReversals.reverse`, `RoutingProgress.acceptsReversal`, `StageReport.reversed` | Production | Desfaz o apontamento errado: as peças voltam à etapa e o consumo ao estoque (`StockReservations.restore`). Só com a OS aberta e enquanto a etapa seguinte não usou as peças. |
+| Economia, Excesso e Economia líquida | `Economy`, `ConsumptionSummary.saving`/`excess`/`net`, `MaterialUsage`, `StepUsage` | Production | Por material e etapa, a diferença valorada `(real − previsto) × custo gravado` de cada apontamento não estornado: a etapa com diferença negativa soma em Economia, positiva em Excesso; a perda do encerramento sempre soma em Excesso. Economia líquida = Economia − Excesso. Material sem custo gravado fica fora dos totais. |
 | Perda na etapa | `StageCommand.lost`, `StageReport.lost` | Production | Sai do saldo da etapa e não segue para a próxima. Um apontamento pode ter só perda. |
 | Histórico de apontamentos | `StageReportEntry`, `HISTORY_LIMIT` | Production | Os últimos 500 apontamentos da fábrica, com OS, peça, etapa e quem apontou. |
 | Conferência de kits | `KitReceipt`, `KitRecount`; casos de uso `ReceiptService` (a de intermediário em `IntermediateReceipts`) e `RecountService` | Production | |

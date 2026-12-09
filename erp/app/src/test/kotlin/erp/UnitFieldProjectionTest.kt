@@ -262,6 +262,12 @@ class UnitFieldProjectionTest @Autowired constructor(
         assertEquals("17.50", row("outsourcing", lot)["unitPrice"].stringValue())
         db.update("delete from person_rule where plant_id='eduk' and account_id=? and permission_key='outsourcing.data.prices'", id)
         assertTrue(row("outsourcing", lot)["unitPrice"].isNull)
+        // Economia da OS: sem o campo de custos das OS, os indicadores vêm sem R$.
+        allow("orders.open")
+        val consumption = "production-orders/$order/consumption"
+        assertTrue(read(consumption).let { it["saving"].isNull && it["net"].isNull && it["materials"].isEmpty })
+        allow("orders.data.costs")
+        assertEquals("0.00", read(consumption)["net"].stringValue())
     }
 
     @Test fun aCustomLegacyGrantNeverMakesItsOwnerAnAdministrator() {

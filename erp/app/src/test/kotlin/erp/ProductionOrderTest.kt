@@ -3498,6 +3498,62 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(0, db.queryForObject("select count(*) from production_closure_material where order_id=?", Int::class.java, id))
     }
 
+    /**
+     * Economia: 1 placa além do previsto no Corte e 1 perdida no encerramento, a R$ 8, são R$ 16 de excesso. Quem não vê os
+     * custos das OS recebe as quantidades sem R$; quem alcança só um setor não encontra a OS.
+     */
+    @Test fun consumptionSummaryShowsMoneyOnlyToWhoSeesCosts() {
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.30")
+        put("/api/units/$plant/purchases/prices/$plates", mapOf("unitPrice" to "8"))
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(material = plates, used = "1"))
+        put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to listOf(mapOf("materialId" to plates, "quantity" to "1"))))
+        val summary = get("$path/consumption")
+        assertEquals(listOf("0.00", "16.00", "-16.00"), listOf("saving", "excess", "net").map { summary[it].stringValue() })
+        val usage = summary["materials"].single()
+        assertEquals(listOf(plates.toString(), "16.00", "false"), listOf("materialId", "amount", "uncosted").map { usage[it].asString() })
+        val steps = usage["steps"].values().map { listOf(it["stage"].stringValue(), it["amount"].stringValue()) }
+        assertEquals(listOf(listOf("Corte", "8.00"), listOf("Encerramento", "8.00")), steps)
+        assertTrue(usage["steps"].last()["pieceIndex"].isNull)
+        assertEquals("1", usage["steps"].last()["actual"].stringValue())
+
+        val member = UUID.randomUUID()
+        val operator = user(member)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            member,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            member.toString(),
+            "Operador",
+        )
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
+        db.update("insert into sector(plant_id,id,name) values(?,?,?)", plant, "cut", "Corte")
+        fun allow(key: String, sector: String? = null) = db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",
+            plant,
+            member,
+            key,
+            sector,
+        )
+        get("$path/consumption", 403, operator)
+        allow("orders.open", "cut")
+        get("$path/consumption", 404, operator)
+        allow("orders.open")
+        val hidden = get("$path/consumption", actor = operator)
+        assertTrue(listOf("saving", "excess", "net").all { hidden[it].isNull })
+        val material = hidden["materials"].single()
+        assertTrue(material["amount"].isNull && material["steps"].all { it["amount"].isNull })
+        assertEquals(usage["actual"], material["actual"])
+        allow("orders.data.costs")
+        assertEquals("-16.00", get("$path/consumption", actor = operator)["net"].stringValue())
+    }
+
     /** Os kits que voltaram de terceiros não passaram pelo roteiro: o corte que a etapa seguinte não usou ainda se estorna. */
     @Test fun kitsReturnedByPartnersDoNotHoldTheReversal() {
         publish()

@@ -24,7 +24,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.UnitCost
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -56,12 +55,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     private fun live(alias: String) = "not exists(select 1 from production_report_reversal v where v.plant_id=$alias.plant_id " +
         "and v.order_id=$alias.order_id and v.report_id=$alias.request_id)"
 
-    private fun material(row: ResultSet) = row.getObject("request_id", UUID::class.java) to ReportMaterial(
-        row.getObject("material_id", UUID::class.java),
-        Quantity.of(row.getBigDecimal("planned")),
-        Quantity.of(row.getBigDecimal("actual")),
-        row.getBigDecimal("unit_cost")?.let(UnitCost::of),
-    )
+    private fun material(row: ResultSet) = row.getObject("request_id", UUID::class.java) to row.reportMaterial()
 
     /** Os materiais lidos de [sql], por chave de apontamento. */
     private fun materials(sql: String, vararg args: Any): Map<UUID, List<ReportMaterial>> =
@@ -73,15 +67,12 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         order,
     )
 
-    override fun forOrder(plant: PlantId, order: UUID): List<StageReport> {
-        val used = materials(plant, order)
-        return db.query(
-            "select * from stage_report_author where plant_id=? and order_id=? order by sequence_id desc",
-            { row, _ -> report(row, used) },
-            plant.value,
-            order,
-        )
-    }
+    override fun forOrder(plant: PlantId, order: UUID, used: Map<UUID, List<ReportMaterial>>): List<StageReport> = db.query(
+        "select * from stage_report_author where plant_id=? and order_id=? order by sequence_id desc",
+        { row, _ -> report(row, used) },
+        plant.value,
+        order,
+    )
 
     override fun forOpenOrders(plant: PlantId): Map<UUID, List<StageReport>> {
         val used = materials(

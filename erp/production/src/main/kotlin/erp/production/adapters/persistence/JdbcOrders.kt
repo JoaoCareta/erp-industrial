@@ -148,4 +148,11 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
             lines.map { arrayOf<Any?>(plant.value, id, it.materialId, it.planned.value, it.actual.value, it.unitCost?.amount) },
         )
     }
+
+    override fun closure(plant: PlantId, id: UUID): List<ReportMaterial> = db.query(
+        "select material_id,planned,actual,unit_cost from production_closure_material where plant_id=? and order_id=? order by material_id",
+        { row, _ -> row.reportMaterial() },
+        plant.value,
+        id,
+    )
 }
