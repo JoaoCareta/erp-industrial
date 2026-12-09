@@ -17,7 +17,8 @@
 - Teste de aceite sem `@Autowired` em parâmetro de método de teste.
 - Arquivo Kotlin até 250 linhas; **módulo `-api` inteiro até 250 ncloc** (`production-api` está em 213: o que só a Produção usa fica em `erp/production/.../domain`); componente React até 200 linhas (`StageWork.tsx` já tem 207: extraia antes de crescer).
 - Quantidade no `-api` é `Quantity`; custo unitário é `UnitCost`; dinheiro é `Money` com duas casas, arredondado só pelo kernel (`Money.of`).
-- Quantidade de material: regras de `fitsMaterialLedger()` (12 inteiros, 6 casas). Previsto de um apontamento de `q` concluídas e `l` perdidas: `quantidade por kit × (q + l) ÷ peças por kit` (roteiro do produto: `peças por kit = 1`), 6 casas, meio para cima.
+- **Duas casas no que o usuário digita** (decisão de 08/12, Tarefa 11, que roda logo depois da Tarefa 2): consumo real do apontamento, consumo e perda do encerramento e todo campo decimal novo aceitam no máximo 2 casas (tela e API). Conta interna (previsto, custo, rateio) segue com a precisão do razão e só é arredondada a 2 casas ao preencher um campo editável.
+- Quantidade de material calculada: regras de `fitsMaterialLedger()` (12 inteiros, 6 casas). Previsto de um apontamento de `q` concluídas e `l` perdidas: `quantidade por kit × (q + l) ÷ peças por kit` (roteiro do produto: `peças por kit = 1`), 6 casas, meio para cima.
 - R$ = custo médio do material no momento (o mesmo da simulação: `PriceMethod.AVERAGE` das compras, senão custo do inventário inicial — `CostSimulation.prices`). Material sem custo: "sem custo", fora das somas.
 - Quem não tem `orders.data.costs` vê quantidades, sem R$ (o servidor manda `null`, não esconde só na tela).
 - Toda rota de comando nova ou alterada ganha teste `@Tag("concurrency")` com `@Races` (`scripts/inventory.py`); auditoria antes do fato; fato depois da gravação (`FactDiscipline`).
@@ -278,3 +279,22 @@
 - [ ] **Step 3:** documente telas, rotas (`/consumption`, `/report-reversals/{requestId}`, `/dashboard/current/stock-alerts`), permissões e regras; `python scripts/behavior_map.py` e `python scripts/inventory.py` → PASS (toda rota de comando com `@Races`).
 - [ ] **Step 4:** `./scripts/verify.ps1` completo → PASS; `./gradlew pitest -PmutationThreshold=90` e `npm run mutation` (um de cada vez) ≥ 90%; `graphify update .`.
 - [ ] **Step 5:** commit `Economia 10: jornadas, comportamento e glossário do consumo real`.
+
+### Task 11: Duas casas em todo campo digitado (executada logo depois da Tarefa 2)
+
+Decisão do cliente (08/12/2026): todo campo em que o usuário digita um número com vírgula — dinheiro, tempo, peso, quantidade, qualquer um — aceita **no máximo 2 casas**. Dinheiro já é assim (ADR 0008); agora vale para todos. Dado antigo com mais casas é arredondado a 2 (meia para cima) ao abrir/salvar, sem perguntar; a conversão de peça em ficha de peça também arredonda (0,25 ÷ 3 → 0,08). Versões já publicadas (congeladas) não são reescritas. Contas internas (previsto, custo, rateio, consumo calculado, `Quantity` do razão) seguem com 6 casas.
+
+**Files:**
+- Create: `docs/adr/0016-campo-digitado-com-duas-casas.md` (revê o escopo do ADR 0008; índice em `docs/adr/README.md`)
+- Modify: `platform/kernel/src/main/kotlin/erp/shared/kernel/Values.kt` (`Limits.TYPED_SCALE = 2` e `BigDecimal.fitsTyped()`: > 0, até 12 inteiros, até 2 casas; variante que aceita zero onde o campo aceita zero), todo DTO de entrada que lê decimal digitado (levante com `grep` nos `adapters/web` de cada contexto: Engenharia — quantidades por kit, tempo, peso; Estoque — entradas, ajustes, inventário; Compras; Vendas; Produção — consumo, recontagem; Custos — taxas), `frontend/packages/shared/src/domain/decimal.ts` (`DECIMAL` do digitado com 2 casas; um `typedDecimal(text)` que arredonda meia para cima a 2 casas para preencher campo com valor salvo ou calculado), os formulários que preenchem campo com valor do servidor, a conversão de peça em ficha de peça (Engenharia), `docs/comportamento/*` afetados, `docs/glossario.md` se houver termo.
+- Test: `platform/kernel/src/test/...` (unitário de `fitsTyped`), os testes de integração de cada rota alterada (um caso com 3 casas → 400 com a mensagem), `frontend/tests/*` dos formulários (3 casas recusadas na tela; valor antigo 0,125 abre como 0,13), o teste da conversão de peça (0,25 ÷ 3 → 0,08).
+
+**Interfaces:**
+- Produces: `Limits.TYPED_SCALE`, `BigDecimal.fitsTyped()`, mensagem única do kernel para o excesso de casas: "Informe no máximo 2 casas decimais" (constante no kernel, reaproveitada; a tela mostra o mesmo texto); `typedDecimal` e o `DECIMAL` de 2 casas no `@erp/shared`.
+- Tarefas 3, 5, 8 e 9 deste plano e as do 2b usam `fitsTyped` no que o usuário digita.
+
+- [ ] **Step 1: Inventário** em `task-11-inventario.md` (no workspace do SDD): cada campo decimal digitado (tela, rota, DTO, validação atual), cada lugar que preenche campo editável com valor salvo/calculado. Sem esse inventário, não comece.
+- [ ] **Step 2: Testes que falham** (kernel, uma integração por rota, front por formulário, conversão de peça).
+- [ ] **Step 3:** implemente; nenhum campo do inventário fica de fora; o razão interno continua com 6 casas (os testes atuais de cálculo não mudam).
+- [ ] **Step 4:** `./scripts/verify.ps1 -Stage Fast` → PASS; integração das rotas alteradas → PASS; `docs/openapi.json` atualizado se o esquema documenta o formato (`ContractTest`), `npm run api:types`.
+- [ ] **Step 5:** commit `Economia 11: todo campo digitado aceita no máximo duas casas`.
