@@ -78,3 +78,40 @@ test("quem não edita fichas não consulta o rascunho", async () => {
   expect(api.mock.calls.map(([path]) => path)).not.toContain("products/kit/draft");
   expect(screen.queryByRole("button", { name: "Retomar rascunho" })).toBeNull();
 });
+
+/**
+ * ADR 0016: o rascunho gravado com mais de duas casas (antigo, ou o do produto que a conversão cria com os itens diretos da
+ * versão) abre arredondado e, publicado sem mexer, grava antes o arredondado que a tela mostra.
+ */
+test("o rascunho com mais de duas casas retomado e publicado grava antes o valor arredondado", async () => {
+  const precise = {
+    ...saved,
+    sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 0.13333, unitId: "pl" }] },
+  };
+  const { write } = await openProduct(precise);
+  fireEvent.click(button("Retomar rascunho"));
+  expect(screen.getByDisplayValue("0.13")).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  expect(write.mock.calls).toEqual([
+    [
+      "products/kit/drafts/d1",
+      "PUT",
+      {
+        revision: 2,
+        sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 0.13, unitId: "pl" }], productSteps: [] },
+      },
+    ],
+    ["products/kit/drafts/d1/publication", "POST", { revision: 3 }],
+  ]);
+});
+
+test("o rascunho já com duas casas retomado e publicado não grava de novo", async () => {
+  const { write } = await openProduct(saved);
+  fireEvent.click(button("Retomar rascunho"));
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  expect(write.mock.calls).toEqual([["products/kit/drafts/d1/publication", "POST", { revision: 2 }]]);
+});

@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { itemSheetApi, type DraftRef, type SheetOwner } from "../api";
 import type { RouteSector } from "../domain/sheet";
+import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
 import type { Run } from "./useRun";
 
@@ -16,7 +17,8 @@ export type SheetModel<E, S> = {
   request: (editor: E) => unknown;
 };
 
-type Draft<E> = DraftRef & { saved: E; baseVersion?: number };
+/** [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). */
+type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean };
 
 /**
  * Estado da ficha de um subproduto ou de uma peça, como o da ficha do produto: versões publicadas, versão em consulta ([V])
@@ -44,7 +46,9 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   /** Rascunho em aberto do servidor; quem não edita fichas não o consulta. */
   const loadDraft = async (id: string, base?: number) => {
     const open = canEdit ? (await sheets.openDraft<S>(id)).draft : null;
-    const loaded = open ? { ...open, saved: model.edit(open.sheet, sectors), baseVersion: base } : null;
+    const loaded = open
+      ? { ...open, saved: model.edit(open.sheet, sectors), baseVersion: base, rounded: hasUntypedNumber(open.sheet) }
+      : null;
     setDraft(loaded);
     return loaded;
   };
@@ -64,7 +68,8 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   const submit = (publish: boolean) =>
     void run(async () => {
       if (!sheet) return;
-      const next = draft?.saved === sheet ? draft : await sheets.saveDraft(item, draft, model.request(sheet));
+      const clean = draft && draft.saved === sheet && !draft.rounded ? draft : null;
+      const next = clean ?? (await sheets.saveDraft(item, draft, model.request(sheet)));
       setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
       if (!publish) return;
       await sheets.publishDraft(item, next);

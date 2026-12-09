@@ -24,3 +24,13 @@ export function requireTypedRoute(route: TypedRoute) {
   if (values.some((value) => typeof value === "number" && typedNumber(value) !== value))
     throw new Error(TYPED_DECIMALS_REFUSAL);
 }
+
+/**
+ * A ficha gravada tem algum número com mais de duas casas: ela abre arredondada no editor e o rascunho tem de ser gravado
+ * de novo antes de publicar, para a versão publicada ser a que a tela mostra (ADR 0016).
+ */
+export function hasUntypedNumber(value: unknown): boolean {
+  if (typeof value === "number") return typedNumber(value) !== value;
+  if (typeof value !== "object" || value === null) return false;
+  return Object.values(value).some(hasUntypedNumber);
+}
