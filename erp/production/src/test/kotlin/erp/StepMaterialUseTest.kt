@@ -69,6 +69,8 @@ class StepMaterialUseTest {
         assertEquals(mapOf(carton.materialId to "3"), debit(1, 0, 3, pieces))
         val whole = MaterialUse.automatic(order, pieces + report(1, 0, 10))
         assertEquals(listOf("5", "10"), listOf(paint, carton).map { Quantity.of(whole.getValue(it.materialId)).toString() })
+        // A caixa só meio coberta pela etapa (10 de 20) não é automática: o operador informa o resto.
+        assertEquals(listOf(true, false), listOf(paint, carton).map { MaterialUse.isAutomatic(order, it) })
     }
 
     /** Decisão A: na OS antiga, só o material que as etapas cobrem é automático; o resto segue informado pelo operador. */
