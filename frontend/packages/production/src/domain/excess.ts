@@ -14,9 +14,9 @@ const countable = (quantity: number, lost: number) =>
 
 /**
  * Reparte as peças digitadas entre o lote e o excedente, o lote primeiro (Decisão 1 do plano do estoque de peças): só há
- * excedente quando concluídas mais perdidas esgotam o disponível. Fora da primeira etapa as concluídas completam o lote antes
- * (o kit precisa delas) e a perda que sobra é do excedente; na primeira, [lot] (o lote da peça) limita o excedente que nasce, e
- * a perda é do lote, porque ali não há excedente para perder. Devolve a recusa do servidor quando não cabe.
+ * excedente quando concluídas mais perdidas esgotam o disponível. Em toda etapa, inclusive a primeira, as concluídas completam
+ * o lote antes (o kit precisa delas) e a perda que sobra é do excedente; só a perda que passa do excedente fica com o lote. Na
+ * primeira, [lot] (o lote da peça) limita o excedente que nasce com o perdido dele. Devolve a recusa do servidor quando não cabe.
  */
 export function splitReport(
   step: StepProgress,
@@ -34,17 +34,17 @@ export function splitReport(
       " (saldo da etapa)."
     );
   if (total <= available) return { quantity, lost, excess: 0, excessLost: 0 };
-  const lotLost = lot === null ? Math.max(available - quantity, 0) : Math.min(lost, available);
+  const lotLost = Math.max(available - quantity, 0);
   const counts = {
     quantity: available - lotLost,
     lost: lotLost,
     excess: quantity - available + lotLost,
     excessLost: lost - lotLost,
   };
-  if (lot === null)
-    return counts.excess + counts.excessLost > extra ? `Excedente acima do disponível nesta etapa (${extra})` : counts;
-  if (counts.excessLost) return "Não há excedente para perder nesta etapa";
-  return counts.excess > lot ? `Excedente acima do lote da peça (${lot})` : counts;
+  if (counts.excess + counts.excessLost <= extra) return counts;
+  return lot === null
+    ? `Excedente acima do disponível nesta etapa (${extra})`
+    : `Excedente acima do lote da peça (${lot})`;
 }
 
 /**
@@ -79,7 +79,7 @@ export function excessNote({ excess, excessTo }: ExcessOf) {
 /** ` + 1 excedente`: o excedente perdido, ao lado das perdidas do lote. */
 export const lostNote = ({ excessLost }: ExcessOf) => (excessLost ? " + " + amount(excessLost) + " excedente" : "");
 
-/** `100 peças + 5 excedente · segue · 2 + 1 excedente perdidas`: o apontamento pendente, como foi guardado. */
+/** `100 peças + 5 excedente · segue · 2 + 1 excedente perdidas`: o apontamento, pendente ou gravado. */
 export function pendingCounts(data: ReportData): string {
   const lost = data.lost || data.excessLost ? " · " + amount(data.lost ?? 0) + lostNote(data) + " perdidas" : "";
   return amount(data.quantity) + " peças" + excessNote(data) + lost;

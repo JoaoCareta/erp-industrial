@@ -81,14 +81,35 @@ class ExcessRulesTest {
 
     @Test fun firstStepAcceptsExcessOnlyAfterTheLot() {
         assertTrue(accepts(command(0, 100, excess = 5, to = NEXT)))
-        assertTrue(accepts(command(0, 98, lost = 2, excess = 100, to = STOCK)))
+        assertTrue(accepts(command(0, 100, excess = 98, excessLost = 2, to = STOCK)))
+        assertEquals("Excedente acima do lote da peça (100)", refusal(command(0, 100, excess = 99, excessLost = 2, to = STOCK)))
         assertEquals("Aponte o lote da etapa antes do excedente", refusal(command(0, 50, excess = 5, to = NEXT)))
         assertEquals("Excedente acima do lote da peça (100)", refusal(command(0, 100, excess = 101, to = NEXT)))
         val pairs = order.copy(pieces = listOf(panel.copy(perKit = 2)))
         assertTrue(accepts(command(0, 200, excess = 200, to = NEXT), on = pairs))
         assertEquals("Excedente acima do lote da peça (200)", refusal(command(0, 200, excess = 201, to = NEXT), on = pairs))
-        assertEquals("Não há excedente para perder nesta etapa", refusal(command(0, 100, excessLost = 1)))
         assertTrue(accepts(command(0, 0, excess = 5, to = NEXT), listOf(report(0, 100))))
+    }
+
+    /**
+     * Revisão da Task 9 (I1): as peças boas completam o lote antes do excedente em toda etapa, inclusive a primeira; a perda de
+     * um apontamento com excedente é do excedente. Lote 100, 105 boas e 3 perdidas no corte: lote 100, excedente 5 e 3 perdidas
+     * do excedente, e a OS fecha os 100 kits. Só a perda que passa do excedente fica com o lote (98 boas e 4 perdidas: lote 98 +
+     * 2 perdidas, 2 perdidas do excedente).
+     */
+    @Test fun goodPiecesCompleteTheLotBeforeTheExcess() {
+        assertTrue(accepts(command(0, 100, excess = 5, excessLost = 3, to = NEXT)))
+        assertTrue(accepts(command(0, 98, lost = 2, excessLost = 2)))
+        val goodFirst = "As peças boas completam o lote antes do excedente"
+        assertEquals(goodFirst, refusal(command(0, 97, lost = 3, excess = 8, to = NEXT)))
+        assertEquals(goodFirst, refusal(command(1, 98, lost = 2, excess = 3, to = NEXT), listOf(cut)))
+        val cutWithLoss = report(0, 100, excess = 5, to = NEXT).copy(excessLost = 3)
+        val steps = RoutingProgress.of(order, listOf(cutWithLoss)).pieces.single().steps
+        assertEquals(listOf(q("100"), q("5")), listOf(steps[1].available, steps[1].excess))
+        assertEquals(q("0"), steps[0].available)
+        // O material das 3 perdidas conta como consumido: 108 peças × 0,10 L de tinta; a placa, só pelo lote (10 cortes).
+        val used = planned(command(0, 100, excess = 5, excessLost = 3, to = NEXT))
+        assertEquals(mapOf(plate.materialId to "10", paint.materialId to "10.8"), used)
     }
 
     @Test fun excessFollowsWhenAskedAndTheCardShowsIt() {
@@ -110,14 +131,14 @@ class ExcessRulesTest {
     }
 
     @Test fun lotIsConsumedBeforeTheExcessAndLossesWork() {
-        assertTrue(accepts(command(1, 98, lost = 2, excess = 4, excessLost = 1, to = NEXT), listOf(cut)))
+        assertTrue(accepts(command(1, 100, excess = 2, excessLost = 3, to = NEXT), listOf(cut)))
         assertEquals("Aponte o lote da etapa antes do excedente", refusal(command(1, 97, excess = 3, to = NEXT), listOf(cut)))
         assertEquals(
             "Excedente acima do disponível nesta etapa (5)",
             refusal(command(1, 100, excess = 5, excessLost = 1, to = NEXT), listOf(cut)),
         )
         assertTrue(accepts(command(1, 100, excessLost = 5), listOf(cut)))
-        val bent = report(1, 98, lost = 2, excess = 4, to = NEXT).copy(excessLost = 1)
+        val bent = report(1, 100, excess = 4, to = NEXT).copy(excessLost = 1)
         val steps = RoutingProgress.of(order, listOf(cut, bent)).pieces.single().steps
         assertEquals(listOf(Quantity.ZERO, q("4")), steps.drop(1).map { it.excess })
     }
@@ -285,7 +306,7 @@ class ExcessRulesTest {
     @Test fun excessConsumesInputsButNotAnotherPlate() {
         assertEquals(mapOf(plate.materialId to "10", paint.materialId to "10.5"), planned(command(0, 100, excess = 5, to = NEXT)))
         assertEquals(mapOf(paint.materialId to "0.5"), planned(command(0, 0, excess = 5, to = NEXT), listOf(report(0, 100))))
-        assertEquals(mapOf(glue.materialId to "52.5"), planned(command(1, 98, lost = 2, excess = 4, excessLost = 1), listOf(cut)))
+        assertEquals(mapOf(glue.materialId to "52.5"), planned(command(1, 100, excess = 2, excessLost = 3), listOf(cut)))
         assertEquals(mapOf(glue.materialId to "0.5"), planned(command(1, 0, excess = 1), listOf(cut, report(1, 100, excess = 4))))
         val lostExcess = report(1, 100, excess = 2).copy(excessLost = 2)
         assertEquals(mapOf(glue.materialId to "0.5"), planned(command(1, 0, excess = 1), listOf(cut, lostExcess)))

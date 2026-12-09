@@ -198,6 +198,24 @@ class ExcessStockFlowTest @Autowired constructor(
         assertNull(reported["excessLost"])
     }
 
+    /**
+     * Revisão da Task 9 (I1): 105 boas e 3 perdidas no corte de 100. As boas completam o lote: lote 100, excedente 5 e 3 perdidas
+     * do excedente, cuja tinta conta (108 × 2 L). A OS recebe os 100 kits e nada falta; o excedente pronto vai ao estoque.
+     */
+    @Test fun aCutLossWithExcessKeepsTheLotWhole() {
+        val order = releasedOrder()
+        val cut = mapOf("pieceIndex" to 0, "stepIndex" to 0, "excessTo" to "next")
+        val lotLoss = cut + mapOf("quantity" to 97, "lost" to 3, "excess" to 8)
+        val refused = send("$order/reports/${UUID.randomUUID()}", lotLoss, 409)
+        assertEquals("As peças boas completam o lote antes do excedente", refused["error"].stringValue())
+        send("$order/reports/${UUID.randomUUID()}", cut + mapOf("quantity" to 100, "excess" to 5, "excessLost" to 3))
+        assertEquals("84", read("$units/stock/materials/${paint.id}")["physical"].stringValue())
+        report(order, 1)
+        val balance = send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 100))
+        assertEquals(listOf(100L, 0L), listOf(balance["received"].longValue(), balance["remaining"].longValue()))
+        assertEquals(1, history().count { it["kind"].stringValue() == "excess" })
+    }
+
     /** Na última etapa o excedente entra pronto, uma vez: 100 do lote (concluídas) + 5 do movimento, a R$ 4,50. */
     @Test fun excessAtTheLastStepEntersAsReadyOnce() {
         val order = releasedOrder()

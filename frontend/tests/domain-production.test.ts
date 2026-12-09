@@ -506,10 +506,14 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
   test("na primeira etapa o que passa do lote é excedente até o lote", () => {
     const cut = { ...step("100"), stepIndex: 0 };
     expect(splitReport(cut, 100, 105, 0)).toEqual({ quantity: 100, lost: 0, excess: 5, excessLost: 0 });
-    expect(splitReport(cut, 100, 105, 3)).toEqual({ quantity: 97, lost: 3, excess: 8, excessLost: 0 });
+    // As peças boas completam o lote antes do excedente, também no corte: a perda que sobra é do excedente.
+    expect(splitReport(cut, 100, 105, 3)).toEqual({ quantity: 100, lost: 0, excess: 5, excessLost: 3 });
+    expect(splitReport(cut, 100, 98, 4)).toEqual({ quantity: 98, lost: 2, excess: 0, excessLost: 2 });
     expect(splitReport(cut, 100, 200, 0)).toEqual({ quantity: 100, lost: 0, excess: 100, excessLost: 0 });
+    expect(splitReport(cut, 100, 199, 1)).toEqual({ quantity: 100, lost: 0, excess: 99, excessLost: 1 });
     expect(splitReport(cut, 100, 201, 0)).toBe("Excedente acima do lote da peça (100)");
-    expect(splitReport(cut, 100, 1, 101)).toBe("Não há excedente para perder nesta etapa");
+    expect(splitReport(cut, 100, 199, 2)).toBe("Excedente acima do lote da peça (100)");
+    expect(splitReport(cut, 100, 1, 199)).toEqual({ quantity: 1, lost: 99, excess: 0, excessLost: 100 });
     expect(splitReport(cut, 100, 0, 0)).toMatch(/somando até 200 /);
   });
 

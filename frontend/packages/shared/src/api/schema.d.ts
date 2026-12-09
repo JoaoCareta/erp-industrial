@@ -10149,12 +10149,12 @@ export interface components {
             consumption?: components["schemas"]["TypedConsumption"][] | components["schemas"]["StageConsumption"];
             /**
              * Format: int32
-             * @description Peças além do lote concluídas na etapa (excedente). Só depois que o lote da etapa se esgota; na primeira etapa da peça, até o lote da peça. Nunca vira kit.
+             * @description Peças além do lote concluídas na etapa (excedente). Só depois que o lote da etapa se esgota; na primeira etapa da peça, o excedente com o perdido dele vai até o lote da peça. Nunca vira kit.
              */
             excess?: number;
             /**
              * Format: int32
-             * @description Peças do excedente perdidas na etapa; na primeira etapa não há excedente para perder.
+             * @description Peças do excedente perdidas na etapa. As peças boas completam o lote antes do excedente, inclusive na primeira etapa: com excedente concluído, lost é zero e a perda do apontamento vai aqui; senão 409 "As peças boas completam o lote antes do excedente".
              */
             excessLost?: number;
             /**

@@ -7,8 +7,9 @@ import erp.shared.kernel.ensureNoConflict
 
 /**
  * Excedente: peças cortadas além do lote, numa trilha paralela a ele (Decisão 1 do plano do estoque de peças). Nasce na primeira
- * etapa da peça, depois que o lote dela se esgota, e segue no roteiro ([ExcessDestination.NEXT]) ou entra no estoque de peças
- * ([ExcessDestination.STOCK], sempre na última etapa). Nunca vira kit: o lote, os kits e o terminado não o contam.
+ * etapa da peça, depois que o lote dela se esgota (as peças boas completam o lote antes, e a perda que sobra é do excedente),
+ * e segue no roteiro ([ExcessDestination.NEXT]) ou entra no estoque de peças ([ExcessDestination.STOCK], sempre na última
+ * etapa). Nunca vira kit: o lote, os kits e o terminado não o contam.
  */
 internal object ExcessRules {
     /**
@@ -37,10 +38,11 @@ internal object ExcessRules {
         if (extra == 0L) return
         val piece = order.pieces.getOrNull(command.pieceIndex) ?: conflict("O roteiro do produto não aceita excedente")
         ensureNoConflict(step.available == command.quantity.toLong() + command.lost) { "Aponte o lote da etapa antes do excedente" }
+        // O kit precisa das peças boas: com excedente concluído, a perda do apontamento é do excedente, inclusive no corte.
+        ensureNoConflict(command.excess == 0 || command.lost == 0) { "As peças boas completam o lote antes do excedente" }
         if (command.stepIndex == 0) {
-            ensureNoConflict(command.excessLost == 0) { "Não há excedente para perder nesta etapa" }
             val lot = order.quantity.toLong() * piece.perKit
-            ensureNoConflict(command.excess <= lot) { "Excedente acima do lote da peça ($lot)" }
+            ensureNoConflict(extra <= lot) { "Excedente acima do lote da peça ($lot)" }
         } else {
             ensureNoConflict(extra <= step.excessAvailable) { "Excedente acima do disponível nesta etapa (${step.excessAvailable})" }
         }

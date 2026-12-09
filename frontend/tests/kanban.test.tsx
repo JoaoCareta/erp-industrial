@@ -831,3 +831,16 @@ test("o histórico de apontamentos mostra o excedente e o destino dele", async (
     await screen.findByRole("row", { name: /Corte Laser 100 \+ 5 excedente · segue 0 \+ 1 excedente/ }),
   ).toBeTruthy();
 });
+
+/** Revisão da Task 9 (I2): quem estorna vê o excedente do apontamento, e a confirmação conta as peças dele. */
+test("o histórico da etapa mostra o excedente do apontamento que se estorna", async () => {
+  const onlyExcess = { ...report, requestId: "extra", quantity: 0, excess: 3, excessLost: 1, excessTo: "next" };
+  const withExcess = { ...afterCut, reports: [onlyExcess] };
+  portal((path) => (path === board ? [withExcess] : withExcess), correcting);
+  await click("Kanban");
+  await click(cut);
+  const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
+  expect(within(history).getByText("0 peças + 3 excedente · segue · 0 + 1 excedente perdidas")).toBeTruthy();
+  await click("Estornar");
+  expect(screen.getByText(/devolve as 4 peças à etapa e o consumo ao estoque/)).toBeTruthy();
+});
