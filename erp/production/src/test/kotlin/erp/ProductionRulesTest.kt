@@ -3,6 +3,7 @@ package erp
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.PublishedCut
+import erp.production.api.Consumption
 import erp.production.api.FinishedBalance
 import erp.production.api.MaterialAvailability
 import erp.production.api.MaterialShortage
@@ -11,6 +12,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.StageReport
+import erp.production.domain.ClosureMaterials
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitRecount
 import erp.production.domain.MaterialNeed
@@ -18,6 +20,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
+import erp.production.domain.ReportMaterial
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
@@ -432,5 +435,24 @@ class ProductionRulesTest {
         assertThrows<DomainError.Conflict> {
             RoutingProgress.accepts(order, execution, cut.requestId, StageCommand(0, 0, 60, emptyList(), lost = 0))
         }
+    }
+
+    /** Encerramento (Economia): a perda de cada material é uma linha, na ordem da OS; o material omitido não gera linha. */
+    @Test fun closureLossesAreOneLinePerMaterialOfTheOrder() {
+        val paint = OrderMaterial(id(), "Tinta", id(), "L", q("0.15"), q("1.5"))
+        val glue = OrderMaterial(id(), "Cola", id(), "G", q("1"), q("10"))
+        val order = released.copy(materials = listOf(paint, glue))
+        val lines = ClosureMaterials.of(order, listOf(Consumption(glue.materialId, q("2")), Consumption(paint.materialId, q("0.5"))))
+        assertEquals(
+            listOf(ReportMaterial(paint.materialId, Quantity.ZERO, q("0.5")), ReportMaterial(glue.materialId, Quantity.ZERO, q("2"))),
+            lines,
+        )
+        val paintOnly = ClosureMaterials.of(order, listOf(Consumption(paint.materialId, q("1"))))
+        assertEquals(listOf(paint.materialId), paintOnly.map { it.materialId })
+        assertEquals(emptyList<ReportMaterial>(), ClosureMaterials.of(order, emptyList()))
+        val repeated = conflict { ClosureMaterials.of(order, List(2) { Consumption(paint.materialId, q("1")) }) }
+        assertEquals("Material repetido no encerramento", repeated.message)
+        val foreign = conflict { ClosureMaterials.of(order, listOf(Consumption(id(), q("1")))) }
+        assertEquals("Material ausente na ficha da OS", foreign.message)
     }
 }

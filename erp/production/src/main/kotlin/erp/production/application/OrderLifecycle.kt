@@ -5,8 +5,10 @@ import erp.access.api.OperationAudit
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.engineering.api.ProductionCatalog
+import erp.production.api.Consumption
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
+import erp.production.api.MaterialCosts
 import erp.production.api.OrderClosed
 import erp.production.api.OrderCreated
 import erp.production.api.OrderOutput
@@ -14,7 +16,11 @@ import erp.production.api.OrderPiece
 import erp.production.api.OrderReleased
 import erp.production.api.OrderView
 import erp.production.api.PieceInput
+import erp.production.domain.ClosureMaterials
 import erp.production.domain.MaterialNeed
+import erp.production.domain.ProductionOrder
+import erp.production.domain.ReportMaterial
+import erp.production.domain.ReportMaterials
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -27,6 +33,9 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /** Ciclo de vida da OS: criação a partir da ficha publicada, liberação com reserva de materiais e encerramento. */
@@ -42,6 +51,8 @@ class OrderLifecycle(
     private val events: ApplicationEventPublisher,
     private val plants: PlantLock,
     private val reports: StageReports,
+    private val materialCosts: MaterialCosts,
+    private val clock: Clock,
 ) {
     /**
      * A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. O bloqueio
@@ -93,18 +104,44 @@ class OrderLifecycle(
         return orders.required(plant, id).view()
     }
 
-    /** Encerra a OS devolvendo a reserva restante e cancelando separações abertas. Intermediários registram o custo final. */
+    /**
+     * Encerra a OS: baixa a perda de cada material conferido ([losses], Economia) com o custo médio do momento, grava as perdas,
+     * devolve a reserva restante (a sobra) e cancela separações abertas. Intermediários registram o custo final. A repetição
+     * (o mesmo motivo) não baixa de novo.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun close(plant: PlantId, id: UUID, actor: Actor, reason: Reason, totalCost: String?, reading: RecordScope): OrderView {
+    fun close(
+        plant: PlantId,
+        id: UUID,
+        actor: Actor,
+        reason: Reason,
+        totalCost: String?,
+        reading: RecordScope,
+        losses: List<Consumption> = emptyList(),
+    ): OrderView {
         val order = orders.required(plant, id, lock = true)
         val finalCost = order.finalCost(reading, totalCost)
         if (finalCost != null) costs.finalize(plant, id, finalCost)
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
+        writeOff(reading.group, plant, order, ClosureMaterials.of(order, losses), actor)
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)
         orders.markClosed(plant, id, actor, reason.text)
         audit.record(actor, AuditedOperation.ORDER_CLOSE, "$plant/$id", "OS ${order.number}: ${reason.text}")
         events.publishEvent(OrderClosed(plant, id))
         return orders.required(plant, id).view()
+    }
+
+    /**
+     * A perda sai do estoque com o id da OS como chave do apontamento e é gravada com o custo médio daquele momento; sem perda,
+     * nada muda.
+     */
+    private fun writeOff(group: GroupId, plant: PlantId, order: ProductionOrder, lost: List<ReportMaterial>, actor: Actor) {
+        if (lost.isEmpty()) return
+        val prices = materialCosts.average(group, plant, lost.map { it.materialId }.toSet())
+        val lines = lost.map { it.copy(unitCost = prices[it.materialId]) }
+        val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
+        reservations.consume(group, plant, order.id, order.id, ReportMaterials.debit(order, lines), actor, occurredAt)
+        orders.insertClosure(plant, order.id, lines)
     }
 }

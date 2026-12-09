@@ -368,7 +368,10 @@ data class StageReportReversed(override val plant: PlantId, val orderId: UUID, v
 /** A OS foi liberada e reservou os materiais. */
 data class OrderReleased(override val plant: PlantId, val orderId: UUID) : PlantEvent
 
-/** A OS foi encerrada: a reserva restante voltou ao estoque e as separações abertas foram canceladas. */
+/**
+ * A OS foi encerrada: a perda conferida de cada material saiu do estoque, a reserva restante (a sobra) voltou ao livre e as
+ * separações abertas foram canceladas.
+ */
 data class OrderClosed(override val plant: PlantId, val orderId: UUID) : PlantEvent
 
 /** Uma OS foi criada como rascunho a partir de uma ficha publicada. */

@@ -38,6 +38,7 @@ import erp.shared.web.integerAtLeast
 import erp.shared.web.listOrSingle
 import erp.shared.web.materialItem
 import erp.shared.web.nonZeroDecimal
+import erp.shared.web.positiveDecimal
 import erp.shared.web.typedDecimal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -52,10 +53,15 @@ import java.util.UUID
 
 data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity: JsonNode)
 
-data class CloseOrder(val reason: String, val totalCost: String? = null)
+/** O encerramento com a perda de cada material conferido, `{materialId, quantity}` (Economia). */
+data class CloseOrder(val reason: String, val totalCost: String? = null, val materials: List<JsonNode> = emptyList())
 
 /** A recusa do consumo real fora do formato: negativo, texto ou número JSON. */
 private const val REAL_FORMAT = "Informe o consumo real de cada material em até duas casas decimais"
+
+/** Um item do consumo ou da perda, `{materialId, quantity}`, com a quantidade lida por [amount]. */
+private fun JsonNode.material(amount: JsonNode.() -> BigDecimal) = materialItem("Informe o material e a quantidade de cada consumo")
+    .let { (id, quantity) -> Consumption(id, Quantity.of(quantity.amount())) }
 
 data class ReportInput(
     val pieceIndex: JsonNode,
@@ -135,10 +141,13 @@ class ProductionOrderController(
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
         authorizer.require(actor, Permission.ORDERS_CLOSE, PlantId(plant))
+        val losses = input.materials.map {
+            it.material { positiveDecimal("Informe a perda de cada material em até duas casas decimais", "Informe uma perda positiva") }
+        }
         return visibility.fullOrder(
             PlantId(plant),
             reading,
-            lifecycle.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost, reading),
+            lifecycle.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost, reading, losses),
         )
     }
 
@@ -204,10 +213,6 @@ class ExecutionController(
 
     /** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
     private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até duas casas decimais", "Informe um ajuste diferente de zero")
-
-    /** Um item do consumo, `{materialId, quantity}`, com a quantidade lida por [amount]. */
-    private fun JsonNode.material(amount: JsonNode.() -> BigDecimal) = materialItem("Informe o material e a quantidade de cada consumo")
-        .let { (id, quantity) -> Consumption(id, Quantity.of(quantity.amount())) }
 }
 
 /** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */

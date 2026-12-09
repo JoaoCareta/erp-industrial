@@ -3820,7 +3820,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/closure": {
       "put": {
-        "summary": "Encerrar a OS e liberar a reserva restante",
+        "summary": "Encerrar a OS, baixar a perda conferida de cada material e liberar a reserva restante",
         "parameters": [
           {
             "name": "plant",
@@ -3883,6 +3883,28 @@
                   "totalCost": {
                     "type": "string",
                     "description": "Total final em reais, exigido no encerramento do intermediário."
+                  },
+                  "materials": {
+                    "type": "array",
+                    "description": "A perda de cada material conferido (Economia), um item por material da OS, sem repetir: baixa a mais, da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. A sobra é a reserva restante, que volta ao livre. O material omitido não perde nada; ausente, o encerramento só devolve a reserva.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "materialId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "materialId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^[0-9]{1,12}(\\.[0-9]{1,2})?$",
+                          "description": "Perda positiva do material, na unidade de referência do material da OS, com até duas casas (ADR 0016)."
+                        }
+                      }
+                    }
                   }
                 }
               }

@@ -170,7 +170,8 @@ interface StockReservations {
      * A baixa de um apontamento ([reportId]), um movimento por material de [lines]. Cada material sai da reserva da OS, depois do
      * saldo livre, e o que passar dos dois deixa o estoque negativo e publica [StockWentNegative] (Economia). O material ativo do
      * [group] que ainda não tem conta na fábrica abre a conta, como na primeira entrada, e fica negativo. Só recusa o material
-     * sem conta e fora do cadastro ativo, dizendo o que falta, e nada sai.
+     * sem conta e fora do cadastro ativo, dizendo o que falta, e nada sai. A perda do encerramento usa o id da OS como
+     * [reportId]: o encerramento é único por OS e a sua repetição não baixa de novo.
      */
     fun consume(
         group: GroupId,

@@ -5625,7 +5625,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Encerrar a OS e liberar a reserva restante */
+        /** Encerrar a OS, baixar a perda conferida de cada material e liberar a reserva restante */
         put: {
             parameters: {
                 query?: never;
@@ -5642,6 +5642,13 @@ export interface paths {
                         reason: string;
                         /** @description Total final em reais, exigido no encerramento do intermediário. */
                         totalCost?: string;
+                        /** @description A perda de cada material conferido (Economia), um item por material da OS, sem repetir: baixa a mais, da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. A sobra é a reserva restante, que volta ao livre. O material omitido não perde nada; ausente, o encerramento só devolve a reserva. */
+                        materials?: {
+                            /** Format: uuid */
+                            materialId: string;
+                            /** @description Perda positiva do material, na unidade de referência do material da OS, com até duas casas (ADR 0016). */
+                            quantity: string;
+                        }[];
                     };
                 };
             };

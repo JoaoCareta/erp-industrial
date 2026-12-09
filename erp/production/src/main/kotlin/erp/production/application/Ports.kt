@@ -71,6 +71,9 @@ interface OrderRepository {
     fun markReleased(plant: PlantId, id: UUID, actor: Actor, shortages: List<MaterialShortage> = emptyList())
 
     fun markClosed(plant: PlantId, id: UUID, actor: Actor, reason: String)
+
+    /** Grava a perda de cada material conferida no encerramento ([lines]; vazia, nada é gravado). */
+    fun insertClosure(plant: PlantId, id: UUID, lines: List<ReportMaterial>)
 }
 
 interface StageReports {

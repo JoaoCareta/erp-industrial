@@ -2278,7 +2278,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/reports/${UUID.randomUUID()}", work(material = material, used = "12"))
         balances(material, "88", "18", "70")
 
-        val closure = mapOf("reason" to "Fim do lote")
+        val closure = mapOf("reason" to "Fim do lote", "materials" to listOf(mapOf("materialId" to material, "quantity" to "1")))
         val reportId = UUID.randomUUID()
         val report = work(material = material, used = "5")
         val reportPath = "$path/reports/$reportId"
@@ -2286,8 +2286,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(200, closeStatus)
         assertTrue(reportStatus in listOf(200, 409), "Unexpected report status $reportStatus")
         val consumedBeforeClosure = reportStatus == 200
-        val physical = if (consumedBeforeClosure) "83" else "88"
-        val released = if (consumedBeforeClosure) "13" else "18"
+        val physical = if (consumedBeforeClosure) "82" else "87"
+        val released = if (consumedBeforeClosure) "12" else "17"
         put("$path/closure", closure)
         put(reportPath, report, reportStatus)
         put("$path/reports/${UUID.randomUUID()}", report, 409)
@@ -2298,6 +2298,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(id.toString(), release["orderId"].stringValue())
         assertEquals(released, release["quantity"].stringValue())
         val movements = statement["movements"].filter { it["reportId"]?.asString() == reportId.toString() }
+        assertEquals("-1", statement["movements"].single { it["reportId"]?.asString() == id.toString() }["quantity"].stringValue())
         if (consumedBeforeClosure) {
             assertEquals("-5", movements.single()["quantity"].stringValue())
         } else {
@@ -3438,6 +3439,63 @@ class ProductionOrderTest @Autowired constructor(
         assertTrue(negativeLine.startsWith("Estorno · "), negativeLine)
         put("$path/closure", mapOf("reason" to "Fim do lote"))
         put(reversal, mapOf("reportId" to report))
+    }
+
+    /**
+     * Economia, encerramento: a OS reservou 30 placas e 5 colas e apontou 12 placas. A perda de 1 placa sai da reserva e as 17
+     * que sobram voltam ao livre; a perda de 7 colas leva as 5 reservadas e deixa o estoque em -2, com alerta. A repetição não
+     * baixa de novo e o fato sai uma vez.
+     */
+    @Test fun closureWritesOffLossesThenReturnsTheRest(events: ApplicationEvents) {
+        val plates = plate()
+        val glue = plate()
+        open(plates)
+        open(glue, "5")
+        publish(plates to "0.30", glue to "0.05")
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(material = plates, used = "12"))
+        val loss = { material: UUID, quantity: String -> mapOf("materialId" to material, "quantity" to quantity) }
+        val closure = mapOf("reason" to "Fim do lote", "materials" to listOf(loss(plates, "1"), loss(glue, "7")))
+        for ((typed, message) in listOf("0.125" to "Informe no máximo 2 casas decimais", "0" to "Informe uma perda positiva")) {
+            val refused = put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to listOf(loss(plates, typed))), 400)
+            assertEquals(message, refused["error"].stringValue())
+        }
+        val twice = put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to List(2) { loss(plates, "1") }), 409)
+        assertEquals("Material repetido no encerramento", twice["error"].stringValue())
+        put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to listOf(loss(UUID.randomUUID(), "1"))), 409)
+        balances(plates, "88", "18", "70")
+
+        assertEquals("closed", put("$path/closure", closure)["status"].stringValue())
+        put("$path/closure", closure)
+
+        balances(plates, "87", "0", "87")
+        balances(glue, "-2", "0", "-2")
+        assertTrue(negative.alerts(PlantId(plant)).any { it.materialId == glue })
+        assertEquals("-1", get(stock(plates))["movements"].single { it["reportId"]?.asString() == id.toString() }["quantity"].stringValue())
+        val stored = db.queryForList(
+            "select material_id,planned,actual from production_closure_material where plant_id=? and order_id=?",
+            plant,
+            id,
+        ).associate { row -> row["material_id"].toString() to listOf("planned", "actual").map { row[it].toString() } }
+        assertEquals(mapOf(plates.toString() to listOf("0.000000", "1.000000"), glue.toString() to listOf("0.000000", "7.000000")), stored)
+        assertEquals(1, events.stream(OrderClosed::class.java).filter { it.orderId == id }.count())
+    }
+
+    /** Sem perdas, o encerramento só devolve a reserva restante, como antes da conferência. */
+    @Test fun closureWithoutMaterialsBehavesAsToday() {
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.30")
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to emptyList<Any>()))
+        balances(plates, "100", "0", "100")
+        assertEquals(0, db.queryForObject("select count(*) from production_closure_material where order_id=?", Int::class.java, id))
     }
 
     /** Os kits que voltaram de terceiros não passaram pelo roteiro: o corte que a etapa seguinte não usou ainda se estorna. */
