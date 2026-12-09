@@ -10,6 +10,7 @@ import erp.planning.domain.AssemblyRules
 import erp.planning.domain.KitPart
 import erp.planning.domain.RestockQuery
 import erp.production.api.OrderView
+import erp.production.api.PartReversals
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -21,8 +22,10 @@ import erp.stock.api.MaterialBalances
 import erp.stock.api.PartStock
 import erp.stock.api.Separation
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -83,6 +86,17 @@ class SeparationService(
             events.publishEvent(SeparationCancelled(plant, id))
         }
         return row.copy(cancelled = true)
+    }
+}
+
+/** O estorno de um apontamento da Produção que tira peças das concluídas (Economia). */
+@Component
+class PartReversalCheck(private val partStock: PartStock, private val assembly: AssemblyStock) : PartReversals {
+    /** Roda na transação do estorno, que já travou a OS: trava as peças como a [SeparationService.separate] antes de ler. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun requireFree(group: GroupId, plant: PlantId, parts: Map<UUID, Long>) {
+        assembly.lockParts(plant, parts.keys)
+        AssemblyRules.requireReversible(parts, partStock.balances(group, plant, parts.keys))
     }
 }
 

@@ -161,13 +161,18 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     override fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef> {
         val wanted = reports.toSet()
         return wanted.map { it.second }.distinct().chunked(IN_CHUNK).flatMap { requests ->
+            val marks = requests.joinToString(",") { "?" }
             db.query(
-                """select order_id,request_id,stage,sector_id from production_stage_name
-                where plant_id=? and request_id in (${requests.joinToString(",") { "?" }})""",
+                """select order_id,request_id,stage,sector_id from production_stage_name where plant_id=? and request_id in ($marks)
+                union all select v.order_id,v.request_id,n.stage,n.sector_id from production_report_reversal v
+                join production_stage_name n on n.plant_id=v.plant_id and n.order_id=v.order_id and n.request_id=v.report_id
+                where v.plant_id=? and v.request_id in ($marks)""",
                 { row, _ ->
                     val stage = row.getString("stage")?.let { StageRef(it, row.getString("sector_id")) }
                     (row.getObject("order_id", UUID::class.java) to row.getObject("request_id", UUID::class.java)) to stage
                 },
+                plant.value,
+                *requests.toTypedArray(),
                 plant.value,
                 *requests.toTypedArray(),
             )

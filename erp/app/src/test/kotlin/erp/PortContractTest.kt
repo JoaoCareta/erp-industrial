@@ -15,6 +15,7 @@ import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
 import erp.production.api.MaterialCosts
+import erp.production.api.PartReversals
 import erp.production.api.StageLocator
 import erp.production.api.StageTotals
 import erp.purchasing.api.PriceMethod
@@ -75,6 +76,7 @@ class PortContractTest @Autowired constructor(
     private val waiting: WaitingOrders,
     private val reservations: StockReservations,
     private val negative: NegativeStock,
+    private val partReversals: PartReversals,
     private val issuers: TrustedIssuers,
     private val catalog: CatalogService,
     private val db: JdbcTemplate,
@@ -107,6 +109,16 @@ class PortContractTest @Autowired constructor(
     @Test fun restoringAReportWithoutConsumptionWritesNothing() {
         reservations.restore(plant, order, UUID.randomUUID(), Actor("local", "contrato"), LocalDateTime.now(ZoneOffset.UTC))
         assertEquals(0, db.queryForObject("select count(*) from stock_movement where plant_id=?", Int::class.java, plant.value))
+    }
+
+    /** A Produção estorna a última etapa da peça (Economia): sem peças a tirar passa; a peça sem saldo livre recusa. */
+    @Test fun reversingPartsWithoutFreeBalanceIsAConflict() {
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", plant.value, "mundo-eduk", plant.value)
+        val group = GroupId("mundo-eduk")
+        val part = catalog.save(group, Kind.PART, ItemInput("PECA-${UUID.randomUUID().toString().take(8)}", "Peça sem saldo"), null).id
+        partReversals.requireFree(group, plant, emptyMap())
+        val refusal = assertThrows<DomainError.Conflict> { partReversals.requireFree(group, plant, mapOf(part to 1L)) }
+        assertEquals("As peças deste apontamento já seguiram no roteiro", refusal.message)
     }
 
     /** O Painel e o Estoque mostram o estoque negativo (Economia): a fábrica sem conta de material não tem alerta. */

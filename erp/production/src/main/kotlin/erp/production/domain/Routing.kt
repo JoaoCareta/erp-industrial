@@ -156,7 +156,8 @@ object RoutingProgress {
     /**
      * Valida o estorno [request] do apontamento [report]. Devolve falso quando a mesma chave já estornou o mesmo apontamento
      * ([reversals]: chave do estorno → apontamento). As peças do apontamento já seguiram no roteiro quando, sem ele, alguma
-     * etapa fica com saldo negativo ou o roteiro termina menos unidades que as [delivered] (recebidas e perdidas na conferência).
+     * etapa fica com saldo negativo ou a conferência da OS tirou do roteiro mais do que ele termina: [unchecked] dá, para o
+     * total terminado, o que sobra dele depois da conferência ([ReceiptPolicy.unchecked] nos kits).
      */
     fun acceptsReversal(
         order: ProductionOrder,
@@ -164,7 +165,7 @@ object RoutingProgress {
         reversals: Map<UUID, UUID>,
         request: UUID,
         report: UUID,
-        delivered: Long,
+        unchecked: (Long) -> Long,
     ): Boolean {
         reversals[request]?.let { reversed ->
             ensureNoConflict(reversed == report) { "Chave de estorno reutilizada com outros dados" }
@@ -174,7 +175,7 @@ object RoutingProgress {
         val target = reports.find { it.requestId == report } ?: notFound("Apontamento ausente nesta OS")
         ensureNoConflict(!target.reversed) { "Apontamento já estornado" }
         val after = reports.map { if (it.requestId == report) it.copy(reversed = true) else it }
-        ensureNoConflict(balances(order, after).flatten().all { it.available >= 0 } && finished(order, after) >= delivered) {
+        ensureNoConflict(balances(order, after).flatten().all { it.available >= 0 } && unchecked(finished(order, after)) >= 0) {
             "As peças deste apontamento já seguiram no roteiro"
         }
         return true

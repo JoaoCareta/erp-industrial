@@ -200,7 +200,7 @@ class ExecutionController(
     @PutMapping("/{id}/report-reversals/{requestId}")
     @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)
     fun reverse(access: PlantAccess, @PathVariable id: UUID, @PathVariable requestId: UUID, @RequestBody input: ReportReversal): Execution =
-        reversals.reverse(access.plant, id, requestId, input.reportId, access.actor, access.actorName)
+        reversals.reverse(access.group, access.plant, id, requestId, input.reportId, access.actor, access.actorName)
 
     /** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
     private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até duas casas decimais", "Informe um ajuste diferente de zero")

@@ -306,7 +306,9 @@ class StockLedgerRegressionTest @Autowired constructor(
             return window.rows.single().consumed.toString()
         }
         assertEquals("3", consumed())
-        for (report in listOf(recent, old)) reversals.reverse(PlantId(plant), order, UUID.randomUUID(), report, operator, "Operador")
+        for (report in listOf(recent, old)) {
+            reversals.reverse(GroupId(group), PlantId(plant), order, UUID.randomUUID(), report, operator, "Operador")
+        }
         assertEquals("0", consumed())
     }
 

@@ -10,6 +10,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.production.api.StageReport
 import erp.production.api.routeAt
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
@@ -175,6 +176,16 @@ data class ProductionOrder(
 
     /** OS antiga, com alguma linha do roteiro sem a peça cadastrada: a peça vem da ficha publicada. */
     fun lacksPartIds() = pieces.any { it.partId == null }
+
+    /**
+     * As peças que o apontamento [report] pôs no estoque de peças ([completedParts]): o concluído na última etapa da peça, por
+     * peça cadastrada. Vazio no intermediário, no roteiro do produto e nas outras etapas.
+     */
+    fun completedBy(report: StageReport, legacy: () -> List<UUID?>): Map<UUID, Long> {
+        if (producesIntermediate) return emptyMap()
+        val done = StepTotal(id, report.pieceIndex, report.stepIndex, report.quantity.toLong())
+        return completedParts(listOf(this), mapOf(id to listOf(done))) { legacy() }.filterValues { it > 0 }
+    }
 
     companion object {
         /**

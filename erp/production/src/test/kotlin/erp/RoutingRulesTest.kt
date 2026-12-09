@@ -4,14 +4,17 @@ import erp.production.api.Consumption
 import erp.production.api.Execution
 import erp.production.api.MaterialProgress
 import erp.production.api.OrderMaterial
+import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.PieceProgress
 import erp.production.api.StageCard
 import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageTotal
+import erp.production.domain.IntermediateCheck
 import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
+import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
@@ -251,7 +254,7 @@ class RoutingRulesTest {
     }
 
     private fun reverses(report: StageReport, on: List<StageReport> = reports, delivered: Long = 0, key: UUID = UUID.randomUUID()) =
-        RoutingProgress.acceptsReversal(order, on, emptyMap(), key, report.requestId, delivered)
+        RoutingProgress.acceptsReversal(order, on, emptyMap(), key, report.requestId) { finished -> finished - delivered }
 
     private fun reversing(report: StageReport) = reports.map { if (it == report) it.copy(reversed = true) else it }
 
@@ -291,9 +294,47 @@ class RoutingRulesTest {
         assertEquals("As peças deste apontamento já seguiram no roteiro", refusal { reverses(reports[1], delivered = 1) })
     }
 
+    /**
+     * Só conta o que a conferência da própria OS tirou do roteiro: os kits que voltaram de terceiros (e os montados pela
+     * separação) não passaram por ele, então não prendem o estorno.
+     */
+    @Test fun reversalCountsOnlyWhatTheOrderOwnConferenceTookFromTheRoute() {
+        val painting = reports[1]
+        val returned = { finished: Long -> ReceiptPolicy.unchecked(2, 2, emptyList(), finished) }
+        assertTrue(RoutingProgress.acceptsReversal(order, reports, emptyMap(), UUID.randomUUID(), painting.requestId, returned))
+        val checked = { finished: Long -> ReceiptPolicy.unchecked(2, 0, emptyList(), finished) }
+        assertEquals(
+            "As peças deste apontamento já seguiram no roteiro",
+            refusal { RoutingProgress.acceptsReversal(order, reports, emptyMap(), UUID.randomUUID(), painting.requestId, checked) },
+        )
+    }
+
+    /** O estorno da última etapa da peça tira das concluídas o que ele pôs no estoque de peças; as outras etapas, nada. */
+    @Test fun aReversedLastStepGivesBackItsCompletedParts() {
+        val (house, wheel) = UUID.randomUUID() to UUID.randomUUID()
+        val registered = order.copy(pieces = order.pieces.zip(listOf(house, wheel)) { piece, part -> piece.copy(partId = part) })
+        val sheet = { error("A OS com a peça gravada não lê a ficha") }
+        assertEquals(mapOf(house to 5L), registered.completedBy(reports[1], sheet))
+        assertEquals(emptyMap<UUID, Long>(), registered.completedBy(reports[0], sheet))
+        assertEquals(emptyMap<UUID, Long>(), registered.completedBy(report(0, 1, 0, lost = 2), sheet))
+        assertEquals(mapOf(wheel to 10L), order.completedBy(reports[2]) { listOf(house, wheel) })
+        val intermediate = registered.copy(output = OrderOutput(UUID.randomUUID(), "INT", "Intermediário", UUID.randomUUID(), "un"))
+        assertEquals(emptyMap<UUID, Long>(), intermediate.completedBy(reports[1], sheet))
+        val packing = registered.copy(productSteps = listOf(RouteStep("Embalagem")))
+        assertEquals(emptyMap<UUID, Long>(), packing.completedBy(report(2, 0, 2), sheet))
+    }
+
+    /** No intermediário, a conferência tira do roteiro as aprovadas e as perdidas. */
+    @Test fun anIntermediateConferenceTakesApprovedAndLostFromTheRoute() {
+        val entries = listOf(IntermediateCheck(UUID.randomUUID(), 3, 1), IntermediateCheck(UUID.randomUUID(), 2, 0))
+        assertEquals(1L, ReceiptPolicy.unchecked(entries, 7))
+        assertEquals(-1L, ReceiptPolicy.unchecked(entries, 5))
+    }
+
     @Test fun reversalIsRefusedOnAClosedOrder() {
         val closed = order.copy(closedAt = now)
-        val message = refusal { RoutingProgress.acceptsReversal(closed, reports, emptyMap(), UUID.randomUUID(), reports[1].requestId, 0) }
+        val key = UUID.randomUUID()
+        val message = refusal { RoutingProgress.acceptsReversal(closed, reports, emptyMap(), key, reports[1].requestId, Long::unaryPlus) }
         assertEquals("OS encerrada", message)
     }
 
@@ -302,15 +343,15 @@ class RoutingRulesTest {
         val key = UUID.randomUUID()
         val reversed = reversing(painting)
         val done = mapOf(key to painting.requestId)
-        assertFalse(RoutingProgress.acceptsReversal(order, reversed, done, key, painting.requestId, 0))
-        assertFalse(RoutingProgress.acceptsReversal(order.copy(closedAt = now), reversed, done, key, painting.requestId, 0))
+        assertFalse(RoutingProgress.acceptsReversal(order, reversed, done, key, painting.requestId) { it })
+        assertFalse(RoutingProgress.acceptsReversal(order.copy(closedAt = now), reversed, done, key, painting.requestId) { it })
         assertEquals(
             "Apontamento já estornado",
-            refusal { RoutingProgress.acceptsReversal(order, reversed, done, UUID.randomUUID(), painting.requestId, 0) },
+            refusal { RoutingProgress.acceptsReversal(order, reversed, done, UUID.randomUUID(), painting.requestId) { it } },
         )
         assertEquals(
             "Chave de estorno reutilizada com outros dados",
-            refusal { RoutingProgress.acceptsReversal(order, reversed, done, key, reports[2].requestId, 0) },
+            refusal { RoutingProgress.acceptsReversal(order, reversed, done, key, reports[2].requestId) { it } },
         )
     }
 
@@ -319,7 +360,7 @@ class RoutingRulesTest {
         val done = mapOf(key to reports[1].requestId)
         for (missing in listOf(UUID.randomUUID(), key)) {
             val error = assertThrows<DomainError.NotFound> {
-                RoutingProgress.acceptsReversal(order, reversing(reports[1]), done, UUID.randomUUID(), missing, 0)
+                RoutingProgress.acceptsReversal(order, reversing(reports[1]), done, UUID.randomUUID(), missing) { it }
             }
             assertEquals("Apontamento ausente nesta OS", error.message)
         }

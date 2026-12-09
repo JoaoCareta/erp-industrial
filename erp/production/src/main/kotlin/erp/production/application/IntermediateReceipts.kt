@@ -48,13 +48,17 @@ class IntermediateReceipts(
         actor: Actor,
         actorName: String,
     ) {
-        val entries = internal.receipts(plant, order.id).map { IntermediateCheck(it.id, it.quantity, it.lost) }
+        val entries = checks(plant, order)
         if (!ReceiptPolicy.acceptsIntermediate(order, entry.request, entry.quantity, entry.lost, entries, finished)) return
         costs.requireEstimate(plant, order.id)
         val material = MaterialReference(output.materialId, output.materialCode, output.materialName, output.unitId, output.unitCode)
         internal.receive(plant, InternalReceiving(order.id, entry.request, material, entry.quantity, entry.lost), actor, actorName)
         events.publishEvent(KitsReceived(plant, order.id, entry.quantity, entry.lost))
     }
+
+    /** As conferências da OS: aprovadas e perdidas de cada uma. */
+    fun checks(plant: PlantId, order: ProductionOrder) =
+        internal.receipts(plant, order.id).map { IntermediateCheck(it.id, it.quantity, it.lost) }
 
     /** O autor de cada conferência aparece só para quem vê o campo de pessoas das OS. */
     fun lines(plant: PlantId, id: UUID, scope: RecordScope): List<ReceiptLine> {

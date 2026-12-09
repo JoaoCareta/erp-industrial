@@ -3432,8 +3432,61 @@ class ProductionOrderTest @Autowired constructor(
         val twice = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report), 409)
         assertEquals("Apontamento já estornado", twice["error"].stringValue())
         put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to UUID.randomUUID()), 404)
+        val shift = get("/api/units/$plant/dashboard?$ANY_YEAR").filter { it["kind"].stringValue() == "stage" }
+        assertEquals(listOf(-4, 4), shift.map { it["quantity"].stringValue().toBigDecimal().toInt() }.sorted())
+        val negativeLine = shift.single { it["quantity"].stringValue().startsWith("-") }["label"].stringValue()
+        assertTrue(negativeLine.startsWith("Estorno · "), negativeLine)
         put("$path/closure", mapOf("reason" to "Fim do lote"))
         put(reversal, mapOf("reportId" to report))
+    }
+
+    /** Os kits que voltaram de terceiros não passaram pelo roteiro: o corte que a etapa seguinte não usou ainda se estorna. */
+    @Test fun kitsReturnedByPartnersDoNotHoldTheReversal() {
+        publish()
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command(kits = 10))
+        put("$path/release")
+        val shipment = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        val lot = mapOf("orderId" to id, "contractUnit" to "kit", "quantity" to 5, "date" to "2026-11-26", "partner" to "Montagem")
+        put(shipment, lot + ("unitPrice" to "2"))
+        put("$shipment/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 5, "lost" to 0, "note" to "Tudo"))
+        val cut = UUID.randomUUID()
+        put("$path/reports/$cut", work(quantity = 4))
+        val reversed = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut))
+        assertEquals("0", reversed["pieces"][0]["steps"][0]["completed"].stringValue())
+    }
+
+    /**
+     * O estorno da última etapa tira as peças das concluídas: com elas separadas, é recusado; correndo com a separação,
+     * as duas travam a OS e depois as peças, e só uma passa.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/report-reversals/{requestId}",
+        "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}",
+    )
+    fun reversalRacingTheSeparationNeverTakesSeparatedParts() {
+        publish()
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        val separations = "/api/units/$plant/planning/orders/$id/separations"
+        put(path, command(kits = 10))
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 12))
+        val assembled = List(2) { UUID.randomUUID().also { put("$path/reports/$it", work(step = 1, quantity = 4)) } }
+        put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        val separated = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to assembled[0]), 409)
+        assertEquals("As peças deste apontamento já seguiram no roteiro", separated["error"].stringValue())
+        val last = UUID.randomUUID().also { put("$path/reports/$it", work(step = 1, quantity = 4)) }
+        val statuses = raced(
+            "$path/report-reversals/${UUID.randomUUID()}" to mapOf("reportId" to last),
+            "$separations/${UUID.randomUUID()}" to mapOf("quantity" to 1),
+        )
+        assertEquals(listOf(200, 409), statuses)
+        assertTrue(get(parts(wheel))["produced"].intValue() >= 0)
     }
 
     /**

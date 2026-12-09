@@ -89,7 +89,7 @@ interface StageReports {
 
     fun assemblyProgress(plant: PlantId): List<StepTotal>
 
-    /** Etapa (nome e setor) de cada apontamento, pela OS e pela chave do apontamento. */
+    /** Etapa (nome e setor) de cada apontamento, pela OS e pela chave do apontamento; a chave de um estorno dá a do estornado. */
     fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef>
 
     /** O previsto, o real e o custo de cada material de cada apontamento da OS, pela chave do apontamento. */
