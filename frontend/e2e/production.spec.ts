@@ -476,7 +476,7 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
 
   await test.step("o topo mostra a economia e abre a aba Consumo, que esconde a aba Ordem", async () => {
     await button("Ordens de produção").click();
-    await page.getByRole("button", { name: new RegExp(number + "\b") }).click();
+    await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
     for (const text of ["Economia R$ 5,00", "Excesso R$ 0,00", "Economia líquida R$ 5,00"])
       await expect(badge).toContainText(text);
     await expect(materials).toBeVisible();

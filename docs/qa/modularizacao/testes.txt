@@ -111,6 +111,7 @@ e2e|channel-pricing.spec.ts#salva a comissão na própria linha e leva o preço 
 e2e|conversion.spec.ts#a conversão assistida cria os rascunhos das fichas das peças sem publicar
 e2e|dashboard-layout.spec.ts#o painel alinha as etiquetas por coluna, preserva as palavras e reserva uma linha para terceiros
 e2e|dashboard-live.spec.ts#a reserva e a entrada em outro posto atualizam os materiais no painel aberto
+e2e|dashboard.spec.ts#o consumo além da reserva e do livre abre o alerta de estoque negativo, e a entrada o fecha
 e2e|dashboard.spec.ts#o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis
 e2e|engineering.spec.ts#publica V1 e V2 pelas fichas das peças e preserva a composição e o roteiro de cada versão
 e2e|financial.spec.ts#a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320
@@ -130,10 +131,12 @@ e2e|production.spec.ts#conferir 30 kits da Vila dá entrada parcial e mantém a 
 e2e|production.spec.ts#liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis
 e2e|production.spec.ts#o Planejamento laser da Vila feita pelas fichas das peças lê o corte congelado na versão
 e2e|production.spec.ts#o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
+e2e|production.spec.ts#o real corrigido passa da reserva, é estornado, e o encerramento com perda fecha a economia da OS
 e2e|production.spec.ts#o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe os kits
 e2e|purchase-price.spec.ts#o preço digitado em Compras vale até uma compra no mesmo dia ou depois
 e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
+e2e|stock.spec.ts#o material que a produção deixou negativo volta ao saldo pela devolução de apontamento
 e2e|stock.spec.ts#o preço em uso de Compras aparece no Estoque só para leitura
 e2e|stock.spec.ts#peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário
 e2e|subproduct-cost.spec.ts#a ficha do subproduto calcula o custo por unidade no rascunho salvo e na versão publicada
