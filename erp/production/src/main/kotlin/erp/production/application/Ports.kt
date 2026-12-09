@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.access.api.PlantAccess
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -107,16 +108,8 @@ interface StageReports {
 
     fun reverse(plant: PlantId, order: UUID, request: UUID, report: UUID, actor: Actor, actorName: String, at: LocalDateTime)
 
-    fun insert(
-        plant: PlantId,
-        order: UUID,
-        request: UUID,
-        command: StageCommand,
-        materials: List<ReportMaterial>,
-        actor: Actor,
-        actorName: String,
-        at: LocalDateTime,
-    )
+    /** Grava o apontamento na unidade de [access], assinado por quem aponta. */
+    fun insert(access: PlantAccess, order: UUID, request: UUID, command: StageCommand, materials: List<ReportMaterial>, at: LocalDateTime)
 }
 
 interface KitReceiptRepository {

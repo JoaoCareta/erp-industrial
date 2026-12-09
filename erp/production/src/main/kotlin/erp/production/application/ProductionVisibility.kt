@@ -107,7 +107,7 @@ class ProductionVisibility(
         val sector = filter.reportSector(order, command, reading, writing)
         val access = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector)
         val whole = StageProjection.wholePlant(reading, writing)
-        val result = execution.report(access.group, plant, id, request, command, actor, access.actorName, whole)
+        val result = execution.report(access, id, request, command, whole)
         return execution(plant, filter, view, result) ?: unavailableOrder()
     }
 

@@ -71,7 +71,7 @@ object Limits {
     /** Casas do custo unitário antes do arredondamento final. */
     const val UNIT_COST_SCALE = 12
 
-    /** Casas de todo decimal que uma pessoa digita: dinheiro, tempo, peso, quantidade (ADR 0016). */
+    /** Casas de qualquer decimal que uma pessoa digita: dinheiro, tempo, peso, quantidade (ADR 0016). */
     const val TYPED_SCALE = 2
 }
 

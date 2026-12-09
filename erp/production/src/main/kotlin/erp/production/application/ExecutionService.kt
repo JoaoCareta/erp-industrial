@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.access.api.PlantAccess
 import erp.production.api.Execution
 import erp.production.api.MaterialCosts
 import erp.production.api.PlannedMaterial
@@ -12,8 +13,6 @@ import erp.production.domain.PlannedMaterials
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
-import erp.shared.kernel.Actor
-import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.StockReservations
 import org.springframework.context.ApplicationEventPublisher
@@ -66,25 +65,17 @@ class ExecutionService(
      * o material previsto na etapa.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun report(
-        group: GroupId,
-        plant: PlantId,
-        id: UUID,
-        request: UUID,
-        command: StageCommand,
-        actor: Actor,
-        actorName: String,
-        wholePlant: Boolean = true,
-    ): Execution {
+    fun report(access: PlantAccess, id: UUID, request: UUID, command: StageCommand, wholePlant: Boolean = true): Execution {
+        val plant = access.plant
         val order = repository.required(plant, id, lock = true)
         val before = RoutingProgress.of(order, reports.forOrder(plant, id))
         if (!RoutingProgress.accepts(order, before, request, command)) return before
         val used = ReportMaterials.of(order, before.reports, command, wholePlant)
-        val prices = if (used.isEmpty()) emptyMap() else costs.average(group, plant, used.map { it.materialId }.toSet())
+        val prices = if (used.isEmpty()) emptyMap() else costs.average(access.group, plant, used.map { it.materialId }.toSet())
         val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
-        reservations.consume(group, plant, id, request, ReportMaterials.debit(order, materials), actor, occurredAt)
-        reports.insert(plant, id, request, command, materials, actor, actorName, occurredAt)
+        reservations.consume(access.group, plant, id, request, ReportMaterials.debit(order, materials), access.actor, occurredAt)
+        reports.insert(access, id, request, command, materials, occurredAt)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
         return RoutingProgress.of(order, reports.forOrder(plant, id))
     }

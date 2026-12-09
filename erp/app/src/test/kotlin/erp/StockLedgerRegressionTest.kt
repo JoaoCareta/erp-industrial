@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.PlantAccess
 import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
@@ -64,6 +65,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     private val plant = "$group-factory"
     private val actor = Actor("test", "ledger-operator")
     private val operator = Actor(actor.issuer, actor.subject)
+    private fun operating(plant: String = this.plant) = PlantAccess(PlantId(plant), GroupId(group), operator, "Operador")
     private lateinit var unit: UUID
     private lateinit var material: UUID
     private lateinit var product: UUID
@@ -112,7 +114,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val order = createOrder(productId, 20)
         orders.release(PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
-        execution.report(GroupId(group), PlantId(plant), order, UUID.randomUUID(), StageCommand(0, 0, 20), operator, "Operador")
+        execution.report(operating(), order, UUID.randomUUID(), StageCommand(0, 0, 20))
         put("costs/internal-orders/$order/estimate", mapOf("unitCost" to "2", "source" to "Ficha de ensaio"))
         return order
     }
@@ -124,13 +126,10 @@ class StockLedgerRegressionTest @Autowired constructor(
         val early = createOrder(product, 5)
         orders.release(PlantId(plant), early, operator)
         fun consume(id: UUID, quantity: Int) = execution.report(
-            GroupId(group),
-            PlantId(plant),
+            operating(),
             id,
             UUID.randomUUID(),
             StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal())))),
-            operator,
-            "Operador",
         )
         consume(early, 5)
 
@@ -249,13 +248,10 @@ class StockLedgerRegressionTest @Autowired constructor(
         for ((instant, quantity) in consumptions) {
             val report = UUID.randomUUID()
             execution.report(
-                GroupId(group),
-                PlantId(plant),
+                operating(),
                 order,
                 report,
                 StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal())))),
-                operator,
-                "Operador",
             )
             val updated = db.rewritingLedger("stock_movement") {
                 db.update(
@@ -294,7 +290,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val (recent, old) = UUID.randomUUID() to UUID.randomUUID()
         for ((report, quantity) in listOf(recent to 3, old to 2)) {
             val used = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal()))))
-            execution.report(GroupId(group), PlantId(plant), order, report, used, operator, "Operador")
+            execution.report(operating(), order, report, used)
         }
         val before = LocalDateTime.now(ZoneOffset.UTC).minusDays(30)
         db.rewritingLedger("stock_movement") {
@@ -415,7 +411,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                             orders.release(PlantId(plant), order, operator)
                         },
                         Step("consumo OS $index", -consumed, LedgerEntry(MovementKind.CONSUMPTION, report, -consumed, order)) {
-                            execution.report(GroupId(group), PlantId(plant), order, report, command, operator, "Operador")
+                            execution.report(operating(plant), order, report, command)
                         },
                         Step("encerra OS $index", consumed - required) {
                             val reading = erp.access.api.RecordScope(erp.shared.kernel.GroupId(plant), true, emptySet(), true) { _, _ ->

@@ -150,7 +150,7 @@ data class StageReportEntry(
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
 )
 
-/** O que a baixa automática leva de um material se todo o disponível da etapa for apontado (Economia, apontamento no Kanban). */
+/** O que a baixa automática leva de um material se o disponível inteiro da etapa for apontado (Economia, apontamento no Kanban). */
 data class PlannedMaterial(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
 
 data class StageProgress(

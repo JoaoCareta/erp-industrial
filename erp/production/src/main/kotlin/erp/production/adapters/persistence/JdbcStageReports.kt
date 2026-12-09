@@ -1,5 +1,6 @@
 package erp.production.adapters.persistence
 
+import erp.access.api.PlantAccess
 import erp.production.api.Consumption
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -186,20 +187,19 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     }
 
     override fun insert(
-        plant: PlantId,
+        access: PlantAccess,
         order: UUID,
         request: UUID,
         command: StageCommand,
         materials: List<ReportMaterial>,
-        actor: Actor,
-        actorName: String,
         at: LocalDateTime,
     ) {
+        val plant = access.plant
         db.update(
             """insert into production_stage_report(plant_id, order_id, request_id, piece_index, step_index,
             quantity, lost, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?)""",
-            plant.value, order, request, command.pieceIndex, command.stepIndex, command.quantity, command.lost, actorName,
-            actor.issuer, actor.subject, at,
+            plant.value, order, request, command.pieceIndex, command.stepIndex, command.quantity, command.lost,
+            access.actorName, access.actor.issuer, access.actor.subject, at,
         )
         db.batchUpdate(
             """insert into production_report_material(plant_id, order_id, request_id, material_id, planned, actual, unit_cost)

@@ -6,7 +6,7 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
 
 /**
- * Conferência do encerramento (Economia). Os apontamentos já baixaram todo material da OS; o encerramento só pede a **perda**
+ * Conferência do encerramento (Economia). Os apontamentos já baixaram o material inteiro da OS; o encerramento só pede a **perda**
  * de cada material, uma baixa a mais que soma em Excesso. A **sobra** é a reserva restante, que volta ao livre. Cada perda vira
  * uma linha com previsto zero e real igual à perda, na ordem dos materiais da OS; o material omitido não gera linha.
  */
