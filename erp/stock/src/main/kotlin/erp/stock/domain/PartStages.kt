@@ -14,7 +14,8 @@ object PartCost {
     /**
      * Médio depois de um movimento de [physical] peças sobre [quantity] peças ao [average]. Entrada valorada ([unitCost])
      * recalcula; entrada sem valor entra pelo médio; saída mantém; o estorno ([reversing]) tira ou devolve pelo valor da
-     * origem. Sem médio anterior, a entrada valorada vale o seu custo. Quantidade zerada fica nula; nunca abaixo de zero.
+     * origem. Sem médio anterior, a entrada valorada vale o seu custo. Quantidade zerada fica nula; nunca abaixo de zero (teto
+     * conhecido: a saída leva o médio, não o custo da entrada, e o estorno posterior de uma entrada cara pode zerar o médio).
      */
     fun after(quantity: Long, average: UnitCost?, physical: Int, unitCost: UnitCost?, reversing: PartEvent?): UnitCost? {
         val total = quantity + physical

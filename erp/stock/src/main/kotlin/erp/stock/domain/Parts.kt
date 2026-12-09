@@ -252,7 +252,9 @@ class PartLedger(private val events: List<PartEvent>) {
             val asked = counted(taken.toLong(), "pedida", "pedidas")
             "Saldo livre insuficiente: ${counted(current.free, "livre", "livres")}, $asked"
         }
-        val average = PartCost.after(part.sumOf { it.physical.toLong() }, part.lastOrNull()?.average, physical, move.unitCost, source)
+        // Na pronta, perdas e montagens podem levar peças do lote, que não estão nos movimentos: o peso nunca fica negativo.
+        val moved = maxOf(0L, part.sumOf { it.physical.toLong() })
+        val average = PartCost.after(moved, part.lastOrNull()?.average, physical, move.unitCost, source)
         return PartEvent(
             move.id, move.partId, move.kind, move.quantity, physical, reserved, move.reason, move.origin,
             move.stage, move.unitCost, move.orderId, average,
@@ -265,7 +267,9 @@ class PartLedger(private val events: List<PartEvent>) {
                 source.quantity == move.quantity && source.kind != PartMoveKind.REVERSAL &&
                     part.none { it.origin == source.id },
             ) { MOVE_CONFLICT }
-            ensureNoConflict(source.kind.manual || move.orderId != null) { "Este movimento se desfaz pela OS" }
+            ensureNoConflict(source.kind.manual || move.orderId != null && move.orderId == source.orderId) {
+                "Este movimento se desfaz pela OS"
+            }
             -source.physical to -source.reserved
         }
         move.kind == PartMoveKind.OPENING -> {

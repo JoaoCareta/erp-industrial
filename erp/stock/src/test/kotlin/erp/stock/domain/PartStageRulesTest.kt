@@ -79,12 +79,8 @@ class PartStageRulesTest {
     }
 
     @Test fun systemMovesAreNotManual() {
-        assertEquals(
-            listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK),
-            PartMoveKind.entries.filterNot {
-                it.manual
-            },
-        )
+        val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK)
+        assertEquals(system, PartMoveKind.entries.filterNot { it.manual })
         for (key in listOf("gain", "excess", "allocate", "giveBack")) assertEquals(key, PartMoveKind.parse(key).key)
         val excess = move(PartMoveKind.EXCESS, 5, "Corte", cost("4"), orderId = order)
         val events = record(emptyList(), excess, PartBalance())
@@ -94,15 +90,16 @@ class PartStageRulesTest {
         val undone = PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id, orderId = order), PartBalance(5))
         assertEquals(-5 to 0, effect(undone.first))
         assertEquals(order, undone.first.orderId)
-        val lost =
-            record(record(events, move(PartMoveKind.GAIN, 2, "Corte"), PartBalance(5)), move(PartMoveKind.LOSS, 1, "Corte"), PartBalance(7))
-        val withLoss = lost + PartLedger(lost).move(move(PartMoveKind.REVERSAL, 1, "Corte", origin = lost.last().id), PartBalance(6)).first
-        assertEquals(
-            -5,
-            PartLedger(
-                withLoss,
-            ).move(move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id, orderId = order), PartBalance(7)).first.physical,
-        )
+        conflict("Este movimento se desfaz pela OS") {
+            val other = UUID.randomUUID()
+            PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id, orderId = other), PartBalance(5))
+        }
+        val gained = record(events, move(PartMoveKind.GAIN, 2, "Corte"), PartBalance(5))
+        val lost = record(gained, move(PartMoveKind.LOSS, 1, "Corte"), PartBalance(7))
+        val loss = move(PartMoveKind.REVERSAL, 1, "Corte", origin = lost.last().id)
+        val withLoss = PartLedger(record(lost, loss, PartBalance(6)))
+        val reversal = move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id, orderId = order)
+        assertEquals(-5, withLoss.move(reversal, PartBalance(7)).first.physical)
         assertNull(undone.first.average)
         conflict("Confira o saldo, a origem e os dados do movimento") {
             PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, origin = excess.id, orderId = order), PartBalance(5))
@@ -124,6 +121,17 @@ class PartStageRulesTest {
         val valued = record(events, move(PartMoveKind.EXCESS, 10, "Corte", cost("4"), orderId = order), PartBalance(10))
         assertEquals(listOf(cost("2"), cost("3")), valued.map { it.average })
         assertEquals(cost("3"), PartLedger(valued).move(move(PartMoveKind.LOSS, 5, "Corte"), PartBalance(20)).first.average)
+    }
+
+    /** Na pronta, perdas e montagens podem levar peças do lote (fora dos movimentos): o peso do médio nunca fica negativo. */
+    @Test fun readyAverageIgnoresLotPiecesTakenOut() {
+        val opening = record(emptyList(), move(PartMoveKind.OPENING, 10, unitCost = cost("3")), PartBalance())
+        val lost = record(opening, move(PartMoveKind.LOSS, 15), PartBalance(20))
+        assertEquals(-5L, lost.sumOf { it.physical.toLong() })
+        val back = PartLedger(lost).move(move(PartMoveKind.GIVE_BACK, 10, unitCost = cost("4"), orderId = order), PartBalance(5)).first
+        assertEquals(cost("4"), back.average)
+        val few = PartLedger(lost).move(move(PartMoveKind.GIVE_BACK, 3, unitCost = cost("4"), orderId = order), PartBalance(5)).first
+        assertEquals(cost("4"), few.average)
     }
 
     @Test fun gainEntersAtTheCurrentAverage() {
@@ -148,7 +156,9 @@ class PartStageRulesTest {
         assertEquals(4, PartStages.offerable(null, free = 4, moved = 5))
         assertEquals(7, PartStages.offerable("Corte", 7, 7))
         assertEquals(7, PartStages.offerable("Corte", 7, 2))
-        assertEquals(PartStage(part, "Corte"), PartStage(part, "Corte").copy(stage = PartStage(part, "Corte").stage))
+        val stages = mapOf(PartStage(part, null) to 5L, PartStage(part, "Corte") to 7L)
+        assertEquals(listOf(null, "Corte"), stages.keys.map { it.stage })
+        assertEquals(7L, stages[PartStage(part, "Corte")])
     }
 
     @Test fun readyAllocationKeepsThePhysical() {
