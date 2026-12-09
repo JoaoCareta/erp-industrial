@@ -502,7 +502,11 @@ fieldset.order-confirm {
 .consumption-step td:first-child {
   padding-left: 1.5rem;
 }
-/* A aba Ordem fica montada e só escondida na aba Consumo (o digitado não se perde); na impressão, sempre aparece. */
+/* A aba Ordem fica montada e só escondida na aba Consumo (o digitado não se perde); na impressão, sempre aparece. O
+   `display: grid` das colunas venceria o `[hidden]` do navegador, então a regra o repete. */
+.order-detail .order-columns[hidden] {
+  display: none;
+}
 @media print {
   .order-detail .order-columns[hidden] {
     display: block;
