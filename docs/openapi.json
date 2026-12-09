@@ -3987,7 +3987,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/consumption": {
       "get": {
-        "summary": "Economia, excesso e economia líquida da OS por material e etapa: a diferença (real − previsto) de cada apontamento não estornado, valorada pelo custo gravado nele, e a perda do encerramento como excesso. Exige orders.open na unidade inteira; sem orders.data.costs, os valores em R$ vêm nulos.",
+        "summary": "Economia, excesso e economia líquida da OS por material e etapa: a diferença de quantidade (real − previsto) dos apontamentos não estornados de cada etapa, valorada pelo custo médio gravado da linha, e a perda do encerramento como excesso. Exige orders.open na unidade inteira; sem orders.data.costs, os valores em R$ vêm nulos.",
         "parameters": [
           {
             "name": "plant",
@@ -8478,7 +8478,7 @@
           "stage": {"type": "string", "description": "Nome da etapa no roteiro da OS; Encerramento na perda do encerramento."},
           "planned": {"type": "string", "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$"},
           "actual": {"type": "string", "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$"},
-          "amount": {"type": "string", "nullable": true, "description": "(real − previsto) × custo gravado de cada apontamento da etapa. Nulo sem custo gravado ou sem orders.data.costs."},
+          "amount": {"type": "string", "nullable": true, "description": "Diferença de quantidade (real − previsto) da etapa × o custo médio gravado da linha, ponderado pelo real de cada apontamento (pelo previsto quando o real é zero); o sinal da quantidade decide economia ou excesso. Nulo sem custo gravado ou sem orders.data.costs."},
           "uncosted": {"type": "boolean"}
         }
       },

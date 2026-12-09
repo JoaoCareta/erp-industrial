@@ -5783,7 +5783,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Economia, excesso e economia líquida da OS por material e etapa: a diferença (real − previsto) de cada apontamento não estornado, valorada pelo custo gravado nele, e a perda do encerramento como excesso. Exige orders.open na unidade inteira; sem orders.data.costs, os valores em R$ vêm nulos. */
+        /** Economia, excesso e economia líquida da OS por material e etapa: a diferença de quantidade (real − previsto) dos apontamentos não estornados de cada etapa, valorada pelo custo médio gravado da linha, e a perda do encerramento como excesso. Exige orders.open na unidade inteira; sem orders.data.costs, os valores em R$ vêm nulos. */
         get: {
             parameters: {
                 query?: never;
@@ -10172,7 +10172,7 @@ export interface components {
             stage: string;
             planned: string;
             actual: string;
-            /** @description (real − previsto) × custo gravado de cada apontamento da etapa. Nulo sem custo gravado ou sem orders.data.costs. */
+            /** @description Diferença de quantidade (real − previsto) da etapa × o custo médio gravado da linha, ponderado pelo real de cada apontamento (pelo previsto quando o real é zero); o sinal da quantidade decide economia ou excesso. Nulo sem custo gravado ou sem orders.data.costs. */
             amount: string | null;
             uncosted: boolean;
         };

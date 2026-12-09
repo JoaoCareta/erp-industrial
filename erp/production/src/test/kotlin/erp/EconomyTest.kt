@@ -86,13 +86,41 @@ class EconomyTest {
         assertEquals(listOf(StepUsage(0, 0, "Corte", q("2"), q("2"), money("0"), false)), result.of(glue).steps)
     }
 
-    /** A mesma etapa apontada a R$ 10 e depois a R$ 12: cada apontamento vale pelo custo gravado nele. */
+    /**
+     * A mesma etapa apontada a R$ 10 e depois a R$ 12: a linha vale pelos custos gravados, na média ponderada pelo real
+     * (0,5 e 0,5 → R$ 11), e 0,2 a mais dá R$ 2,20.
+     */
     @Test fun eachRowUsesItsOwnSnapshotCost() {
         report(0, 1, row(paint, "0.4", "0.5", "10"))
         report(0, 1, row(paint, "0.4", "0.5", "12"))
         val result = summary()
         assertEquals(listOf(money("0"), money("2.2"), money("-2.2")), result.totals())
         assertEquals(money("2.2"), result.of(paint).steps.single().amount)
+    }
+
+    /** O lado é o sinal da diferença de quantidade: +0,1 a R$ 10 e −0,1 a R$ 12 na mesma etapa não são economia nem excesso. */
+    @Test fun theQuantityDifferenceDecidesTheSide() {
+        report(0, 1, row(paint, "0.4", "0.5", "10"))
+        report(0, 1, row(paint, "0.4", "0.3", "12"))
+        assertEquals(listOf(money("0"), money("0"), money("0")), summary().totals())
+        assertEquals(money("0"), summary().of(paint).steps.single().amount)
+    }
+
+    /**
+     * +0,2 a R$ 10 (real 0,6) e −0,1 a R$ 25 (real 0,3): a quantidade diz excesso de 0,1, valorado pela média ponderada pelo
+     * real, (0,6 × 10 + 0,3 × 25) ÷ 0,9 = R$ 15 → excesso de R$ 1,50, mesmo com o R$ de cada apontamento somando economia.
+     * O apontamento com real zero pesa pelo previsto.
+     */
+    @Test fun theLineCostIsTheAverageWeightedByTheActual() {
+        report(0, 0, row(sheet, "0.4", "0.6", "10"))
+        report(0, 0, row(sheet, "0.4", "0.3", "25"))
+        assertEquals(listOf(money("0"), money("1.5"), money("-1.5")), summary().totals())
+        report(0, 1, row(paint, "1", "0", "20"))
+        report(0, 1, row(paint, "1", "1", "10"))
+        assertEquals(money("-15"), summary().of(paint).amount)
+        // Sem real nem previsto, o apontamento não pesa na média nem soma diferença.
+        report(0, 1, row(glue, "0", "0", "5"))
+        assertNull(summary().of(glue).amount)
     }
 
     @Test fun reversedReportsDoNotCount() {

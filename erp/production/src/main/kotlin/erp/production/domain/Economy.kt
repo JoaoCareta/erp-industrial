@@ -4,12 +4,14 @@ import erp.production.api.StageReport
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import java.math.BigDecimal
+import java.math.MathContext
 import java.util.UUID
 
 /**
- * Um material numa etapa: o previsto e o real somados dos apontamentos dela e [amount], a diferença valorada
- * `(real − previsto) × custo gravado` de cada apontamento; positiva é excesso, negativa é economia. A linha do encerramento
- * não tem peça nem etapa ([Economy.CLOSURE]). Sem custo gravado em algum apontamento, [uncosted]; sem nenhum, [amount] nulo.
+ * Um material numa etapa: o previsto e o real somados dos apontamentos dela e [amount], a diferença de quantidade
+ * `real − previsto` valorada pelo custo médio gravado da linha ([Economy]); positiva é excesso, negativa é economia. A linha
+ * do encerramento não tem peça nem etapa ([Economy.CLOSURE]). Sem custo gravado em algum apontamento, [uncosted]; sem nenhum,
+ * [amount] nulo.
  */
 data class StepUsage(
     val pieceIndex: Int?,
@@ -37,21 +39,31 @@ data class MaterialUsage(
 data class ConsumptionSummary(val saving: Money?, val excess: Money?, val net: Money?, val materials: List<MaterialUsage>)
 
 /**
- * Economia e excesso da OS (Economia). A diferença é classificada por material e etapa: a etapa cuja diferença valorada é
- * negativa soma em Economia; positiva, em Excesso. Apontamento estornado não conta. A perda do encerramento é uma linha com
- * previsto zero, sempre excesso. Material sem custo mostra só quantidades e fica fora dos totais. A soma é exata e só o
- * total de cada linha e de cada indicador vira dinheiro.
+ * Economia e excesso da OS (Economia). A diferença é classificada por material e etapa pelo sinal da diferença de
+ * quantidade `real − previsto` da linha: negativa soma em Economia; positiva, em Excesso; zero, em nenhum. O R$ da linha é
+ * essa diferença × o custo médio gravado da linha, a média dos custos de cada apontamento ponderada pelo real dele (pelo
+ * previsto, quando o real é zero). Os apontamentos sem custo gravado ficam fora da diferença em R$ e da média. Apontamento
+ * estornado não conta. A perda do encerramento é uma linha com previsto zero, sempre excesso. Material sem custo mostra só
+ * quantidades e fica fora dos totais. A conta é exata e só o total de cada linha e de cada indicador vira dinheiro.
  */
 object Economy {
     const val CLOSURE = "Encerramento"
+
+    /** O peso do custo do apontamento na média da linha: o real, ou o previsto quando o real é zero. */
+    private val ReportMaterial.weight get() = actual.takeUnless { it.isZero } ?: planned
 
     /** Os apontamentos de um material em [at], a peça e a etapa; nulo no encerramento. */
     private class Line(val at: Pair<Int, Int>?, rows: List<ReportMaterial>) {
         val planned = rows.fold(Quantity.ZERO) { sum, row -> sum + row.planned }
         val actual = rows.fold(Quantity.ZERO) { sum, row -> sum + row.actual }
         val uncosted = rows.any { it.unitCost == null }
-        val difference: BigDecimal? = rows.mapNotNull { row -> row.unitCost?.let { (row.actual - row.planned).value * it.amount } }
-            .takeIf { it.isNotEmpty() }?.fold(BigDecimal.ZERO, BigDecimal::add)
+        val difference: BigDecimal? = rows.mapNotNull { row -> row.unitCost?.takeIf { row.weight > Quantity.ZERO }?.let { row to it } }
+            .takeIf { it.isNotEmpty() }?.let { costed ->
+                val quantity = costed.fold(BigDecimal.ZERO) { sum, (row) -> sum + (row.actual - row.planned).value }
+                val weight = costed.fold(BigDecimal.ZERO) { sum, (row) -> sum + row.weight.value }
+                val cost = costed.fold(BigDecimal.ZERO) { sum, (row, unit) -> sum + row.weight.value * unit.amount }
+                quantity * cost.divide(weight, MathContext.DECIMAL128)
+            }
 
         fun usage(order: ProductionOrder, showCosts: Boolean) = StepUsage(
             at?.first,
