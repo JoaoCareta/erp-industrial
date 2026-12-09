@@ -1,0 +1,257 @@
+package erp
+
+import erp.production.api.ExcessDestination
+import erp.production.api.ExcessDestination.NEXT
+import erp.production.api.ExcessDestination.STOCK
+import erp.production.api.OrderMaterial
+import erp.production.api.OrderPiece
+import erp.production.api.PieceInput
+import erp.production.api.StageCard
+import erp.production.api.StageReport
+import erp.production.domain.MaterialUse
+import erp.production.domain.PlannedMaterials
+import erp.production.domain.ProductionOrder
+import erp.production.domain.RoutingProgress
+import erp.production.domain.StageCommand
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * Excedente (Decisões 1 e 2 do plano do estoque de peças): a OS de 100 Painéis corta, dobra e pinta. O Corte leva a placa (10
+ * peças por placa, 1 placa por corte) e 0,10 L de tinta por peça; a Dobra, 0,5 g de cola por peça; a Pintura, 0,2 L de verniz
+ * por kit (material da etapa). O excedente é trilha paralela ao lote: só existe depois do lote e nunca vira kit.
+ */
+@Tag("unit")
+class ExcessRulesTest {
+    private val now = Instant.parse("2026-12-09T12:00:00Z")
+    private val plate = OrderMaterial(UUID.randomUUID(), "Placa", UUID.randomUUID(), "PL", q("0.1"), q("10"))
+    private val paint = OrderMaterial(UUID.randomUUID(), "Tinta", UUID.randomUUID(), "L", q("0.1"), q("10"))
+    private val glue = OrderMaterial(UUID.randomUUID(), "Cola", UUID.randomUUID(), "G", q("0.5"), q("50"))
+    private val varnish = OrderMaterial(UUID.randomUUID(), "Verniz", UUID.randomUUID(), "L", q("0.2"), q("20"))
+    private val panel = OrderPiece(
+        "Painel",
+        1,
+        listOf(RouteStep("Corte"), RouteStep("Dobra"), RouteStep("Pintura", parameters = listOf(uses(varnish, "0.2")))),
+        inputs = listOf(
+            PieceInput(plate.materialId, "Corte", piecesPerPlate = 10, platesPerCut = 1),
+            PieceInput(paint.materialId, "Corte", q("0.1")),
+            PieceInput(glue.materialId, "Dobra", q("0.5")),
+        ),
+    )
+    private val order = ProductionOrder(
+        UUID.randomUUID(), 3, UUID.randomUUID(), "PN", "Painel", 1, 100, now, now, listOf(panel),
+        listOf(plate, paint, glue, varnish),
+    )
+
+    private fun q(text: String) = Quantity.of(text.toBigDecimal())
+
+    private fun uses(material: OrderMaterial, perKit: String) = StepParameter(
+        ParameterKind.MATERIAL,
+        material.name,
+        materialId = material.materialId,
+        unitId = material.unitId,
+        quantity = perKit.toBigDecimal(),
+    )
+
+    private fun report(step: Int, done: Int, excess: Int = 0, to: ExcessDestination? = null, piece: Int = 0, lost: Int = 0) =
+        StageReport(UUID.randomUUID(), piece, step, done, emptyList(), "Ana", now, lost, excess = excess, excessTo = to)
+
+    private fun command(step: Int, done: Int, lost: Int = 0, excess: Int = 0, excessLost: Int = 0, to: ExcessDestination? = null) =
+        StageCommand(0, step, done, lost = lost, excess = excess, excessLost = excessLost, excessTo = to)
+
+    private fun accepts(command: StageCommand, reports: List<StageReport> = emptyList(), on: ProductionOrder = order) =
+        RoutingProgress.accepts(on, RoutingProgress.of(on, reports), UUID.randomUUID(), command)
+
+    private fun refusal(command: StageCommand, reports: List<StageReport> = emptyList(), on: ProductionOrder = order) =
+        assertThrows<DomainError.Conflict> { accepts(command, reports, on) }.message
+
+    private val cut = report(0, 100, excess = 5, to = NEXT)
+
+    @Test fun firstStepAcceptsExcessOnlyAfterTheLot() {
+        assertTrue(accepts(command(0, 100, excess = 5, to = NEXT)))
+        assertTrue(accepts(command(0, 98, lost = 2, excess = 100, to = STOCK)))
+        assertEquals("Aponte o lote da etapa antes do excedente", refusal(command(0, 50, excess = 5, to = NEXT)))
+        assertEquals("Excedente acima do lote da peça (100)", refusal(command(0, 100, excess = 101, to = NEXT)))
+        val pairs = order.copy(pieces = listOf(panel.copy(perKit = 2)))
+        assertTrue(accepts(command(0, 200, excess = 200, to = NEXT), on = pairs))
+        assertEquals("Excedente acima do lote da peça (200)", refusal(command(0, 200, excess = 201, to = NEXT), on = pairs))
+        assertEquals("Não há excedente para perder nesta etapa", refusal(command(0, 100, excessLost = 1)))
+        assertTrue(accepts(command(0, 0, excess = 5, to = NEXT), listOf(report(0, 100))))
+    }
+
+    @Test fun excessFollowsWhenAskedAndTheCardShowsIt() {
+        val work = RoutingProgress.of(order, listOf(cut))
+        val bend = work.pieces.single().steps[1]
+        assertEquals(listOf(q("100"), q("5")), listOf(bend.available, bend.excess))
+        assertEquals(Quantity.ZERO, work.pieces.single().steps[0].excess)
+        val card = RoutingProgress.columns(listOf(work)).first { it.stage == "Dobra" }.cards.single()
+        assertEquals(StageCard(order.id, 3, 0, "Painel", 1, q("100"), excess = q("5")), card)
+    }
+
+    /** Só o excedente na etapa ainda gera cartão, com o lote zerado; o cartão final não leva excedente. */
+    @Test fun aStepWithOnlyExcessStillHasACard() {
+        val work = RoutingProgress.of(order, listOf(cut, report(1, 100)))
+        val card = RoutingProgress.columns(listOf(work)).first { it.stage == "Dobra" }.cards.single()
+        assertEquals(listOf(Quantity.ZERO, q("5")), listOf(card.quantity, card.excess))
+        val final = RoutingProgress.columns(listOf(RoutingProgress.of(order, listOf(cut, report(1, 100), report(2, 100)))))
+        assertEquals(listOf(q("100") to Quantity.ZERO), final.last().cards.map { it.quantity to it.excess })
+    }
+
+    @Test fun lotIsConsumedBeforeTheExcessAndLossesWork() {
+        assertTrue(accepts(command(1, 98, lost = 2, excess = 4, excessLost = 1, to = NEXT), listOf(cut)))
+        assertEquals("Aponte o lote da etapa antes do excedente", refusal(command(1, 97, excess = 3, to = NEXT), listOf(cut)))
+        assertEquals(
+            "Excedente acima do disponível nesta etapa (5)",
+            refusal(command(1, 100, excess = 5, excessLost = 1, to = NEXT), listOf(cut)),
+        )
+        assertTrue(accepts(command(1, 100, excessLost = 5), listOf(cut)))
+        val bent = report(1, 98, lost = 2, excess = 4, to = NEXT).copy(excessLost = 1)
+        val steps = RoutingProgress.of(order, listOf(cut, bent)).pieces.single().steps
+        assertEquals(listOf(Quantity.ZERO, q("4")), steps.drop(1).map { it.excess })
+    }
+
+    @Test fun excessSentToStockLeavesTheRoute() {
+        val toStock = command(0, 100, excess = 5, to = STOCK)
+        assertTrue(accepts(toStock))
+        assertTrue(RoutingProgress.excessStock(order, toStock))
+        assertFalse(RoutingProgress.excessStock(order, command(0, 100, excess = 5, to = NEXT)))
+        assertFalse(RoutingProgress.excessStock(order, command(0, 100, to = STOCK)))
+        val stocked = RoutingProgress.of(order, listOf(report(0, 100, excess = 5, to = STOCK)))
+        assertEquals(Quantity.ZERO, stocked.pieces.single().steps[1].excess)
+    }
+
+    private val bentWithExcess = listOf(cut, report(1, 100, excess = 5, to = NEXT))
+
+    @Test fun lastStepExcessAlwaysGoesToStock() {
+        assertTrue(accepts(command(2, 100, excess = 3), bentWithExcess))
+        assertTrue(RoutingProgress.excessStock(order, command(2, 100, excess = 3)))
+        assertTrue(accepts(command(2, 100, excess = 3, to = STOCK), bentWithExcess))
+        assertEquals("Na última etapa o excedente vai para o estoque", refusal(command(2, 100, excess = 3, to = NEXT), bentWithExcess))
+        assertFalse(RoutingProgress.excessStock(order, command(2, 100)))
+    }
+
+    @Test fun askMustBeAnsweredBeforeTheLastStep() {
+        assertEquals("Escolha se o excedente segue para a próxima etapa ou vai para o estoque", refusal(command(0, 100, excess = 5)))
+        assertEquals(
+            "Escolha se o excedente segue para a próxima etapa ou vai para o estoque",
+            refusal(command(1, 100, excess = 5), listOf(cut)),
+        )
+        assertTrue(accepts(command(1, 100, excessLost = 5), listOf(cut)))
+        assertFalse(RoutingProgress.excessStock(order, command(1, 0, excess = 2)))
+    }
+
+    /** Peça A (2 por kit, Corte e Pintura) e B (1 por kit, Pintura) de 10 kits; o kit passa por Limpeza e Embalagem. */
+    @Test fun excessNeverBecomesKits() {
+        val kit = order.copy(
+            quantity = 10,
+            pieces = listOf(
+                OrderPiece("A", 2, listOf(RouteStep("Corte"), RouteStep("Pintura", "s1"))),
+                OrderPiece("B", 1, listOf(RouteStep("Pintura", "s2"))),
+            ),
+            productSteps = listOf(RouteStep("Limpeza", "s3"), RouteStep("Embalagem")),
+            materials = emptyList(),
+        )
+        val excess = listOf(
+            report(0, 20, excess = 6, to = NEXT),
+            report(1, 20, excess = 6),
+            report(0, 10, excess = 3, piece = 1),
+            report(0, 4, piece = 2),
+        )
+        val plain = listOf(report(0, 20), report(1, 20), report(0, 10, piece = 1), report(0, 4, piece = 2))
+        assertEquals(q("6"), RoutingProgress.of(kit, excess.take(1)).pieces[0].steps[1].excess)
+        assertEquals(RoutingProgress.finished(kit, plain), RoutingProgress.finished(kit, excess))
+        val loose = kit.copy(productSteps = emptyList())
+        assertEquals(10L, RoutingProgress.finished(loose, excess.take(3)))
+        fun columns(reports: List<StageReport>) = RoutingProgress.columns(listOf(RoutingProgress.of(kit, reports)))
+        assertEquals(columns(plain), columns(excess))
+        assertEquals(q("6"), RoutingProgress.of(kit, excess).pieces.last().steps[0].available)
+    }
+
+    @Test fun productRouteRefusesExcess() {
+        val kit = order.copy(productSteps = listOf(RouteStep("Embalagem")))
+        val pieces = listOf(report(0, 100), report(1, 100), report(2, 100))
+        assertEquals("O roteiro do produto não aceita excedente", refusal(StageCommand(1, 0, 100, excess = 1), pieces, kit))
+        assertEquals("O roteiro do produto não aceita excedente", refusal(StageCommand(1, 0, 100, excessLost = 1), pieces, kit))
+        assertTrue(accepts(StageCommand(1, 0, 100), pieces, kit))
+    }
+
+    @Test fun emptyReportsAreInvalid() {
+        for (wrong in listOf(command(0, 0), command(0, 100, excess = -1, to = NEXT), command(0, 100, excessLost = -1))) {
+            assertThrows<DomainError.Invalid> { accepts(wrong) }
+        }
+        assertTrue(accepts(command(1, 0, excessLost = 1), listOf(cut, report(1, 100))))
+    }
+
+    /** Sem insumos, o previsto é vazio e a repetição compara só as peças. */
+    @Test fun replayComparesTheExcess() {
+        val bare = order.copy(pieces = listOf(panel.copy(inputs = emptyList())))
+        val before = RoutingProgress.of(bare, listOf(cut))
+        assertFalse(RoutingProgress.accepts(bare, before, cut.requestId, command(0, 100, excess = 5, to = NEXT)))
+        val others = listOf(
+            command(0, 100, excess = 5, to = STOCK),
+            command(0, 100, excess = 4, to = NEXT),
+            command(0, 100, excess = 5, excessLost = 1, to = NEXT),
+        )
+        for (other in others) {
+            val message = assertThrows<DomainError.Conflict> { RoutingProgress.accepts(bare, before, cut.requestId, other) }.message
+            assertEquals("Chave de apontamento reutilizada com outros dados", message)
+        }
+    }
+
+    private fun reverses(target: StageReport, reports: List<StageReport>) =
+        RoutingProgress.acceptsReversal(order, reports, emptyMap(), UUID.randomUUID(), target.requestId) { it }
+
+    private fun reversal(target: StageReport, reports: List<StageReport>) =
+        assertThrows<DomainError.Conflict> { reverses(target, reports) }.message
+
+    @Test fun reversalRefusesWhenTheExcessAlreadyFollowed() {
+        assertEquals("As peças deste apontamento já seguiram no roteiro", reversal(cut, bentWithExcess.reversed()))
+        // Só o excedente seguiu: o lote da Dobra continua coberto, e o estorno do Corte do excedente é recusado.
+        val lot = report(0, 100)
+        val extra = report(0, 0, excess = 5, to = NEXT)
+        val bent = report(1, 100, excess = 5, to = NEXT)
+        assertEquals("As peças deste apontamento já seguiram no roteiro", reversal(extra, listOf(bent, extra, lot)))
+        assertTrue(reverses(extra, listOf(report(1, 100), extra, lot)))
+        assertTrue(reverses(bent, listOf(bent, extra, lot)))
+        // Na mesma etapa, o estorno segue do mais novo para o mais antigo também com excedente (revisão final da Economia, I1).
+        assertEquals("Estorne antes os apontamentos mais recentes desta etapa", reversal(lot, listOf(extra, lot)))
+        assertTrue(reverses(lot, listOf(extra.copy(reversed = true), lot)))
+    }
+
+    private fun planned(command: StageCommand, reports: List<StageReport> = emptyList()) =
+        MaterialUse.planned(order, reports, command).mapValues { (_, amount) -> amount.stripTrailingZeros().toPlainString() }
+            .filterValues { it != "0" }
+
+    @Test fun excessConsumesInputsButNotAnotherPlate() {
+        assertEquals(mapOf(plate.materialId to "10", paint.materialId to "10.5"), planned(command(0, 100, excess = 5, to = NEXT)))
+        assertEquals(mapOf(paint.materialId to "0.5"), planned(command(0, 0, excess = 5, to = NEXT), listOf(report(0, 100))))
+        assertEquals(mapOf(glue.materialId to "52.5"), planned(command(1, 98, lost = 2, excess = 4, excessLost = 1), listOf(cut)))
+        assertEquals(mapOf(glue.materialId to "0.5"), planned(command(1, 0, excess = 1), listOf(cut, report(1, 100, excess = 4))))
+        val lostExcess = report(1, 100, excess = 2).copy(excessLost = 2)
+        assertEquals(mapOf(glue.materialId to "0.5"), planned(command(1, 0, excess = 1), listOf(cut, lostExcess)))
+        assertEquals(mapOf(varnish.materialId to "20.6"), planned(command(2, 100, excess = 3)))
+        val all = MaterialUse.automatic(order, listOf(cut, report(1, 100, excess = 4)))
+        val totals = listOf(plate, paint, glue).map { all.getValue(it.materialId).stripTrailingZeros().toPlainString() }
+        assertEquals(listOf("10", "10.5", "52"), totals)
+    }
+
+    @Test fun plannedCardCountsLotAndExcess() {
+        val bend = RoutingProgress.of(order, listOf(cut)).pieces.single().steps[1]
+        assertEquals(PlannedMaterials.named(order, MaterialUse.planned(order, listOf(cut), command(1, 105))), bend.planned)
+        assertEquals(listOf(q("52.5")), bend.planned.map { it.quantity })
+        val onlyExcess = RoutingProgress.of(order, listOf(cut, report(1, 100))).pieces.single().steps[1]
+        assertEquals(listOf(q("2.5")), onlyExcess.planned.map { it.quantity })
+        assertEquals(emptyList<Any>(), RoutingProgress.of(order, bentWithExcess).pieces.single().steps[1].planned)
+    }
+}

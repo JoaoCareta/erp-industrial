@@ -287,8 +287,8 @@ erp.production.domain.ReportMaterial
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","planned":"7.25","actual":"7.25","unitCost":{"amount":7.25}}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","planned":"3.5","actual":"3.5","unitCost":{"amount":3.50}}
 erp.production.domain.StageCommand
-  {"pieceIndex":7,"stepIndex":7,"quantity":7,"consumption":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"7.25"}],"lost":7,"adjustment":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"7.25"}}
-  {"pieceIndex":3,"stepIndex":3,"quantity":3,"consumption":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"3.5"}],"lost":3,"adjustment":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"3.5"}}
+  {"pieceIndex":7,"stepIndex":7,"quantity":7,"consumption":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"7.25"}],"lost":7,"adjustment":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"7.25"},"excess":7,"excessLost":7,"excessTo":"next"}
+  {"pieceIndex":3,"stepIndex":3,"quantity":3,"consumption":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"3.5"}],"lost":3,"adjustment":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"3.5"},"excess":3,"excessLost":3,"excessTo":"stock"}
 erp.production.domain.StepTotal
   {"order":"b148e079-962e-3330-a349-726c2d1eb8d4","piece":7,"step":7,"amount":7}
   {"order":"0feeb79a-da1a-3d97-9c69-c75a35a7f5ca","piece":3,"step":3,"amount":3}

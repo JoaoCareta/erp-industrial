@@ -23,16 +23,26 @@ import java.util.UUID
  * O material da etapa da ficha do produto (decisão D2 do ajuste de etapas) sai no apontamento da etapa, uma vez só: na etapa da
  * peça, a quantidade por kit ÷ as peças por kit, por peça apontada; no roteiro do produto, a quantidade por kit, por kit apontado.
  * Ele não sai de novo no fim, com o item direto.
+ *
+ * O excedente (Decisão 2 do plano do estoque de peças) é peça de verdade: o insumo por peça e o material da etapa o contam; a
+ * placa do corte conta só o lote, porque o excedente sai da sobra das placas dele; o item direto segue os kits, que ele não forma.
  */
 object MaterialUse {
-    /** O que as primeiras [pieces] peças apontadas na etapa do insumo consomem dele. */
-    private fun PieceInput.consumed(pieces: Long): BigDecimal = piecesPerPlate?.let { perPlate ->
-        val cut = checkNotNull(platesPerCut) { "Placa do corte sem placas por corte" }.toLong()
-        (Math.ceilDiv(pieces, perPlate * cut) * cut).toBigDecimal()
-    } ?: (checkNotNull(perPiece) { "Insumo sem quantidade por peça" }.value * pieces.toBigDecimal())
+    /** Peças apontadas numa etapa: o lote (feitas + perdidas) e o excedente (feito + perdido). */
+    private data class Pieces(val lot: Long, val excess: Long = 0) {
+        val all get() = lot + excess
 
-    /** O consumo de cada material de [pieces] peças apontadas na etapa [stepIndex] da [piece], depois de [before] já apontadas. */
-    fun automatic(piece: OrderPiece, stepIndex: Int, before: Long, pieces: Long): Map<UUID, BigDecimal> =
+        operator fun plus(other: Pieces) = Pieces(lot + other.lot, excess + other.excess)
+    }
+
+    /** O que as primeiras [pieces] apontadas na etapa do insumo consomem dele; a placa, só pelo lote. */
+    private fun PieceInput.consumed(pieces: Pieces): BigDecimal = piecesPerPlate?.let { perPlate ->
+        val cut = checkNotNull(platesPerCut) { "Placa do corte sem placas por corte" }.toLong()
+        (Math.ceilDiv(pieces.lot, perPlate * cut) * cut).toBigDecimal()
+    } ?: (checkNotNull(perPiece) { "Insumo sem quantidade por peça" }.value * pieces.all.toBigDecimal())
+
+    /** O consumo de cada material de [pieces] apontadas na etapa [stepIndex] da [piece], depois de [before] já apontadas. */
+    private fun automatic(piece: OrderPiece, stepIndex: Int, before: Pieces, pieces: Pieces): Map<UUID, BigDecimal> =
         piece.inputs.filter { it.step == piece.steps[stepIndex].name }.groupBy { it.materialId }.mapValues { (_, inputs) ->
             inputs.fold(BigDecimal.ZERO) { sum, input -> sum + input.consumed(before + pieces) - input.consumed(before) }
         }
@@ -56,10 +66,10 @@ object MaterialUse {
             .mapValues { (_, perKit) -> perKit.fold(BigDecimal.ZERO, BigDecimal::add) * quantity.toBigDecimal() }
 
     /** O consumo na etapa das [units] peças (ou kits) apontadas depois de [before]: os insumos da peça e o material da etapa. */
-    private fun automatic(order: ProductionOrder, pieceIndex: Int, stepIndex: Int, before: Long, units: Long): Map<UUID, BigDecimal> {
+    private fun automatic(order: ProductionOrder, pieceIndex: Int, stepIndex: Int, before: Pieces, units: Pieces): Map<UUID, BigDecimal> {
         fun share(perUnit: BigDecimal, count: Long) = (perUnit * count.toBigDecimal()).setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
         val steps = order.stepMaterials(pieceIndex, stepIndex).groupBy({ it.first }, { it.second }).mapValues { (_, perUnit) ->
-            perUnit.fold(BigDecimal.ZERO) { sum, each -> sum + share(each, before + units) - share(each, before) }
+            perUnit.fold(BigDecimal.ZERO) { sum, each -> sum + share(each, before.all + units.all) - share(each, before.all) }
         }
         return order.pieces.getOrNull(pieceIndex)?.let { automatic(it, stepIndex, before, units) }.orEmpty().plus(steps)
     }
@@ -78,7 +88,9 @@ object MaterialUse {
         return steps.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP) >= material.required.value
     }
 
-    private fun StageReport.pieces() = quantity.toLong() + lost
+    private fun StageReport.pieces() = Pieces(quantity.toLong() + lost, excess.toLong() + excessLost)
+
+    private fun List<StageReport>.pieces() = fold(Pieces(0)) { sum, report -> sum + report.pieces() }
 
     /**
      * Os itens diretos do produto (a caixa), pelo total do lote: o material da OS que não é insumo de peça, menos o que sai nas
@@ -110,7 +122,7 @@ object MaterialUse {
     /** O consumo automático de cada material da OS em todos os [reports]: o das peças em cada etapa e o dos kits terminados. */
     fun automatic(order: ProductionOrder, reports: List<StageReport>): Map<UUID, BigDecimal> =
         reports.groupBy { it.pieceIndex to it.stepIndex }.flatMap { (at, work) ->
-            automatic(order, at.first, at.second, 0, work.sumOf { report -> report.pieces() }).entries
+            automatic(order, at.first, at.second, Pieces(0), work.pieces()).entries
         }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.fold(BigDecimal.ZERO, BigDecimal::add) }
             .plus(direct(order, emptyList(), reports))
 
@@ -121,10 +133,11 @@ object MaterialUse {
      */
     fun planned(order: ProductionOrder, reports: List<StageReport>, command: StageCommand): Map<UUID, BigDecimal> {
         val before = reports.filter { !it.reversed && it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }
-            .sumOf { it.pieces() }
+            .pieces()
         val reported =
             StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, emptyList(), "", Instant.EPOCH, command.lost)
-        return automatic(order, command.pieceIndex, command.stepIndex, before, command.quantity.toLong() + command.lost)
+        val units = Pieces(command.quantity.toLong() + command.lost, command.excess.toLong() + command.excessLost)
+        return automatic(order, command.pieceIndex, command.stepIndex, before, units)
             .plus(direct(order, reports, reports + reported))
     }
 }
@@ -132,12 +145,21 @@ object MaterialUse {
 /** O previsto da baixa automática ([MaterialUse.planned]) com nome e unidade de cada material, como o Kanban o mostra. */
 object PlannedMaterials {
     /**
-     * O previsto que o Kanban preenche no apontamento: o [planned] de [available] peças (ou kits) na etapa, com nome e unidade
-     * do material. A tela o reparte pelo que o operador apontar; com o disponível inteiro, é o previsto exato do servidor.
+     * O previsto que o Kanban preenche no apontamento: o [planned] de [available] peças (ou kits) do lote e [excess] do
+     * excedente disponíveis na etapa, com nome e unidade do material. A tela o reparte pelo que o operador apontar; com o
+     * disponível inteiro, é o previsto exato do servidor.
      */
-    fun plan(order: ProductionOrder, reports: List<StageReport>, pieceIndex: Int, stepIndex: Int, available: Long): List<PlannedMaterial> {
-        if (available <= 0) return emptyList()
-        val command = StageCommand(pieceIndex, stepIndex, minOf(available, Int.MAX_VALUE.toLong()).toInt())
+    fun plan(
+        order: ProductionOrder,
+        reports: List<StageReport>,
+        pieceIndex: Int,
+        stepIndex: Int,
+        available: Long,
+        excess: Long,
+    ): List<PlannedMaterial> {
+        if (available <= 0 && excess <= 0) return emptyList()
+        fun capped(count: Long) = minOf(count, Int.MAX_VALUE.toLong()).toInt()
+        val command = StageCommand(pieceIndex, stepIndex, capped(available), excess = capped(excess))
         return named(order, MaterialUse.planned(order, reports, command))
     }
 

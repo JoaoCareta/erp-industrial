@@ -103,7 +103,19 @@ fun routeAt(pieces: List<OrderPiece>, productSteps: List<RouteStep>, pieceIndex:
 
 data class Consumption(val materialId: UUID, val quantity: Quantity)
 
-/** Apontamento de etapa; [consumption] é o consumo real de cada material que ele baixou do estoque. */
+/** Para onde vai o excedente concluído numa etapa: segue no roteiro para a próxima ou entra no estoque de peças daquela etapa. */
+enum class ExcessDestination(override val key: String) : Keyed {
+    NEXT("next"),
+    STOCK("stock"),
+    ;
+
+    override fun toString() = key
+}
+
+/**
+ * Apontamento de etapa; [consumption] é o consumo real de cada material que ele baixou do estoque. [excess] e [excessLost] são
+ * as peças além do lote, concluídas e perdidas, e [excessTo] o destino do excedente concluído (nulo na última etapa: estoque).
+ */
 data class StageReport(
     val requestId: UUID,
     val pieceIndex: Int,
@@ -114,6 +126,9 @@ data class StageReport(
     val occurredAt: Instant,
     val lost: Int = 0,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excess: Int = 0,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excessLost: Int = 0,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
 )
 
 /** Rótulo da OS na tela e na busca: `OS-0007`, com ao menos [DIGITS] dígitos. */
@@ -140,6 +155,8 @@ data class StageProgress(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val parameters: List<StepParameter> = emptyList(),
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val planned: List<PlannedMaterial> = emptyList(),
+    /** O excedente disponível na etapa, fora do lote ([available]); nunca vira kit. */
+    val excess: Quantity = Quantity.ZERO,
 )
 
 /**
@@ -194,6 +211,8 @@ data class StageCard(
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
     /** Setor gravado na etapa do cartão; a mesma coluna junta etapas de setores diferentes. */
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
+    /** O excedente disponível na etapa do cartão, além do lote ([quantity]); o cartão final não tem. */
+    val excess: Quantity = Quantity.ZERO,
 )
 
 /** Coluna do Kanban: a etapa pelo nome, separada entre peças e roteiro do produto ([product]); `stage` nulo é a coluna final. */
