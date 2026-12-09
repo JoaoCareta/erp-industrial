@@ -24,8 +24,11 @@ internal object ExcessRules {
     /** O excedente que os apontamentos [work] de uma etapa mandaram seguir para a próxima. */
     fun following(work: List<StageReport>): Long = work.filter { it.excessTo == ExcessDestination.NEXT }.sumOf { it.excess.toLong() }
 
-    /** O apontamento manda excedente ao estoque: escolheu o estoque ou está na última etapa da peça. */
-    fun toStock(order: ProductionOrder, command: StageCommand): Boolean = command.excess > 0 &&
+    /**
+     * O apontamento manda excedente ao estoque de peças: escolheu o estoque ou está na última etapa da peça. O do subproduto
+     * nunca: pronto, ele entra pela conferência no estoque do próprio subproduto.
+     */
+    fun toStock(order: ProductionOrder, command: StageCommand): Boolean = command.excess > 0 && !order.producesIntermediate &&
         (command.excessTo == ExcessDestination.STOCK || command.stepIndex == order.pieces.getOrNull(command.pieceIndex)?.steps?.lastIndex)
 
     /** Valida o excedente do [command] contra o saldo [step] da etapa antes dele; o lote já foi validado. */
@@ -46,5 +49,9 @@ internal object ExcessRules {
             "Escolha se o excedente segue para a próxima etapa ou vai para o estoque"
         }
         ensureNoConflict(!last || command.excessTo != ExcessDestination.NEXT) { "Na última etapa o excedente vai para o estoque" }
+        // Não há estoque de subproduto pela metade: pronto, ele entra pela conferência ([RoutingProgress.readyExcess]).
+        ensureNoConflict(!order.producesIntermediate || last || command.excessTo != ExcessDestination.STOCK) {
+            "O excedente do subproduto só vai ao estoque pronto"
+        }
     }
 }

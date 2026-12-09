@@ -262,6 +262,9 @@ erp.planning.domain.PartCapacity
 erp.production.domain.ConsumptionSummary
   {"saving":"7.25","excess":"7.25","net":"7.25","materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitCode":"unitCode-a","planned":"7.25","actual":"7.25","amount":"7.25","uncosted":true,"steps":[{"pieceIndex":7,"stepIndex":7,"stage":"stage-a","planned":"7.25","actual":"7.25","amount":"7.25","uncosted":true}]}]}
   {"saving":"3.50","excess":"3.50","net":"3.50","materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitCode":"unitCode-b","planned":"3.5","actual":"3.5","amount":"3.50","uncosted":false,"steps":[{"pieceIndex":3,"stepIndex":3,"stage":"stage-b","planned":"3.5","actual":"3.5","amount":"3.50","uncosted":false}]}]}
+erp.production.domain.ExcessLabor
+  {"rates":{"rates-a":"7.25"},"minutesPerPiece":{"minutesPerPiece-a":7.25}}
+  {"rates":{"rates-b":"3.50"},"minutesPerPiece":{"minutesPerPiece-b":3.50}}
 erp.production.domain.IntermediateCheck
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","quantity":7,"lost":7}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","quantity":3,"lost":3}

@@ -972,6 +972,7 @@ class|erp.production.domain.Economy$of$lambda$4$0$$inlined$compareBy$1
 class|erp.production.domain.Economy$of$lambda$4$0$$inlined$thenBy$1
 class|erp.production.domain.ExcessCost
 class|erp.production.domain.ExcessCostKt
+class|erp.production.domain.ExcessLabor
 class|erp.production.domain.ExcessRules
 class|erp.production.domain.IntermediateCheck
 class|erp.production.domain.KitRecount

@@ -97,7 +97,10 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
         fun suggestion(cost: CalculatedCost?): EstimateSuggestion? =
             cost?.total?.let { EstimateSuggestion(Money.of(it), "Ficha do subproduto V${cost.version}") }
 
-        /** Arredonda o valor acumulado de cada consumo a centavos e destina o restante ao saldo físico. */
+        /**
+         * Arredonda o valor acumulado de cada consumo a centavos e destina o restante ao saldo físico. O excedente do subproduto
+         * aprovado na conferência conta em [received]: o mesmo total da OS por mais unidades boas baixa o custo por unidade.
+         */
         fun value(basis: InternalCost?, received: Int, lost: Int, uses: List<LotUse>): InternalValuation {
             val quantity = received.toBigDecimal()
             val unit = basis?.estimate ?: BigDecimal.ZERO

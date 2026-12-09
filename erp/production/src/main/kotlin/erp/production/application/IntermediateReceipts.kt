@@ -7,9 +7,11 @@ import erp.production.api.FinishedBalance
 import erp.production.api.InternalCostGate
 import erp.production.api.KitsReceived
 import erp.production.api.OrderOutput
+import erp.production.api.StageReport
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
+import erp.production.domain.RoutingProgress
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.stock.api.InternalProductionStock
@@ -44,12 +46,14 @@ class IntermediateReceipts(
         order: ProductionOrder,
         output: OrderOutput,
         entry: IntermediateEntry,
-        finished: Long,
+        reports: List<StageReport>,
         actor: Actor,
         actorName: String,
     ) {
         val entries = checks(plant, order)
-        if (!ReceiptPolicy.acceptsIntermediate(order, entry.request, entry.quantity, entry.lost, entries, finished)) return
+        val excess = RoutingProgress.readyExcess(order, reports)
+        val finished = RoutingProgress.finished(order, reports) + excess
+        if (!ReceiptPolicy.acceptsIntermediate(order, entry.request, entry.quantity, entry.lost, entries, finished, excess)) return
         costs.requireEstimate(plant, order.id)
         val material = MaterialReference(output.materialId, output.materialCode, output.materialName, output.unitId, output.unitCode)
         internal.receive(plant, InternalReceiving(order.id, entry.request, material, entry.quantity, entry.lost), actor, actorName)

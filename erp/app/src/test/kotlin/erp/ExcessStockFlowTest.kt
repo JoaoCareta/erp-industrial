@@ -1,11 +1,18 @@
 package erp
 
 import erp.engineering.application.CatalogService
+import erp.engineering.application.PartSheetService
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PartInput
+import erp.engineering.domain.PartSheet
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import erp.stock.api.NegativeStock
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -22,6 +29,7 @@ import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.math.BigDecimal
 import java.util.UUID
 
 /**
@@ -37,6 +45,7 @@ class ExcessStockFlowTest @Autowired constructor(
     val json: ObjectMapper,
     val catalog: CatalogService,
     val negative: NegativeStock,
+    val partSheets: PartSheetService,
 ) {
     private val group = GroupId("mundo-eduk")
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
@@ -198,5 +207,32 @@ class ExcessStockFlowTest @Autowired constructor(
         val unknown = mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1, "excessTo" to "lixo")
         val refused = send("$order/reports/${UUID.randomUUID()}", unknown, 400)
         assertEquals("Destino do excedente inválido", refused["error"].stringValue())
+    }
+
+    /**
+     * A peça pela ficha dela, 2 por kit: o Corte leva 1 min por peça mais 1 min de tempo padrão e 1 L de tinta por peça. O lote
+     * de 200 mais 5 ao estoque: R$ 205,00 ÷ 205 + 2 min a R$ 60,00/h = R$ 3,00, os minutos por peça sem dividir pelo kit.
+     */
+    @Test fun aPartSheetExcessCostsItsMinutesPerPiece() {
+        val sheeted = item(Kind.PART, "Peça B")
+        val kit = item(Kind.PRODUCT, "Kit B")
+        val time = StepParameter(ParameterKind.TIME, "Corte", minutes = BigDecimal.ONE)
+        val steps = listOf(RouteStep("Corte", parameters = listOf(time)), RouteStep("Pintura"))
+        val sheet = PartSheet(listOf(PartInput(paint.id, liter.id, BigDecimal.ONE, "Corte")), steps, mapOf("Corte" to BigDecimal.ONE))
+        val draft = partSheets.create(group, sheeted.id, sheet)
+        partSheets.publish(group, sheeted.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
+        val pieces = mapOf("pieces" to listOf(mapOf("partId" to sheeted.id, "quantity" to 2)), "materials" to emptyList<Any>())
+        val kitDraft = send("$units/products/${kit.id}/drafts", pieces, post = true)["id"].stringValue()
+        send("$units/products/${kit.id}/drafts/$kitDraft/publication", mapOf("revision" to 1), post = true)
+        send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "1"))
+        send("$units/costs/stage-rates", mapOf("Corte" to "60"))
+        send("$units/stock/materials/${paint.id}/opening/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "300"))
+        val order = "$units/production-orders/${UUID.randomUUID()}"
+        send(order, mapOf("productId" to kit.id, "version" to 1, "quantity" to 100))
+        send("$order/release")
+        val body = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 200, "excess" to 5, "excessTo" to "stock")
+        send("$order/reports/${UUID.randomUUID()}", body)
+        val row = read(parts).single { it["partId"].stringValue() == sheeted.id.toString() }
+        assertEquals("3.00", row["stages"].single { it["stage"].stringValue() == "Corte" }["averageCost"].asString())
     }
 }

@@ -3,8 +3,10 @@ package erp
 import erp.production.api.ExcessDestination
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
+import erp.production.api.PieceInput
 import erp.production.api.StageReport
 import erp.production.domain.ExcessCost
+import erp.production.domain.ExcessLabor
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.production.domain.StageCommand
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
@@ -31,9 +34,16 @@ class ExcessCostTest {
     private val now = Instant.parse("2026-12-09T12:00:00Z")
     private val paint = OrderMaterial(UUID.randomUUID(), "Tinta", UUID.randomUUID(), "L", q("2"), q("200"))
     private val glue = OrderMaterial(UUID.randomUUID(), "Cola", UUID.randomUUID(), "G", q("1"), q("100"))
-    private val panel = OrderPiece("Painel", 1, listOf(step("Corte", "2"), step("Dobra", "1"), step("Pintura", "0")))
+    private val box = OrderMaterial(UUID.randomUUID(), "Caixa", UUID.randomUUID(), "UN", q("1"), q("100"))
+    private val varnish = OrderMaterial(UUID.randomUUID(), "Verniz", UUID.randomUUID(), "L", q("0.5"), q("50"))
+    private val panel = OrderPiece(
+        "Painel",
+        1,
+        listOf(step("Corte", "2"), step("Dobra", "1"), step("Pintura", "0")),
+        inputs = listOf(PieceInput(paint.materialId, "Corte", q("2")), PieceInput(glue.materialId, "Dobra", q("1"))),
+    )
     private val order = ProductionOrder(
-        UUID.randomUUID(), 3, UUID.randomUUID(), "PN", "Painel", 1, 100, now, now, listOf(panel), listOf(paint, glue),
+        UUID.randomUUID(), 3, UUID.randomUUID(), "PN", "Painel", 1, 100, now, now, listOf(panel), listOf(paint, glue, box, varnish),
     )
     private val rates = mapOf("Corte" to money("60"), "Dobra" to money("30"))
 
@@ -54,8 +64,13 @@ class ExcessCostTest {
     private fun line(material: OrderMaterial, actual: String, cost: String?) =
         ReportMaterial(material.materialId, q(actual), q(actual), cost?.let(::unit))
 
-    private fun cost(reports: Map<StageReport, List<ReportMaterial>>, step: Int, rates: Map<String, Money> = this.rates) =
-        ExcessCost.unitCost(order, reports.keys.toList(), reports.mapKeys { it.key.requestId }, 0, step, rates)
+    private fun cost(
+        reports: Map<StageReport, List<ReportMaterial>>,
+        step: Int,
+        rates: Map<String, Money> = this.rates,
+        on: ProductionOrder = order,
+        minutes: Map<String, BigDecimal>? = null,
+    ) = ExcessCost.unitCost(on, reports.keys.toList(), reports.mapKeys { it.key.requestId }, 0, step, ExcessLabor(rates, minutes))
 
     private val lot = report(0, 100)
     private val extra = report(0, 0, excess = 5)
@@ -113,7 +128,8 @@ class ExcessCostTest {
     @Test fun theEnteringReportCountsWithTheRecordedOnes() {
         val command = StageCommand(0, 0, 0, excess = 5, excessTo = ExcessDestination.STOCK)
         val used = mapOf(lot.requestId to listOf(line(paint, "200", "1.00")))
-        val entering = ExcessCost.entering(order, listOf(lot), used, listOf(line(paint, "10", "1.00")), UUID.randomUUID(), command, rates)
+        val materials = listOf(line(paint, "10", "1.00"))
+        val entering = ExcessCost.entering(order, listOf(lot), used, materials, UUID.randomUUID(), command, ExcessLabor(rates))
         assertEquals(unit("4"), entering)
     }
 
@@ -124,4 +140,42 @@ class ExcessCostTest {
         assertEquals(listOf(null, 5, 3), stocked.map { ExcessCost.stocked(order, it) })
         assertNull(ExcessCost.stocked(order, report(2, 100)))
     }
+
+    /**
+     * Na ficha da peça, os minutos por peça vêm da Engenharia (o tempo padrão e o corte inclusos), como no custo: com 4 peças por
+     * kit, o Corte de 3 min por peça a R$ 60,00/h dá 3,00, sem dividir pelas peças do kit. Sem a ficha (formato antigo), os
+     * minutos da linha são do kit e se dividem por ele: 2 min ÷ 4 = 0,50.
+     */
+    @Test fun minutesPerPieceComeFromThePartSheet() {
+        val fours = order.copy(pieces = listOf(panel.copy(perKit = 4)))
+        val reports = mapOf(report(0, 400) to emptyList<ReportMaterial>(), report(1, 400) to emptyList())
+        val sheet = mapOf("Corte" to "3".toBigDecimal(), "Dobra" to "0.5".toBigDecimal())
+        assertEquals(unit("3"), cost(reports, 0, on = fours, minutes = sheet))
+        assertEquals(unit("3.25"), cost(reports, 1, on = fours, minutes = sheet))
+        assertEquals(unit("0.5"), cost(reports, 0, on = fours))
+    }
+
+    /**
+     * Só os materiais da peça na etapa contam: o insumo dela marcado ali e o material da etapa. O item direto (a caixa), que
+     * sai com os kits terminados na última etapa, fica fora do custo da peça.
+     */
+    @Test fun theKitDirectItemStaysOutOfThePiece() {
+        val varnished = panel.copy(steps = panel.steps.dropLast(1) + RouteStep("Pintura", parameters = listOf(uses(varnish))))
+        val boxed = order.copy(pieces = listOf(varnished))
+        val reports = mapOf(
+            lot to listOf(line(paint, "200", "1.00"), line(glue, "100", "7.00")),
+            report(1, 100) to emptyList(),
+            report(2, 100, excess = 2) to listOf(line(varnish, "51", "2.00"), line(box, "100", "3.00")),
+        )
+        assertEquals(unit("4.5"), cost(reports, 1, on = boxed))
+        assertEquals(unit("5.5"), cost(reports, 2, on = boxed))
+    }
+
+    private fun uses(material: OrderMaterial) = StepParameter(
+        ParameterKind.MATERIAL,
+        material.name,
+        materialId = material.materialId,
+        unitId = material.unitId,
+        quantity = "0.5".toBigDecimal(),
+    )
 }

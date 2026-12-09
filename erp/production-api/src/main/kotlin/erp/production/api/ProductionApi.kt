@@ -229,9 +229,9 @@ data class StageTotal(
 
 data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int = 0) {
     companion object {
-        /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido. */
+        /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido; o excedente conferido não deixa negativo. */
         fun of(ordered: Int, received: Int, stock: Quantity, lost: Int = 0) =
-            FinishedBalance(received, ordered - received - lost, stock, lost)
+            FinishedBalance(received, (ordered - received - lost).coerceAtLeast(0), stock, lost)
     }
 }
 

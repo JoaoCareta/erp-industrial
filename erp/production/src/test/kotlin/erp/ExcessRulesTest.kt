@@ -4,6 +4,7 @@ import erp.production.api.ExcessDestination
 import erp.production.api.ExcessDestination.NEXT
 import erp.production.api.ExcessDestination.STOCK
 import erp.production.api.OrderMaterial
+import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
 import erp.production.api.StageCard
@@ -139,6 +140,32 @@ class ExcessRulesTest {
         assertTrue(accepts(command(2, 100, excess = 3, to = STOCK), bentWithExcess))
         assertEquals("Na última etapa o excedente vai para o estoque", refusal(command(2, 100, excess = 3, to = NEXT), bentWithExcess))
         assertFalse(RoutingProgress.excessStock(order, command(2, 100)))
+    }
+
+    /**
+     * Subproduto: não há estoque de subproduto pela metade, então no meio do roteiro o excedente só segue. Pronto, na última
+     * etapa, ele entra pela conferência no estoque do próprio subproduto, nunca no de peças.
+     */
+    @Test fun intermediateExcessGoesToStockOnlyReady() {
+        val intermediate = order.copy(output = OrderOutput(UUID.randomUUID(), "INT", "Intermediário", UUID.randomUUID(), "un"))
+        val middle = refusal(command(0, 100, excess = 5, to = STOCK), on = intermediate)
+        assertEquals("O excedente do subproduto só vai ao estoque pronto", middle)
+        assertTrue(accepts(command(0, 100, excess = 5, to = NEXT), on = intermediate))
+        assertTrue(accepts(command(2, 100, excess = 3), bentWithExcess, intermediate))
+        assertTrue(accepts(command(2, 100, excess = 3, to = STOCK), bentWithExcess, intermediate))
+        assertFalse(RoutingProgress.excessStock(intermediate, command(2, 100, excess = 3)))
+        val ready = bentWithExcess + report(2, 100, excess = 3)
+        assertEquals(100L, RoutingProgress.finished(intermediate, ready))
+        assertEquals(3L, RoutingProgress.readyExcess(intermediate, ready))
+        assertEquals(0L, RoutingProgress.readyExcess(order, ready))
+        assertEquals(0L, RoutingProgress.readyExcess(intermediate, bentWithExcess))
+        // O estorno conta o excedente pronto que fica: 99 do lote e 3 de excedente já conferidos seguram o estorno do último.
+        val newest = report(2, 1)
+        val recorded = listOf(newest, report(2, 99, excess = 3)) + bentWithExcess.reversed()
+        fun reverses(checked: Long) =
+            RoutingProgress.acceptsReversal(intermediate, recorded, emptyMap(), UUID.randomUUID(), newest.requestId) { it - checked }
+        assertTrue(reverses(102))
+        assertEquals("As peças deste apontamento já seguiram no roteiro", assertThrows<DomainError.Conflict> { reverses(103) }.message)
     }
 
     @Test fun askMustBeAnsweredBeforeTheLastStep() {

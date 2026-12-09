@@ -95,6 +95,16 @@ object RoutingProgress {
         return balances.getOrNull(order.pieces.size)?.last()?.done ?: kits(order, balances)
     }
 
+    /**
+     * O excedente pronto do subproduto, em unidades: o concluído na última etapa das peças, que entra pela conferência além
+     * do lote. Na OS de kit, zero: a peça pronta vai ao estoque de peças e nunca vira kit.
+     */
+    fun readyExcess(order: ProductionOrder, reports: List<StageReport>): Long {
+        if (!order.producesIntermediate || order.productSteps.isNotEmpty()) return 0
+        // A peça do subproduto é uma só, uma por unidade, e sempre tem roteiro.
+        return balances(order, reports).take(order.pieces.size).minOfOrNull { it.last().excessDone } ?: 0
+    }
+
     /** O destino do excedente digitado, pela chave; sem chave, nenhum. */
     fun excessDestination(key: String?): ExcessDestination? =
         key?.let { ensureNotNull(keyed<ExcessDestination>(it)) { "Destino do excedente inválido" } }
@@ -208,7 +218,7 @@ object RoutingProgress {
         ensureNoConflict(!target.reversed) { "Apontamento já estornado" }
         val after = reports.map { if (it.requestId == report) it.copy(reversed = true) else it }
         val covered = balances(order, after).flatten().all { it.available >= 0 && it.excessAvailable >= 0 }
-        ensureNoConflict(covered && unchecked(finished(order, after)) >= 0) {
+        ensureNoConflict(covered && unchecked(finished(order, after) + readyExcess(order, after)) >= 0) {
             "As peças deste apontamento já seguiram no roteiro"
         }
         val newer = reports.takeWhile { it.requestId != report }

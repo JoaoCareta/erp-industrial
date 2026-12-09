@@ -347,6 +347,15 @@ class ProductionRulesTest {
         conflict { ReceiptPolicy.acceptsIntermediate(intermediate.copy(closedAt = now), UUID.randomUUID(), 1, 0, emptyList()) }
     }
 
+    /** O excedente pronto do subproduto entra pela conferência: o limite passa a ser o lote mais ele, e o terminado o conta. */
+    @Test fun readyIntermediateExcessIsCheckedBeyondTheBatch() {
+        val batch = listOf(IntermediateCheck(UUID.randomUUID(), intermediate.quantity, 0))
+        val finished = intermediate.quantity + 3L
+        assertTrue(ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 2, 1, batch, finished, excess = 3))
+        conflict { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 4, 0, batch, finished + 1, excess = 3) }
+        conflict { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 1, 0, batch, finished) }
+    }
+
     @Test fun aKitReceiptHasNoLossesAndAtLeastOneKit() {
         ReceiptPolicy.requireKitEntry(quantity = 1, lost = 0)
         assertEquals(
