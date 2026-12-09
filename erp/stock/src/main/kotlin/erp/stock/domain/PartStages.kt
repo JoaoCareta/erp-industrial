@@ -10,6 +10,7 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.moneyText
 import erp.stock.api.PartBalance
+import erp.stock.api.StockedParts
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.UUID
@@ -63,6 +64,25 @@ object PartStages {
     fun requireStage(move: PartMove, names: List<String>) = ensureNoConflict(
         move.stage == null || move.kind == PartMoveKind.REVERSAL || move.stage in names,
     ) { "Etapa ausente no roteiro da peça" }
+
+    /** As peças que o estorno de um apontamento tira do estoque: as concluídas e a do excedente. */
+    fun reversed(completed: Map<UUID, Long>, excess: StockedParts?): Set<UUID> = completed.keys + listOfNotNull(excess?.partId)
+
+    /**
+     * O estorno de um apontamento tira das prontas as [completed] (peça → quantidade) e desfaz o [excess] que ele pôs no
+     * estoque: o livre da pronta ([ready]) cobre as concluídas mais o excedente pronto, contado uma vez, senão as peças já
+     * seguiram (separadas ou montadas); o livre da peça·etapa ([staged]) cobre o excedente de fora da pronta.
+     */
+    fun requireReversible(completed: Map<UUID, Long>, excess: StockedParts?, ready: Map<UUID, PartBalance>, staged: List<PartStageTotal>) {
+        val readyExcess = excess?.takeIf { it.stage == null }?.let { mapOf(it.partId to (completed[it.partId] ?: 0) + it.quantity) }
+        (completed + readyExcess.orEmpty()).forEach { (part, quantity) ->
+            ensureNoConflict((ready[part]?.free ?: 0) >= quantity) { "As peças deste apontamento já seguiram no roteiro" }
+        }
+        val stagedExcess = excess?.takeIf { it.stage != null } ?: return
+        ensureNoConflict(current(stagedExcess.stage, null, staged).free >= stagedExcess.quantity) {
+            "O excedente deste apontamento já saiu do estoque"
+        }
+    }
 
     /** O saldo que o [PartLedger] confere: o da pronta ([ready]) ou o dos movimentos da peça·etapa ([totals]). */
     fun current(stage: String?, ready: PartBalance?, totals: List<PartStageTotal>): PartBalance = if (stage == null) {

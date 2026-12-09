@@ -254,4 +254,11 @@ class ExcessRulesTest {
         assertEquals(listOf(q("2.5")), onlyExcess.planned.map { it.quantity })
         assertEquals(emptyList<Any>(), RoutingProgress.of(order, bentWithExcess).pieces.single().steps[1].planned)
     }
+
+    /** O destino do excedente chega pela chave; sem chave, nenhum; chave desconhecida, recusada. */
+    @Test fun theExcessDestinationTravelsByItsKey() {
+        assertEquals(listOf(NEXT, STOCK, null), listOf("next", "stock", null).map { RoutingProgress.excessDestination(it) })
+        val refused = assertThrows<DomainError.Invalid> { RoutingProgress.excessDestination("lixo") }
+        assertEquals("Destino do excedente inválido", refused.message)
+    }
 }

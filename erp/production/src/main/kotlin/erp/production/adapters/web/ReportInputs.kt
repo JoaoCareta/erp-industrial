@@ -1,6 +1,7 @@
 package erp.production.adapters.web
 
 import erp.production.api.Consumption
+import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Quantity
 import erp.shared.web.integerAtLeast
@@ -25,21 +26,33 @@ data class ReportInput(
     /** A lista do consumo real; o objeto único da versão anterior é o ajuste com sinal sobre o previsto de um material. */
     val consumption: JsonNode? = null,
     val lost: JsonNode? = null,
+    /** Peças além do lote, concluídas e perdidas, e o destino do excedente concluído (`next` ou `stock`). */
+    val excess: JsonNode? = null,
+    val excessLost: JsonNode? = null,
+    val excessTo: String? = null,
 )
 
-/** O apontamento lido do corpo: a lista do consumo real ou o ajuste da versão anterior, e a perda (zero sem valor). */
+/**
+ * O apontamento lido do corpo: a lista do consumo real ou o ajuste da versão anterior, a perda e o excedente (zero sem valor) e
+ * o destino do excedente pela chave.
+ */
 fun ReportInput.command(): StageCommand {
-    val (consumption, adjustment) =
-        consumption.listOrSingle({ it.material { typedDecimal(REAL_FORMAT) } }, { it.material { consumed() } })
+    val (used, adjustment) = consumption.listOrSingle({ it.material { typedDecimal(REAL_FORMAT) } }, { it.material { consumed() } })
     return StageCommand(
         pieceIndex.integerAtLeast(0),
         stepIndex.integerAtLeast(0),
         quantity.integerAtLeast(0),
-        consumption,
-        lost?.integerAtLeast(0) ?: 0,
+        used,
+        lost.pieces(),
         adjustment,
+        excess.pieces(),
+        excessLost.pieces(),
+        RoutingProgress.excessDestination(excessTo),
     )
 }
+
+/** Peças opcionais do corpo: inteiro a partir de zero, zero sem valor. */
+private fun JsonNode?.pieces() = this?.integerAtLeast(0) ?: 0
 
 /** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
 private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até duas casas decimais", "Informe um ajuste diferente de zero")

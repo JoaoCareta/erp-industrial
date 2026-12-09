@@ -15,7 +15,7 @@ import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
 import erp.production.api.MaterialCosts
-import erp.production.api.PartReversals
+import erp.production.api.StageHourlyRates
 import erp.production.api.StageLocator
 import erp.production.api.StageTotals
 import erp.purchasing.api.PriceMethod
@@ -31,6 +31,7 @@ import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import erp.stock.api.NegativeStock
 import erp.stock.api.PartStock
+import erp.stock.api.PartStockEntries
 import erp.stock.api.PricesInUse
 import erp.stock.api.StockReservations
 import erp.stock.api.WaitingOrders
@@ -43,6 +44,8 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.IllegalTransactionStateException
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -77,7 +80,8 @@ class PortContractTest @Autowired constructor(
     private val waiting: WaitingOrders,
     private val reservations: StockReservations,
     private val negative: NegativeStock,
-    private val partReversals: PartReversals,
+    private val partEntries: PartStockEntries,
+    private val stageRates: StageHourlyRates,
     private val issuers: TrustedIssuers,
     private val catalog: CatalogService,
     private val pieceMovements: PieceMovements,
@@ -118,10 +122,24 @@ class PortContractTest @Autowired constructor(
         db.update("insert into plant(id,group_id,name) values(?,?,?)", plant.value, "mundo-eduk", plant.value)
         val group = GroupId("mundo-eduk")
         val part = catalog.save(group, Kind.PART, ItemInput("PECA-${UUID.randomUUID().toString().take(8)}", "Peça sem saldo"), null).id
-        partReversals.requireFree(group, plant, emptyMap())
-        val refusal = assertThrows<DomainError.Conflict> { partReversals.requireFree(group, plant, mapOf(part to 1L)) }
+        val actor = Actor("local", "contrato")
+        partEntries.reverse(group, plant, emptyMap(), null, UUID.randomUUID(), actor)
+        val refusal =
+            assertThrows<DomainError.Conflict> { partEntries.reverse(group, plant, mapOf(part to 1L), null, UUID.randomUUID(), actor) }
         assertEquals("As peças deste apontamento já seguiram no roteiro", refusal.message)
     }
+
+    /** O estorno trava as peças na transação da OS (ADR 0010): fora de uma transação, o Estoque recusa antes de ler. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun reversingPartsOutsideATransactionIsRefused() {
+        assertThrows<IllegalTransactionStateException> {
+            partEntries.reverse(GroupId("mundo-eduk"), plant, emptyMap(), null, UUID.randomUUID(), Actor("local", "contrato"))
+        }
+    }
+
+    /** O custo do excedente (Decisão 5): a fábrica sem taxa gravada não tem R$/hora, e a etapa conta só o material. */
+    @Test fun aPlantWithoutRatesHasNoHourlyRates() = assertTrue(stageRates.rates(plant).isEmpty())
 
     /** O Painel e o Estoque mostram o estoque negativo (Economia): a fábrica sem conta de material não tem alerta. */
     @Test fun aNewPlantHasNoNegativeStock() = assertTrue(negative.alerts(plant).isEmpty())

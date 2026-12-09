@@ -15,6 +15,7 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
 import java.math.BigDecimal
 import java.util.UUID
@@ -93,6 +94,10 @@ object RoutingProgress {
         val balances = balances(order, reports)
         return balances.getOrNull(order.pieces.size)?.last()?.done ?: kits(order, balances)
     }
+
+    /** O destino do excedente digitado, pela chave; sem chave, nenhum. */
+    fun excessDestination(key: String?): ExcessDestination? =
+        key?.let { ensureNotNull(keyed<ExcessDestination>(it)) { "Destino do excedente inválido" } }
 
     /** O apontamento manda excedente ao estoque de peças ([ExcessRules.toStock]). */
     fun excessStock(order: ProductionOrder, command: StageCommand): Boolean = ExcessRules.toStock(order, command)

@@ -11,7 +11,6 @@ import erp.shared.web.currentActor
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
@@ -20,16 +19,24 @@ import java.util.UUID
 @RequestMapping("/api/units/{plant}/production-orders")
 @UnitRoutes(UnitModule.ORDERS)
 class PlannedMaterialsController(private val visibility: ProductionVisibility) {
-    /** O previsto de [quantity] concluídas e [lost] perdidas na etapa [stepIndex] da peça [pieceIndex]. */
+    /** O previsto do apontamento da [query] na OS [id]. */
     @ScopedProjection
     @GetMapping("/{id}/planned-materials")
-    fun planned(
-        @PathVariable plant: String,
-        @PathVariable id: UUID,
-        @RequestParam pieceIndex: Int,
-        @RequestParam stepIndex: Int,
-        @RequestParam quantity: Int,
-        @RequestParam(defaultValue = "0") lost: Int,
-    ): List<PlannedMaterial> =
-        visibility.planned(currentActor(), PlantId(plant), id, StageCommand(pieceIndex, stepIndex, quantity, lost = lost))
+    fun planned(@PathVariable plant: String, @PathVariable id: UUID, query: PlannedQuery): List<PlannedMaterial> =
+        visibility.planned(currentActor(), PlantId(plant), id, query.command())
+}
+
+/**
+ * A consulta do previsto, lida dos parâmetros: [quantity] concluídas e [lost] perdidas do lote e [excess] e [excessLost] do
+ * excedente, na etapa [stepIndex] da peça [pieceIndex]; os quatro últimos valem zero sem valor.
+ */
+data class PlannedQuery(
+    val pieceIndex: Int,
+    val stepIndex: Int,
+    val quantity: Int,
+    val lost: Int = 0,
+    val excess: Int = 0,
+    val excessLost: Int = 0,
+) {
+    fun command() = StageCommand(pieceIndex, stepIndex, quantity, lost = lost, excess = excess, excessLost = excessLost)
 }

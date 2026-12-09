@@ -468,6 +468,52 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 200), twice(putting("$separation/cancellation")))
     }
 
+    /** A OS de 10 kits liberada, com o corte das 40 Rodas e mais 5 de excedente ao estoque na chave [key]. */
+    private fun excessCut(key: UUID = UUID.randomUUID()): Pair<String, Command> {
+        publish()
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, mapOf("productId" to product, "version" to 1, "quantity" to 10))
+        put("$order/release")
+        val body = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 40, "excess" to 5, "excessTo" to "stock")
+        return order to putting("$order/reports/$key", body)
+    }
+
+    private fun excessMoves() = count("select count(*) from piece_movement where plant_id=? and kind='excess'", plant)
+
+    /** O mesmo apontamento com excedente, em duas threads: a trava da OS deixa a segunda ver a repetição, e entra uma vez. */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
+    fun rivalExcessReportsEnterTheStockOnce() {
+        val (_, report) = excessCut()
+        assertEquals(listOf(200, 200), twice(report))
+        assertEquals(1, excessMoves())
+    }
+
+    /**
+     * O estorno do apontamento e a perda manual das 5 Rodas do excedente travam a mesma conta da peça: um leva, o outro é
+     * recusado, e o livre de Roda·Corte nunca fica negativo.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/report-reversals/{requestId}",
+        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
+    )
+    fun aReversalAndAStockLossNeverTakeTheSameExcess() {
+        val key = UUID.randomUUID()
+        val (order, report) = excessCut(key)
+        assertEquals(listOf(200), race(report))
+        val loss = mapOf("kind" to "loss", "quantity" to 5, "reason" to "Quebra", "stage" to "Corte")
+        val statuses = race(
+            putting("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to key)),
+            putting("$unitPath/stock/parts/$wheel/movements/${UUID.randomUUID()}", loss),
+        )
+        assertEquals(listOf(200, 409), statuses)
+        val cut = get("$unitPath/stock/parts/$wheel")["stages"].single { it["stage"].stringValue() == "Corte" }
+        assertEquals(0L, cut["free"].longValue())
+    }
+
     /** Quem tem `stock.write`, sem ser administrador, lança peças (ADR 0017). */
     private val stockKeeper by lazy {
         val id = UUID.randomUUID()

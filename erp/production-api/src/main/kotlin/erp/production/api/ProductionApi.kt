@@ -337,6 +337,11 @@ fun interface MaterialCosts {
     fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
 }
 
+/** Implementado por Custos: o R$/hora gravado de cada etapa da fábrica, pelo nome; a etapa sem taxa fica fora do mapa. */
+fun interface StageHourlyRates {
+    fun rates(plant: PlantId): Map<String, Money>
+}
+
 /** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */
 interface InternalCostGate {
     fun requireEstimate(plant: PlantId, order: UUID)
@@ -353,14 +358,6 @@ data class StageReported(
     val quantity: Int,
     val lost: Int,
 ) : PlantEvent
-
-/**
- * Implementado pelo Planejamento (ADR 0002). Na transação do estorno, depois da trava da OS, trava as peças na ordem da
- * separação e recusa quando o livre de alguma não cobre o que o estorno tira das concluídas ([parts]: peça → quantidade).
- */
-fun interface PartReversals {
-    fun requireFree(group: GroupId, plant: PlantId, parts: Map<UUID, Long>)
-}
 
 /** Um apontamento foi estornado: as peças voltaram à etapa e o consumo ao estoque. A repetição não publica outro fato. */
 data class StageReportReversed(override val plant: PlantId, val orderId: UUID, val reportId: UUID) : PlantEvent

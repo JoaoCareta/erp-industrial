@@ -13,6 +13,7 @@ import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import erp.stock.api.PartBalance
+import erp.stock.api.StockedParts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -283,5 +284,42 @@ class PartStageRulesTest {
             PartDetail.of(catalog, null, emptyList(), null, sheets, StagedStock(emptyList(), emptyMap(), costs), history)
         assertEquals(Money.of(BigDecimal.ONE), detail(true).history.items.single().unitCost)
         assertNull(detail(false).history.items.single().unitCost)
+    }
+
+    /** Economia: o estorno que tira peças das concluídas só passa se o livre de cada uma cobrir o que sai (antes no Planejamento). */
+    @Test fun aReversalTakesOnlyFreeCompletedParts() {
+        val (wheel, roof) = UUID.randomUUID() to UUID.randomUUID()
+        val balances = mapOf(wheel to PartBalance(10, 6), roof to PartBalance(3))
+        PartStages.requireReversible(mapOf(wheel to 4L, roof to 3L), null, balances, emptyList())
+        for (refused in listOf(mapOf(wheel to 5L), mapOf(roof to 4L), mapOf(UUID.randomUUID() to 1L))) {
+            conflict("As peças deste apontamento já seguiram no roteiro") {
+                PartStages.requireReversible(refused, null, balances, emptyList())
+            }
+        }
+    }
+
+    /**
+     * O estorno do apontamento com excedente no estoque: o pronto conta com as concluídas, uma vez (100 + 5 pedem 105 livres);
+     * o de uma etapa pede o livre da peça·etapa.
+     */
+    @Test fun aReversalTakesTheStockedExcessOnlyWhileItIsFree() {
+        fun excess(stage: String?) = StockedParts(UUID.randomUUID(), order, part, stage, 5, null)
+        assertEquals(setOf(part), PartStages.reversed(emptyMap(), excess("Corte")))
+        assertEquals(setOf(order, part), PartStages.reversed(mapOf(order to 1L), excess(null)))
+        assertEquals(emptySet<UUID>(), PartStages.reversed(emptyMap(), null))
+        val ready = mapOf(part to PartBalance(105, 1))
+        conflict("As peças deste apontamento já seguiram no roteiro") {
+            PartStages.requireReversible(mapOf(part to 100L), excess(null), ready, emptyList())
+        }
+        PartStages.requireReversible(mapOf(part to 100L), excess(null), mapOf(part to PartBalance(105)), emptyList())
+        PartStages.requireReversible(emptyMap(), excess(null), mapOf(part to PartBalance(5)), emptyList())
+        val cut = listOf(PartStageTotal(part, "Corte", 5, 1, 0), PartStageTotal(part, "Dobra", 5, 0, 0))
+        conflict("O excedente deste apontamento já saiu do estoque") {
+            PartStages.requireReversible(emptyMap(), excess("Corte"), emptyMap(), cut)
+        }
+        PartStages.requireReversible(emptyMap(), excess("Dobra"), emptyMap(), cut)
+        conflict("O excedente deste apontamento já saiu do estoque") {
+            PartStages.requireReversible(emptyMap(), excess("Lixa"), mapOf(part to PartBalance(50)), cut)
+        }
     }
 }

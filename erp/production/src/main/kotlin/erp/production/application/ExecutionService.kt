@@ -33,6 +33,7 @@ class ExecutionService(
     private val reports: StageReports,
     private val reservations: StockReservations,
     private val costs: MaterialCosts,
+    private val excess: ExcessEntries,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
 ) : StageTotals {
@@ -61,7 +62,7 @@ class ExecutionService(
     /**
      * O mesmo bloqueio protege a liberação, o saldo por etapa e a deduplicação da OS até o commit do consumo. O apontamento
      * baixa o consumo real de cada material e grava o previsto e o custo médio daquele momento (Economia). Sem [wholePlant], só
-     * o material previsto na etapa.
+     * o material previsto na etapa. O excedente que vai ao estoque de peças entra antes da baixa (OS → peças → materiais).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun report(access: PlantAccess, id: UUID, request: UUID, command: StageCommand, wholePlant: Boolean = true): Execution {
@@ -72,6 +73,7 @@ class ExecutionService(
         val used = ReportMaterials.of(order, before.reports, command, wholePlant)
         val prices = if (used.isEmpty()) emptyMap() else costs.average(access.group, plant, used.map { it.materialId }.toSet())
         val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
+        excess.enter(access, order, before.reports, materials, request, command)
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         reservations.consume(access.group, plant, id, request, ReportMaterials.debit(order, materials), access.actor, occurredAt)
         reports.insert(access, id, request, command, materials, occurredAt)

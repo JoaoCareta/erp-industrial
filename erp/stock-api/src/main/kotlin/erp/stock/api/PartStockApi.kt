@@ -1,8 +1,10 @@
 package erp.stock.api
 
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.UnitCost
 import java.util.UUID
 
 /** Saldo de uma peça na fábrica: físico e a parte reservada (manual mais separações em aberto). */
@@ -25,3 +27,24 @@ interface PartStock {
 
 /** Um lançamento alterou o saldo ou a reserva de uma peça na etapa [stage] (nula é a pronta). */
 data class PartMoved(override val plant: PlantId, val partId: UUID, val stage: String? = null) : PlantEvent
+
+/** As [quantity] peças da OS [orderId] que o apontamento [request] pôs no estoque na etapa [stage] (nula é a pronta). */
+data class StockedParts(
+    val request: UUID,
+    val orderId: UUID,
+    val partId: UUID,
+    val stage: String?,
+    val quantity: Int,
+    val unitCost: UnitCost?,
+)
+
+/** Peças que a Produção põe no estoque ou tira dele. Na transação de quem chama, depois da trava da OS; travam as peças. */
+interface PartStockEntries {
+    fun stock(plant: PlantId, parts: StockedParts, actor: Actor)
+
+    /**
+     * Estorna o apontamento: tira das prontas as [completed] (peça → quantidade concluídas na última etapa) e desfaz a entrada
+     * do [excess], com o movimento [reversal]. Recusa quando o livre não cobre o que sai.
+     */
+    fun reverse(group: GroupId, plant: PlantId, completed: Map<UUID, Long>, excess: StockedParts?, reversal: UUID, actor: Actor)
+}

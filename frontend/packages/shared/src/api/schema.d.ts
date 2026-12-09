@@ -1360,7 +1360,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo. */
+        /** Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo. */
         put: {
             parameters: {
                 query?: never;
@@ -1415,7 +1415,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro ou chave reutilizada com outros dados */
+                /** @description OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro, excedente do apontamento já saiu do estoque ou chave reutilizada com outros dados */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1439,7 +1439,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos. */
+        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos. */
         put: {
             parameters: {
                 query?: never;
@@ -5783,7 +5783,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Previsto exato de quantity concluídas e lost perdidas na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto dos kits que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa. */
+        /** Previsto exato de quantity concluídas e lost perdidas (e excess e excessLost do excedente, que contam nos insumos por peça e no material da etapa) na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto dos kits que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa. */
         get: {
             parameters: {
                 query: {
@@ -5791,6 +5791,10 @@ export interface paths {
                     stepIndex: number;
                     quantity: number;
                     lost?: number;
+                    /** @description Excedente concluído no apontamento; zero sem valor. */
+                    excess?: number;
+                    /** @description Excedente perdido no apontamento; zero sem valor. */
+                    excessLost?: number;
                 };
                 header?: never;
                 path: {
@@ -10143,6 +10147,21 @@ export interface components {
             lost?: number;
             /** @description A lista do consumo real, um item por material da OS, sem repetir; vazia é permitida. O objeto único da versão anterior é o ajuste sobre o previsto de um material. */
             consumption?: components["schemas"]["TypedConsumption"][] | components["schemas"]["StageConsumption"];
+            /**
+             * Format: int32
+             * @description Peças além do lote concluídas na etapa (excedente). Só depois que o lote da etapa se esgota; na primeira etapa da peça, até o lote da peça. Nunca vira kit.
+             */
+            excess?: number;
+            /**
+             * Format: int32
+             * @description Peças do excedente perdidas na etapa; na primeira etapa não há excedente para perder.
+             */
+            excessLost?: number;
+            /**
+             * @description Destino do excedente concluído: next segue para a próxima etapa, stock entra no estoque de peças daquela etapa, com o custo da OS. Obrigatório com excedente fora da última etapa; na última, o excedente entra pronto no estoque. Chave desconhecida: 400 "Destino do excedente inválido".
+             * @enum {string}
+             */
+            excessTo?: "next" | "stock";
         };
         OrderStage: {
             /** Format: int32 */
@@ -10163,6 +10182,8 @@ export interface components {
             parameters?: components["schemas"]["StepParameter"][];
             /** @description O que a baixa automática leva de cada material se todo o disponível da etapa for apontado; o Kanban preenche o apontamento com ele, repartido pelas peças apontadas. Omitido quando vazio. */
             planned?: components["schemas"]["PlannedMaterial"][];
+            /** @description Excedente disponível na etapa, fora do lote (available), em inteiro decimal exato; nunca vira kit. */
+            excess: string;
         };
         PlannedMaterial: {
             /** Format: uuid */
@@ -10232,6 +10253,21 @@ export interface components {
             occurredAt: string;
             /** @description O apontamento foi estornado; ausente quando não foi. */
             reversed?: boolean;
+            /**
+             * Format: int32
+             * @description Peças além do lote concluídas; ausente quando zero.
+             */
+            excess?: number;
+            /**
+             * Format: int32
+             * @description Peças do excedente perdidas; ausente quando zero.
+             */
+            excessLost?: number;
+            /**
+             * @description Destino do excedente concluído; ausente sem excedente ou na última etapa, em que ele entra pronto no estoque.
+             * @enum {string}
+             */
+            excessTo?: "next" | "stock";
         };
         OrderExecution: {
             /** Format: uuid */
@@ -11540,6 +11576,8 @@ export interface components {
             product?: boolean;
             /** @description Setor gravado na etapa do cartão; omitido na etapa antiga, que resolve o setor pelo nome. */
             sectorId?: string;
+            /** @description Excedente disponível na etapa do cartão, além do lote (quantity); zero no cartão final. */
+            excess: string;
         };
         StageTotal: {
             stage: string | null;
