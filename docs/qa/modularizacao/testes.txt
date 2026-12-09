@@ -685,7 +685,11 @@ ui|tests/domain-operations.test.ts#montagem > faltas para separar kits
 ui|tests/domain-operations.test.ts#montagem > textos de falta e de separação
 ui|tests/domain-operations.test.ts#movimentos de peças > descrição da operação
 ui|tests/domain-operations.test.ts#movimentos de peças > estorno uma única vez e nunca de estorno
+ui|tests/domain-operations.test.ts#movimentos de peças > fora de pronta só há inventário, ajuste para mais e perda
+ui|tests/domain-operations.test.ts#movimentos de peças > lança peças quem tem stock.write ou é administrador
 ui|tests/domain-operations.test.ts#movimentos de peças > lugar atual das peças
+ui|tests/domain-operations.test.ts#movimentos de peças > movimentos de sistema não são estornados pela tela
+ui|tests/domain-operations.test.ts#movimentos de peças > rótulo da peça mostra a etapa ou pronta
 ui|tests/domain-operations.test.ts#movimentos de peças > rótulos, operações manuais e fluxos
 ui|tests/domain-operations.test.ts#plural > singular só para um
 ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
@@ -975,18 +979,21 @@ ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra hist�
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS, a conferência e a pessoa no extrato do intermediário
 ui|tests/stock.test.tsx#UI-EST abrir 100 placas atualiza os saldos e o extrato do material
 ui|tests/stock.test.tsx#aba Peças filtra pelo produto e mostra em estoque, reservadas e livres
+ui|tests/stock.test.tsx#aba Peças mostra o saldo por etapa e o custo médio
 ui|tests/stock.test.tsx#aba Peças pede de novo a lista e o detalhe que falharam
-ui|tests/stock.test.tsx#administrador lança e estorna peças; quem não é administrador só consulta
+ui|tests/stock.test.tsx#administrador e responsável do estoque lançam peças; quem só consulta não lança
 ui|tests/stock.test.tsx#as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível
 ui|tests/stock.test.tsx#atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele é usado
 ui|tests/stock.test.tsx#conflito descarta a tentativa recusada e consulta o saldo atualizado
 ui|tests/stock.test.tsx#consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada
 ui|tests/stock.test.tsx#consumo no corte mostra a baixa e protege o vínculo com a OS
+ui|tests/stock.test.tsx#custo com três casas é recusado antes de enviar
 ui|tests/stock.test.tsx#encerramento identifica a OS e a quantidade liberada no extrato
 ui|tests/stock.test.tsx#entrada decimal e estorno confirmado conservam valor e origem
 ui|tests/stock.test.tsx#erro de consulta permite nova tentativa e trata lista vazia ou material inativo
 ui|tests/stock.test.tsx#extrato anda pelas páginas antigas e um lançamento volta para a mais recente
 ui|tests/stock.test.tsx#histórico da peça anda pelas páginas e volta à mais recente
+ui|tests/stock.test.tsx#inventário inicial por etapa envia etapa e custo
 ui|tests/stock.test.tsx#material com disponível negativo mostra Estoque negativo em destaque
 ui|tests/stock.test.tsx#material com saldo positivo não mostra o alerta de estoque negativo
 ui|tests/stock.test.tsx#mostra a conferência, a OS e o responsável pela entrada de produção interna
@@ -995,7 +1002,10 @@ ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
 ui|tests/stock.test.tsx#o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque
 ui|tests/stock.test.tsx#o subproduto com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
+ui|tests/stock.test.tsx#quem não vê custos não vê a coluna Custo médio nem o campo de custo
+ui|tests/stock.test.tsx#quem só consulta o estoque não vê o formulário de peças
 ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registrada pelo servidor
+ui|tests/stock.test.tsx#responsável do estoque sem administração lança e estorna peças
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
 ui|tests/stock.test.tsx#uma resposta perdida conserva a intenção após recarregar, incluindo o estorno
 ui|tests/subproduct-order.test.tsx#a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece
@@ -1135,6 +1145,7 @@ unit|erp.EconomyTest#eachRowUsesItsOwnSnapshotCost
 unit|erp.EconomyTest#onlyLineAndIndicatorTotalsAreRounded
 unit|erp.EconomyTest#productStepsAreNamedByTheProductRoute
 unit|erp.EconomyTest#reversedReportsDoNotCount
+unit|erp.EconomyTest#stockPartsShowWithCostOnlyForCosts
 unit|erp.EconomyTest#theLineCostIsTheAverageWeightedByTheActual
 unit|erp.EconomyTest#theQuantityDifferenceDecidesTheSide
 unit|erp.EconomyTest#uncostedMaterialShowsQuantitiesOnly
@@ -1416,6 +1427,20 @@ unit|erp.StepMaterialUseTest#anOrderWithPartSheetInputsKeepsEveryMaterialAutomat
 unit|erp.StepMaterialUseTest#inTheOldFormatOnlyTheStepMaterialIsAutomatic
 unit|erp.StepMaterialUseTest#thePieceStepMaterialLeavesPerReportedPiece
 unit|erp.StepMaterialUseTest#theProductStepMaterialLeavesPerKitAndTheDirectRestStaysInformed
+unit|erp.StockPartsRulesTest#closingReturnsWhatIsStillWaiting
+unit|erp.StockPartsRulesTest#manyOrdersReceiveAtOnce
+unit|erp.StockPartsRulesTest#materialReleaseIsProportional
+unit|erp.StockPartsRulesTest#needIsTheLotNotYetStarted
+unit|erp.StockPartsRulesTest#needsGoFromReadyToTheFirstStage
+unit|erp.StockPartsRulesTest#noNeedWithoutLotPartOrProduct
+unit|erp.StockPartsRulesTest#onlyNewPartsOfAProductOrderAreReceived
+unit|erp.StockPartsRulesTest#readyStockCountsInKitsButNotInCompletedParts
+unit|erp.StockPartsRulesTest#readyStockPaysTheBoxOfTheKitsItCompletes
+unit|erp.StockPartsRulesTest#releaseReservesOnlyWhatStockDoesNotCover
+unit|erp.StockPartsRulesTest#releaseSparesWhatStockCovers
+unit|erp.StockPartsRulesTest#reportsNeverPayTheBoxOfReadyStockKits
+unit|erp.StockPartsRulesTest#stockPartsCutLessAndJoinTheNextStep
+unit|erp.StockPartsRulesTest#targetFollowsTheDestinationRoute
 unit|erp.SubproductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
 unit|erp.SubproductSheetTest#aSubproductNeedsARawMaterialAndAStep
 unit|erp.SubproductSheetTest#onlyAClassifiedSubproductHasASubproductSheet
@@ -1490,6 +1515,27 @@ unit|erp.stock.application.MaterialWindowQueryTest#aWindowOfOneMaterialReadsOnly
 unit|erp.stock.application.ReleaseLocksTest#theClosureLocksEveryAccountOfTheOrderInOneRead
 unit|erp.stock.domain.PartStageRulesTest#aReversalTakesOnlyFreeCompletedParts
 unit|erp.stock.domain.PartStageRulesTest#aReversalTakesTheStockedExcessOnlyWhileItIsFree
+unit|erp.stock.domain.PartStageRulesTest#allocationGoesToTheOldestUpToItsNeed
+unit|erp.stock.domain.PartStageRulesTest#allocationTakesTheMostAdvancedTargetFirst
+unit|erp.stock.domain.PartStageRulesTest#freeIsCheckedPerStage
+unit|erp.stock.domain.PartStageRulesTest#gainEntersAtTheCurrentAverage
+unit|erp.stock.domain.PartStageRulesTest#historyHidesTheCostFromWhoDoesNotSeeCosts
+unit|erp.stock.domain.PartStageRulesTest#historyShowsStageCostAndOrderOnlyWhenPresent
+unit|erp.stock.domain.PartStageRulesTest#movingAverage
+unit|erp.stock.domain.PartStageRulesTest#offerablesReadReadyOnlyFromMovements
+unit|erp.stock.domain.PartStageRulesTest#openingIsOncePerPartAndStage
+unit|erp.stock.domain.PartStageRulesTest#readyAllocationKeepsThePhysical
+unit|erp.stock.domain.PartStageRulesTest#readyAverageIgnoresLotPiecesTakenOut
+unit|erp.stock.domain.PartStageRulesTest#readyOffersOnlyMovedStock
+unit|erp.stock.domain.PartStageRulesTest#replayComparesStageAndCost
+unit|erp.stock.domain.PartStageRulesTest#stageMustBeInTheRoutesExceptToReverse
+unit|erp.stock.domain.PartStageRulesTest#stageNamesLeaveOutTheLastStepOfEachRoute
+unit|erp.stock.domain.PartStageRulesTest#stageRowsShowTheAverageOnlyWithCosts
+unit|erp.stock.domain.PartStageRulesTest#stagesOtherThanReadyRefuseAssemblyMoves
+unit|erp.stock.domain.PartStageRulesTest#systemMovesAreNotManual
+unit|erp.stock.domain.PartStageRulesTest#theLedgerChecksTheBalanceOfItsStage
+unit|erp.stock.domain.PartStageRulesTest#typedCostIsOnlyForTheOpeningOfWhoSeesCosts
+unit|erp.stock.domain.PartStageRulesTest#unvaluedOpeningKeepsTheAverageNull
 unit|erp.stock.domain.PartStockRulesTest#aPartBalanceAddsTheRoutingAndManualMovesAndTakesWhatSeparationsUsed
 unit|erp.stock.domain.PartStockRulesTest#aPartDetailSplitsWhereThePhysicalCameFrom
 unit|erp.stock.domain.PartStockRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve
@@ -1499,8 +1545,11 @@ unit|erp.stock.domain.PartStockRulesTest#partUsesKeepTheLatestVersionOfEachProdu
 unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
 unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
 unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
+unit|erp.stock.domain.ReportDebitTest#aBatchSharesTheFreeBalanceInOrder
 unit|erp.stock.domain.ReportDebitTest#aMaterialWithoutAccountIsRefusedWithWhatIsMissing
+unit|erp.stock.domain.ReportDebitTest#aReductionNeverGoesBelowWhatIsLeft
 unit|erp.stock.domain.ReportDebitTest#theReservationGoesFirstAndTheFreeBalanceTakesWhatPassesIt
+unit|erp.stock.domain.ReportDebitTest#usedLotsShrinkForTheNextDebit
 unit|erp.stock.domain.ShortageCoverTest#nothingIsCoveredWithoutFreeBalanceAccountOrTheSameUnit
 unit|erp.stock.domain.ShortageCoverTest#theCoverNeverGoesBeyondTheShortageNorTheFreeBalance
 unit|erp.stock.domain.ShortageCoverTest#theOldestOrderIsCoveredFirstAndTheNewestTakesWhatIsLeft

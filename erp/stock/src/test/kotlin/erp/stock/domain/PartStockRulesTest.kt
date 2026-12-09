@@ -84,13 +84,13 @@ class PartStockRulesTest {
         )
         val sheets = PartSheets(mapOf(part to uses), mapOf(part to listOf("Corte")))
         val detail = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), 30, manual, AssemblyEffect(5, 10), sheets, noStages, history)
-        val expected = PartDetail(part, "CH-A", "Chalé A", 30, 20, 11, 39, 11, 28, uses, history, null, emptyList(), listOf("Corte"))
+        val expected = PartDetail(part, "CH-A", "Chalé A", 30, 20, 11, 39, 11, 28, uses, history, null, emptyList(), listOf("Corte"), true)
         assertEquals(expected, detail)
         assertEquals(detail.physical, detail.produced + detail.adjusted - detail.assembled)
         assertEquals(
             """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":30,"adjusted":20,"assembled":11,"physical":39,""" +
                 """"reserved":11,"free":28,"usedIn":[{"productId":"${uses[0].productId}","productName":"Vila Natalina 1",""" +
-                """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"]}""",
+                """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"],"showsCosts":true}""",
             json.writeValueAsString(detail),
         )
         val empty = PartDetail.of(
@@ -102,7 +102,8 @@ class PartStockRulesTest {
             noStages,
             history,
         )
-        assertEquals(PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, emptyList(), history, null, emptyList(), emptyList()), empty)
+        val none = PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, emptyList(), history, null, emptyList(), emptyList(), true)
+        assertEquals(none, empty)
     }
 
     private fun sheet(product: UUID, name: String, version: Int, vararg lines: Pair<UUID?, Int>, output: PublishedOutput? = null) =

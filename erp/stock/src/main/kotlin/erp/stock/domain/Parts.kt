@@ -114,6 +114,8 @@ data class PartDetail(
     val averageCost: Money?,
     val stages: List<PartStageRow>,
     val stageNames: List<String>,
+    /** A conta vê custos do estoque (`stock.data.costs`): a tela mostra o custo médio e pede o custo do inventário. */
+    val showsCosts: Boolean,
 ) {
     companion object {
         private val ASSEMBLING = setOf(PartMoveKind.ASSEMBLY, PartMoveKind.ASSEMBLE_RESERVED)
@@ -142,7 +144,7 @@ data class PartDetail(
             return PartDetail(
                 part.id, part.code, part.name, completed ?: 0, adjusted, assembled, balance.physical, balance.reserved,
                 balance.free, sheets.uses[part.id].orEmpty(), shown, staged.average(part.id, null), staged.rows(part.id),
-                sheets.stages[part.id].orEmpty(),
+                sheets.stages[part.id].orEmpty(), staged.costs,
             )
         }
     }

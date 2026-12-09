@@ -22,6 +22,8 @@ export type EntryField = {
   options?: { value: string; label: string }[];
   maxLength?: number;
   defaultValue?: string;
+  /** Decimal que pode ficar vazio: vazio segue como texto vazio. */
+  optional?: boolean;
   /** Esvazia o campo quando um dos campos listados muda, como o preço negociado ao trocar o canal. */
   clearWhen?: string[];
   /** Valor sugerido quando um campo de `clearWhen` muda, no lugar de esvaziar. A pessoa pode alterá-lo em seguida. */
@@ -47,7 +49,7 @@ export function convertEntry(fields: EntryField[], raw: Raw): EntryValues | null
     const text = raw[field.name] ?? "";
     if (field.kind === "integer") values[field.name] = Number(text);
     else if (isDecimal(field)) {
-      const decimal = parseDecimal(text);
+      const decimal = field.optional && text === "" ? "" : parseDecimal(text);
       if (decimal === null) return null;
       values[field.name] = decimal;
     } else values[field.name] = text;
@@ -58,13 +60,19 @@ export function convertEntry(fields: EntryField[], raw: Raw): EntryValues | null
 const isRaw = (value: unknown): value is Raw =>
   isRecord(value) && Object.values(value).every((v) => typeof v === "string");
 
-function parser(fields: EntryField[]) {
+/** Os campos conforme os valores, como uma operação que pede um campo a mais; na tela, os do envio pendente. */
+type Fields = EntryField[] | ((values: Raw) => EntryField[]);
+const fieldsAt = (fields: Fields, values: Raw) => (typeof fields === "function" ? fields(values) : fields);
+const fieldsShown = (fields: Fields, pending: Intent | null | undefined, values: Raw) =>
+  fieldsAt(fields, pending?.values ?? values);
+
+function parser(fields: Fields) {
   return (raw: unknown): Intent | null =>
     isRecord(raw) &&
     typeof raw.id === "string" &&
     /^[a-f0-9-]{36}$/i.test(raw.id) &&
     isRaw(raw.values) &&
-    fields.every((f) => typeof (raw.values as Raw)[f.name] === "string") &&
+    fieldsAt(fields, raw.values).every((f) => typeof (raw.values as Raw)[f.name] === "string") &&
     (raw.payload === undefined || isRaw(raw.payload)) &&
     (raw.draftKey === undefined || typeof raw.draftKey === "string")
       ? (raw as Intent)
@@ -80,7 +88,7 @@ type Props = {
   /** Nome do comando na unidade, como `sales.dispatch`. A chave inclui a pessoa e a unidade. */
   command: string;
   label: string;
-  fields: EntryField[];
+  fields: Fields;
   /** Texto de apoio. Num envio pendente, `submitted` é a carga guardada (a de `capture`, quando houver). */
   preview?: (values: Raw, submitted?: Raw) => string;
   /** Campo só de leitura, calculado dos valores, mostrado logo depois do campo `after`; não é enviado. */
@@ -132,6 +140,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const [message, setMessage] = useState("");
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
   const hint = preview?.(values, pending?.payload ?? pending?.values);
+  const shownFields = fieldsShown(fields, pending, values);
   function confirmed(form: HTMLFormElement, intent: Intent) {
     form.reset();
     setValues({});
@@ -140,11 +149,11 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     setMessage("Registro confirmado.");
   }
   async function send(form: HTMLFormElement) {
-    const intent = pending ?? createIntent(props, read(form, fields));
+    const intent = pending ?? createIntent(props, read(form, shownFields));
     if (intent === null) return setMessage(refused + refusedHint);
     const base = intent.payload ?? intent.values;
-    const converted = convertEntry(fields, base);
-    if (converted === null) return setMessage(decimalMessage(fields, base));
+    const converted = convertEntry(fieldsAt(fields, base), base);
+    if (converted === null) return setMessage(decimalMessage(fieldsAt(fields, base), base));
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
     if (outcome.status === "confirmed") confirmed(form, intent);
     else if (outcome.status === "refused") {
@@ -155,20 +164,20 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   }
   return (
     <form
-      className={formClass(fields)}
+      className={formClass(shownFields)}
       onChange={(e) => {
-        clearDependents(e.currentTarget, fields, e.target);
-        setValues(read(e.currentTarget, fields));
+        clearDependents(e.currentTarget, shownFields, e.target);
+        setValues(read(e.currentTarget, shownFields));
       }}
       onSubmit={(e) => {
         e.preventDefault();
         void send(e.currentTarget);
       }}
     >
-      {fields.length > 0 && (
+      {shownFields.length > 0 && (
         <fieldset disabled={!!pending || busy}>
           <legend>{label}</legend>
-          {fields.map((f) => (
+          {shownFields.map((f) => (
             <React.Fragment key={f.name}>
               <EntryInput field={f} stored={pending?.values[f.name]} storedLabel={pending?.payload?.[f.name]} />
               {shown?.after === f.name && (

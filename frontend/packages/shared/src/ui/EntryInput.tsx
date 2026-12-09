@@ -55,7 +55,11 @@ export function EntryInput({ field, stored, storedLabel }: Readonly<InputProps>)
     return (
       <label>
         {field.label}
-        <AmountInput required name={field.name} defaultValue={moneyText(stored ?? field.defaultValue ?? "")} />
+        <AmountInput
+          required={!field.optional}
+          name={field.name}
+          defaultValue={moneyText(stored ?? field.defaultValue ?? "")}
+        />
       </label>
     );
   const type = inputType(field.kind);
@@ -63,7 +67,7 @@ export function EntryInput({ field, stored, storedLabel }: Readonly<InputProps>)
     <label>
       {field.label}
       <input
-        required
+        required={!field.optional}
         name={field.name}
         type={type}
         inputMode={field.kind === "decimal" ? "decimal" : undefined}

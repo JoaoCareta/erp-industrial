@@ -11317,6 +11317,8 @@ export interface components {
             stages: components["schemas"]["PartStageRow"][];
             /** @description Etapas da peça nos roteiros vigentes, sem a última de cada roteiro (a pronta) */
             stageNames: string[];
+            /** @description A conta vê os custos do estoque (stock.data.costs): o custo médio e o custo unitário do inventário inicial */
+            showsCosts: boolean;
         };
         PartCapacity: {
             /** Format: uuid */

@@ -18,18 +18,36 @@ export const moveLabels: Record<string, string> = {
   assembly: "Montagem",
   assembleReserved: "Montar peças reservadas",
   loss: "Perda confirmada",
+  gain: "Ajuste para mais",
   reversal: "Estorno",
+  excess: "Excedente da OS",
+  allocate: "Reserva automática para OS",
+  giveBack: "Devolução da OS",
 };
+
+/** Os de sistema e o estorno não se escolhem: os de sistema nascem da OS e se desfazem por ela. */
+const notChosen = new Set(["reversal", "excess", "allocate", "giveBack"]);
 
 /** Operações que a pessoa escolhe; o estorno nasce de um movimento existente. */
 export const manualMoves = Object.entries(moveLabels)
-  .filter(([kind]) => kind !== "reversal")
+  .filter(([kind]) => !notChosen.has(kind))
   .map(([value, label]) => ({ value, label }));
 
-/** Um movimento é estornado uma única vez, e estornos não são estornados. */
+/** Fora da pronta só há inventário inicial, ajuste para mais e perda (e o estorno deles). */
+const staged = new Set(["opening", "gain", "loss"]);
+
+/** Operações da etapa escolhida; `null` é a pronta. */
+export const movesAt = (stage: string | null) =>
+  stage === null ? manualMoves : manualMoves.filter((move) => staged.has(move.value));
+
+/** Só um movimento manual é estornado pela tela, uma única vez; estornos não são estornados. */
 export function canReverse(move: Pick<PieceMove, "kind" | "reversed">): boolean {
-  return move.kind !== "reversal" && !move.reversed;
+  return !notChosen.has(move.kind) && !move.reversed;
 }
+
+/** Lança e estorna peças quem lança no estoque ou é administrador (ADR 0017). */
+export const canMovePart = ({ actions, managed }: { actions: readonly string[]; managed?: boolean }) =>
+  actions.includes(managed ? "stock.write.unit" : "stock.write") || actions.includes("admin.open");
 
 type Side = "free" | "reserved";
 const sides: Record<Side, string> = { free: "Livre", reserved: "Reservado" };
@@ -41,9 +59,11 @@ export const moveFlow: Record<string, [Side | null, Side | null]> = {
   assembly: ["free", null],
   assembleReserved: ["reserved", null],
   loss: ["free", null],
+  gain: [null, "free"],
 };
 const outside: Record<string, string> = {
   opening: "Inventário inicial",
+  gain: "Ajuste para mais",
   assembly: "Consumo na montagem",
   assembleReserved: "Consumo na montagem",
   loss: "Baixa por perda",

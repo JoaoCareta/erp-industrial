@@ -11350,7 +11350,8 @@
           },
           "averageCost": {"type": "string", "nullable": true, "description": "Custo médio da peça pronta em reais; nulo sem custo ou sem stock.data.costs"},
           "stages": {"type": "array", "items": {"$ref": "#/components/schemas/PartStageRow"}, "description": "Etapas em que a peça parou, pela ordem alfabética"},
-          "stageNames": {"type": "array", "items": {"type": "string"}, "description": "Etapas da peça nos roteiros vigentes, sem a última de cada roteiro (a pronta)"}
+          "stageNames": {"type": "array", "items": {"type": "string"}, "description": "Etapas da peça nos roteiros vigentes, sem a última de cada roteiro (a pronta)"},
+          "showsCosts": {"type": "boolean", "description": "A conta vê os custos do estoque (stock.data.costs): o custo médio e o custo unitário do inventário inicial"}
         },
         "required": [
           "partId",
@@ -11366,7 +11367,8 @@
           "history",
           "averageCost",
           "stages",
-          "stageNames"
+          "stageNames",
+          "showsCosts"
         ]
       },
       "PartCapacity": {

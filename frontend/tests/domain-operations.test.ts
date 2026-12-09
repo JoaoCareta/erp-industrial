@@ -18,14 +18,24 @@ import {
   type Part,
 } from "../packages/planning/src/domain/assembly";
 import {
+  canMovePart,
   canReverse,
   currentPlace,
   describeMove,
   manualMoves,
   moveFlow,
   moveLabels,
+  movesAt,
   type PieceMove,
 } from "../packages/stock/src/domain/partMovements";
+import {
+  freeAt,
+  partStageLabel,
+  READY,
+  stageOf,
+  stageOptions,
+  stockStageLabel,
+} from "../packages/stock/src/domain/partStages";
 import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
 import {
   canReverse as canReverseStock,
@@ -84,7 +94,11 @@ describe("movimentos de peças", () => {
       assembly: "Montagem",
       assembleReserved: "Montar peças reservadas",
       loss: "Perda confirmada",
+      gain: "Ajuste para mais",
       reversal: "Estorno",
+      excess: "Excedente da OS",
+      allocate: "Reserva automática para OS",
+      giveBack: "Devolução da OS",
     });
     expect(manualMoves).toEqual([
       { value: "opening", label: "Inventário inicial" },
@@ -93,6 +107,7 @@ describe("movimentos de peças", () => {
       { value: "assembly", label: "Montagem" },
       { value: "assembleReserved", label: "Montar peças reservadas" },
       { value: "loss", label: "Perda confirmada" },
+      { value: "gain", label: "Ajuste para mais" },
     ]);
     expect(moveFlow).toEqual({
       opening: [null, "free"],
@@ -101,7 +116,55 @@ describe("movimentos de peças", () => {
       assembly: ["free", null],
       assembleReserved: ["reserved", null],
       loss: ["free", null],
+      gain: [null, "free"],
     });
+  });
+
+  test("rótulo da peça mostra a etapa ou pronta", () => {
+    expect(stockStageLabel(null)).toBe("pronta");
+    expect(stockStageLabel(undefined)).toBe("pronta");
+    expect(stockStageLabel("Corte")).toBe("Corte");
+    expect(partStageLabel("Chalé", "Corte")).toBe("Chalé · Corte");
+    expect(partStageLabel("Chalé", null)).toBe("Chalé · pronta");
+    expect(stageOptions(["Corte", "Pintura"])).toEqual([
+      { value: READY, label: "Pronta" },
+      { value: "Corte", label: "Corte" },
+      { value: "Pintura", label: "Pintura" },
+    ]);
+    // Nenhuma etapa tem nome em branco: o servidor apara os nomes.
+    expect(READY.trim()).toBe("");
+    expect([stageOf(READY), stageOf("Corte"), stageOf(undefined)]).toEqual([null, "Corte", null]);
+    const part = { free: 7, stages: [{ stage: "Corte", free: 3 }] };
+    expect([freeAt(part, null), freeAt(part, "Corte"), freeAt(part, "Pintura")]).toEqual([7, 3, 0]);
+  });
+
+  test("fora de pronta só há inventário, ajuste para mais e perda", () => {
+    expect(movesAt(null)).toEqual(manualMoves);
+    expect(movesAt("Corte")).toEqual([
+      { value: "opening", label: "Inventário inicial" },
+      { value: "loss", label: "Perda confirmada" },
+      { value: "gain", label: "Ajuste para mais" },
+    ]);
+  });
+
+  test("movimentos de sistema não são estornados pela tela", () => {
+    const entry = (kind: string) => ({ kind, reversed: false });
+    expect(["excess", "allocate", "giveBack", "gain", "opening"].map((kind) => canReverse(entry(kind)))).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  test("lança peças quem tem stock.write ou é administrador", () => {
+    expect(canMovePart({ actions: ["stock.read", "stock.write"] })).toBe(true);
+    expect(canMovePart({ actions: ["stock.read", "admin.open"] })).toBe(true);
+    expect(canMovePart({ actions: ["stock.read"] })).toBe(false);
+    expect(canMovePart({ actions: ["stock.unit", "stock.write.unit"], managed: true })).toBe(true);
+    expect(canMovePart({ actions: ["stock.unit", "stock.write"], managed: true })).toBe(false);
+    expect(canMovePart({ actions: ["stock.unit", "admin.open"], managed: true })).toBe(true);
   });
 
   test("estorno uma única vez e nunca de estorno", () => {
@@ -141,6 +204,7 @@ describe("movimentos de peças", () => {
     );
     expect(describeMove("assembleReserved", { free: 0 }, 2)).toBe("De: Reservado → Para: Consumo na montagem");
     expect(describeMove("loss", { free: 5 }, 2)).toBe("De: Livre (5) → Para: Baixa por perda");
+    expect(describeMove("gain", { free: 5 }, 2)).toBe("De: Ajuste para mais → Para: Livre (5)");
     expect(describeMove("", { free: 5 }, 2)).toBe(
       "Escolha a peça e a operação para ver de onde as peças saem e para onde vão.",
     );

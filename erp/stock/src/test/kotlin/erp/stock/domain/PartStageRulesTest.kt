@@ -286,6 +286,7 @@ class PartStageRulesTest {
             PartDetail.of(catalog, null, emptyList(), null, sheets, StagedStock(emptyList(), emptyMap(), costs), history)
         assertEquals(Money.of(BigDecimal.ONE), detail(true).history.items.single().unitCost)
         assertNull(detail(false).history.items.single().unitCost)
+        assertEquals(listOf(true, false), listOf(detail(true).showsCosts, detail(false).showsCosts))
     }
 
     /** Economia: o estorno que tira peças das concluídas só passa se o livre de cada uma cobrir o que sai (antes no Planejamento). */
