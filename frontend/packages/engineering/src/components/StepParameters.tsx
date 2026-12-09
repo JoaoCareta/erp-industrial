@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useRef, useState } from "react";
+import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import { cleanText, INFO_MAX, MINUTES_MAX, PARAMETERS_MAX, STEP_NAME_MAX, type StepParameter } from "../domain/sheet";
@@ -16,8 +17,6 @@ export type Per = "kit" | "peça" | "unidade";
 /** A unidade dos parâmetros e se a etapa aceita material, definidos pelo roteiro que monta os cartões. */
 export const StepUnit = createContext<{ per: Per; materials: boolean }>({ per: "kit", materials: true });
 
-/** Menor quantidade com seis casas, como o servidor aceita. */
-const SMALLEST = 0.000001;
 const kindLabels: Record<StepParameter["kind"], string> = { time: "Tempo", material: "Material", info: "Informativo" };
 const numberOrNone = (text: string) => (text ? Number(text) : undefined);
 
@@ -30,9 +29,9 @@ function ParameterValue({ parameter, used, replace, all, onCatalog }: Readonly<V
         <input
           type="number"
           required
-          min={SMALLEST}
+          min={TYPED_STEP}
           max={MINUTES_MAX}
-          step={SMALLEST}
+          step={TYPED_STEP}
           value={parameter.minutes ?? ""}
           onChange={(e) => replace({ ...parameter, minutes: numberOrNone(e.target.value) })}
         />
@@ -70,8 +69,8 @@ function ParameterValue({ parameter, used, replace, all, onCatalog }: Readonly<V
         <input
           type="number"
           required
-          min={SMALLEST}
-          step={SMALLEST}
+          min={TYPED_STEP}
+          step={TYPED_STEP}
           value={parameter.quantity ?? ""}
           onChange={(e) => replace({ ...parameter, quantity: numberOrNone(e.target.value) })}
         />

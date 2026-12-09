@@ -10191,7 +10191,7 @@ export interface components {
             /** Format: uuid */
             unitId: string;
             /**
-             * @description Quantidade maior que zero em DECIMAL(18,6).
+             * @description Quantidade maior que zero, digitada com até duas casas (ADR 0016); o saldo guarda DECIMAL(18,6).
              * @example 100
              */
             quantity: string;

@@ -1,4 +1,5 @@
 import React from "react";
+import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import type { Catalog, Kind } from "../domain/catalog";
 import { cutCapacity, cuttingMinutesPerKit, cuttingStep } from "../domain/cutting";
 import type { Piece } from "../domain/sheet";
@@ -31,7 +32,7 @@ function CutFields({ piece, update, per }: Readonly<Pick<Props, "piece" | "updat
           <input
             type="number"
             min="0"
-            step={key === "piecesPerPlate" ? 1 : "any"}
+            step={key === "piecesPerPlate" ? 1 : TYPED_STEP}
             value={piece[key] ?? ""}
             onChange={(e) =>
               update({

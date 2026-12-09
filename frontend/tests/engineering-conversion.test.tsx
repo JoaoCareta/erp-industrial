@@ -112,7 +112,7 @@ test("a conversão mostra os roteiros lado a lado, leva os itens diretos à esco
   fireEvent.change(within(chaletPart).getByLabelText("Insumo da peça"), { target: { value: "COLA" } });
   fireEvent.click(within(chaletPart).getByRole("button", { name: "COLA · Cola" }));
   fireEvent.change(within(chaletPart).getByLabelText("Quantidade por peça", { exact: true }), {
-    target: { value: "0.002" },
+    target: { value: "0.01" },
   });
   const housePart = within(form).getByRole("group", { name: "Casinha · 2 por kit" });
   expect(within(housePart).queryAllByRole("radio")).toEqual([]);
@@ -128,7 +128,7 @@ test("a conversão mostra os roteiros lado a lado, leva os itens diretos à esco
     version: 2,
     parts: {
       chale: {
-        inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.002 }],
+        inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.01 }],
         steps: [step("Corte"), step("Pintura")],
       },
       casinha: { inputs: [], steps: [step("Corte")] },
@@ -158,8 +158,17 @@ test("a quantidade inválida não sai da tela e a recusa diz de qual peça é; c
   });
   expect(write).not.toHaveBeenCalled();
   expect(
-    screen.getByText("Chalé: Insumo 1: informe a quantidade por peça com até 12 dígitos inteiros e 6 casas decimais."),
+    screen.getByText("Chalé: Insumo 1: informe a quantidade por peça com até 12 dígitos inteiros e 2 casas decimais."),
   ).toBeTruthy();
+  // ADR 0016: a quantidade com mais de duas casas também não sai da tela, com a recusa do servidor.
+  fireEvent.change(within(chaletPart).getByLabelText("Quantidade por peça", { exact: true }), {
+    target: { value: "0.125" },
+  });
+  await act(async () => {
+    fireEvent.submit(form);
+  });
+  expect(write).not.toHaveBeenCalled();
+  expect(screen.getByText("Chalé: Informe no máximo 2 casas decimais")).toBeTruthy();
   fireEvent.click(within(form).getByRole("button", { name: "Cancelar conversão" }));
   expect(screen.queryByRole("form", { name: "Converter para fichas de peça" })).toBeNull();
   expect(button("Editar composição")).toBeTruthy();
@@ -190,7 +199,7 @@ test("quem não edita fichas não vê a conversão", async () => {
 });
 
 test("a peça com ficha publicada usa essa ficha por padrão, sem rascunho; criar rascunho novo é escolha explícita", async () => {
-  const publishedSheet = { inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.002 }], steps: ["Corte"] };
+  const publishedSheet = { inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.01 }], steps: ["Corte"] };
   const [chaletProposal, houseProposal] = proposal.parts;
   const withPublished = {
     ...proposal,

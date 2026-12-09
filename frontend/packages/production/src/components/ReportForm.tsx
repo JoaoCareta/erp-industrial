@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { INT_MAX } from "@erp/shared/commands/intent";
-import { parsePositiveDecimal } from "@erp/shared/domain/decimal";
+import { decimalRefusal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { MaterialUse, ReportData } from "../domain/execution";
 
 /** Rótulos do material do apontamento: nenhum automático, alguns (a OS antiga com material de etapa) ou todos. */
@@ -49,7 +49,12 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
     if (!material) return save(quantity, null, lost);
     const decimal = parsePositiveDecimal(amount);
     if (decimal === null)
-      return setError("Informe " + (automatic ? "um ajuste" : "um consumo") + " positivo com até seis casas decimais.");
+      return setError(
+        decimalRefusal(
+          amount,
+          "Informe " + (automatic ? "um ajuste" : "um consumo") + " positivo com até duas casas decimais.",
+        ),
+      );
     save(quantity, { materialId: material.materialId, quantity: kind === "sobra" ? "-" + decimal : decimal }, lost);
   }
   return (

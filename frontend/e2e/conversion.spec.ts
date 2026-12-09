@@ -5,7 +5,7 @@ import { addCatalogItem, countingUnit, loginToFactory, stepSectors } from "./cat
 /**
  * Composição, 4.7: a Vila no formato antigo tem o Chalé com corte e montagem na linha (3 por kit, 2 minutos de montagem por
  * kit) e a placa branca pintada como item direto. "Converter para fichas de peça" cria o rascunho da ficha do Chalé, com a
- * placa do corte distribuída nela e 0,666667 minuto de montagem por peça, e o da Vila; nenhuma versão é publicada.
+ * placa do corte distribuída nela e 0,67 minuto de montagem por peça (duas casas, ADR 0016), e o da Vila; nenhuma versão é publicada.
  */
 test("a conversão assistida cria os rascunhos das fichas das peças sem publicar", async ({ page }) => {
   const authorization = await loginToFactory(page);
@@ -79,5 +79,5 @@ test("a conversão assistida cria os rascunhos das fichas das peças sem publica
   const { draft: open } = (await partDraft.json()) as { draft: { sheet: { steps: Step[] } } };
   // Os 2 min por kit da montagem, ÷ 3 Chalés, viram o Tempo da etapa na ficha da peça.
   const times = open.sheet.steps.find((step) => step.name === assembly)?.parameters.filter((p) => p.kind === "time");
-  expect(times?.map((p) => p.minutes)).toEqual([0.666667]);
+  expect(times?.map((p) => p.minutes)).toEqual([0.67]);
 });

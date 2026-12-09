@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { refusalDetail } from "../api/http";
 import { isRecord } from "../commands/intent";
 import { useIdempotentCommand } from "../commands/useIdempotentCommand";
-import { parseDecimal } from "../domain/decimal";
+import { hasExtraPlaces, parseDecimal, TYPED_DECIMALS_REFUSAL } from "../domain/decimal";
 import { usePlantSession } from "../session/PlantSession";
 import { EntryInput } from "./EntryInput";
 import { formText } from "./forms";
@@ -32,7 +32,13 @@ type Raw = Record<string, string>;
 /** `payload`: carga congelada no primeiro envio por `capture`; `draftKey`: rascunho que originou a entrada. */
 type Intent = { id: string; values: Raw; payload?: Raw; draftKey?: string };
 
-const decimalError = "Informe um número com até 12 dígitos inteiros e seis casas decimais.";
+const decimalError = "Informe um número com até 12 dígitos inteiros e duas casas decimais.";
+const isDecimal = (field: EntryField) => field.kind === "decimal" || field.kind === "money";
+/** A recusa do decimal fora do formato: a de casas a mais, como o servidor a diz (ADR 0016), ou a do formato. */
+const decimalMessage = (fields: EntryField[], raw: Raw) =>
+  fields.some((field) => isDecimal(field) && hasExtraPlaces(raw[field.name] ?? ""))
+    ? TYPED_DECIMALS_REFUSAL
+    : decimalError;
 
 /** Converte os textos do formulário. Devolve `null` quando um decimal é inválido. */
 export function convertEntry(fields: EntryField[], raw: Raw): EntryValues | null {
@@ -40,7 +46,7 @@ export function convertEntry(fields: EntryField[], raw: Raw): EntryValues | null
   for (const field of fields) {
     const text = raw[field.name] ?? "";
     if (field.kind === "integer") values[field.name] = Number(text);
-    else if (field.kind === "decimal" || field.kind === "money") {
+    else if (isDecimal(field)) {
       const decimal = parseDecimal(text);
       if (decimal === null) return null;
       values[field.name] = decimal;
@@ -138,7 +144,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     if (intent === null) return setMessage(refused + refusedHint);
     const base = intent.payload ?? intent.values;
     const converted = convertEntry(fields, base);
-    if (converted === null) return setMessage(decimalError);
+    if (converted === null) return setMessage(decimalMessage(fields, base));
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
     if (outcome.status === "confirmed") confirmed(form, intent);
     else if (outcome.status === "refused") {

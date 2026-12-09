@@ -59,15 +59,28 @@ describe("ficha do subproduto no editor", () => {
 
   test("recusa quantidade fora do formato antes de enviar", () => {
     const line = editor.lines[0];
-    for (const perUnit of ["0", "", "-1", "1.0000001", "abc"]) {
+    for (const perUnit of ["0", "", "-1", "abc"]) {
       const lines = [
         { ...line, key: 1, perUnit: "1" },
         { ...line, key: 2, perUnit },
       ];
       expect(() => toSubproductSheet({ ...editor, lines })).toThrow(
-        "Matéria-prima 2: informe a quantidade por unidade com até 12 dígitos inteiros e 6 casas decimais.",
+        "Matéria-prima 2: informe a quantidade por unidade com até 12 dígitos inteiros e 2 casas decimais.",
       );
     }
+  });
+
+  /** ADR 0016: o salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. */
+  test("a ficha do subproduto abre com duas casas e recusa antes de enviar o número com mais casas", () => {
+    const precise = { ...published, materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.125 }] };
+    const opened = editSubproduct({ ...precise, stageMinutes: { pintura: 1.005 } }, [{ id: "pint", name: "Pintura" }]);
+    expect(opened).toEqual({
+      lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0.13" }],
+      steps: [pintura(1.01)],
+    });
+    const typed = "Informe no máximo 2 casas decimais";
+    expect(() => toSubproductSheet({ ...editor, lines: [{ ...editor.lines[0], perUnit: "0,125" }] })).toThrow(typed);
+    expect(() => toSubproductSheet({ ...editor, steps: [pintura(7.125)] })).toThrow(typed);
   });
 });
 

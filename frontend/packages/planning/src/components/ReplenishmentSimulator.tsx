@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import { currentWeek } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
@@ -63,7 +64,7 @@ export function ReplenishmentSimulator() {
         </label>
         <label>
           Limite na unidade do material{" "}
-          <input name="threshold" type="number" step="any" min="0" placeholder="Consumo do período" />
+          <input name="threshold" type="number" step={TYPED_STEP} min="0" placeholder="Consumo do período" />
         </label>
         <button type="submit">Simular reposição</button>
       </form>

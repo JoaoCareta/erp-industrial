@@ -1,4 +1,5 @@
 import React from "react";
+import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import {
@@ -43,8 +44,8 @@ function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace
       Quantidade por kit{" "}
       <input
         type="number"
-        min={0.000001}
-        step={0.000001}
+        min={TYPED_STEP}
+        step={TYPED_STEP}
         required
         value={item.quantity}
         onChange={(e) => replace({ ...item, quantity: e.target.value })}

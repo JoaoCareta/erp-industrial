@@ -30,7 +30,7 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
         { name: "material", label: "Matéria-prima", options },
         { name: "supplier", label: "Fornecedor", maxLength: 160 },
         { name: "date", label: "Data da compra", kind: "date" },
-        { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.000001" },
+        { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.01" },
         { name: "amount", label: "Valor total (R$)", kind: "money" },
       ]}
       submit={(id, { material, ...values }) => {

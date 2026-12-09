@@ -1,4 +1,5 @@
 import React from "react";
+import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { itemsOf, type Catalog, type Kind } from "../domain/catalog";
 import { blankSubproductLine, type EditableSubproduct, type SubproductLine } from "../domain/subproduct";
@@ -36,8 +37,8 @@ function MaterialFields({ line, legend, all, replace, remove, onCatalog }: Reado
         Quantidade por unidade{" "}
         <input
           type="number"
-          min={0.000001}
-          step={0.000001}
+          min={TYPED_STEP}
+          step={TYPED_STEP}
           required
           value={line.perUnit}
           onChange={(e) => replace({ ...line, perUnit: e.target.value })}

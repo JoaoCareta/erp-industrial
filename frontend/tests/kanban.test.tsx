@@ -356,6 +356,11 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   await change("Quantidade consumida", "0,0000007");
   fireEvent.submit(form);
   expect(put).toBe(0);
+  // ADR 0016: o consumo digitado tem no máximo duas casas, com a recusa do servidor.
+  await change("Quantidade consumida", "1,125");
+  fireEvent.submit(form);
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe no máximo 2 casas decimais");
+  expect(put).toBe(0);
   await change("Quantidade consumida", "1,25");
   await click("Registrar apontamento");
   expect((await screen.findByRole("alert")).textContent).toMatch(/recusado/i);

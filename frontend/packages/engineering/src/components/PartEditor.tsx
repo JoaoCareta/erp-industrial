@@ -1,4 +1,5 @@
 import React from "react";
+import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import { blankPartLine, consumedAt, withPartRoute, type EditablePart, type PartLine } from "../domain/part";
@@ -44,8 +45,8 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
           Quantidade por peça{" "}
           <input
             type="number"
-            min={0.000001}
-            step={0.000001}
+            min={TYPED_STEP}
+            step={TYPED_STEP}
             required
             value={line.perPiece}
             onChange={(e) => replace({ ...line, perPiece: e.target.value })}

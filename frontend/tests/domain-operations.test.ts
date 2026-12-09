@@ -302,11 +302,13 @@ describe("estoque", () => {
 
 describe("decimal", () => {
   test("formato aceito pelo backend", () => {
-    expect(DECIMAL.test("123456789012.123456")).toBe(true);
+    expect(DECIMAL.test("123456789012.12")).toBe(true);
+    expect(DECIMAL.test("1.123")).toBe(false);
     expect(parseDecimal(" 1,5 ")).toBe("1.5");
     expect(parseDecimal("1.1234567")).toBeNull();
     expect(parsePositiveDecimal("0.000")).toBeNull();
-    expect(parsePositiveDecimal("0.001")).toBe("0.001");
+    expect(parsePositiveDecimal("0.01")).toBe("0.01");
+    expect(parsePositiveDecimal("0.001")).toBeNull();
     expect(parsePositiveDecimal("x")).toBeNull();
   });
 

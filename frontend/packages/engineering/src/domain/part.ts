@@ -1,8 +1,16 @@
 import type { components } from "@erp/shared/api/schema";
-import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
+import {
+  decimalFromNumber,
+  decimalRefusal,
+  JsonDecimal,
+  parsePositiveDecimal,
+  typedDecimal,
+  typedNumber,
+} from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
 import { cuttingStep } from "./cutting";
 import { editRoute, type Piece, type RouteSector, type RouteStep } from "./sheet";
+import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 /**
  * Insumo da peça no editor: matéria-prima ou subproduto, com a quantidade por peça em texto decimal. A placa do corte
@@ -38,20 +46,23 @@ export const blankPartLine = (key: number): PartLine => ({
 });
 export const firstPart = (): EditablePart => ({ route: onePiece([]), lines: [blankPartLine(1)] });
 
-/** A ficha da peça no editor: as etapas em registro, com os minutos antigos como o parâmetro "Tempo da etapa". */
+/**
+ * A ficha da peça no editor: as etapas em registro, com os minutos antigos como o parâmetro "Tempo da etapa", e os números
+ * salvos com mais de duas casas arredondados meio para cima (ADR 0016).
+ */
 export function editPart(sheet: PublishedPart, sectors: RouteSector[] = []): EditablePart {
   const cut = {
-    thicknessMm: sheet.thicknessMm ?? undefined,
+    thicknessMm: typedNumber(sheet.thicknessMm ?? undefined),
     piecesPerPlate: sheet.piecesPerPlate ?? undefined,
-    minutesPerCut: sheet.minutesPerCut ?? undefined,
+    minutesPerCut: typedNumber(sheet.minutesPerCut ?? undefined),
   };
-  const steps = editRoute({ quantity: 1, steps: sheet.steps, ...cut }, sheet.stageMinutes, sectors);
+  const steps = typedSteps(editRoute({ quantity: 1, steps: sheet.steps, ...cut }, sheet.stageMinutes, sectors));
   const route: Piece = { ...onePiece(steps), ...cut };
   const lines = sheet.inputs.map(({ materialId, unitId, perPiece, step, plate }, index) => ({
     key: index + 1,
     materialId,
     unitId,
-    perPiece: typeof perPiece === "number" ? decimalFromNumber(perPiece) : "",
+    perPiece: typeof perPiece === "number" ? typedDecimal(decimalFromNumber(perPiece)) : "",
     step: step ?? "",
     plate: plate ?? false,
   }));
@@ -64,13 +75,17 @@ export const consumedAt = (line: PartLine, steps: { name: string }[]) =>
 
 /** O pedido do rascunho: a placa vai sem quantidade e o insumo no "Consumido em" padrão vai sem etapa. */
 export function toPartSheet(editor: EditablePart) {
+  requireTypedRoute(editor.route);
   const inputs = editor.lines.map(({ materialId, unitId, perPiece, step, plate }, index) => {
     const input = { materialId, unitId, ...(step ? { step } : {}) };
     if (plate) return { ...input, plate };
     const quantity = parsePositiveDecimal(perPiece);
     if (quantity === null)
       throw new Error(
-        "Insumo " + (index + 1) + ": informe a quantidade por peça com até 12 dígitos inteiros e 6 casas decimais.",
+        decimalRefusal(
+          perPiece,
+          "Insumo " + (index + 1) + ": informe a quantidade por peça com até 12 dígitos inteiros e 2 casas decimais.",
+        ),
       );
     return { ...input, perPiece: new JsonDecimal(quantity) };
   });

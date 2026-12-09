@@ -28,7 +28,7 @@ const sheet = {
 };
 /** O rascunho grava a etapa em registro, com o tempo da montagem no parâmetro. */
 const sent = {
-  inputs: sheet.inputs,
+  inputs: [sheet.inputs[0], { ...sheet.inputs[1], perPiece: 0.01 }],
   steps: [
     { name: "corte", sectorId: null, parameters: [] },
     { name: "montagem", sectorId: null, parameters: [{ kind: "time", name: "Montar", minutes: 2 }] },
@@ -107,7 +107,7 @@ test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e a pl
   fireEvent.click(button("Adicionar insumo"));
   fireEvent.change(screen.getAllByLabelText("Insumo da peça")[1], { target: { value: "cola" } });
   fireEvent.click(button("COLA · Cola"));
-  change("Quantidade por peça", "0.002");
+  change("Quantidade por peça", "0.01");
   expect(screen.getByText("KG")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: "montagem" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
