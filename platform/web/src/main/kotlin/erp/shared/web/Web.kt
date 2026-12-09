@@ -108,7 +108,10 @@ fun JsonNode.decimalText(message: String): String {
     return stringValue()
 }
 
-/** Decimal positivo enviado como texto com até 12 inteiros e seis casas; negativo bem formado recebe [positive], como o zero. */
+/**
+ * Decimal positivo digitado, enviado como texto com até 12 inteiros e duas casas (ADR 0016); negativo bem formado recebe
+ * [positive], como o zero.
+ */
 fun JsonNode.positiveDecimal(format: String, positive: String): java.math.BigDecimal {
     val text = decimalText(format)
     ensure(!(text.startsWith("-") && erp.shared.kernel.DecimalText.matches(text.drop(1)))) { positive }
@@ -117,7 +120,7 @@ fun JsonNode.positiveDecimal(format: String, positive: String): java.math.BigDec
     return value
 }
 
-/** Decimal com sinal e diferente de zero, como texto com até 12 inteiros e seis casas: o ajuste de material (composição, 7.3). */
+/** Decimal com sinal e diferente de zero, como texto com até 12 inteiros e duas casas: o ajuste de material (composição, 7.3). */
 fun JsonNode.nonZeroDecimal(format: String, zero: String): java.math.BigDecimal {
     val text = decimalText(format)
     val value = erp.shared.kernel.DecimalText.parse(text.removePrefix("-")) { format }
@@ -126,4 +129,4 @@ fun JsonNode.nonZeroDecimal(format: String, zero: String): java.math.BigDecimal 
 }
 
 /** Quantidade de material de uma entrada no estoque. */
-fun JsonNode.materialQuantity() = positiveDecimal("Informe uma quantidade com até seis casas decimais", "Informe uma quantidade positiva")
+fun JsonNode.materialQuantity() = positiveDecimal("Informe uma quantidade com até duas casas decimais", "Informe uma quantidade positiva")

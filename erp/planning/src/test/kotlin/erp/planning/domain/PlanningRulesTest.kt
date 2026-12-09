@@ -90,6 +90,14 @@ class PlanningRulesTest {
         )
         for (refused in refusals) assertEquals("Confira o período, a base e o limite da reposição", invalid { refused() }.message)
         invalid { RestockQuery.of(day, day.plusYears(2), "physical", null, null) }
+        // ADR 0016: o limite digitado tem no máximo duas casas.
+        assertEquals("1.25", RestockQuery.of(day, day, "physical", BigDecimal("1.25"), null).threshold.toString())
+        assertEquals(
+            "Informe no máximo 2 casas decimais",
+            invalid {
+                RestockQuery.of(day, day, "physical", BigDecimal("1.125"), null)
+            }.message,
+        )
     }
 
     @Test fun capacityIsLimitedByTheScarcestPart() {

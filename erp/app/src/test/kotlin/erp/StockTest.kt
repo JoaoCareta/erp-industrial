@@ -485,11 +485,15 @@ class StockTest @Autowired constructor(
         for (bad in listOf("0", "-1", "1.1234567", "1000000000000", "1e2", 100)) {
             put("$path/receipts/$entry", incoming(unit, bad), 400)
         }
+        // ADR 0016: a quantidade digitada tem no máximo duas casas, na entrada e no saldo inicial.
+        for (route in listOf("receipts/$entry", "opening/${UUID.randomUUID()}")) {
+            assertEquals("Informe no máximo 2 casas decimais", put("$path/$route", incoming(unit, "1.125"), 400)["error"].stringValue())
+        }
         put("$path/receipts/$entry", incoming(UUID.randomUUID()), 400)
         val before = get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }
         assertTrue(before["canReceive"].booleanValue())
-        val history = put("$path/receipts/$entry", incoming(unit, "999999999999.999999"))
-        assertEquals("999999999999.999999", history["physical"].stringValue())
+        val history = put("$path/receipts/$entry", incoming(unit, "999999999999.99"))
+        assertEquals("999999999999.99", history["physical"].stringValue())
         put("$path/opening/${UUID.randomUUID()}", incoming(unit), 409)
 
         val group = "mundo-eduk"
@@ -511,7 +515,7 @@ class StockTest @Autowired constructor(
         catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado", unitId = newUnit.id, active = false), id)
         assertFalse(get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }["canReceive"].booleanValue())
         put("$path/receipts/${UUID.randomUUID()}", incoming(unit), 409)
-        assertEquals(history, put("$path/receipts/$entry", incoming(unit, "999999999999.999999")))
+        assertEquals(history, put("$path/receipts/$entry", incoming(unit, "999999999999.99")))
         assertEquals(history, get(path))
         assertEquals("0", put("$path/reversals/${UUID.randomUUID()}", reverse(entry))["physical"].stringValue())
         val (unused, unavailableUnit) = material()

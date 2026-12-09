@@ -23,6 +23,7 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.SubproductDraft
 import erp.engineering.domain.SubproductSheet
+import erp.engineering.domain.typed
 import erp.shared.kernel.Shown
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -127,13 +128,13 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     @PostMapping("/drafts")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun create(access: PlantAccess, @PathVariable product: UUID, @RequestBody sheet: Sheet): Draft =
-        sheets.create(access.group, product, sheet)
+        sheets.create(access.group, product, sheet.typed())
 
     @ScopedProjection
     @PutMapping("/drafts/{id}")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun edit(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody edit: EditRequest): Draft =
-        sheets.edit(access.group, product, id, edit.revision, edit.sheet)
+        sheets.edit(access.group, product, id, edit.revision, edit.sheet.typed())
 
     @ScopedProjection
     @GetMapping("/draft")
@@ -191,13 +192,13 @@ class SubproductSheetController(
     @PostMapping("/drafts")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun create(access: PlantAccess, @PathVariable subproduct: UUID, @RequestBody sheet: SubproductSheet): SubproductDraft =
-        sheets.create(access.group, subproduct, sheet)
+        sheets.create(access.group, subproduct, sheet.typed())
 
     @ScopedProjection
     @PutMapping("/drafts/{id}")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun edit(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable id: UUID, @RequestBody edit: SubproductEditRequest) =
-        sheets.edit(access.group, subproduct, id, edit.revision, edit.sheet)
+        sheets.edit(access.group, subproduct, id, edit.revision, edit.sheet.typed())
 
     @ScopedProjection
     @GetMapping("/draft")

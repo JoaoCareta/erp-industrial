@@ -6,12 +6,14 @@ import erp.shared.kernel.DecimalText
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.Shown
+import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.dividedToCents
 import erp.shared.kernel.dividedToNearest
@@ -19,9 +21,12 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.fitsTyped
 import erp.shared.kernel.keyed
 import erp.shared.kernel.plain
+import erp.shared.kernel.requireTyped
 import erp.shared.kernel.roundedToCents
+import erp.shared.kernel.roundedTyped
 import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -98,9 +103,9 @@ class KernelValuesTest {
         assertFalse(d("1000000000000").fitsMaterialLedger())
         assertFalse(d("0.0000001").fitsMaterialLedger())
         assertFalse(d("0").fitsMaterialLedger())
-        assertTrue(DecimalText.matches("123456789012.123456"))
+        assertTrue(DecimalText.matches("123456789012.12"))
         assertFalse(DecimalText.matches("1234567890123"))
-        assertFalse(DecimalText.matches("1.1234567"))
+        assertFalse(DecimalText.matches("1,5"))
         assertEquals(d("0"), DecimalText.parse("0") { "x" })
         assertThrows<DomainError.Invalid> { DecimalText.parse("-1") { "x" } }
         assertEquals("Turno encerrado", Reason.of("  Turno encerrado ").text)
@@ -109,6 +114,29 @@ class KernelValuesTest {
         assertThrows<DomainError.Invalid> { Reason.of("r".repeat(501)) }
         assertEquals("fábrica" to "grupo", PlantId("fábrica").toString() to GroupId("grupo").toString())
         assertEquals("fábrica" to "grupo", (PlantId("fábrica") as Any).toString() to (GroupId("grupo") as Any).toString())
+    }
+
+    /**
+     * ADR 0016: todo decimal que uma pessoa digita (dinheiro, tempo, peso, quantidade) tem no máximo duas casas; a recusa tem uma
+     * mensagem só, e o valor antigo com mais casas arredonda meio para cima ao preencher o campo ou na conversão de peça.
+     */
+    @Test fun typedDecimalsTakeAtMostTwoPlaces() {
+        assertEquals(2, Limits.TYPED_SCALE)
+        assertEquals("Informe no máximo 2 casas decimais", TYPED_DECIMALS_REFUSAL)
+        for (ok in listOf("0.01", "1.5", "1.100", "999999999999.99")) assertTrue(d(ok).fitsTyped(), ok)
+        for (bad in listOf("0", "-1", "0.125", "0.001", "1000000000000")) assertFalse(d(bad).fitsTyped(), bad)
+        assertTrue(d("0").fitsTyped(zero = true))
+        assertFalse(d("-0.01").fitsTyped(zero = true))
+        assertFalse(d("0.125").fitsTyped(zero = true))
+        assertEquals(d("1.25"), d("1.25").requireTyped())
+        assertEquals(d("-1.20"), d("-1.20").requireTyped())
+        assertEquals(TYPED_DECIMALS_REFUSAL, assertThrows<DomainError.Invalid> { d("0.125").requireTyped() }.message)
+        assertEquals(d("0.13"), d("0.125").roundedTyped())
+        assertEquals(d("0.08"), d("0.25").divide(d("3"), java.math.MathContext.DECIMAL128).roundedTyped())
+        assertEquals(d("2.00"), d("2").roundedTyped())
+        assertEquals(d("1.12"), DecimalText.parse("1.12") { "x" })
+        assertEquals(TYPED_DECIMALS_REFUSAL, assertThrows<DomainError.Invalid> { DecimalText.parse("1.125") { "x" } }.message)
+        assertEquals("x", assertThrows<DomainError.Invalid> { DecimalText.parse("1,5") { "x" } }.message)
     }
 
     /** Volta ao 10/10, 9.4: as taxas e a margem dos canais (centavos e pontos-base inteiros) arredondam aqui. */

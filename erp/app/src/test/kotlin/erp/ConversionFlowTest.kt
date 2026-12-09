@@ -131,7 +131,7 @@ class ConversionFlowTest @Autowired constructor(
         assertEquals(1, proposal["version"].intValue())
         val (first, second) = proposal["parts"].values().toList()
         assertEquals(listOf("Chalé A Branca", "Casinha"), listOf(first["name"].stringValue(), second["name"].stringValue()))
-        assertEquals("0.666667", first["sheet"]["stageMinutes"]["Montagem"].decimalValue().toPlainString())
+        assertEquals("0.67", first["sheet"]["stageMinutes"]["Montagem"].decimalValue().toPlainString())
         assertEquals(listOf("Castelo"), first["alternatives"].values().map { it["productName"].stringValue() })
         assertEquals(0, second["alternatives"].size())
         assertEquals(listOf("Placa branca pintada", "Caixa"), proposal["materials"].values().map { it["name"].stringValue() })
@@ -151,6 +151,9 @@ class ConversionFlowTest @Autowired constructor(
             "Distribua Caixa nos insumos de alguma peça ou mantenha como item direto",
         )
         refused("products/${village.id}/conversion", request + ("version" to 2), 404, "Versão publicada ausente")
+        // ADR 0016: a ficha da peça que a pessoa manda na conversão tem no máximo duas casas.
+        val typed = mapOf(chalet.id to chaletSheet.copy(inputs = boardInput, thicknessMm = "2.125".toBigDecimal()), house.id to houseSheet)
+        refused("products/${village.id}/conversion", request + ("parts" to typed), 400, "Informe no máximo 2 casas decimais")
         assertEquals(403, send("products/${village.id}/conversion", request, leader).first)
         val drafts = ok("products/${village.id}/conversion", request)
 

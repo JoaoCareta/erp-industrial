@@ -182,7 +182,7 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
     }
 
     /** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
-    private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até seis casas decimais", "Informe um ajuste diferente de zero")
+    private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até duas casas decimais", "Informe um ajuste diferente de zero")
 }
 
 /** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */

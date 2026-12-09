@@ -103,7 +103,7 @@ class KernelInputsTest {
     }
 
     @Test fun positiveDecimalsRejectZeroAndMalformedText() {
-        assertEquals("0.000001".toBigDecimal(), DecimalText.parsePositive("0.000001") { "Positivo" })
+        assertEquals("0.01".toBigDecimal(), DecimalText.parsePositive("0.01") { "Positivo" })
         for (bad in listOf("0", "0.000000", "-1", "abc")) {
             assertEquals("Positivo", assertThrows<DomainError.Invalid> { DecimalText.parsePositive(bad) { "Positivo" } }.message, bad)
         }

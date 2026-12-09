@@ -1209,8 +1209,11 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
     }
 
-    /** Quantidade da compra em texto decimal positivo com até seis casas; negativo e zero recebem a mesma mensagem (F0-B1). */
-    @Test fun purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces() {
+    /**
+     * Quantidade da compra em texto decimal positivo com até duas casas (ADR 0016); negativo e zero recebem a mesma mensagem
+     * (F0-B1).
+     */
+    @Test fun purchaseQuantityIsAPositiveDecimalWithUpToTwoPlaces() {
         val material = plate()
         val path = "/api/units/$plant/purchases"
         val row = mapOf(
@@ -1221,16 +1224,18 @@ class ProductionOrderTest @Autowired constructor(
             "supplier" to "Madeireira",
         )
         for ((quantity, error) in listOf(
-            "1.1234567" to "Informe uma quantidade com até seis casas decimais",
+            "1.125" to "Informe no máximo 2 casas decimais",
+            "1.1234567" to "Informe no máximo 2 casas decimais",
+            "1,5" to "Informe uma quantidade com até duas casas decimais",
             "0" to "Informe uma quantidade positiva",
             "-1" to "Informe uma quantidade positiva",
-            "-1.1234567" to "Informe uma quantidade com até seis casas decimais",
+            "-1.125" to "Informe uma quantidade positiva",
         )) {
             assertEquals(error, put("$path/${UUID.randomUUID()}", row + ("quantity" to quantity), 400)["error"].stringValue(), quantity)
         }
         put("$path/${UUID.randomUUID()}", row + ("quantity" to 1), 400)
-        put("$path/${UUID.randomUUID()}", row + ("quantity" to "1.123456"))
-        balances(material, "1.123456", "0", "1.123456")
+        put("$path/${UUID.randomUUID()}", row + ("quantity" to "1.12"))
+        balances(material, "1.12", "0", "1.12")
     }
 
     /** Caracterização (0.6): o estorno da compra não deixa o disponível do material negativo; a compra segue ativa. */
@@ -1782,6 +1787,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("20.00", result["direct"].stringValue())
         assertEquals("33.33", result["price"].stringValue())
         simulate(body + ("margin" to "85"), 400)
+        // ADR 0016: comissão, imposto e margem digitados têm no máximo duas casas.
+        assertEquals("Informe no máximo 2 casas decimais", simulate(body + ("commission" to "10.125"), 400)["error"].stringValue())
     }
 
     @Test fun costsUsePublishedTimesAndRoundAfterSumming() {
@@ -3139,6 +3146,9 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("0", check(date.plusDays(1), date.plusDays(2))["consumed"].stringValue())
         assertEquals("0", check(date.minusDays(2), date.minusDays(1))["consumed"].stringValue())
         check(date.plusDays(1), date, 400)
+        // ADR 0016: o limite digitado no simulador tem no máximo duas casas.
+        assertEquals("12", get("$local&threshold=12.5")["consumed"].stringValue())
+        assertEquals("Informe no máximo 2 casas decimais", get("$local&threshold=12.125", 400)["error"].stringValue())
     }
 
     @Test fun replenishmentWithoutOffsetUsesTheFactoryCalendar() {
@@ -3260,6 +3270,11 @@ class ProductionOrderTest @Autowired constructor(
         for (bad in listOf(work(piece = -1), work(piece = 1), work(step = -1), work(step = 2))) put(report, bad, 400)
         for (bad in listOf(-12, "-0", "0", "-", "12,1", "1.1234567", "-1.1234567", "1000000000000")) {
             put(report, work() + ("consumption" to mapOf("materialId" to plates, "quantity" to bad)), 400)
+        }
+        // ADR 0016: o ajuste digitado tem no máximo duas casas, perda ou sobra.
+        for (typed in listOf("1.125", "-1.125")) {
+            val refused = put(report, work() + ("consumption" to mapOf("materialId" to plates, "quantity" to typed)), 400)
+            assertEquals("Informe no máximo 2 casas decimais", refused["error"].stringValue())
         }
         put(report, work(material = UUID.randomUUID()), 409)
         // Composição, 7.3: a sobra é o ajuste negativo; na OS sem baixa automática não há do que descontar.

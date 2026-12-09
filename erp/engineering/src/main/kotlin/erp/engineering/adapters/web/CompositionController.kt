@@ -12,6 +12,7 @@ import erp.engineering.application.RepublicationService
 import erp.engineering.domain.ConversionProposal
 import erp.engineering.domain.FrozenPart
 import erp.engineering.domain.PartSheet
+import erp.engineering.domain.typed
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -54,5 +55,5 @@ class CompositionController(private val republication: RepublicationService, pri
     @PostMapping("/products/{product}/conversion")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun convert(access: PlantAccess, @PathVariable product: UUID, @RequestBody request: ConversionRequest): ConvertedDrafts =
-        conversion.convert(access.group, product, request.version, request.parts, request.direct)
+        conversion.convert(access.group, product, request.version, request.parts.mapValues { it.value.typed() }, request.direct)
 }

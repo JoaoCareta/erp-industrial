@@ -159,6 +159,15 @@ class SubproductSheetFlowTest @Autowired constructor(
         mvc.get("/api/units/birigui/subproducts/${painted.id}/versions") { with(actor) }.andExpect { status { isForbidden() } }
     }
 
+    /** ADR 0016: a ficha do subproduto que a pessoa envia tem no máximo duas casas, no rascunho novo e na edição. */
+    @Test fun aSubproductSheetTakesAtMostTwoDecimalPlaces() {
+        val typed = "Informe no máximo 2 casas decimais"
+        refused(post("$path/drafts", sheet.copy(materials = listOf(line(raw, "1"), line(paint, "0.125")))), 400, typed)
+        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+        val slow = sheet.copy(stageMinutes = mapOf("Pintura" to "10.125".toBigDecimal()))
+        refused(put("$path/drafts/${draft.id}", SubproductEditRequest(1, slow)), 400, typed)
+    }
+
     /** Um produto com ficha de kit publicada e o subproduto com a ficha dele publicada, para as leituras abaixo. */
     private fun publishBoth(): Item {
         val product = item(Kind.PRODUCT, "Vila")

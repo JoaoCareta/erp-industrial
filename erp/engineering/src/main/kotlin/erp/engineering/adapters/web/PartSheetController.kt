@@ -10,6 +10,7 @@ import erp.access.api.UnitRoutes
 import erp.engineering.application.PartSheetService
 import erp.engineering.domain.PartDraft
 import erp.engineering.domain.PartSheet
+import erp.engineering.domain.typed
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -35,13 +36,13 @@ class PartSheetController(private val sheets: PartSheetService, private val auth
     @PostMapping("/drafts")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun create(access: PlantAccess, @PathVariable part: UUID, @RequestBody sheet: PartSheet): PartDraft =
-        sheets.create(access.group, part, sheet)
+        sheets.create(access.group, part, sheet.typed())
 
     @ScopedProjection
     @PutMapping("/drafts/{id}")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun edit(access: PlantAccess, @PathVariable part: UUID, @PathVariable id: UUID, @RequestBody edit: PartEditRequest): PartDraft =
-        sheets.edit(access.group, part, id, edit.revision, edit.sheet)
+        sheets.edit(access.group, part, id, edit.revision, edit.sheet.typed())
 
     @ScopedProjection
     @GetMapping("/draft")

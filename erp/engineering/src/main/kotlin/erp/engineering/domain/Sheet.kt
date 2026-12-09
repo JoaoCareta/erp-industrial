@@ -180,7 +180,7 @@ data class Sheet(
         }
         totals.forEachIndexed { index, material ->
             ensure(material.quantity.fitsMaterialLedger()) {
-                "Material ${index + 1}: informe uma quantidade positiva com até 12 inteiros e seis casas decimais"
+                "Material ${index + 1}: informe uma quantidade positiva com até 12 inteiros e duas casas decimais"
             }
         }
     }

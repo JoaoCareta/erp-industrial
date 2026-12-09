@@ -49,9 +49,9 @@ class ConversionStepsTest {
 
     @Test fun theRoutedLineKeepsSectorAndParametersAndItsMaterialBecomesAnInputConsumedAtTheStep() {
         val sheet = Conversion.partSheet(line)
-        val painting = RouteStep("Pintura", "pintura", listOf(time("1.000000"), color))
+        val painting = RouteStep("Pintura", "pintura", listOf(time("1.00"), color))
         assertEquals(listOf(RouteStep("Montagem", "montagem"), painting), sheet.steps)
-        assertEquals(listOf(PartInput(paint.id, liter.id, "0.500000".toBigDecimal(), "Pintura")), sheet.inputs)
+        assertEquals(listOf(PartInput(paint.id, liter.id, "0.50".toBigDecimal(), "Pintura")), sheet.inputs)
         sheet.validate()
     }
 

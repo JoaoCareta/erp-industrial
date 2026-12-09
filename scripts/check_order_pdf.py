@@ -27,8 +27,8 @@ def check_order_pdf(path: Path, order_number: str) -> None:
     for line in (
         "150 kits",
         "Placa MDF 2,5mm UF Branca · 30 PL no lote",
-        "Placa MDF 2,5mm UF Vermelha · 19,9995 PL no lote",
-        "Placa MDF 2,5mm UF Verde · 2,46 PL no lote",
+        "Placa MDF 2,5mm UF Vermelha · 19,5 PL no lote",
+        "Placa MDF 2,5mm UF Verde · 3 PL no lote",
         "Caixa 29x18x11 · 150 CX no lote",
     ):
         assert all_text.count(compact(line)) == 1, f"Expected one printed occurrence of {line!r}"

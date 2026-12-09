@@ -8,6 +8,7 @@ import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.materials
+import erp.shared.kernel.requireTyped
 import java.math.BigDecimal
 
 /** Casas decimais dos minutos e dos parâmetros de corte da ficha. */
@@ -39,7 +40,7 @@ internal object RouteRules {
         }
         when (parameter.kind) {
             ParameterKind.TIME -> ensure(parameter.minutes?.let { it.signum() > 0 && it.fits(SheetLimits.MINUTES) } == true) {
-                "$label: o tempo da etapa $step deve ser positivo, até ${SheetLimits.MINUTES} minutos com seis casas"
+                "$label: o tempo da etapa $step deve ser positivo, até ${SheetLimits.MINUTES} minutos com duas casas"
             }
             ParameterKind.MATERIAL -> ensure(
                 parameter.materialId != null && parameter.unitId != null && parameter.quantity?.fitsMaterialLedger() == true,
@@ -74,6 +75,27 @@ internal fun requireNoStepMaterial(owner: String, steps: List<RouteStep>, instea
 internal fun requireRoute(owner: String, steps: List<RouteStep>, stageMinutes: Map<String, BigDecimal>) {
     RouteRules.validate(steps, owner)
     ensure(stageMinutes.all { (step, time) -> steps.any { it.name == step } && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
-        "Tempo de etapa inválido: até ${SheetLimits.MINUTES} minutos com seis casas"
+        "Tempo de etapa inválido: até ${SheetLimits.MINUTES} minutos com duas casas"
     }
 }
+
+/** Os decimais digitados das [steps] e os [values] do resto da ficha, cada um com no máximo duas casas (ADR 0016). */
+private fun requireTyped(steps: List<RouteStep>, values: List<BigDecimal?>) =
+    (values + steps.flatMap { it.parameters }.flatMap { listOf(it.minutes, it.quantity) }).forEach { it?.requireTyped() }
+
+/**
+ * A ficha como a pessoa a envia (rascunho novo ou editado): cada decimal com no máximo duas casas (ADR 0016). Fica fora do
+ * [Sheet.validate], que segue aceitando as seis casas da ficha salva antes, para publicar, republicar e converter o que já existe.
+ */
+fun Sheet.typed(): Sheet = also {
+    val lines = pieces.flatMap { listOf(it.thicknessMm, it.minutesPerCut) + it.stageMinutes.values }
+    requireTyped(pieces.flatMap { it.steps } + productSteps, lines + materials.map { it.quantity })
+}
+
+/** Como [Sheet.typed], para a ficha da peça. */
+fun PartSheet.typed(): PartSheet = also {
+    requireTyped(steps, inputs.map { it.perPiece } + stageMinutes.values + listOf(thicknessMm, minutesPerCut))
+}
+
+/** Como [Sheet.typed], para a ficha do subproduto. */
+fun SubproductSheet.typed(): SubproductSheet = also { requireTyped(steps, materials.map { it.perUnit } + stageMinutes.values) }

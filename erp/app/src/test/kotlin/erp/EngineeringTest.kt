@@ -375,6 +375,37 @@ class EngineeringTest @Autowired constructor(
         mvc.get("/api/units/birigui/$path/versions/1") { with(regional) }.andExpect { status { isNotFound() } }
     }
 
+    /**
+     * ADR 0016: a ficha que a pessoa envia tem no máximo duas casas em cada decimal, no rascunho novo e na edição; a ficha que o
+     * sistema grava (a republicação, a conversão) segue com a precisão que já tinha.
+     */
+    @Test fun aDraftTakesAtMostTwoDecimalPlaces() {
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("pl", "Placa", "contagem"))
+        val material = item(Kind.MATERIAL, ItemInput("md", "Madeira", categoryId = category.id, unitId = unit.id))
+        val product = item(Kind.PRODUCT)
+        val part = item(Kind.PART)
+        val path = "/api/units/eduk/products/${product.id}/drafts"
+        fun sheet(quantity: String, minutes: String = "1.5"): Sheet {
+            val time = StepParameter(ParameterKind.TIME, "Corte", minutes.toBigDecimal())
+            val line = PieceLine(part.id, 1, listOf(RouteStep("corte", parameters = listOf(time))))
+            return Sheet(listOf(line), listOf(MaterialLine(material.id, unit.id, quantity.toBigDecimal())))
+        }
+        fun send(request: MockHttpServletRequestDsl, body: Any) {
+            request.with(actor)
+            request.contentType = MediaType.APPLICATION_JSON
+            request.content = json.writeValueAsString(body)
+        }
+        fun refused(result: ResultActionsDsl) = result.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error") { value("Informe no máximo 2 casas decimais") }
+        }
+        refused(mvc.post(path) { send(this, sheet("0.125")) })
+        val draft: Draft = json.readValue(post("products/${product.id}/drafts", sheet("0.13")))
+        refused(mvc.put("$path/${draft.id}") { send(this, EditRequest(1, sheet("0.13", "1.125"))) })
+        sheets.create(GroupId("mundo-eduk"), product.id, sheet("0.125"))
+    }
+
     @Test fun rejectsInvalidCatalogsAndDrafts() {
         val product = item(Kind.PRODUCT)
         val part = item(Kind.PART)
