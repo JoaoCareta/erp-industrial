@@ -4,12 +4,14 @@ import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.plain
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalUse
 import erp.stock.api.Movement
 import erp.stock.api.MovementKind
 import erp.stock.api.ReservationRelease
+import erp.stock.api.StockAlert
 import erp.stock.application.InternalLots
 import erp.stock.application.LedgerTotals
 import erp.stock.application.MaterialAccounts
@@ -60,4 +62,28 @@ class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
 
     override fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal> =
         materials.distinct().chunked(IN_CHUNK).flatMap { db.freeBalances(plant, it).toList() }.toMap()
+
+    override fun negative(plant: PlantId): List<StockAlert> = db.query(
+        """select a.material_id,a.material_name,a.unit_code,b.free,(select m.order_id from stock_movement m
+                where m.plant_id=a.plant_id and m.material_id=a.material_id and m.kind='consumption'
+                order by m.sequence_id desc limit 1) order_id
+            from (select material_id,sum(quantity) free from (
+                select material_id,quantity from stock_movement where plant_id=?
+                union all
+                select material_id,-(quantity-consumed-relinquished) from stock_reservation where plant_id=?
+            ) balance group by material_id having free<0) b
+            join stock_account a on a.plant_id=? and a.material_id=b.material_id order by a.material_name,a.material_id""",
+        { row, _ ->
+            StockAlert(
+                row.getObject("material_id", UUID::class.java),
+                row.getString("material_name"),
+                row.getString("unit_code"),
+                Quantity.of(row.getBigDecimal("free")),
+                row.getObject("order_id", UUID::class.java),
+            )
+        },
+        plant.value,
+        plant.value,
+        plant.value,
+    )
 }

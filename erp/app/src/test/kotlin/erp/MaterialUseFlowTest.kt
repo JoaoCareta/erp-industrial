@@ -159,10 +159,10 @@ class MaterialUseFlowTest @Autowired constructor(
     }
 
     /**
-     * Composição, 7.2 (decisão 1): a OS liberada com falta baixa o que tem reservado; sem reserva nem saldo livre, o apontamento
-     * é recusado com o que falta e nada sai. O que passar da reserva (a perda) sai do saldo livre.
+     * Composição, 7.2, e Economia: a OS liberada com falta baixa o que tem reservado; o que passar da reserva sai do saldo livre
+     * e, sem os dois, o apontamento é aceito e o estoque fica negativo.
      */
-    @Test fun withoutReservationNorFreeBalanceTheReportIsRefusedWithWhatIsMissing() {
+    @Test fun withoutReservationNorFreeBalanceTheReportLeavesTheStockNegative() {
         publishVillage()
         stockOf(painted, plate, "6")
         stockOf(glue, gram, "60")
@@ -171,18 +171,14 @@ class MaterialUseFlowTest @Autowired constructor(
         ok(put("$order/release", mapOf("withShortage" to true)))
         ok(report(order, 0, 0, 100))
         assertEquals(listOf("2", "2", "0"), balance(painted))
-        val refused = report(order, 1, 0, 200)
-        assertEquals(409, refused.status)
-        val message = json.readTree(refused.contentAsString)["error"].stringValue()
-        assertEquals("Faltam 4 ${plate.value.code} de Placa branca pintada para apontar", message)
-        assertEquals(listOf("2", "2", "0"), balance(painted))
         ok(report(order, 1, 0, 98))
         assertEquals(listOf("0", "0", "0"), balance(painted))
+        ok(report(order, 1, 0, 102))
+        assertEquals(listOf("-4", "0", "-4"), balance(painted))
         ok(report(order, 0, 1, 100, glue to "1"))
         assertEquals(listOf("9", "0", "9"), balance(glue))
-        // Correção 1 da Fase 7: 98 Casinhas e 100 Chalés montados terminam 49 kits, e saem 49 caixas na última etapa.
-        assertEquals(listOf("51", "51", "0"), balance(carton))
-        assertEquals(mapOf("Caixa" to "49", "Placa branca pintada" to "6", "Cola" to "51"), used(order))
+        assertEquals(listOf("0", "0", "0"), balance(carton))
+        assertEquals(mapOf("Caixa" to "100", "Placa branca pintada" to "10", "Cola" to "51"), used(order))
     }
 
     /**

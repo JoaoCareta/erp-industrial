@@ -43,7 +43,8 @@ class ReleaseLocksTest {
             }
         }
         val coverage = ShortageCoverage(accounts, reservations, WaitingOrders { _, _ -> emptyList() })
-        ReservationService(accounts, reservations, unused(), unused(), coverage).releaseRemaining(plant, order, listOf(glue, paint, plate))
+        val service = ReservationService(accounts, reservations, unused(), unused(), coverage, unused())
+        service.releaseRemaining(plant, order, listOf(glue, paint, plate))
         assertEquals(listOf(setOf(plate, paint, glue)), locks)
         assertEquals(setOf(plate, glue), relinquished.toSet())
     }

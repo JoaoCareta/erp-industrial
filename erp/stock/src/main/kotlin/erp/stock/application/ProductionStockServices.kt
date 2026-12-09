@@ -12,18 +12,23 @@ import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalReceiving
 import erp.stock.api.InternalUse
 import erp.stock.api.KitBalance
+import erp.stock.api.MaterialPosted
 import erp.stock.api.MovementKind
+import erp.stock.api.NegativeStock
 import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
+import erp.stock.api.StockAlert
 import erp.stock.api.StockReservations
+import erp.stock.api.StockWentNegative
+import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.FinishedDebit
 import erp.stock.domain.FinishedOpening
 import erp.stock.domain.InternalLot
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
 import erp.stock.domain.consumable
-import erp.stock.domain.requireReservedConsumed
 import erp.stock.domain.reservable
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional
@@ -40,8 +45,10 @@ class ReservationService(
     private val lots: InternalLots,
     private val windows: MaterialWindows,
     private val coverage: ShortageCoverage,
+    private val events: ApplicationEventPublisher,
 ) : StockReservations,
-    AvailableMaterials {
+    AvailableMaterials,
+    NegativeStock {
     /** Leitura sem trava, para o aviso de falta: a reserva confere de novo, com as contas travadas. */
     override fun available(plant: PlantId, materialIds: Collection<UUID>): Map<UUID, Quantity> =
         windows.free(plant, materialIds).let { free -> materialIds.associateWith { Quantity.of(free[it] ?: BigDecimal.ZERO) } }
@@ -56,8 +63,9 @@ class ReservationService(
     }
 
     /**
-     * A baixa reduz físico e reservado na mesma quantidade e vincula o movimento ao apontamento. O que vem do livre entra antes
-     * na reserva da OS, para a baixa ter o mesmo teto e a falta que resta da OS diminuir (composição, 7.2).
+     * A baixa reduz o físico pela quantidade inteira e vincula o movimento ao apontamento. O que vem do livre entra antes na
+     * reserva da OS, para a falta que resta da OS diminuir (composição, 7.2); o que passa da reserva e do livre deixa o estoque
+     * negativo e publica [StockWentNegative] depois de gravar (Economia).
      */
     @Transactional(propagation = MANDATORY)
     override fun consume(
@@ -72,26 +80,58 @@ class ReservationService(
         val locked = accounts.lockForReservation(plant, materials)
         val debits = consumable(lines, locked, reservations.left(plant, orderId, materials))
         val remaining = lots.remaining(plant, materials)
-        for ((material, quantity, fromFree) in debits) {
+        for ((material, quantity, draw) in debits) {
             val movement = NewMovement(
                 plant, material, UUID.randomUUID(), MovementKind.CONSUMPTION, quantity.negate(), actor,
                 order = orderId, report = reportId, occurredAt = occurredAt,
             )
-            take(movement, fromFree, remaining[material].orEmpty())
+            take(movement, draw, remaining[material].orEmpty())
+        }
+        for ((material, _, draw) in debits.filter { it.draw.beyondFree.signum() > 0 }) {
+            events.publishEvent(StockWentNegative(plant, material, orderId, Quantity.of(draw.beyondFree)))
         }
     }
 
-    /** Uma linha da baixa: o que vem do livre entra na reserva, a reserva baixa com teto e o movimento liga as entradas internas. */
-    private fun take(movement: NewMovement, fromFree: BigDecimal, remaining: List<InternalLot>) {
+    /** Uma linha da baixa: o livre entra na reserva, a reserva baixa com teto e o movimento liga as entradas internas que há. */
+    private fun take(movement: NewMovement, draw: ConsumptionDraw, remaining: List<InternalLot>) {
         val (plant, material, request) = movement
-        val order = checkNotNull(movement.order)
-        if (fromFree.signum() > 0) reservations.add(plant, material, order, fromFree)
-        requireReservedConsumed(reservations.consume(plant, material, order, movement.quantity.negate()))
+        drawReservation(plant, material, checkNotNull(movement.order), draw)
         accounts.append(movement)
         for ((receipt, used) in allocateLots(remaining, Quantity.of(movement.quantity.negate()))) {
             lots.link(plant, receipt, request, used.value)
         }
     }
+
+    private fun drawReservation(plant: PlantId, material: UUID, order: UUID, draw: ConsumptionDraw) {
+        if (draw.fromFree.signum() > 0) reservations.add(plant, material, order, draw.fromFree)
+        if (draw.reserved.signum() > 0) {
+            check(reservations.consume(plant, material, order, draw.reserved)) { "A reserva travada da OS cobre a baixa" }
+        }
+    }
+
+    /**
+     * Cada baixa do apontamento sem devolução ganha um movimento de devolução; a reserva da OS recupera até o que baixou, e o
+     * que voltar ao livre cobre a falta das OS liberadas com falta (composição, 5.7). O chamador travou a OS.
+     */
+    @Transactional(propagation = MANDATORY)
+    override fun restore(plant: PlantId, orderId: UUID, reportId: UUID, actor: Actor, occurredAt: LocalDateTime) {
+        val consumptions = reservations.unreturned(plant, orderId, reportId)
+        val materials = consumptions.map { it.material }.toSet()
+        accounts.lockForReservation(plant, materials)
+        for ((movement, material, quantity) in consumptions.sortedBy { it.material }) {
+            accounts.append(
+                NewMovement(
+                    plant, material, UUID.randomUUID(), MovementKind.RETURN, quantity, actor,
+                    source = movement, order = orderId, report = reportId, occurredAt = occurredAt,
+                ),
+            )
+            reservations.restore(plant, material, orderId, quantity)
+        }
+        coverage.cover(plant, materials)
+        materials.sorted().forEach { events.publishEvent(MaterialPosted(plant, it)) }
+    }
+
+    override fun alerts(plant: PlantId): List<StockAlert> = windows.negative(plant)
 
     /**
      * As contas travam numa leitura só, na mesma ordem da baixa do apontamento ([consume]): conta a conta, noutra ordem, o

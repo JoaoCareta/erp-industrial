@@ -14,6 +14,7 @@ import erp.stock.api.MovementKind
 import erp.stock.api.PartBalance
 import erp.stock.api.ReservationRelease
 import erp.stock.api.Separation
+import erp.stock.api.StockAlert
 import erp.stock.domain.InternalLot
 import erp.stock.domain.LedgerEntry
 import erp.stock.domain.PartEntry
@@ -77,6 +78,8 @@ interface MaterialAccounts {
     fun append(movement: NewMovement)
 }
 
+data class ReportConsumption(val movement: UUID, val material: UUID, val quantity: BigDecimal)
+
 data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal, val firstConsumptionAt: Instant?)
 
 interface MaterialWindows {
@@ -88,6 +91,9 @@ interface MaterialWindows {
 
     /** O saldo livre (físico menos reservado) dos materiais entre [materials] que têm movimento ou reserva na fábrica. */
     fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
+
+    /** Os materiais da fábrica com o saldo livre negativo, numa consulta só, com a OS da baixa mais recente de cada um. */
+    fun negative(plant: PlantId): List<StockAlert>
 }
 
 interface Reservations {
@@ -95,6 +101,12 @@ interface Reservations {
 
     /** Falso quando a reserva da OS não cobre a quantidade. */
     fun consume(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal): Boolean
+
+    /** Desfaz até [quantity] do que a OS baixou da reserva do material; sem reserva, nada muda. */
+    fun restore(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
+
+    /** As baixas do apontamento [report] da OS [order] que ainda não têm devolução, com a quantidade baixada (positiva). */
+    fun unreturned(plant: PlantId, order: UUID, report: UUID): List<ReportConsumption>
 
     fun relinquishRemaining(plant: PlantId, material: UUID, order: UUID)
 

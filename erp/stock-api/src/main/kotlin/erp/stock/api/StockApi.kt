@@ -24,6 +24,9 @@ enum class MovementKind(override val key: String) : Keyed {
     REVERSAL("reversal"),
     CONSUMPTION("consumption"),
     INTERNAL("internal"),
+
+    /** Devolução de uma baixa de apontamento: entra a quantidade baixada, com a origem, a OS e o apontamento da baixa. */
+    RETURN("return"),
     ;
 
     override fun toString() = key
@@ -164,10 +167,17 @@ interface StockReservations {
     fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>, partial: Boolean = false): List<ReservationLine>
 
     /**
-     * A baixa de um apontamento ([reportId]), um movimento por material de [lines]. Cada material sai da reserva da OS e, no que
-     * passar dela, do saldo livre; sem os dois, recusa dizendo o que falta, e nada sai (composição, 7.2).
+     * A baixa de um apontamento ([reportId]), um movimento por material de [lines]. Cada material sai da reserva da OS, depois do
+     * saldo livre, e o que passar dos dois deixa o estoque negativo e publica [StockWentNegative] (Economia). Só recusa o material
+     * sem conta na fábrica, dizendo o que falta, e nada sai.
      */
     fun consume(plant: PlantId, orderId: UUID, reportId: UUID, lines: List<ReservationLine>, actor: Actor, occurredAt: LocalDateTime)
+
+    /**
+     * Devolve cada baixa do apontamento [reportId] ainda não devolvida, com um movimento [MovementKind.RETURN]: a quantidade volta
+     * à reserva da OS, até o que ela já baixou, e o resto ao saldo livre. Publica [MaterialPosted] de cada material devolvido.
+     */
+    fun restore(plant: PlantId, orderId: UUID, reportId: UUID, actor: Actor, occurredAt: LocalDateTime)
 
     /**
      * Devolve o que sobrou da reserva de cada material; o material que nunca teve conta na fábrica não tem o que devolver. O
@@ -282,3 +292,14 @@ interface InternalProductionStock {
 
 /** Uma abertura, entrada ou estorno foi lançado no razão de um material. */
 data class MaterialPosted(override val plant: PlantId, val materialId: UUID) : PlantEvent
+
+/** A baixa de um apontamento da OS [orderId] passou do saldo livre do material em [quantity]: o estoque ficou negativo. */
+data class StockWentNegative(override val plant: PlantId, val materialId: UUID, val orderId: UUID, val quantity: Quantity) : PlantEvent
+
+/** Um material com o saldo livre negativo; [orderId] é a OS da baixa mais recente dele. */
+data class StockAlert(val materialId: UUID, val name: String, val unitCode: String, val free: Quantity, val orderId: UUID?)
+
+/** Os alertas de estoque negativo da fábrica: o alerta fecha sozinho quando o livre volta a zero ou mais. */
+fun interface NegativeStock {
+    fun alerts(plant: PlantId): List<StockAlert>
+}

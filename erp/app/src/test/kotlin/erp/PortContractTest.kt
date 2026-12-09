@@ -18,6 +18,7 @@ import erp.production.api.StageLocator
 import erp.production.api.StageTotals
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
+import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
@@ -26,6 +27,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.web.TrustedIssuers
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
+import erp.stock.api.NegativeStock
 import erp.stock.api.PartStock
 import erp.stock.api.PricesInUse
 import erp.stock.api.StockReservations
@@ -39,6 +41,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 /**
@@ -68,6 +72,7 @@ class PortContractTest @Autowired constructor(
     private val available: AvailableMaterials,
     private val waiting: WaitingOrders,
     private val reservations: StockReservations,
+    private val negative: NegativeStock,
     private val issuers: TrustedIssuers,
     private val catalog: CatalogService,
     private val db: JdbcTemplate,
@@ -95,6 +100,15 @@ class PortContractTest @Autowired constructor(
 
     /** A Produção mostra a falta que resta pelo reservado (composição, 5.7): a OS sem reserva fica fora do mapa. */
     @Test fun anOrderWithoutReservationIsLeftOutOfTheReserved() = assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())
+
+    /** A Produção estorna o apontamento (Economia): o apontamento sem baixa não tem o que devolver, e nada é gravado. */
+    @Test fun restoringAReportWithoutConsumptionWritesNothing() {
+        reservations.restore(plant, order, UUID.randomUUID(), Actor("local", "contrato"), LocalDateTime.now(ZoneOffset.UTC))
+        assertEquals(0, db.queryForObject("select count(*) from stock_movement where plant_id=?", Int::class.java, plant.value))
+    }
+
+    /** O Painel e o Estoque mostram o estoque negativo (Economia): a fábrica sem conta de material não tem alerta. */
+    @Test fun aNewPlantHasNoNegativeStock() = assertTrue(negative.alerts(plant).isEmpty())
 
     /** O Kanban mostra só as OS presentes no mapa; sem estimativa nem preço publicado, a OS fica de fora. */
     @Test fun boardFinancesOmitOrdersWithoutValues() {

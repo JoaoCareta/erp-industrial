@@ -10,8 +10,10 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.MaterialPosted
+import erp.stock.api.NegativeStock
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
+import erp.stock.api.StockWentNegative
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Tag
@@ -47,6 +49,7 @@ class StockTest @Autowired constructor(
     val json: ObjectMapper,
     val reservations: StockReservations,
     val available: AvailableMaterials,
+    val negative: NegativeStock,
     transactions: PlatformTransactionManager,
 ) {
     private val releaseTransaction = TransactionTemplate(transactions).apply {
@@ -209,18 +212,63 @@ class StockTest @Autowired constructor(
         )
         put("$materialPath/reversals/${UUID.randomUUID()}", reverse(movementId), 409)
         assertThrows(org.springframework.dao.DuplicateKeyException::class.java) { consume(order, "12", stockKey) }
-        // Composição, 7.2: o que passa da reserva sai do livre; além dos dois (18 reservadas + 60 livres), nada sai.
-        for (amount in listOf("79", "0", "-1", "0.0000001", "1000000000000")) {
+        // A quantidade inválida e o material sem conta na fábrica são recusados, e nada sai.
+        for (amount in listOf("0", "-1", "0.0000001", "1000000000000")) {
             assertThrows(DomainError.Conflict::class.java) { consume(order, amount) }
         }
-        assertThrows(DomainError.Conflict::class.java) { consume(UUID.randomUUID(), "61") }
         assertThrows(DomainError.Conflict::class.java) { consume(order, "1", plant = secondPlant) }
         assertEquals(balance, get(materialPath))
         consume(order, "18")
         consume(otherOrder, "10")
         balances("60", "0", "60")
-        assertThrows(DomainError.Conflict::class.java) { consume(order, "60.000001") }
     }
+
+    /**
+     * Economia: a baixa passa da reserva e do livre, o estoque fica negativo com alerta, a reserva nova é recusada e a entrada é
+     * aceita. A devolução da baixa volta à reserva da OS o que ela baixou, e o resto ao livre: o alerta fecha sozinho.
+     */
+    @Test fun consumptionBeyondTheFreeGoesNegativeAlertsAndIsReturned(events: ApplicationEvents) {
+        val (plate, unit) = material()
+        val plant = PlantId("eduk")
+        put("${path(plate)}/opening/${UUID.randomUUID()}", incoming(unit, "10"))
+        val (order, report, stranger) = List(3) { UUID.randomUUID() }
+        val actor = erp.shared.kernel.Actor("local", "operator")
+        val now = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC)
+        fun inTransaction(block: () -> Unit) = releaseTransaction.executeWithoutResult { block() }
+        fun balances() = get(path(plate)).let { balance -> listOf("physical", "reserved", "available").map { balance[it].stringValue() } }
+        fun alert() = negative.alerts(plant).singleOrNull { it.materialId == plate }
+        inTransaction { reservations.reserve(plant, order, listOf(plateLine(plate, unit, "6"))) }
+        inTransaction { reservations.consume(plant, order, report, listOf(plateLine(plate, unit, "13")), actor, now) }
+        assertEquals(listOf("-3", "0", "-3"), balances())
+        assertEquals(listOf(StockWentNegative(plant, plate, order, Quantity.of("3".toBigDecimal()))), events.negative(plate))
+        assertEquals(listOf("-3", order.toString()), alert()?.let { listOf("${it.free}", "${it.orderId}") })
+        val refused = assertThrows(DomainError.Conflict::class.java) {
+            inTransaction { reservations.reserve(plant, UUID.randomUUID(), listOf(plateLine(plate, unit, "1"))) }
+        }
+        assertEquals("Saldo disponível insuficiente para a reserva", refused.message)
+        // A OS sem reserva do material também baixa, e o alerta aponta a baixa mais recente.
+        inTransaction { reservations.consume(plant, stranger, UUID.randomUUID(), listOf(plateLine(plate, unit, "1")), actor, now) }
+        assertEquals(stranger, alert()?.orderId)
+        assertEquals("-2", put("${path(plate)}/receipts/${UUID.randomUUID()}", incoming(unit, "2"))["available"].stringValue())
+        repeat(2) { inTransaction { reservations.restore(plant, order, report, actor, now) } }
+        assertEquals(listOf("11", "10", "1"), balances())
+        assertNull(alert())
+        val returned = get(path(plate))["movements"].first()
+        assertEquals(
+            listOf("return", "13", order.toString(), report.toString()),
+            listOf("kind", "quantity", "orderId", "reportId").map { returned[it].stringValue() },
+        )
+        assertEquals(
+            db.queryForObject("select request_id from stock_movement where report_id=? and kind='consumption'", UUID::class.java, report),
+            UUID.fromString(returned["sourceId"].stringValue()),
+        )
+        // A devolução não avisa negativo; avisa o lançamento, como a abertura e a entrada.
+        assertEquals(listOf(order, stranger), events.negative(plate).map { it.orderId })
+        assertEquals(3, events.stream(MaterialPosted::class.java).filter { it.materialId == plate }.count())
+    }
+
+    private fun ApplicationEvents.negative(material: UUID) =
+        stream(StockWentNegative::class.java).filter { it.materialId == material }.toList()
 
     @Test fun competingConsumptionCannotOverdrawTheOrderReservation() {
         val (plate, unit) = material()
@@ -254,10 +302,11 @@ class StockTest @Autowired constructor(
                 },
             ).map { it.get(15, TimeUnit.SECONDS) }.sorted()
         }
-        assertEquals(listOf(200, 409), outcomes)
+        // Economia: a trava serializa as duas baixas; a segunda passa do livre e deixa o estoque negativo, sem recusa.
+        assertEquals(listOf(200, 200), outcomes)
         val balance = get(path(plate))
-        assertEquals(listOf("40", "0", "40"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
-        assertEquals(2, balance["movements"].size())
+        assertEquals(listOf("-20", "0", "-20"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
+        assertEquals(3, balance["movements"].size())
     }
 
     @Test fun rejectsIncompatibleReservationsWithoutHoldingMaterial() {

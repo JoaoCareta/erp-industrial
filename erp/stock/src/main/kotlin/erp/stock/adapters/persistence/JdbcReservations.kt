@@ -15,6 +15,7 @@ import erp.stock.application.LedgerTotals
 import erp.stock.application.MaterialAccounts
 import erp.stock.application.MaterialWindows
 import erp.stock.application.NewMovement
+import erp.stock.application.ReportConsumption
 import erp.stock.application.Reservations
 import erp.stock.domain.InternalLot
 import erp.stock.domain.StockAccount
@@ -48,6 +49,26 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
         order,
         quantity,
     ) > 0
+
+    override fun restore(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal) {
+        db.update(
+            "update stock_reservation set consumed=consumed-least(consumed,?) where plant_id=? and material_id=? and order_id=?",
+            quantity,
+            plant.value,
+            material,
+            order,
+        )
+    }
+
+    override fun unreturned(plant: PlantId, order: UUID, report: UUID): List<ReportConsumption> = db.query(
+        """select m.request_id,m.material_id,-m.quantity from stock_movement m
+            where m.plant_id=? and m.order_id=? and m.report_id=? and m.kind='consumption' and not exists(
+                select 1 from stock_movement x where x.plant_id=m.plant_id and x.material_id=m.material_id and x.source_id=m.request_id)""",
+        { row, _ -> ReportConsumption(row.getObject(1, UUID::class.java), row.getObject(2, UUID::class.java), row.getBigDecimal(3)) },
+        plant.value,
+        order,
+        report,
+    )
 
     override fun relinquishRemaining(plant: PlantId, material: UUID, order: UUID) {
         db.update(

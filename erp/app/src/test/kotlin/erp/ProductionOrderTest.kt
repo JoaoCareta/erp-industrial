@@ -3264,8 +3264,6 @@ class ProductionOrderTest @Autowired constructor(
         put(report, work(material = UUID.randomUUID()), 409)
         // Composição, 7.3: a sobra é o ajuste negativo; na OS sem baixa automática não há do que descontar.
         put(report, work(material = plates, used = "-12"), 409)
-        // Composição, 7.2: o que passa das 30 reservadas sai das 70 livres; além das 100, nada sai.
-        put(report, work(material = plates, used = "100.000001"), 409)
         val unknown = "$base/${UUID.randomUUID()}"
         get("$unknown/execution", 404)
         put("$unknown/reports/${UUID.randomUUID()}", work(), 404)
@@ -3346,14 +3344,14 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     /**
-     * Composição, 7.2 (decisão 1): o que passa da reserva sai do saldo livre. Dois apontamentos de OS diferentes disputam a
-     * última placa livre, cada um baixando 31 placas com 30 reservadas. A trava da conta serializa: um leva a placa, o outro é
-     * recusado com o que falta, e o físico nunca fica abaixo do reservado.
+     * Composição, 7.2, e Economia: o que passa da reserva sai do saldo livre e, sem ele, deixa o estoque negativo. Dois
+     * apontamentos de OS diferentes disputam a última placa livre, cada um baixando 31 placas com 30 reservadas. A trava da
+     * conta serializa: um leva a placa, o outro deixa o estoque em -1, e nenhuma baixa se perde.
      */
     @Test
     @Tag("concurrency")
     @Races("PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
-    fun reportsRacingForTheLastFreePlateNeverOverdraw() {
+    fun reportsRacingForTheLastFreePlateAreSerialized() {
         val plates = plate()
         open(plates, "61")
         publish(plates to "0.30")
@@ -3364,8 +3362,8 @@ class ProductionOrderTest @Autowired constructor(
         }
         balances(plates, "61", "60", "1")
         val reports = orders.map { "$it/reports/${UUID.randomUUID()}" to work(material = plates, used = "31") }
-        assertEquals(listOf(200, 409), raced(*reports.toTypedArray()))
-        balances(plates, "30", "30", "0")
+        assertEquals(listOf(200, 200), raced(*reports.toTypedArray()))
+        balances(plates, "-1", "0", "-1")
     }
 
     @Test fun releasesOneHundredKitsReservingThirtyOfOneHundredPlates() {
