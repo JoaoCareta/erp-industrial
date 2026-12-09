@@ -114,7 +114,11 @@ class DashboardChangesTest @Autowired constructor(
         )
         db.update("insert into stock_reservation(plant_id,material_id,order_id,quantity) values('eduk',?,?,3)", plate.id, UUID.randomUUID())
         val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
-        val rows = json.readTree(mvc.get("/api/units/eduk/dashboard/current/stock-alerts") { with(admin) }.andReturn().response.contentAsString)["rows"]
+        val rows = json.readTree(
+            mvc.get("/api/units/eduk/dashboard/current/stock-alerts") {
+                with(admin)
+            }.andReturn().response.contentAsString,
+        )["rows"]
         val shown = checkNotNull(rows.values().firstOrNull { it["materialId"].stringValue() == plate.id.toString() })
         assertEquals("-3", shown["free"].stringValue())
         assertTrue(shown["orderNumber"] == null || shown["orderNumber"].isNull)
