@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, finishRouting, loginToFactory } from "./catalog";
+import { addCatalogItem, countingUnit, finishRouting, loginToFactory, negativeMaterial } from "./catalog";
 import { plant, prepareVillage } from "./village";
 
 test("inventário inicial preserva 100 placas após perder a resposta e reenviar", async ({ page }, testInfo) => {
@@ -184,4 +184,54 @@ test("peças da Vila Natalina produzidas na OS aparecem no Estoque e o administr
   await page.getByLabel("Motivo", { exact: true }).fill("Contagem do dia");
   await page.getByRole("button", { name: "Lançar movimento", exact: true }).click();
   await expect(row.getByRole("cell").nth(1)).toHaveText("15");
+});
+
+test("o material que a produção deixou negativo volta ao saldo pela devolução de apontamento", async ({ page }) => {
+  const authorization = await loginToFactory(page);
+  const { materialId, ledger, order, reportId } = await negativeMaterial(page.request, authorization);
+  const material = page.getByRole("combobox", { name: "Material", exact: true });
+  const history = page.getByRole("table", { name: "Extrato de movimentos" });
+  const negative = page.getByRole("alert").filter({ hasText: "Estoque negativo" });
+  const expectBalances = async (balances: [string, string][]) => {
+    for (const [label, quantity] of balances)
+      await expect(
+        page
+          .locator("dl > div")
+          .filter({ has: page.getByText(label, { exact: true }) })
+          .locator("dd"),
+      ).toHaveText(quantity);
+  };
+  await page.getByRole("button", { name: "Estoque", exact: true }).click();
+  await material.selectOption(materialId);
+  await expect(negative).toBeVisible();
+  await expectBalances([
+    ["Físico", "-2 PL"],
+    ["Reservado", "0 PL"],
+    ["Disponível", "-2 PL"],
+  ]);
+  const reversal = await page.request.put(order + "/report-reversals/" + randomUUID(), {
+    headers: { authorization },
+    data: { reportId },
+  });
+  expect(reversal.ok(), await reversal.text()).toBe(true);
+  await page.reload();
+  await page.getByRole("button", { name: "Estoque", exact: true }).click();
+  await material.selectOption(materialId);
+  // A devolução desfaz a baixa: a reserva da OS volta a 5,5 PL e o resto ao livre, sem "Estornar" na linha.
+  await expectBalances([
+    ["Físico", "10 PL"],
+    ["Reservado", "5,5 PL"],
+    ["Disponível", "4,5 PL"],
+  ]);
+  await expect(negative).toHaveCount(0);
+  const returned = history.getByRole("row").filter({ hasText: "Devolução de apontamento" });
+  await expect(returned).toContainText("12 PL");
+  await expect(returned.getByRole("button", { name: "Estornar", exact: true })).toHaveCount(0);
+  const balance = await (await page.request.get(ledger, { headers: { authorization } })).json();
+  expect(balance.movements.map((m: { kind: string; quantity: string }) => [m.kind, m.quantity])).toEqual(
+    expect.arrayContaining([
+      ["consumption", "-12"],
+      ["return", "12"],
+    ]),
+  );
 });

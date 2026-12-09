@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, stepSectors } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, negativeMaterial, stepSectors } from "./catalog";
 
 test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis", async ({ page }) => {
   test.slow();
@@ -94,5 +94,32 @@ test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças 
   await panel.click();
   await expect(row).toBeVisible();
   await put(ledger + "/receipts/" + randomUUID(), { quantity: "10", unitId });
+  await expect(row).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("o consumo além da reserva e do livre abre o alerta de estoque negativo, e a entrada o fecha", async ({
+  page,
+}) => {
+  const authorization = await loginToFactory(page);
+  const { materialId, unitId, name, ledger, number } = await negativeMaterial(page.request, authorization);
+  const headers = { authorization };
+  const balance = await (await page.request.get(ledger, { headers })).json();
+  expect(balance).toMatchObject({ physical: "-2", reserved: "0", available: "-2" });
+  const panel = page.getByRole("button", { name: "Painel do turno", exact: true });
+  await panel.click();
+  const row = page.getByRole("region", { name: "Estoque negativo" }).getByRole("row").filter({ hasText: name });
+  await expect(row.getByRole("cell", { name: number, exact: true })).toBeVisible();
+  await expect(row.getByRole("cell", { name: "2 PL", exact: true })).toBeVisible();
+  await row.getByRole("button", { name, exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Material", exact: true })).toHaveValue(materialId);
+  await expect(page.getByRole("alert").filter({ hasText: "Estoque negativo" })).toBeVisible();
+  await panel.click();
+  await expect(row).toBeVisible();
+  // A entrada que volta o livre a zero fecha o alerta sozinha.
+  const receipt = await page.request.put(ledger + "/receipts/" + randomUUID(), {
+    headers,
+    data: { quantity: "2", unitId },
+  });
+  await expect(receipt).toBeOK();
   await expect(row).toHaveCount(0, { timeout: 10_000 });
 });

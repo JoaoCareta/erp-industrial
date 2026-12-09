@@ -85,3 +85,49 @@ export async function stepTime(page: Page, step: string, minutes: string, per = 
   await card.getByLabel("Nome do parâmetro", { exact: true }).fill("Tempo");
   await card.getByLabel("Minutos por " + per, { exact: true }).fill(minutes);
 }
+
+/**
+ * Economia: um material de 10 PL numa OS de 1 kit que reserva 5,5 PL e um apontamento que informa 12 PL de consumo real. A
+ * baixa leva a reserva, o livre e passa deles: o físico fica em -2 PL, com alerta no painel e no estoque.
+ */
+export async function negativeMaterial(request: APIRequestContext, authorization: string) {
+  const headers = { authorization };
+  const nonce = randomUUID().slice(0, 8);
+  const unit = "/api/units/eduk";
+  const item = (kind: string, name: string, extra: Record<string, string> = {}) =>
+    addCatalogItem(request, authorization, kind, { code: kind + "-" + nonce, name, ...extra });
+  const unitId = await countingUnit(request, authorization, "PL", "Placa");
+  const name = "Placa negativa " + nonce;
+  const materialId = await item("material", name, { categoryId: await item("category", "Madeira " + nonce), unitId });
+  const productId = await item("product", "Kit negativo " + nonce);
+  const partId = await item("part", "Casinha negativa " + nonce);
+  const step = "Corte negativo " + nonce;
+  await stepSectors(request, authorization, [step]);
+  const drafts = unit + "/products/" + productId + "/drafts";
+  const draft = await request.post(drafts, {
+    headers,
+    data: { pieces: [{ partId, quantity: 1, steps: [step] }], materials: [{ materialId, unitId, quantity: "5.5" }] },
+  });
+  await expect(draft).toBeOK();
+  await expect(
+    await request.post(drafts + "/" + (await draft.json()).id + "/publication", { headers, data: { revision: 1 } }),
+  ).toBeOK();
+  const put = async (path: string, data?: object) => {
+    const response = await request.put(path, { headers, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const ledger = unit + "/stock/materials/" + materialId;
+  await put(ledger + "/opening/" + randomUUID(), { quantity: "10", unitId });
+  const order = unit + "/production-orders/" + randomUUID();
+  await put(order, { productId, version: 1, quantity: 1 });
+  const number = "OS-" + String((await put(order + "/release")).number).padStart(4, "0");
+  const reportId = randomUUID();
+  await put(order + "/reports/" + reportId, {
+    pieceIndex: 0,
+    stepIndex: 0,
+    quantity: 1,
+    consumption: [{ materialId, quantity: "12" }],
+  });
+  return { materialId, unitId, name, ledger, order, number, reportId };
+}
