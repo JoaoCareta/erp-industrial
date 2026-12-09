@@ -168,14 +168,25 @@ interface StockReservations {
 
     /**
      * A baixa de um apontamento ([reportId]), um movimento por material de [lines]. Cada material sai da reserva da OS, depois do
-     * saldo livre, e o que passar dos dois deixa o estoque negativo e publica [StockWentNegative] (Economia). Só recusa o material
-     * sem conta na fábrica, dizendo o que falta, e nada sai.
+     * saldo livre, e o que passar dos dois deixa o estoque negativo e publica [StockWentNegative] (Economia). O material ativo do
+     * [group] que ainda não tem conta na fábrica abre a conta, como na primeira entrada, e fica negativo. Só recusa o material
+     * sem conta e fora do cadastro ativo, dizendo o que falta, e nada sai.
      */
-    fun consume(plant: PlantId, orderId: UUID, reportId: UUID, lines: List<ReservationLine>, actor: Actor, occurredAt: LocalDateTime)
+    fun consume(
+        group: GroupId,
+        plant: PlantId,
+        orderId: UUID,
+        reportId: UUID,
+        lines: List<ReservationLine>,
+        actor: Actor,
+        occurredAt: LocalDateTime,
+    )
 
     /**
-     * Devolve cada baixa do apontamento [reportId] ainda não devolvida, com um movimento [MovementKind.RETURN]: a quantidade volta
-     * à reserva da OS, até o que ela já baixou, e o resto ao saldo livre. Publica [MaterialPosted] de cada material devolvido.
+     * Devolve cada baixa do apontamento [reportId] ainda não devolvida, com um movimento [MovementKind.RETURN] da quantidade
+     * inteira. Desfaz exatamente o que aquela baixa tirou: o que saiu da reserva da OS volta à reserva; o que veio do saldo livre
+     * (e entrou na reserva só para a baixa) sai da reserva e volta ao livre, com o que tinha passado do livre. Vale por
+     * apontamento, mesmo com vários na mesma OS. Publica [MaterialPosted] de cada material devolvido.
      */
     fun restore(plant: PlantId, orderId: UUID, reportId: UUID, actor: Actor, occurredAt: LocalDateTime)
 

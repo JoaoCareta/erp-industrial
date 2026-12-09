@@ -110,7 +110,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val order = createOrder(productId, 20)
         orders.release(PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
-        execution.report(PlantId(plant), order, UUID.randomUUID(), StageCommand(0, 0, 20, null), operator, "Operador")
+        execution.report(GroupId(group), PlantId(plant), order, UUID.randomUUID(), StageCommand(0, 0, 20, null), operator, "Operador")
         put("costs/internal-orders/$order/estimate", mapOf("unitCost" to "2", "source" to "Ficha de ensaio"))
         return order
     }
@@ -122,6 +122,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val early = createOrder(product, 5)
         orders.release(PlantId(plant), early, operator)
         fun consume(id: UUID, quantity: Int) = execution.report(
+            GroupId(group),
             PlantId(plant),
             id,
             UUID.randomUUID(),
@@ -246,6 +247,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         for ((instant, quantity) in consumptions) {
             val report = UUID.randomUUID()
             execution.report(
+                GroupId(group),
                 PlantId(plant),
                 order,
                 report,
@@ -380,7 +382,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                             orders.release(PlantId(plant), order, operator)
                         },
                         Step("consumo OS $index", -consumed, LedgerEntry(MovementKind.CONSUMPTION, report, -consumed, order)) {
-                            execution.report(PlantId(plant), order, report, command, operator, "Operador")
+                            execution.report(GroupId(group), PlantId(plant), order, report, command, operator, "Operador")
                         },
                         Step("encerra OS $index", consumed - required) {
                             val reading = erp.access.api.RecordScope(erp.shared.kernel.GroupId(plant), true, emptySet(), true) { _, _ ->

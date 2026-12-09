@@ -17,6 +17,7 @@ import erp.stock.application.MaterialWindows
 import erp.stock.application.NewMovement
 import erp.stock.application.ReportConsumption
 import erp.stock.application.Reservations
+import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.InternalLot
 import erp.stock.domain.StockAccount
 import org.springframework.jdbc.core.JdbcTemplate
@@ -50,21 +51,41 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
         quantity,
     ) > 0
 
-    override fun restore(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal) {
+    /** A reserva que só nasceu do livre (a quantidade toda veio dele) é apagada; a outra perde o livre e recupera o baixado. */
+    override fun releaseDraw(plant: PlantId, material: UUID, order: UUID, draw: ConsumptionDraw): Boolean = db.update(
+        "delete from stock_reservation where plant_id=? and material_id=? and order_id=? and quantity=? and consumed>=?",
+        plant.value,
+        material,
+        order,
+        draw.fromFree,
+        draw.reserved,
+    ) == 1 ||
         db.update(
-            "update stock_reservation set consumed=consumed-least(consumed,?) where plant_id=? and material_id=? and order_id=?",
-            quantity,
+            """update stock_reservation set quantity=quantity-?, consumed=consumed-?
+            where plant_id=? and material_id=? and order_id=? and quantity>=? and consumed>=?""",
+            draw.fromFree,
+            draw.reserved,
             plant.value,
             material,
             order,
-        )
-    }
+            draw.fromFree,
+            draw.reserved,
+        ) == 1
 
     override fun unreturned(plant: PlantId, order: UUID, report: UUID): List<ReportConsumption> = db.query(
-        """select m.request_id,m.material_id,-m.quantity from stock_movement m
+        // A baixa de antes da V14 não guardou a origem: saiu inteira da reserva, a única forma aceita até a V13.
+        """select m.request_id,m.material_id,-m.quantity,coalesce(m.from_reserve,-m.quantity),coalesce(m.from_free,0),
+            -m.quantity-coalesce(m.from_reserve,-m.quantity)-coalesce(m.from_free,0) from stock_movement m
             where m.plant_id=? and m.order_id=? and m.report_id=? and m.kind='consumption' and not exists(
                 select 1 from stock_movement x where x.plant_id=m.plant_id and x.material_id=m.material_id and x.source_id=m.request_id)""",
-        { row, _ -> ReportConsumption(row.getObject(1, UUID::class.java), row.getObject(2, UUID::class.java), row.getBigDecimal(3)) },
+        { row, _ ->
+            ReportConsumption(
+                row.getObject(1, UUID::class.java),
+                row.getObject(2, UUID::class.java),
+                row.getBigDecimal(3),
+                ConsumptionDraw(row.getBigDecimal(4), row.getBigDecimal(5), row.getBigDecimal(6)),
+            )
+        },
         plant.value,
         order,
         report,

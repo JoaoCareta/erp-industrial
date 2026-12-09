@@ -162,8 +162,9 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
     override fun append(movement: NewMovement) = with(movement) {
         db.update(
             """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,
-            actor_issuer,actor_subject,occurred_at) values(?,?,?,?,?,?,?,?,?,?,coalesce(?,utc_timestamp(6)))""",
+            actor_issuer,actor_subject,occurred_at,from_reserve,from_free) values(?,?,?,?,?,?,?,?,?,?,coalesce(?,utc_timestamp(6)),?,?)""",
             plant.value, material, request, kind.key, quantity, source, order, report, actor.issuer, actor.subject, occurredAt,
+            draw?.fromReserve, draw?.fromFree,
         )
         Unit
     }

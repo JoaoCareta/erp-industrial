@@ -9,6 +9,7 @@ import erp.production.domain.MaterialUse
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.StockReservations
 import org.springframework.context.ApplicationEventPublisher
@@ -52,12 +53,20 @@ class ExecutionService(
      * baixa sozinho os insumos da etapa, mais o ajuste do operador (composição, 7.2).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun report(plant: PlantId, id: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String): Execution {
+    fun report(
+        group: GroupId,
+        plant: PlantId,
+        id: UUID,
+        request: UUID,
+        command: StageCommand,
+        actor: Actor,
+        actorName: String,
+    ): Execution {
         val order = repository.required(plant, id, lock = true)
         val before = RoutingProgress.of(order, reports.forOrder(plant, id))
         if (!RoutingProgress.accepts(order, before, request, command)) return before
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
-        reservations.consume(plant, id, request, MaterialUse.debit(order, before.reports, command), actor, occurredAt)
+        reservations.consume(group, plant, id, request, MaterialUse.debit(order, before.reports, command), actor, occurredAt)
         reports.insert(plant, id, request, command, actor, actorName, occurredAt)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
         return RoutingProgress.of(order, reports.forOrder(plant, id))

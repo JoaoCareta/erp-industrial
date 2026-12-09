@@ -59,6 +59,7 @@ class StockTest @Autowired constructor(
     private val regional = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000006").issuer(System.getenv("OIDC_ISSUER")) }
     private val createdItems = mutableListOf<UUID>()
     private val secondPlant = "stock-test-" + UUID.randomUUID()
+    private val group = GroupId("mundo-eduk")
     private fun plateLine(material: UUID, unit: UUID, quantity: String) =
         ReservationLine(material, unit, Quantity.of(quantity.toBigDecimal()), "Placa", "PL")
 
@@ -179,6 +180,7 @@ class StockTest @Autowired constructor(
         fun consume(owner: UUID, amount: String, key: UUID = UUID.randomUUID(), plant: String = "eduk") {
             releaseTransaction.executeWithoutResult {
                 reservations.consume(
+                    group,
                     PlantId(plant),
                     owner,
                     key,
@@ -212,11 +214,10 @@ class StockTest @Autowired constructor(
         )
         put("$materialPath/reversals/${UUID.randomUUID()}", reverse(movementId), 409)
         assertThrows(org.springframework.dao.DuplicateKeyException::class.java) { consume(order, "12", stockKey) }
-        // A quantidade inválida e o material sem conta na fábrica são recusados, e nada sai.
+        // A quantidade inválida é recusada, e nada sai.
         for (amount in listOf("0", "-1", "0.0000001", "1000000000000")) {
             assertThrows(DomainError.Conflict::class.java) { consume(order, amount) }
         }
-        assertThrows(DomainError.Conflict::class.java) { consume(order, "1", plant = secondPlant) }
         assertEquals(balance, get(materialPath))
         consume(order, "18")
         consume(otherOrder, "10")
@@ -225,7 +226,7 @@ class StockTest @Autowired constructor(
 
     /**
      * Economia: a baixa passa da reserva e do livre, o estoque fica negativo com alerta, a reserva nova é recusada e a entrada é
-     * aceita. A devolução da baixa volta à reserva da OS o que ela baixou, e o resto ao livre: o alerta fecha sozinho.
+     * aceita. A devolução da baixa volta à reserva da OS só o que saiu dela, e o resto ao livre: o alerta fecha sozinho.
      */
     @Test fun consumptionBeyondTheFreeGoesNegativeAlertsAndIsReturned(events: ApplicationEvents) {
         val (plate, unit) = material()
@@ -238,7 +239,7 @@ class StockTest @Autowired constructor(
         fun balances() = get(path(plate)).let { balance -> listOf("physical", "reserved", "available").map { balance[it].stringValue() } }
         fun alert() = negative.alerts(plant).singleOrNull { it.materialId == plate }
         inTransaction { reservations.reserve(plant, order, listOf(plateLine(plate, unit, "6"))) }
-        inTransaction { reservations.consume(plant, order, report, listOf(plateLine(plate, unit, "13")), actor, now) }
+        inTransaction { reservations.consume(group, plant, order, report, listOf(plateLine(plate, unit, "13")), actor, now) }
         assertEquals(listOf("-3", "0", "-3"), balances())
         assertEquals(listOf(StockWentNegative(plant, plate, order, Quantity.of("3".toBigDecimal()))), events.negative(plate))
         assertEquals(listOf("-3", order.toString()), alert()?.let { listOf("${it.free}", "${it.orderId}") })
@@ -247,11 +248,12 @@ class StockTest @Autowired constructor(
         }
         assertEquals("Saldo disponível insuficiente para a reserva", refused.message)
         // A OS sem reserva do material também baixa, e o alerta aponta a baixa mais recente.
-        inTransaction { reservations.consume(plant, stranger, UUID.randomUUID(), listOf(plateLine(plate, unit, "1")), actor, now) }
+        inTransaction { reservations.consume(group, plant, stranger, UUID.randomUUID(), listOf(plateLine(plate, unit, "1")), actor, now) }
         assertEquals(stranger, alert()?.orderId)
         assertEquals("-2", put("${path(plate)}/receipts/${UUID.randomUUID()}", incoming(unit, "2"))["available"].stringValue())
         repeat(2) { inTransaction { reservations.restore(plant, order, report, actor, now) } }
-        assertEquals(listOf("11", "10", "1"), balances())
+        // A reserva da OS volta às 6 originais; as 4 que vieram do livre e as 3 além dele voltam ao livre.
+        assertEquals(listOf("11", "6", "5"), balances())
         assertNull(alert())
         val returned = get(path(plate))["movements"].first()
         assertEquals(
@@ -265,6 +267,63 @@ class StockTest @Autowired constructor(
         // A devolução não avisa negativo; avisa o lançamento, como a abertura e a entrada.
         assertEquals(listOf(order, stranger), events.negative(plate).map { it.orderId })
         assertEquals(3, events.stream(MaterialPosted::class.java).filter { it.materialId == plate }.count())
+    }
+
+    /**
+     * Economia: cada devolução desfaz exatamente o que o seu apontamento tirou da reserva da OS e do livre, mesmo com dois
+     * apontamentos da mesma OS; a reserva que só nasceu do livre some com a devolução.
+     */
+    @Test fun eachReturnUndoesExactlyWhatItsReportTook() {
+        val (plate, unit) = material()
+        val plant = PlantId("eduk")
+        put("${path(plate)}/opening/${UUID.randomUUID()}", incoming(unit, "10"))
+        val (order, first, second) = List(3) { UUID.randomUUID() }
+        val actor = erp.shared.kernel.Actor("local", "operator")
+        val now = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC)
+        fun inTransaction(block: () -> Unit) = releaseTransaction.executeWithoutResult { block() }
+        fun balances() = get(path(plate)).let { balance -> listOf("physical", "reserved", "available").map { balance[it].stringValue() } }
+        fun consume(owner: UUID, report: UUID, amount: String) =
+            inTransaction { reservations.consume(group, plant, owner, report, listOf(plateLine(plate, unit, amount)), actor, now) }
+        fun restore(owner: UUID, report: UUID) = inTransaction { reservations.restore(plant, owner, report, actor, now) }
+        inTransaction { reservations.reserve(plant, order, listOf(plateLine(plate, unit, "6"))) }
+        consume(order, first, "4")
+        consume(order, second, "8")
+        assertEquals(listOf("-2", "0", "-2"), balances())
+        restore(order, second)
+        assertEquals(listOf("6", "2", "4"), balances())
+        restore(order, first)
+        assertEquals(listOf("10", "6", "4"), balances())
+        // A OS sem reserva toma do livre; a devolução tira a reserva que a baixa criou.
+        val (stranger, report) = UUID.randomUUID() to UUID.randomUUID()
+        consume(stranger, report, "3")
+        assertEquals(listOf("7", "6", "1"), balances())
+        restore(stranger, report)
+        assertEquals(listOf("10", "6", "4"), balances())
+        val rows = db.queryForObject("select count(*) from stock_reservation where order_id=?", Int::class.java, stranger)
+        assertEquals(0, rows)
+    }
+
+    /** Economia: o material que nunca entrou na fábrica abre a conta na baixa, fica negativo e gera o alerta. */
+    @Test fun aMaterialWithoutAccountOpensItAndGoesNegative(events: ApplicationEvents) {
+        val (plate, unit) = material()
+        val plant = PlantId("eduk")
+        val order = UUID.randomUUID()
+        releaseTransaction.executeWithoutResult {
+            reservations.consume(
+                group,
+                plant,
+                order,
+                UUID.randomUUID(),
+                listOf(plateLine(plate, unit, "5")),
+                erp.shared.kernel.Actor("local", "operator"),
+                java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
+            )
+        }
+        val balance = get(path(plate))
+        assertEquals(listOf("-5", "0", "-5"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
+        assertEquals(listOf(Quantity.of("5".toBigDecimal())), events.negative(plate).map { it.quantity })
+        val alert = negative.alerts(plant).single { it.materialId == plate }
+        assertEquals(listOf("-5", order.toString()), listOf("${alert.free}", "${alert.orderId}"))
     }
 
     private fun ApplicationEvents.negative(material: UUID) =
@@ -286,6 +345,7 @@ class StockTest @Autowired constructor(
                         try {
                             releaseTransaction.executeWithoutResult {
                                 reservations.consume(
+                                    group,
                                     PlantId("eduk"),
                                     order,
                                     UUID.randomUUID(),

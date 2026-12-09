@@ -1,6 +1,8 @@
 package erp.stock.application
 
+import erp.engineering.api.StockCatalog
 import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.AssemblyEffect
@@ -24,6 +26,7 @@ import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.FinishedDebit
 import erp.stock.domain.FinishedOpening
 import erp.stock.domain.InternalLot
+import erp.stock.domain.ReservableAccount
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
 import erp.stock.domain.consumable
@@ -45,6 +48,7 @@ class ReservationService(
     private val lots: InternalLots,
     private val windows: MaterialWindows,
     private val coverage: ShortageCoverage,
+    private val catalog: StockCatalog,
     private val events: ApplicationEventPublisher,
 ) : StockReservations,
     AvailableMaterials,
@@ -65,10 +69,11 @@ class ReservationService(
     /**
      * A baixa reduz o físico pela quantidade inteira e vincula o movimento ao apontamento. O que vem do livre entra antes na
      * reserva da OS, para a falta que resta da OS diminuir (composição, 7.2); o que passa da reserva e do livre deixa o estoque
-     * negativo e publica [StockWentNegative] depois de gravar (Economia).
+     * negativo e publica [StockWentNegative] depois de gravar (Economia). A baixa guarda a sua origem para a devolução.
      */
     @Transactional(propagation = MANDATORY)
     override fun consume(
+        group: GroupId,
         plant: PlantId,
         orderId: UUID,
         reportId: UUID,
@@ -77,19 +82,31 @@ class ReservationService(
         occurredAt: LocalDateTime,
     ) {
         val materials = lines.map { it.materialId }.toSet()
-        val locked = accounts.lockForReservation(plant, materials)
+        val locked = lockOpening(group, plant, materials)
         val debits = consumable(lines, locked, reservations.left(plant, orderId, materials))
         val remaining = lots.remaining(plant, materials)
         for ((material, quantity, draw) in debits) {
             val movement = NewMovement(
                 plant, material, UUID.randomUUID(), MovementKind.CONSUMPTION, quantity.negate(), actor,
-                order = orderId, report = reportId, occurredAt = occurredAt,
+                order = orderId, report = reportId, occurredAt = occurredAt, draw = draw,
             )
             take(movement, draw, remaining[material].orEmpty())
         }
         for ((material, _, draw) in debits.filter { it.draw.beyondFree.signum() > 0 }) {
             events.publishEvent(StockWentNegative(plant, material, orderId, Quantity.of(draw.beyondFree)))
         }
+    }
+
+    /**
+     * O material ativo sem conta na fábrica abre a conta como na primeira entrada (o cadastro fica travado até o commit) e a
+     * leitura travada se repete com ele; o que não está no cadastro ativo continua sem conta.
+     */
+    private fun lockOpening(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, ReservableAccount> {
+        val locked = accounts.lockForReservation(plant, materials)
+        val missing = (materials - locked.keys).sorted().mapNotNull { catalog.lockForReceipt(group, it) }
+        if (missing.isEmpty()) return locked
+        missing.forEach { accounts.open(plant, it) }
+        return accounts.lockForReservation(plant, materials)
     }
 
     /** Uma linha da baixa: o livre entra na reserva, a reserva baixa com teto e o movimento liga as entradas internas que há. */
@@ -110,25 +127,32 @@ class ReservationService(
     }
 
     /**
-     * Cada baixa do apontamento sem devolução ganha um movimento de devolução; a reserva da OS recupera até o que baixou, e o
-     * que voltar ao livre cobre a falta das OS liberadas com falta (composição, 5.7). O chamador travou a OS.
+     * Cada baixa do apontamento sem devolução ganha um movimento de devolução; a reserva da OS recupera só o que aquela baixa
+     * tirou dela e perde o livre que entrou nela, e o que voltar ao livre cobre a falta das OS liberadas com falta (composição,
+     * 5.7). O chamador travou a OS.
      */
     @Transactional(propagation = MANDATORY)
     override fun restore(plant: PlantId, orderId: UUID, reportId: UUID, actor: Actor, occurredAt: LocalDateTime) {
         val consumptions = reservations.unreturned(plant, orderId, reportId)
         val materials = consumptions.map { it.material }.toSet()
         accounts.lockForReservation(plant, materials)
-        for ((movement, material, quantity) in consumptions.sortedBy { it.material }) {
+        for ((movement, material, quantity, draw) in consumptions.sortedBy { it.material }) {
             accounts.append(
                 NewMovement(
                     plant, material, UUID.randomUUID(), MovementKind.RETURN, quantity, actor,
                     source = movement, order = orderId, report = reportId, occurredAt = occurredAt,
                 ),
             )
-            reservations.restore(plant, material, orderId, quantity)
+            undoReservation(plant, material, orderId, draw)
         }
         coverage.cover(plant, materials)
         materials.sorted().forEach { events.publishEvent(MaterialPosted(plant, it)) }
+    }
+
+    private fun undoReservation(plant: PlantId, material: UUID, order: UUID, draw: ConsumptionDraw) {
+        if (draw.reserved.signum() > 0) {
+            check(reservations.releaseDraw(plant, material, order, draw)) { "A reserva travada da OS comporta a devolução" }
+        }
     }
 
     override fun alerts(plant: PlantId): List<StockAlert> = windows.negative(plant)

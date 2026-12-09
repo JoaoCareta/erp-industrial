@@ -95,8 +95,8 @@ class ProductionVisibility(
         val order = orders.get(plant, id)
         if (filter.order(order) == null) unavailableOrder()
         val sector = filter.reportSector(order, command, reading, writing)
-        val actorName = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector).actorName
-        val result = execution.report(plant, id, request, command, actor, actorName)
+        val access = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector)
+        val result = execution.report(access.group, plant, id, request, command, actor, access.actorName)
         return execution(plant, filter, view, result) ?: unavailableOrder()
     }
 
