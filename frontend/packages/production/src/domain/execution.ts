@@ -18,7 +18,13 @@ export type StepProgress = {
   sectorId?: string;
   parameters?: StepParameter[];
   planned?: PlannedMaterial[];
+  /** Excedente disponível na etapa, além do lote (`available`); nunca vira kit (estoque de peças). */
+  excess?: string;
+  /** Peças do estoque que a OS recebeu nesta etapa, já contadas em `available`. */
+  fromStock?: string;
 };
+/** Destino do excedente concluído: segue para a próxima etapa ou entra no estoque de peças daquela etapa. */
+export type ExcessTo = "next" | "stock";
 /** `includesLastStep: false`: o setor vê só parte do roteiro, então a peça não entra em Concluído. */
 export type PieceProgress = {
   pieceIndex: number;
@@ -52,6 +58,10 @@ export type ReportData = {
   consumption: Consumption[] | Consumption | null;
   /** Só vai ao servidor quando há perda: peças perdidas saem da etapa e não seguem no roteiro. */
   lost?: number;
+  /** Peças além do lote, concluídas e perdidas, e o destino do excedente concluído; só vão quando há excedente. */
+  excess?: number;
+  excessLost?: number;
+  excessTo?: ExcessTo;
 };
 /** O apontamento gravado traz o consumo real de cada material que ele baixou (Economia). */
 export type StageReport = Omit<ReportData, "consumption"> & {
@@ -70,6 +80,8 @@ export type Execution = {
   version: number;
   /** Visão parcial do setor: sem os materiais da ordem. */
   partial?: boolean;
+  /** OS de subproduto: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
+  subproduct?: boolean;
   pieces: PieceProgress[];
   materials: MaterialUse[];
   reports: StageReport[];

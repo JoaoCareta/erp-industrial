@@ -798,3 +798,28 @@ test("a OS de intermediário continua pedindo o custo total", async () => {
   await click("Confirmar encerramento");
   await screen.findByRole("heading", { name: "OS encerrada" });
 });
+
+/** Estoque de peças: a OS que recebeu peças do estoque mostra quantas e, para quem vê custos, o valor delas. */
+test("a aba Consumo mostra as peças do estoque e o R$ só para quem vê custos", async () => {
+  economy = { ...costed, stockParts: { quantity: 5, amount: "50.00" } };
+  await openReleased();
+  fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
+  expect(await screen.findByText("Peças do estoque: 5 · R$ 50,00")).toBeTruthy();
+  cleanup();
+  economy = { saving: null, excess: null, net: null, materials: [], stockParts: { quantity: 1200, amount: null } };
+  await openReleased();
+  fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
+  expect(await screen.findByText("Peças do estoque: 1.200")).toBeTruthy();
+  expect(screen.getByText("Nenhum apontamento de material nesta OS.")).toBeTruthy();
+  cleanup();
+  economy = { ...costed, stockParts: { quantity: 5, amount: null } };
+  await openReleased();
+  fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
+  expect(await screen.findByText("Peças do estoque: 5 · sem custo")).toBeTruthy();
+  cleanup();
+  economy = costed;
+  await openReleased();
+  fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
+  await screen.findByRole("table", { name: "Consumo da ordem" });
+  expect(screen.queryByText(/Peças do estoque/)).toBeNull();
+});

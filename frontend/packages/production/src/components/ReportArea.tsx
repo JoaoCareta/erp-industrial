@@ -1,5 +1,5 @@
 import React from "react";
-import { integerFormat } from "@erp/shared/format/quantity";
+import { pendingCounts } from "../domain/excess";
 import { consumptionLabel, type Execution, type ReportData, type StepProgress } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
@@ -38,10 +38,7 @@ export function ReportArea({ work, target, step, command, send, resume }: Readon
   if (pending && sameStep(pending, target))
     return (
       <div className="work-pending">
-        <strong>
-          {integerFormat.format(pending.data.quantity)} peças
-          {pending.data.lost ? " · " + integerFormat.format(pending.data.lost) + " perdidas" : ""}
-        </strong>
+        <strong>{pendingCounts(pending.data)}</strong>
         {used && <span>{used}</span>}
         <button className="order-action" disabled={busy} onClick={() => send(pending)}>
           {busy ? "Enviando…" : "Reenviar apontamento"}
@@ -49,16 +46,20 @@ export function ReportArea({ work, target, step, command, send, resume }: Readon
       </div>
     );
   if (pending) return <button onClick={resume}>Retomar apontamento</button>;
-  if (target.finished || step.available === "0") return null;
+  const piece = work.pieces.find((p) => p.pieceIndex === target.pieceIndex);
+  const idle = step.available === "0" && (step.excess ?? "0") === "0";
+  if (!piece || target.finished || idle) return null;
   return (
     <ReportForm
       orderId={work.orderId}
-      pieceIndex={target.pieceIndex}
+      piece={piece}
       step={step}
+      subproduct={!!work.subproduct}
       materials={work.materials}
-      save={(quantity, consumption, lost) => {
+      save={({ quantity, ...extra }, consumption) => {
         const data = { pieceIndex: target.pieceIndex, stepIndex: target.stepIndex, quantity, consumption };
-        send({ orderId: work.orderId, requestId: crypto.randomUUID(), data: lost ? { ...data, lost } : data });
+        const sent = Object.fromEntries(Object.entries(extra).filter(([, value]) => value));
+        send({ orderId: work.orderId, requestId: crypto.randomUUID(), data: { ...data, ...sent } });
       }}
     />
   );

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { money } from "@erp/shared/format/money";
-import { displayQuantity } from "@erp/shared/format/quantity";
+import { displayQuantity, integerFormat } from "@erp/shared/format/quantity";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { quantityDifference, type ConsumptionSummary, type MaterialUsage, type StepUsage } from "../domain/order";
 import { ProductionError } from "./common";
@@ -57,8 +57,15 @@ export function OrderConsumption({
   if (summary === "error") return <ProductionError retry={retry} />;
   if (!summary) return <StatusLine>Consultando consumo…</StatusLine>;
   const costs = summary.net !== null;
+  const parts = summary.stockParts;
   return (
     <section aria-label="Consumo" className="order-consumption">
+      {parts && (
+        <p className="consumption-stock-parts">
+          {"Peças do estoque: " + integerFormat.format(parts.quantity)}
+          {costs && " · " + (parts.amount === null ? "sem custo" : money(parts.amount))}
+        </p>
+      )}
       {summary.materials.length === 0 ? (
         <p>Nenhum apontamento de material nesta OS.</p>
       ) : (

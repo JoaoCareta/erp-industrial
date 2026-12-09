@@ -403,9 +403,9 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
     (await screen.findByRole("button", { name: "Registrar apontamento" })).closest("form"),
     "formulário",
   );
-  await change("Peças concluídas", "301");
+  await change("Peças concluídas", "601");
   fireEvent.submit(form);
-  expect((await screen.findByRole("alert")).textContent).toMatch(/inteira/);
+  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
   await change("Peças concluídas", "1");
   await change(plateField, "");
   fireEvent.submit(form);
@@ -676,4 +676,158 @@ test("o histórico da fábrica marca o apontamento estornado", async () => {
   fireEvent.click(await screen.findByText("Histórico de apontamentos"));
   expect(await screen.findByRole("row", { name: /Ana .* 60 0 Estornado/ })).toBeTruthy();
   expect(within(screen.getByRole("row", { name: /Bia/ })).queryByText("Estornado")).toBeNull();
+});
+
+/** Estoque de peças: o corte passa do lote e a tela pergunta o destino do excedente antes de enviar. */
+const sentBody = (body?: string) => JSON.parse(checkNotNull(body, "corpo do apontamento"));
+const twoStepPiece = (cut: object, cleaning: object) => ({
+  ...initial,
+  pieces: [
+    {
+      ...initial.pieces[0],
+      steps: [
+        { ...initial.pieces[0].steps[0], ...cut },
+        { ...initial.pieces[0].steps[1], ...cleaning },
+      ],
+    },
+  ],
+});
+
+test("apontar excedente fora da última etapa pergunta se segue ou vai para o estoque e envia a escolha", async () => {
+  const bodies: unknown[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    bodies.push(sentBody(body));
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "305");
+  expect(
+    await screen.findByText("O excedente de 5 peças segue para a próxima etapa ou vai para o estoque?"),
+  ).toBeTruthy();
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Escolha se o excedente segue para a próxima etapa ou vai para o estoque",
+  );
+  expect(bodies).toEqual([]);
+  fireEvent.click(screen.getByRole("radio", { name: "Vai para o estoque" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Segue para Limpeza" }));
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(bodies).toEqual([
+    { pieceIndex: 0, stepIndex: 0, quantity: 300, consumption: [], excess: 5, excessTo: "next" },
+  ]);
+  cleanup();
+  // OS de subproduto: no meio do roteiro o excedente só segue, sem a opção do estoque.
+  const subproduct = { ...initial, subproduct: true };
+  portal((path, method, body) => {
+    if (path === board) return [subproduct];
+    if (path === execution) return subproduct;
+    bodies.push(sentBody(body));
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "302");
+  expect(
+    await screen.findByText("O excedente de 2 peças segue para Limpeza: o do subproduto só vai ao estoque pronto."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("radio", { name: "Vai para o estoque" })).toBeNull();
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(bodies.at(-1)).toEqual({
+    pieceIndex: 0,
+    stepIndex: 0,
+    quantity: 300,
+    consumption: [],
+    excess: 2,
+    excessTo: "next",
+  });
+});
+
+const cleaning = "OS-0001 · Casinha Branca · Limpeza";
+
+test("na última etapa o excedente vai para o estoque sem perguntar", async () => {
+  const bodies: unknown[] = [];
+  const atCleaning = twoStepPiece({ available: "0", completed: "300" }, { available: "60", excess: "5" });
+  portal((path, method, body) => {
+    if (path === board || path === execution) return path === board ? [atCleaning] : atCleaning;
+    bodies.push(sentBody(body));
+    return atCleaning;
+  });
+  await click("Kanban");
+  await click(cleaning);
+  await change("Peças concluídas", "63");
+  await change("Peças perdidas", "1");
+  expect(await screen.findByText("O excedente de 3 peças vai para o estoque como peça pronta.")).toBeTruthy();
+  expect(screen.queryByRole("radio")).toBeNull();
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(bodies).toEqual([{ pieceIndex: 0, stepIndex: 1, quantity: 60, consumption: [], excess: 3, excessLost: 1 }]);
+  cleanup();
+  const subproduct = { ...atCleaning, subproduct: true };
+  portal((path) => (path === board ? [subproduct] : subproduct));
+  await click("Kanban");
+  await click(cleaning);
+  await change("Peças concluídas", "62");
+  expect(
+    await screen.findByText("O excedente de 2 peças entra no estoque do subproduto pela conferência."),
+  ).toBeTruthy();
+});
+
+test("o cartão da etapa seguinte mostra 5 do estoque", async () => {
+  const withStock = twoStepPiece({}, { available: "60", excess: "2", fromStock: "5" });
+  portal((path) => (path === board ? [withStock] : withStock));
+  await click("Kanban");
+  const card = await screen.findByRole("button", { name: cleaning });
+  expect(card.textContent).toContain("60 + 2 excedente disponíveis");
+  expect(card.textContent).toContain("5 do estoque");
+  expect((await screen.findByRole("button", { name: cut })).textContent).not.toContain("do estoque");
+  fireEvent.click(card);
+  expect(await screen.findByText("Excedente nesta etapa")).toBeTruthy();
+});
+
+test("o previsto exato pede o material do excedente", async () => {
+  const asked: string[] = [];
+  exact = (path) => {
+    asked.push(path);
+    return [{ ...plates, quantity: "61" }];
+  };
+  portal((path) => (path === board ? [initial] : initial));
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "305");
+  expect(await screen.findByText("Previsto 61 PL")).toBeTruthy();
+  expect(asked).toEqual([
+    "production-orders/vila/planned-materials?pieceIndex=0&stepIndex=0&quantity=300&lost=0&excess=5",
+  ]);
+});
+
+/** Decisão 15: o histórico da fábrica mostra o excedente, o destino dele e o excedente perdido. */
+test("o histórico de apontamentos mostra o excedente e o destino dele", async () => {
+  const entry = {
+    orderId: "vila",
+    number: 1,
+    piece: "Casinha Branca",
+    stage: "Corte Laser",
+    quantity: 100,
+    lost: 0,
+    excess: 5,
+    excessLost: 1,
+    excessTo: "next",
+    consumption: [],
+    actor: "Ana",
+    occurredAt: "2026-11-27T13:00:00Z",
+  };
+  portal(
+    (path) => (path === "production-orders/reports" ? [entry] : [initial]),
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  fireEvent.click(await screen.findByText("Histórico de apontamentos"));
+  expect(
+    await screen.findByRole("row", { name: /Corte Laser 100 \+ 5 excedente · segue 0 \+ 1 excedente/ }),
+  ).toBeTruthy();
 });

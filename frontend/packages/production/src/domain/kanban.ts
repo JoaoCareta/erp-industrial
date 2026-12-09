@@ -9,7 +9,7 @@ export type Lane = { name: string; cards: Card[]; finished: boolean; product?: b
 export const finishedLabel = "Concluído";
 
 /**
- * Um lote parcial ocupa várias etapas ao mesmo tempo. Cada raia mostra só as peças disponíveis nela. A raia é o roteiro
+ * Um lote parcial ocupa várias etapas ao mesmo tempo. Cada raia mostra só as peças disponíveis nela, do lote ou do excedente. A raia é o roteiro
  * mais o nome; as do produto vêm depois das das peças. Com roteiro do produto (o trecho vem mesmo sem etapa visível ao
  * setor), Concluído reúne só os kits da última etapa dele; sem ele, as peças que terminaram o roteiro, como o servidor.
  */
@@ -23,7 +23,8 @@ export function lanesFor(orders: Execution[]): Lane[] {
         const key = stageFilter(step.name, piece.product);
         const lane = routes.get(key) ?? { name: step.name, cards: [], finished: false, product: piece.product };
         routes.set(key, lane);
-        if (step.available !== "0") lane.cards.push({ order, piece, step, finished: false });
+        if (step.available !== "0" || (step.excess ?? "0") !== "0")
+          lane.cards.push({ order, piece, step, finished: false });
       }
       const last = piece.steps.at(-1);
       if (!!piece.product === routed && piece.includesLastStep !== false && last && last.completed !== "0")
