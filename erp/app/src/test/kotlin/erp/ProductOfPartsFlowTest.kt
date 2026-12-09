@@ -131,7 +131,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
         assertEquals(listOf(33, 49), body["partSheets"].values().map { it["snapshot"]["sheet"]["piecesPerPlate"].intValue() })
         val sheet = production.sheet(group, product.id, 1)
         assertEquals(listOf("Chalé A Branca" to 1, "Casinha Branca" to 2), sheet.pieces.map { it.name to it.perKit })
-        assertEquals(listOf(listOf("Corte Laser")), sheet.pieces.map { it.steps }.distinct())
+        assertEquals(listOf(listOf("Corte Laser")), sheet.pieces.map { piece -> piece.steps.map { it.name } }.distinct())
         assertEquals(listOf("Caixa" to "1", "Placa branca pintada" to "0.071119"), sheet.materials.map { it.name to it.perKit.toString() })
         assertEquals(mapOf("Corte Laser" to "0.3"), sheet.stageMinutes.mapValues { it.value.toString() })
         val next = ok(publication(draft(kit()))).intValue()

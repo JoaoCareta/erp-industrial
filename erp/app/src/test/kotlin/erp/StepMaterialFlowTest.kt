@@ -95,8 +95,8 @@ class StepMaterialFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
             ok(send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done)))
         report(0, 0, 8)
         report(0, 1, 3)
-        // 3 Casas pintadas: 3 × 0,5 L ÷ 2 Casas por kit; nenhuma caixa antes do roteiro do produto.
-        assertEquals(listOf("18.5", "20"), listOf(physical(paint), physical(carton)))
+        // 3 Casas pintadas: 3 × 0,5 L ÷ 2 Casas por kit = 0,75 L; nenhuma caixa antes do roteiro do produto.
+        assertEquals(listOf("19.25", "20"), listOf(physical(paint), physical(carton)))
         report(0, 1, 5)
         report(1, 0, 4)
         // 4 kits montados: 4 caixas da etapa e 4 diretas; a tinta não sai de novo no fim.

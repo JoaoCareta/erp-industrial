@@ -203,6 +203,7 @@ class CommandRacesTest @Autowired constructor(
         "POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication",
     )
     fun subproductDraftsRaceWithoutLosingAnEditOrARawMaterial() {
+        db.update("insert into sector(plant_id,id,name) values(?,'pintura','Pintura')", plant)
         val family = item(Kind.CATEGORY, "Madeira")
         val (raw, paint) = listOf("Placa crua", "Tinta").map { item(Kind.MATERIAL, it, family, unit) }
         val input = ItemInput(UUID.randomUUID().toString(), "Placa pintada", categoryId = family, unitId = unit, isSubproduct = true)
@@ -233,6 +234,7 @@ class CommandRacesTest @Autowired constructor(
         "POST /api/units/{plant}/parts/{part}/drafts/{id}/publication",
     )
     fun partDraftsRaceWithoutLosingAnEditOrAnInput() {
+        db.update("insert into sector(plant_id,id,name) values(?,'montagem','Montagem')", plant)
         val family = item(Kind.CATEGORY, "Madeira")
         val (board, glue) = listOf("Placa pintada", "Cola").map { item(Kind.MATERIAL, it, family, unit) }
         val part = "$unitPath/parts/$wheel"

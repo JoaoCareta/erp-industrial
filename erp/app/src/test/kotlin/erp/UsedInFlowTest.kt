@@ -127,7 +127,7 @@ class UsedInFlowTest @Autowired constructor(
         val (made, other) = listOf("Placa X", "Placa Y").map { item(Kind.MATERIAL, it, plate) }
         val (cut, glued) = listOf("Peça T", "Peça U").map { item(Kind.PART, it) }
         publishPart(cut, PartSheet(listOf(PartInput(made.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Corte"))))
-        publishPart(glued, PartSheet(listOf(PartInput(raw.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Colagem"))))
+        publishPart(glued, PartSheet(listOf(PartInput(raw.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Colagem", "montagem"))))
         val (first, second) = listOf("Produto Q", "Produto P").map { item(Kind.PRODUCT, it) }
         publish(first, Sheet(listOf(PieceLine(cut.id, 1)), emptyList(), StockOutput(other.id, plate.id)))
         val consuming = listOf(MaterialLine(other.id, plate.id, BigDecimal.ONE))
