@@ -9353,6 +9353,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/dashboard/current/stock-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar materiais com estoque negativo com dashboard.read, stock.read */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            asOf: string;
+                            rows: components["schemas"]["StockAlertRow"][];
+                        };
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/planning/weekly": {
         parameters: {
             query?: never;
@@ -11409,6 +11465,15 @@ export interface components {
             /** Format: int64 */
             pending: number;
             lots: components["schemas"]["PendingLot"][];
+        };
+        StockAlertRow: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            free: components["schemas"]["StockQuantity"];
+            /** Format: int64 */
+            orderNumber?: number | null;
         };
         Separation: {
             /** Format: uuid */

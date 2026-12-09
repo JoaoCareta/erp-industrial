@@ -233,6 +233,7 @@ class StockTest @Autowired constructor(
         val plant = PlantId("eduk")
         put("${path(plate)}/opening/${UUID.randomUUID()}", incoming(unit, "10"))
         val (order, report, stranger) = List(3) { UUID.randomUUID() }
+        val strangerReport = UUID.randomUUID()
         val actor = erp.shared.kernel.Actor("local", "operator")
         val now = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC)
         fun inTransaction(block: () -> Unit) = releaseTransaction.executeWithoutResult { block() }
@@ -248,12 +249,15 @@ class StockTest @Autowired constructor(
         }
         assertEquals("Saldo disponível insuficiente para a reserva", refused.message)
         // A OS sem reserva do material também baixa, e o alerta aponta a baixa mais recente.
-        inTransaction { reservations.consume(group, plant, stranger, UUID.randomUUID(), listOf(plateLine(plate, unit, "1")), actor, now) }
+        inTransaction { reservations.consume(group, plant, stranger, strangerReport, listOf(plateLine(plate, unit, "1")), actor, now) }
         assertEquals(stranger, alert()?.orderId)
         assertEquals("-2", put("${path(plate)}/receipts/${UUID.randomUUID()}", incoming(unit, "2"))["available"].stringValue())
+        // A baixa já devolvida não aponta mais a OS do alerta: ele volta à baixa anterior ainda não devolvida.
+        inTransaction { reservations.restore(plant, stranger, strangerReport, actor, now) }
+        assertEquals(order, alert()?.orderId)
         repeat(2) { inTransaction { reservations.restore(plant, order, report, actor, now) } }
         // A reserva da OS volta às 6 originais; as 4 que vieram do livre e as 3 além dele voltam ao livre.
-        assertEquals(listOf("11", "6", "5"), balances())
+        assertEquals(listOf("12", "6", "6"), balances())
         assertNull(alert())
         val returned = get(path(plate))["movements"].first()
         assertEquals(
@@ -266,7 +270,7 @@ class StockTest @Autowired constructor(
         )
         // A devolução não avisa negativo; avisa o lançamento, como a abertura e a entrada.
         assertEquals(listOf(order, stranger), events.negative(plate).map { it.orderId })
-        assertEquals(3, events.stream(MaterialPosted::class.java).filter { it.materialId == plate }.count())
+        assertEquals(4, events.stream(MaterialPosted::class.java).filter { it.materialId == plate }.count())
     }
 
     /**

@@ -6934,6 +6934,55 @@
         }
       }
     },
+    "/api/units/{plant}/dashboard/current/stock-alerts": {
+      "get": {
+        "summary": "Consultar materiais com estoque negativo com dashboard.read, stock.read",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asOf",
+                    "rows"
+                  ],
+                  "properties": {
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StockAlertRow"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/planning/weekly": {
       "get": {
         "summary": "Consultar saldos e consumo nas últimas 168 horas com planning.read e stock.read",
@@ -12094,6 +12143,35 @@
             "items": {
               "$ref": "#/components/schemas/PendingLot"
             }
+          }
+        }
+      },
+      "StockAlertRow": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "name",
+          "unitCode",
+          "free"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "free": {
+            "$ref": "#/components/schemas/StockQuantity"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
           }
         }
       },

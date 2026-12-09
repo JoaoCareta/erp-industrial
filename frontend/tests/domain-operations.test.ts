@@ -226,6 +226,7 @@ describe("estoque", () => {
       reversal: "Estorno",
       consumption: "Consumo da produção",
       internal: "Produção interna",
+      return: "Devolução de apontamento",
     });
     expect(STOCK_READ_ERROR).toBe("Não foi possível consultar o estoque.");
   });

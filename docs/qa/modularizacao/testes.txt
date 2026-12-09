@@ -184,6 +184,7 @@ integration|erp.ConversionFlowTest#aPublishedPartSheetIsChosenWithoutANewDraftOf
 integration|erp.ConversionFlowTest#theConversionProposesAndThenCreatesOnlyDrafts
 integration|erp.DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant
 integration|erp.DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites
+integration|erp.DashboardChangesTest#negativeStockAlertOpensAndClosesByItself
 integration|erp.EngineeringTest#aCycleThroughStepMaterialsIsRefused
 integration|erp.EngineeringTest#aStepWithoutNameIsABadRequest
 integration|erp.EngineeringTest#administratorRemovesOnlyUnusedItems
@@ -757,10 +758,12 @@ ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra a composiç�
 ui|tests/engineering-subproduct.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
 ui|tests/engineering-subproduct.test.tsx#quem não abre Custos não consulta o custo calculado
 ui|tests/factory-dashboard.test.tsx#etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças
+ui|tests/factory-dashboard.test.tsx#o painel mostra o alerta de estoque negativo com material, OS e quanto falta
 ui|tests/factory-dashboard.test.tsx#operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero
 ui|tests/factory-dashboard.test.tsx#reabre expedição, liberação e compra estornada e recupera a consulta da Gestão
 ui|tests/factory-dashboard.test.tsx#reconsulta no foco e durante o turno e interrompe ao sair do painel
 ui|tests/factory-dashboard.test.tsx#saldos têm origem selecionada, datas só alteram movimentos e valores reconciliam
+ui|tests/factory-dashboard.test.tsx#sem alerta, o bloco não aparece
 ui|tests/factory-dashboard.test.tsx#uma baixa que completa 168 horas sai do alerta sem aguardar outra movimentação
 ui|tests/industrial.test.tsx#Compras permite repetir uma consulta indisponível
 ui|tests/industrial.test.tsx#Correções permite repetir uma consulta indisponível
@@ -936,7 +939,10 @@ ui|tests/stock.test.tsx#entrada decimal e estorno confirmado conservam valor e o
 ui|tests/stock.test.tsx#erro de consulta permite nova tentativa e trata lista vazia ou material inativo
 ui|tests/stock.test.tsx#extrato anda pelas páginas antigas e um lançamento volta para a mais recente
 ui|tests/stock.test.tsx#histórico da peça anda pelas páginas e volta à mais recente
+ui|tests/stock.test.tsx#material com disponível negativo mostra Estoque negativo em destaque
+ui|tests/stock.test.tsx#material com saldo positivo não mostra o alerta de estoque negativo
 ui|tests/stock.test.tsx#mostra a conferência, a OS e o responsável pela entrada de produção interna
+ui|tests/stock.test.tsx#o extrato nomeia a devolução de apontamento
 ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
 ui|tests/stock.test.tsx#o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque
 ui|tests/stock.test.tsx#o subproduto com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha

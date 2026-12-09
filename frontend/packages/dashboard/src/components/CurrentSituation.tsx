@@ -20,6 +20,7 @@ type Material = {
 };
 /** `product`: coluna do roteiro do produto, depois das colunas das peças. */
 type Stage = { stage: string | null; product?: boolean; cardCount: number; quantity: string };
+type StockAlert = { materialId: string; name: string; unitCode: string; free: string; orderNumber: number | null };
 type Lot = { shipmentId: string; lotNumber: number; orderNumber: number; quantity: number; pending: number };
 type Service = { partner: string; unit: string; openLots: number; pending: number; lots: Lot[] };
 
@@ -35,6 +36,26 @@ function Materials({ rows }: Readonly<{ rows: Material[] }>) {
             {m.name}
           </button>,
           ...[m.physical, m.reserved, m.available, m.consumed].map((n) => displayQuantity(n, m.unit)),
+        ],
+      }))}
+    />
+  );
+}
+
+/** O que falta é o livre negativo sem o sinal, na unidade do material. */
+function StockAlerts({ rows }: Readonly<{ rows: StockAlert[] }>) {
+  const navigate = useNavigate();
+  return (
+    <DataTable
+      columns={["Material", "OS da última baixa", "Falta"]}
+      rows={rows.map((a) => ({
+        id: a.materialId,
+        cells: [
+          <button key="material" onClick={() => navigate(routes.stockMaterial(a.materialId))}>
+            {a.name}
+          </button>,
+          a.orderNumber === null ? "—" : orderNumber(a.orderNumber),
+          displayQuantity(a.free.replace(/^-/, ""), a.unitCode),
         ],
       }))}
     />
@@ -105,6 +126,17 @@ export function CurrentSituation({ refresh }: Readonly<{ refresh: number }>) {
           empty="0 materiais a repor."
         >
           {(rows) => <Materials rows={rows} />}
+        </SnapshotBlock>
+      )}
+      {can("stock.read") && (
+        <SnapshotBlock<StockAlert>
+          refresh={refresh}
+          title="Estoque negativo"
+          source="stock-alerts"
+          empty="0 materiais com estoque negativo."
+          quiet
+        >
+          {(rows) => <StockAlerts rows={rows} />}
         </SnapshotBlock>
       )}
       {can("production.read") && (

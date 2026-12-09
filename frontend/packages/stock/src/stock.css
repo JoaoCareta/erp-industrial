@@ -143,3 +143,12 @@
     padding-inline: 0.6rem;
   }
 }
+
+.stock-negative {
+  display: inline-block;
+  margin: 0.25rem 0;
+  padding: 0.2rem 0.6rem;
+  border: 2px solid var(--accent);
+  font-weight: 700;
+  color: var(--accent);
+}

@@ -36,6 +36,7 @@ const data: Record<string, unknown[]> = {
       cards: [{ orderId: "order", orderNumber: 7, pieceIndex: 0, stepIndex: 0, pieceName: "Casinha", quantity: "4" }],
     },
   ],
+  "stock-alerts": [],
   assembly: [{ productId: "vila", productName: "Vila", version: 2, kits: 5, limitingParts: ["Casinha"] }],
   outsourcing: [
     {
@@ -102,6 +103,32 @@ test("saldos têm origem selecionada, datas só alteram movimentos e valores rec
   expect(count()).toBe(initial);
   fireEvent.click(screen.getByRole("button", { name: "Atualizar painel" }));
   await waitFor(() => expect(count()).toBe(initial * 2));
+});
+test("o painel mostra o alerta de estoque negativo com material, OS e quanto falta", async () => {
+  const alert = { materialId: "cola", name: "Cola", unitCode: "g", free: "-3", orderNumber: 7 };
+  const api = vi.fn(async (path: string) =>
+    path.endsWith("/stock-alerts")
+      ? { asOf, rows: [alert, { ...alert, materialId: "fita", name: "Fita", orderNumber: null }] }
+      : read(path),
+  );
+  const { navigate } = renderWithPlant(<ShiftDashboard />, { api, actions });
+  const block = await screen.findByRole("region", { name: "Estoque negativo" });
+  const row = checkNotNull(
+    (await within(block).findByRole("button", { name: "Cola" })).closest("tr"),
+    "linha do alerta",
+  );
+  expect(within(row).getByText("OS-0007")).toBeTruthy();
+  expect(within(row).getByText("3 g")).toBeTruthy();
+  fireEvent.click(within(row).getByRole("button", { name: "Cola" }));
+  expect(navigate).toHaveBeenCalledWith({ page: "stock", materialId: "cola" });
+  expect(within(block).getByRole("button", { name: "Fita" })).toBeTruthy();
+});
+test("sem alerta, o bloco não aparece", async () => {
+  const api = vi.fn(async (path: string) => read(path));
+  renderWithPlant(<ShiftDashboard />, { api, actions });
+  await screen.findByRole("region", { name: "Materiais a repor" });
+  await waitFor(() => expect(api.mock.calls.some(([p]) => p.endsWith("/stock-alerts"))).toBe(true));
+  expect(screen.queryByRole("region", { name: "Estoque negativo" })).toBeNull();
 });
 test("etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças", async () => {
   const api = vi.fn(async (path: string) =>

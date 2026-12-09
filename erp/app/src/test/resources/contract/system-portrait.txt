@@ -25,6 +25,7 @@ route|GET /api/units/{plant}/dashboard/current/assembly|erp.dashboard.adapters.w
 route|GET /api/units/{plant}/dashboard/current/materials|erp.dashboard.adapters.web.CurrentDashboardController#materials|auth=RequiresAction:dashboard.open+planning.open+stock.open|unit=dashboard
 route|GET /api/units/{plant}/dashboard/current/outsourcing|erp.dashboard.adapters.web.CurrentDashboardController#outsourcing|auth=RequiresAction:dashboard.open+outsourcing.open|unit=dashboard
 route|GET /api/units/{plant}/dashboard/current/stages|erp.dashboard.adapters.web.CurrentDashboardController#stages|auth=Authorizer|unit=dashboard
+route|GET /api/units/{plant}/dashboard/current/stock-alerts|erp.dashboard.adapters.web.CurrentDashboardController#stockAlerts|auth=RequiresAction:dashboard.open+stock.open|unit=dashboard
 route|GET /api/units/{plant}/dashboard/management/{metric}|erp.dashboard.adapters.web.DashboardController#management|auth=RequiresAction:dashboard.open+dashboard.data.management|unit=dashboard
 route|GET /api/units/{plant}/dashboard|erp.dashboard.adapters.web.DashboardController#events|auth=Authorizer|unit=dashboard
 route|GET /api/units/{plant}/outsourcing/orders|erp.outsourcing.adapters.web.OutsourcingController#choices|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
@@ -635,6 +636,7 @@ class|erp.dashboard.application.ShiftEvent
 class|erp.dashboard.application.ShiftEventLog
 class|erp.dashboard.application.ShiftEventRow
 class|erp.dashboard.application.ShiftQuery
+class|erp.dashboard.application.StockAlertRow
 class|erp.dashboard.domain.DashboardKt
 class|erp.dashboard.domain.ManagementMetric
 class|erp.dashboard.domain.ManagementMetric$Companion

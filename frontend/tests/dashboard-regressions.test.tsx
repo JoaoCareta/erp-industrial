@@ -155,7 +155,7 @@ test("uma atualização do material substitui o vencimento anterior e cancela a 
     });
   const api = async (path: string) => {
     if (path.endsWith("/materials")) return materials();
-    if (path.endsWith("/assembly")) return { asOf: "2026-11-28T15:00:00Z", rows: [] };
+    if (path.endsWith("/assembly") || path.endsWith("/stock-alerts")) return { asOf: "2026-11-28T15:00:00Z", rows: [] };
     if (path === "dashboard/changes") return new Promise(() => {});
     return [];
   };

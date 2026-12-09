@@ -47,15 +47,28 @@ function ItemPhoto({ item, category }: Readonly<{ item: StockItem; category: Sto
   );
 }
 
-type Summary = { item: StockItem; category: StockCategory; physical: string; reserved: string; available: string };
+type Summary = {
+  item: StockItem;
+  category: StockCategory;
+  physical: string;
+  reserved: string;
+  available: string;
+  /** O livre ficou abaixo de zero: a baixa passou do saldo e o estoque precisa de uma entrada. */
+  negative?: boolean;
+};
 
-export function StockSummary({ item, category, physical, reserved, available }: Readonly<Summary>) {
+export function StockSummary({ item, category, physical, reserved, available, negative }: Readonly<Summary>) {
   return (
     <div className="stock-summary">
       <ItemPhoto item={item} category={category} />
       <div className="stock-identity">
         <small>{item.code}</small>
         <h2>{item.name}</h2>
+        {negative && (
+          <p className="stock-negative" role="alert">
+            Estoque negativo
+          </p>
+        )}
         <dl className="stock-summary-balances" aria-label="Saldos do item">
           <div>
             <dt>Físico</dt>

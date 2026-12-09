@@ -5,6 +5,7 @@ dependencies {
     implementation(project(":erp:planning-api"))
     implementation(project(":erp:production-api"))
     implementation(project(":erp:outsourcing-api"))
+    implementation(project(":erp:stock-api"))
     implementation(project(":platform:kernel"))
     implementation(project(":platform:web"))
     implementation(project(":platform:access-api"))

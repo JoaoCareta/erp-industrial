@@ -229,6 +229,38 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
   expect(screen.getByText("70 PL")).toBeTruthy();
 });
 
+test("material com disponível negativo mostra Estoque negativo em destaque", async () => {
+  portal((path) => (path === "stock/materials" ? [material] : { ...balance, physical: "-3", available: "-3" }));
+  await openStock();
+  expect((await screen.findByRole("alert")).textContent).toBe("Estoque negativo");
+  expect(screen.getAllByText("-3 PL").length).toBeGreaterThan(0);
+});
+
+test("material com saldo positivo não mostra o alerta de estoque negativo", async () => {
+  portal((path) => (path === "stock/materials" ? [material] : balance));
+  await openStock();
+  await screen.findByText("Inventário inicial");
+  expect(screen.queryByText("Estoque negativo")).toBeNull();
+});
+
+test("o extrato nomeia a devolução de apontamento", async () => {
+  const returned = {
+    requestId: "return-id",
+    kind: "return",
+    sourceId: "consumption-id",
+    orderId: "order-id",
+    reportId: "report-id",
+    quantity: "12",
+    occurredAt: "2026-11-27T14:10:00Z",
+  };
+  portal((path) =>
+    path === "stock/materials" ? [material] : { ...balance, movements: [...balance.movements, returned] },
+  );
+  await openStock();
+  const row = checkNotNull((await screen.findByText("Devolução de apontamento")).closest("tr"), "linha do extrato");
+  expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
+});
+
 test("encerramento identifica a OS e a quantidade liberada no extrato", async () => {
   portal((path) =>
     path === "stock/materials" ? [material] : { ...balance, releases: [{ orderId: "os-vila", quantity: "18" }] },

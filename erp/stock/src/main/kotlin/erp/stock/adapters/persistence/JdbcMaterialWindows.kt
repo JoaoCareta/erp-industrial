@@ -69,6 +69,8 @@ class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
     override fun negative(plant: PlantId): List<StockAlert> = db.query(
         """select a.material_id,a.material_name,a.unit_code,b.free,(select m.order_id from stock_movement m
                 where m.plant_id=a.plant_id and m.material_id=a.material_id and m.kind='consumption'
+                and not exists (select 1 from stock_movement r where r.plant_id=m.plant_id and r.material_id=m.material_id
+                    and r.kind='return' and r.source_id=m.request_id)
                 order by m.sequence_id desc limit 1) order_id
             from (select material_id,sum(quantity) free from (
                 select material_id,quantity from stock_movement where plant_id=?
