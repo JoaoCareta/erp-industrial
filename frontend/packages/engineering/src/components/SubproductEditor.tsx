@@ -1,12 +1,7 @@
 import React from "react";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { itemsOf, type Catalog, type Kind } from "../domain/catalog";
-import {
-  blankSubproductLine,
-  withSubproductSteps,
-  type EditableSubproduct,
-  type SubproductLine,
-} from "../domain/subproduct";
+import { blankSubproductLine, type EditableSubproduct, type SubproductLine } from "../domain/subproduct";
 import "../engineering.css";
 import { RouteEditor } from "./RouteEditor";
 
@@ -56,7 +51,7 @@ function MaterialFields({ line, legend, all, replace, remove, onCatalog }: Reado
   );
 }
 
-/** Campos da ficha do subproduto: matérias-primas e minutos de cada etapa, tudo por unidade do subproduto. */
+/** Campos da ficha do subproduto: matérias-primas e etapas com setor e tempo, tudo por unidade do subproduto. */
 export function SubproductEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
   const replace = (next: SubproductLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === next.key ? next : line)) });
@@ -87,21 +82,12 @@ export function SubproductEditor({ sheet, all, change, onCatalog }: Readonly<Pro
       <RouteEditor
         title="Etapas do subproduto"
         steps={sheet.steps}
-        update={(steps) => change(withSubproductSteps(sheet, steps))}
+        update={(steps) => change({ ...sheet, steps })}
+        all={all}
+        onCatalog={onCatalog}
+        per="unidade"
+        materials={false}
       />
-      {sheet.steps.map((step) => (
-        <label key={step}>
-          Minutos por unidade em {step}
-          <input
-            type="number"
-            min="0"
-            step="any"
-            placeholder="0"
-            value={sheet.minutes[step] ?? ""}
-            onChange={(e) => change({ ...sheet, minutes: { ...sheet.minutes, [step]: e.target.value } })}
-          />
-        </label>
-      ))}
     </>
   );
 }

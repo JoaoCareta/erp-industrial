@@ -21,7 +21,9 @@ import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -79,7 +81,7 @@ class PartSheetFlowTest @Autowired constructor(
     private val sheet by lazy {
         PartSheet(
             listOf(PartInput(painted.id, plate.id, plate = true), PartInput(glue.id, gram.id, "0.5".toBigDecimal(), "Montagem")),
-            listOf("Corte Laser", "Montagem"),
+            listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
             mapOf("Montagem" to "0.4".toBigDecimal()),
             thicknessMm = "2.5".toBigDecimal(),
             piecesPerPlate = 33,
@@ -138,6 +140,19 @@ class PartSheetFlowTest @Autowired constructor(
         mvc.get("$path/versions/2") { with(actor) }.andExpect { status { isNotFound() } }
     }
 
+    /**
+     * Decisão D3: a ficha da peça só publica com o setor de cada etapa, como a do produto. O rascunho grava; a publicação
+     * recusa a etapa sem setor conhecido. A etapa em texto acha o setor pelo nome.
+     */
+    @Test fun aPartSheetPublishesOnlyWithTheSectorOfEachStep() {
+        val unknown = sheet.copy(steps = listOf(RouteStep("Corte Laser"), RouteStep("Montagem"), RouteStep("Serigrafia")))
+        val draft: PartDraft = json.readValue(ok(post("$path/drafts", unknown)))
+        refused(post("$path/drafts/${draft.id}/publication", RevisionRequest(1)), 409, "Escolha o setor da etapa Serigrafia")
+        val chosen = unknown.copy(steps = unknown.steps.dropLast(1) + RouteStep("Serigrafia", "pintura"))
+        ok(put("$path/drafts/${draft.id}", edit(1, chosen)))
+        assertEquals("1", ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(2))))
+    }
+
     /** Insumo é matéria-prima ou subproduto do cadastro, na unidade dele; a ficha é só do cadastro de peça. */
     @Test fun onlyMaterialsOfTheRegistrationGoIntoThePart() {
         for (other in listOf(item(Kind.PART, "Telhado"), item(Kind.PRODUCT, "Vila"))) {
@@ -164,8 +179,8 @@ class PartSheetFlowTest @Autowired constructor(
     /** O produto Vila, com o Chalé na ficha de kit, e o Chalé com a ficha dele publicada, para as leituras abaixo. */
     private fun publishBoth(): Item {
         val product = item(Kind.PRODUCT, "Vila")
-        val kit = sheets.create(group, product.id, Sheet(listOf(PieceLine(chalet.id, 1, listOf("Corte"))), emptyList()))
-        sheets.publish(group, product.id, kit.id, kit.revision, Actor("teste", "Direção"))
+        val kit = sheets.create(group, product.id, Sheet(listOf(PieceLine(chalet.id, 1, listOf(RouteStep("Corte")))), emptyList()))
+        sheets.publish(group, product.id, kit.id, kit.revision, Actor("teste", "Direção"), PlantId("eduk"))
         val draft = create()
         assertEquals("1", ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision))))
         return product

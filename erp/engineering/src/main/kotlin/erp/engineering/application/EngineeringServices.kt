@@ -194,7 +194,16 @@ class PublishedSheets(
         }
         val published = output?.let { PublishedOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val header = PublishedProduct(productId, product.value.code, product.value.name, version, output?.unitCode)
-        return ProductionSheet(header, pieces, requirements, stageMinutes().mapValues { Quantity.of(it.value) }, published)
+        return ProductionSheet(
+            header,
+            pieces,
+            requirements,
+            stageMinutes().mapValues {
+                Quantity.of(it.value)
+            },
+            published,
+            sheet.productSteps,
+        )
     }
 }
 

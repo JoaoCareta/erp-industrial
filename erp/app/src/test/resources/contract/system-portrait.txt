@@ -387,6 +387,8 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__pur
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|8|V8__production_add_order_shortage.sql|-1550150283
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|9|V9__production_allow_signed_material_adjustment.sql|1573954213
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|10|V10__stock_allow_one_consumption_per_material_of_report.sql|940824427
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|11|V11__production_order_product_steps.sql|-1890052067
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|12|V12__stage_names_from_records.sql|-259417848
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -687,6 +689,7 @@ class|erp.engineering.api.PublishedOutput
 class|erp.engineering.api.PublishedPiece
 class|erp.engineering.api.PublishedProduct
 class|erp.engineering.api.PublishedRequirement
+class|erp.engineering.api.RouteSector
 class|erp.engineering.api.SheetKind
 class|erp.engineering.api.SheetVersion
 class|erp.engineering.api.StockCatalog
@@ -755,10 +758,15 @@ class|erp.engineering.domain.PieceLine
 class|erp.engineering.domain.PublicationSnapshot
 class|erp.engineering.domain.PublicationSnapshot$Companion
 class|erp.engineering.domain.PublicationSnapshot$stageMinutes$1$1$1
+class|erp.engineering.domain.PublicationSnapshot$stageMinutes$2$1
 class|erp.engineering.domain.PublishedPartSheet
 class|erp.engineering.domain.Republication
 class|erp.engineering.domain.RouteChoice
+class|erp.engineering.domain.RouteRules
+class|erp.engineering.domain.RouteRules$WhenMappings
+class|erp.engineering.domain.RouteRulesKt
 class|erp.engineering.domain.Routing
+class|erp.engineering.domain.Routing$sectorSteps$$inlined$compareBy$1
 class|erp.engineering.domain.Sheet
 class|erp.engineering.domain.SheetKt
 class|erp.engineering.domain.SheetLimits
@@ -832,6 +840,7 @@ class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$$inlined$rea
 class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$$inlined$readValue$2
 class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$0$$inlined$readValue$1
 class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$1$$inlined$readValue$1
+class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$2$$inlined$readValue$1
 class|erp.production.adapters.persistence.JdbcRecounts
 class|erp.production.adapters.persistence.JdbcStageReports
 class|erp.production.adapters.persistence.ProductionRowsKt
@@ -874,6 +883,7 @@ class|erp.production.api.OrderView
 class|erp.production.api.PieceInput
 class|erp.production.api.PieceProgress
 class|erp.production.api.PreviewField
+class|erp.production.api.ProductionApiKt
 class|erp.production.api.ProductionOrders
 class|erp.production.api.ProtectedField
 class|erp.production.api.ReceiptRecounted
@@ -881,6 +891,7 @@ class|erp.production.api.RecountResolved
 class|erp.production.api.StageCard
 class|erp.production.api.StageLocator
 class|erp.production.api.StageProgress
+class|erp.production.api.StageRef
 class|erp.production.api.StageReport
 class|erp.production.api.StageReportEntry
 class|erp.production.api.StageReported
@@ -924,6 +935,7 @@ class|erp.production.domain.ProductionOrderKt
 class|erp.production.domain.ProductionView
 class|erp.production.domain.ProductionView$Companion
 class|erp.production.domain.ProductionViewKt
+class|erp.production.domain.ProductionViewKt$stageLanes$$inlined$sortedBy$1
 class|erp.production.domain.ReceiptPolicy
 class|erp.production.domain.ReceiptRevision
 class|erp.production.domain.ReceiptsKt
@@ -1023,12 +1035,15 @@ class|erp.shared.kernel.Money$Companion
 class|erp.shared.kernel.Page
 class|erp.shared.kernel.Page$Companion
 class|erp.shared.kernel.PagingKt
+class|erp.shared.kernel.ParameterKind
 class|erp.shared.kernel.PlantEvent
 class|erp.shared.kernel.PlantId
 class|erp.shared.kernel.Quantity
 class|erp.shared.kernel.Quantity$Companion
 class|erp.shared.kernel.Reason
 class|erp.shared.kernel.Reason$Companion
+class|erp.shared.kernel.RouteKt
+class|erp.shared.kernel.RouteStep
 class|erp.shared.kernel.Search
 class|erp.shared.kernel.Shown
 class|erp.shared.kernel.Shown$Account
@@ -1046,6 +1061,7 @@ class|erp.shared.kernel.Shown$Percent
 class|erp.shared.kernel.Shown$Plain
 class|erp.shared.kernel.Shown$Reach
 class|erp.shared.kernel.Shown$Reais
+class|erp.shared.kernel.StepParameter
 class|erp.shared.kernel.Text
 class|erp.shared.kernel.UnitCost
 class|erp.shared.kernel.UnitCost$Companion
@@ -1059,6 +1075,7 @@ class|erp.shared.web.PublicRoute
 class|erp.shared.web.QuantityText
 class|erp.shared.web.ReadLimits
 class|erp.shared.web.Readiness
+class|erp.shared.web.RouteStepText
 class|erp.shared.web.RoutesKt
 class|erp.shared.web.Security
 class|erp.shared.web.ShownText
@@ -1188,6 +1205,8 @@ class|erp.stock.domain.StockAccount
 resource|application.properties|9d0cb91c093bda22835f7aed18ea0106fc05c4bed4be30b980cafb26519f907c
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
 resource|db/erp/V10__stock_allow_one_consumption_per_material_of_report.sql|d0b9cb4e6f08f1df3edf24fda68ff42ef0f03f701eb88cea13de3b98eec289ac
+resource|db/erp/V11__production_order_product_steps.sql|b250aaafecf88d8f6320c25bb1b30f9e65dd2b204d2cf9b907a0d1375d8484b2
+resource|db/erp/V12__stage_names_from_records.sql|854eed4c23d77abaac966c91ce582a3f489444e6fd55f9c78812e84835465fb2
 resource|db/erp/V1__erp_baseline_tables.sql|a84df6a9523b1597b395783a5ab504d0881b493f3364dae472c181c0e26843ab
 resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191cc89a808d839b3e0cf10b2e9f70
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003

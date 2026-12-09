@@ -18,6 +18,7 @@ import erp.engineering.domain.RouteChoice
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -57,7 +58,7 @@ class ConversionTest {
     private val routed = PieceLine(
         chalet.id,
         3,
-        listOf("Corte Laser", "Montagem"),
+        listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
         "2.5".toBigDecimal(),
         piecesPerPlate = 33,
         minutesPerCut = "6.6".toBigDecimal(),
@@ -69,7 +70,7 @@ class ConversionTest {
 
     private val chaletSheet = PartSheet(
         emptyList(),
-        listOf("Corte Laser", "Montagem"),
+        listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
         mapOf("Montagem" to "0.666667".toBigDecimal()),
         "2.5".toBigDecimal(),
         33,
@@ -97,7 +98,14 @@ class ConversionTest {
      */
     @Test fun aLegacyCutByPiecesPerCutBecomesTheMinutesOfTheCuttingStep() {
         val legacy =
-            PieceLine(chalet.id, 2, listOf("Pintura", "Corte"), "3".toBigDecimal(), piecesPerCut = 9, minutesPerCut = 3.toBigDecimal())
+            PieceLine(
+                chalet.id,
+                2,
+                listOf(RouteStep("Pintura"), RouteStep("Corte")),
+                "3".toBigDecimal(),
+                piecesPerCut = 9,
+                minutesPerCut = 3.toBigDecimal(),
+            )
         val sheet = Conversion.partSheet(legacy.copy(stageMinutes = mapOf("Pintura" to 1.toBigDecimal())))
         assertEquals(mapOf("Pintura" to "0.500000".toBigDecimal(), "Corte" to "0.333333".toBigDecimal()), sheet.stageMinutes)
         assertEquals(listOf("3".toBigDecimal(), null, null), listOf(sheet.thicknessMm, sheet.piecesPerPlate, sheet.minutesPerCut))
@@ -111,7 +119,10 @@ class ConversionTest {
      */
     @Test fun theProposalShowsTheRoutedPartsTheOtherRoutesAndTheDirectItems() {
         val snapshot = published(village, old)
-        val painting = routed.copy(steps = listOf("Corte Laser", "Pintura"), stageMinutes = mapOf("Pintura" to 6.toBigDecimal()))
+        val painting = routed.copy(
+            steps = listOf(RouteStep("Corte Laser"), RouteStep("Pintura")),
+            stageMinutes = mapOf("Pintura" to 6.toBigDecimal()),
+        )
         val (castle, twin, newer, again) = listOf("Castelo", "Gêmeo", "Novo", "Castelo 2").map { product(it.take(3), it) }
         val others = listOf(
             4 to published(castle, Sheet(listOf(painting), emptyList())),

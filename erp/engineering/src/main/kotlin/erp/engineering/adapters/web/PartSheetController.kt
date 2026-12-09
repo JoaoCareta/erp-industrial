@@ -52,7 +52,7 @@ class PartSheetController(private val sheets: PartSheetService, private val auth
     @PostMapping("/drafts/{id}/publication")
     @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
     fun publish(access: PlantAccess, @PathVariable part: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest): Int =
-        sheets.publish(access.group, part, id, revision.revision, access.actor, access.actorName)
+        sheets.publish(access.group, part, id, revision.revision, access.actor, access.plant, access.actorName)
 
     @ScopedProjection
     @GetMapping("/versions")

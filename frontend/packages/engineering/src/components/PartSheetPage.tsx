@@ -45,7 +45,7 @@ function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
             </li>
           );
         })}
-        <li>Roteiro: {sheet.steps.join(" → ")}</li>
+        <li>Roteiro: {sheet.steps.map((step) => step.name).join(" → ")}</li>
       </ul>
     </article>
   );

@@ -17,6 +17,8 @@ const [carton, glue] = [
   item("caixa", "CX-K", "Caixa do kit", { unitId: "cx" }),
   item("cola", "COLA", "Cola", { unitId: "kg" }),
 ];
+/** A etapa como o pedido da conversão a grava: em registro, sem setor na ficha antiga. */
+const step = (name: string) => ({ name, sectorId: null, parameters: [] });
 const routed = { partId: "chale", quantity: 3, steps: ["Corte", "Montagem"], stageMinutes: { Montagem: 2 } };
 const oldFormat = {
   pieces: [routed, { partId: "casinha", quantity: 2, steps: ["Corte"] }],
@@ -127,10 +129,9 @@ test("a conversão mostra os roteiros lado a lado, leva os itens diretos à esco
     parts: {
       chale: {
         inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.002 }],
-        steps: ["Corte", "Pintura"],
-        stageMinutes: {},
+        steps: [step("Corte"), step("Pintura")],
       },
-      casinha: { inputs: [], steps: ["Corte"], stageMinutes: {} },
+      casinha: { inputs: [], steps: [step("Corte")] },
     },
     direct: ["caixa"],
   });
@@ -213,7 +214,7 @@ test("a peça com ficha publicada usa essa ficha por padrão, sem rascunho; cria
   });
   expect(write).toHaveBeenCalledWith("products/vila/conversion", "POST", {
     version: 2,
-    parts: { casinha: { inputs: [], steps: ["Corte"], stageMinutes: {} } },
+    parts: { casinha: { inputs: [], steps: [step("Corte")] } },
     direct: ["caixa", "cola"],
   });
 });

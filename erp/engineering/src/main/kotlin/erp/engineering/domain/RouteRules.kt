@@ -1,0 +1,79 @@
+package erp.engineering.domain
+
+import erp.shared.kernel.Limits
+import erp.shared.kernel.ParameterKind
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
+import erp.shared.kernel.Text
+import erp.shared.kernel.ensure
+import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.materials
+import java.math.BigDecimal
+
+/** Casas decimais dos minutos e dos parâmetros de corte da ficha. */
+internal const val DECIMAL_PLACES = 6
+
+internal fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= DECIMAL_PLACES
+
+/** Regras das etapas do roteiro, as da peça e as do produto: [label] abre a mensagem ("Peça 2", "Roteiro do produto"). */
+internal object RouteRules {
+    fun validate(steps: List<RouteStep>, label: String) {
+        ensure(steps.all { it.name.isNotEmpty() && it.name.length <= Limits.STEP_NAME && Text.clean(it.name) == it.name }) {
+            "$label: use nomes de etapa com até ${Limits.STEP_NAME} caracteres"
+        }
+        ensure(steps.map { it.name }.toSet().size == steps.size) { "$label: etapa repetida no roteiro" }
+        steps.forEach { step ->
+            ensure(step.parameters.size <= SheetLimits.PARAMETERS) {
+                "$label: use até ${SheetLimits.PARAMETERS} parâmetros na etapa ${step.name}"
+            }
+            step.parameters.forEach { parameter(it, step.name, label) }
+            ensure(step.materials().distinctBy { it.materialId }.size == step.materials().size) {
+                "$label: material repetido na etapa ${step.name}"
+            }
+        }
+    }
+
+    private fun parameter(parameter: StepParameter, step: String, label: String) {
+        ensure(parameter.name.isNotEmpty() && parameter.name.length <= Limits.STEP_NAME && Text.clean(parameter.name) == parameter.name) {
+            "$label: use nomes de parâmetro com até ${Limits.STEP_NAME} caracteres na etapa $step"
+        }
+        when (parameter.kind) {
+            ParameterKind.TIME -> ensure(parameter.minutes?.let { it.signum() > 0 && it.fits(SheetLimits.MINUTES) } == true) {
+                "$label: o tempo da etapa $step deve ser positivo, até ${SheetLimits.MINUTES} minutos com seis casas"
+            }
+            ParameterKind.MATERIAL -> ensure(
+                parameter.materialId != null && parameter.unitId != null && parameter.quantity?.fitsMaterialLedger() == true,
+            ) {
+                "$label: informe material, unidade e uma quantidade positiva na etapa $step"
+            }
+            ParameterKind.INFO -> ensure(
+                parameter.text.orEmpty().let {
+                    it.isNotEmpty() && it.length <= SheetLimits.INFO &&
+                        Text.clean(it) == it
+                },
+            ) {
+                "$label: o informativo da etapa $step deve ter de 1 a ${SheetLimits.INFO} caracteres"
+            }
+        }
+    }
+}
+
+/**
+ * A etapa da ficha da peça e da de subproduto não tem parâmetro Material (decisão D1): o material vai no insumo da peça, com
+ * "Consumido em", ou na matéria-prima do subproduto. Só Tempo e Informativo.
+ */
+internal fun requireNoStepMaterial(owner: String, steps: List<RouteStep>, instead: String) {
+    val withMaterial = steps.firstOrNull { it.materials().isNotEmpty() }
+    ensure(withMaterial == null) { "$owner: a etapa ${withMaterial?.name} não leva material; $instead" }
+}
+
+/**
+ * Roteiro de [owner] ("Peça 2", "Subproduto"): as regras das etapas ([RouteRules]) e o tempo antigo ([stageMinutes]) só em etapa
+ * dele, com teto. Quantas etapas o roteiro precisa ter fica com quem chama.
+ */
+internal fun requireRoute(owner: String, steps: List<RouteStep>, stageMinutes: Map<String, BigDecimal>) {
+    RouteRules.validate(steps, owner)
+    ensure(stageMinutes.all { (step, time) -> steps.any { it.name == step } && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
+        "Tempo de etapa inválido: até ${SheetLimits.MINUTES} minutos com seis casas"
+    }
+}

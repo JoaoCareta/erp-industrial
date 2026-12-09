@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, stepSectors } from "./catalog";
 
 /** Grava e publica o rascunho da ficha em [path] ("/parts/{id}" ou "/products/{id}"). */
 async function publish(request: APIRequestContext, authorization: string, path: string, sheet: object) {
@@ -41,6 +41,7 @@ test("a ficha republicada da peça lista o produto desatualizado e publica a nov
     code: "VN2-" + suffix,
     name: "Vila Natalina " + suffix,
   });
+  await stepSectors(page.request, authorization, ["Corte " + suffix]);
   const partSheet = (perPiece: number) => ({
     inputs: [{ materialId: board, unitId: plate, perPiece }],
     steps: ["Corte " + suffix],

@@ -1,7 +1,7 @@
 import React from "react";
 import { orderNumber } from "@erp/production";
 import { displayInteger, displayQuantity } from "@erp/shared/format/quantity";
-import { routes, stageFilter } from "@erp/shared/navigation/routes";
+import { routes, stageFilter, stageLabel } from "@erp/shared/navigation/routes";
 import { useNavigate, usePlantSession } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { dashboardAccess } from "../domain/access";
@@ -18,7 +18,8 @@ type Material = {
   available: string;
   consumed: string;
 };
-type Stage = { stage: string | null; cardCount: number; quantity: string };
+/** `product`: coluna do roteiro do produto, depois das colunas das peças. */
+type Stage = { stage: string | null; product?: boolean; cardCount: number; quantity: string };
 type Lot = { shipmentId: string; lotNumber: number; orderNumber: number; quantity: number; pending: number };
 type Service = { partner: string; unit: string; openLots: number; pending: number; lots: Lot[] };
 
@@ -46,10 +47,10 @@ function Stages({ rows }: Readonly<{ rows: Stage[] }>) {
     <DataTable
       columns={["Etapa", "Cartões", "Peças"]}
       rows={rows.map((s) => ({
-        id: JSON.stringify(s.stage),
+        id: JSON.stringify([s.stage, !!s.product]),
         cells: [
-          <button key="stage" onClick={() => navigate(routes.kanban({ stage: stageFilter(s.stage) }))}>
-            {s.stage ?? "Concluídas"}
+          <button key="stage" onClick={() => navigate(routes.kanban({ stage: stageFilter(s.stage, s.product) }))}>
+            {s.stage === null ? "Concluídas" : stageLabel(s.stage, s.product)}
           </button>,
           s.cardCount,
           displayInteger(s.quantity),

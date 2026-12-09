@@ -3,6 +3,7 @@ package erp.dashboard.domain
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.production.api.StageSectors
+import erp.production.api.StageTotal
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.browserOffset
@@ -91,8 +92,16 @@ fun visibleKinds(
 /** O Painel ([panel]) e o Kanban ([source]) valem na fábrica inteira: a leitura dispensa o recorte por setor. */
 fun reachesWholePlant(panel: RecordScope, source: RecordScope) = panel.unrestricted && source.unrestricted
 
-/** A coluna do Kanban aparece no Painel quando o setor da etapa está nos dois escopos; a de concluídos (sem etapa), nunca. */
-fun StageSectors.showsColumn(stage: String?, panel: RecordScope, source: RecordScope): Boolean =
-    stage != null && permits(stage, panel) && permits(stage, source)
+/**
+ * A coluna do Kanban no Painel, só com os cartões cujo setor (o gravado na etapa do cartão) está nos dois escopos; aparece
+ * se algum cartão passa ou, vazia, pelo setor do nome da etapa. A de concluídos (sem etapa) nunca aparece.
+ */
+fun StageSectors.visibleColumn(column: StageTotal, panel: RecordScope, source: RecordScope): StageTotal? {
+    val stage = column.stage ?: return null
+    fun reached(sector: String?) = permits(stage, sector, panel) && permits(stage, sector, source)
+    val cards = column.cards.filter { reached(it.sectorId) }
+    return column.copy(cards = cards).takeIf { cards.isNotEmpty() || (column.cards.isEmpty() && reached(null)) }
+}
 
-private fun StageSectors.permits(stage: String, scope: RecordScope) = scope.unrestricted || allows(stage) { scope.allows(it) }
+private fun StageSectors.permits(stage: String, sectorId: String?, scope: RecordScope) =
+    scope.unrestricted || allows(stage, sectorId) { scope.allows(it) }

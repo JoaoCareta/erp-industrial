@@ -3,8 +3,10 @@ package erp.engineering.domain
 import erp.engineering.api.PublishedCut
 import erp.engineering.api.PublishedInput
 import erp.shared.kernel.Limits
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import erp.shared.kernel.minutes
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.UUID
@@ -67,11 +69,11 @@ data class PublicationSnapshot(
     fun inputs(piece: PieceLine): List<PublishedInput> = frozen(piece)?.sheet?.published().orEmpty()
 
     /** O roteiro da peça: o da ficha congelada dela ou, no formato antigo, o da linha. */
-    fun steps(piece: PieceLine): List<String> = frozen(piece)?.sheet?.steps ?: piece.steps
+    fun steps(piece: PieceLine): List<RouteStep> = frozen(piece)?.sheet?.steps ?: piece.steps
 
     /**
-     * Minutos por kit somados por etapa entre as [pieces] (todas as peças, sem elas): a quantidade por kit × os minutos por
-     * peça da ficha congelada ou, no formato antigo, os minutos da linha.
+     * Minutos por kit somados por etapa entre as [pieces] (todas as peças, sem elas) e o roteiro do produto: a quantidade por
+     * kit × os minutos por peça da ficha congelada ou, no formato antigo, os minutos da linha; e os do roteiro do produto, por kit.
      */
     fun stageMinutes(pieces: List<PieceLine> = sheet.pieces): Map<String, BigDecimal> {
         val minutes = mutableMapOf<String, BigDecimal>()
@@ -79,15 +81,17 @@ data class PublicationSnapshot(
             val perKit = frozen(piece)?.sheet?.minutesPerPiece()?.mapValues { it.value * piece.quantity.toBigDecimal() }
             (perKit ?: piece.minutesPerKit()).forEach { (step, time) -> minutes.merge(step, time, BigDecimal::add) }
         }
+        sheet.productSteps.forEach { step -> minutes.merge(step.name, step.minutes(), BigDecimal::add) }
         return minutes
     }
 
     /**
-     * Os materiais do kit (composição, 4.2): os itens diretos mais a quantidade por kit × o insumo por peça de cada ficha
-     * congelada, somados por material, com a precisão cheia (a placa entra como a fração das peças por placa).
+     * Os materiais do kit (composição, 4.2): o consumo da ficha (itens diretos e materiais das etapas, na ordem de [materials])
+     * mais a quantidade por kit × o insumo por peça de cada ficha congelada, somados por material, com a precisão cheia (a
+     * placa entra como a fração das peças por placa).
      */
     fun kitMaterials(): List<KitMaterial> {
-        val direct = sheet.materials.zip(materials) { line, names -> KitMaterial(names, line.quantity) }
+        val direct = sheet.materialTotals().zip(materials) { line, names -> KitMaterial(names, line.quantity) }
         val fromParts = sheet.pieces.flatMap { piece ->
             val part = frozen(piece) ?: return@flatMap emptyList()
             val pieces = piece.quantity.toBigDecimal()
@@ -130,7 +134,7 @@ data class PublicationSnapshot(
         fun of(product: Item, sheet: Sheet, lookup: (UUID, Kind) -> Item): PublicationSnapshot {
             sheet.validate()
             val parts = sheet.pieces.map { lookup(it.partId, Kind.PART).usable() }
-            val materials = sheet.materials.mapIndexed { index, line ->
+            val materials = sheet.materialTotals().mapIndexed { index, line ->
                 MaterialNames.of("Material ${index + 1}", line.materialId, line.unitId, lookup)
             }
             val productItem = product.usable()

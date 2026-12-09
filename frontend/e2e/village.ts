@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext } from "@playwright/test";
-import { addCatalogItem, countingUnit } from "./catalog";
+import { addCatalogItem, countingUnit, stepSectors } from "./catalog";
 
 export const productName = "Vila Natalina 1 -Vermelha (Montagem Interna)";
 export const plant = "/api/units/eduk";
@@ -53,6 +53,9 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
   }, Promise.resolve());
   const pieces = [];
   const cutting = ["Corte Laser", "Limpeza", "Emb. Parcial"];
+  const finalSteps = ["Checklist", "Embalagem Final", "Etiquetagem"];
+  // As etapas seguem em texto (formato antigo) e acham o setor pelo nome.
+  await stepSectors(request, authorization, [...cutting, ...finalSteps]);
   const lines = [
     ["Casinha Branca", 2, 49, 57],
     ["Casinha Vermelha", 2, 68, 57],
@@ -87,7 +90,6 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
     });
   }, Promise.resolve());
   const finalAssembly = await item("part", "FINAL", "[MONTAGEM FINAL]");
-  const finalSteps = ["Checklist", "Embalagem Final", "Etiquetagem"];
   if (byPart) {
     const box = { materialId: ids.CX, unitId: boxes, perPiece: 1 };
     await publishPart(finalAssembly, { inputs: [box], steps: finalSteps });

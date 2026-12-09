@@ -2,7 +2,9 @@ package erp.shared.web
 
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
+import erp.shared.kernel.StepParameter
 import erp.shared.kernel.plain
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
@@ -39,6 +41,7 @@ class ValueJson {
         .addSerializer(Money::class.java, ToStringSerializer.instance)
         .addSerializer(Quantity::class.java, ToStringSerializer.instance)
         .addDeserializer(Quantity::class.java, QuantityText)
+        .addDeserializer(RouteStep::class.java, RouteStepText)
         .addSerializer(Shown::class.java, ShownText)
 
     @Bean
@@ -90,6 +93,19 @@ object ShownText : ValueSerializer<Shown>() {
 /** Lê a quantidade do texto decimal que o `ToStringSerializer` escreveu. */
 object QuantityText : ValueDeserializer<Quantity>() {
     override fun deserialize(p: JsonParser, ctxt: DeserializationContext): Quantity = Quantity.of(ctxt.readValue(p, BigDecimal::class.java))
+}
+
+/** Lê a etapa do roteiro: o texto do formato antigo (só o nome) ou o objeto novo. */
+object RouteStepText : ValueDeserializer<RouteStep>() {
+    override fun deserialize(p: JsonParser, ctxt: DeserializationContext): RouteStep {
+        val node = ctxt.readTree(p)
+        if (node.isString) return RouteStep(node.asString())
+        return RouteStep(
+            node.path("name").asString(""),
+            node.get("sectorId")?.takeUnless { it.isNull }?.asString(),
+            node.path("parameters").let { list -> List(list.size()) { ctxt.readTreeAsValue(list.get(it), StepParameter::class.java) } },
+        )
+    }
 }
 
 /** Uma foto (512 KB em base64) cabe com folga; um documento de vários megabytes ou um número de mil dígitos, não. */

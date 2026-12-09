@@ -7,8 +7,10 @@ import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
 import erp.engineering.api.PublishedRequirement
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.minutes
 import erp.shared.kernel.notFound
 import java.math.BigDecimal
 import java.util.UUID
@@ -22,13 +24,13 @@ data class SubproductMaterial(val materialId: UUID, val unitId: UUID, val perUni
  */
 data class SubproductSheet(
     val materials: List<SubproductMaterial>,
-    val steps: List<String>,
+    val steps: List<RouteStep>,
     val stageMinutes: Map<String, BigDecimal> = emptyMap(),
 ) {
     fun references(): Set<UUID> = materials.flatMap { listOf(it.materialId, it.unitId) }.toSet()
 
-    /** Minutos por unidade em cada etapa, na ordem do roteiro; a etapa sem tempo informado conta zero. */
-    fun minutesPerUnit(): Map<String, BigDecimal> = steps.associateWith { stageMinutes[it] ?: BigDecimal.ZERO }
+    /** Minutos por unidade em cada etapa, na ordem do roteiro: o tempo antigo mais os parâmetros de tempo; sem eles, zero. */
+    fun minutesPerUnit(): Map<String, BigDecimal> = steps.associate { it.name to (stageMinutes[it.name] ?: BigDecimal.ZERO) + it.minutes() }
 
     fun validate() {
         ensure(materials.isNotEmpty()) { "Inclua uma matéria-prima" }
@@ -41,6 +43,7 @@ data class SubproductSheet(
         }
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }
         requireRoute("Subproduto", steps, stageMinutes)
+        requireNoStepMaterial("Subproduto", steps, "use a matéria-prima da ficha")
     }
 }
 
@@ -72,7 +75,7 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
         )
     }
 
-    private fun inputs() = sheet.materials.map { PublishedInput(it.materialId, sheet.steps.first(), Quantity.of(it.perUnit)) }
+    private fun inputs() = sheet.materials.map { PublishedInput(it.materialId, sheet.steps.first().name, Quantity.of(it.perUnit)) }
 
     companion object {
         /**

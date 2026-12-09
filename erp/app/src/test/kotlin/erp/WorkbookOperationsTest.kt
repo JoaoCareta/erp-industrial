@@ -9,6 +9,7 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -67,7 +68,7 @@ class WorkbookOperationsTest @Autowired constructor(
     private fun material(label: String, unit: UUID = plates) = item(Kind.MATERIAL, label, category, unit)
     private fun publish(product: UUID, pieces: List<PieceLine>, materials: List<MaterialLine> = emptyList()) {
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia de ensaio"))
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia de ensaio"))
     }
     private fun get(path: String): JsonNode {
         val response = mvc.get("$root/$path") { with(admin) }.andReturn().response
@@ -94,13 +95,9 @@ class WorkbookOperationsTest @Autowired constructor(
     private fun sourcePieces() = (7..18).map { row ->
         // Estrutura Roteiros!D55:K66 and Kanban!D7:G18 reference the dismantled variant.
         val steps = if (row == 18) {
-            listOf(
-                "Checklist",
-                "Embalagem Final",
-                "Etiquetagem",
-            )
+            listOf(RouteStep("Checklist"), RouteStep("Embalagem Final"), RouteStep("Etiquetagem"))
         } else {
-            listOf("Corte Laser", "Limpeza", "Emb. Parcial")
+            listOf(RouteStep("Corte Laser"), RouteStep("Limpeza"), RouteStep("Emb. Parcial"))
         }
         PieceLine(item(Kind.PART, "Componente ${row - 6}"), count("5!E$row"), steps)
     }
@@ -198,7 +195,7 @@ class WorkbookOperationsTest @Autowired constructor(
         // Analise Capacidade!C5:E9,H6 and Dashboard!B22. Kanban!E4:F6 has no usable counts.
         val product = item(Kind.PRODUCT, "Kit de cinco componentes")
         val required = (5..9).map { count("13!C$it") }
-        publish(product, required.mapIndexed { i, n -> PieceLine(item(Kind.PART, "Peça ${i + 1}"), n, listOf("Montagem")) })
+        publish(product, required.mapIndexed { i, n -> PieceLine(item(Kind.PART, "Peça ${i + 1}"), n, listOf(RouteStep("Montagem"))) })
         val detail = get("planning/products/$product/versions/1/capacity")
         assertEquals(required, detail["parts"].toList().map { it["perKit"].intValue() })
         assertEquals((5..9).map { count("13!D$it") }, detail["parts"].toList().map { it["ready"].intValue() })
@@ -217,7 +214,7 @@ class WorkbookOperationsTest @Autowired constructor(
         val source = sourcePieces()
         val selectedRows = listOf(7, 9, 11, 13, 17)
         val parts = selectedRows.mapIndexed { index, row ->
-            PieceLine(source[row - 7].partId, count("13!C${index + 5}"), listOf("Montagem"))
+            PieceLine(source[row - 7].partId, count("13!C${index + 5}"), listOf(RouteStep("Montagem")))
         }
         publish(productionKit, source)
         publish(capacityKit, parts)

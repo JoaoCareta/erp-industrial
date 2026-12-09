@@ -4,7 +4,7 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber, stepPercent, type Execution } from "../domain/execution";
-import { finishedLabel, laneKey, lanesFor, type Card, type Lane, type WorkTarget } from "../domain/kanban";
+import { finishedLabel, laneKey, lanesFor, stageLabel, type Card, type Lane, type WorkTarget } from "../domain/kanban";
 import { ProductionError } from "./common";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
@@ -24,7 +24,7 @@ function WorkCard({
   card: Card;
   select: (target: WorkTarget) => void;
 }>) {
-  const lane = finished ? finishedLabel : step.name;
+  const lane = finished ? finishedLabel : stageLabel(step.name, piece.product);
   const percent = stepPercent(step.completed, piece.total);
   const quantity = integerFormat.format(BigInt(finished ? step.completed : step.available));
   return (
@@ -37,7 +37,7 @@ function WorkCard({
     >
       <span className="order-number">{orderNumber(order.number)}</span>
       <strong>{piece.name}</strong>
-      <span className="card-product">{order.productName}</span>
+      {!piece.product && <span className="card-product">{order.productName}</span>}
       {step.fields?.map((field) => (
         <span key={field.label}>
           {field.label} · {field.value}
@@ -70,9 +70,14 @@ function Lanes({
       {lanes
         .filter((lane) => !stage || laneKey(lane) === stage)
         .map((lane, index) => (
-          <section key={laneKey(lane)} aria-label={lane.name} className="kanban-lane" data-tone={laneTone(lane, index)}>
+          <section
+            key={laneKey(lane)}
+            aria-label={stageLabel(lane.name, lane.product)}
+            className="kanban-lane"
+            data-tone={laneTone(lane, index)}
+          >
             <header>
-              <h2>{lane.name}</h2>
+              <h2>{stageLabel(lane.name, lane.product)}</h2>
               <span aria-label={lane.cards.length + " cartões"}>{lane.cards.length}</span>
             </header>
             {lane.cards.map((card) => (
@@ -116,7 +121,7 @@ function Filters({
           <option value="">Todas as etapas</option>
           {lanes.map((lane) => (
             <option key={laneKey(lane)} value={laneKey(lane)}>
-              {lane.name}
+              {stageLabel(lane.name, lane.product)}
             </option>
           ))}
         </select>

@@ -170,7 +170,14 @@ test("reabre expedição, liberação e compra estornada e recupera a consulta d
           unit: "R$",
         },
       ];
-    if (path.endsWith("stages")) return { asOf, rows: [{ stage: null, cardCount: 1, quantity: "2" }] };
+    if (path.endsWith("stages"))
+      return {
+        asOf,
+        rows: [
+          { stage: "Embalagem", product: true, cardCount: 1, quantity: "2" },
+          { stage: null, cardCount: 1, quantity: "2" },
+        ],
+      };
     return read(path);
   });
   const { navigate: open } = renderWithPlant(<ShiftDashboard />, { api, actions: [...actions, "purchases.read"] });
@@ -188,6 +195,8 @@ test("reabre expedição, liberação e compra estornada e recupera a consulta d
   expect(open).toHaveBeenCalledWith({ page: "sales", saleId: "sale" });
   fireEvent.click(screen.getByRole("button", { name: "Concluídas" }));
   expect(open).toHaveBeenCalledWith({ page: "kanban", stage: "#finished" });
+  fireEvent.click(screen.getByRole("button", { name: "Embalagem (produto)" }));
+  expect(open).toHaveBeenCalledWith({ page: "kanban", stage: "#product:Embalagem" });
 });
 
 test("reconsulta no foco e durante o turno e interrompe ao sair do painel", async () => {

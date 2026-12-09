@@ -9,6 +9,7 @@ import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
+import erp.engineering.api.RouteSector
 import erp.engineering.application.CatalogService
 import erp.engineering.application.KitPreview
 import erp.engineering.application.PublishedVersion
@@ -156,7 +157,7 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     @PostMapping("/drafts/{id}/publication")
     @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
     fun publish(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest): Int =
-        sheets.publish(access.group, product, id, revision.revision, access.actor, access.actorName)
+        sheets.publish(access.group, product, id, revision.revision, access.actor, access.plant, access.actorName)
 
     @ScopedProjection
     @GetMapping("/versions")
@@ -207,7 +208,7 @@ class SubproductSheetController(
     @PostMapping("/drafts/{id}/publication")
     @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
     fun publish(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest) =
-        sheets.publish(access.group, subproduct, id, revision.revision, access.actor, access.actorName)
+        sheets.publish(access.group, subproduct, id, revision.revision, access.actor, access.plant, access.actorName)
 
     @ScopedProjection
     @GetMapping("/versions")
@@ -229,5 +230,5 @@ class SubproductSheetController(
 class RouteStepController(private val steps: RouteSteps) {
     @GetMapping
     @RequiresAction(Permission.ENGINEERING_OPEN)
-    fun list(access: PlantAccess): List<String> = steps.sectorSteps(access.plant)
+    fun list(access: PlantAccess): List<RouteSector> = steps.sectorSteps(access.plant)
 }

@@ -13,6 +13,8 @@ import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -84,14 +86,14 @@ class ProductOfPartsFlowTest @Autowired constructor(
     /** A peça com [perPlate] peças por placa de placa pintada, cortada a [perPlate] × 0,2 min por corte (0,1 min por peça). */
     private fun partSheet(perPlate: Int) = PartSheet(
         listOf(PartInput(painted.id, plate.id, plate = true)),
-        listOf("Corte Laser"),
+        listOf(RouteStep("Corte Laser")),
         piecesPerPlate = perPlate,
         minutesPerCut = (perPlate * 2).toBigDecimal().movePointLeft(1),
     )
 
     private fun publishPart(part: Item, perPlate: Int): Int {
         val draft = parts.create(group, part.id, partSheet(perPlate))
-        return parts.publish(group, part.id, draft.id, draft.revision, author)
+        return parts.publish(group, part.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     /** A Vila Natalina 2 do plano: 1 Chalé, 2 Casinhas e a caixa como item direto. */
@@ -107,10 +109,10 @@ class ProductOfPartsFlowTest @Autowired constructor(
     private fun publishPlan(): Int {
         val materialsOnly = SubproductSheet(
             listOf(SubproductMaterial(raw.id, plate.id, "1".toBigDecimal()), SubproductMaterial(paint.id, liter.id, "0.15".toBigDecimal())),
-            listOf("Pintura"),
+            listOf(RouteStep("Pintura")),
         )
         val sheet = subproducts.create(group, painted.id, materialsOnly)
-        subproducts.publish(group, painted.id, sheet.id, sheet.revision, author)
+        subproducts.publish(group, painted.id, sheet.id, sheet.revision, author, PlantId("eduk"))
         publishPart(chalet, 33)
         publishPart(house, 49)
         return ok(publication(draft(kit()))).intValue()
@@ -129,7 +131,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
         assertEquals(listOf(33, 49), body["partSheets"].values().map { it["snapshot"]["sheet"]["piecesPerPlate"].intValue() })
         val sheet = production.sheet(group, product.id, 1)
         assertEquals(listOf("Chalé A Branca" to 1, "Casinha Branca" to 2), sheet.pieces.map { it.name to it.perKit })
-        assertEquals(listOf(listOf("Corte Laser")), sheet.pieces.map { it.steps }.distinct())
+        assertEquals(listOf(listOf("Corte Laser")), sheet.pieces.map { piece -> piece.steps.map { it.name } }.distinct())
         assertEquals(listOf("Caixa" to "1", "Placa branca pintada" to "0.071119"), sheet.materials.map { it.name to it.perKit.toString() })
         assertEquals(mapOf("Corte Laser" to "0.3"), sheet.stageMinutes.mapValues { it.value.toString() })
         val next = ok(publication(draft(kit()))).intValue()

@@ -9,6 +9,7 @@ import erp.engineering.domain.Sheet
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -54,8 +55,8 @@ class UnitFieldProjectionTest @Autowired constructor(
         val user = jwt().jwt { it.issuer(issuer).subject(id.toString()) }
         val product = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput("PR-$id", "Kit do ensaio"), null).id
         val part = catalog.save(GroupId(group), Kind.PART, ItemInput("PE-$id", "Peça do ensaio"), null).id
-        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 1, listOf("Corte"))), emptyList()))
-        val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia de teste"))
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 1, listOf(RouteStep("Corte")))), emptyList()))
+        val version = sheets.publishIn(db, "eduk", GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia de teste"))
         val sale = UUID.randomUUID()
         db.update("insert into finished_stock(plant_id,product_id,opening) values ('eduk',?,2)", product)
         db.update(
@@ -234,8 +235,8 @@ class UnitFieldProjectionTest @Autowired constructor(
 
         val product = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput("P-$id", "Kit do lote"), null).id
         val part = catalog.save(GroupId(group), Kind.PART, ItemInput("T-$id", "Peça do lote"), null).id
-        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 1, listOf("Montagem"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia de teste"))
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 1, listOf(RouteStep("Montagem")))), emptyList()))
+        sheets.publishIn(db, "eduk", GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia de teste"))
         val order = UUID.randomUUID()
         command("production-orders/$order", mapOf("productId" to product, "version" to 1, "quantity" to 2))
         command("production-orders/$order/release")

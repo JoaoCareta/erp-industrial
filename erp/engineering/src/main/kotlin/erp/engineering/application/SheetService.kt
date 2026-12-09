@@ -1,6 +1,7 @@
 package erp.engineering.application
 
 import erp.access.api.AccountNames
+import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Composition
@@ -9,10 +10,12 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.PartVersion
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
@@ -29,6 +32,7 @@ class SheetService(
     private val materials: MaterialReferenceRepository,
     private val events: ApplicationEventPublisher,
     private val partSheets: PartSheetRepository,
+    private val sectors: PlantSectors,
 ) {
     private fun snapshot(group: GroupId, product: UUID, sheet: Sheet): PublicationSnapshot {
         val found = catalog.cited(group, sheet.references() + product)
@@ -89,12 +93,13 @@ class SheetService(
      * de cada vez. Isso serializa a numeração de versões e a conferência de ciclos entre fichas de produtos diferentes.
      */
     @Transactional
-    fun publish(group: GroupId, product: UUID, id: UUID, revision: Int, actor: Actor, authorName: String? = null): Int {
+    fun publish(group: GroupId, product: UUID, id: UUID, revision: Int, actor: Actor, plant: PlantId, authorName: String? = null): Int {
         sheets.lockCatalog(group)
         catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }
+        draft.sheet.requireSectors(Routing.knownSector(sectors.sectors(plant)))
         val snapshot = frozen(group, snapshot(group, product, draft.sheet))
         val uses = materials.materialUses(group, null).filter { it.parent.id != product }
             .mapNotNull { use -> use.output?.let { use.input.id to it.id } }

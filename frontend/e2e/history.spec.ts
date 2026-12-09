@@ -17,4 +17,9 @@ test("histórico após reiniciar a API", { tag: "@sozinho" }, async ({ page }) =
     await expect(sheet.getByText(line, { exact: true })).toBeVisible();
     await expect(sheet.getByText("Base · 1 por kit · montagem · ficha da peça V1", { exact: true })).toBeVisible();
   }
+  // A V2, consultada por último, trouxe o roteiro do produto; a V1 não tem.
+  const productRoute = page.getByText("Roteiro do produto · Embalagem", { exact: true });
+  await expect(productRoute).toBeVisible();
+  await page.getByRole("button", { name: "Consultar V1" }).click();
+  await expect(productRoute).toHaveCount(0);
 });

@@ -12,6 +12,8 @@ import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -80,12 +82,12 @@ class PartCostTest @Autowired constructor(
 
     /** A peça do plano com [perPlate] peças por placa de placa pintada; o corte não tem minutos, e o custo é só de material. */
     private fun partSheet(perPlate: Int) =
-        PartSheet(listOf(PartInput(painted.id, plate.id, plate = true)), listOf("Corte Laser"), piecesPerPlate = perPlate)
+        PartSheet(listOf(PartInput(painted.id, plate.id, plate = true)), listOf(RouteStep("Corte Laser")), piecesPerPlate = perPlate)
 
     private fun publishPart(name: String, perPlate: Int): Item {
         val part = item(Kind.PART, name)
         val draft = parts.create(group, part.id, partSheet(perPlate))
-        parts.publish(group, part.id, draft.id, draft.revision, author)
+        parts.publish(group, part.id, draft.id, draft.revision, author, PlantId("eduk"))
         return part
     }
 
@@ -95,9 +97,9 @@ class PartCostTest @Autowired constructor(
      * R$ 40,00 os leva a R$ 1,38 e R$ 0,93, sem republicar nenhuma ficha.
      */
     @Test fun thePartsOfThePlanCostTheirShareOfThePaintedPlate() {
-        val materialsOnly = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf("Pintura"))
+        val materialsOnly = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Pintura")))
         val draft = subproducts.create(group, painted.id, materialsOnly)
-        subproducts.publish(group, painted.id, draft.id, draft.revision, author)
+        subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
         price(raw, "39.60")
         price(paint, "30")
         val plan = listOf(publishPart("Chalé A Branca", 33), publishPart("Casinha Branca", 49))

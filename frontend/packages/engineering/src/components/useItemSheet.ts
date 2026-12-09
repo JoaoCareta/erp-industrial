@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { itemSheetApi, type DraftRef, type SheetOwner } from "../api";
+import type { RouteSector } from "../domain/sheet";
+import { SectorSteps } from "./SectorSteps";
 import type { Run } from "./useRun";
 
 /**
  * Como a ficha de um tipo de cadastro vai e volta do editor ([E]): o publicado ([S]) vira editor, a primeira ficha começa
- * em branco e o editor vira o pedido do contrato.
+ * em branco e o editor vira o pedido do contrato. A etapa sem setor gravado pega o setor da fábrica ([RouteSector]) pelo nome.
  */
 export type SheetModel<E, S> = {
   owner: SheetOwner;
-  edit: (sheet: S) => E;
+  edit: (sheet: S, sectors: RouteSector[]) => E;
   first: () => E;
   request: (editor: E) => unknown;
 };
@@ -24,6 +26,7 @@ type Draft<E> = DraftRef & { saved: E; baseVersion?: number };
 export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run: Run, model: SheetModel<E, S>) {
   const sheets = itemSheetApi(useApi(), model.owner);
   const canEdit = usePermission("engineering.edit");
+  const sectors = useContext(SectorSteps);
   const [item, setItem] = useState("");
   const [sheet, setSheet] = useState<E | null>(null);
   const [draft, setDraft] = useState<Draft<E> | null>(null);
@@ -41,7 +44,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   /** Rascunho em aberto do servidor; quem não edita fichas não o consulta. */
   const loadDraft = async (id: string, base?: number) => {
     const open = canEdit ? (await sheets.openDraft<S>(id)).draft : null;
-    const loaded = open ? { ...open, saved: model.edit(open.sheet), baseVersion: base } : null;
+    const loaded = open ? { ...open, saved: model.edit(open.sheet, sectors), baseVersion: base } : null;
     setDraft(loaded);
     return loaded;
   };
@@ -76,7 +79,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
     });
   const edit = () => {
     setDraft(resumable);
-    setSheet(resumable?.saved ?? (view ? model.edit(view.sheet) : model.first()));
+    setSheet(resumable?.saved ?? (view ? model.edit(view.sheet, sectors) : model.first()));
   };
   let editLabel = "Criar composição";
   if (resumable) editLabel = "Retomar rascunho";

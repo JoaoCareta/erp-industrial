@@ -55,6 +55,7 @@ O bloco "Custo por unidade" da ficha do subproduto, o "Custo por peça" da ficha
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
+| O tempo de cada etapa é a soma dos parâmetros de tempo (no corte, mais o tempo calculado), as etapas do roteiro do produto entram como as das peças, e o custo de material soma os materiais das etapas; o R$/hora continua pelo nome da etapa | — | `IndustrialCostingTest#costCountsStepTimesProductStepsAndStepMaterials()` |
 | Simulação exige a taxa de cada etapa do roteiro, sem sobra nem falta | 400 "Informe a taxa de cada etapa do roteiro" | `CostRulesTest#inputsAreChecked()`; `CostRulesTest#quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions()` |
 | Método de preço só `average` ou `last` | 400 "Confira o método de preço" | `CostRulesTest#inputsAreChecked()` |
 | R$/hora e serviço externo em reais, até 2 casas | 400 "Informe valores em reais com até duas casas decimais" | `CostRulesTest#inputsAreChecked()` |

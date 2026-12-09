@@ -25,8 +25,8 @@ it("explica parâmetros incompletos e lote inválido", () => {
 });
 it("contabiliza somente as operações de corte do roteiro", () => {
   const pieces = [
-    { name: "Corte", quantity: 2, piecesPerCut: 98, minutesPerCut: 57, steps: ["Corte Laser"] },
-    { name: "Montagem final", quantity: 1, steps: ["Embalagem"] },
+    { name: "Corte", quantity: 2, piecesPerCut: 98, minutesPerCut: 57, steps: [{ name: "Corte Laser" }] },
+    { name: "Montagem final", quantity: 1, steps: [{ name: "Embalagem" }] },
   ];
   const view = render(<LaserPlanner pieces={pieces} />);
   expect(within(view.container).queryByText("Montagem final")).toBeNull();

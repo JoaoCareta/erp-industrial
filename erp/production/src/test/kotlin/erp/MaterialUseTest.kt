@@ -12,6 +12,7 @@ import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -33,7 +34,7 @@ class MaterialUseTest {
     private val chalet = OrderPiece(
         "Chalé A Branca",
         1,
-        listOf("Corte Laser", "Montagem"),
+        listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
         inputs = listOf(
             PieceInput(painted.materialId, "Corte Laser", piecesPerPlate = 33, platesPerCut = 2),
             PieceInput(glue.materialId, "Montagem", q("0.5")),
@@ -42,7 +43,7 @@ class MaterialUseTest {
     private val house = OrderPiece(
         "Casinha Branca",
         2,
-        listOf("Corte Laser"),
+        listOf(RouteStep("Corte Laser")),
         inputs = listOf(PieceInput(painted.materialId, "Corte Laser", piecesPerPlate = 49, platesPerCut = 2)),
     )
     private val order = ProductionOrder(

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, stepSectors, stepTime } from "./catalog";
 
 /**
  * Composição, Fase 3: o Chalé leva 1/33 da placa branca pintada (subproduto de R$ 49,10, como no subproduct-cost.spec) e
@@ -38,6 +38,7 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
     name: "Chalé " + suffix,
   });
   const [painting, cutting, assembly] = ["Pintura", "Corte", "Montagem"].map((step) => step + " " + suffix);
+  await stepSectors(page.request, authorization, [painting, cutting, assembly]);
   for (const [id, unitPrice] of [
     [raw, "39.60"],
     [paint, "30"],
@@ -93,7 +94,7 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
   await page.getByText("Parâmetros de corte", { exact: true }).click();
   await field("Peças por placa").fill("33");
   await field("Minutos por corte").fill("57");
-  await field("Minutos por peça em " + assembly).fill("2");
+  await stepTime(page, assembly, "2");
   await page.getByRole("button", { name: "Salvar rascunho", exact: true }).click();
 
   const cost = page.getByRole("region", { name: "Custo por peça" });

@@ -18,7 +18,7 @@ const draft = {
   createdAt: "2026-11-27T12:30:00Z",
   releasedAt: null,
   materials: [{ materialId: "mdf", name: "Placa de MDF", unitCode: "PL", perKit: "0.30", required: "30" }],
-  pieces: [{ name: "Roda", perKit: 4, steps: ["Corte", "Pintura"] }],
+  pieces: [{ name: "Roda", perKit: 4, steps: [{ name: "Corte" }, { name: "Pintura" }] }],
 };
 const released = { ...draft, status: "released", releasedAt: "2026-11-27T14:00:00Z" };
 const base = "production-orders";
@@ -82,7 +82,12 @@ async function enter(label: string, value: string) {
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
 }
 test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade", async () => {
-  const partial = { ...released, partial: true, materials: [], pieces: [{ ...draft.pieces[0], steps: ["Pintura"] }] };
+  const partial = {
+    ...released,
+    partial: true,
+    materials: [],
+    pieces: [{ ...draft.pieces[0], steps: [{ name: "Pintura" }] }],
+  };
   const print = vi.fn();
   vi.stubGlobal("print", print);
   portal((path) => (path === base ? page([partial]) : partial), ["production.read"]);
@@ -94,6 +99,22 @@ test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais d
   expect(document.querySelector(".print-routing")?.textContent).not.toContain("Corte");
   expect(document.querySelector(".print-materials")).toBeNull();
   expect(screen.queryByText("Recebimento de kits")).toBeNull();
+});
+test("a OS impressa lista o roteiro do produto depois das peças", async () => {
+  const routed = {
+    ...released,
+    pieces: [{ ...draft.pieces[0], steps: ["Corte", { name: "Pintura", sectorId: "pintura" }] }],
+    productSteps: [{ name: "Embalagem", sectorId: "expedicao", parameters: [] }],
+  };
+  vi.stubGlobal("print", vi.fn());
+  portal((path) => (path === base ? page([routed]) : routed), ["production.read"]);
+  await click("Ordens de produção");
+  await click(/OS-0019/);
+  await click("Imprimir OS");
+  const rows = [...document.querySelectorAll(".print-routing tbody tr")].map((row) => row.textContent);
+  expect(rows).toEqual(["Roda4400Corte → Pintura", "Carrinho de madeira1100Embalagem"]);
+  const product = screen.getByRole("list", { name: "Roteiro de Carrinho de madeira" });
+  expect(within(product).getByText("Embalagem")).toBeTruthy();
 });
 async function open() {
   await click("Ordens de produção");

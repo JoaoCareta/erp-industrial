@@ -157,6 +157,36 @@ test("UI-KAN OS antiga sem baixa automática não oferece a sobra", async () => 
   expect(screen.queryByLabelText("Tipo do ajuste")).toBeNull();
 });
 
+/**
+ * Decisão A do merge do #44 no #45: na OS antiga com material de etapa, só ele tem baixa automática e recebe ajuste; a placa
+ * e os itens diretos seguem com o consumo informado.
+ */
+test("UI-KAN OS antiga com material de etapa ajusta a tinta e informa a placa", async () => {
+  let sent: unknown;
+  const paint = { ...initial.materials[0], materialId: "tinta", name: "Tinta", automatic: "0", adjusted: "0" };
+  const mixed = { ...initial, materials: [...initial.materials, paint] };
+  portal((path, method, body) => {
+    if (path === board) return [mixed];
+    if (path === execution) return mixed;
+    sent = JSON.parse(checkNotNull(body, "corpo do apontamento")).consumption;
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  const select = await screen.findByRole("combobox", { name: "Material consumido ou ajuste" });
+  expect(within(select).getByRole("option", { name: "Sem consumo nem ajuste de material" })).toBeTruthy();
+  await change("Material consumido ou ajuste", "branca");
+  expect(await screen.findByLabelText("Quantidade consumida")).toBeTruthy();
+  expect(screen.queryByLabelText("Tipo do ajuste")).toBeNull();
+  await change("Material consumido ou ajuste", "tinta");
+  await change("Tipo do ajuste", "sobra");
+  await change("Quantidade do ajuste", "0,5");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual({ materialId: "tinta", quantity: "-0.5" });
+});
+
 test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza", async () => {
   let saved = false;
   portal((path, method, body) => {
@@ -242,6 +272,47 @@ test("consulta permite filtrar o quadro e abrir o histórico das peças concluí
   await screen.findByRole("region", { name: "Concluído" });
 });
 
+test("o cartão do produto mostra o nome do produto", async () => {
+  const kit = {
+    pieceIndex: 1,
+    name: "Vila Natalina",
+    total: "150",
+    product: true,
+    steps: [{ stepIndex: 0, name: "Limpeza", available: "40", completed: "0" }],
+  };
+  const routed = { ...initial, pieces: [...initial.pieces, kit] };
+  portal((path) => (path === board ? [routed] : routed), ["production.read"]);
+  await click("Kanban");
+  const lane = await screen.findByRole("region", { name: "Limpeza (produto)" });
+  const card = within(lane).getByRole("button", { name: "OS-0001 · Vila Natalina · Limpeza (produto)" });
+  expect(card.querySelector(".card-product")).toBeNull();
+  expect(screen.getByRole("region", { name: "Limpeza" })).toBeTruthy();
+  await change("Filtrar por etapa", "#product:Limpeza");
+  expect(screen.queryByRole("region", { name: "Limpeza" })).toBeNull();
+  fireEvent.click(card);
+  expect(await screen.findByText("Kits no lote")).toBeTruthy();
+  expect(screen.getByText("150 kits")).toBeTruthy();
+});
+
+test("o apontamento mostra tempo, material previsto e informativos da etapa", async () => {
+  const parameters = [
+    { kind: "time", name: "Tempo da etapa", minutes: 0.5 },
+    { kind: "material", name: "Placa do corte", materialId: "branca", quantity: 0.2 },
+    { kind: "info", name: "Cor", text: "Branca" },
+  ];
+  const step = { ...initial.pieces[0].steps[0], available: "60", parameters };
+  const work = { ...initial, pieces: [{ ...initial.pieces[0], steps: [step, initial.pieces[0].steps[1]] }] };
+  portal((path) => (path === board ? [work] : work));
+  await click("Kanban");
+  await click(cut);
+  const totals = (await screen.findByText("Tempo da etapa")).closest("dl");
+  const read = (label: string) =>
+    checkNotNull(within(checkNotNull(totals, "totais")).getByText(label).nextSibling, label);
+  expect(read("Tempo da etapa").textContent).toBe("15 min");
+  expect(read("Placa do corte").textContent).toBe("Placa branca · 6 PL");
+  expect(read("Cor").textContent).toBe("Branca");
+});
+
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {
   let reads = 0;
   portal(() => (++reads === 1 ? new Response("", { status: 503 }) : []));
@@ -307,7 +378,7 @@ test("ligação entre OS e quadro preserva a seleção e mostra as reservas apó
     version: 1,
     createdAt: report.occurredAt,
     releasedAt: report.occurredAt,
-    pieces: [{ name: "Casinha Branca", perKit: 2, steps: ["Corte Laser", "Limpeza"] }],
+    pieces: [{ name: "Casinha Branca", perKit: 2, steps: [{ name: "Corte Laser" }, { name: "Limpeza" }] }],
     materials: [{ ...initial.materials[0], perKit: "0.2", required: "30" }],
   };
   let reads = 0;

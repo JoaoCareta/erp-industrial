@@ -3570,7 +3570,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar os setores da fábrica que são etapa da produção, para o roteiro da peça */
+        /** Listar os setores da fábrica que são etapa da produção, para escolher o setor de cada etapa do roteiro */
         get: {
             parameters: {
                 query?: never;
@@ -3588,7 +3588,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": string[];
+                        "application/json": components["schemas"]["RouteSector"][];
                     };
                 };
                 /** @description Credencial inválida */
@@ -9809,6 +9809,8 @@ export interface components {
                     label: string;
                     fields: components["schemas"]["PreviewField"][];
                 }[];
+                /** @description Raia do roteiro do produto, separada da raia de peça com o mesmo nome. Omitido nas peças. */
+                product?: boolean;
             }[];
         };
         FinancialVisibility: {
@@ -9853,6 +9855,9 @@ export interface components {
             canReport?: boolean;
             /** @description Peças perdidas na etapa, em inteiro decimal exato. */
             lost: string;
+            /** @description Setor gravado na etapa; a etapa antiga, só com o nome, resolve o setor pelo nome */
+            sectorId?: string | null;
+            parameters?: components["schemas"]["StepParameter"][];
         };
         ExecutionPiece: {
             /** Format: int32 */
@@ -9863,6 +9868,8 @@ export interface components {
             steps: components["schemas"]["OrderStage"][];
             /** @description Indica se a última etapa real está incluída na projeção da peça. */
             includesLastStep?: boolean;
+            /** @description Roteiro do produto: vem por último, com pieceIndex igual ao número de peças da OS inteira, também na visão setorial, o nome do produto e o lote como total. Omitido nas peças. */
+            product?: boolean;
         };
         ExecutionMaterial: {
             /** Format: uuid */
@@ -9988,7 +9995,7 @@ export interface components {
             name: string;
             /** Format: int32 */
             perKit: number;
-            steps: string[];
+            steps: components["schemas"]["RouteStep"][];
             /** Format: uuid */
             partId?: string | null;
             /** @description Insumos da ficha da peça que o apontamento baixa sozinho (composição, 7.1); ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado */
@@ -10047,6 +10054,8 @@ export interface components {
             canSeeInternalCosts?: boolean;
             /** @description Liberada com falta: o que ainda falta reservar de cada material que faltou na liberação "mesmo assim" (o necessário menos o já reservado; a OS reserva sozinha quando o material chega). Só na OS liberada; ausente sem falta. */
             shortages?: components["schemas"]["MaterialShortage"][];
+            /** @description Roteiro do produto, apontado no índice original na OS inteira; na visão setorial use a execução, e aqui ficam só as etapas permitidas. Omitido quando a OS não tem. */
+            productSteps?: components["schemas"]["RouteStep"][];
         };
         /** @description Saldos do material na fábrica consultada e extrato em ordem de lançamento. */
         StockBalance: {
@@ -10077,8 +10086,8 @@ export interface components {
         ProposedPartSheet: {
             /** @description Vazio: os insumos são distribuídos pelo cliente na conversão */
             inputs: components["schemas"]["PartInput"][];
-            /** @description Etapas que a fábrica faz para produzir a peça, em ordem */
-            steps: string[];
+            /** @description Etapas que a fábrica faz para produzir a peça, em ordem, com setor e parâmetros de tempo e informativos (sem material: o insumo marca em que etapa é consumido) */
+            steps: components["schemas"]["RouteStep"][];
             /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte. */
             stageMinutes?: {
                 [key: string]: number;
@@ -10275,12 +10284,34 @@ export interface components {
             kind: components["schemas"]["Kind"];
             value: components["schemas"]["ItemInput"];
         };
+        RouteSector: {
+            id: string;
+            name: string;
+        };
+        RouteStep: {
+            name: string;
+            /** @description Setor responsável; a ficha antiga, só com o nome, resolve o setor pelo nome */
+            sectorId?: string | null;
+            parameters?: components["schemas"]["StepParameter"][];
+        };
+        StepParameter: {
+            /** @enum {string} */
+            kind: "time" | "material" | "info";
+            name: string;
+            minutes?: number | null;
+            /** Format: uuid */
+            materialId?: string | null;
+            /** Format: uuid */
+            unitId?: string | null;
+            quantity?: number | null;
+            text?: string | null;
+        };
         PieceLine: {
             /** Format: uuid */
             partId: string;
             quantity: number;
             /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, corte, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro nem corte */
-            steps?: string[];
+            steps?: components["schemas"]["RouteStep"][];
             thicknessMm?: number | null;
             piecesPerPlate?: number | null;
             /** @description Com peças por placa, a capacidade corresponde a duas placas. Somente fichas históricas podem conter exclusivamente o valor por corte. */
@@ -10301,6 +10332,8 @@ export interface components {
         Sheet: {
             pieces: components["schemas"]["PieceLine"][];
             materials: components["schemas"]["MaterialLine"][];
+            /** @description Roteiro do produto, depois das etapas das peças */
+            productSteps?: components["schemas"]["RouteStep"][];
             output?: {
                 /** Format: uuid */
                 materialId: string;
@@ -10380,8 +10413,8 @@ export interface components {
         SubproductSheet: {
             /** @description Só matérias-primas, sem repetição; nenhum subproduto entra */
             materials: components["schemas"]["SubproductMaterial"][];
-            /** @description Etapas que a fábrica faz para produzir o subproduto, em ordem */
-            steps: string[];
+            /** @description Etapas que a fábrica faz para produzir o subproduto, em ordem, com setor e parâmetros de tempo e informativos (sem material) */
+            steps: components["schemas"]["RouteStep"][];
             /** @description Minutos por unidade do subproduto em cada etapa; a etapa sem tempo conta zero */
             stageMinutes?: {
                 [key: string]: number;
@@ -10426,8 +10459,8 @@ export interface components {
         PartSheet: {
             /** @description Insumos da peça, sem repetição */
             inputs: components["schemas"]["PartInput"][];
-            /** @description Etapas que a fábrica faz para produzir a peça, em ordem */
-            steps: string[];
+            /** @description Etapas que a fábrica faz para produzir a peça, em ordem, com setor e parâmetros de tempo e informativos (sem material: o insumo marca em que etapa é consumido) */
+            steps: components["schemas"]["RouteStep"][];
             /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte. */
             stageMinutes?: {
                 [key: string]: number;
@@ -11120,6 +11153,10 @@ export interface components {
             /** Format: int32 */
             stepIndex: number | null;
             quantity: string;
+            /** @description Cartão do roteiro do produto, com o nome do produto. Omitido nas peças. */
+            product?: boolean;
+            /** @description Setor gravado na etapa do cartão; omitido na etapa antiga, que resolve o setor pelo nome. */
+            sectorId?: string;
         };
         StageTotal: {
             stage: string | null;
@@ -11127,6 +11164,8 @@ export interface components {
             cardCount: number;
             quantity: string;
             cards: components["schemas"]["StageCard"][];
+            /** @description Coluna do roteiro do produto, depois das colunas das peças. Omitido nas peças. */
+            product?: boolean;
         };
         AssemblyOption: {
             /** Format: uuid */

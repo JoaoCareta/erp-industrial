@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, stepSectors } from "./catalog";
 
 /**
  * Composição, 4.7: a Vila no formato antigo tem o Chalé com corte e montagem na linha (3 por kit, 2 minutos de montagem por
@@ -32,6 +32,7 @@ test("a conversão assistida cria os rascunhos das fichas das peças sem publica
     name: "Vila Natalina " + suffix,
   });
   const [cutting, assembly] = ["Corte", "Montagem"].map((step) => step + " " + suffix);
+  await stepSectors(page.request, authorization, [cutting, assembly]);
   const created = await page.request.post(unit + "/products/" + village + "/drafts", {
     headers,
     data: {
@@ -74,6 +75,9 @@ test("a conversão assistida cria os rascunhos das fichas das peças sem publica
   const versions = await page.request.get(unit + "/products/" + village + "/versions", { headers });
   expect(await versions.json()).toEqual([1]);
   const partDraft = await page.request.get(unit + "/parts/" + chalet + "/draft", { headers });
-  const { draft: open } = (await partDraft.json()) as { draft: { sheet: { stageMinutes: Record<string, number> } } };
-  expect(open.sheet.stageMinutes).toEqual({ [assembly]: 0.666667 });
+  type Step = { name: string; parameters: { kind: string; minutes?: number }[] };
+  const { draft: open } = (await partDraft.json()) as { draft: { sheet: { steps: Step[] } } };
+  // Os 2 min por kit da montagem, ÷ 3 Chalés, viram o Tempo da etapa na ficha da peça.
+  const times = open.sheet.steps.find((step) => step.name === assembly)?.parameters.filter((p) => p.kind === "time");
+  expect(times?.map((p) => p.minutes)).toEqual([0.666667]);
 });

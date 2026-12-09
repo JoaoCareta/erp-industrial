@@ -1,7 +1,17 @@
 import React from "react";
-import { cutCapacity, cuttingMinutesPerKit } from "../domain/cutting";
-import { withSteps, type Piece } from "../domain/sheet";
+import type { Catalog, Kind } from "../domain/catalog";
+import { cutCapacity, cuttingMinutesPerKit, cuttingStep } from "../domain/cutting";
+import type { Piece } from "../domain/sheet";
 import { RouteEditor } from "./RouteEditor";
+import type { Per } from "./StepParameters";
+
+type Props = {
+  piece: Piece;
+  update: (piece: Piece) => void;
+  all: Catalog;
+  onCatalog: (kind: Kind) => void;
+  per?: "kit" | "peça";
+};
 
 const cutFields = [
   ["thicknessMm", "Espessura (mm)"],
@@ -9,54 +19,53 @@ const cutFields = [
   ["minutesPerCut", "Minutos por corte"],
 ] as const;
 
-type Props = { piece: Piece; update: (piece: Piece) => void; per?: "kit" | "peça" };
-
-/** Roteiro de uma peça, com os minutos de cada etapa por kit da ficha do produto ou por peça da ficha da peça ([per]). */
-export function PieceRouteFields({ piece, update, per = "kit" }: Readonly<Props>) {
+/** Campos de corte, no cartão da etapa de corte: o tempo calculado soma-se aos parâmetros de tempo dela. */
+function CutFields({ piece, update, per }: Readonly<Pick<Props, "piece" | "update"> & { per: Per }>) {
+  const minutes = cuttingMinutesPerKit(piece, cuttingStep(piece.steps) ?? "");
   return (
-    <>
-      <RouteEditor steps={piece.steps} update={(steps) => update(withSteps(piece, steps))} />
-      {[...new Set(piece.steps)].map((step) => {
-        const derived = cuttingMinutesPerKit(piece, step);
-        return (
-          <label key={step}>
-            Minutos por {per} em {step}
-            <input
-              type="number"
-              min="0"
-              step="any"
-              value={derived ?? piece.stageMinutes?.[step] ?? ""}
-              readOnly={derived !== undefined}
-              placeholder="0"
-              onChange={(e) =>
-                update({ ...piece, stageMinutes: { ...piece.stageMinutes, [step]: Number(e.target.value) } })
-              }
-            />
-          </label>
-        );
-      })}
-      <details>
-        <summary>Parâmetros de corte</summary>
-        {cutFields.map(([key, label]) => (
-          <label key={key}>
-            {label}
-            <input
-              type="number"
-              min="0"
-              step={key === "piecesPerPlate" ? 1 : "any"}
-              value={piece[key] ?? ""}
-              onChange={(e) =>
-                update({
-                  ...piece,
-                  ...(key === "piecesPerPlate" ? { piecesPerCut: undefined } : {}),
-                  [key]: e.target.value ? Number(e.target.value) : undefined,
-                })
-              }
-            />
-          </label>
-        ))}
-        <p>Peças por corte (duas placas): {cutCapacity(piece) ?? "—"}. O tempo do corte é calculado pelo rendimento.</p>
-      </details>
-    </>
+    <details>
+      <summary>Parâmetros de corte</summary>
+      {cutFields.map(([key, label]) => (
+        <label key={key}>
+          {label}
+          <input
+            type="number"
+            min="0"
+            step={key === "piecesPerPlate" ? 1 : "any"}
+            value={piece[key] ?? ""}
+            onChange={(e) =>
+              update({
+                ...piece,
+                ...(key === "piecesPerPlate" ? { piecesPerCut: undefined } : {}),
+                [key]: e.target.value ? Number(e.target.value) : undefined,
+              })
+            }
+          />
+        </label>
+      ))}
+      <p>
+        Peças por corte (duas placas): {cutCapacity(piece) ?? "—"}. Tempo calculado do corte:{" "}
+        {minutes === undefined ? "—" : minutes.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} min por {per},
+        somado aos parâmetros de tempo da etapa.
+      </p>
+    </details>
+  );
+}
+
+/**
+ * Roteiro de uma peça, com o tempo por kit da ficha do produto ou por peça da ficha da peça ([per]). A ficha da peça não tem
+ * material na etapa: o insumo marca em que etapa é consumido.
+ */
+export function PieceRouteFields({ piece, update, all, onCatalog, per = "kit" }: Readonly<Props>) {
+  return (
+    <RouteEditor
+      steps={piece.steps}
+      update={(steps) => update({ ...piece, steps })}
+      all={all}
+      onCatalog={onCatalog}
+      per={per}
+      materials={per === "kit"}
+      extra={{ step: cuttingStep(piece.steps), node: <CutFields piece={piece} update={update} per={per} /> }}
+    />
   );
 }

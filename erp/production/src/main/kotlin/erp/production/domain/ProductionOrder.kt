@@ -10,9 +10,11 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.production.api.routeAt
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -83,6 +85,7 @@ data class ProductionOrder(
      * material chega e a OS reserva sozinha ([remaining], composição, 5.7).
      */
     val shortages: List<MaterialShortage> = emptyList(),
+    val productSteps: List<RouteStep> = emptyList(),
 ) {
     val status: OrderStatus
         get() = when {
@@ -93,6 +96,9 @@ data class ProductionOrder(
 
     val producesIntermediate get() = output != null
 
+    /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
+    fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
+
     /** Kits que a OS ainda pode receber da fábrica: os encomendados menos os que estão com terceiros. */
     fun receivable(withPartners: Long) = quantity - withPartners
 
@@ -101,6 +107,7 @@ data class ProductionOrder(
         id, number, productId, productCode, productName, version, quantity, createdAt, releasedAt, pieces, materials,
         closedAt, closureReason, output, status,
         shortages = (reserved?.let { remaining(it, adjusted) } ?: shortages).takeIf { status == OrderStatus.RELEASED }.orEmpty(),
+        productSteps = productSteps,
     )
 
     /** Liberada e aberta, ficou com falta na liberação: espera as entradas dos materiais que faltaram (composição, 5.7). */
@@ -108,11 +115,11 @@ data class ProductionOrder(
 
     /**
      * O necessário de cada material mais a perda líquida da OS (Correção 1 da Fase 7): a soma dos ajustes do operador
-     * ([adjusted], a perda positiva e a sobra negativa), nunca abaixo de zero. Na OS antiga, sem baixa automática, o ajuste é o
-     * consumo informado e não soma.
+     * ([adjusted], a perda positiva e a sobra negativa), nunca abaixo de zero. No material sem baixa automática (a OS antiga,
+     * fora o que as etapas cobrem), o ajuste é o consumo informado e não soma.
      */
     private fun needed(material: OrderMaterial, adjusted: Map<UUID, Quantity>): Quantity {
-        val lost = adjusted[material.materialId]?.takeIf { pieces.any { it.inputs.isNotEmpty() } } ?: Quantity.ZERO
+        val lost = adjusted[material.materialId]?.takeIf { MaterialUse.isAutomatic(this, material) } ?: Quantity.ZERO
         return material.required + maxOf(lost, Quantity.ZERO)
     }
 
@@ -168,15 +175,15 @@ data class ProductionOrder(
 
     companion object {
         /**
-         * Peças que chegaram à última etapa do roteiro, somadas entre as [orders] por peça cadastrada. [progress] traz os
-         * apontamentos de cada OS; [legacy] dá as peças da ficha publicada de uma OS antiga.
+         * Peças que chegaram à última etapa do roteiro, somadas entre as [orders] por peça cadastrada; o roteiro do produto não
+         * conta. [progress] traz os apontamentos de cada OS; [legacy] dá as peças da ficha publicada de uma OS antiga.
          */
         fun completedParts(
             orders: List<ProductionOrder>,
             progress: Map<UUID, List<StepTotal>>,
             legacy: (ProductionOrder) -> List<UUID?>,
         ): Map<UUID, Long> = orders.flatMap { order ->
-            progress[order.id].orEmpty().filter { it.step == order.pieces[it.piece].steps.lastIndex }
+            progress[order.id].orEmpty().filter { it.step == order.pieces.getOrNull(it.piece)?.steps?.lastIndex }
                 .map { order.partOf(it.piece) { legacy(order) } to it.amount }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 

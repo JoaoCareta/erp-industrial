@@ -8,7 +8,9 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
+import erp.shared.kernel.StepParameter
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -43,7 +45,7 @@ data class PieceInput(
 data class OrderPiece(
     val name: String,
     val perKit: Int,
-    val steps: List<String>,
+    val steps: List<RouteStep>,
     val partId: UUID? = null,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val inputs: List<PieceInput> = emptyList(),
 )
@@ -94,7 +96,18 @@ data class OrderView(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canSeeInternalCosts: Boolean? = null,
     /** O que ainda falta reservar da OS liberada mesmo assim (composição, 5.5a e 5.7); vazia sem falta. */
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val shortages: List<MaterialShortage> = emptyList(),
-)
+    /** Roteiro do produto, copiado da ficha; apontado no índice original na OS inteira; na visão setorial use a execução. */
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val productSteps: List<RouteStep> = emptyList(),
+) {
+    fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
+}
+
+/**
+ * Roteiro de um índice de peça dos apontamentos: a peça pelo índice e, em `pieces.size`, o roteiro do produto inteiro
+ * (vazio é inexistente). Qualquer outro índice não existe.
+ */
+fun routeAt(pieces: List<OrderPiece>, productSteps: List<RouteStep>, pieceIndex: Int): List<RouteStep>? =
+    if (pieceIndex == pieces.size) productSteps.takeIf { it.isNotEmpty() } else pieces.getOrNull(pieceIndex)?.steps
 
 data class Consumption(val materialId: UUID, val quantity: Quantity)
 
@@ -140,14 +153,21 @@ data class StageProgress(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
     val lost: Quantity = Quantity.ZERO,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val parameters: List<StepParameter> = emptyList(),
 )
 
+/**
+ * Trecho do roteiro na execução; [product] marca o roteiro do produto, que vem por último, com `pieceIndex` igual ao número
+ * de peças da OS inteira, também na visão setorial.
+ */
 data class PieceProgress(
     val pieceIndex: Int,
     val name: String,
     val total: Quantity,
     val steps: List<StageProgress>,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val includesLastStep: Boolean? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
 )
 
 /**
@@ -186,9 +206,17 @@ data class StageCard(
     val pieceName: String,
     val stepIndex: Int?,
     val quantity: Quantity,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
+    /** Setor gravado na etapa do cartão; a mesma coluna junta etapas de setores diferentes. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
 )
 
-data class StageTotal(val stage: String?, val cards: List<StageCard>) {
+/** Coluna do Kanban: a etapa pelo nome, separada entre peças e roteiro do produto ([product]); `stage` nulo é a coluna final. */
+data class StageTotal(
+    val stage: String?,
+    val cards: List<StageCard>,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
+) {
     val cardCount get() = cards.size
 
     /** O total de várias OS pode exceder 64 bits: a soma é decimal exata, e o contrato a leva em texto, como no Kanban. */
@@ -236,25 +264,33 @@ interface KitReceiving {
     fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String): FinishedBalance
 }
 
-/** Etapas livres do roteiro casam somente com o identificador ou o nome único de um setor da mesma fábrica. */
+/**
+ * O setor de uma etapa: o `sectorId` gravado nela, quando é de um setor da fábrica; senão (etapa antiga ou setor apagado),
+ * o nome casa somente com o identificador ou o nome único de um setor da mesma fábrica.
+ */
 class StageSectors(sectors: List<Pair<String, String>>) {
+    private val ids = sectors.map { it.first }.toSet()
     private val matches = sectors.flatMap { (id, name) -> listOf(id to id, name to id) }
         .groupBy({ it.first.trim().lowercase(Locale.ROOT) }, { it.second })
         .mapValues { (_, ids) -> ids.distinct().singleOrNull() }
 
-    fun resolve(stage: String): String? = matches[stage.trim().lowercase(Locale.ROOT)]
+    fun resolve(stage: String, sectorId: String? = null): String? =
+        sectorId?.takeIf { it in ids } ?: matches[stage.trim().lowercase(Locale.ROOT)]
 
     /** A etapa tem setor resolvido e ele passa em [allowed]. */
-    fun allows(stage: String, allowed: (String) -> Boolean): Boolean = resolve(stage)?.let(allowed) == true
+    fun allows(stage: String, sectorId: String?, allowed: (String) -> Boolean): Boolean = resolve(stage, sectorId)?.let(allowed) == true
 }
 
 /** Situa etapas e apontamentos nos setores da fábrica, para leituras recortadas por setor. */
 interface StageLocator {
     fun sectors(plant: PlantId): StageSectors
 
-    /** Nome da etapa de cada apontamento, pela OS e pela chave do apontamento. */
-    fun reportStages(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String>
+    /** Etapa de cada apontamento (nome e setor), pela OS e pela chave do apontamento. */
+    fun reportStages(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef>
 }
+
+/** Etapa de um apontamento: o nome e o setor gravado nela; o setor é nulo na OS antiga, que só guardava o nome. */
+data class StageRef(val name: String, val sectorId: String?)
 
 /** Colunas do Kanban por etapa. */
 fun interface StageTotals {

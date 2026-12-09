@@ -1,11 +1,13 @@
 package erp.engineering.application
 
 import erp.access.api.AccountNames
+import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PartSnapshot
+import erp.engineering.domain.Routing
 import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.SubproductSnapshot
 import erp.engineering.domain.asPart
@@ -13,6 +15,8 @@ import erp.engineering.domain.asSubproduct
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -23,14 +27,19 @@ import java.util.UUID
  * Rascunhos e publicações da ficha de um cadastro que não é produto ([S], com a cópia publicada [P]), com a revisão e a
  * numeração da ficha do produto. Criar, editar e publicar tomam primeiro a trava do catálogo do grupo, a mesma de excluir
  * um cadastro e de publicar a ficha do produto: o insumo citado não sai do cadastro no meio. Os métodos são `open` para o
- * proxy do Spring alcançá-los nas subclasses.
+ * proxy do Spring alcançá-los nas subclasses. Publicar exige o setor de cada etapa na fábrica (decisão D3), como a ficha do
+ * produto.
  */
 abstract class ItemSheetService<S, P>(
     private val sheets: SheetRepository,
     private val drafts: ItemSheetRepository<S, P>,
     private val accounts: AccountNames,
     private val events: ApplicationEventPublisher,
+    private val sectors: PlantSectors,
 ) {
+    /** As etapas da ficha, para conferir o setor de cada uma ao publicar. */
+    protected abstract fun steps(sheet: S): List<RouteStep>
+
     /** O cadastro dono da ficha; o de outro tipo, ou fora do grupo, está ausente. */
     protected abstract fun owner(group: GroupId, id: UUID): Item
 
@@ -64,12 +73,13 @@ abstract class ItemSheetService<S, P>(
 
     /** Publicar de novo o mesmo rascunho devolve a versão já gravada, como na ficha do produto. */
     @Transactional
-    open fun publish(group: GroupId, owner: UUID, id: UUID, revision: Int, actor: Actor, authorName: String? = null): Int {
+    open fun publish(group: GroupId, owner: UUID, id: UUID, revision: Int, actor: Actor, plant: PlantId, authorName: String? = null): Int {
         sheets.lockCatalog(group)
         owner(group, owner)
         val draft = lockDraft(owner, id)
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }
+        Routing.requireSectors(steps(draft.sheet), Routing.knownSector(sectors.sectors(plant)))
         val snapshot = snapshot(group, owner, draft.sheet)
         val version = sheets.nextVersion(owner)
         drafts.publish(owner, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
@@ -99,7 +109,10 @@ class SubproductSheetService(
     private val materials: MaterialReferenceRepository,
     accounts: AccountNames,
     events: ApplicationEventPublisher,
-) : ItemSheetService<SubproductSheet, SubproductSnapshot>(sheets, subproducts, accounts, events) {
+    sectors: PlantSectors,
+) : ItemSheetService<SubproductSheet, SubproductSnapshot>(sheets, subproducts, accounts, events, sectors) {
+    override fun steps(sheet: SubproductSheet) = sheet.steps
+
     override fun owner(group: GroupId, id: UUID): Item = catalog.found(group, setOf(id))[id].asSubproduct()
 
     override fun snapshot(group: GroupId, owner: UUID, sheet: SubproductSheet): SubproductSnapshot {
@@ -116,7 +129,10 @@ class PartSheetService(
     private val catalog: CatalogService,
     accounts: AccountNames,
     events: ApplicationEventPublisher,
-) : ItemSheetService<PartSheet, PartSnapshot>(sheets, parts, accounts, events) {
+    sectors: PlantSectors,
+) : ItemSheetService<PartSheet, PartSnapshot>(sheets, parts, accounts, events, sectors) {
+    override fun steps(sheet: PartSheet) = sheet.steps
+
     override fun owner(group: GroupId, id: UUID): Item = catalog.found(group, setOf(id))[id].asPart()
 
     override fun snapshot(group: GroupId, owner: UUID, sheet: PartSheet): PartSnapshot {

@@ -26,12 +26,12 @@ const parts = () =>
     quantity: numberAt(14, "D" + row),
     piecesPerPlate: numberAt(14, "F" + row),
     minutesPerCut: numberAt(14, "H" + row),
-    steps: route,
+    steps: route.map((name) => ({ name })),
   }));
 const portuguese = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 
 it("confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel", () => {
-  render(<LaserPlanner pieces={[...parts(), { name: "Finalização", quantity: 1, steps: ["Embalagem"] }]} />);
+  render(<LaserPlanner pieces={[...parts(), { name: "Finalização", quantity: 1, steps: [{ name: "Embalagem" }] }]} />);
   fireEvent.click(screen.getByText("Planejamento laser"));
   fireEvent.change(screen.getByLabelText("Quantidade de kits"), { target: { value: String(numberAt(14, "C4")) } });
   const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
@@ -54,7 +54,7 @@ it("confere necessidade, rendimento, cortes, minutos por kit e carga das onze li
 });
 
 it("confere lote, quantidades e roteiro impresso contra as doze linhas da ordem selecionada no Excel", async () => {
-  const pieces = [...parts(), { name: "Finalização", quantity: 1, steps: finishing }];
+  const pieces = [...parts(), { name: "Finalização", quantity: 1, steps: finishing.map((name) => ({ name })) }];
   const order = {
     id: "order",
     number: 1,

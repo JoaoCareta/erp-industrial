@@ -9,6 +9,8 @@ import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -84,12 +86,12 @@ class OrderShortageFlowTest @Autowired constructor(
     private fun publishPart(part: Item, perPlate: Int) {
         val sheet = PartSheet(
             listOf(PartInput(painted.id, plate.id, plate = true)),
-            listOf("Corte Laser"),
+            listOf(RouteStep("Corte Laser")),
             piecesPerPlate = perPlate,
             minutesPerCut = (perPlate * 2).toBigDecimal().movePointLeft(1),
         )
         val draft = parts.create(group, part.id, sheet)
-        parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
     }
 
     /** A Vila Natalina 2 do plano, publicada pelas fichas das peças: 1 Chalé (33 por placa), 2 Casinhas (49) e a caixa. */

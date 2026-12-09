@@ -13,6 +13,8 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -71,7 +73,7 @@ class ConversionFlowTest @Autowired constructor(
     private fun line(part: Item, quantity: Int, steps: List<String>, perPlate: Int, minutes: Map<String, Int> = emptyMap()) = PieceLine(
         part.id,
         quantity,
-        steps,
+        steps.map(::RouteStep),
         piecesPerPlate = perPlate,
         minutesPerCut = "6.6".toBigDecimal(),
         stageMinutes = minutes.mapValues {
@@ -81,7 +83,7 @@ class ConversionFlowTest @Autowired constructor(
 
     private fun publish(product: Item, sheet: Sheet): Int {
         val draft = sheets.create(group, product.id, sheet)
-        return sheets.publish(group, product.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        return sheets.publish(group, product.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
     }
 
     private fun send(path: String, body: Any? = null, person: RequestPostProcessor = admin): Pair<Int, String> {
@@ -188,7 +190,7 @@ class ConversionFlowTest @Autowired constructor(
         )
         val draft = checkNotNull(parts.openDraft(group, chalet.id))
         assertEquals(drafts["partDrafts"][chalet.id.toString()].stringValue(), draft.id.toString())
-        parts.publish(group, chalet.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        parts.publish(group, chalet.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
 
         val proposal = ok("products/${castle.id}/conversion")["parts"][0]
         assertEquals(1, proposal["published"]["version"].intValue())

@@ -17,7 +17,10 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -52,7 +55,7 @@ class ProductOfPartsTest {
     /** O Chalé: 33 por placa pintada, corte de 6,6 min (0,1 min por peça), 2 min de montagem e 0,5 g de cola. */
     private val chaletSheet = PartSheet(
         listOf(PartInput(painted.id, plate.id, plate = true), PartInput(glue.id, gram.id, perPiece = "0.5".toBigDecimal())),
-        listOf("Corte Laser", "Montagem"),
+        listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
         mapOf("Montagem" to 2.toBigDecimal()),
         piecesPerPlate = 33,
         minutesPerCut = "6.6".toBigDecimal(),
@@ -61,7 +64,7 @@ class ProductOfPartsTest {
     /** A Casinha: 49 por placa pintada, corte de 9,8 min (0,1 min por peça). */
     private val houseSheet = PartSheet(
         listOf(PartInput(painted.id, plate.id, plate = true)),
-        listOf("Corte Laser"),
+        listOf(RouteStep("Corte Laser")),
         piecesPerPlate = 49,
         minutesPerCut = "9.8".toBigDecimal(),
     )
@@ -98,7 +101,12 @@ class ProductOfPartsTest {
         assertEquals(listOf("Corte Laser", "Montagem"), minutes.keys.toList())
         assertEquals(0, "0.3".toBigDecimal().compareTo(minutes.getValue("Corte Laser")))
         assertEquals(0, 2.toBigDecimal().compareTo(minutes.getValue("Montagem")))
-        assertEquals(listOf(listOf("Corte Laser", "Montagem"), listOf("Corte Laser")), sheet.pieces.map(snapshot::steps))
+        assertEquals(
+            listOf(listOf("Corte Laser", "Montagem"), listOf("Corte Laser")),
+            sheet.pieces.map { line ->
+                snapshot.steps(line).map { it.name }
+            },
+        )
         assertEquals(listOf("1", "0.071119", "0.5"), snapshot.kitMaterials().map { it.ledger().stripTrailingZeros().toPlainString() })
     }
 
@@ -135,7 +143,7 @@ class ProductOfPartsTest {
             ),
             sheet.pieces.map(snapshot::inputs),
         )
-        val routed = PieceLine(chalet.id, 2, listOf("Corte", "Pintura"))
+        val routed = PieceLine(chalet.id, 2, listOf(RouteStep("Corte"), RouteStep("Pintura")))
         val old = PublicationSnapshot.of(product, sheet.copy(pieces = listOf(routed)), ::lookup).freezing(published)
         assertEquals(emptyList<PublishedInput>(), old.inputs(routed))
     }
@@ -180,16 +188,39 @@ class ProductOfPartsTest {
      * os do produto. As duas linhas convivem na mesma ficha.
      */
     @Test fun theOldFormatLineKeepsItsRouteBesideAPartOfItsSheet() {
-        val routed = PieceLine(chalet.id, 2, listOf("Corte", "Pintura"), stageMinutes = mapOf("Pintura" to 3.toBigDecimal()))
+        val routed =
+            PieceLine(chalet.id, 2, listOf(RouteStep("Corte"), RouteStep("Pintura")), stageMinutes = mapOf("Pintura" to 3.toBigDecimal()))
         val old = PublicationSnapshot.of(product, sheet.copy(pieces = listOf(routed)), ::lookup).freezing(published)
         assertEquals(emptyList<PartVersion>(), old.partSheets)
         assertEquals(listOf(carton.id), old.kitMaterials().map { it.names.material.id })
-        assertEquals(listOf("Corte", "Pintura"), old.steps(routed))
+        assertEquals(listOf("Corte", "Pintura"), old.steps(routed).map { it.name })
         assertEquals(0, 3.toBigDecimal().compareTo(old.stageMinutes().getValue("Pintura")))
         val both = sheet.copy(pieces = listOf(routed, PieceLine(house.id, 2)))
         val mixed = PublicationSnapshot.of(product, both, ::lookup).freezing(published)
         assertEquals(listOf(house.id), mixed.partSheets.map { it.snapshot.part.id })
         assertEquals(listOf("Corte", "Pintura", "Corte Laser"), mixed.stageMinutes().keys.toList())
         assertEquals(0, 2.toBigDecimal().over(49).compareTo(mixed.kitMaterials().single { it.names.material.id == painted.id }.perKit))
+    }
+
+    /**
+     * Merge do #44 no #45: o material das etapas da linha com roteiro e do roteiro do produto entra no kit ao lado do item
+     * direto e das fichas das peças, cada um com o nome dele (antes, o kit lia só os itens diretos e trocava os nomes).
+     */
+    @Test fun theKitTakesTheStepMaterialsOfTheRoutedLineAndOfTheProductRoute() {
+        fun uses(material: Item, unit: Item, quantity: String) = StepParameter(
+            ParameterKind.MATERIAL,
+            material.value.name,
+            materialId = material.id,
+            unitId = unit.id,
+            quantity = quantity.toBigDecimal(),
+        )
+        val routed = PieceLine(chalet.id, 2, listOf(RouteStep("Corte"), RouteStep("Colagem", parameters = listOf(uses(glue, gram, "3")))))
+        val packing = RouteStep("Embalagem", parameters = listOf(uses(carton, box, "1")))
+        val withSteps = sheet.copy(pieces = listOf(routed, PieceLine(house.id, 2)), productSteps = listOf(packing))
+        val kit = PublicationSnapshot.of(product, withSteps, ::lookup).freezing(published).kitMaterials()
+        assertEquals(listOf(carton.id, glue.id, painted.id), kit.map { it.names.material.id })
+        assertEquals(listOf("Caixa do kit", "Cola", "Placa branca pintada"), kit.map { it.names.material.value.name })
+        assertEquals(listOf("2", "3"), kit.take(2).map { it.perKit.stripTrailingZeros().toPlainString() })
+        assertEquals(0, 2.toBigDecimal().over(49).compareTo(kit[2].perKit))
     }
 }

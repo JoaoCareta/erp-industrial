@@ -43,7 +43,7 @@ class CompositionController(private val republication: RepublicationService, pri
     @PostMapping("/products/{product}/versions/{version}/republication")
     @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
     fun republish(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): Int =
-        republication.republish(access.group, product, version, access.actor, access.actorName)
+        republication.republish(access.group, product, version, access.actor, access.plant, access.actorName)
 
     @ScopedProjection
     @GetMapping("/products/{product}/conversion")

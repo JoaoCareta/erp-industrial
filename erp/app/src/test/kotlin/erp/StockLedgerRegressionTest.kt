@@ -18,6 +18,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.stock.api.MaterialBalances
 import erp.stock.api.MovementKind
 import erp.stock.application.MaterialLedgerService
@@ -100,12 +101,12 @@ class StockLedgerRegressionTest @Autowired constructor(
             GroupId(group),
             productId,
             Sheet(
-                listOf(PieceLine(part, 1, listOf("Corte"))),
+                listOf(PieceLine(part, 1, listOf(RouteStep("Corte")))),
                 emptyList(),
                 StockOutput(material, outputUnit),
             ),
         )
-        sheets.publish(GroupId(group), productId, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        sheets.publishIn(db, plant, GroupId(group), productId, draft, draft.revision, Actor("teste", "Engenharia"))
         val order = createOrder(productId, 20)
         orders.release(PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
@@ -182,8 +183,8 @@ class StockLedgerRegressionTest @Autowired constructor(
     }
 
     @Test fun assemblyUsesFrozenPartsAndOnlyOutstandingKitsOfAReleasedFinishedOrder() {
-        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 2, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, 1, Actor("teste", "Engenharia"))
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 2, listOf(RouteStep("Corte")))), emptyList()))
+        sheets.publishIn(db, plant, GroupId(group), product, draft, 1, Actor("teste", "Engenharia"))
         val order = createOrder(product, 2)
         val key = UUID.randomUUID()
         val path = "planning/orders/$order/separations/$key"
@@ -222,9 +223,9 @@ class StockLedgerRegressionTest @Autowired constructor(
     }
 
     private fun publish(perKit: BigDecimal) {
-        val sheet = Sheet(listOf(PieceLine(part, 1, listOf("Corte"))), listOf(MaterialLine(material, unit, perKit)))
+        val sheet = Sheet(listOf(PieceLine(part, 1, listOf(RouteStep("Corte")))), listOf(MaterialLine(material, unit, perKit)))
         val draft = sheets.create(GroupId(group), product, sheet)
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia"))
     }
 
     @Test fun rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant() {

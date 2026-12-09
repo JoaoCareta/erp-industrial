@@ -2087,12 +2087,12 @@
     },
     "/api/units/{plant}/route-steps": {
       "get": {
-        "summary": "Listar os setores da fábrica que são etapa da produção, para o roteiro da peça",
+        "summary": "Listar os setores da fábrica que são etapa da produção, para escolher o setor de cada etapa do roteiro",
         "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
           "200": {
             "description": "Operação concluída",
-            "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/RouteSector"}}}}
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem acesso efetivo"}
@@ -7762,6 +7762,10 @@
                     },
                     "required": ["order", "label", "fields"]
                   }
+                },
+                "product": {
+                  "type": "boolean",
+                  "description": "Raia do roteiro do produto, separada da raia de peça com o mesmo nome. Omitido nas peças."
                 }
               },
               "required": ["name", "cards"]
@@ -7882,6 +7886,17 @@
             "type": "string",
             "pattern": "^[0-9]+$",
             "description": "Peças perdidas na etapa, em inteiro decimal exato."
+          },
+          "sectorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Setor gravado na etapa; a etapa antiga, só com o nome, resolve o setor pelo nome"
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepParameter"
+            }
           }
         }
       },
@@ -7916,6 +7931,10 @@
           "includesLastStep": {
             "type": "boolean",
             "description": "Indica se a última etapa real está incluída na projeção da peça."
+          },
+          "product": {
+            "type": "boolean",
+            "description": "Roteiro do produto: vem por último, com pieceIndex igual ao número de peças da OS inteira, também na visão setorial, o nome do produto e o lote como total. Omitido nas peças."
           }
         }
       },
@@ -8310,7 +8329,7 @@
           "steps": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/RouteStep"
             }
           },
           "partId": {
@@ -8487,6 +8506,13 @@
             "items": {
               "$ref": "#/components/schemas/MaterialShortage"
             }
+          },
+          "productSteps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteStep"
+            },
+            "description": "Roteiro do produto, apontado no índice original na OS inteira; na visão setorial use a execução, e aqui ficam só as etapas permitidas. Omitido quando a OS não tem."
           }
         }
       },
@@ -8558,11 +8584,11 @@
           "steps": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/RouteStep"
             },
             "minItems": 1,
             "maxItems": 50,
-            "description": "Etapas que a fábrica faz para produzir a peça, em ordem"
+            "description": "Etapas que a fábrica faz para produzir a peça, em ordem, com setor e parâmetros de tempo e informativos (sem material: o insumo marca em que etapa é consumido)"
           },
           "stageMinutes": {
             "type": "object",
@@ -9083,6 +9109,36 @@
           "value"
         ]
       },
+      "RouteSector": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"}
+        }
+      },
+      "RouteStep": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Setor responsável; a ficha antiga, só com o nome, resolve o setor pelo nome"},
+          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/StepParameter"}}
+        }
+      },
+      "StepParameter": {
+        "type": "object",
+        "required": ["kind", "name"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["time", "material", "info"]},
+          "name": {"type": "string"},
+          "minutes": {"type": "number", "nullable": true},
+          "materialId": {"type": "string", "format": "uuid", "nullable": true},
+          "unitId": {"type": "string", "format": "uuid", "nullable": true},
+          "quantity": {"type": "number", "nullable": true},
+          "text": {"type": "string", "nullable": true}
+        }
+      },
       "PieceLine": {
         "type": "object",
         "properties": {
@@ -9097,7 +9153,7 @@
           "steps": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/RouteStep"
             },
             "description": "Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, corte, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro nem corte"
           },
@@ -9173,6 +9229,13 @@
             "items": {
               "$ref": "#/components/schemas/MaterialLine"
             }
+          },
+          "productSteps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteStep"
+            },
+            "description": "Roteiro do produto, depois das etapas das peças"
           },
           "output": {
             "type": "object",
@@ -9462,11 +9525,11 @@
           "steps": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/RouteStep"
             },
             "minItems": 1,
             "maxItems": 50,
-            "description": "Etapas que a fábrica faz para produzir o subproduto, em ordem"
+            "description": "Etapas que a fábrica faz para produzir o subproduto, em ordem, com setor e parâmetros de tempo e informativos (sem material)"
           },
           "stageMinutes": {
             "type": "object",
@@ -9611,11 +9674,11 @@
           "steps": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/RouteStep"
             },
             "minItems": 1,
             "maxItems": 50,
-            "description": "Etapas que a fábrica faz para produzir a peça, em ordem"
+            "description": "Etapas que a fábrica faz para produzir a peça, em ordem, com setor e parâmetros de tempo e informativos (sem material: o insumo marca em que etapa é consumido)"
           },
           "stageMinutes": {
             "type": "object",
@@ -11641,6 +11704,14 @@
           "quantity": {
             "type": "string",
             "pattern": "^[0-9]+$"
+          },
+          "product": {
+            "type": "boolean",
+            "description": "Cartão do roteiro do produto, com o nome do produto. Omitido nas peças."
+          },
+          "sectorId": {
+            "type": "string",
+            "description": "Setor gravado na etapa do cartão; omitido na etapa antiga, que resolve o setor pelo nome."
           }
         }
       },
@@ -11670,6 +11741,10 @@
             "items": {
               "$ref": "#/components/schemas/StageCard"
             }
+          },
+          "product": {
+            "type": "boolean",
+            "description": "Coluna do roteiro do produto, depois das colunas das peças. Omitido nas peças."
           }
         }
       },

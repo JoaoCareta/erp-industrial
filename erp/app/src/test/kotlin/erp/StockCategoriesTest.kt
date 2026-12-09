@@ -10,6 +10,7 @@ import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -66,11 +67,11 @@ class StockCategoriesTest @Autowired constructor(
         val coating = item(Kind.PRODUCT, "Pintura da placa").id
         val board = item(Kind.PRODUCT, "Quadro de rotina")
         val alphabet = item(Kind.PRODUCT, "Prancha do alfabeto")
-        val blankSheet = Sheet(listOf(PieceLine(part, 1, listOf("corte"))), emptyList())
+        val blankSheet = Sheet(listOf(PieceLine(part, 1, listOf(RouteStep("corte")))), emptyList())
         val plateLine = MaterialLine(plate, unit, 1.toBigDecimal())
         fun publish(product: UUID, sheet: Sheet) {
             val draft = sheets.create(group, product, sheet)
-            sheets.publish(group, product, draft.id, draft.revision, Actor("teste", "engenharia"))
+            sheets.publishIn(db, "eduk", group, product, draft, draft.revision, Actor("teste", "engenharia"))
         }
         fun material(id: UUID) = read("materials").single { it["id"].stringValue() == id.toString() }
         fun usedIn(id: UUID) = material(id)["usedIn"].values().map { it["id"].stringValue() }.toSet()

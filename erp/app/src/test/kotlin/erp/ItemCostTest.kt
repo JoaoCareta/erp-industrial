@@ -13,6 +13,8 @@ import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -79,13 +81,16 @@ class ItemCostTest @Autowired constructor(
 
     private fun line(material: Item, perUnit: String) =
         SubproductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
-    private fun sheet(paintPerUnit: String = "0.15", vararg more: SubproductMaterial) =
-        SubproductSheet(listOf(line(raw, "1"), line(paint, paintPerUnit)) + more, listOf("Pintura"), mapOf("Pintura" to BigDecimal.TEN))
+    private fun sheet(paintPerUnit: String = "0.15", vararg more: SubproductMaterial) = SubproductSheet(
+        listOf(line(raw, "1"), line(paint, paintPerUnit)) + more,
+        listOf(RouteStep("Pintura")),
+        mapOf("Pintura" to BigDecimal.TEN),
+    )
 
     /** Publica a ficha da placa pintada; o rascunho seguinte fica salvo, sem publicar. */
     private fun publish(): UUID {
         val draft = sheets.create(GroupId(group), painted.id, sheet())
-        sheets.publish(GroupId(group), painted.id, draft.id, draft.revision, Actor("teste", "Direção"))
+        sheets.publish(GroupId(group), painted.id, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
         return draft.id
     }
 
@@ -206,11 +211,11 @@ class ItemCostTest @Autowired constructor(
         prices()
         val kit = item(Kind.PRODUCT, "Vila Natalina")
         val sheet = Sheet(
-            listOf(PieceLine(item(Kind.PART, "Chalé").id, 1, listOf("Montagem"))),
+            listOf(PieceLine(item(Kind.PART, "Chalé").id, 1, listOf(RouteStep("Montagem")))),
             listOf(MaterialLine(painted.id, plate.id, "0.5".toBigDecimal())),
         )
         val draft = productSheets.create(GroupId(group), kit.id, sheet)
-        val version = productSheets.publish(GroupId(group), kit.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        val version = productSheets.publish(GroupId(group), kit.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
         val estimate = mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Montagem", "rate" to "0")), "external" to "0")
         val response = mvc.post("$units/costs/products/${kit.id}/versions/$version/simulation") {
             with(admin)

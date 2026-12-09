@@ -8,7 +8,7 @@ import erp.dashboard.domain.ManagementMetric
 import erp.dashboard.domain.ShiftEventKind
 import erp.dashboard.domain.ShiftPeriod
 import erp.dashboard.domain.reachesWholePlant
-import erp.dashboard.domain.showsColumn
+import erp.dashboard.domain.visibleColumn
 import erp.dashboard.domain.visibleKinds
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
@@ -162,7 +162,9 @@ class ShiftQuery(
     private fun bySector(plant: PlantId, rows: List<ShiftEventRow>, dashboard: RecordScope, board: RecordScope): List<ShiftEventRow> {
         val names = stages.reportStages(plant, rows.filter { it.kind == ShiftEventKind.STAGE }.mapNotNull { it.report })
         val sectors = stages.sectors(plant)
-        return rows.filter { row -> row.kind.shownAt(row.report?.let(names::get)?.let(sectors::resolve), dashboard, board) }
+        return rows.filter { row ->
+            row.kind.shownAt(row.report?.let(names::get)?.let { sectors.resolve(it.name, it.sectorId) }, dashboard, board)
+        }
     }
 }
 
@@ -200,14 +202,14 @@ class CurrentSituation(
         return week.copy(rows = week.rows.filter { it.reorder })
     }
 
-    /** Colunas do Kanban cujo setor está no escopo do Painel e no do Kanban; a coluna de concluídos exige a fábrica inteira. */
+    /** Colunas do Kanban com os cartões cujo setor está no escopo do Painel e no do Kanban; a de concluídos exige a fábrica inteira. */
     fun stages(actor: Actor, plant: PlantId): CurrentRows<StageTotal> {
         val panel = authorizer.scope(actor, Permission.DASHBOARD_OPEN, plant)
         val source = authorizer.scope(actor, Permission.BOARD_OPEN, plant)
         val rows = stages.rows(plant)
         if (reachesWholePlant(panel, source)) return CurrentRows(clock.instant(), rows)
         val sectors = locator.sectors(plant)
-        return CurrentRows(clock.instant(), rows.filter { sectors.showsColumn(it.stage, panel, source) })
+        return CurrentRows(clock.instant(), rows.mapNotNull { sectors.visibleColumn(it, panel, source) })
     }
 
     fun assembly(group: GroupId, plant: PlantId): CurrentRows<AssemblyOption> =

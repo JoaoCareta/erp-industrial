@@ -24,7 +24,9 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -78,7 +80,7 @@ class SubproductSheetFlowTest @Autowired constructor(
     private fun line(material: Item, perUnit: String) =
         SubproductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
     private val sheet by lazy {
-        SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf("Pintura"), mapOf("Pintura" to BigDecimal.TEN))
+        SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
     }
 
     private fun send(request: MockHttpServletRequestDsl, body: Any?) {
@@ -104,6 +106,14 @@ class SubproductSheetFlowTest @Autowired constructor(
     }
     private fun kind(table: String, id: UUID) =
         db.one("select json_value(body,'$.kind') from $table where ${if (table == "draft") "id" else "draft_id"}=?", String::class.java, id)
+
+    /** Decisão D3: a ficha do subproduto só publica com o setor de cada etapa. */
+    @Test fun aSubproductSheetPublishesOnlyWithTheSectorOfEachStep() {
+        val draft: SubproductDraft = json.readValue(
+            ok(post("$path/drafts", sheet.copy(steps = listOf(RouteStep("Verniz")), stageMinutes = emptyMap()))),
+        )
+        refused(post("$path/drafts/${draft.id}/publication", RevisionRequest(1)), 409, "Escolha o setor da etapa Verniz")
+    }
 
     @Test fun aSubproductSheetIsDraftedEditedAndPublishedOnce() {
         assertTrue(read("$path/draft")["draft"].isNull)
@@ -152,8 +162,12 @@ class SubproductSheetFlowTest @Autowired constructor(
     /** Um produto com ficha de kit publicada e o subproduto com a ficha dele publicada, para as leituras abaixo. */
     private fun publishBoth(): Item {
         val product = item(Kind.PRODUCT, "Vila")
-        val kit = sheets.create(group, product.id, Sheet(listOf(PieceLine(item(Kind.PART, "Chalé").id, 1, listOf("Corte"))), emptyList()))
-        sheets.publish(group, product.id, kit.id, kit.revision, Actor("teste", "Direção"))
+        val kit = sheets.create(
+            group,
+            product.id,
+            Sheet(listOf(PieceLine(item(Kind.PART, "Chalé").id, 1, listOf(RouteStep("Corte")))), emptyList()),
+        )
+        sheets.publish(group, product.id, kit.id, kit.revision, Actor("teste", "Direção"), PlantId("eduk"))
         assertEquals(1, publish())
         return product
     }
@@ -266,7 +280,7 @@ class SubproductSheetFlowTest @Autowired constructor(
     @Test fun aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet() {
         assertEquals(1, publish())
         val product = item(Kind.PRODUCT, "Placa cortada")
-        val scrap = PieceLine(item(Kind.PART, "Retalho").id, 1, listOf("Corte"))
+        val scrap = PieceLine(item(Kind.PART, "Retalho").id, 1, listOf(RouteStep("Corte")))
         fun producing(output: Item) = Sheet(listOf(scrap), emptyList(), StockOutput(output.id, plate.id))
         val drafts = "/api/units/eduk/products/${product.id}/drafts"
         val draft = sheets.create(group, product.id, producing(raw))

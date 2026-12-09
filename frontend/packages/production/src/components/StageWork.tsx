@@ -2,17 +2,18 @@ import React, { useState } from "react";
 import { refusalDetail } from "@erp/shared/api/http";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { integerFormat } from "@erp/shared/format/quantity";
-import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useAllowed, useApi, useNavigate, useTimeZone } from "@erp/shared/session/PlantSession";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { productionPaths, reportStage } from "../api";
-import { consumptionLabel, orderNumber, type Execution, type StepProgress } from "../domain/execution";
+import { consumptionLabel, perKitOf, type Execution, type StepProgress } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
 import { MaterialTotals, ProductionError } from "./common";
 import type { ReportCommand } from "./KanbanBoard";
 import { ReportArea } from "./ReportArea";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { StepParametersView } from "./StepParametersView";
+import { WorkHeader } from "./WorkHeader";
 
 type Props = { target: WorkTarget; canReport: boolean; back: () => void; command: ReportCommand; resume: () => void };
 
@@ -38,43 +39,11 @@ function History({ work, target }: Readonly<{ work: Execution; target: WorkTarge
   );
 }
 
-function Header({ work, target }: Readonly<{ work: Execution; target: WorkTarget }>) {
-  const navigate = useNavigate();
-  const canOpenOrder = useAllowed("orders.open", "production.read");
-  const piece = work.pieces.find((p) => p.pieceIndex === target.pieceIndex);
-  return (
-    <div className="order-summary">
-      <div>
-        <h1>{piece?.name}</h1>
-        <div className="order-subtitle">
-          {canOpenOrder ? (
-            <button
-              type="button"
-              className="work-order-link"
-              aria-label="Abrir OS"
-              onClick={() => navigate(routes.order(work.orderId))}
-            >
-              {orderNumber(work.number)} ›
-            </button>
-          ) : (
-            <span>{orderNumber(work.number)}</span>
-          )}
-          <span>{work.productName}</span>
-          <span>Ficha técnica v{work.version}</span>
-        </div>
-      </div>
-      <div className="order-lot">
-        <span className="order-label">Quantidade da peça no lote</span>
-        <strong>{integerFormat.format(BigInt(piece?.total ?? 0))} peças</strong>
-      </div>
-    </div>
-  );
-}
-
 type Feedback = { notice: string; error: string };
 type StepProps = Omit<Props, "back"> & {
   work: Execution;
   step: StepProgress;
+  perKit: number;
   feedback: Feedback;
   setFeedback: (feedback: Feedback) => void;
   update: (work: Execution) => void;
@@ -90,6 +59,7 @@ const quiet: Feedback = { notice: "", error: "" };
 function StepSection({
   work,
   step,
+  perKit,
   target,
   canReport,
   command,
@@ -129,6 +99,12 @@ function StepSection({
             <dd>{field.value}</dd>
           </div>
         ))}
+        <StepParametersView
+          parameters={step.parameters ?? []}
+          materials={work.materials}
+          cardQuantity={Number(target.finished ? step.completed : step.available)}
+          perKit={perKit}
+        />
         <div>
           <dt>Apontadas nesta etapa</dt>
           <dd>{integerFormat.format(BigInt(step.completed))}</dd>
@@ -169,8 +145,9 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
       </>
     );
   const { pieceIndex, stepIndex } = props.target;
-  const step = work.pieces.find((p) => p.pieceIndex === pieceIndex)?.steps.find((s) => s.stepIndex === stepIndex);
-  if (!step)
+  const piece = work.pieces.find((p) => p.pieceIndex === pieceIndex);
+  const step = piece?.steps.find((s) => s.stepIndex === stepIndex);
+  if (!piece || !step)
     return (
       <>
         {returnButton}
@@ -180,7 +157,7 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
   return (
     <div className="work-detail">
       {returnButton}
-      <Header work={work} target={props.target} />
+      <WorkHeader work={work} target={props.target} />
       <div className="order-columns">
         <StepSection
           {...props}
@@ -188,6 +165,7 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
           setFeedback={setFeedback}
           work={work}
           step={step}
+          perKit={perKitOf(piece, work.quantity)}
           update={read.setValue}
           reload={read.refresh}
         />

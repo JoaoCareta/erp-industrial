@@ -12,6 +12,8 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -62,13 +64,17 @@ class OutdatedProductsFlowTest @Autowired constructor(
     private val door by lazy { item(Kind.PART, "Porta") }
 
     private fun publishPart(part: Item, perPiece: String) {
-        val draft = parts.create(group, part.id, PartSheet(listOf(PartInput(board.id, plate.id, perPiece.toBigDecimal())), listOf("Corte")))
-        parts.publish(group, part.id, draft.id, draft.revision, author)
+        val draft = parts.create(
+            group,
+            part.id,
+            PartSheet(listOf(PartInput(board.id, plate.id, perPiece.toBigDecimal())), listOf(RouteStep("Corte"))),
+        )
+        parts.publish(group, part.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     private fun product(name: String, part: Item): Item = item(Kind.PRODUCT, name).also {
         val draft = sheets.create(group, it.id, Sheet(listOf(PieceLine(part.id, 2)), emptyList()))
-        sheets.publish(group, it.id, draft.id, draft.revision, author)
+        sheets.publish(group, it.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     private fun outdated(): List<String> = read("parts/${chalet.id}/outdated-products").values().map {

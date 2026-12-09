@@ -95,7 +95,7 @@ async function openSubproduct(
   return { write, api };
 }
 
-test("a ficha do subproduto leva só matéria-prima, as etapas com minutos, e grava rascunho e publicação", async () => {
+test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem material, e grava rascunho e publicação", async () => {
   const { write } = await openSubproduct([], ["engineering.edit", "engineering.publish"]);
   expect(screen.queryByRole("option", { name: "Placa crua" })).toBeNull();
   change("Matéria-prima do subproduto", "a");
@@ -104,14 +104,18 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com minutos, e gr
   change("Quantidade por unidade", "0.15");
   expect(screen.getByText("L")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: "pintura" }));
-  change("Minutos por unidade em pintura", "10");
+  fireEvent.click(button("Incluir parâmetro"));
+  // O material da etapa do subproduto vai na matéria-prima: a etapa só tem tempo e informativo.
+  expect(screen.queryByRole("option", { name: "Material" })).toBeNull();
+  change("Nome do parâmetro", "Tempo");
+  change("Minutos por unidade", "10");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
+  const time = { kind: "time", name: "Tempo", minutes: 10 };
   const body = {
     materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.15 }],
-    steps: ["pintura"],
-    stageMinutes: { pintura: 10 },
+    steps: [{ name: "pintura", sectorId: null, parameters: [time] }],
   };
   expect(write).toHaveBeenCalledWith("subproducts/pintada/drafts", "POST", body);
   await act(async () => {

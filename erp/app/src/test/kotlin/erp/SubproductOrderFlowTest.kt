@@ -11,6 +11,8 @@ import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -88,7 +90,8 @@ class SubproductOrderFlowTest @Autowired constructor(
 
     /** A Placa branca pintada: 1 placa crua e 0,15 L de tinta por placa, pintada em 10 minutos. */
     private fun publishSubproduct() {
-        val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf("Pintura"), mapOf("Pintura" to BigDecimal.TEN))
+        val sheet =
+            SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
         val path = "$units/subproducts/${painted.id}"
         val draft = ok(post("$path/drafts", sheet))["id"].stringValue()
         ok(post("$path/drafts/$draft/publication", mapOf("revision" to 1)))
@@ -188,9 +191,14 @@ class SubproductOrderFlowTest @Autowired constructor(
         for ((part, perPlate) in listOf(chalet to 33, house to 49)) {
             val input = listOf(PartInput(painted.id, plate.id, plate = true))
             val sheet =
-                PartSheet(input, listOf("Corte Laser"), piecesPerPlate = perPlate, minutesPerCut = BigDecimal.valueOf(perPlate * 2L, 1))
+                PartSheet(
+                    input,
+                    listOf(RouteStep("Corte Laser")),
+                    piecesPerPlate = perPlate,
+                    minutesPerCut = BigDecimal.valueOf(perPlate * 2L, 1),
+                )
             val draft = parts.create(group, part.id, sheet)
-            parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+            parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
         }
         val kit = mapOf(
             "pieces" to listOf(mapOf("partId" to chalet.id, "quantity" to 1), mapOf("partId" to house.id, "quantity" to 2)),

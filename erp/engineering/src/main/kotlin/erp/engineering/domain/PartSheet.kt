@@ -2,6 +2,7 @@ package erp.engineering.domain
 
 import erp.engineering.api.PublishedInput
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.notFound
@@ -28,7 +29,7 @@ data class PartInput(
  */
 data class PartSheet(
     val inputs: List<PartInput>,
-    val steps: List<String>,
+    val steps: List<RouteStep>,
     val stageMinutes: Map<String, BigDecimal> = emptyMap(),
     val thicknessMm: BigDecimal? = null,
     val piecesPerPlate: Int? = null,
@@ -51,7 +52,7 @@ data class PartSheet(
     }
 
     /** "Consumido em": a etapa marcada no insumo; sem ela, a etapa de corte para a placa e a primeira etapa para os demais. */
-    fun consumedAt(input: PartInput): String = input.step ?: if (input.plate) cuttingStep(steps) else steps.first()
+    fun consumedAt(input: PartInput): String = input.step ?: if (input.plate) cuttingStep(steps) else steps.first().name
 
     /**
      * Os insumos como a OS os baixa (composição, 7.1): cada um na etapa "Consumido em"; a placa do corte pelas peças por placa e
@@ -68,6 +69,7 @@ data class PartSheet(
     fun validate() {
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }
         requireRoute(OWNER, steps, stageMinutes)
+        requireNoStepMaterial(OWNER, steps, "use o insumo com Consumido em")
         requireCut(OWNER, thicknessMm, minutesPerCut, piecesPerPlate)
         ensure(inputs.isNotEmpty()) { "Inclua um insumo" }
         ensure(inputs.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} insumos na ficha" }
@@ -77,7 +79,11 @@ data class PartSheet(
     }
 
     private fun validate(position: Int, input: PartInput) {
-        ensure(input.step == null || input.step in steps) { "Insumo $position: em Consumido em, escolha uma etapa do roteiro" }
+        ensure(
+            input.step == null || steps.any {
+                it.name == input.step
+            },
+        ) { "Insumo $position: em Consumido em, escolha uma etapa do roteiro" }
         if (input.plate) {
             ensure(input.perPiece == null && piecesPerPlate != null) {
                 "Insumo $position: a placa do corte é contada pelas peças por placa; informe-as e deixe a quantidade por peça vazia"

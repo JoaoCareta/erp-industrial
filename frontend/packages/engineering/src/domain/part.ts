@@ -2,7 +2,7 @@ import type { components } from "@erp/shared/api/schema";
 import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
 import { cuttingStep } from "./cutting";
-import type { Piece } from "./sheet";
+import { editRoute, type Piece, type RouteSector, type RouteStep } from "./sheet";
 
 /**
  * Insumo da peça no editor: matéria-prima ou subproduto, com a quantidade por peça em texto decimal. A placa do corte
@@ -27,7 +27,7 @@ export type PartSnapshot = {
   materials: { material: Item; unit: Item }[];
 };
 
-const onePiece = (steps: string[]): Piece => ({ partId: "", quantity: 1, steps });
+const onePiece = (steps: RouteStep[]): Piece => ({ partId: "", quantity: 1, steps });
 export const blankPartLine = (key: number): PartLine => ({
   key,
   materialId: "",
@@ -38,14 +38,15 @@ export const blankPartLine = (key: number): PartLine => ({
 });
 export const firstPart = (): EditablePart => ({ route: onePiece([]), lines: [blankPartLine(1)] });
 
-export function editPart(sheet: PublishedPart): EditablePart {
-  const route: Piece = {
-    ...onePiece([...sheet.steps]),
-    stageMinutes: { ...sheet.stageMinutes },
+/** A ficha da peça no editor: as etapas em registro, com os minutos antigos como o parâmetro "Tempo da etapa". */
+export function editPart(sheet: PublishedPart, sectors: RouteSector[] = []): EditablePart {
+  const cut = {
     thicknessMm: sheet.thicknessMm ?? undefined,
     piecesPerPlate: sheet.piecesPerPlate ?? undefined,
     minutesPerCut: sheet.minutesPerCut ?? undefined,
   };
+  const steps = editRoute({ quantity: 1, steps: sheet.steps, ...cut }, sheet.stageMinutes, sectors);
+  const route: Piece = { ...onePiece(steps), ...cut };
   const lines = sheet.inputs.map(({ materialId, unitId, perPiece, step, plate }, index) => ({
     key: index + 1,
     materialId,
@@ -58,8 +59,8 @@ export function editPart(sheet: PublishedPart): EditablePart {
 }
 
 /** "Consumido em" sem escolha, pela regra do servidor: a etapa de corte para a placa e a primeira etapa para os demais. */
-export const consumedAt = (line: PartLine, steps: string[]) =>
-  line.step || ((line.plate ? cuttingStep(steps) : steps[0]) ?? "");
+export const consumedAt = (line: PartLine, steps: { name: string }[]) =>
+  line.step || ((line.plate ? cuttingStep(steps) : steps[0]?.name) ?? "");
 
 /** O pedido do rascunho: a placa vai sem quantidade e o insumo no "Consumido em" padrão vai sem etapa. */
 export function toPartSheet(editor: EditablePart) {
@@ -73,12 +74,14 @@ export function toPartSheet(editor: EditablePart) {
       );
     return { ...input, perPiece: new JsonDecimal(quantity) };
   });
-  const { steps, stageMinutes, thicknessMm, piecesPerPlate, minutesPerCut } = editor.route;
-  return { inputs, steps, stageMinutes, thicknessMm, piecesPerPlate, minutesPerCut };
+  const { steps, thicknessMm, piecesPerPlate, minutesPerCut } = editor.route;
+  return { inputs, steps, thicknessMm, piecesPerPlate, minutesPerCut };
 }
 
 /** Troca o roteiro; o insumo consumido numa etapa que saiu volta ao "Consumido em" padrão. */
 export function withPartRoute(editor: EditablePart, route: Piece): EditablePart {
-  const lines = editor.lines.map((line) => (route.steps.includes(line.step) ? line : { ...line, step: "" }));
+  const lines = editor.lines.map((line) =>
+    route.steps.some((s) => s.name === line.step) ? line : { ...line, step: "" },
+  );
   return { route, lines };
 }

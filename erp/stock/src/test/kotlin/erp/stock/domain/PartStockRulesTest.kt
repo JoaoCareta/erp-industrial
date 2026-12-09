@@ -10,6 +10,7 @@ import erp.engineering.api.StockItemReference
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Page
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import erp.stock.api.AssemblyEffect
@@ -95,7 +96,7 @@ class PartStockRulesTest {
     private fun sheet(product: UUID, name: String, version: Int, vararg lines: Pair<UUID?, Int>, output: PublishedOutput? = null) =
         ProductionSheet(
             PublishedProduct(product, name, name, version, output?.unitCode),
-            lines.map { (part, perKit) -> PublishedPiece("Peça", perKit, listOf("Corte"), part) },
+            lines.map { (part, perKit) -> PublishedPiece("Peça", perKit, listOf(RouteStep("Corte")), part) },
             emptyList(),
             emptyMap<String, Quantity>(),
             output,

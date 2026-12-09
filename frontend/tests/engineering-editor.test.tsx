@@ -22,14 +22,17 @@ const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 
 /** Abre o Kit em edição; [pieces] são as peças da V1 publicada, e [reads] completa as leituras do servidor. */
-async function openProduct(published = true, pieces: typeof routed = [], more: Record<string, unknown> = {}) {
+async function openProduct(published = true, pieces: object[] = [], more: Record<string, unknown> = {}) {
   const write = vi.fn();
   const reads: Record<string, unknown> = {
     "catalog/product": [product],
     "catalog/material": [material],
     "catalog/unit": [unit],
     "catalog/part": [house, roof],
-    "route-steps": ["Pintura", "Estampa"],
+    "route-steps": [
+      { id: "pintura", name: "Pintura" },
+      { id: "estampa", name: "Estampa" },
+    ],
     "products/kit/versions": published ? [1] : [],
     "products/kit/versions/1": {
       version: 1,
@@ -90,7 +93,11 @@ test("a composição não tem destino da produção: a ficha antiga com destino 
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
-  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", { pieces: [], materials: [savedMaterial] });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
+    pieces: [],
+    materials: [savedMaterial],
+    productSteps: [],
+  });
 });
 
 test("classifica um material já cadastrado como subproduto", async () => {
@@ -137,6 +144,7 @@ test("cancelar a composição volta à publicação e preserva somente o rascunh
   expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
     pieces: [],
     materials: [{ ...savedMaterial, quantity: 3 }],
+    productSteps: [],
   });
   fireEvent.click(button("Adicionar item"));
   fireEvent.click(button("Cancelar edição"));
@@ -173,25 +181,39 @@ test("Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo p
   scroll.mockRestore();
 });
 
-test("o roteiro da linha antiga oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha", async () => {
+const routes = () => screen.getAllByRole("list", { name: "Prévia do roteiro" });
+const stepNames = (route = 0) => [...routes()[route].querySelectorAll("legend")].map((legend) => legend.textContent);
+const card = (name: string) => within(screen.getByRole("group", { name }));
+const piece = () => card("Peça 1");
+/** A linha antiga com o corte, como ela volta no rascunho salvo. */
+const oldLine = { partId: "casa", quantity: 2, piecesPerPlate: 4, minutesPerCut: 3 };
+const corte = { name: "corte", sectorId: null, parameters: [] };
+
+test("o roteiro da linha antiga oferece os setores-etapa e as digitadas; Excluir etapa tira a digitada da tela", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
-  const choices = () => [...document.querySelectorAll(".route-choices label")].map((l) => l.textContent);
+  const choices = () =>
+    [...piece().getAllByRole("checkbox")].map((box) => checkNotNull(box.closest("label"), "rótulo").textContent);
   expect(choices()).toEqual(["corte", "lixamento", "pintura", "montagem", "Estampa"]);
-  const newStep = () => screen.getByLabelText("Nova etapa");
+  const newStep = () => piece().getByLabelText("Nova etapa");
   fireEvent.change(newStep(), { target: { value: "  Serigrafia   manual " } });
   fireEvent.keyDown(newStep(), { key: "Enter" });
   fireEvent.change(newStep(), { target: { value: "ESTAMPA" } });
-  fireEvent.click(button("Incluir etapa"));
+  fireEvent.click(piece().getByRole("button", { name: "Incluir etapa" }));
   fireEvent.change(newStep(), { target: { value: "estampa" } });
   fireEvent.keyDown(newStep(), { key: "a" });
   fireEvent.keyDown(newStep(), { key: "Enter" });
   fireEvent.change(newStep(), { target: { value: "   " } });
-  fireEvent.click(button("Incluir etapa"));
-  expect(choices()).toEqual(["corte", "lixamento", "pintura", "montagem", "Estampa", "Serigrafia manual"]);
-  expect(document.querySelector(".route-preview")?.textContent).toBe("corteEstampaSerigrafia manual");
-  fireEvent.click(screen.getByRole("checkbox", { name: "Serigrafia manual" }));
-  expect(choices()).toContain("Serigrafia manual");
-  expect(document.querySelector(".route-preview")?.textContent).toBe("corteEstampa");
+  fireEvent.click(piece().getByRole("button", { name: "Incluir etapa" }));
+  expect(stepNames()).toEqual(["corte", "Estampa", "Serigrafia manual"]);
+  expect(card("Estampa").getByLabelText<HTMLSelectElement>("Setor").value).toBe("estampa");
+  expect(card("Serigrafia manual").getByLabelText<HTMLSelectElement>("Setor").value).toBe("");
+  fireEvent.click(card("Serigrafia manual").getByRole("button", { name: "Excluir etapa" }));
+  expect(stepNames()).toEqual(["corte", "Estampa"]);
+  expect(screen.queryByText("Serigrafia manual")).toBeNull();
+  fireEvent.click(piece().getByRole("checkbox", { name: "pintura" }));
+  expect(stepNames()).toEqual(["corte", "pintura", "Estampa"]);
+  fireEvent.click(piece().getByRole("checkbox", { name: "Estampa" }));
+  expect(stepNames()).toEqual(["corte", "pintura"]);
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -229,6 +251,7 @@ test("a peça nova leva só a peça e a quantidade por kit; a linha antiga sem e
       { partId: "telhado", quantity: 3, steps: [] },
     ],
     materials: [savedMaterial],
+    productSteps: [],
   });
 });
 
@@ -309,9 +332,9 @@ test("com peça sem ficha publicada, o custo do kit fica fora da tela até publi
   expect(screen.queryByRole("region", { name: "Custo do kit" })).toBeNull();
 });
 
-test("a linha antiga reordena o roteiro arrastando e pelo teclado e deriva o tempo do corte", async () => {
+test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tempo calculado do corte", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
-  const toggle = (step: string) => fireEvent.click(screen.getByRole("checkbox", { name: step }));
+  const toggle = (step: string) => fireEvent.click(piece().getByRole("checkbox", { name: step }));
   toggle("pintura");
   toggle("montagem");
   toggle("montagem");
@@ -321,28 +344,135 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e deriva o tem
   fireEvent.dragOver(cut);
   fireEvent.drop(cut);
   fireEvent.dragEnd(paint);
-  expect(document.querySelector(".route-preview")?.textContent).toBe("pinturacorte");
+  expect(stepNames()).toEqual(["pintura", "corte"]);
   fireEvent.keyDown(paint, { key: "ArrowRight" });
   fireEvent.keyDown(cut, { key: "ArrowLeft" });
-  expect(document.querySelector(".route-preview")?.textContent).toBe("cortepintura");
+  expect(stepNames()).toEqual(["corte", "pintura"]);
   for (const label of ["Espessura (mm)", "Peças por placa", "Minutos por corte"]) change(label, "2");
-  expect(screen.getByLabelText<HTMLInputElement>("Minutos por kit em corte").readOnly).toBe(true);
-  change("Minutos por kit em pintura", "3");
+  fireEvent.click(card("pintura").getByRole("button", { name: "Incluir parâmetro" }));
+  fireEvent.change(card("pintura").getByLabelText("Nome do parâmetro"), { target: { value: "Secagem" } });
+  fireEvent.change(card("pintura").getByLabelText("Minutos por kit"), { target: { value: "3" } });
   change("Espessura (mm)", "");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const secagem = { kind: "time", name: "Secagem", minutes: 3 };
+  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
+    pieces: [
+      {
+        ...oldLine,
+        steps: [corte, { name: "pintura", sectorId: "pintura", parameters: [secagem] }],
+        piecesPerPlate: 2,
+        minutesPerCut: 2,
+      },
+    ],
+    materials: [savedMaterial],
+    productSteps: [],
+  });
+});
+
+test("a etapa sem setor pede setor e a ficha só publica com setor", async () => {
+  const write = await openProduct(true, routed.slice(0, 1));
+  expect(card("corte").getByRole("option", { name: "Escolha o setor" })).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  expect(screen.getByText("Escolha o setor da etapa corte")).toBeTruthy();
+  expect(write).not.toHaveBeenCalled();
+  fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value: "estampa" } });
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
+    pieces: [{ ...oldLine, steps: [{ ...corte, sectorId: "estampa" }] }],
+    materials: [savedMaterial],
+    productSteps: [],
+  });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts/draft/publication", "POST", { revision: 1 });
+});
+
+test("inclui parâmetros de tempo, material e informativo e envia no rascunho", async () => {
+  const write = await openProduct(true, routed.slice(0, 1));
+  fireEvent.click(piece().getByRole("checkbox", { name: "pintura" }));
+  const paint = () => card("pintura");
+  for (let i = 0; i < 4; i++) fireEvent.click(paint().getByRole("button", { name: "Incluir parâmetro" }));
+  fireEvent.click(paint().getAllByRole("button", { name: "Remover parâmetro" })[3]);
+  const kinds = () => paint().getAllByLabelText("Tipo do parâmetro");
+  const names = () => paint().getAllByLabelText("Nome do parâmetro");
+  fireEvent.change(kinds()[1], { target: { value: "material" } });
+  fireEvent.change(kinds()[2], { target: { value: "info" } });
+  fireEvent.change(names()[0], { target: { value: "Secagem" } });
+  fireEvent.change(names()[1], { target: { value: "  Tinta  azul " } });
+  fireEvent.blur(names()[1]);
+  fireEvent.change(names()[2], { target: { value: "Cor" } });
+  fireEvent.change(paint().getByLabelText("Minutos por kit"), { target: { value: "2.5" } });
+  fireEvent.change(paint().getByLabelText("Material da etapa"), { target: { value: "MDF" } });
+  fireEvent.click(paint().getByRole("button", { name: "MDF · Madeira" }));
+  fireEvent.change(paint().getByLabelText("Quantidade do material por kit"), { target: { value: "0.5" } });
+  expect(paint().getByText("PL")).toBeTruthy();
+  fireEvent.change(paint().getByLabelText("Valor"), { target: { value: "Azul" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
   expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
     pieces: [
       {
-        partId: "casa",
-        quantity: 2,
-        steps: ["corte", "pintura"],
-        piecesPerPlate: 2,
-        minutesPerCut: 2,
-        stageMinutes: { pintura: 3 },
+        ...oldLine,
+        steps: [
+          corte,
+          {
+            name: "pintura",
+            sectorId: "pintura",
+            parameters: [
+              { kind: "time", name: "Secagem", minutes: 2.5 },
+              { kind: "material", name: "Tinta azul", materialId: "mdf", unitId: "pl", quantity: 0.5 },
+              { kind: "info", name: "Cor", text: "Azul" },
+            ],
+          },
+        ],
       },
     ],
     materials: [savedMaterial],
+    productSteps: [],
   });
+});
+
+test("o roteiro do produto aceita Limpeza e Embalagem depois das peças", async () => {
+  const write = await openProduct(true, routed.slice(0, 1));
+  const route = screen.getByRole("group", { name: "Roteiro do produto" });
+  const line = screen.getByRole("group", { name: "Peça 1" });
+  expect(line.compareDocumentPosition(route) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const newStep = within(route).getByLabelText("Nova etapa");
+  fireEvent.change(newStep, { target: { value: "Limpeza" } });
+  fireEvent.keyDown(newStep, { key: "Enter" });
+  fireEvent.change(newStep, { target: { value: "Embalagem" } });
+  fireEvent.click(within(route).getByRole("button", { name: "Incluir etapa" }));
+  expect(stepNames(1)).toEqual(["Limpeza", "Embalagem"]);
+  fireEvent.keyDown(card("Embalagem").getByRole("button", { name: "Embalagem" }), { key: "ArrowLeft" });
+  fireEvent.keyDown(card("Embalagem").getByRole("button", { name: "Embalagem" }), { key: "Enter" });
+  expect(stepNames(1)).toEqual(["Embalagem", "Limpeza"]);
+  fireEvent.change(card("Embalagem").getByLabelText("Setor"), { target: { value: "estampa" } });
+  fireEvent.change(card("Limpeza").getByLabelText("Setor"), { target: { value: "pintura" } });
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith(
+    "products/kit/drafts",
+    "POST",
+    expect.objectContaining({
+      productSteps: [
+        { name: "Embalagem", sectorId: "estampa", parameters: [] },
+        { name: "Limpeza", sectorId: "pintura", parameters: [] },
+      ],
+    }),
+  );
+});
+
+test("o setor gravado fora da lista aparece no cartão como está no estado", async () => {
+  await openProduct(true, [{ partId: "casa", quantity: 1, steps: [{ name: "Solda", sectorId: "antigo" }] }]);
+  const sector = card("Solda").getByLabelText<HTMLSelectElement>("Setor");
+  expect(sector.value).toBe("antigo");
+  expect(card("Solda").getByRole("option", { name: "antigo (fora da lista)" })).toBeTruthy();
+  fireEvent.change(sector, { target: { value: "pintura" } });
+  expect(card("Solda").queryByRole("option", { name: "antigo (fora da lista)" })).toBeNull();
 });

@@ -15,7 +15,7 @@ export function cuttingPieces(pieces: LaserPiece[]): LaserPiece[] {
   return pieces.filter(
     (piece) =>
       !piece.steps ||
-      piece.steps.some(isCuttingName) ||
+      piece.steps.some((step) => isCuttingName(step.name)) ||
       [piece.minutesPerCut, piece.piecesPerPlate, piece.piecesPerCut].some((value) => value != null),
   );
 }

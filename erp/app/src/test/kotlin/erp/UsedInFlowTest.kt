@@ -18,6 +18,8 @@ import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -78,12 +80,12 @@ class UsedInFlowTest @Autowired constructor(
 
     private fun publishPart(part: Item, sheet: PartSheet) {
         val draft = parts.create(group, part.id, sheet)
-        parts.publish(group, part.id, draft.id, draft.revision, author)
+        parts.publish(group, part.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     private fun publish(product: Item, sheet: Sheet): Int {
         val draft = sheets.create(group, product.id, sheet)
-        return sheets.publish(group, product.id, draft.id, draft.revision, author)
+        return sheets.publish(group, product.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     /** "Usado em" de [material]: o tipo e o nome de quem o usa, na ordem da tela. */
@@ -98,11 +100,14 @@ class UsedInFlowTest @Autowired constructor(
     @Test fun eachMaterialListsTheSubproductsPartsAndProductsThatUseIt() {
         val made = SubproductSheet(
             listOf(SubproductMaterial(raw.id, plate.id, BigDecimal.ONE), SubproductMaterial(paint.id, liter.id, "0.15".toBigDecimal())),
-            listOf("Pintura"),
+            listOf(RouteStep("Pintura")),
         )
         val draft = subproducts.create(group, painted.id, made)
-        subproducts.publish(group, painted.id, draft.id, draft.revision, author)
-        publishPart(chalet, PartSheet(listOf(PartInput(painted.id, plate.id, plate = true)), listOf("Corte Laser"), piecesPerPlate = 33))
+        subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
+        publishPart(
+            chalet,
+            PartSheet(listOf(PartInput(painted.id, plate.id, plate = true)), listOf(RouteStep("Corte Laser")), piecesPerPlate = 33),
+        )
         publish(village, Sheet(listOf(PieceLine(chalet.id, 1)), listOf(MaterialLine(carton.id, box.id, BigDecimal.ONE))))
         val subproduct = "subproduct" to "Placa branca pintada"
         assertEquals(listOf(subproduct), usedIn(raw))
@@ -121,8 +126,8 @@ class UsedInFlowTest @Autowired constructor(
     @Test fun aCycleThroughThePartSheetOfAnotherProductIsRefused() {
         val (made, other) = listOf("Placa X", "Placa Y").map { item(Kind.MATERIAL, it, plate) }
         val (cut, glued) = listOf("Peça T", "Peça U").map { item(Kind.PART, it) }
-        publishPart(cut, PartSheet(listOf(PartInput(made.id, plate.id, BigDecimal.ONE)), listOf("Corte")))
-        publishPart(glued, PartSheet(listOf(PartInput(raw.id, plate.id, BigDecimal.ONE)), listOf("Colagem")))
+        publishPart(cut, PartSheet(listOf(PartInput(made.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Corte"))))
+        publishPart(glued, PartSheet(listOf(PartInput(raw.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Colagem", "montagem"))))
         val (first, second) = listOf("Produto Q", "Produto P").map { item(Kind.PRODUCT, it) }
         publish(first, Sheet(listOf(PieceLine(cut.id, 1)), emptyList(), StockOutput(other.id, plate.id)))
         val consuming = listOf(MaterialLine(other.id, plate.id, BigDecimal.ONE))

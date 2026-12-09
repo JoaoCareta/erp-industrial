@@ -312,8 +312,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }.andExpect { jsonPath("$.productionStep") { value(true) } }
         steps().andExpect {
             status { isOk() }
-            jsonPath("$[?(@ == 'Estampa')]") { exists() }
-            jsonPath("$[?(@ == 'Financeiro')]") { doesNotExist() }
+            jsonPath("$[?(@.name == 'Estampa')].id") { value("estampa") }
+            jsonPath("$[?(@.name == 'Financeiro')]") { doesNotExist() }
         }
         mvc.get(path) { with(principal(admin)) }.andExpect {
             jsonPath("$.sectors[?(@.id == 'financeiro')].productionStep") { value(false) }
@@ -327,8 +327,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content = """{"productionStep":false}"""
         }.andExpect { status { isForbidden() } }
         steps().andExpect {
-            jsonPath("$[?(@ == 'Estampa')]") { doesNotExist() }
-            jsonPath("$[?(@ == 'Financeiro')]") { exists() }
+            jsonPath("$[?(@.name == 'Estampa')]") { doesNotExist() }
+            jsonPath("$[?(@.name == 'Financeiro')].id") { value("financeiro") }
         }
         // Setor criado duas vezes, marcado duas vezes: a repetição não publica.
         assertEquals(4, events.stream(AdministrationChanged::class.java).count())

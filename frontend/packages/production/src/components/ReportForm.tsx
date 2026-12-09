@@ -3,6 +3,13 @@ import { INT_MAX } from "@erp/shared/commands/intent";
 import { parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { MaterialUse, ReportData } from "../domain/execution";
 
+/** Rótulos do material do apontamento: nenhum automático, alguns (a OS antiga com material de etapa) ou todos. */
+const labels = [
+  ["Material consumido", "Sem consumo de material"],
+  ["Material consumido ou ajuste", "Sem consumo nem ajuste de material"],
+  ["Ajuste de material (sobra ou perda)", "Sem ajuste de material"],
+];
+
 type Props = {
   materials: MaterialUse[];
   available: string;
@@ -23,10 +30,14 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
   const [kind, setKind] = useState<"perda" | "sobra">("perda");
   const [error, setError] = useState("");
   const max = Math.min(Number(available), INT_MAX);
-  // A OS antiga não tem baixa automática (`automatic` ausente): o ajuste é o consumo informado, sem sobra a descontar.
-  const automatic = materials.some((m) => m.automatic !== undefined);
-  const offered = automatic ? materials : materials.filter((m) => m.remaining !== "0");
+  // O material sem baixa automática (`automatic` ausente: a OS antiga, fora o material das etapas) recebe o consumo informado,
+  // sem sobra a descontar; o automático recebe o ajuste. A OS antiga com material de etapa mistura os dois (decisão A).
+  const isAutomatic = (m: MaterialUse) => m.automatic !== undefined;
+  const automaticCount = materials.filter(isAutomatic).length;
+  const offered = materials.filter((m) => isAutomatic(m) || m.remaining !== "0");
+  const automatic = material !== undefined && isAutomatic(material);
   const amountLabel = automatic ? "Quantidade do ajuste" : "Quantidade consumida";
+  const [selectLabel, noneLabel] = labels[Math.sign(automaticCount) + Number(automaticCount === materials.length)];
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const quantity = Number(pieces || 0);
@@ -53,7 +64,7 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
       </label>
       {materials.length > 0 && (
         <label>
-          {automatic ? "Ajuste de material (sobra ou perda)" : "Material consumido"}{" "}
+          {selectLabel}{" "}
           <select
             value={material?.materialId ?? ""}
             onChange={(e) => {
@@ -61,7 +72,7 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
               setAmount("");
             }}
           >
-            <option value="">{automatic ? "Sem ajuste de material" : "Sem consumo de material"}</option>
+            <option value="">{noneLabel}</option>
             {offered.map((m) => (
               <option key={m.materialId} value={m.materialId}>
                 {m.name}

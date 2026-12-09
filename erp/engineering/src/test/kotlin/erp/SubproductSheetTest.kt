@@ -17,6 +17,7 @@ import erp.engineering.domain.SubproductSnapshot
 import erp.engineering.domain.asSubproduct
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
@@ -44,7 +45,7 @@ class SubproductSheetTest {
 
     /** O exemplo do plano: 1 PL de placa crua e 0,15 L de tinta, pintados. */
     private val sheet =
-        SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf("Pintura"), mapOf("Pintura" to "10".toBigDecimal()))
+        SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Pintura")), mapOf("Pintura" to "10".toBigDecimal()))
 
     private fun problem(sheet: SubproductSheet) = assertThrows<DomainError.Invalid> { sheet.validate() }.message
 
@@ -54,7 +55,7 @@ class SubproductSheetTest {
     @Test fun thePaintedPlateNamesItsReferencesAndMinutes() {
         sheet.validate()
         assertEquals(setOf(raw.id, plate.id, paint.id, liter.id), sheet.references())
-        val twoSteps = sheet.copy(steps = listOf("Lixamento", "Pintura"))
+        val twoSteps = sheet.copy(steps = listOf(RouteStep("Lixamento"), RouteStep("Pintura")))
         assertEquals(listOf("Lixamento", "Pintura"), twoSteps.minutesPerUnit().keys.toList())
         assertEquals(listOf(BigDecimal.ZERO, "10".toBigDecimal()), twoSteps.minutesPerUnit().values.toList())
     }
@@ -63,9 +64,9 @@ class SubproductSheetTest {
         assertEquals("Inclua uma matéria-prima", problem(sheet.copy(materials = emptyList())))
         val steps = "Inclua de 1 a ${SheetLimits.STEPS} etapas"
         assertEquals(steps, problem(sheet.copy(steps = emptyList(), stageMinutes = emptyMap())))
-        val many = (1..SheetLimits.STEPS).map { "Etapa $it" }
+        val many = (1..SheetLimits.STEPS).map { RouteStep("Etapa $it") }
         sheet.copy(steps = many, stageMinutes = emptyMap()).validate()
-        assertEquals(steps, problem(sheet.copy(steps = many + "Etapa extra", stageMinutes = emptyMap())))
+        assertEquals(steps, problem(sheet.copy(steps = many + RouteStep("Etapa extra"), stageMinutes = emptyMap())))
     }
 
     @Test fun aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock() {
@@ -86,11 +87,14 @@ class SubproductSheetTest {
     }
 
     @Test fun theStepsFollowTheRouteRules() {
-        assertEquals("Subproduto: use nomes de etapa com até 80 caracteres", problem(sheet.copy(steps = listOf(""))))
-        assertEquals("Subproduto: use nomes de etapa com até 80 caracteres", problem(sheet.copy(steps = listOf("P".repeat(81)))))
-        assertEquals("Subproduto: use nomes de etapa com até 80 caracteres", problem(sheet.copy(steps = listOf(" Pintura"))))
-        sheet.copy(steps = listOf("P".repeat(80)), stageMinutes = emptyMap()).validate()
-        assertEquals("Subproduto: etapa repetida no roteiro", problem(sheet.copy(steps = listOf("Pintura", "Pintura"))))
+        assertEquals("Subproduto: use nomes de etapa com até 80 caracteres", problem(sheet.copy(steps = listOf(RouteStep("")))))
+        assertEquals("Subproduto: use nomes de etapa com até 80 caracteres", problem(sheet.copy(steps = listOf(RouteStep("P".repeat(81))))))
+        assertEquals("Subproduto: use nomes de etapa com até 80 caracteres", problem(sheet.copy(steps = listOf(RouteStep(" Pintura")))))
+        sheet.copy(steps = listOf(RouteStep("P".repeat(80))), stageMinutes = emptyMap()).validate()
+        assertEquals(
+            "Subproduto: etapa repetida no roteiro",
+            problem(sheet.copy(steps = listOf(RouteStep("Pintura"), RouteStep("Pintura")))),
+        )
         val time = "Tempo de etapa inválido: até 100000 minutos com seis casas"
         assertEquals(time, problem(sheet.copy(stageMinutes = mapOf("Corte" to BigDecimal.ONE))))
         assertEquals(time, problem(sheet.copy(stageMinutes = mapOf("Pintura" to "-1".toBigDecimal()))))
@@ -163,7 +167,7 @@ class SubproductSheetTest {
             PublishedInput(raw.id, "Pintura", Quantity.of(BigDecimal.ONE)),
             PublishedInput(paint.id, "Pintura", Quantity.of("0.15".toBigDecimal())),
         )
-        assertEquals(listOf(PublishedPiece("Placa branca pintada", 1, listOf("Pintura"), null, inputs)), published.pieces)
+        assertEquals(listOf(PublishedPiece("Placa branca pintada", 1, listOf(RouteStep("Pintura")), null, inputs)), published.pieces)
         assertEquals(
             listOf(
                 PublishedRequirement(raw.id, "Placa MDF crua 2,5 mm", plate.id, "PL", Quantity.of(BigDecimal.ONE)),

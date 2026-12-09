@@ -6,9 +6,12 @@ import erp.production.api.PieceInput
 import erp.production.api.StageReport
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.conflict
+import erp.shared.kernel.materials
 import erp.stock.api.ReservationLine
 import java.math.BigDecimal
+import java.math.MathContext
 import java.math.RoundingMode
 import java.time.Instant
 import java.util.UUID
@@ -17,6 +20,10 @@ import java.util.UUID
  * Baixa automática do material no apontamento (composição, 7.2). Cada insumo da peça sai na etapa marcada em "Consumido em":
  * N peças apontadas (feitas + perdidas) consomem N × o insumo por peça; a placa do corte sai por corte inteiro (decisão 2), as
  * placas que cobrem as peças já apontadas na etapa menos as que já saíram. Assim, a OS inteira consome o que reservou.
+ *
+ * O material da etapa da ficha do produto (decisão D2 do ajuste de etapas) sai no apontamento da etapa, uma vez só: na etapa da
+ * peça, a quantidade por kit ÷ as peças por kit, por peça apontada; no roteiro do produto, a quantidade por kit, por kit apontado.
+ * Ele não sai de novo no fim, com o item direto.
  */
 object MaterialUse {
     /** O que as primeiras [pieces] peças apontadas na etapa do insumo consomem dele. */
@@ -27,16 +34,64 @@ object MaterialUse {
 
     /** O consumo de cada material de [pieces] peças apontadas na etapa [stepIndex] da [piece], depois de [before] já apontadas. */
     fun automatic(piece: OrderPiece, stepIndex: Int, before: Long, pieces: Long): Map<UUID, BigDecimal> =
-        piece.inputs.filter { it.step == piece.steps[stepIndex] }.groupBy { it.materialId }.mapValues { (_, inputs) ->
+        piece.inputs.filter { it.step == piece.steps[stepIndex].name }.groupBy { it.materialId }.mapValues { (_, inputs) ->
             inputs.fold(BigDecimal.ZERO) { sum, input -> sum + input.consumed(before + pieces) - input.consumed(before) }
         }
 
+    /** Os roteiros da OS: o de cada peça e, no índice `pieces.size`, o do produto. */
+    private fun ProductionOrder.routes(): List<List<RouteStep>> = pieces.map { it.steps } + listOf(productSteps)
+
+    /** O material da etapa (D2) de cada unidade apontada: por kit ÷ peças por kit na peça, por kit no roteiro do produto. */
+    private fun ProductionOrder.stepMaterials(pieceIndex: Int, stepIndex: Int): List<Pair<UUID, BigDecimal>> {
+        val perUnit = pieces.getOrNull(pieceIndex)?.perKit?.toBigDecimal() ?: BigDecimal.ONE
+        val step = routes().getOrNull(pieceIndex)?.getOrNull(stepIndex) ?: return emptyList()
+        return step.materials().mapNotNull { use ->
+            use.materialId?.let { material -> use.quantity?.let { material to it.divide(perUnit, MathContext.DECIMAL128) } }
+        }
+    }
+
+    /** O material das etapas na OS inteira, por material: a quantidade por kit × o lote. */
+    private fun ProductionOrder.stepTotals(): Map<UUID, BigDecimal> =
+        routes().flatten().flatMap { it.materials() }.mapNotNull { use -> use.materialId?.let { it to use.quantity } }
+            .groupBy({ it.first }, { it.second ?: BigDecimal.ZERO })
+            .mapValues { (_, perKit) -> perKit.fold(BigDecimal.ZERO, BigDecimal::add) * quantity.toBigDecimal() }
+
+    /** O consumo na etapa das [units] peças (ou kits) apontadas depois de [before]: os insumos da peça e o material da etapa. */
+    private fun automatic(order: ProductionOrder, pieceIndex: Int, stepIndex: Int, before: Long, units: Long): Map<UUID, BigDecimal> {
+        fun share(perUnit: BigDecimal, count: Long) = (perUnit * count.toBigDecimal()).setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
+        val steps = order.stepMaterials(pieceIndex, stepIndex).groupBy({ it.first }, { it.second }).mapValues { (_, perUnit) ->
+            perUnit.fold(BigDecimal.ZERO) { sum, each -> sum + share(each, before + units) - share(each, before) }
+        }
+        return order.pieces.getOrNull(pieceIndex)?.let { automatic(it, stepIndex, before, units) }.orEmpty().plus(steps)
+    }
+
+    /** A OS do formato novo: alguma peça tem ficha com insumos, e cada material dela tem baixa automática (composição, 7.2). */
+    private fun ProductionOrder.partSheets() = pieces.any { it.inputs.isNotEmpty() }
+
+    /**
+     * O material com baixa automática: qualquer material da OS do formato novo; na OS do formato antigo (a peça com roteiro na
+     * linha), só o que as etapas cobrem inteiro (decisão A do merge do #44 no #45). O resto da OS antiga, a placa e os itens
+     * diretos, segue com o consumo informado pelo operador, sem baixa no fim e sem virar perda.
+     */
+    fun isAutomatic(order: ProductionOrder, material: OrderMaterial): Boolean {
+        if (order.partSheets()) return true
+        val steps = order.stepTotals()[material.materialId] ?: return false
+        return steps.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP) >= material.required.value
+    }
+
     private fun StageReport.pieces() = quantity.toLong() + lost
 
-    /** Os itens diretos do produto (a caixa): o material da OS que não é insumo de peça; a OS antiga, sem insumos, não tem. */
-    private fun ProductionOrder.direct(): List<OrderMaterial> {
+    /**
+     * Os itens diretos do produto (a caixa), pelo total do lote: o material da OS que não é insumo de peça, menos o que sai nas
+     * etapas (D2). A OS do formato antigo não tem: o item direto dela segue informado (decisão A).
+     */
+    private fun ProductionOrder.direct(): Map<UUID, BigDecimal> {
+        if (!partSheets()) return emptyMap()
         val inputs = pieces.flatMap { it.inputs }.map { it.materialId }.toSet()
-        return if (inputs.isEmpty()) emptyList() else materials.filter { it.materialId !in inputs }
+        val steps = stepTotals()
+        return materials.filter { it.materialId !in inputs }
+            .associate { it.materialId to (it.required.value - (steps[it.materialId] ?: BigDecimal.ZERO)).max(BigDecimal.ZERO) }
+            .filterValues { it.signum() > 0 }
     }
 
     /**
@@ -45,10 +100,9 @@ object MaterialUse {
      */
     private fun direct(order: ProductionOrder, before: List<StageReport>, after: List<StageReport>): Map<UUID, BigDecimal> {
         val lot = order.quantity.toBigDecimal()
-        fun OrderMaterial.consumed(kits: Long) =
-            (required.value * kits.toBigDecimal()).divide(lot, Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
+        fun BigDecimal.consumed(kits: Long) = (this * kits.toBigDecimal()).divide(lot, Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
         val (from, to) = RoutingProgress.finished(order, before) to RoutingProgress.finished(order, after)
-        return order.direct().associate { it.materialId to it.consumed(to) - it.consumed(from) }.filterValues { it.signum() != 0 }
+        return order.direct().mapValues { (_, total) -> total.consumed(to) - total.consumed(from) }.filterValues { it.signum() != 0 }
     }
 
     private fun Map<UUID, BigDecimal>.plus(other: Map<UUID, BigDecimal>) =
@@ -57,7 +111,7 @@ object MaterialUse {
     /** O consumo automático de cada material da OS em todos os [reports]: o das peças em cada etapa e o dos kits terminados. */
     fun automatic(order: ProductionOrder, reports: List<StageReport>): Map<UUID, BigDecimal> =
         reports.groupBy { it.pieceIndex to it.stepIndex }.flatMap { (at, work) ->
-            automatic(order.pieces[at.first], at.second, 0, work.sumOf { it.pieces() }).entries
+            automatic(order, at.first, at.second, 0, work.sumOf { report -> report.pieces() }).entries
         }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.fold(BigDecimal.ZERO, BigDecimal::add) }
             .plus(direct(order, emptyList(), reports))
 
@@ -67,11 +121,10 @@ object MaterialUse {
      * automático do mesmo material neste apontamento. O material que fica sem baixa não volta.
      */
     fun debit(order: ProductionOrder, reports: List<StageReport>, command: StageCommand): List<ReservationLine> {
-        val piece = order.pieces[command.pieceIndex]
         val before = reports.filter { it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }.sumOf { it.pieces() }
         val reported =
             StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, null, "", Instant.EPOCH, command.lost)
-        val use = automatic(piece, command.stepIndex, before, command.quantity.toLong() + command.lost)
+        val use = automatic(order, command.pieceIndex, command.stepIndex, before, command.quantity.toLong() + command.lost)
             .plus(direct(order, reports, reports + reported)).toMutableMap()
         command.consumption?.let { adjustment ->
             val total = (use[adjustment.materialId] ?: BigDecimal.ZERO) + adjustment.quantity.value

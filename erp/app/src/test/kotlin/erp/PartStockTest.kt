@@ -9,6 +9,8 @@ import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import erp.stock.api.PartMoved
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -118,8 +120,12 @@ class PartStockTest @Autowired constructor(
     }
 
     private fun publish(product: UUID, perKit: Int, output: StockOutput? = null) {
-        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(chalet, perKit, listOf("Corte"))), emptyList(), output))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        val draft = sheets.create(
+            GroupId(group),
+            product,
+            Sheet(listOf(PieceLine(chalet, perKit, listOf(RouteStep("Corte")))), emptyList(), output),
+        )
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
     }
 
     /**
@@ -167,8 +173,12 @@ class PartStockTest @Autowired constructor(
     }
 
     @Test fun aPartDetailSplitsProducedAdjustedAndAssembled() {
-        val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(chalet, 1, listOf("Corte", "Montagem"))), emptyList()))
-        sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        val draft = sheets.create(
+            GroupId(group),
+            village,
+            Sheet(listOf(PieceLine(chalet, 1, listOf(RouteStep("Corte"), RouteStep("Montagem")))), emptyList()),
+        )
+        sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
         val id = UUID.randomUUID()
         val order = "/api/units/$plant/production-orders/$id"
         put(order, mapOf("productId" to village, "version" to 1, "quantity" to 30))

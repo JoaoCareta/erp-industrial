@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { finishRouting, loginToFactory } from "./catalog";
+import { addCatalogItem, finishRouting, loginToFactory, stepSectors } from "./catalog";
 import { plant, prepareVillage, productName } from "./village";
 
 /** O Planejamento laser da Vila para o lote de 150 kits, aberto na ficha publicada do produto escolhido. */
@@ -65,6 +65,7 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await expect(page.locator(".order-detail")).not.toHaveCSS("animation-name", "none");
   // Publish an unmistakably different recipe, then print the already created order.
   const productPath = plant + "/products/" + productId;
+  await stepSectors(page.request, authorization, ["Roteiro exclusivo V2"]);
   const first = await (await page.request.get(productPath + "/versions/1", { headers })).json();
   const v2 = await page.request.post(productPath + "/drafts", {
     headers,
@@ -326,5 +327,83 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
     lost: 0,
     remaining: 122,
     stock: 18,
+  });
+});
+
+test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe os kits", async ({ page }) => {
+  test.slow(); // Publish, release and report through the API before walking the Kanban and the receipt.
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const nonce = randomUUID().slice(0, 8);
+  const item = (kind: string, name: string) =>
+    addCatalogItem(page.request, authorization, kind, { code: kind + "-" + nonce, name });
+  const name = "Presépio " + nonce;
+  const productId = await item("product", name);
+  const partId = await item("part", "Telhado " + nonce);
+  await stepSectors(page.request, authorization, ["Limpeza", "Embalagem"]);
+  const drafts = plant + "/products/" + productId + "/drafts";
+  const draft = await page.request.post(drafts, {
+    headers,
+    data: {
+      pieces: [{ partId, quantity: 2, steps: ["Montagem"] }],
+      materials: [],
+      productSteps: [
+        {
+          name: "Limpeza",
+          sectorId: "limpeza",
+          parameters: [
+            { kind: "info", name: "Produto de limpeza", text: "Álcool isopropílico" },
+            { kind: "time", name: "Limpar o kit", minutes: 1.5 },
+          ],
+        },
+        { name: "Embalagem", sectorId: "embalagem", parameters: [] },
+      ],
+    },
+  });
+  await expect(draft).toBeOK();
+  const publication = await page.request.post(drafts + "/" + (await draft.json()).id + "/publication", {
+    headers,
+    data: { revision: 1 },
+  });
+  expect(await publication.json()).toBe(1);
+  const path = plant + "/production-orders/" + randomUUID();
+  await expect(await page.request.put(path, { headers, data: { productId, version: 1, quantity: 10 } })).toBeOK();
+  const order = await (await page.request.put(path + "/release", { headers })).json();
+  const number = "OS-" + String(order.number).padStart(4, "0");
+  const report = async (data: object) =>
+    expect(await page.request.put(path + "/reports/" + randomUUID(), { headers, data })).toBeOK();
+  // As 20 peças montadas completam 10 kits: a primeira etapa do produto recebe kits, não peças.
+  await report({ pieceIndex: 0, stepIndex: 0, quantity: 20 });
+  const button = (label: string) => page.getByRole("button", { name: label, exact: true });
+  const card = (lane: string) =>
+    page
+      .getByRole("region", { name: lane, exact: true })
+      .getByRole("button", { name: number + " · " + name + " · " + lane, exact: true });
+  await button("Kanban").click();
+  await expect(card("Montagem")).toHaveCount(0);
+  await expect(card("Limpeza (produto)")).toContainText("10 disponíveis");
+  await card("Limpeza (produto)").click();
+  await expect(page.getByText("Kits no lote", { exact: true })).toBeVisible();
+  await expect(page.getByText("Álcool isopropílico", { exact: true })).toBeVisible();
+  await expect(page.getByText("15 min", { exact: true })).toBeVisible();
+  await page.getByLabel("Peças concluídas", { exact: true }).fill("10");
+  await button("Registrar apontamento").click();
+  await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
+  await button("Voltar ao Kanban").click();
+  await expect(card("Embalagem (produto)")).toContainText("10 disponíveis");
+  // O produto fica no índice seguinte ao da última peça.
+  await report({ pieceIndex: 1, stepIndex: 1, quantity: 10 });
+  await page.reload();
+  await button("Kanban").click();
+  await expect(card("Concluído")).toContainText("10 concluídas");
+  await button("Ordens de produção").click();
+  await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
+  await button("Conferir kits").click();
+  await page.getByRole("spinbutton", { name: "Kits conferidos", exact: true }).fill("10");
+  await button("Confirmar entrada").click();
+  await expect(page.getByRole("status")).toContainText("Entrada confirmada de 10 kits");
+  expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toMatchObject({
+    received: 10,
+    remaining: 0,
   });
 });

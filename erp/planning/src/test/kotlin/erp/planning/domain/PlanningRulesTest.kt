@@ -6,6 +6,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.RouteStep
 import erp.stock.api.PartBalance
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -107,10 +108,14 @@ class PlanningRulesTest {
 
     @Test fun kitPartsComeFromThePublishedLinesAndEachLinePointsToItsPart() {
         val wheel = id()
-        val pieces = listOf(PublishedPiece("Casinha", 2, listOf("Corte"), part), PublishedPiece("Roda", 4, listOf("Corte"), wheel))
+        val pieces =
+            listOf(
+                PublishedPiece("Casinha", 2, listOf(RouteStep("Corte")), part),
+                PublishedPiece("Roda", 4, listOf(RouteStep("Corte")), wheel),
+            )
         assertEquals(listOf(KitPart(part, "Casinha", 2), KitPart(wheel, "Roda", 4)), kitParts(pieces))
         val subproduct =
-            assertThrows<DomainError.NotFound> { kitParts(listOf(PublishedPiece("Placa branca pintada", 1, listOf("Pintura")))) }
+            assertThrows<DomainError.NotFound> { kitParts(listOf(PublishedPiece("Placa branca pintada", 1, listOf(RouteStep("Pintura"))))) }
         assertEquals("Ficha de kit ausente", subproduct.message)
     }
 

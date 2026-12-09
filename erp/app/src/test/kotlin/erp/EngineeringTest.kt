@@ -2,6 +2,7 @@ package erp
 
 import erp.engineering.adapters.web.EditRequest
 import erp.engineering.adapters.web.RevisionRequest
+import erp.engineering.api.ProductionCatalog
 import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.Draft
@@ -11,11 +12,16 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.ParameterKind
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
+import org.hamcrest.Matchers.endsWith
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -32,6 +38,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.readValue
 import java.util.UUID
 
@@ -45,6 +53,7 @@ class EngineeringTest @Autowired constructor(
     val catalog: CatalogService,
     val sheets: SheetService,
     val db: JdbcTemplate,
+    val published: ProductionCatalog,
 ) {
     val actor = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
     fun post(path: String, body: Any): String = mvc.post("/api/units/eduk/$path") {
@@ -77,6 +86,104 @@ class EngineeringTest @Autowired constructor(
         }.andExpect { status { isBadRequest() } }
     }
 
+    private fun publishRequest(product: Item, sheet: Sheet) = mvc.post("/api/units/eduk/products/${product.id}/drafts") {
+        with(actor)
+        contentType = MediaType.APPLICATION_JSON
+        content = json.writeValueAsString(sheet)
+    }.andReturn().response.contentAsString.let { json.readValue<Draft>(it) }.let { draft ->
+        mvc.post("/api/units/eduk/products/${product.id}/drafts/${draft.id}/publication") {
+            with(actor)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(RevisionRequest(draft.revision))
+        }
+    }
+
+    private fun stocked(): Pair<Item, Item> {
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("LT", "Litro", "contagem"))
+        return item(Kind.MATERIAL, ItemInput("TNT", "Tinta", categoryId = category.id, unitId = unit.id)) to unit
+    }
+
+    private fun paint(material: Item, unit: Item, quantity: String) =
+        StepParameter(ParameterKind.MATERIAL, "Tinta", materialId = material.id, unitId = unit.id, quantity = quantity.toBigDecimal())
+
+    /** Etapas 3: a versão publicada leva setor e parâmetros das etapas, o roteiro do produto e a tinta somada. */
+    @Test fun publishesStepsWithSectorParametersAndProductRoute() {
+        val (material, unit) = stocked()
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
+        val time = StepParameter(ParameterKind.TIME, "Secagem", minutes = 2.toBigDecimal())
+        val painting = RouteStep("Pintura", "pintura", listOf(time, paint(material, unit, "0.1")))
+        val packing = RouteStep("Embalagem", "montagem", listOf(StepParameter(ParameterKind.TIME, "Caixa", minutes = 3.toBigDecimal())))
+        val sheet = Sheet(listOf(PieceLine(part.id, 1, listOf(painting))), emptyList(), productSteps = listOf(packing))
+        publishRequest(product, sheet).andExpect { status { isOk() } }
+        val version = published.sheet(GroupId("mundo-eduk"), product.id, 1)
+        assertEquals(listOf(painting), version.pieces.single().steps)
+        assertEquals(listOf(packing), version.productSteps)
+        assertEquals(listOf("Pintura", "Embalagem"), version.steps())
+        assertEquals(0, 3.toBigDecimal().compareTo(version.stageMinutes.getValue("Embalagem").value))
+        assertEquals(0, "0.1".toBigDecimal().compareTo(version.materials.single().perKit.value))
+        assertEquals(material.id, version.materials.single().materialId)
+    }
+
+    @Test fun refusesToPublishAStepWithoutAKnownSector() {
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
+        publishRequest(product, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Furação")))), emptyList())).andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("Escolha o setor da etapa Furação") }
+        }
+        val other = item(Kind.PRODUCT, ItemInput("OUTRO", "Outro"))
+        publishRequest(other, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Furação", "inexistente")))), emptyList()))
+            .andExpect { status { isConflict() } }
+    }
+
+    @Test fun legacyStepNamedAfterASectorStillPublishes() {
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
+        publishRequest(product, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Pintura")))), emptyList()))
+            .andExpect { status { isOk() } }
+    }
+
+    /** Uma etapa sem nome (objeto sem `name` ou um número) é recusada com a mensagem da regra, nunca um erro 500. */
+    @Test fun aStepWithoutNameIsABadRequest() {
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
+        val valid = json.writeValueAsString(Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Corte", "corte")))), emptyList()))
+        for (step in listOf("""{"sectorId":"corte"}""", "7")) {
+            val node = json.readTree(valid) as ObjectNode
+            (node["pieces"][0]["steps"] as ArrayNode).set(0, json.readTree(step))
+            mvc.post("/api/units/eduk/products/${product.id}/drafts") {
+                with(actor)
+                contentType = MediaType.APPLICATION_JSON
+                content = node.toString()
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error") { value(endsWith("use nomes de etapa com até 80 caracteres")) }
+            }
+        }
+    }
+
+    /** R4: o insumo de uma etapa conta nos usos do material, então um ciclo por parâmetro de etapa é recusado. */
+    @Test fun aCycleThroughStepMaterialsIsRefused() {
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("LT", "Litro", "contagem"))
+        fun material(code: String) = item(Kind.MATERIAL, ItemInput(code, code, categoryId = category.id, unitId = unit.id))
+        val (outA, outB) = material("SAIDA-A") to material("SAIDA-B")
+        val part = item(Kind.PART)
+        val (a, b) = item(Kind.PRODUCT, ItemInput("PA", "A")) to item(Kind.PRODUCT, ItemInput("PB", "B"))
+        fun sheet(consumes: Item, produces: Item) = Sheet(
+            listOf(PieceLine(part.id, 1, listOf(RouteStep("Pintura", "pintura", listOf(paint(consumes, unit, "1")))))),
+            emptyList(),
+            StockOutput(produces.id, unit.id),
+        )
+        publishRequest(a, sheet(outB, outA)).andExpect { status { isOk() } }
+        publishRequest(b, sheet(outA, outB)).andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("A ficha forma um ciclo com outra ficha publicada") }
+        }
+    }
+
     /** Sem estoque lançado, o material ainda troca de unidade; um id inexistente não vira cadastro novo. */
     @Test fun materialWithoutStockChangesUnitAndUnknownIdIsNotFound() {
         val category = item(Kind.CATEGORY)
@@ -95,7 +202,9 @@ class EngineeringTest @Autowired constructor(
         put("catalog/part/${part.id}", part.value.copy(name = "renomeada"))
         val product = item(Kind.PRODUCT)
         val path = "products/${product.id}"
-        val draft: Draft = json.readValue(post("$path/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf("corte"))), emptyList())))
+        val draft: Draft = json.readValue(
+            post("$path/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("corte")))), emptyList())),
+        )
         mvc.post("/api/units/eduk/catalog/part") {
             with(actor)
             contentType = MediaType.APPLICATION_JSON
@@ -119,7 +228,7 @@ class EngineeringTest @Autowired constructor(
         val material = item(Kind.MATERIAL, ItemInput("MAD", "Madeira", categoryId = category.id, unitId = unit.id))
         val product = item(Kind.PRODUCT)
         val part = item(Kind.PART)
-        post("products/${product.id}/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf("corte"))), emptyList()))
+        post("products/${product.id}/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("corte")))), emptyList()))
         val spare = item(Kind.PART, ItemInput("SOBRA", "Peça sem uso"))
 
         remove("part/${spare.id}", leader).andExpect { status { isForbidden() } }
@@ -150,11 +259,21 @@ class EngineeringTest @Autowired constructor(
         val path = "products/${product.id}"
         val first =
             Sheet(
-                listOf(PieceLine(part.id, 2, listOf("corte", "pintura"))),
+                listOf(PieceLine(part.id, 2, listOf(RouteStep("corte"), RouteStep("pintura")))),
                 listOf(MaterialLine(material.id, unit.id, "0.50".toBigDecimal())),
             )
         val second = Sheet(
-            listOf(PieceLine(part.id, 4, listOf("corte", "lixa", "pintura"), 3.toBigDecimal(), 20, 40, 5.toBigDecimal())),
+            listOf(
+                PieceLine(
+                    part.id,
+                    4,
+                    listOf(RouteStep("corte"), RouteStep("lixa", "pintura"), RouteStep("pintura")),
+                    3.toBigDecimal(),
+                    20,
+                    40,
+                    5.toBigDecimal(),
+                ),
+            ),
             listOf(MaterialLine(material.id, unit.id, "0.75".toBigDecimal())),
         )
         val d1: Draft = json.readValue(post("$path/drafts", first))
@@ -164,7 +283,7 @@ class EngineeringTest @Autowired constructor(
         val d2: Draft = json.readValue(post("$path/drafts", first))
         assertThrows<DomainError> { sheets.edit(GroupId("mundo-eduk"), product.id, d2.id, 9, second) }
         put("$path/drafts/${d2.id}", EditRequest(1, second))
-        assertThrows<DomainError> { sheets.publish(GroupId("mundo-eduk"), product.id, d2.id, 1, Actor("teste", "admin")) }
+        assertThrows<DomainError> { sheets.publishIn(db, "eduk", GroupId("mundo-eduk"), product.id, d2, 1, Actor("teste", "admin")) }
         assertEquals("2", post("$path/drafts/${d2.id}/publication", RevisionRequest(2)))
         put("catalog/part/${part.id}", part.value.copy(name = "renomeada"))
         put("catalog/material/${material.id}", material.value.copy(active = false))
@@ -190,7 +309,7 @@ class EngineeringTest @Autowired constructor(
         val part = item(Kind.PART)
         val product = item(Kind.PRODUCT)
         val path = "products/${product.id}"
-        fun sheet(pieces: Int) = Sheet(listOf(PieceLine(part.id, pieces, listOf("corte"))), emptyList())
+        fun sheet(pieces: Int) = Sheet(listOf(PieceLine(part.id, pieces, listOf(RouteStep("corte")))), emptyList())
         fun current() = json.readTree(
             mvc.get("/api/units/eduk/$path/draft") { with(actor) }.andExpect { status { isOk() } }.andReturn().response.contentAsString,
         )["draft"]
@@ -225,7 +344,7 @@ class EngineeringTest @Autowired constructor(
                 post(
                     "$path/drafts",
                     Sheet(
-                        listOf(PieceLine(part.id, 2, listOf("corte"))),
+                        listOf(PieceLine(part.id, 2, listOf(RouteStep("corte")))),
                         listOf(MaterialLine(material.id, unit.id, quantity.toBigDecimal())),
                     ),
                 ),
@@ -260,14 +379,14 @@ class EngineeringTest @Autowired constructor(
         val product = item(Kind.PRODUCT)
         val part = item(Kind.PART)
         val id = UUID.randomUUID()
-        val line = PieceLine(part.id, 1, listOf("corte"))
+        val line = PieceLine(part.id, 1, listOf(RouteStep("corte")))
         val sheet = Sheet(listOf(line), emptyList())
         for (bad in listOf(
             sheet.copy(pieces = emptyList()),
             sheet.copy(pieces = listOf(line, line)),
             sheet.copy(pieces = listOf(line.copy(quantity = 0))),
             sheet.copy(pieces = listOf(line.copy(steps = emptyList(), piecesPerPlate = 33))),
-            sheet.copy(pieces = listOf(line.copy(steps = listOf("")))),
+            sheet.copy(pieces = listOf(line.copy(steps = listOf(RouteStep(""))))),
             sheet.copy(pieces = listOf(line.copy(minutesPerCut = (-1).toBigDecimal()))),
         )) {
             assertThrows<DomainError> { sheets.create(GroupId("mundo-eduk"), product.id, bad) }

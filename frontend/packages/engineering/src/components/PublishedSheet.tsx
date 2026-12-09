@@ -1,9 +1,16 @@
 import React from "react";
-import { frozenPart, pieceRoute, type Snapshot } from "../domain/sheet";
+import { frozenPart, materialTotals, pieceRoute, stepName, type Snapshot, type StoredStep } from "../domain/sheet";
 import { LaserPlanner } from "./LaserPlanner";
 
-/** A versão publicada: cada peça pelo roteiro da ficha dela congelada na versão ou, no formato antigo, pelo da linha. */
+const route = (steps: StoredStep[]) => steps.map(stepName).join(" → ");
+const quantity = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
+
+/**
+ * A versão publicada: cada peça pelo roteiro da ficha dela congelada na versão ou, no formato antigo, pelo da linha; o
+ * consumo previsto por kit (produto e etapas somados) e o roteiro do produto.
+ */
 export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
+  const productSteps = view.sheet.productSteps ?? [];
   const pieces = view.sheet.pieces.map((p, i) => ({ ...pieceRoute(view, p), name: view.parts[i].value.name }));
   return (
     <article className="published-sheet">
@@ -20,17 +27,18 @@ export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
           const frozen = frozenPart(view, p);
           return (
             <li key={p.partId}>
-              {pieces[i].name} · {p.quantity} por kit · {pieces[i].steps.join(" → ")}
+              {pieces[i].name} · {p.quantity} por kit · {route(pieces[i].steps)}
               {frozen && " · ficha da peça V" + frozen.version}
             </li>
           );
         })}
-        {view.sheet.materials.map((m, i) => (
+        {materialTotals(view.sheet).map((m, i) => (
           <li key={m.materialId}>
-            {view.materials[i].material.value.name} · {m.quantity} {view.materials[i].unit.value.code}
+            {view.materials[i].material.value.name} · {quantity.format(m.quantity)} {view.materials[i].unit.value.code}
           </li>
         ))}
       </ul>
+      {productSteps.length > 0 && <p>Roteiro do produto · {route(productSteps)}</p>}
       <LaserPlanner pieces={pieces} />
     </article>
   );

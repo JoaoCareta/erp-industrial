@@ -5,7 +5,6 @@ import {
   editSubproduct,
   firstSubproduct,
   toSubproductSheet,
-  withSubproductSteps,
   type EditableSubproduct,
 } from "../packages/engineering/src/domain/subproduct";
 
@@ -18,10 +17,14 @@ const published = {
   steps: ["pintura"],
   stageMinutes: { pintura: 10 },
 };
+const pintura = (minutes: number) => ({
+  name: "pintura",
+  sectorId: "pint",
+  parameters: [{ kind: "time" as const, name: "Tempo da etapa", minutes }],
+});
 const editor: EditableSubproduct = {
   lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0,15" }],
-  steps: ["lixamento", "pintura"],
-  minutes: { pintura: "7.5", lixamento: " ", corte: "3" },
+  steps: [{ name: "lixamento", sectorId: null, parameters: [] }, pintura(7.5)],
 };
 const sent = (sheet: EditableSubproduct) => JSON.parse(toJson(toSubproductSheet(sheet))) as unknown;
 
@@ -30,33 +33,31 @@ describe("ficha do subproduto no editor", () => {
     expect(firstSubproduct()).toEqual({
       lines: [{ key: 1, materialId: "", unitId: "", perUnit: "1" }],
       steps: [],
-      minutes: {},
     });
   });
 
-  test("abre a versão publicada com quantidades e minutos em texto", () => {
-    expect(editSubproduct(published)).toEqual({
+  test("abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome", () => {
+    expect(editSubproduct(published, [{ id: "pint", name: "Pintura" }])).toEqual({
       lines: [
         { key: 1, materialId: "mdf", unitId: "pl", perUnit: "1" },
         { key: 2, materialId: "tinta", unitId: "l", perUnit: "0.15" },
       ],
-      steps: ["pintura"],
-      minutes: { pintura: "10" },
+      steps: [pintura(10)],
     });
-    expect(editSubproduct({ ...published, stageMinutes: undefined }).minutes).toEqual({});
+    expect(editSubproduct({ ...published, stageMinutes: undefined }).steps).toEqual([
+      { name: "pintura", sectorId: null, parameters: [] },
+    ]);
   });
 
-  test("envia quantidade e minutos como número JSON exato; a etapa sem minutos fica de fora e conta zero", () => {
+  test("envia a quantidade como número JSON exato e o tempo nos parâmetros da etapa", () => {
     expect(sent(editor)).toEqual({
       materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.15 }],
-      steps: ["lixamento", "pintura"],
-      stageMinutes: { pintura: 7.5 },
+      steps: editor.steps,
     });
     expect(toJson(toSubproductSheet(editor))).toContain('"perUnit":0.15');
-    expect(sent({ ...editor, minutes: { pintura: "0" } })).toMatchObject({ stageMinutes: { pintura: 0 } });
   });
 
-  test("recusa quantidade ou minutos fora do formato antes de enviar", () => {
+  test("recusa quantidade fora do formato antes de enviar", () => {
     const line = editor.lines[0];
     for (const perUnit of ["0", "", "-1", "1.0000001", "abc"]) {
       const lines = [
@@ -67,20 +68,6 @@ describe("ficha do subproduto no editor", () => {
         "Matéria-prima 2: informe a quantidade por unidade com até 12 dígitos inteiros e 6 casas decimais.",
       );
     }
-    for (const minutes of ["-1", "1.0000001", "dez"]) {
-      expect(() => toSubproductSheet({ ...editor, minutes: { pintura: minutes } })).toThrow(
-        "Minutos por unidade em pintura: informe um número com até 6 casas decimais.",
-      );
-    }
-  });
-
-  test("tirar uma etapa do roteiro descarta os minutos dela", () => {
-    expect(withSubproductSteps(editor, ["pintura"])).toEqual({
-      ...editor,
-      steps: ["pintura"],
-      minutes: { pintura: "7.5" },
-    });
-    expect(withSubproductSteps(editor, [])).toEqual({ ...editor, steps: [], minutes: {} });
   });
 });
 

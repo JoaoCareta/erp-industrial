@@ -23,3 +23,10 @@ A navegação fica na URL (`?page=<página>`, `?page=order&orderId=<id>`). O men
 
 - Os diálogos abertos por botões de cadastro e edição (Cadastrar usuário, Gerenciar perfis, Nova OS, Editar composição, Configurar canais e outros). Abri-los não grava nada, mas em produção só faço isso com a sua autorização.
 - Outros perfis (operador, líder, regional): exigem login com essas contas. Os mesmos perfis existem na demonstração local, e o retrato das telas (Tarefa 0.4) cobre todos eles.
+
+## Mudanças depois do levantamento
+
+Ainda não conferidas em produção; o mapa de cada contexto as descreve com a prova.
+
+- Engenharia, ao editar a composição: o roteiro de cada peça vira cartões, um por etapa, com "Setor", parâmetros (Tempo, Material, Informativo) e "Excluir etapa"; abaixo das peças, a seção "Roteiro do produto" com o mesmo editor ([engenharia](engenharia.md)).
+- Kanban: depois das colunas das peças, uma coluna por etapa do roteiro do produto, "{nome} (produto)"; o cartão de apontamento mostra os parâmetros da etapa ([produção](producao.md)).

@@ -184,6 +184,11 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   useFetch((path, method, body) => {
     const bits = path.split("/");
     if (bits[0] === "catalog") return method === "GET" ? rows[bits[1]] : { id: bits[1], kind: bits[1], value: body };
+    if (bits[0] === "route-steps")
+      return [
+        { id: "corte", name: "Corte" },
+        { id: "pintura", name: "Pintura" },
+      ];
     if (bits[0] !== "products") return [];
     const productId = bits[1];
     if (path.endsWith("publication")) {
@@ -246,7 +251,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   };
   perKit("Peça 1", "2");
   // A peça nova segue a ficha publicada dela: sem roteiro nem corte na linha.
-  expect(screen.queryByLabelText("Nova etapa")).toBeNull();
+  expect(line("Peça 1").queryByLabelText("Nova etapa")).toBeNull();
   await click("Adicionar item");
   fireEvent.change(checkNotNull(screen.getAllByLabelText("Tipo de item").at(-1), "último tipo de item"), {
     target: { value: "material" },

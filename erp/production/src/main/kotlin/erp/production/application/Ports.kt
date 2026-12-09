@@ -4,6 +4,7 @@ import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
+import erp.production.api.StageRef
 import erp.production.api.StageReport
 import erp.production.api.StageReportEntry
 import erp.production.domain.KitRecount
@@ -16,6 +17,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.notFound
 import java.time.LocalDateTime
 import java.util.UUID
@@ -32,6 +34,7 @@ data class NewOrder(
     val pieces: List<OrderPiece>,
     val output: OrderOutput?,
     val actor: Actor,
+    val productSteps: List<RouteStep> = emptyList(),
 )
 
 interface OrderRepository {
@@ -82,8 +85,8 @@ interface StageReports {
 
     fun assemblyProgress(plant: PlantId): List<StepTotal>
 
-    /** Nome da etapa de cada apontamento, pela OS e pela chave do apontamento. */
-    fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String>
+    /** Etapa (nome e setor) de cada apontamento, pela OS e pela chave do apontamento. */
+    fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef>
 
     fun insert(plant: PlantId, order: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String, at: LocalDateTime)
 }

@@ -3,6 +3,7 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { loadCatalog, loadSectorSteps, materialCatalogs, removeItem, saveItem } from "../api";
 import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
+import type { RouteSector } from "../domain/sheet";
 import { CatalogPanel } from "./CatalogPanel";
 import { MaterialPreview } from "./MaterialPreview";
 import { PartSheetPage } from "./PartSheetPage";
@@ -23,10 +24,14 @@ export function EngineeringPage() {
   const [catalog, setCatalog] = useState<{ kind: Kind; key: number } | null>(null);
   const [createdProduct, setCreatedProduct] = useState("");
   const [sheetOf, setSheetOf] = useState<SheetOf>("product");
-  const [sectorSteps, setSectorSteps] = useState<string[]>([]);
+  const [sectorSteps, setSectorSteps] = useState<RouteSector[]>([]);
   const [typedSteps, setTypedSteps] = useState<string[]>([]);
   const typed = useMemo(
-    () => ({ steps: typedSteps, add: (step: string) => setTypedSteps((steps) => [...steps, step]) }),
+    () => ({
+      steps: typedSteps,
+      add: (step: string) => setTypedSteps((steps) => [...steps, step]),
+      remove: (step: string) => setTypedSteps((steps) => steps.filter((typed) => typed !== step)),
+    }),
     [typedSteps],
   );
   // Muda só com o cliente da unidade: o efeito abaixo recarrega o catálogo quando a unidade muda.

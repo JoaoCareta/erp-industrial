@@ -4,6 +4,7 @@ import erp.engineering.domain.FrozenPart
 import erp.engineering.domain.Republication
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -28,11 +29,11 @@ class RepublicationService(
      * segunda tela que pede a mesma versão espera e recebe 409.
      */
     @Transactional
-    fun republish(group: GroupId, product: UUID, version: Int, actor: Actor, authorName: String?): Int {
+    fun republish(group: GroupId, product: UUID, version: Int, actor: Actor, plant: PlantId, authorName: String?): Int {
         sheets.lockCatalog(group)
         val sheet = service.version(group, product, version).snapshot.sheet
         Republication.requireLatest(version, sheets.versions(group, product).maxOrNull())
         val draft = service.create(group, product, sheet)
-        return service.publish(group, product, draft.id, draft.revision, actor, authorName)
+        return service.publish(group, product, draft.id, draft.revision, actor, plant, authorName)
     }
 }

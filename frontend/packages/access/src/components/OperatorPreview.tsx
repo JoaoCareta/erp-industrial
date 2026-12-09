@@ -1,4 +1,5 @@
 import React from "react";
+import { stageLabel } from "@erp/shared/navigation/routes";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
@@ -13,8 +14,8 @@ function PreviewLanes({ preview }: Readonly<{ preview: Preview }>) {
       {!preview.lanes.length && <p>Nenhum cartão disponível.</p>}
       <div className="ua-cards">
         {preview.lanes.map((lane) => (
-          <section className="ua-card" key={lane.name}>
-            <h3>{lane.name}</h3>
+          <section className="ua-card" key={JSON.stringify([lane.name, !!lane.product])}>
+            <h3>{stageLabel(lane.name, lane.product)}</h3>
             {!lane.cards.length && <p>Nenhum cartão nesta etapa.</p>}
             {lane.cards.map((card) => (
               <article className="ua-ticket" key={card.order + "|" + card.label}>

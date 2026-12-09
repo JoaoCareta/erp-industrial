@@ -21,8 +21,18 @@ const sheet = {
     { materialId: "pintada", unitId: "pl", plate: true },
     { materialId: "cola", unitId: "kg", perPiece: 0.002, step: "montagem" },
   ],
-  steps: ["corte", "montagem"],
+  steps: [{ name: "corte" }, { name: "montagem" }],
   stageMinutes: { montagem: 2 },
+  piecesPerPlate: 33,
+  minutesPerCut: 57,
+};
+/** O rascunho grava a etapa em registro, com o tempo da montagem no parâmetro. */
+const sent = {
+  inputs: sheet.inputs,
+  steps: [
+    { name: "corte", sectorId: null, parameters: [] },
+    { name: "montagem", sectorId: null, parameters: [{ kind: "time", name: "Montar", minutes: 2 }] },
+  ],
   piecesPerPlate: 33,
   minutesPerCut: 57,
 };
@@ -105,11 +115,16 @@ test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e a pl
   fireEvent.change(screen.getAllByLabelText("Consumido em")[1], { target: { value: "montagem" } });
   change("Peças por placa", "33");
   change("Minutos por corte", "57");
-  change("Minutos por peça em montagem", "2");
+  const assembly = within(screen.getByRole("group", { name: "montagem" }));
+  fireEvent.click(assembly.getByRole("button", { name: "Incluir parâmetro" }));
+  // O material da peça vai no insumo, com "Consumido em": a etapa só tem tempo e informativo.
+  expect(assembly.queryByRole("option", { name: "Material" })).toBeNull();
+  fireEvent.change(assembly.getByLabelText("Nome do parâmetro"), { target: { value: "Montar" } });
+  fireEvent.change(assembly.getByLabelText("Minutos por peça"), { target: { value: "2" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
-  expect(write).toHaveBeenCalledWith("parts/chale/drafts", "POST", sheet);
+  expect(write).toHaveBeenCalledWith("parts/chale/drafts", "POST", sent);
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });

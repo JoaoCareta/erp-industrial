@@ -77,7 +77,7 @@ class PublishedBodyTest {
     @Test fun theOldFormatWithRouteOnThePieceReadsTheSame() {
         val old = domain.readValue<PublicationSnapshot>(beforeComposition)
         assertEquals(emptyList<PartVersion>(), old.partSheets)
-        assertEquals(listOf(listOf("Corte Laser", "Pintura")), old.sheet.pieces.map(old::steps))
+        assertEquals(listOf(listOf("Corte Laser", "Pintura")), old.sheet.pieces.map { line -> old.steps(line).map { it.name } })
         val minutes = old.stageMinutes().mapValues { it.value.stripTrailingZeros().toPlainString() }
         assertEquals(mapOf("Corte Laser" to "0.4", "Pintura" to "2"), minutes)
         val materials = old.kitMaterials().map { it.names.material.value.name to it.ledger().toPlainString() }
@@ -142,7 +142,12 @@ class PublishedBodyTest {
     @Test fun theFormatByPartSheetsReadsTheSame() {
         val kit = domain.readValue<PublicationSnapshot>(byParts)
         assertEquals(listOf(3, 1), kit.partSheets.map { it.version })
-        assertEquals(listOf(listOf("Corte Laser", "Montagem"), listOf("Corte Laser")), kit.sheet.pieces.map(kit::steps))
+        assertEquals(
+            listOf(listOf("Corte Laser", "Montagem"), listOf("Corte Laser")),
+            kit.sheet.pieces.map { line ->
+                kit.steps(line).map { it.name }
+            },
+        )
         val minutes = kit.stageMinutes().mapValues { it.value.stripTrailingZeros().toPlainString() }
         assertEquals(mapOf("Corte Laser" to "0.3", "Montagem" to "2"), minutes)
         val materials = kit.kitMaterials().map { it.names.material.value.name to it.ledger().toPlainString() }

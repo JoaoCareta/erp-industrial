@@ -10,6 +10,7 @@ import {
   type PublishedSubproduct,
   type SubproductSnapshot,
 } from "../domain/subproduct";
+import { normalizeSteps, stepMinutes } from "../domain/sheet";
 import { ItemSheetPage } from "./ItemSheetPage";
 import { SubproductEditor } from "./SubproductEditor";
 import { useItemSheet, type SheetModel } from "./useItemSheet";
@@ -38,9 +39,9 @@ function PublishedSubproduct({ view }: Readonly<{ view: SubproductSnapshot }>) {
             {displayQuantity(decimalFromNumber(m.perUnit), materials[i].unit.value.code)}
           </li>
         ))}
-        {sheet.steps.map((step) => (
-          <li key={step}>
-            {step} · {displayQuantity(decimalFromNumber(sheet.stageMinutes?.[step] ?? 0), "min")}
+        {normalizeSteps(sheet.steps, sheet.stageMinutes, []).map((step) => (
+          <li key={step.name}>
+            {step.name} · {displayQuantity(decimalFromNumber(stepMinutes(step)), "min")}
           </li>
         ))}
       </ul>

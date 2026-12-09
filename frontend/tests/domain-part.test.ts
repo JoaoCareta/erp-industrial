@@ -9,23 +9,29 @@ import {
   type EditablePart,
 } from "../packages/engineering/src/domain/part";
 
+const step = (name: string, minutes?: number) => ({
+  name,
+  sectorId: null,
+  parameters: minutes ? [{ kind: "time" as const, name: "Tempo da etapa", minutes }] : [],
+});
+
 /** O Chalé do plano: 1/33 da placa branca pintada no corte e 0,002 kg de cola na montagem. */
 const published = {
   inputs: [
     { materialId: "pintada", unitId: "pl", perPiece: null, step: null, plate: true },
     { materialId: "cola", unitId: "kg", perPiece: 0.002, step: "montagem", plate: false },
   ],
-  steps: ["corte", "montagem"],
+  steps: [{ name: "corte" }, { name: "montagem" }],
   stageMinutes: { montagem: 2 },
   thicknessMm: 3,
   piecesPerPlate: 33,
   minutesPerCut: 57,
 };
+/** No editor, os minutos antigos da montagem viram o parâmetro "Tempo da etapa". */
 const route = {
   partId: "",
   quantity: 1,
-  steps: ["corte", "montagem"],
-  stageMinutes: { montagem: 2 },
+  steps: [step("corte"), step("montagem", 2)],
   thicknessMm: 3,
   piecesPerPlate: 33,
   minutesPerCut: 57,
@@ -55,9 +61,13 @@ describe("ficha da peça no editor", () => {
         { key: 2, materialId: "cola", unitId: "kg", perPiece: "0.002", step: "montagem", plate: false },
       ],
     });
-    const bare = editPart({ inputs: [{ materialId: "cola", unitId: "kg", perPiece: 1 }], steps: ["montagem"] });
+    const sectors = [{ id: "mont", name: "Montagem" }];
+    const bare = editPart(
+      { inputs: [{ materialId: "cola", unitId: "kg", perPiece: 1 }], steps: [{ name: "montagem" }] },
+      sectors,
+    );
     expect(bare).toEqual({
-      route: { partId: "", quantity: 1, steps: ["montagem"], stageMinutes: {} },
+      route: { partId: "", quantity: 1, steps: [{ ...step("montagem"), sectorId: "mont" }] },
       lines: [{ key: 1, materialId: "cola", unitId: "kg", perPiece: "1", step: "", plate: false }],
     });
   });
@@ -68,17 +78,16 @@ describe("ficha da peça no editor", () => {
         { materialId: "pintada", unitId: "pl", plate: true },
         { materialId: "cola", unitId: "kg", perPiece: 0.002, step: "montagem" },
       ],
-      steps: ["corte", "montagem"],
-      stageMinutes: { montagem: 2 },
+      steps: [step("corte"), step("montagem", 2)],
       thicknessMm: 3,
       piecesPerPlate: 33,
       minutesPerCut: 57,
     });
     expect(toJson(toPartSheet(editor))).toContain('"perPiece":0.002');
-    const plain = { ...editor, route: { partId: "", quantity: 1, steps: ["montagem"], piecesPerCut: 66 } };
+    const plain = { ...editor, route: { partId: "", quantity: 1, steps: [step("montagem")], piecesPerCut: 66 } };
     expect(sent({ ...plain, lines: [editor.lines[1]] })).toEqual({
       inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.002, step: "montagem" }],
-      steps: ["montagem"],
+      steps: [step("montagem")],
     });
   });
 
@@ -92,17 +101,17 @@ describe("ficha da peça no editor", () => {
   });
 
   test("Consumido em, sem escolha, é a etapa de corte para a placa e a primeira etapa para os demais", () => {
-    const steps = ["lixamento", "Corte a laser", "montagem"];
+    const steps = ["lixamento", "Corte a laser", "montagem"].map((name) => ({ name }));
     expect(consumedAt(editor.lines[0], steps)).toBe("Corte a laser");
     expect(consumedAt({ ...editor.lines[1], step: "" }, steps)).toBe("lixamento");
     expect(consumedAt(editor.lines[1], steps)).toBe("montagem");
-    expect(consumedAt(editor.lines[0], ["lixamento"])).toBe("lixamento");
+    expect(consumedAt(editor.lines[0], [{ name: "lixamento" }])).toBe("lixamento");
     expect(consumedAt(editor.lines[0], [])).toBe("");
   });
 
   test("tirar do roteiro a etapa escolhida em Consumido em volta o insumo ao padrão", () => {
-    const next = withPartRoute(editor, { ...route, steps: ["corte"] });
-    expect(next.route.steps).toEqual(["corte"]);
+    const next = withPartRoute(editor, { ...route, steps: [step("corte")] });
+    expect(next.route.steps).toEqual([step("corte")]);
     expect(next.lines.map((line) => line.step)).toEqual(["", ""]);
     expect(withPartRoute(editor, route).lines).toEqual(editor.lines);
   });

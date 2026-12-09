@@ -1,11 +1,34 @@
-import React, { useContext, useRef, useState } from "react";
-import { standardSteps, stepChoices, STEP_NAME_MAX } from "../domain/sheet";
+import React, { useContext, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import type { Catalog, Kind } from "../domain/catalog";
+import { cleanText, normalizeSteps, standardSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
 import { SectorSteps, TypedSteps } from "./SectorSteps";
+import { StepCard } from "./StepCard";
+import { StepUnit, type Per } from "./StepParameters";
 
-/** Inclui a etapa respeitando a ordem da lista de escolhas. */
-function insertStep(steps: string[], choices: string[], step: string): string[] {
-  const rank = choices.indexOf(step);
-  const index = steps.findIndex((s) => choices.indexOf(s) > rank);
+type Props = {
+  title?: string;
+  steps: RouteStep[];
+  update: (steps: RouteStep[]) => void;
+  all: Catalog;
+  onCatalog: (kind: Kind) => void;
+  /** Campos a mais no cartão de uma etapa, como os do corte. */
+  /** O conteúdo a mais no cartão de uma etapa, pelo nome dela. */
+  extra?: { step?: string; node: ReactNode };
+  /** Unidade do tempo e do material dos parâmetros: por kit no produto, por peça ou por unidade do subproduto. */
+  per?: Per;
+  /** A ficha da peça e a do subproduto não têm material na etapa: o insumo da peça marca onde é consumido. */
+  materials?: boolean;
+};
+
+const same = (a: string, b: string) => a.toLocaleLowerCase("pt-BR") === b.toLocaleLowerCase("pt-BR");
+
+/** Inclui a etapa respeitando a ordem da lista de escolhas; a digitada, fora da lista, vai para o fim. */
+function insertStep(steps: RouteStep[], choices: string[], step: RouteStep): RouteStep[] {
+  const rank = (name: string) => {
+    const index = choices.findIndex((choice) => same(choice, name));
+    return index < 0 ? choices.length : index;
+  };
+  const index = steps.findIndex((s) => rank(s.name) > rank(step.name));
   const next = [...steps];
   next.splice(index < 0 ? next.length : index, 0, step);
   return next;
@@ -15,7 +38,7 @@ function insertStep(steps: string[], choices: string[], step: string): string[] 
 function NewStep({ add }: Readonly<{ add: (step: string) => void }>) {
   const [name, setName] = useState("");
   const include = () => {
-    const step = name.normalize("NFKC").replaceAll(/\s+/g, " ").trim();
+    const step = cleanText(name);
     if (step) add(step);
     setName("");
   };
@@ -41,20 +64,42 @@ function NewStep({ add }: Readonly<{ add: (step: string) => void }>) {
   );
 }
 
-type Props = { steps: string[]; update: (steps: string[]) => void; title?: string };
-
-export function RouteEditor({ steps, update, title = "Etapas da peça" }: Readonly<Props>) {
+/**
+ * Roteiro em cartões, na ordem de execução. As escolhas são as etapas padrão, os setores-etapa da fábrica e as etapas
+ * digitadas nos roteiros da página; a etapa digitada excluída pelo cartão sai também da lista.
+ */
+export function RouteEditor({
+  title = "Etapas da peça",
+  steps,
+  update,
+  all,
+  onCatalog,
+  extra,
+  per = "kit",
+  materials = true,
+}: Readonly<Props>) {
   const sectors = useContext(SectorSteps);
   const typed = useContext(TypedSteps);
-  // As etapas gravadas entram uma vez: desmarcar uma etapa antiga não a tira da lista.
-  const [saved] = useState(steps);
-  const choices = stepChoices(standardSteps, sectors, saved, typed.steps);
-  function add(step: string) {
-    const known = choices.find((c) => c.toLocaleLowerCase("pt-BR") === step.toLocaleLowerCase("pt-BR"));
-    if (!known) typed.add(step);
-    const choice = known ?? step;
-    if (!steps.includes(choice)) update(insertStep(steps, [...choices, step], choice));
+  const choices = stepChoices(
+    standardSteps,
+    sectors.map((sector) => sector.name),
+    typed.steps,
+  );
+  const has = (name: string) => steps.some((step) => same(step.name, name));
+  function add(name: string) {
+    const known = choices.find((c) => same(c, name));
+    if (!known) typed.add(name);
+    const choice = known ?? name;
+    if (!has(choice)) update(insertStep(steps, [...choices, name], normalizeSteps([choice], undefined, sectors)[0]));
   }
+  const uncheck = (name: string) => update(steps.filter((s) => !same(s.name, name)));
+  /** "Excluir etapa" tira a etapa e, se foi digitada, também a opção dela; desmarcar só a tira do roteiro. */
+  function remove(name: string) {
+    uncheck(name);
+    const typedName = typed.steps.find((s) => same(s, name));
+    if (typedName) typed.remove(typedName);
+  }
+  const unit = useMemo(() => ({ per, materials }), [per, materials]);
   const dragged = useRef<number | null>(null);
   function move(from: number, to: number) {
     if (to < 0 || to >= steps.length || from === to) return;
@@ -62,59 +107,61 @@ export function RouteEditor({ steps, update, title = "Etapas da peça" }: Readon
     next.splice(to, 0, next.splice(from, 1)[0]);
     update(next);
   }
+  const handle = (i: number, name: string): ButtonHTMLAttributes<HTMLButtonElement> => ({
+    draggable: true,
+    onDragStart: (event) => {
+      dragged.current = i;
+      event.dataTransfer.setData("text/plain", name);
+    },
+    onDragOver: (event) => event.preventDefault(),
+    onDrop: (event) => {
+      event.preventDefault();
+      if (dragged.current !== null) move(dragged.current, i);
+      dragged.current = null;
+    },
+    onDragEnd: () => {
+      dragged.current = null;
+    },
+    onKeyDown: (event) => {
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      move(i, i + (event.key === "ArrowLeft" ? -1 : 1));
+    },
+  });
   return (
-    <div className="route-editor">
-      <strong>{title}</strong>
-      <div className="route-choices">
-        {choices.map((step) => (
-          <label key={step}>
-            <input
-              type="checkbox"
-              checked={steps.includes(step)}
-              onChange={(event) =>
-                update(event.target.checked ? insertStep(steps, choices, step) : steps.filter((s) => s !== step))
-              }
-            />
-            {step}
-          </label>
-        ))}
-      </div>
-      <NewStep add={add} />
-      <p>Com o nome de um setor, a etapa aparece para a equipe dele no painel.</p>
-      <strong>Prévia do roteiro</strong>
-      <p>Arraste as etapas para alterar a ordem.</p>
-      <ul className="route-preview" aria-label="Prévia do roteiro">
-        {steps.map((step, i) => (
-          <li key={step}>
-            <button
-              type="button"
-              aria-label={step}
-              draggable
-              onDragStart={(event) => {
-                dragged.current = i;
-                event.dataTransfer.setData("text/plain", step);
-              }}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                if (dragged.current !== null) move(dragged.current, i);
-                dragged.current = null;
-              }}
-              onDragEnd={() => {
-                dragged.current = null;
-              }}
-              onKeyDown={(event) => {
-                if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-                event.preventDefault();
-                move(i, i + (event.key === "ArrowLeft" ? -1 : 1));
-              }}
-              title="Arraste ou use as setas do teclado"
+    <StepUnit.Provider value={unit}>
+      <div className="route-editor">
+        <strong>{title}</strong>
+        <div className="route-choices">
+          {choices.map((choice) => (
+            <label key={choice}>
+              <input
+                type="checkbox"
+                checked={has(choice)}
+                onChange={(event) => (event.target.checked ? add(choice) : uncheck(choice))}
+              />
+              {choice}
+            </label>
+          ))}
+        </div>
+        <NewStep add={add} />
+        <p>Escolha o setor de cada etapa: a equipe dele vê e aponta a etapa no painel. Arraste para alterar a ordem.</p>
+        <ol className="route-preview" aria-label="Prévia do roteiro">
+          {steps.map((step, i) => (
+            <StepCard
+              key={step.name}
+              step={step}
+              handle={handle(i, step.name)}
+              update={(next) => update(steps.map((s, j) => (j === i ? next : s)))}
+              remove={() => remove(step.name)}
+              all={all}
+              onCatalog={onCatalog}
             >
-              {step}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+              {extra?.step === step.name && extra.node}
+            </StepCard>
+          ))}
+        </ol>
+      </div>
+    </StepUnit.Provider>
   );
 }

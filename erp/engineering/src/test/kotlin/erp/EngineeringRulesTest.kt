@@ -22,11 +22,16 @@ import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
+import erp.shared.kernel.ParameterKind
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
+import erp.shared.kernel.StepParameter
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -120,19 +125,37 @@ class EngineeringRulesTest {
     /** Volta ao 10/10, 4.6: o roteiro oferece, pelo nome, só os setores marcados como etapa da produção. */
     @Test fun theRouteOffersTheProductionStepSectors() {
         val sectors = listOf(PlantSector("s2", "Pintura"), PlantSector("s1", "Corte"), PlantSector("s3", "Expedição", false))
-        assertEquals(listOf("Corte", "Pintura"), Routing.sectorSteps(sectors))
+        assertEquals(listOf("Corte", "Pintura"), Routing.sectorSteps(sectors).map { it.name })
+    }
+
+    /** Etapa nova vale com o setor de produção da fábrica; a antiga, só se o nome casa com um único setor. */
+    @Test fun aStepIsKnownByItsSectorOrByTheNameOfASingleSector() {
+        val sectors = listOf(
+            PlantSector("pintura", "Pintura"),
+            PlantSector("adm", "Financeiro", false),
+            PlantSector("a", "Dupla"),
+            PlantSector("b", "dupla"),
+        )
+        val known = Routing.knownSector(sectors)
+        assertTrue(known(RouteStep("Qualquer", "pintura")))
+        assertFalse(known(RouteStep("Qualquer", "adm")))
+        assertTrue(known(RouteStep("Pintura", "inexistente")))
+        assertFalse(known(RouteStep("Furação", "inexistente")))
+        assertTrue(known(RouteStep(" PINTURA ")))
+        assertFalse(known(RouteStep("Furação")))
+        assertFalse(known(RouteStep("Dupla")))
     }
 
     /** Volta ao 10/10, 7.3: a ordem alfabética das etapas é a do português, sem separar acento nem maiúscula. */
     @Test fun routeStepsFollowThePortugueseAlphabet() {
         val sectors = listOf("corte", "Brasagem", "Ácido", "Zincagem").mapIndexed { index, name -> PlantSector("s$index", name) }
-        assertEquals(listOf("Ácido", "Brasagem", "corte", "Zincagem"), Routing.sectorSteps(sectors))
+        assertEquals(listOf("Ácido", "Brasagem", "corte", "Zincagem"), Routing.sectorSteps(sectors).map { it.name })
     }
 
     /** Volta ao 10/10, 3.13: a ficha diz que cadastros cita, e a busca entre os já lidos confere o tipo como o banco conferia. */
     @Test fun aSheetNamesItsReferencesAndThePickChecksTheKind() {
         val sheet = Sheet(
-            listOf(PieceLine(part.id, 1, listOf("Corte"))),
+            listOf(PieceLine(part.id, 1, listOf(RouteStep("Corte")))),
             listOf(MaterialLine(material.id, unit.id, "2".toBigDecimal())),
             StockOutput(cut.id, unit.id),
         )
@@ -175,9 +198,9 @@ class EngineeringRulesTest {
     }
 
     @Test fun draftEditsAdvanceTheRevisionUntilPublished() {
-        val sheet = Sheet(listOf(PieceLine(part.id, 2, listOf("Corte"))), emptyList())
+        val sheet = Sheet(listOf(PieceLine(part.id, 2, listOf(RouteStep("Corte")))), emptyList())
         val draft = Draft(UUID.randomUUID(), 3, sheet)
-        val next = sheet.copy(pieces = listOf(PieceLine(part.id, 3, listOf("Corte"))))
+        val next = sheet.copy(pieces = listOf(PieceLine(part.id, 3, listOf(RouteStep("Corte")))))
         assertEquals(Draft(draft.id, 4, next), draft.edit(3, published = false, next))
         assertEquals(4, draft.edit(3, published = false, next).revision)
         assertThrows<DomainError.Conflict> { draft.edit(2, false, next) }
@@ -188,7 +211,7 @@ class EngineeringRulesTest {
 
     /** C11: excluir o rascunho exige a revisão atual e rascunho não publicado, como a edição. */
     @Test fun onlyTheCurrentUnpublishedDraftIsRemoved() {
-        val draft = Draft(UUID.randomUUID(), 3, Sheet(listOf(PieceLine(part.id, 2, listOf("Corte"))), emptyList()))
+        val draft = Draft(UUID.randomUUID(), 3, Sheet(listOf(PieceLine(part.id, 2, listOf(RouteStep("Corte")))), emptyList()))
         draft.requireChangeable(3, published = false)
         val stale = assertThrows<DomainError.Conflict> { draft.requireChangeable(2, published = false) }
         assertEquals("O rascunho foi alterado ou já publicado", stale.message)
@@ -200,7 +223,7 @@ class EngineeringRulesTest {
             PieceLine(
                 part.id,
                 2,
-                listOf("Corte", "Pintura"),
+                listOf(RouteStep("Corte"), RouteStep("Pintura")),
                 stageMinutes = mapOf(
                     "Corte" to "1.5".toBigDecimal(),
                     "Pintura" to "2".toBigDecimal(),
@@ -231,7 +254,7 @@ class EngineeringRulesTest {
         val withRoof = items + (roof.id to roof)
         val shared = sheet.copy(
             pieces =
-            pieces + PieceLine(roof.id, 1, listOf("Corte"), stageMinutes = mapOf("Corte" to "2".toBigDecimal())),
+            pieces + PieceLine(roof.id, 1, listOf(RouteStep("Corte")), stageMinutes = mapOf("Corte" to "2".toBigDecimal())),
         )
         val summed = PublicationSnapshot.of(product, shared) { id, _ -> withRoof.getValue(id) }.stageMinutes()
         assertEquals(0, "3.5".toBigDecimal().compareTo(summed.getValue("Corte")))
@@ -249,7 +272,7 @@ class EngineeringRulesTest {
         val piece = PieceLine(
             id,
             2,
-            listOf("Corte", "Pintura"),
+            listOf(RouteStep("Corte"), RouteStep("Pintura")),
             "3".toBigDecimal(),
             4,
             8,
@@ -257,21 +280,50 @@ class EngineeringRulesTest {
             mapOf("Pintura" to "2".toBigDecimal()),
         )
         assertEquals(
-            """{"id":"$id","revision":3,"sheet":{"pieces":[{"partId":"$id","quantity":2,"steps":["Corte","Pintura"],"thicknessMm":3,""" +
-                """"piecesPerPlate":4,"piecesPerCut":8,"minutesPerCut":1.5,"stageMinutes":{"Pintura":2}}],"materials":[],"output":null}}""",
+            """{"id":"$id","revision":3,"sheet":{"pieces":[{"partId":"$id","quantity":2,"steps":""" +
+                """[{"name":"Corte","sectorId":null,"parameters":[]},""" +
+                """{"name":"Pintura","sectorId":null,"parameters":[]}],"thicknessMm":3,""" +
+                """"piecesPerPlate":4,"piecesPerCut":8,"minutesPerCut":1.5,"stageMinutes":{"Pintura":2}}],""" +
+                """"materials":[],"output":null,"productSteps":[]}}""",
             json.writeValueAsString(Draft(id, 3, Sheet(listOf(piece), emptyList()))),
         )
+    }
+
+    /** Etapa 2: a cópia publicada soma os materiais das etapas e conta o tempo do roteiro do produto. */
+    @Test fun snapshotSumsStepMaterialsAndProductStepMinutes() {
+        val paint =
+            StepParameter(ParameterKind.MATERIAL, "Tinta", materialId = material.id, unitId = unit.id, quantity = "0.25".toBigDecimal())
+        val time = StepParameter(ParameterKind.TIME, "Tempo", minutes = "4".toBigDecimal())
+        val sheet = Sheet(
+            listOf(PieceLine(part.id, 1, listOf(RouteStep("Pintura", parameters = listOf(paint))))),
+            listOf(MaterialLine(material.id, unit.id, "0.5".toBigDecimal())),
+            productSteps = listOf(RouteStep("Embalagem", parameters = listOf(time))),
+        )
+        val snapshot = PublicationSnapshot.of(product, sheet, ::lookup)
+        assertEquals(listOf(material), snapshot.materials.map { it.material })
+        assertEquals(0, "0.75".toBigDecimal().compareTo(sheet.materialTotals().single().quantity))
+        assertEquals(0, "4".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Embalagem")))
+        val otherUnit = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("KG", "Quilo", dimension = "kg"))
+        val wrong = sheet.copy(productSteps = listOf(RouteStep("Embalagem", parameters = listOf(paint.copy(unitId = otherUnit.id)))))
+        invalid { PublicationSnapshot.of(product, wrong) { id, _ -> (items + (otherUnit.id to otherUnit)).getValue(id) } }
     }
 
     /** A ficha publicada sem material de saída lista cada etapa uma vez, na ordem das peças. */
     @Test fun publishedSheetListsStepsOnceInRouteOrder() {
         val pieces = listOf(
-            PublishedPiece("Casinha", 1, listOf("Corte", "Pintura")),
-            PublishedPiece("Telhado", 2, listOf("Corte", "Montagem")),
+            PublishedPiece("Casinha", 1, listOf(RouteStep("Corte"), RouteStep("Pintura"))),
+            PublishedPiece("Telhado", 2, listOf(RouteStep("Corte"), RouteStep("Montagem"))),
         )
-        val sheet = ProductionSheet(PublishedProduct(product.id, "VN1", "Vila", 1), pieces, emptyList(), emptyMap())
+        val sheet =
+            ProductionSheet(
+                PublishedProduct(product.id, "VN1", "Vila", 1),
+                pieces,
+                emptyList(),
+                emptyMap(),
+                productSteps = listOf(RouteStep("Pintura"), RouteStep("Embalagem")),
+            )
         assertEquals(null, sheet.output)
-        assertEquals(listOf("Corte", "Pintura", "Montagem"), sheet.steps())
+        assertEquals(listOf("Corte", "Pintura", "Montagem", "Embalagem"), sheet.steps())
     }
 
     @Test fun staleDraftRevisionConflicts() {

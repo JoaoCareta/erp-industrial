@@ -2,9 +2,12 @@ package erp.dashboard.domain
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.production.api.StageCard
 import erp.production.api.StageSectors
+import erp.production.api.StageTotal
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -13,9 +16,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.UUID
 
 /** Período do painel e métricas de Gestão, sem banco. */
 @Tag("unit")
@@ -54,12 +59,31 @@ class DashboardRulesTest {
         assertTrue(ShiftEventKind.STAGE.shownAt(null, whole, whole))
         assertFalse(ShiftEventKind.STAGE.shownAt(null, cut, whole))
         val sectors = StageSectors(listOf("corte" to "Corte"))
-        assertTrue(sectors.showsColumn("Corte", cut, cut))
-        assertFalse(sectors.showsColumn("Corte", cut, none))
-        assertFalse(sectors.showsColumn("Corte", none, cut))
-        assertFalse(sectors.showsColumn("Pintura", whole, cut))
-        assertTrue(sectors.showsColumn("Pintura", whole, whole))
-        assertFalse(sectors.showsColumn(null, whole, whole))
+        fun shows(stage: String?, panel: RecordScope, source: RecordScope) =
+            sectors.visibleColumn(StageTotal(stage, emptyList()), panel, source) != null
+        assertTrue(shows("Corte", cut, cut))
+        assertFalse(shows("Corte", cut, none))
+        assertFalse(shows("Corte", none, cut))
+        assertFalse(shows("Pintura", whole, cut))
+        assertTrue(shows("Pintura", whole, whole))
+        assertFalse(shows(null, whole, whole))
+    }
+
+    /** Etapas 6: a coluna aparece com os cartões cujo setor gravado está nos dois escopos, mesmo com outro nome de etapa. */
+    @Test fun columnsShowOnlyCardsOfPermittedSectors() {
+        val sectors = StageSectors(listOf("corte" to "Corte", "usinagem" to "Usinagem"))
+        fun card(sector: String?) = StageCard(UUID.randomUUID(), 1, 0, "Roda", 0, Quantity.of(BigDecimal.ONE), sectorId = sector)
+        val drilling = StageTotal("Furação", listOf(card("usinagem"), card("corte"), card(null), card("apagado")))
+        val machining = scope(false, "usinagem")
+        assertEquals(drilling.copy(cards = drilling.cards.take(1)), sectors.visibleColumn(drilling, machining, machining))
+        assertEquals(drilling.copy(cards = drilling.cards.take(1)), sectors.visibleColumn(drilling, scope(true), machining))
+        assertNull(sectors.visibleColumn(drilling, machining, scope(false, "corte")))
+        assertNull(sectors.visibleColumn(drilling, scope(false, "pintura"), scope(true)))
+        assertEquals(drilling, sectors.visibleColumn(drilling, scope(true), scope(true)))
+        val cutting = StageTotal("Corte", listOf(card("usinagem"), card(null), card("apagado")))
+        val cut = scope(false, "corte")
+        assertEquals(cutting.copy(cards = cutting.cards.drop(1)), sectors.visibleColumn(cutting, cut, cut))
+        assertNull(sectors.visibleColumn(StageTotal(null, listOf(card("corte"))), scope(true), scope(true)))
     }
 
     @Test fun shiftPeriodUsesThePlantCalendarOrALegacyOffset() {

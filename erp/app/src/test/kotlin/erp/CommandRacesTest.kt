@@ -20,6 +20,8 @@ import erp.harness.race
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -91,9 +93,9 @@ class CommandRacesTest @Autowired constructor(
     private val unit by lazy { item(Kind.UNIT, "Placa") }
     private fun plate() = item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit)
     private fun publish(owner: UUID = product, output: StockOutput? = null): Int {
-        val sheet = Sheet(listOf(PieceLine(wheel, 4, listOf("Corte", "Montagem"))), emptyList(), output)
+        val sheet = Sheet(listOf(PieceLine(wheel, 4, listOf(RouteStep("Corte"), RouteStep("Montagem")))), emptyList(), output)
         val draft = sheets.create(GroupId(group), owner, sheet)
-        return sheets.publish(GroupId(group), owner, draft.id, draft.revision, Actor("teste", "Direção"))
+        return sheets.publishIn(db, plant, GroupId(group), owner, draft, draft.revision, Actor("teste", "Direção"))
     }
     private fun put(path: String, body: Any? = null, status: Int = 200): JsonNode {
         val response = mvc.put(path) {
@@ -178,8 +180,9 @@ class CommandRacesTest @Autowired constructor(
         "DELETE /api/units/{plant}/products/{product}/drafts/{id}",
     )
     fun draftsRaceWithoutLosingAnEditOrPublishingTwice() {
+        db.update("insert into sector(plant_id,id,name) values(?,'corte','Corte')", plant)
         val drafts = "$unitPath/products/$product/drafts"
-        fun sheet(perKit: Int) = Sheet(listOf(PieceLine(wheel, perKit, listOf("Corte"))), emptyList())
+        fun sheet(perKit: Int) = Sheet(listOf(PieceLine(wheel, perKit, listOf(RouteStep("Corte")))), emptyList())
         assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1))))
         val ids = db.queryForList("select id from draft where product_id=?", UUID::class.java, product).filterNotNull()
         assertEquals(2, ids.size)
@@ -200,6 +203,7 @@ class CommandRacesTest @Autowired constructor(
         "POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication",
     )
     fun subproductDraftsRaceWithoutLosingAnEditOrARawMaterial() {
+        db.update("insert into sector(plant_id,id,name) values(?,'pintura','Pintura')", plant)
         val family = item(Kind.CATEGORY, "Madeira")
         val (raw, paint) = listOf("Placa crua", "Tinta").map { item(Kind.MATERIAL, it, family, unit) }
         val input = ItemInput(UUID.randomUUID().toString(), "Placa pintada", categoryId = family, unitId = unit, isSubproduct = true)
@@ -207,7 +211,7 @@ class CommandRacesTest @Autowired constructor(
         val drafts = "$subproduct/drafts"
         fun sheet(minutes: Int, vararg inputs: UUID) = SubproductSheet(
             inputs.map { SubproductMaterial(it, unit, BigDecimal.ONE) },
-            listOf("Pintura"),
+            listOf(RouteStep("Pintura")),
             mapOf("Pintura" to minutes.toBigDecimal()),
         )
         assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1, raw))))
@@ -230,13 +234,14 @@ class CommandRacesTest @Autowired constructor(
         "POST /api/units/{plant}/parts/{part}/drafts/{id}/publication",
     )
     fun partDraftsRaceWithoutLosingAnEditOrAnInput() {
+        db.update("insert into sector(plant_id,id,name) values(?,'montagem','Montagem')", plant)
         val family = item(Kind.CATEGORY, "Madeira")
         val (board, glue) = listOf("Placa pintada", "Cola").map { item(Kind.MATERIAL, it, family, unit) }
         val part = "$unitPath/parts/$wheel"
         val drafts = "$part/drafts"
         fun sheet(minutes: Int, vararg inputs: UUID) = PartSheet(
             inputs.map { PartInput(it, unit, BigDecimal.ONE) },
-            listOf("Montagem"),
+            listOf(RouteStep("Montagem")),
             mapOf("Montagem" to minutes.toBigDecimal()),
         )
         assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1, board))))
@@ -261,13 +266,13 @@ class CommandRacesTest @Autowired constructor(
         val board = item(Kind.MATERIAL, "Placa pintada", item(Kind.CATEGORY, "Madeira"), unit)
         val author = Actor("teste", "Direção")
         fun publishPart(perPiece: String) {
-            val sheet = PartSheet(listOf(PartInput(board, unit, perPiece.toBigDecimal())), listOf("Corte"))
+            val sheet = PartSheet(listOf(PartInput(board, unit, perPiece.toBigDecimal())), listOf(RouteStep("Corte")))
             val draft = parts.create(GroupId(group), wheel, sheet)
-            parts.publish(GroupId(group), wheel, draft.id, draft.revision, author)
+            parts.publish(GroupId(group), wheel, draft.id, draft.revision, author, PlantId("eduk"))
         }
         publishPart("0.1")
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 4)), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, author)
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, author, PlantId("eduk"))
         publishPart("0.2")
         val republication = command(HttpMethod.POST, "$unitPath/products/$product/versions/1/republication")
         assertEquals(listOf(200, 409), twice(republication))
@@ -285,7 +290,7 @@ class CommandRacesTest @Autowired constructor(
     fun aConversionRacingTheRemovalOfAnInputKeepsTheInputOrRefuses() {
         val glue = item(Kind.MATERIAL, "Cola", item(Kind.CATEGORY, "Química"), unit)
         assertEquals(1, publish())
-        val sheet = PartSheet(listOf(PartInput(glue, unit, BigDecimal.ONE)), listOf("Corte", "Montagem"))
+        val sheet = PartSheet(listOf(PartInput(glue, unit, BigDecimal.ONE)), listOf(RouteStep("Corte"), RouteStep("Montagem")))
         val body = mapOf("version" to 1, "parts" to mapOf(wheel to sheet), "direct" to emptyList<UUID>())
         val outcome = race(posting("$unitPath/products/$product/conversion", body), deleting("$unitPath/catalog/material/$glue"))
         assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
@@ -471,8 +476,8 @@ class CommandRacesTest @Autowired constructor(
         "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}",
     )
     fun aMoveAndASeparationCannotTakeTheLastFreePartTwice() {
-        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"))
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
         val part = "$unitPath/stock/parts/$wheel"
         put("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 1, "reason" to "Última peça"))
         val id = UUID.randomUUID()

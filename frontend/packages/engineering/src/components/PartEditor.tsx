@@ -55,7 +55,13 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
       <span className="sheet-line-unit">{all.unit.find((u) => u.id === line.unitId)?.value.code}</span>
       <label>
         Consumido em{" "}
-        <select value={consumedAt(line, steps)} onChange={(e) => replace({ ...line, step: e.target.value })}>
+        <select
+          value={consumedAt(
+            line,
+            steps.map((name) => ({ name })),
+          )}
+          onChange={(e) => replace({ ...line, step: e.target.value })}
+        >
           {steps.map((step) => (
             <option key={step} value={step}>
               {step}
@@ -70,7 +76,7 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
   );
 }
 
-/** Campos da ficha da peça: os insumos, cada um com a etapa que o consome, e o roteiro com os minutos por peça. */
+/** Campos da ficha da peça: os insumos, cada um com a etapa que o consome, e o roteiro com o tempo por peça. */
 export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
   const replace = (next: PartLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === next.key ? next : line)) });
@@ -83,7 +89,7 @@ export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
           key={line.key}
           line={line}
           legend={"Insumo " + (index + 1)}
-          steps={sheet.route.steps}
+          steps={sheet.route.steps.map((step) => step.name)}
           all={all}
           replace={replace}
           remove={() => change({ ...sheet, lines: sheet.lines.filter((other) => other.key !== line.key) })}
@@ -97,7 +103,13 @@ export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
       >
         <span aria-hidden="true">+ </span>Adicionar insumo
       </button>
-      <PieceRouteFields piece={sheet.route} per="peça" update={(route) => change(withPartRoute(sheet, route))} />
+      <PieceRouteFields
+        piece={sheet.route}
+        per="peça"
+        update={(route) => change(withPartRoute(sheet, route))}
+        all={all}
+        onCatalog={onCatalog}
+      />
     </>
   );
 }

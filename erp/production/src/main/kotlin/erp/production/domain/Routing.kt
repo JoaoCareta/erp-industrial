@@ -9,6 +9,7 @@ import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageTotal
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
@@ -21,58 +22,73 @@ data class StageCommand(val pieceIndex: Int, val stepIndex: Int, val quantity: I
 
 /**
  * Saldo de cada etapa do roteiro. A etapa pode receber o volume concluído na anterior, descontadas as peças já apontadas nela;
- * a primeira etapa recebe o lote inteiro.
+ * a primeira etapa de cada peça recebe o lote inteiro. O roteiro do produto, quando existe, é o último trecho (índice igual
+ * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um.
  */
 object RoutingProgress {
     /** Saldo numérico de uma etapa; o contrato o leva como texto para não perder precisão no navegador. */
     private data class StepBalance(val available: Long, val done: Long, val lost: Long)
 
-    /** Saldos de cada etapa de cada peça, pela ordem do roteiro. */
+    /** Saldos de cada etapa de cada peça e, por último, do roteiro do produto, pela ordem do roteiro. */
     private fun balances(order: ProductionOrder, reports: List<StageReport>): List<List<StepBalance>> {
         val byStep = reports.groupBy { it.pieceIndex to it.stepIndex }
-        val completed = byStep.mapValues { (_, work) -> work.sumOf { it.quantity.toLong() } }
-        val lost = byStep.mapValues { (_, work) -> work.sumOf { it.lost.toLong() } }
-        return order.pieces.mapIndexed { pieceIndex, piece ->
-            var received = order.quantity.toLong() * piece.perKit
-            piece.steps.indices.map { stepIndex ->
-                val done = completed.getOrDefault(pieceIndex to stepIndex, 0L)
-                val discarded = lost.getOrDefault(pieceIndex to stepIndex, 0L)
+        fun route(index: Int, steps: List<RouteStep>, start: Long): List<StepBalance> {
+            var received = start
+            return steps.indices.map { stepIndex ->
+                val work = byStep[index to stepIndex].orEmpty()
+                val done = work.sumOf { it.quantity.toLong() }
+                val discarded = work.sumOf { it.lost.toLong() }
                 StepBalance(received - done - discarded, done, discarded).also { received = done }
             }
         }
+        val pieces = order.pieces.mapIndexed { index, piece -> route(index, piece.steps, order.quantity.toLong() * piece.perKit) }
+        if (order.productSteps.isEmpty()) return pieces
+        return pieces + listOf(route(order.pieces.size, order.productSteps, kits(order, pieces)))
     }
 
     /**
-     * Unidades (kits, ou unidades do intermediário) que o roteiro já terminou: em cada peça, o concluído na última etapa
-     * dividido pela quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa no roteiro, o lote inteiro.
+     * Kits que as peças já terminaram: em cada peça, o concluído na última etapa dividido pela quantidade por unidade; vale a
+     * peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro.
      */
-    fun finished(order: ProductionOrder, reports: List<StageReport>): Long =
-        order.pieces.zip(balances(order, reports)).filter { (piece, _) -> piece.steps.isNotEmpty() && piece.perKit > 0 }
+    private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>): Long =
+        order.pieces.zip(balances).filter { (piece, _) -> piece.steps.isNotEmpty() && piece.perKit > 0 }
             .minOfOrNull { (piece, steps) -> steps.last().done / piece.perKit } ?: order.quantity.toLong()
+
+    /**
+     * Unidades (kits, ou unidades do intermediário) que o roteiro já terminou: com roteiro do produto, o concluído na última
+     * etapa dele; sem, os kits que as peças terminaram.
+     */
+    fun finished(order: ProductionOrder, reports: List<StageReport>): Long {
+        val balances = balances(order, reports)
+        return balances.getOrNull(order.pieces.size)?.last()?.done ?: kits(order, balances)
+    }
 
     fun of(order: ProductionOrder, reports: List<StageReport>): Execution {
         ensureNoConflict(order.releasedAt != null) { "Libere a OS antes de iniciar o roteiro" }
-        val pieces = order.pieces.zip(balances(order, reports)).mapIndexed { pieceIndex, (piece, steps) ->
-            val total = order.quantity.toLong() * piece.perKit
+        val pieces = balances(order, reports).mapIndexed { pieceIndex, steps ->
+            val piece = order.pieces.getOrNull(pieceIndex)
+            val route = piece?.steps ?: order.productSteps
             PieceProgress(
                 pieceIndex,
-                piece.name,
-                Quantity.of(total.toBigDecimal()),
+                piece?.name ?: order.productName,
+                Quantity.of((order.quantity.toLong() * (piece?.perKit ?: 1)).toBigDecimal()),
                 steps.mapIndexed { stepIndex, step ->
                     StageProgress(
                         stepIndex,
-                        piece.steps[stepIndex],
+                        route[stepIndex].name,
                         Quantity.of(step.available.toBigDecimal()),
                         Quantity.of(step.done.toBigDecimal()),
                         lost = Quantity.of(step.lost.toBigDecimal()),
+                        sectorId = route[stepIndex].sectorId,
+                        parameters = route[stepIndex].parameters,
                     )
                 },
+                product = piece == null,
             )
         }
         val informed = reports.mapNotNull { it.consumption }.groupBy { it.materialId }
             .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
         val automatic = MaterialUse.automatic(order, reports)
-        val automated = order.pieces.any { it.inputs.isNotEmpty() }
         val materials = order.materials.map { material ->
             val adjusted = informed.getOrDefault(material.materialId, Quantity.ZERO)
             val auto = Quantity.of(automatic[material.materialId] ?: BigDecimal.ZERO)
@@ -86,9 +102,7 @@ object RoutingProgress {
                 material.required,
                 used,
                 remaining,
-                auto.takeIf {
-                    automated
-                },
+                auto.takeIf { MaterialUse.isAutomatic(order, material) },
                 adjusted,
             )
         }
@@ -126,23 +140,42 @@ object RoutingProgress {
         return true
     }
 
-    /** Conserva cada saldo do Kanban. A coluna sem etapa reúne as peças que passaram pela última operação. */
+    /**
+     * Conserva cada saldo do Kanban. A coluna é a etapa pelo nome, separada entre peças e roteiro do produto; as colunas do
+     * produto vêm depois das das peças. A coluna sem etapa reúne o que passou pela última operação: com roteiro do produto,
+     * só os kits da última etapa dele, porque as peças que fecharam o kit já aparecem na primeira etapa do produto.
+     */
     fun columns(board: List<Execution>): List<StageTotal> {
-        val stages = linkedMapOf<String, MutableList<StageCard>>()
-        val finished = mutableListOf<StageCard>()
+        val stages = linkedMapOf<Pair<Boolean, String>, MutableList<StageCard>>()
         for (order in board) {
             for (piece in order.pieces) {
-                fun card(index: Int?, quantity: Quantity) =
-                    StageCard(order.orderId, order.number, piece.pieceIndex, piece.name, index, quantity)
                 for (step in piece.steps) {
-                    val cards = stages.getOrPut(step.name) { mutableListOf() }
-                    if (!step.available.isZero) cards.add(card(step.stepIndex, step.available))
+                    val cards = stages.getOrPut(piece.product to step.name) { mutableListOf() }
+                    if (!step.available.isZero) cards.add(card(order, piece, step, step.available))
                 }
-                val completed = piece.steps.lastOrNull()?.completed ?: Quantity.ZERO
-                if (!completed.isZero) finished.add(card(null, completed))
             }
         }
-        val totals = stages.map { StageTotal(it.key, it.value) }
+        val finished = board.flatMap { order ->
+            val routed = order.pieces.any { it.product }
+            order.pieces.filter { it.product == routed }.mapNotNull { piece ->
+                piece.steps.lastOrNull()?.takeUnless { it.completed.isZero }?.let { card(order, piece, it, it.completed, finished = true) }
+            }
+        }
+        val (pieces, product) = stages.entries.partition { !it.key.first }
+        val totals = (pieces + product).map { (key, cards) -> StageTotal(key.second, cards, key.first) }
         return if (totals.isEmpty()) totals else totals + StageTotal(null, finished)
     }
+
+    /** O cartão da coluna final ([finished]) não tem etapa; o setor segue sendo o da última etapa. */
+    private fun card(order: Execution, piece: PieceProgress, step: StageProgress, quantity: Quantity, finished: Boolean = false) =
+        StageCard(
+            order.orderId,
+            order.number,
+            piece.pieceIndex,
+            piece.name,
+            step.stepIndex.takeUnless { finished },
+            quantity,
+            piece.product,
+            step.sectorId,
+        )
 }

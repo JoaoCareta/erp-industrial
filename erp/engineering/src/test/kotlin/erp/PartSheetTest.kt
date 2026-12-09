@@ -11,6 +11,7 @@ import erp.engineering.domain.PartSnapshot
 import erp.engineering.domain.SheetLimits
 import erp.engineering.domain.asPart
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
@@ -40,7 +41,7 @@ class PartSheetTest {
     /** O Chalé do plano: a placa pintada, 33 peças por placa, cortada a 57 min por corte, e cola na montagem. */
     private val sheet = PartSheet(
         listOf(board, drop),
-        listOf("Corte Laser", "Limpeza", "Montagem"),
+        listOf(RouteStep("Corte Laser"), RouteStep("Limpeza"), RouteStep("Montagem")),
         mapOf("Limpeza" to "0.4".toBigDecimal()),
         thicknessMm = "2.5".toBigDecimal(),
         piecesPerPlate = 33,
@@ -70,8 +71,8 @@ class PartSheetTest {
 
     /** "Consumido em": a etapa marcada; sem ela, a de corte para a placa e a primeira etapa para os outros insumos. */
     @Test fun eachInputIsConsumedAtAStepOfTheRoute() {
-        assertEquals("Corte Laser", sheet.copy(steps = listOf("Limpeza", "Corte Laser")).consumedAt(board))
-        assertEquals("Limpeza", sheet.copy(steps = listOf("Limpeza", "Corte Laser")).consumedAt(drop))
+        assertEquals("Corte Laser", sheet.copy(steps = listOf(RouteStep("Limpeza"), RouteStep("Corte Laser"))).consumedAt(board))
+        assertEquals("Limpeza", sheet.copy(steps = listOf(RouteStep("Limpeza"), RouteStep("Corte Laser"))).consumedAt(drop))
         assertEquals("Montagem", sheet.consumedAt(drop.copy(step = "Montagem")))
         sheet.copy(inputs = listOf(board, drop.copy(step = "Montagem"))).validate()
         assertEquals(
@@ -84,10 +85,10 @@ class PartSheetTest {
         assertEquals("Inclua um insumo", problem(sheet.copy(inputs = emptyList())))
         val steps = "Inclua de 1 a ${SheetLimits.STEPS} etapas"
         assertEquals(steps, problem(sheet.copy(steps = emptyList(), stageMinutes = emptyMap())))
-        val many = (1..SheetLimits.STEPS).map { "Etapa $it" }
+        val many = (1..SheetLimits.STEPS).map { RouteStep("Etapa $it") }
         sheet.copy(steps = many, stageMinutes = emptyMap()).validate()
-        assertEquals(steps, problem(sheet.copy(steps = many + "Etapa extra", stageMinutes = emptyMap())))
-        assertEquals("Peça: etapa repetida no roteiro", problem(sheet.copy(steps = listOf("Limpeza", "Limpeza"))))
+        assertEquals(steps, problem(sheet.copy(steps = many + RouteStep("Etapa extra"), stageMinutes = emptyMap())))
+        assertEquals("Peça: etapa repetida no roteiro", problem(sheet.copy(steps = listOf(RouteStep("Limpeza"), RouteStep("Limpeza")))))
         val time = "Tempo de etapa inválido: até 100000 minutos com seis casas"
         assertEquals(time, problem(sheet.copy(stageMinutes = mapOf("Pintura" to BigDecimal.ONE))))
     }

@@ -1,0 +1,67 @@
+package erp
+
+import erp.engineering.domain.CatalogRules
+import erp.engineering.domain.Conversion
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.PartInput
+import erp.engineering.domain.PartSheet
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Sheet
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.util.UUID
+
+/**
+ * Merge do #44 no #45: a conversão da linha com roteiro próprio leva as etapas em registro. Cada etapa mantém o setor e os
+ * parâmetros, com o tempo por peça; o material da etapa vira insumo da peça "Consumido em" a etapa (D1). O roteiro do produto
+ * fica no produto.
+ */
+@Tag("unit")
+class ConversionStepsTest {
+    private val category = Item(UUID.randomUUID(), Kind.CATEGORY, ItemInput("TIN", "Tintas"))
+    private val liter = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("L", "Litro", dimension = "volume"))
+    private val paint = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("TA", "Tinta azul", categoryId = category.id, unitId = liter.id))
+    private val chalet = Item(UUID.randomUUID(), Kind.PART, ItemInput("CHA", "Chalé"))
+    private val village = Item(UUID.randomUUID(), Kind.PRODUCT, ItemInput("VN2", "Vila Natalina 2"))
+    private val found = listOf(category, liter, paint, chalet, village).associateBy { it.id }
+
+    private fun time(minutes: String) = StepParameter(ParameterKind.TIME, "Secagem", minutes = minutes.toBigDecimal())
+    private val color = StepParameter(ParameterKind.INFO, "Cor", text = "Azul")
+    private val uses =
+        StepParameter(ParameterKind.MATERIAL, "Tinta", materialId = paint.id, unitId = liter.id, quantity = "1.5".toBigDecimal())
+
+    /** 3 Chalés por kit; a Pintura leva 3 min e 1,5 L de tinta por kit. */
+    private val line = PieceLine(
+        chalet.id,
+        3,
+        listOf(RouteStep("Montagem", "montagem"), RouteStep("Pintura", "pintura", listOf(time("3"), uses, color))),
+    )
+    private val packing = RouteStep("Embalagem", "montagem", listOf(time("1")))
+
+    @Test fun theRoutedLineKeepsSectorAndParametersAndItsMaterialBecomesAnInputConsumedAtTheStep() {
+        val sheet = Conversion.partSheet(line)
+        val painting = RouteStep("Pintura", "pintura", listOf(time("1.000000"), color))
+        assertEquals(listOf(RouteStep("Montagem", "montagem"), painting), sheet.steps)
+        assertEquals(listOf(PartInput(paint.id, liter.id, "0.500000".toBigDecimal(), "Pintura")), sheet.inputs)
+        sheet.validate()
+    }
+
+    @Test fun theConvertedSheetKeepsTheProductRouteAndTheStepMaterialMustGoIntoThePart() {
+        val old = Sheet(listOf(line), emptyList(), productSteps = listOf(packing))
+        val snapshot = PublicationSnapshot.of(village, old) { id, kind -> CatalogRules.pick(found, id, kind) }
+        val converted = Conversion.converted(snapshot, mapOf(chalet.id to Conversion.partSheet(line)), emptySet())
+        assertEquals(Sheet(listOf(PieceLine(chalet.id, 3)), emptyList(), productSteps = listOf(packing)), converted)
+        val bare = PartSheet(emptyList(), listOf(RouteStep("Pintura", "pintura")))
+        val refused = assertThrows<DomainError.Invalid> { Conversion.converted(snapshot, mapOf(chalet.id to bare), emptySet()) }
+        assertEquals("Distribua Tinta azul nos insumos de alguma peça ou mantenha como item direto", refused.message)
+    }
+}
