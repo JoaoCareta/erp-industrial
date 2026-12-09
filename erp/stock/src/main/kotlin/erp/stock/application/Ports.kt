@@ -120,6 +120,9 @@ interface Reservations {
 
     fun relinquishRemaining(plant: PlantId, material: UUID, order: UUID)
 
+    /** Devolve ao livre [quantity] da reserva da OS no material, sem baixar o reservado; falso quando o que resta não cobre. */
+    fun relinquish(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal): Boolean
+
     /** O que resta da reserva da OS [order] em cada um dos [materials] (o reservado menos o baixado e o devolvido), em lotes. */
     fun left(plant: PlantId, order: UUID, materials: Collection<UUID>): Map<UUID, BigDecimal>
 
@@ -211,6 +214,9 @@ interface Separations {
 interface PieceMovements {
     /** O movimento com [id] (repetição) e todos os da peça [part]: o que o [erp.stock.domain.PartLedger] confere. */
     fun forMove(plant: PlantId, id: UUID, part: UUID): List<PartEvent>
+
+    /** Os movimentos com id entre [ids] (repetição) e todos os das [parts], numa leitura só: o que cada [erp.stock.domain.PartLedger] confere. */
+    fun forMoves(plant: PlantId, ids: Collection<UUID>, parts: Collection<UUID>): List<PartEvent>
 
     /** Histórico da peça [part], do mais novo para o mais antigo. */
     fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry>

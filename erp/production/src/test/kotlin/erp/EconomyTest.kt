@@ -9,10 +9,12 @@ import erp.production.domain.MaterialUsage
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.production.domain.StepUsage
+import erp.production.domain.StockPartsUsage
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.UnitCost
+import erp.stock.api.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag
@@ -184,5 +186,20 @@ class EconomyTest {
         assertEquals(money("1"), result.of(paint).steps.single().amount)
         assertEquals(money("1"), result.of(paint).amount)
         assertEquals(listOf(money("0"), money("1"), money("-1")), result.totals())
+    }
+
+    /** As peças do estoque aparecem na Economia pela quantidade; o valor, pelo custo da reserva, só para quem vê os custos. */
+    @Test fun stockPartsShowWithCostOnlyForCosts() {
+        assertNull(summary().stockParts)
+        val parts =
+            listOf(
+                StockPart(UUID.randomUUID(), 0, 1, 3, UnitCost.of("1.333333".toBigDecimal())),
+                StockPart(UUID.randomUUID(), 0, 1, 2, null),
+            )
+        val received = order.copy(stockParts = parts)
+        assertEquals(StockPartsUsage(5, money("4")), Economy.of(received, reports, rows, emptyList(), true).stockParts)
+        assertEquals(StockPartsUsage(5, null), Economy.of(received, reports, rows, emptyList(), false).stockParts)
+        val uncosted = order.copy(stockParts = parts.drop(1))
+        assertEquals(StockPartsUsage(2, null), Economy.of(uncosted, reports, rows, emptyList(), true).stockParts)
     }
 }

@@ -13,7 +13,10 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
+import erp.shared.kernel.UnitCost
 import erp.stock.api.NegativeStock
+import erp.stock.api.PartDemand
+import erp.stock.api.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -48,6 +51,7 @@ class ExcessStockFlowTest @Autowired constructor(
     val negative: NegativeStock,
     val partSheets: PartSheetService,
     val db: JdbcTemplate,
+    val demand: PartDemand,
 ) {
     private val group = GroupId("mundo-eduk")
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
@@ -86,10 +90,19 @@ class ExcessStockFlowTest @Autowired constructor(
         return json.readTree(response.contentAsString)
     }
 
-    /** Publica o kit, dá preço à tinta, grava as taxas e abre [paintStock] L; devolve a OS de 100 kits liberada. */
-    private fun releasedOrder(paintStock: String = "300", output: Item? = null): String {
+    /**
+     * Publica o kit com [paintPerKit] L de tinta no Corte, dá preço à tinta, grava as taxas e abre [paintStock] L; devolve a OS
+     * de 100 kits liberada.
+     */
+    private fun releasedOrder(paintStock: String = "300", output: Item? = null, paintPerKit: Any = 2): String {
         fun time(name: String, minutes: Int) = mapOf("kind" to "time", "name" to name, "minutes" to minutes)
-        val painting = mapOf("kind" to "material", "name" to "Tinta", "materialId" to paint.id, "unitId" to liter.id, "quantity" to 2)
+        val painting = mapOf(
+            "kind" to "material",
+            "name" to "Tinta",
+            "materialId" to paint.id,
+            "unitId" to liter.id,
+            "quantity" to paintPerKit,
+        )
         val steps = listOf(
             mapOf("name" to "Corte", "parameters" to listOf(time("Corte", 2), painting)),
             mapOf("name" to "Pintura", "parameters" to listOf(time("Pintura", 1))),
@@ -102,9 +115,14 @@ class ExcessStockFlowTest @Autowired constructor(
         send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "1"))
         send("$units/costs/stage-rates", mapOf("Corte" to "60", "Pintura" to "30"))
         send("$units/stock/materials/${paint.id}/opening/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to paintStock))
+        return anotherOrder()
+    }
+
+    /** Outra OS de 100 kits do kit publicado, liberada; [withShortage] libera mesmo com falta. */
+    private fun anotherOrder(withShortage: Boolean = false): String {
         val order = "$units/production-orders/${UUID.randomUUID()}"
         send(order, mapOf("productId" to product.id, "version" to 1, "quantity" to 100))
-        send("$order/release")
+        send("$order/release", mapOf("withShortage" to withShortage))
         return order
     }
 
@@ -256,5 +274,61 @@ class ExcessStockFlowTest @Autowired constructor(
         send("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 101, "lost" to 0), 409)
         send("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 100, "lost" to 0))
         reverse(order, ready, 409)
+    }
+
+    private val plant = PlantId("eduk")
+
+    private fun id(order: String) = UUID.fromString(order.substringAfterLast('/'))
+
+    /** 5 de A·Corte entram na Pintura da OS ao custo da reserva, R$ 4,00, como o Estoque as entrega. */
+    private fun receive(order: String, movement: UUID = UUID.randomUUID()) =
+        demand.receive(plant, id(order), listOf(StockPart(movement, 0, 1, 5, UnitCost.of(BigDecimal("4")))))
+
+    private fun paint() = read("$units/stock/materials/${paint.id}")
+
+    private fun releases() = paint()["releases"].toList().map { it["orderId"].stringValue() to it["quantity"].stringValue() }
+
+    /**
+     * A OS com 0,10 L de tinta por kit no Corte reserva os 10 L; outra fica com falta. Com 5 peças em Pintura, a primeira não
+     * corta 5 e devolve 0,5 L, que a outra reserva.
+     */
+    @Test fun receivingStockPartsReducesTheMaterialReservation() {
+        val order = releasedOrder(paintStock = "10", paintPerKit = 0.1)
+        val waiting = anotherOrder(withShortage = true)
+        val movement = UUID.randomUUID()
+        receive(order, movement)
+        receive(order, movement)
+        assertEquals(listOf(order.substringAfterLast('/') to "0.5"), releases())
+        assertEquals("10", paint()["reserved"].stringValue())
+        assertEquals("9.5", read(waiting)["shortages"].single()["quantity"].stringValue())
+        val steps = read("$order/execution")["pieces"].single()["steps"]
+        assertEquals(listOf("95", "5"), listOf(steps[0]["available"].stringValue(), steps[1]["available"].stringValue()))
+        assertEquals("5", steps[1]["fromStock"].stringValue())
+    }
+
+    /** A OS que já baixou os 10 L reservados e mais 2 (estoque negativo) não tem o que devolver: a reserva não fica negativa. */
+    @Test fun reductionNeverGoesBelowWhatIsLeft() {
+        val order = releasedOrder(paintStock = "10", paintPerKit = 0.1)
+        val used = listOf(mapOf("materialId" to paint.id, "quantity" to "12"))
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 50, "consumption" to used))
+        receive(order)
+        assertEquals(emptyList<Any>(), releases())
+        assertEquals(listOf("0", "-2"), listOf("reserved", "physical").map { paint()[it].stringValue() })
+    }
+
+    /** Das 5 de A·Corte recebidas, a Pintura apontou 98 de 100: o encerramento devolve 2 a A·Corte, pelo custo da reserva. */
+    @Test fun closingAnOrderGivesBackUnusedStockParts() {
+        val order = releasedOrder()
+        receive(order)
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 95))
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 98))
+        send("$order/closure", mapOf("reason" to "Lote encerrado"))
+        send("$order/closure", mapOf("reason" to "Lote encerrado"))
+        val cut = checkNotNull(cut())
+        assertEquals(listOf("2", "2", "4.00"), listOf("physical", "free", "averageCost").map { cut[it].asString() })
+        val back = history().single()
+        val fields = listOf("kind", "stage", "orderId", "unitCost").map { back[it].asString() }
+        assertEquals(listOf("giveBack", "Corte", order.substringAfterLast('/'), "4.00"), fields)
+        assertEquals(5, read("$order/consumption")["stockParts"]["quantity"].intValue())
     }
 }

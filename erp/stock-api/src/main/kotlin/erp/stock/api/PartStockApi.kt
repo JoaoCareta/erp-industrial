@@ -47,4 +47,18 @@ interface PartStockEntries {
      * do [excess], com o movimento [reversal]. Recusa quando o livre não cobre o que sai.
      */
     fun reverse(group: GroupId, plant: PlantId, completed: Map<UUID, Long>, excess: StockedParts?, reversal: UUID, actor: Actor)
+
+    /** Devolve no encerramento da OS as [parts] do estoque que ela não usou (`GIVE_BACK`, pelo custo da reserva); publica [PartMoved]. */
+    fun giveBack(plant: PlantId, parts: List<StockedParts>, actor: Actor)
+}
+
+/**
+ * Peças do estoque recebidas por uma OS: [quantity] da peça [pieceIndex] entram na etapa [stepIndex] do roteiro dela (o tamanho
+ * do roteiro é a pronta), ao custo da reserva; [movementId] é o movimento do estoque que as reservou.
+ */
+data class StockPart(val movementId: UUID, val pieceIndex: Int, val stepIndex: Int, val quantity: Int, val unitCost: UnitCost?)
+
+/** Implementado pela Produção (ADR 0002). Na transação de quem chama; a OS já está travada. */
+interface PartDemand {
+    fun receive(plant: PlantId, order: UUID, parts: List<StockPart>)
 }

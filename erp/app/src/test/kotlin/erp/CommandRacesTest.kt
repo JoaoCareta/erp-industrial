@@ -22,6 +22,8 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.stock.api.PartDemand
+import erp.stock.api.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -39,6 +41,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
@@ -57,7 +61,11 @@ class CommandRacesTest @Autowired constructor(
     val catalog: CatalogService,
     val sheets: SheetService,
     val parts: PartSheetService,
+    val demand: PartDemand,
+    transactions: PlatformTransactionManager,
 ) {
+    private val transaction = TransactionTemplate(transactions)
+
     @MockitoBean lateinit var identity: DirectoryIdentity
 
     private val account = UUID.randomUUID()
@@ -512,6 +520,34 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 409), statuses)
         val cut = get("$unitPath/stock/parts/$wheel")["stages"].single { it["stage"].stringValue() == "Corte" }
         assertEquals(0L, cut["free"].longValue())
+    }
+
+    /**
+     * A OS de 10 kits recebeu 5 Rodas do estoque na Montagem e já montou 38 das 40: o encerramento (duas vezes) e um apontamento
+     * de 1 na Montagem travam a OS. Sai uma devolução só, com o que esperava na Montagem no estado final: 1 ou 2.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/closure",
+        "PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}",
+    )
+    fun closingAndAReportOnTheSameOrderGiveBackOnce() {
+        publish()
+        val id = UUID.randomUUID()
+        val order = "$base/$id"
+        put(order, mapOf("productId" to product, "version" to 1, "quantity" to 10))
+        put("$order/release")
+        transaction.executeWithoutResult { demand.receive(PlantId(plant), id, listOf(StockPart(UUID.randomUUID(), 0, 1, 5, null))) }
+        put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 35))
+        put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 38))
+        val closure = putting("$order/closure", mapOf("reason" to "Lote encerrado"))
+        val report = putting("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1))
+        val statuses = race(closure, closure, report)
+        assertTrue(statuses == listOf(200, 200, 200) || statuses == listOf(200, 200, 409), statuses.toString())
+        val waiting = get("$order/execution")["pieces"].single()["steps"][1]["available"].stringValue().toInt()
+        val given = db.queryForList("select quantity from piece_movement where plant_id=? and kind='giveBack'", Int::class.java, plant)
+        assertEquals(listOf(waiting), given)
     }
 
     /** Quem tem `stock.write`, sem ser administrador, lança peças (ADR 0017). */

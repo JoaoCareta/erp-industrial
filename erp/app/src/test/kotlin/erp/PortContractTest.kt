@@ -30,9 +30,12 @@ import erp.shared.web.TrustedIssuers
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import erp.stock.api.NegativeStock
+import erp.stock.api.PartDemand
 import erp.stock.api.PartStock
 import erp.stock.api.PartStockEntries
 import erp.stock.api.PricesInUse
+import erp.stock.api.ReservationLine
+import erp.stock.api.StockPart
 import erp.stock.api.StockReservations
 import erp.stock.api.WaitingOrders
 import erp.stock.application.PieceMovements
@@ -47,6 +50,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -86,6 +90,7 @@ class PortContractTest @Autowired constructor(
     private val catalog: CatalogService,
     private val pieceMovements: PieceMovements,
     private val db: JdbcTemplate,
+    private val demand: PartDemand,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -136,6 +141,22 @@ class PortContractTest @Autowired constructor(
         assertThrows<IllegalTransactionStateException> {
             partEntries.reverse(GroupId("mundo-eduk"), plant, emptyMap(), null, UUID.randomUUID(), Actor("local", "contrato"))
         }
+    }
+
+    /** O Estoque entrega peças à OS travada (ADR 0010): fora de uma transação, a Produção recusa antes de ler. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun receivingStockPartsOutsideATransactionIsRefused() {
+        assertThrows<IllegalTransactionStateException> { demand.receive(plant, order, listOf(StockPart(order, 0, 1, 1, null))) }
+    }
+
+    /** A OS que recebe peças do estoque reserva menos (Decisão 9): a OS sem reserva não tem o que devolver, e nada muda. */
+    @Test fun reducingAnOrderWithoutReservationChangesNothing() {
+        val line = ReservationLine(UUID.randomUUID(), UUID.randomUUID(), Quantity.of(BigDecimal.ONE), "Tinta", "L")
+        reservations.reduce(plant, order, listOf(line))
+        reservations.reduce(plant, order, emptyList())
+        assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())
+        assertEquals(0, db.queryForObject("select count(*) from stock_reservation where plant_id=?", Int::class.java, plant.value))
     }
 
     /** O custo do excedente (Decisão 5): a fábrica sem taxa gravada não tem R$/hora, e a etapa conta só o material. */

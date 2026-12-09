@@ -48,43 +48,51 @@ internal data class StepBalance(
     val excessAvailable: Long = 0,
     val excessDone: Long = 0,
     val excessLost: Long = 0,
+    val fromStock: Long = 0,
 )
 
 /**
  * Saldo de cada etapa do roteiro. A etapa pode receber o volume concluído na anterior, descontadas as peças já apontadas nela;
  * a primeira etapa de cada peça recebe o lote inteiro. O roteiro do produto, quando existe, é o último trecho (índice igual
  * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um. O apontamento
- * estornado não conta nos saldos nem no consumo.
+ * estornado não conta nos saldos nem no consumo. As peças do estoque ([StockParts]) saem do lote da primeira etapa e entram na
+ * etapa delas; as prontas contam direto nos kits.
  */
 object RoutingProgress {
     /** Saldos de cada etapa de cada peça e, por último, do roteiro do produto, pela ordem do roteiro. */
-    private fun balances(order: ProductionOrder, reports: List<StageReport>): List<List<StepBalance>> {
+    internal fun balances(order: ProductionOrder, reports: List<StageReport>): List<List<StepBalance>> {
         val byStep = reports.filterNot { it.reversed }.groupBy { it.pieceIndex to it.stepIndex }
-        fun route(index: Int, steps: List<RouteStep>, start: Long): List<StepBalance> {
+        fun route(index: Int, steps: List<RouteStep>, start: Long, stock: Map<Int, Long> = emptyMap()): List<StepBalance> {
             var received = start
             var arriving: Long? = null
             return steps.indices.map { stepIndex ->
                 val work = byStep[index to stepIndex].orEmpty()
                 val done = work.sumOf { it.quantity.toLong() }
                 val discarded = work.sumOf { it.lost.toLong() }
-                ExcessRules.balance(StepBalance(received - done - discarded, done, discarded), work, arriving).also {
+                val fromStock = stock[stepIndex] ?: 0
+                val lot = StepBalance(received + fromStock - done - discarded, done, discarded, fromStock = fromStock)
+                ExcessRules.balance(lot, work, arriving).also {
                     received = done
                     arriving = ExcessRules.following(work)
                 }
             }
         }
-        val pieces = order.pieces.mapIndexed { index, piece -> route(index, piece.steps, order.quantity.toLong() * piece.perKit) }
+        val pieces = order.pieces.mapIndexed { index, piece ->
+            val stock = StockParts.received(order, index)
+            route(index, piece.steps, order.quantity.toLong() * piece.perKit - stock.values.sum(), stock)
+        }
         if (order.productSteps.isEmpty()) return pieces
         return pieces + listOf(route(order.pieces.size, order.productSteps, kits(order, pieces)))
     }
 
     /**
-     * Kits que as peças já terminaram: em cada peça, o concluído na última etapa dividido pela quantidade por unidade; vale a
-     * peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro.
+     * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
+     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro.
      */
     private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>): Long =
-        order.pieces.zip(balances).filter { (piece, _) -> piece.steps.isNotEmpty() && piece.perKit > 0 }
-            .minOfOrNull { (piece, steps) -> steps.last().done / piece.perKit } ?: order.quantity.toLong()
+        order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
+            .minOfOrNull { (index, it) -> (it.second.last().done + StockParts.ready(order, index)) / it.first.perKit }
+            ?: order.quantity.toLong()
 
     /**
      * Unidades (kits, ou unidades do intermediário) que o roteiro já terminou: com roteiro do produto, o concluído na última
@@ -132,6 +140,7 @@ object RoutingProgress {
                         parameters = route[stepIndex].parameters,
                         planned = PlannedMaterials.plan(order, reports, pieceIndex, stepIndex, step.available, step.excessAvailable),
                         excess = Quantity.of(step.excessAvailable.toBigDecimal()),
+                        fromStock = Quantity.of(step.fromStock.toBigDecimal()),
                     )
                 },
                 product = piece == null,

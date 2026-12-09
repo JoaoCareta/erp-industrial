@@ -100,6 +100,16 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
         )
     }
 
+    override fun relinquish(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal) = db.update(
+        """update stock_reservation set relinquished=relinquished+?
+            where plant_id=? and material_id=? and order_id=? and quantity-consumed-relinquished >= ?""",
+        quantity,
+        plant.value,
+        material,
+        order,
+        quantity,
+    ) == 1
+
     override fun left(plant: PlantId, order: UUID, materials: Collection<UUID>): Map<UUID, BigDecimal> =
         materials.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(

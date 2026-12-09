@@ -26,6 +26,7 @@ import erp.stock.domain.ReservableAccount
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
 import erp.stock.domain.consumable
+import erp.stock.domain.relinquishable
 import erp.stock.domain.reservable
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -163,6 +164,21 @@ class ReservationService(
             reservations.relinquishRemaining(plant, material, order)
         }
         coverage.cover(plant, materials, skip = order)
+    }
+
+    /**
+     * As contas travam numa leitura só, como na baixa; o que resta da reserva é lido com elas travadas e a devolução tem teto
+     * ([relinquishable]). O que volta ao livre cobre a falta das outras OS, nunca a da própria.
+     */
+    @Transactional(propagation = MANDATORY)
+    override fun reduce(plant: PlantId, orderId: UUID, lines: List<ReservationLine>) {
+        val materials = lines.map { it.materialId }.toSet()
+        if (materials.isEmpty()) return
+        accounts.lockForReservation(plant, materials)
+        for ((material, quantity) in relinquishable(lines, reservations.left(plant, orderId, materials))) {
+            check(reservations.relinquish(plant, material, orderId, quantity)) { "A reserva travada da OS cobre a devolução" }
+        }
+        coverage.cover(plant, materials, skip = orderId)
     }
 
     override fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =

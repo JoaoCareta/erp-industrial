@@ -8234,7 +8234,8 @@
           "available",
           "completed",
           "lost",
-          "excess"
+          "excess",
+          "fromStock"
         ],
         "properties": {
           "stepIndex": {
@@ -8293,6 +8294,11 @@
             "type": "string",
             "pattern": "^[0-9]+$",
             "description": "Excedente disponível na etapa, fora do lote (available), em inteiro decimal exato; nunca vira kit."
+          },
+          "fromStock": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos."
           }
         }
       },
@@ -8703,7 +8709,16 @@
           "saving": {"type": "string", "nullable": true, "description": "Economia: soma das etapas com diferença valorada negativa, positiva. Nula sem orders.data.costs."},
           "excess": {"type": "string", "nullable": true, "description": "Excesso: soma das etapas com diferença valorada positiva, com a perda do encerramento. Nulo sem orders.data.costs."},
           "net": {"type": "string", "nullable": true, "description": "Economia líquida: economia − excesso. Nula sem orders.data.costs."},
-          "materials": {"type": "array", "items": {"$ref": "#/components/schemas/MaterialUsage"}}
+          "materials": {"type": "array", "items": {"$ref": "#/components/schemas/MaterialUsage"}},
+          "stockParts": {"allOf": [{"$ref": "#/components/schemas/StockPartsUsage"}], "nullable": true, "description": "Peças do estoque que a OS recebeu; nulo sem elas."}
+        }
+      },
+      "StockPartsUsage": {
+        "type": "object",
+        "required": ["quantity", "amount"],
+        "properties": {
+          "quantity": {"type": "integer", "format": "int32", "minimum": 1},
+          "amount": {"type": "string", "nullable": true, "description": "Valor das peças pelo custo da reserva. Nulo sem custo ou sem orders.data.costs."}
         }
       },
       "MaterialUsage": {

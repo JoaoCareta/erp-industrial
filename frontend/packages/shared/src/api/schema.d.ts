@@ -10184,6 +10184,8 @@ export interface components {
             planned?: components["schemas"]["PlannedMaterial"][];
             /** @description Excedente disponível na etapa, fora do lote (available), em inteiro decimal exato; nunca vira kit. */
             excess: string;
+            /** @description Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos. */
+            fromStock: string;
         };
         PlannedMaterial: {
             /** Format: uuid */
@@ -10328,6 +10330,14 @@ export interface components {
             /** @description Economia líquida: economia − excesso. Nula sem orders.data.costs. */
             net: string | null;
             materials: components["schemas"]["MaterialUsage"][];
+            /** @description Peças do estoque que a OS recebeu; nulo sem elas. */
+            stockParts?: components["schemas"]["StockPartsUsage"] | null;
+        };
+        StockPartsUsage: {
+            /** Format: int32 */
+            quantity: number;
+            /** @description Valor das peças pelo custo da reserva. Nulo sem custo ou sem orders.data.costs. */
+            amount: string | null;
         };
         MaterialUsage: {
             /** Format: uuid */

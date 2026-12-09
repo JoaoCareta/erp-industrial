@@ -157,6 +157,8 @@ data class StageProgress(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val planned: List<PlannedMaterial> = emptyList(),
     /** O excedente disponível na etapa, fora do lote ([available]); nunca vira kit. */
     val excess: Quantity = Quantity.ZERO,
+    /** As peças do estoque que a OS recebeu nesta etapa; já estão em [available]. */
+    val fromStock: Quantity = Quantity.ZERO,
 )
 
 /**

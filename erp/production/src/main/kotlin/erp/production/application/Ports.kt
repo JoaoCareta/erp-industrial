@@ -22,6 +22,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.notFound
+import erp.stock.api.StockPart
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
@@ -80,6 +81,12 @@ interface OrderRepository {
 
     /** A perda de cada material conferida no encerramento da OS, com o custo gravado; vazia antes do encerramento. */
     fun closure(plant: PlantId, id: UUID): List<ReportMaterial>
+}
+
+/** As peças do estoque gravadas na OS ([ProductionOrder.stockParts]); quem grava já travou a OS. */
+fun interface StockPartOrders {
+    /** Acrescenta as [parts] às peças do estoque da OS [order]; a peça com o mesmo movimento não entra de novo. */
+    fun add(plant: PlantId, order: UUID, parts: List<StockPart>)
 }
 
 /** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */

@@ -29,7 +29,7 @@ import java.util.UUID
  */
 object MaterialUse {
     /** Peças apontadas numa etapa: o lote (feitas + perdidas) e o excedente (feito + perdido). */
-    private data class Pieces(val lot: Long, val excess: Long = 0) {
+    internal data class Pieces(val lot: Long, val excess: Long = 0) {
         val all get() = lot + excess
 
         operator fun plus(other: Pieces) = Pieces(lot + other.lot, excess + other.excess)
@@ -66,7 +66,7 @@ object MaterialUse {
             .mapValues { (_, perKit) -> perKit.fold(BigDecimal.ZERO, BigDecimal::add) * quantity.toBigDecimal() }
 
     /** O consumo na etapa das [units] peças (ou kits) apontadas depois de [before]: os insumos da peça e o material da etapa. */
-    private fun automatic(order: ProductionOrder, pieceIndex: Int, stepIndex: Int, before: Pieces, units: Pieces): Map<UUID, BigDecimal> {
+    internal fun automatic(order: ProductionOrder, pieceIndex: Int, stepIndex: Int, before: Pieces, units: Pieces): Map<UUID, BigDecimal> {
         fun share(perUnit: BigDecimal, count: Long) = (perUnit * count.toBigDecimal()).setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
         val steps = order.stepMaterials(pieceIndex, stepIndex).groupBy({ it.first }, { it.second }).mapValues { (_, perUnit) ->
             perUnit.fold(BigDecimal.ZERO) { sum, each -> sum + share(each, before.all + units.all) - share(each, before.all) }
@@ -107,12 +107,14 @@ object MaterialUse {
 
     /**
      * Correção 1 da Fase 7 (decisão do controlador): o item direto sai na última etapa, pelos kits que o roteiro terminou entre
-     * [before] e [after], com conta cumulativa: com o lote inteiro terminado, sai o necessário inteiro da OS.
+     * [before] e [after], com conta cumulativa: com o lote inteiro terminado, sai o necessário inteiro da OS. Sem apontamento
+     * vivo, nenhum kit saiu: os kits das peças prontas do estoque levam o item direto no primeiro apontamento.
      */
     private fun direct(order: ProductionOrder, before: List<StageReport>, after: List<StageReport>): Map<UUID, BigDecimal> {
         val lot = order.quantity.toBigDecimal()
         fun BigDecimal.consumed(kits: Long) = (this * kits.toBigDecimal()).divide(lot, Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
-        val (from, to) = RoutingProgress.finished(order, before) to RoutingProgress.finished(order, after)
+        fun kits(reports: List<StageReport>) = if (reports.all { it.reversed }) 0 else RoutingProgress.finished(order, reports)
+        val (from, to) = kits(before) to kits(after)
         return order.direct().mapValues { (_, total) -> total.consumed(to) - total.consumed(from) }.filterValues { it.signum() != 0 }
     }
 

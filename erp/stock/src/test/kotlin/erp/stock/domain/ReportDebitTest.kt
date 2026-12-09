@@ -53,4 +53,13 @@ class ReportDebitTest {
         assertEquals("A unidade de medida da ficha difere da unidade do estoque", wrongUnit.message)
         assertThrows<DomainError.Conflict> { consumable(listOf(line(plate, "0.0000001")), free(plate to "1"), emptyMap()) }
     }
+
+    /** A OS que recebeu peças do estoque devolve no máximo o que resta da reserva (Decisão 9); o resto zerado ou negativo, nada. */
+    @Test fun aReductionNeverGoesBelowWhatIsLeft() {
+        val lines = listOf(line(plate, "0.5"), line(box, "3"), line(plate, "0.25"))
+        val left = mapOf(plate to BigDecimal("1"), box to BigDecimal("2"))
+        assertEquals(mapOf(plate to "0.75", box to "2"), relinquishable(lines, left).mapValues { it.value.toPlainString() })
+        assertEquals(mapOf(plate to "0.5"), relinquishable(lines, mapOf(plate to BigDecimal("0.5"))).mapValues { it.value.toPlainString() })
+        assertEquals(emptyMap<UUID, Any>(), relinquishable(lines, mapOf(plate to BigDecimal("-1"), box to BigDecimal.ZERO)))
+    }
 }

@@ -1,0 +1,157 @@
+package erp
+
+import erp.production.api.OrderMaterial
+import erp.production.api.OrderOutput
+import erp.production.api.OrderPiece
+import erp.production.api.PieceInput
+import erp.production.api.StageReport
+import erp.production.domain.MaterialUse
+import erp.production.domain.ProductionOrder
+import erp.production.domain.RoutingProgress
+import erp.production.domain.StageCommand
+import erp.production.domain.StepTotal
+import erp.production.domain.StockParts
+import erp.shared.kernel.ParameterKind
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
+import erp.shared.kernel.UnitCost
+import erp.stock.api.StockPart
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * Peças do estoque na OS (Decisões 3, 4, 8 e 9 do plano do estoque de peças): a OS de 100 Painéis (1 por kit) corta, dobra e
+ * pinta. As peças recebidas na etapa k não passam pelas anteriores: a primeira etapa corta menos e a etapa k recebe mais.
+ */
+@Tag("unit")
+class StockPartsRulesTest {
+    private val now = Instant.parse("2026-12-09T12:00:00Z")
+    private val part = UUID.randomUUID()
+    private val panel = OrderPiece("Painel", 1, listOf(RouteStep("Corte"), RouteStep("Dobra"), RouteStep("Pintura")), part)
+    private val order =
+        ProductionOrder(UUID.randomUUID(), 3, UUID.randomUUID(), "PN", "Painel", 1, 100, now, now, listOf(panel), emptyList())
+
+    private fun q(text: String) = Quantity.of(text.toBigDecimal())
+
+    private fun stock(step: Int, quantity: Int, cost: String? = "4") =
+        StockPart(UUID.randomUUID(), 0, step, quantity, cost?.let { UnitCost.of(it.toBigDecimal()) })
+
+    private fun report(step: Int, done: Int, lost: Int = 0) = StageReport(UUID.randomUUID(), 0, step, done, emptyList(), "Ana", now, lost)
+
+    private fun steps(on: ProductionOrder, reports: List<StageReport> = emptyList()) = RoutingProgress.of(on, reports).pieces.single().steps
+
+    @Test fun stockPartsCutLessAndJoinTheNextStep() {
+        val received = order.copy(stockParts = listOf(stock(1, 5)))
+        val before = steps(received)
+        assertEquals(listOf(q("95"), q("5")), before.take(2).map { it.available })
+        assertEquals(listOf(Quantity.ZERO, q("5"), Quantity.ZERO), before.map { it.fromStock })
+        assertEquals(q("100"), steps(received, listOf(report(0, 95)))[1].available)
+    }
+
+    @Test fun readyStockCountsInKitsButNotInCompletedParts() {
+        val received = order.copy(stockParts = listOf(stock(3, 5)))
+        val reports = listOf(report(0, 95), report(1, 95), report(2, 95))
+        assertEquals(100L, RoutingProgress.finished(received, reports))
+        assertEquals(5L, RoutingProgress.finished(received, emptyList()))
+        val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
+        assertEquals(mapOf(part to 95L), ProductionOrder.completedParts(listOf(received), progress) { emptyList() })
+        assertEquals(q("95"), steps(received, reports).last().completed)
+    }
+
+    @Test fun needIsTheLotNotYetStarted() {
+        assertEquals(100, StockParts.need(order, emptyList(), 0))
+        assertEquals(40, StockParts.need(order, listOf(report(0, 60)), 0))
+        assertEquals(40, StockParts.need(order, listOf(report(0, 58, lost = 2), report(1, 30)), 0))
+        assertEquals(35, StockParts.need(order.copy(stockParts = listOf(stock(2, 5))), listOf(report(0, 60)), 0))
+        assertEquals(0, StockParts.need(order, listOf(report(0, 100)), 0))
+        assertEquals(0, StockParts.need(order.copy(pieces = listOf(panel.copy(steps = emptyList()))), emptyList(), 0))
+    }
+
+    @Test fun targetFollowsTheDestinationRoute() {
+        val route = panel.steps
+        assertNull(StockParts.target(route.filterNot { it.name == "Dobra" }, "Dobra"))
+        assertEquals(2, StockParts.target(route, "Dobra"))
+        assertEquals(1, StockParts.target(route, "Corte"))
+        assertEquals(3, StockParts.target(route, null))
+        assertEquals(2, StockParts.target(route.take(2), "Dobra"))
+    }
+
+    /**
+     * O Lado (2 por kit) de 50 kits corta (placa de 10 peças, 1 placa por corte), pinta (0,20 L de tinta por kit) e monta; a
+     * caixa é item direto. 5 peças em Montagem não cortam nem pintam: 0,5 L de tinta e nenhuma placa; 10, 1 placa e 1 L.
+     */
+    @Test fun materialReleaseIsProportional() {
+        val plate = OrderMaterial(UUID.randomUUID(), "Placa", UUID.randomUUID(), "PL", q("0.1"), q("10"))
+        val paint = OrderMaterial(UUID.randomUUID(), "Tinta", UUID.randomUUID(), "L", q("0.2"), q("10"))
+        val box = OrderMaterial(UUID.randomUUID(), "Caixa", UUID.randomUUID(), "un", q("1"), q("50"))
+        val painting = StepParameter(
+            ParameterKind.MATERIAL,
+            "Tinta",
+            materialId = paint.materialId,
+            unitId = paint.unitId,
+            quantity = "0.2".toBigDecimal(),
+        )
+        val side = OrderPiece(
+            "Lado",
+            2,
+            listOf(RouteStep("Corte"), RouteStep("Pintura", parameters = listOf(painting)), RouteStep("Montagem")),
+            part,
+            listOf(PieceInput(plate.materialId, "Corte", piecesPerPlate = 10, platesPerCut = 1)),
+        )
+        val sides = order.copy(quantity = 50, pieces = listOf(side), materials = listOf(plate, paint, box))
+        fun released(on: ProductionOrder, quantity: Int, step: Int = 2) =
+            StockParts.materialsToRelease(on, listOf(stock(step, quantity))).associate { it.name to it.quantity }
+        assertEquals(mapOf("Tinta" to q("0.5")), released(sides, 5))
+        assertEquals(mapOf("Placa" to q("1"), "Tinta" to q("0.5")), released(sides.copy(stockParts = listOf(stock(2, 5))), 5))
+        assertEquals(mapOf("Placa" to q("1"), "Tinta" to q("1")), released(sides, 10))
+        assertEquals(mapOf("Placa" to q("1")), released(sides, 10, step = 1))
+        val line = StockParts.materialsToRelease(sides, listOf(stock(2, 10))).first { it.name == "Placa" }
+        assertEquals(listOf<Any>(plate.materialId, plate.unitId, "PL"), listOf(line.materialId, line.unitId, line.unitCode))
+    }
+
+    /** Os kits das peças prontas do estoque levam o item direto (a caixa) no primeiro apontamento, nunca antes. */
+    @Test fun readyStockKitsTakeTheirBoxAtTheFirstReport() {
+        val ink = OrderMaterial(UUID.randomUUID(), "Tinta", UUID.randomUUID(), "L", q("0.1"), q("10"))
+        val box = OrderMaterial(UUID.randomUUID(), "Caixa", UUID.randomUUID(), "un", q("1"), q("100"))
+        val inked = panel.copy(inputs = listOf(PieceInput(ink.materialId, "Corte", q("0.1"))))
+        val boxed = order.copy(pieces = listOf(inked), materials = listOf(ink, box), stockParts = listOf(stock(3, 5)))
+        assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(boxed, emptyList()))
+        val first = MaterialUse.planned(boxed, emptyList(), StageCommand(0, 0, 10))
+        assertEquals(listOf(q("1"), q("5")), listOf(ink, box).map { Quantity.of(checkNotNull(first[it.materialId])) })
+        val cut = report(0, 10)
+        assertEquals(null, MaterialUse.planned(boxed, listOf(cut), StageCommand(0, 0, 10))[box.materialId])
+        val again = MaterialUse.planned(boxed, listOf(cut.copy(reversed = true)), StageCommand(0, 0, 10))
+        assertEquals(q("5"), Quantity.of(checkNotNull(again[box.materialId])))
+    }
+
+    @Test fun closingReturnsWhatIsStillWaiting() {
+        assertEquals(
+            2,
+            StockParts.leftovers(order.copy(stockParts = listOf(stock(1, 5))), listOf(report(0, 95), report(1, 98))).single().second,
+        )
+        val first = stock(1, 3, "4")
+        val second = stock(1, 2, null)
+        val received = order.copy(stockParts = listOf(first, second, stock(3, 4)))
+        assertEquals(listOf(first to 3, second to 2), StockParts.leftovers(received, listOf(report(0, 91))))
+        assertEquals(listOf(first to 2), StockParts.leftovers(received, listOf(report(0, 91), report(1, 94))))
+        assertEquals(emptyList<Any>(), StockParts.leftovers(received, listOf(report(0, 91), report(1, 96))))
+        assertEquals("Corte", StockParts.stage(received, first))
+    }
+
+    /** A OS de subproduto nunca recebe peças do estoque; a mesma peça recebida de novo não entra duas vezes. */
+    @Test fun onlyNewPartsOfAProductOrderAreReceived() {
+        val first = stock(1, 5)
+        val received = order.copy(stockParts = listOf(first))
+        val other = stock(1, 2)
+        assertEquals(listOf(other), StockParts.receivable(received, listOf(first, other)))
+        val subproduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
+        val refusal = assertThrows<IllegalStateException> { StockParts.receivable(subproduct, listOf(other)) }
+        assertEquals("A OS de subproduto não recebe peças do estoque", refusal.message)
+    }
+}

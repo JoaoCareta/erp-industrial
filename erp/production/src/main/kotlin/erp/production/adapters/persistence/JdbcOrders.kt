@@ -1,9 +1,6 @@
 package erp.production.adapters.persistence
 
 import erp.production.api.MaterialShortage
-import erp.production.api.OrderMaterial
-import erp.production.api.OrderOutput
-import erp.production.api.OrderPiece
 import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
 import erp.production.domain.ProductionOrder
@@ -11,30 +8,14 @@ import erp.production.domain.ReportMaterial
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.RouteStep
 import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper
-import tools.jackson.module.kotlin.readValue
 import java.util.UUID
 
 @Repository
 class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) : OrderRepository {
-    private val order = RowMapper { row, _ ->
-        ProductionOrder(
-            row.getObject("id", UUID::class.java), row.getLong("plant_number"), row.getObject("product_id", UUID::class.java),
-            row.getString("product_code"), row.getString("product_name"), row.getInt("version"), row.getInt("quantity"),
-            row.moment("created_at"), row.instant("released_at"),
-            json.readValue<List<OrderPiece>>(row.getString("pieces")), json.readValue<List<OrderMaterial>>(row.getString("materials")),
-            row.instant("closed_at"), row.getString("closure_reason"),
-            row.getString("stock_output")?.let {
-                json.readValue<OrderOutput>(it)
-            },
-            row.getString("shortage")?.let { json.readValue<List<MaterialShortage>>(it) }.orEmpty(),
-            row.getString("product_steps")?.let { json.readValue<List<RouteStep>>(it) }.orEmpty(),
-        )
-    }
+    private val order = orderRows(json)
 
     override fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder> = db.query(
         "select * from production_order where plant_id=? and plant_number<? order by plant_number desc limit ?",

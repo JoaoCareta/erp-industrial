@@ -1,6 +1,7 @@
 package erp.production.adapters.persistence
 
 import erp.production.api.Consumption
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -21,13 +22,16 @@ import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.plain
+import erp.stock.api.StockPart
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.readValue
+import java.math.BigDecimal
 import java.sql.ResultSet
 import java.time.Instant
 import java.time.LocalDateTime
@@ -43,6 +47,38 @@ internal fun ResultSet.reportMaterial() = ReportMaterial(
     Quantity.of(getBigDecimal("actual")),
     getBigDecimal("unit_cost")?.let(UnitCost::of),
 )
+
+/** A peça do estoque como a coluna `stock_parts` a guarda: o custo da reserva em reais, sem o tipo do kernel. */
+private data class StoredStockPart(
+    val movementId: UUID,
+    val pieceIndex: Int,
+    val stepIndex: Int,
+    val quantity: Int,
+    val unitCost: BigDecimal?,
+)
+
+private fun ObjectMapper.stockParts(text: String?): List<StockPart> = text?.let { readValue<List<StoredStockPart>>(it) }.orEmpty()
+    .map { StockPart(it.movementId, it.pieceIndex, it.stepIndex, it.quantity, it.unitCost?.let(UnitCost::of)) }
+
+/** A lista de uma coluna JSON que pode ser nula; nula, vazia. */
+private inline fun <reified T> ObjectMapper.list(text: String?): List<T> = text?.let { readValue<List<T>>(it) }.orEmpty()
+
+private fun ObjectMapper.output(text: String?): OrderOutput? = text?.let { readValue<OrderOutput>(it) }
+
+/** A linha de `production_order`, com as colunas JSON lidas por [json]. */
+internal fun orderRows(json: ObjectMapper) = RowMapper { row, _ ->
+    ProductionOrder(
+        row.getObject("id", UUID::class.java), row.getLong("plant_number"), row.getObject("product_id", UUID::class.java),
+        row.getString("product_code"), row.getString("product_name"), row.getInt("version"), row.getInt("quantity"),
+        row.moment("created_at"), row.instant("released_at"),
+        json.readValue<List<OrderPiece>>(row.getString("pieces")), json.readValue<List<OrderMaterial>>(row.getString("materials")),
+        row.instant("closed_at"), row.getString("closure_reason"),
+        json.output(row.getString("stock_output")),
+        json.list<MaterialShortage>(row.getString("shortage")),
+        json.list<RouteStep>(row.getString("product_steps")),
+        json.stockParts(row.getString("stock_parts")),
+    )
+}
 
 /** Coluna de data e hora obrigatória. */
 internal fun ResultSet.moment(column: String): Instant = getObject(column, LocalDateTime::class.java).toInstant(ZoneOffset.UTC)

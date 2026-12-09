@@ -57,6 +57,14 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         part,
     )
 
+    override fun forMoves(plant: PlantId, ids: Collection<UUID>, parts: Collection<UUID>): List<PartEvent> = db.query(
+        "select * from piece_movement where plant_id=? and (id in (${ids.toList().marks()}) or part_id in (${parts.toList().marks()})) order by created_at,id",
+        event,
+        plant.value,
+        *ids.toTypedArray(),
+        *parts.toTypedArray(),
+    )
+
     override fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry> {
         val after = pageCursor(cursor, 2) { listOf(LocalDateTime.parse(it[0]), UUID.fromString(it[1])) }
         val rows = named.query(PAGE, pageArgs(plant, part, after)) { row, n ->
