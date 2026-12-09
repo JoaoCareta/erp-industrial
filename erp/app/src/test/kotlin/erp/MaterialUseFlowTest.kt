@@ -339,8 +339,9 @@ class MaterialUseFlowTest @Autowired constructor(
     }
 
     /**
-     * V15: o apontamento anterior à lista vira linhas com previsto = real = o que a baixa dele tirou do estoque. O ensaio roda o
-     * preenchimento da migração numa cópia vazia da tabela e compara com o que o apontamento novo gravou sem ajuste.
+     * V16: o apontamento anterior à lista vira linhas com previsto = real = o que a baixa dele tirou do estoque. O ensaio roda o
+     * preenchimento da migração duas vezes numa cópia vazia da tabela (idempotente: a segunda não copia nada) e compara com o
+     * que o apontamento novo gravou sem ajuste.
      */
     @Test fun theMigrationCopiesEachOldReportFromItsStockDebit() {
         publishVillage()
@@ -351,20 +352,24 @@ class MaterialUseFlowTest @Autowired constructor(
         val (cut, glued) = UUID.randomUUID() to UUID.randomUUID()
         ok(list(order, 0, 0, 30, key = cut))
         ok(list(order, 0, 1, 10, key = glued))
-        val migration = javaClass.getResource("/db/erp/V15__production_report_materials.sql")?.readText().orEmpty()
+        val migration = javaClass.getResource("/db/erp/V16__production_report_materials_from_movements.sql")?.readText().orEmpty()
         val backfill = Regex("""insert into production_report_material[\s\S]*?;""").find(migration)?.value
         db.execute("create temporary table report_material_copy like production_report_material")
-        db.execute(
-            checkNotNull(backfill) {
-                "V15 sem o preenchimento"
-            }.trimEnd(';').replace("production_report_material", "report_material_copy"),
-        )
+        val fill = checkNotNull(backfill) {
+            "V16 sem o preenchimento"
+        }.trimEnd(';').replace("production_report_material", "report_material_copy")
+        repeat(2) { db.execute(fill) }
         val copied = db.queryForList(
             "select request_id,material_id,planned,actual,unit_cost from report_material_copy where request_id in (?,?)",
             cut,
             glued,
-        ).map { row -> row.values.map { it?.let(::plain) } }.toSet()
-        assertEquals(setOf(cut, glued).flatMap { key -> recorded(key).map { listOf(key.toString()) + it } }.toSet(), copied)
+        ).map { row -> row.values.map { it?.let(::plain) } }
+        assertEquals(
+            setOf(cut, glued).flatMap { key ->
+                recorded(key).map { listOf(key.toString()) + it }
+            }.sortedBy { it.toString() },
+            copied.sortedBy { it.toString() },
+        )
     }
 
     private fun JsonNode.texts(vararg fields: String) = fields.map { this[it]?.takeUnless(JsonNode::isNull)?.asString() }
