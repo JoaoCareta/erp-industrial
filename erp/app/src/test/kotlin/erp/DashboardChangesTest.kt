@@ -97,6 +97,29 @@ class DashboardChangesTest @Autowired constructor(
         assertNull(alert())
     }
 
+    /** Economia: o material que fica negativo só pela reserva, sem nenhuma baixa, aparece no Painel sem número de OS. */
+    @Test fun negativeStockAlertWithoutAConsumptionHasNoOrderNumber() {
+        val code = UUID.randomUUID().toString()
+        val group = GroupId("mundo-eduk")
+        val category = catalog.save(group, Kind.CATEGORY, ItemInput(code, "Madeira"), null)
+        val unit = catalog.save(group, Kind.UNIT, ItemInput(code, "Placa", "contagem"), null)
+        val plate = catalog.save(group, Kind.MATERIAL, ItemInput(code, "Painel", categoryId = category.id, unitId = unit.id), null)
+        created.addAll(listOf(category.id, unit.id, plate.id))
+        db.update(
+            "insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code) values('eduk',?,?,'Painel',?,?)",
+            plate.id,
+            code,
+            unit.id,
+            code,
+        )
+        db.update("insert into stock_reservation(plant_id,material_id,order_id,quantity) values('eduk',?,?,3)", plate.id, UUID.randomUUID())
+        val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
+        val rows = json.readTree(mvc.get("/api/units/eduk/dashboard/current/stock-alerts") { with(admin) }.andReturn().response.contentAsString)["rows"]
+        val shown = checkNotNull(rows.values().firstOrNull { it["materialId"].stringValue() == plate.id.toString() })
+        assertEquals("-3", shown["free"].stringValue())
+        assertTrue(shown["orderNumber"] == null || shown["orderNumber"].isNull)
+    }
+
     /** Caracterização (Fase 0): o catálogo acorda todas as fábricas do grupo, e a administração só a sua, depois do commit. */
     @Test fun catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant() {
         val group = UUID.randomUUID().toString()

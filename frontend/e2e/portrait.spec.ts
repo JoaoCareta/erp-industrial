@@ -64,7 +64,7 @@ async function readScreen(page: Page): Promise<Screen & { loading: boolean }> {
       columns: all("thead th, [role=columnheader]", text),
       fields: all("input:not([type=hidden]), select, textarea", name),
       // Só o que está à vista: um bloco fechado (como o histórico do Kanban) não consulta até ser aberto.
-      loading: (scope as HTMLElement).innerText.includes("Consultando"),
+      loading: /Consultando|Carregando/.test((scope as HTMLElement).innerText),
     };
   }, DATA_AREAS);
   return {
