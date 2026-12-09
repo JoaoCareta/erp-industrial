@@ -185,7 +185,8 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(emptyMap<String, String>(), planned("pieceIndex=0&stepIndex=0&quantity=3"))
         assertEquals(mapOf("Placa branca pintada" to "2 PL-$code"), planned("pieceIndex=0&stepIndex=0&quantity=30&lost=10"))
         assertEquals(mapOf("Cola" to "5 G-$code"), planned("pieceIndex=0&stepIndex=1&quantity=10"))
-        assertEquals(404, mvc.get("$order/planned-materials?pieceIndex=0&stepIndex=9&quantity=1") { with(admin) }.andReturn().response.status)
+        val outside = mvc.get("$order/planned-materials?pieceIndex=0&stepIndex=9&quantity=1") { with(admin) }.andReturn()
+        assertEquals(404, outside.response.status)
     }
 
     /**
