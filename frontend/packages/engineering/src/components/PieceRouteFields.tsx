@@ -65,7 +65,7 @@ export function PieceRouteFields({ piece, update, all, onCatalog, per = "kit" }:
       onCatalog={onCatalog}
       per={per}
       materials={per === "kit"}
-      extra={(step) => step.name === cuttingStep(piece.steps) && <CutFields piece={piece} update={update} per={per} />}
+      extra={{ step: cuttingStep(piece.steps), node: <CutFields piece={piece} update={update} per={per} /> }}
     />
   );
 }

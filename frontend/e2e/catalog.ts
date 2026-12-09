@@ -43,13 +43,12 @@ export async function countingUnit(request: APIRequestContext, authorization: st
  * acha o setor pelo nome. O setor que já existe volta como está.
  */
 export async function stepSectors(request: APIRequestContext, authorization: string, names: string[]) {
-  for (const name of names) {
-    const response = await request.post("/api/units/eduk/user-administration/sectors", {
-      headers: { authorization },
-      data: { name },
-    });
-    expect(response.ok(), await response.text()).toBe(true);
-  }
+  const responses = await Promise.all(
+    names.map((name) =>
+      request.post("/api/units/eduk/user-administration/sectors", { headers: { authorization }, data: { name } }),
+    ),
+  );
+  for (const response of responses) expect(response.ok(), response.statusText()).toBe(true);
 }
 
 /** Aponta todas as etapas da OS liberada: a conferência só aceita o que a última etapa concluiu. */

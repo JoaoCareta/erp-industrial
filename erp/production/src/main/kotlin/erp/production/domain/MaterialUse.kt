@@ -65,11 +65,11 @@ object MaterialUse {
         return order.pieces.getOrNull(pieceIndex)?.let { automatic(it, stepIndex, before, units) }.orEmpty().plus(steps)
     }
 
-    /** A OS do formato novo: alguma peça tem ficha com insumos, e todo material dela tem baixa automática (composição, 7.2). */
+    /** A OS do formato novo: alguma peça tem ficha com insumos, e cada material dela tem baixa automática (composição, 7.2). */
     private fun ProductionOrder.partSheets() = pieces.any { it.inputs.isNotEmpty() }
 
     /**
-     * O material com baixa automática: todo material da OS do formato novo; na OS do formato antigo (a peça com roteiro na
+     * O material com baixa automática: qualquer material da OS do formato novo; na OS do formato antigo (a peça com roteiro na
      * linha), só o que as etapas cobrem inteiro (decisão A do merge do #44 no #45). O resto da OS antiga, a placa e os itens
      * diretos, segue com o consumo informado pelo operador, sem baixa no fim e sem virar perda.
      */

@@ -1,4 +1,4 @@
-import React, { useContext, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import React, { useContext, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Catalog, Kind } from "../domain/catalog";
 import { cleanText, normalizeSteps, standardSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
 import { SectorSteps, TypedSteps } from "./SectorSteps";
@@ -12,7 +12,8 @@ type Props = {
   all: Catalog;
   onCatalog: (kind: Kind) => void;
   /** Campos a mais no cartão de uma etapa, como os do corte. */
-  extra?: (step: RouteStep) => ReactNode;
+  /** O conteúdo a mais no cartão de uma etapa, pelo nome dela. */
+  extra?: { step?: string; node: ReactNode };
   /** Unidade do tempo e do material dos parâmetros: por kit no produto, por peça ou por unidade do subproduto. */
   per?: Per;
   /** A ficha da peça e a do subproduto não têm material na etapa: o insumo da peça marca onde é consumido. */
@@ -98,6 +99,7 @@ export function RouteEditor({
     const typedName = typed.steps.find((s) => same(s, name));
     if (typedName) typed.remove(typedName);
   }
+  const unit = useMemo(() => ({ per, materials }), [per, materials]);
   const dragged = useRef<number | null>(null);
   function move(from: number, to: number) {
     if (to < 0 || to >= steps.length || from === to) return;
@@ -127,7 +129,7 @@ export function RouteEditor({
     },
   });
   return (
-    <StepUnit.Provider value={{ per, materials }}>
+    <StepUnit.Provider value={unit}>
       <div className="route-editor">
         <strong>{title}</strong>
         <div className="route-choices">
@@ -155,7 +157,7 @@ export function RouteEditor({
               all={all}
               onCatalog={onCatalog}
             >
-              {extra?.(step)}
+              {extra?.step === step.name && extra.node}
             </StepCard>
           ))}
         </ol>
