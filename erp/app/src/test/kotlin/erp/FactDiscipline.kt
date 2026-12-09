@@ -19,9 +19,11 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Role
 import org.springframework.context.event.EventListener
+import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DelegatingDataSource
 import org.springframework.stereotype.Component
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.InvocationTargetException
@@ -58,19 +60,28 @@ class FactDiscipline {
         useCase.last = written.get()
     }
 
-    /** Cerca o caso de uso mais externo (`@Transactional` da camada de aplicação) e confere os fatos ao sair sem erro. */
+    /**
+     * Cerca o caso de uso mais externo (`@Transactional` da camada de aplicação) e confere os fatos ao sair sem erro. A
+     * transação própria (`REQUIRES_NEW`, como a reserva automática depois do commit de quem publicou) é outro caso de uso: as
+     * gravações dela não contam para o de fora.
+     */
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
     fun factDisciplineAdvisor(): Advisor = DefaultPointcutAdvisor(
         AnnotationMatchingPointcut(null, Transactional::class.java, true),
         MethodInterceptor { call ->
-            if (running.get() != null) return@MethodInterceptor call.proceed()
-            val useCase = UseCase(written.get())
+            val outer = running.get()
+            val own =
+                AnnotatedElementUtils.findMergedAnnotation(call.method, Transactional::class.java)?.propagation == Propagation.REQUIRES_NEW
+            if (outer != null && !own) return@MethodInterceptor call.proceed()
+            val before = written.get()
+            val useCase = UseCase(before)
             running.set(useCase)
             val result = try {
                 call.proceed()
             } finally {
-                running.remove()
+                running.set(outer)
+                if (outer != null) written.set(before)
             }
             val fact = useCase.fact
             if (fact != null) {

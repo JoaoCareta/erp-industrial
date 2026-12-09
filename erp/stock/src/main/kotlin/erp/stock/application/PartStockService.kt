@@ -77,7 +77,7 @@ class PartStockService(
         val (event, isNew) = PartLedger(movements.forMove(plant, move.id, part)).move(move, current)
         if (isNew) {
             movements.insert(plant, event, actor)
-            events.publishEvent(PartMoved(plant, part, move.stage))
+            events.publishEvent(PartMoved(plant, group, part, move.stage))
         }
         return detail(group, plant, entry, routes, null, costs)
     }

@@ -134,7 +134,7 @@ class ProductionOrderController(
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
         authorizer.require(actor, Permission.ORDERS_RELEASE, PlantId(plant))
-        val released = lifecycle.release(PlantId(plant), id, actor, input?.withShortage == true)
+        val released = lifecycle.release(reading.group, PlantId(plant), id, actor, input?.withShortage == true)
         return visibility.fullOrder(PlantId(plant), reading, released)
     }
 }

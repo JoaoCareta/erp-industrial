@@ -379,6 +379,9 @@ erp.shared.kernel.Shown.Reais
 erp.shared.kernel.StepParameter
   {"kind":"time","name":"name-a","minutes":7.25,"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25,"text":"text-a"}
   {"kind":"info","name":"name-b","minutes":3.50,"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50,"text":"text-b"}
+erp.stock.domain.Allocation
+  {"need":{"orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","pieceIndex":7,"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","quantity":7,"targets":[{"stage":"stage-a","stepIndex":7}]},"target":{"stage":"stage-a","stepIndex":7},"quantity":7}
+  {"need":{"orderId":"8d917831-3202-3edd-a543-211c39bdd804","pieceIndex":3,"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","quantity":3,"targets":[{"stage":"stage-b","stepIndex":3}]},"target":{"stage":"stage-b","stepIndex":3},"quantity":3}
 erp.stock.domain.ConsumptionDraw
   {"fromReserve":7.25,"fromFree":7.25,"beyondFree":7.25,"reserved":14.50}
   {"fromReserve":3.50,"fromFree":3.50,"beyondFree":3.50,"reserved":7.00}

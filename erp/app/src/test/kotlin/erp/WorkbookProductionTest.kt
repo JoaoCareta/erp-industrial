@@ -88,7 +88,7 @@ class WorkbookProductionTest @Autowired constructor(
                 line.unitId,
             )
         }
-        orders.release(PlantId(plant), order.id, Actor("ensaio", "responsável"))
+        orders.release(GroupId(group), PlantId(plant), order.id, Actor("ensaio", "responsável"))
         for ((index, line) in order.materials.withIndex()) {
             val balance = stock.balance(GroupId(group), PlantId(plant), line.materialId)
             assertEquals(requirements[index], balance.reserved.value.stripTrailingZeros())

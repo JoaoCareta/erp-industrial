@@ -69,6 +69,12 @@ fun relinquishable(lines: List<ReservationLine>, left: Map<UUID, BigDecimal>): M
         asked.fold(BigDecimal.ZERO, BigDecimal::add).min(left[material] ?: BigDecimal.ZERO)
     }.filterValues { it.signum() > 0 }
 
+/** [relinquishable] de cada OS ([lines]: OS → linhas; [left]: OS → material → o que resta), como (OS, material, quantidade). */
+fun relinquishable(lines: Map<UUID, List<ReservationLine>>, left: Map<UUID, Map<UUID, BigDecimal>>): List<Triple<UUID, UUID, BigDecimal>> =
+    lines.flatMap { (order, asked) ->
+        relinquishable(asked, left[order].orEmpty()).map { (material, quantity) -> Triple(order, material, quantity) }
+    }
+
 /**
  * A baixa de um apontamento ([lines]) contra as contas travadas ([accounts]) e o que resta da reserva da OS ([left]). Nada é
  * recusado por falta de saldo: o que passar da reserva e do livre deixa o estoque negativo (Economia). Só o material sem conta

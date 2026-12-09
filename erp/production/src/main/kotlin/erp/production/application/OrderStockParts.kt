@@ -1,6 +1,8 @@
 package erp.production.application
 
 import erp.engineering.api.ProductionCatalog
+import erp.production.api.StageReport
+import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
 import erp.production.domain.StockParts
 import erp.shared.kernel.Actor
@@ -8,6 +10,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.PartDemand
 import erp.stock.api.PartStockEntries
+import erp.stock.api.StockNeed
 import erp.stock.api.StockPart
 import erp.stock.api.StockReservations
 import erp.stock.api.StockedParts
@@ -34,20 +37,62 @@ class OrderStockParts(
     private val clock: Clock,
 ) : PartDemand {
     /**
-     * Grava as peças novas na OS, devolve ao livre o material que ela deixa de usar (Decisão 9) e baixa a caixa dos kits que
-     * elas completam ([StockParts.directDebit]), pela reserva, com a chave da recepção; a repetição não muda nada.
+     * Grava as peças novas em cada OS, devolve ao livre o material que elas deixam de usar (Decisão 9), numa leitura só, e
+     * baixa a caixa dos kits que as prontas completam ([StockParts.directDebit]), pela reserva, com a chave da recepção; a
+     * repetição não muda nada. Os apontamentos só são lidos quando chega peça pronta.
      */
     @Transactional(propagation = MANDATORY)
-    override fun receive(group: GroupId, plant: PlantId, order: UUID, parts: List<StockPart>, actor: Actor) {
-        val current = orders.required(plant, order)
-        val fresh = StockParts.receivable(current, parts)
-        if (fresh.isEmpty()) return
-        stockParts.add(plant, order, fresh)
-        reservations.reduce(plant, order, StockParts.materialsToRelease(current, fresh))
-        val box = StockParts.directDebit(current, reports.forOrder(plant, order, emptyMap()), fresh)
+    override fun receive(group: GroupId, plant: PlantId, parts: Map<UUID, List<StockPart>>, actor: Actor) {
+        val received = StockParts.receivable(orders.orders(plant, parts.keys), parts)
+        if (received.isEmpty()) return
+        stockParts.add(plant, received.mapKeys { it.key.id })
+        reservations.reduce(plant, StockParts.materialsToRelease(received))
+        debitBoxes(group, plant, StockParts.completing(received), actor)
+    }
+
+    /** A caixa de cada OS que recebeu prontas, com os apontamentos das OS abertas lidos uma vez. */
+    private fun debitBoxes(group: GroupId, plant: PlantId, ready: Map<ProductionOrder, List<StockPart>>, actor: Actor) {
+        if (ready.isEmpty()) return
+        val reported = reports.forOpenOrders(plant)
+        // ponytail: uma baixa da caixa por OS que recebeu prontas; muitas OS de uma vez pedem uma baixa em lote no Estoque.
+        ready.forEach { (order, fresh) -> debitBox(group, plant, order, reported[order.id].orEmpty(), fresh, actor) }
+    }
+
+    /**
+     * As OS liberadas e abertas que podem receber a peça [part] parada em [stage] (cadastrada, com a etapa na rota e lote
+     * não iniciado), travadas em ordem de liberação, com o que cada uma pede relido depois da trava: uma leitura das OS, a
+     * trava e uma leitura dos apontamentos.
+     */
+    @Transactional(propagation = MANDATORY)
+    override fun lockNeeds(plant: PlantId, part: UUID, stage: String?): List<StockNeed> {
+        val wanted = PartNeeds.at(stage)
+        fun needs(order: ProductionOrder, reports: List<StageReport>) = PartNeeds.of(order, reports, wanted).filter { it.partId == part }
+        val candidates = orders.released(plant).filter { needs(it, emptyList()).isNotEmpty() }
+        if (candidates.isEmpty()) return emptyList()
+        val locked = stockParts.lockReleased(plant, candidates.map { it.id })
+        val reported = reports.forOpenOrders(plant)
+        return locked.flatMap { needs(it, reported[it.id].orEmpty()) }
+    }
+
+    /**
+     * Na liberação, com a OS travada e antes do material (OS → peças → materiais): a OS pede do estoque da pronta até a primeira
+     * etapa ([PartNeeds.everyStage]) e grava as peças recebidas, que devolve; quem libera reserva o material já líquido.
+     */
+    fun atRelease(group: GroupId, plant: PlantId, order: ProductionOrder, actor: Actor): List<StockPart> {
+        val parts = entries.offer(group, plant, PartNeeds.of(order, emptyList(), PartNeeds::everyStage), actor)[order.id].orEmpty()
+        if (parts.isNotEmpty()) stockParts.add(plant, mapOf(order.id to parts))
+        return parts
+    }
+
+    /**
+     * A caixa dos kits que as [fresh] completam ao chegar à OS [order] ([StockParts.directDebit]) sai pela reserva, com a chave
+     * da recepção; sem kit completo, nada sai.
+     */
+    fun debitBox(group: GroupId, plant: PlantId, order: ProductionOrder, reports: List<StageReport>, fresh: List<StockPart>, actor: Actor) {
+        val box = StockParts.directDebit(order, reports, fresh)
         if (box.isEmpty()) return
-        val key = UUID.nameUUIDFromBytes("receive:$order:${fresh.first().movementId}".toByteArray())
-        reservations.consume(group, plant, order, key, box, actor, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS))
+        val key = UUID.nameUUIDFromBytes("receive:${order.id}:${fresh.first().movementId}".toByteArray())
+        reservations.consume(group, plant, order.id, key, box, actor, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS))
     }
 
     /**
@@ -64,6 +109,6 @@ class OrderStockParts(
             val id = UUID.nameUUIDFromBytes("giveBack:${order.id}:${part.movementId}".toByteArray())
             StockedParts(id, order.id, order.partOf(part.pieceIndex) { legacy }, StockParts.stage(order, part), quantity, part.unitCost)
         }
-        entries.giveBack(plant, returned, actor)
+        entries.giveBack(group, plant, returned, actor)
     }
 }

@@ -432,7 +432,7 @@ class MaterialUseFlowTest @Autowired constructor(
     private fun receiveReady(order: String, chalets: Int, houses: Int) {
         val parts = listOf(StockPart(UUID.randomUUID(), 0, 2, chalets, null), StockPart(UUID.randomUUID(), 1, 1, houses, null))
         val id = UUID.fromString(order.substringAfterLast('/'))
-        demand.receive(group, PlantId("eduk"), id, parts.filter { it.quantity > 0 }, Actor("teste", "Estoque"))
+        demand.receive(group, PlantId("eduk"), mapOf(id to parts.filter { it.quantity > 0 }), Actor("teste", "Estoque"))
     }
 
     /** Correção do I1: o lote inteiro coberto por peças prontas leva a caixa na recepção, e o encerramento não a devolve. */

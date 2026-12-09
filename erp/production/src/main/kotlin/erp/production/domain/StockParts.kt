@@ -1,10 +1,13 @@
 package erp.production.domain
 
+import erp.production.api.OrderMaterial
 import erp.production.api.StageReport
 import erp.production.domain.MaterialUse.Pieces
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.stock.api.ReservationLine
+import erp.stock.api.StageTarget
+import erp.stock.api.StockNeed
 import erp.stock.api.StockPart
 import java.math.BigDecimal
 import java.util.UUID
@@ -46,6 +49,18 @@ object StockParts {
         check(!order.producesSubproduct) { "A OS de subproduto não recebe peças do estoque" }
         return parts.filter { part -> order.stockParts.none { it.movementId == part.movementId } }
     }
+
+    /** As peças de [parts] (OS → peças) que cada uma das [orders] ainda não recebeu; a OS sem peça nova fica de fora. */
+    fun receivable(orders: List<ProductionOrder>, parts: Map<UUID, List<StockPart>>): Map<ProductionOrder, List<StockPart>> =
+        orders.associateWith { receivable(it, parts[it.id].orEmpty()) }.filterValues { it.isNotEmpty() }
+
+    /** O material que cada OS deixa de usar com as peças [received] ([materialsToRelease]), pela OS. */
+    fun materialsToRelease(received: Map<ProductionOrder, List<StockPart>>): Map<UUID, List<ReservationLine>> =
+        received.entries.associate { (order, parts) -> order.id to materialsToRelease(order, parts) }
+
+    /** As OS de [received] que recebem alguma peça pronta: só elas podem completar kits na recepção ([directDebit]). */
+    fun completing(received: Map<ProductionOrder, List<StockPart>>): Map<ProductionOrder, List<StockPart>> =
+        received.filter { (order, parts) -> parts.any { it.stepIndex == order.pieces[it.pieceIndex].steps.size } }
 
     /**
      * O material que a OS deixa de usar ao receber as [parts] (Decisão 9): em cada etapa anterior à de entrada, o consumo
@@ -99,5 +114,39 @@ object StockParts {
                     minOf(part.quantity.toLong(), left).also { left -= it }.takeIf { it > 0 }?.let { part to it.toInt() }
                 }
             }
+    }
+}
+
+/** O que a OS pede do estoque de peças (Decisão 7 do plano do estoque de peças): na liberação e em cada entrada. */
+object PartNeeds {
+    /**
+     * Cada peça cadastrada da OS com lote não iniciado ([StockParts.need]), com os alvos que [targets] dá pela rota dela; sem
+     * alvo, a peça não pede. A OS de subproduto e a peça sem cadastro (OS antiga) não pedem.
+     */
+    fun of(order: ProductionOrder, reports: List<StageReport>, targets: (List<RouteStep>) -> List<StageTarget>): List<StockNeed> {
+        if (order.producesSubproduct) return emptyList()
+        return order.pieces.mapIndexedNotNull { index, piece ->
+            val part = piece.partId ?: return@mapIndexedNotNull null
+            val wanted = targets(piece.steps)
+            val quantity = if (wanted.isEmpty()) 0 else StockParts.need(order, reports, index)
+            StockNeed(order.id, index, part, quantity, wanted).takeIf { quantity > 0 }
+        }
+    }
+
+    /** Os alvos da liberação: da pronta até a primeira etapa, o mais adiantado primeiro (Decisão 7). */
+    fun everyStage(route: List<RouteStep>): List<StageTarget> = (listOf(null) + route.map { it.name }.asReversed()).distinct()
+        .mapNotNull { stage -> StockParts.target(route, stage)?.let { StageTarget(stage, it) } }
+
+    /** O alvo da entrada na etapa [stage]: só ela, quando a rota a tem. */
+    fun at(stage: String?): (List<RouteStep>) -> List<StageTarget> =
+        { route -> listOfNotNull(StockParts.target(route, stage)?.let { StageTarget(stage, it) }) }
+
+    /**
+     * Os materiais que a liberação reserva, já líquidos: o necessário menos o que as [parts] recebidas nela deixam de usar
+     * ([StockParts.materialsToRelease]), nunca abaixo de zero.
+     */
+    fun reservation(order: ProductionOrder, parts: List<StockPart>): List<OrderMaterial> {
+        val released = StockParts.materialsToRelease(order, parts).associate { it.materialId to it.quantity }
+        return order.materials.map { it.copy(required = maxOf(Quantity.ZERO, it.required - (released[it.materialId] ?: Quantity.ZERO))) }
     }
 }

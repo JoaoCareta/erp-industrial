@@ -6,6 +6,7 @@ import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
 import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
+import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
@@ -16,6 +17,8 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
 import erp.shared.kernel.UnitCost
+import erp.stock.api.StageTarget
+import erp.stock.api.StockNeed
 import erp.stock.api.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -175,5 +178,51 @@ class StockPartsRulesTest {
         val subproduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
         val refusal = assertThrows<IllegalStateException> { StockParts.receivable(subproduct, listOf(other)) }
         assertEquals("A OS de subproduto não recebe peças do estoque", refusal.message)
+    }
+
+    /**
+     * Na liberação, cada peça cadastrada com lote não iniciado pede da pronta até a primeira etapa: a peça parada em Pintura
+     * já está pronta, em Dobra entra na Pintura e em Corte, na Dobra. A entrada numa etapa pede só a etapa dela.
+     */
+    @Test fun needsGoFromReadyToTheFirstStage() {
+        val need = PartNeeds.of(order, listOf(report(0, 60)), PartNeeds::everyStage).single()
+        assertEquals(listOf<Any?>(order.id, 0, part, 40), listOf(need.orderId, need.pieceIndex, need.partId, need.quantity))
+        val ready = StageTarget(null, 3)
+        assertEquals(listOf(ready, StageTarget("Pintura", 3), StageTarget("Dobra", 2), StageTarget("Corte", 1)), need.targets)
+        assertEquals(listOf(StageTarget("Dobra", 2)), PartNeeds.of(order, emptyList(), PartNeeds.at("Dobra")).single().targets)
+        assertEquals(listOf(ready), PartNeeds.of(order, emptyList(), PartNeeds.at(null)).single().targets)
+        assertEquals(emptyList<StockNeed>(), PartNeeds.of(order, emptyList(), PartNeeds.at("Lixa")))
+        val second = order.copy(pieces = listOf(panel.copy(partId = null), panel))
+        assertEquals(listOf(1), PartNeeds.of(second, emptyList(), PartNeeds::everyStage).map { it.pieceIndex })
+    }
+
+    /** Sem lote por iniciar, sem peça cadastrada (OS antiga) ou na OS de subproduto, não há necessidade. */
+    @Test fun noNeedWithoutLotPartOrProduct() {
+        assertEquals(emptyList<StockNeed>(), PartNeeds.of(order, listOf(report(0, 100)), PartNeeds::everyStage))
+        val legacy = order.copy(pieces = listOf(panel.copy(partId = null)))
+        assertEquals(emptyList<StockNeed>(), PartNeeds.of(legacy, emptyList(), PartNeeds::everyStage))
+        val subproduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
+        assertEquals(emptyList<StockNeed>(), PartNeeds.of(subproduct, emptyList(), PartNeeds::everyStage))
+    }
+
+    /** A liberação reserva só o que o estoque não cobre: 5 peças que não cortam deixam 0,5 L de tinta; a caixa não muda. */
+    @Test fun releaseReservesOnlyWhatStockDoesNotCover() {
+        assertEquals(listOf(q("9.5"), q("100")), PartNeeds.reservation(boxed, listOf(stock(1, 5))).map { it.required })
+        assertEquals(listOf(q("10"), q("100")), PartNeeds.reservation(boxed, emptyList()).map { it.required })
+        assertEquals(listOf(Quantity.ZERO, q("100")), PartNeeds.reservation(boxed, listOf(stock(3, 100))).map { it.required })
+    }
+
+    /** Várias OS de uma vez: só as peças novas entram, o material sai pela OS e só quem recebe pronta completa kits. */
+    @Test fun manyOrdersReceiveAtOnce() {
+        val first = stock(1, 5)
+        val received = boxed.copy(stockParts = listOf(first))
+        val other = boxed.copy(id = UUID.randomUUID())
+        val ready = stock(3, 2)
+        val arriving = StockParts.receivable(listOf(received, other), mapOf(received.id to listOf(first), other.id to listOf(ready)))
+        assertEquals(mapOf(other to listOf(ready)), arriving)
+        val released = StockParts.materialsToRelease(arriving).mapValues { (_, lines) -> lines.map { it.quantity } }
+        assertEquals(mapOf(other.id to listOf(q("0.2"))), released)
+        assertEquals(arriving, StockParts.completing(arriving))
+        assertEquals(emptyMap<ProductionOrder, Any>(), StockParts.completing(mapOf(other to listOf(stock(1, 2)))))
     }
 }

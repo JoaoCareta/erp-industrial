@@ -10,6 +10,8 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.moneyText
 import erp.stock.api.PartBalance
+import erp.stock.api.StageTarget
+import erp.stock.api.StockNeed
 import erp.stock.api.StockedParts
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -49,6 +51,9 @@ object PartCost {
     }
 }
 
+/** A reserva automática de [quantity] peças da etapa do [target] para a [need]. */
+data class Allocation(val need: StockNeed, val target: StageTarget, val quantity: Int)
+
 /** Regras do saldo de peças por etapa. */
 object PartStages {
     /**
@@ -56,6 +61,34 @@ object PartStages {
      * automaticamente ([moved]), dentro do livre; as peças que outra OS concluiu no lote nunca são tomadas (Decisão 4).
      */
     fun offerable(stage: String?, free: Long, moved: Long): Long = if (stage == null) minOf(free, moved) else free
+
+    /**
+     * O oferecível de cada etapa da peça [part] (nula é a pronta): o livre da pronta ([ready]) dentro do que os movimentos
+     * trouxeram menos as reservas automáticas, e o livre de cada etapa com movimento ([totals]).
+     */
+    fun offerables(part: UUID, ready: PartBalance?, totals: List<PartStageTotal>): Map<String?, Long> =
+        totals.filter { it.partId == part }.associate { total ->
+            val free = if (total.stage == null) ready?.free ?: 0 else total.physical - total.reserved
+            total.stage to offerable(total.stage, free, total.physical - total.allocated)
+        }
+
+    /**
+     * Reparte o [offerable] de cada etapa de uma peça pelas [needs]: da primeira à última, cada uma pelos seus alvos, na ordem,
+     * até a quantidade dela; o oferecível de uma etapa nunca é usado duas vezes.
+     */
+    fun allocate(offerable: Map<String?, Long>, needs: List<StockNeed>): List<Allocation> {
+        val left = offerable.toMutableMap()
+        return needs.flatMap { need ->
+            var missing = need.quantity.toLong()
+            need.targets.mapNotNull { target ->
+                val taken = minOf(missing, left[target.stage] ?: 0)
+                if (taken <= 0) return@mapNotNull null
+                left[target.stage] = (left[target.stage] ?: 0) - taken
+                missing -= taken
+                Allocation(need, target, taken.toInt())
+            }
+        }
+    }
 
     /**
      * Fora da pronta, a etapa precisa estar entre as da peça nos roteiros vigentes ([names]); o estorno não confere, para

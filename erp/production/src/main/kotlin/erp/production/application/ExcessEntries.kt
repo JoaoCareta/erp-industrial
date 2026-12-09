@@ -47,7 +47,7 @@ class ExcessEntries(
         val labor = ExcessLabor(rates.rates(plant), minutesPerPiece(access, order, part))
         val cost = ExcessCost.entering(order, before, used, materials, request, command, labor)
         val stage = ExcessCost.stage(order, command.pieceIndex, command.stepIndex)
-        entries.stock(plant, StockedParts(request, order.id, part, stage, command.excess, cost), access.actor)
+        entries.stock(access.group, plant, StockedParts(request, order.id, part, stage, command.excess, cost), access.actor)
     }
 
     /** Os minutos por peça da ficha congelada na versão da OS, como o custo do kit os soma; nulo no formato antigo. */

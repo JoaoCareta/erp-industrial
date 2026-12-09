@@ -79,7 +79,7 @@ class ReservationService(
     ) {
         val materials = lines.map { it.materialId }.toSet()
         val locked = lockOpening(group, plant, materials)
-        val debits = consumable(lines, locked, reservations.left(plant, orderId, materials))
+        val debits = consumable(lines, locked, reservations.left(plant, listOf(orderId), materials)[orderId].orEmpty())
         val remaining = lots.remaining(plant, materials)
         for ((material, quantity, draw) in debits) {
             val movement = NewMovement(
@@ -163,7 +163,7 @@ class ReservationService(
         for (material in accounts.lockForReservation(plant, materials).keys) {
             reservations.relinquishRemaining(plant, material, order)
         }
-        coverage.cover(plant, materials, skip = order)
+        coverage.cover(plant, materials, skip = setOf(order))
     }
 
     /**
@@ -171,14 +171,14 @@ class ReservationService(
      * ([relinquishable]). O que volta ao livre cobre a falta das outras OS, nunca a da própria.
      */
     @Transactional(propagation = MANDATORY)
-    override fun reduce(plant: PlantId, orderId: UUID, lines: List<ReservationLine>) {
-        val materials = lines.map { it.materialId }.toSet()
+    override fun reduce(plant: PlantId, lines: Map<UUID, List<ReservationLine>>) {
+        val materials = lines.values.flatten().map { it.materialId }.toSet()
         if (materials.isEmpty()) return
         accounts.lockForReservation(plant, materials)
-        for ((material, quantity) in relinquishable(lines, reservations.left(plant, orderId, materials))) {
-            check(reservations.relinquish(plant, material, orderId, quantity)) { "A reserva travada da OS cobre a devolução" }
+        for ((order, material, quantity) in relinquishable(lines, reservations.left(plant, lines.keys, materials))) {
+            check(reservations.relinquish(plant, material, order, quantity)) { "A reserva travada da OS cobre a devolução" }
         }
-        coverage.cover(plant, materials, skip = orderId)
+        coverage.cover(plant, materials, skip = lines.keys)
     }
 
     override fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =

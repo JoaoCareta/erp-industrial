@@ -61,5 +61,11 @@ class ReportDebitTest {
         assertEquals(mapOf(plate to "0.75", box to "2"), relinquishable(lines, left).mapValues { it.value.toPlainString() })
         assertEquals(mapOf(plate to "0.5"), relinquishable(lines, mapOf(plate to BigDecimal("0.5"))).mapValues { it.value.toPlainString() })
         assertEquals(emptyMap<UUID, Any>(), relinquishable(lines, mapOf(plate to BigDecimal("-1"), box to BigDecimal.ZERO)))
+        val order = UUID.randomUUID()
+        val other = UUID.randomUUID()
+        val each = relinquishable(mapOf(order to lines, other to lines), mapOf(order to left)).map {
+            Triple(it.first, it.second, it.third.toPlainString())
+        }
+        assertEquals(listOf(Triple(order, plate, "0.75"), Triple(order, box, "2")), each)
     }
 }

@@ -13,6 +13,8 @@ import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import erp.stock.api.PartBalance
+import erp.stock.api.StageTarget
+import erp.stock.api.StockNeed
 import erp.stock.api.StockedParts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -321,5 +323,36 @@ class PartStageRulesTest {
         conflict("O excedente deste apontamento já saiu do estoque") {
             PartStages.requireReversible(emptyMap(), excess("Lixa"), mapOf(part to PartBalance(50)), cut)
         }
+    }
+    private fun need(quantity: Int, vararg targets: StageTarget) = StockNeed(UUID.randomUUID(), 0, part, quantity, targets.toList())
+
+    private val cutTarget = StageTarget("Corte", 1)
+
+    /** A reserva automática vai à OS mais antiga até a necessidade dela; a sobra vai à seguinte, e nada sem oferecível. */
+    @Test fun allocationGoesToTheOldestUpToItsNeed() {
+        val oldest = need(5, cutTarget)
+        val next = need(6, cutTarget)
+        val allocations = PartStages.allocate(mapOf("Corte" to 8L), listOf(oldest, next))
+        assertEquals(listOf(oldest to 5, next to 3), allocations.map { it.need to it.quantity })
+        assertEquals(emptyList<Allocation>(), PartStages.allocate(mapOf("Corte" to 0L), listOf(oldest, next)))
+        assertEquals(emptyList<Allocation>(), PartStages.allocate(emptyMap(), listOf(oldest)))
+    }
+
+    /** Pronta 3 e Corte 4 para uma necessidade de 10, pronta primeiro: 3 prontas e 4 de Corte, cada oferecível uma vez. */
+    @Test fun allocationTakesTheMostAdvancedTargetFirst() {
+        val ready = StageTarget(null, 2)
+        val first = need(10, ready, cutTarget)
+        val allocations = PartStages.allocate(mapOf(null to 3L, "Corte" to 4L), listOf(first, need(1, ready, cutTarget)))
+        assertEquals(listOf(ready to 3, cutTarget to 4), allocations.map { it.target to it.quantity })
+        val partial = PartStages.allocate(mapOf(null to 3L, "Corte" to 4L), listOf(need(5, ready, cutTarget)))
+        assertEquals(listOf(3, 2), partial.map { it.quantity })
+    }
+
+    /** A pronta oferece só o que os movimentos trouxeram e não foi reservado; a etapa, o livre dela; outra peça não conta. */
+    @Test fun offerablesReadReadyOnlyFromMovements() {
+        val other = PartStageTotal(UUID.randomUUID(), "Corte", 9, 0, 0)
+        val totals = listOf(PartStageTotal(part, null, 10, 0, 3), PartStageTotal(part, "Corte", 6, 1, 2), other)
+        assertEquals(mapOf(null to 7L, "Corte" to 5L), PartStages.offerables(part, PartBalance(30), totals))
+        assertEquals(mapOf(null to 0L, "Corte" to 5L), PartStages.offerables(part, null, totals))
     }
 }

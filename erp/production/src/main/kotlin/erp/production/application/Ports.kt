@@ -84,9 +84,12 @@ interface OrderRepository {
 }
 
 /** As peças do estoque gravadas na OS ([ProductionOrder.stockParts]); quem grava já travou a OS. */
-fun interface StockPartOrders {
-    /** Acrescenta as [parts] às peças do estoque da OS [order]; a peça com o mesmo movimento não entra de novo. */
-    fun add(plant: PlantId, order: UUID, parts: List<StockPart>)
+interface StockPartOrders {
+    /** Acrescenta as [parts] às peças do estoque de cada OS (OS → peças); a peça com o mesmo movimento não entra de novo. */
+    fun add(plant: PlantId, parts: Map<UUID, List<StockPart>>)
+
+    /** Trava as OS entre [ids] ainda liberadas e abertas, numa consulta, e as devolve em ordem de liberação e de número. */
+    fun lockReleased(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
 }
 
 /** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */

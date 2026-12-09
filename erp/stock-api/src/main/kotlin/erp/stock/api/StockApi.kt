@@ -198,11 +198,12 @@ interface StockReservations {
     fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>)
 
     /**
-     * A OS que recebeu peças do estoque reserva menos (Decisão 9 do plano do estoque de peças): devolve ao livre as [lines], no
-     * máximo o que resta da reserva de cada material, sem mexer no reservado (a falta da OS não volta). O que volta ao livre
-     * cobre a falta das outras OS liberadas com falta (composição, 5.7). A OS sem reserva não muda nada.
+     * As OS que receberam peças do estoque reservam menos (Decisão 9 do plano do estoque de peças): cada uma devolve ao livre
+     * as suas [lines] (OS → linhas), no máximo o que resta da reserva de cada material, sem mexer no reservado (a falta da OS
+     * não volta). O que volta ao livre cobre a falta das outras OS liberadas com falta (composição, 5.7). A OS sem reserva não
+     * muda nada.
      */
-    fun reduce(plant: PlantId, orderId: UUID, lines: List<ReservationLine>)
+    fun reduce(plant: PlantId, lines: Map<UUID, List<ReservationLine>>)
 
     /**
      * O total já reservado (inclusive o que foi baixado) de cada material de cada OS entre [orders]; a OS sem reserva fica de

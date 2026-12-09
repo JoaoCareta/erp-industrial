@@ -149,15 +149,25 @@ class PortContractTest @Autowired constructor(
     fun receivingStockPartsOutsideATransactionIsRefused() {
         val parts = listOf(StockPart(order, 0, 1, 1, null))
         assertThrows<IllegalTransactionStateException> {
-            demand.receive(GroupId("mundo-eduk"), plant, order, parts, Actor("local", "contrato"))
+            demand.receive(GroupId("mundo-eduk"), plant, mapOf(order to parts), Actor("local", "contrato"))
         }
+    }
+
+    /** O Estoque oferece a peça que entrou às OS liberadas (Decisão 7): a fábrica sem OS não tem necessidade. */
+    @Test fun noOrderNeedsAPartInANewPlant() = assertTrue(demand.lockNeeds(plant, UUID.randomUUID(), "Corte").isEmpty())
+
+    /** A reserva automática trava as OS antes das peças (ADR 0010): fora de uma transação, a Produção recusa antes de ler. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun lockingNeedsOutsideATransactionIsRefused() {
+        assertThrows<IllegalTransactionStateException> { demand.lockNeeds(plant, UUID.randomUUID(), null) }
     }
 
     /** A OS que recebe peças do estoque reserva menos (Decisão 9): a OS sem reserva não tem o que devolver, e nada muda. */
     @Test fun reducingAnOrderWithoutReservationChangesNothing() {
         val line = ReservationLine(UUID.randomUUID(), UUID.randomUUID(), Quantity.of(BigDecimal.ONE), "Tinta", "L")
-        reservations.reduce(plant, order, listOf(line))
-        reservations.reduce(plant, order, emptyList())
+        reservations.reduce(plant, mapOf(order to listOf(line)))
+        reservations.reduce(plant, mapOf(order to emptyList()))
         assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())
         assertEquals(0, db.queryForObject("select count(*) from stock_reservation where plant_id=?", Int::class.java, plant.value))
     }

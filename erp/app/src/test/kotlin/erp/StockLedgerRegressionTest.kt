@@ -112,7 +112,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         )
         sheets.publishIn(db, plant, GroupId(group), productId, draft, draft.revision, Actor("teste", "Engenharia"))
         val order = createOrder(productId, 20)
-        orders.release(PlantId(plant), order, operator)
+        orders.release(GroupId(group), PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
         execution.report(operating(), order, UUID.randomUUID(), StageCommand(0, 0, 20))
         put("costs/internal-orders/$order/estimate", mapOf("unitCost" to "2", "source" to "Ficha de ensaio"))
@@ -124,7 +124,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val opening = UUID.randomUUID()
         stock.open(GroupId(group), PlantId(plant), material, opening, actor, 20.toBigDecimal(), unit)
         val early = createOrder(product, 5)
-        orders.release(PlantId(plant), early, operator)
+        orders.release(GroupId(group), PlantId(plant), early, operator)
         fun consume(id: UUID, quantity: Int) = execution.report(
             operating(),
             id,
@@ -145,7 +145,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         assertEquals(before, stock.balance(GroupId(group), PlantId(plant), material))
 
         val later = createOrder(product, 7)
-        orders.release(PlantId(plant), later, operator)
+        orders.release(GroupId(group), PlantId(plant), later, operator)
         consume(later, 7)
         val draws = db.query(
             """select r.request_id,c.quantity from internal_receipt r join internal_consumption c
@@ -192,17 +192,18 @@ class StockLedgerRegressionTest @Autowired constructor(
         val path = "planning/orders/$order/separations/$key"
         val one = mapOf("quantity" to 1)
         put(path, one, 409)
-        orders.release(PlantId(plant), order, operator)
+        orders.release(GroupId(group), PlantId(plant), order, operator)
         for (invalid in listOf(1.5, 2147483648L, 0)) put(path, mapOf("quantity" to invalid), 400)
         put(path, mapOf("quantity" to 3), 409)
         put(path, one, 409)
         // Legacy OS rows have no component UUID; the pinned publication determines what can be reserved.
         db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where plant_id=? and id=?", plant, order)
+        // O intermediário libera antes do inventário: liberado depois, receberia as peças prontas livres (Decisão 7 do estoque de peças).
+        val intermediate = producer(unit)
         put("stock/parts/$part/movements/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 4, "reason" to "Contagem física"))
         val separated = put(path, one)
         assertEquals(separated, put(path, one))
         put(path, mapOf("quantity" to 2), 409)
-        val intermediate = producer(unit)
         put("planning/orders/$intermediate/separations/${UUID.randomUUID()}", one, 409)
         assertEquals(product, planning.assembly(GroupId(group), PlantId(plant)).single().productId)
         assertEquals(1L, planning.capacity(GroupId(group), PlantId(plant), product, 1).kits)
@@ -235,7 +236,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 62.toBigDecimal(), unit)
         val order = UUID.randomUUID()
         orders.create(GroupId(group), PlantId(plant), order, product, 1, 60, operator)
-        orders.release(PlantId(plant), order, operator)
+        orders.release(GroupId(group), PlantId(plant), order, operator)
         val asOf = Instant.parse("2026-11-28T13:20:00Z")
         val start = asOf.minus(168, ChronoUnit.HOURS)
         val consumptions = listOf(
@@ -286,7 +287,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         publish(BigDecimal.ONE)
         stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 10.toBigDecimal(), unit)
         val order = createOrder(product, 5)
-        orders.release(PlantId(plant), order, operator)
+        orders.release(GroupId(group), PlantId(plant), order, operator)
         val (recent, old) = UUID.randomUUID() to UUID.randomUUID()
         for ((report, quantity) in listOf(recent to 3, old to 2)) {
             val used = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal()))))
@@ -408,7 +409,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                     listOf(
                         Step("reserva OS $index", required) {
                             orders.create(GroupId(group), PlantId(plant), order, product, 1, kits, operator)
-                            orders.release(PlantId(plant), order, operator)
+                            orders.release(GroupId(group), PlantId(plant), order, operator)
                         },
                         Step("consumo OS $index", -consumed, LedgerEntry(MovementKind.CONSUMPTION, report, -consumed, order)) {
                             execution.report(operating(plant), order, report, command)
