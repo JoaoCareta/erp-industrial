@@ -24,9 +24,10 @@ import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
 /**
- * Decisão D2 do merge do #44 no #45, na fábrica eduk semeada: o material da etapa da ficha do produto sai no apontamento da
- * etapa, uma vez só. O kit leva 2 Casas (linha com roteiro) com 0,5 L de tinta por kit na Pintura, o roteiro do produto com 1
- * caixa por kit na Montagem e 1 caixa direta; a OS de 4 kits reserva 2 L de tinta e 8 caixas e consome isso, nem mais.
+ * Decisões D2 e A do merge do #44 no #45, na fábrica eduk semeada, com a OS do formato antigo (a Casa com roteiro na linha, sem
+ * ficha de peça): o material da etapa sai no apontamento da etapa, uma vez só, e o resto da OS segue informado. O kit leva 2
+ * Casas com 0,5 L de tinta por kit na Pintura, o roteiro do produto com 1 filme por kit na Montagem, e meia placa e 1 caixa
+ * diretas. Na OS de 4 kits, tinta e filme saem sozinhos; a placa sai pelo consumo informado, e a caixa nem no fim.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -67,8 +68,9 @@ class StepMaterialFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
         .stringValue()
 
     @Test fun theStepMaterialLeavesAtItsReportOnceAndNotAgainAtTheEnd() {
-        val (liter, box) = item(Kind.UNIT, "L") to item(Kind.UNIT, "CX")
-        val (paint, carton) = item(Kind.MATERIAL, "Tinta", liter) to item(Kind.MATERIAL, "Caixa", box)
+        val (liter, box, plateUnit) = Triple(item(Kind.UNIT, "L"), item(Kind.UNIT, "CX"), item(Kind.UNIT, "PL"))
+        val (paint, film) = item(Kind.MATERIAL, "Tinta", liter) to item(Kind.MATERIAL, "Filme", box)
+        val (carton, plate) = item(Kind.MATERIAL, "Caixa", box) to item(Kind.MATERIAL, "Placa", plateUnit)
         val (house, product) = item(Kind.PART, "Casa") to item(Kind.PRODUCT, "Kit")
         fun uses(material: Item, unit: Item, perKit: Number) = mapOf(
             "kind" to "material",
@@ -80,29 +82,42 @@ class StepMaterialFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
         val painting = mapOf("name" to "Pintura", "parameters" to listOf(uses(paint, liter, 0.5)))
         val sheet = mapOf(
             "pieces" to listOf(mapOf("partId" to house.id, "quantity" to 2, "steps" to listOf("Corte", painting))),
-            "materials" to listOf(mapOf("materialId" to carton.id, "unitId" to box.id, "quantity" to 1)),
-            "productSteps" to listOf(mapOf("name" to "Montagem", "parameters" to listOf(uses(carton, box, 1)))),
+            "materials" to listOf(
+                mapOf("materialId" to plate.id, "unitId" to plateUnit.id, "quantity" to 0.5),
+                mapOf("materialId" to carton.id, "unitId" to box.id, "quantity" to 1),
+            ),
+            "productSteps" to listOf(mapOf("name" to "Montagem", "parameters" to listOf(uses(film, box, 1)))),
         )
         val draft = ok(send("$units/products/${product.id}/drafts", sheet, post = true))["id"].stringValue()
         ok(send("$units/products/${product.id}/drafts/$draft/publication", mapOf("revision" to 1), post = true))
-        for ((material, unit) in listOf(paint to liter, carton to box)) {
+        val stock = listOf(paint to liter, film to box, carton to box, plate to plateUnit)
+        for ((material, unit) in stock) {
             ok(send("$units/stock/materials/${material.id}/opening/${UUID.randomUUID()}", mapOf("unitId" to unit.id, "quantity" to "20")))
         }
         val order = "$units/production-orders/${UUID.randomUUID()}"
         ok(send(order, mapOf("productId" to product.id, "version" to 1, "quantity" to 4)))
         ok(send("$order/release"))
-        fun report(piece: Int, step: Int, done: Int) =
-            ok(send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done)))
-        report(0, 0, 8)
+        fun report(piece: Int, step: Int, done: Int, typed: Map<String, Any>? = null) = ok(
+            send(
+                "$order/reports/${UUID.randomUUID()}",
+                mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done, "consumption" to typed),
+            ),
+        )
+        fun physical() = listOf(paint, film, plate, carton).map { physical(it) }
+        // O corte com 2 placas informadas: a placa sai uma vez, pelo consumo informado.
+        report(0, 0, 8, mapOf("materialId" to plate.id, "quantity" to "2"))
+        assertEquals(listOf("20", "20", "18", "20"), physical())
+        // 3 Casas pintadas: 3 × 0,5 L ÷ 2 Casas por kit = 0,75 L.
         report(0, 1, 3)
-        // 3 Casas pintadas: 3 × 0,5 L ÷ 2 Casas por kit = 0,75 L; nenhuma caixa antes do roteiro do produto.
-        assertEquals(listOf("19.25", "20"), listOf(physical(paint), physical(carton)))
+        assertEquals(listOf("19.25", "20", "18", "20"), physical())
         report(0, 1, 5)
         report(1, 0, 4)
-        // 4 kits montados: 4 caixas da etapa e 4 diretas; a tinta não sai de novo no fim.
-        assertEquals(listOf("18", "12"), listOf(physical(paint), physical(carton)))
-        val used = ok(mvc.get("$order/execution") { with(admin) }.andReturn().response)["materials"].values()
-            .associate { it["name"].stringValue() to it["consumed"].stringValue() }
-        assertEquals(mapOf("Tinta" to "2", "Caixa" to "8"), used)
+        // 4 kits montados: 4 filmes da etapa; a caixa direta não sai sozinha no fim, e a tinta não sai de novo.
+        assertEquals(listOf("18", "16", "18", "20"), physical())
+        val execution = ok(mvc.get("$order/execution") { with(admin) }.andReturn().response)["materials"].values()
+        val used = execution.associate { it["name"].stringValue() to it["consumed"].stringValue() }
+        assertEquals(mapOf("Tinta" to "2", "Filme" to "4", "Placa" to "2", "Caixa" to "0"), used)
+        val automatic = execution.filter { it.has("automatic") }.map { it["name"].stringValue() }.toSet()
+        assertEquals(setOf("Tinta", "Filme"), automatic)
     }
 }

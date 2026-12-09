@@ -1,7 +1,10 @@
 package erp
 
+import erp.production.api.Consumption
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
+import erp.production.api.PieceInput
 import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
@@ -57,17 +60,44 @@ class StepMaterialUseTest {
         assertEquals(emptyMap<UUID, String>(), debit(0, 0, 20))
     }
 
-    /** A caixa da Embalagem sai por kit apontado no roteiro do produto; o kit terminado leva só a caixa direta, não a da etapa. */
-    @Test fun theProductStepMaterialLeavesPerKitAndNotAgainAtTheEnd() {
+    /**
+     * A caixa da Embalagem sai por kit apontado no roteiro do produto. A OS é do formato antigo (sem ficha de peça com
+     * insumos): a caixa direta, que a etapa não cobre, fica com o consumo informado e não sai sozinha no fim (decisão A).
+     */
+    @Test fun theProductStepMaterialLeavesPerKitAndTheDirectRestStaysInformed() {
         val pieces = listOf(report(0, 0, 20), report(0, 1, 20))
-        assertEquals(mapOf(carton.materialId to "6"), debit(1, 0, 3, pieces))
+        assertEquals(mapOf(carton.materialId to "3"), debit(1, 0, 3, pieces))
         val whole = MaterialUse.automatic(order, pieces + report(1, 0, 10))
-        assertEquals(listOf("5", "20"), listOf(paint, carton).map { Quantity.of(whole.getValue(it.materialId)).toString() })
+        assertEquals(listOf("5", "10"), listOf(paint, carton).map { Quantity.of(whole.getValue(it.materialId)).toString() })
     }
 
-    @Test fun anOrderWithStepMaterialsHasAutomaticUse() {
-        assertTrue(MaterialUse.automated(order))
+    /** Decisão A: na OS antiga, só o material que as etapas cobrem é automático; o resto segue informado pelo operador. */
+    @Test fun inTheOldFormatOnlyTheStepMaterialIsAutomatic() {
+        val plate = OrderMaterial(UUID.randomUUID(), "Placa", UUID.randomUUID(), "PL", q("0.5"), q("5"))
+        val box = OrderMaterial(UUID.randomUUID(), "Caixa", UUID.randomUUID(), "CX", q("1"), q("10"))
+        val old = order.copy(materials = listOf(paint, plate, box), productSteps = emptyList())
+        assertEquals(listOf(true, false, false), old.materials.map { MaterialUse.isAutomatic(old, it) })
+        val typed = StageCommand(0, 0, 20, Consumption(plate.materialId, q("2")), 0)
+        val cut = MaterialUse.debit(old, emptyList(), typed).associate { it.materialId to it.quantity.toString() }
+        assertEquals(mapOf(plate.materialId to "2"), cut)
+        val painted = listOf(report(0, 0, 20))
+        val paintedAll = MaterialUse.debit(old, painted, StageCommand(0, 1, 20, null, 0)).associate {
+            it.materialId to
+                it.quantity.toString()
+        }
+        assertEquals(mapOf(paint.materialId to "5"), paintedAll)
+        assertEquals(setOf(paint.materialId), MaterialUse.automatic(old, painted + report(0, 1, 20)).filterValues { it.signum() > 0 }.keys)
+        // O consumo informado da placa é consumo, não perda: o necessário dela não cresce.
+        val waiting = old.copy(shortages = listOf(MaterialShortage(plate.materialId, "Placa", "PL", q("1"))))
+        assertEquals("5", waiting.waiting(setOf(plate.materialId), mapOf(plate.materialId to q("2"))).single().required.toString())
+    }
+
+    @Test fun anOrderWithPartSheetInputsKeepsEveryMaterialAutomatic() {
+        val input = PieceInput(paint.materialId, "Pintura", perPiece = q("0.25"))
+        val modern = order.copy(pieces = listOf(house.copy(inputs = listOf(input))))
+        assertTrue(modern.materials.all { MaterialUse.isAutomatic(modern, it) })
         val plain = RouteStep("Pintura", parameters = listOf(StepParameter(ParameterKind.TIME, "Secar", minutes = 2.toBigDecimal())))
-        assertFalse(MaterialUse.automated(order.copy(pieces = listOf(house.copy(steps = listOf(plain))), productSteps = emptyList())))
+        val bare = order.copy(pieces = listOf(house.copy(steps = listOf(plain))), productSteps = emptyList())
+        assertFalse(bare.materials.any { MaterialUse.isAutomatic(bare, it) })
     }
 }

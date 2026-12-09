@@ -1,5 +1,6 @@
 package erp.production.domain
 
+import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
 import erp.production.api.StageReport
@@ -64,18 +65,28 @@ object MaterialUse {
         return order.pieces.getOrNull(pieceIndex)?.let { automatic(it, stepIndex, before, units) }.orEmpty().plus(steps)
     }
 
-    /** A OS com baixa automática: tem insumo de peça ou material de etapa. A antiga, sem nenhum, recebe o consumo informado. */
-    fun automated(order: ProductionOrder): Boolean =
-        order.pieces.any { it.inputs.isNotEmpty() } || order.routes().flatten().any { it.materials().isNotEmpty() }
+    /** A OS do formato novo: alguma peça tem ficha com insumos, e todo material dela tem baixa automática (composição, 7.2). */
+    private fun ProductionOrder.partSheets() = pieces.any { it.inputs.isNotEmpty() }
+
+    /**
+     * O material com baixa automática: todo material da OS do formato novo; na OS do formato antigo (a peça com roteiro na
+     * linha), só o que as etapas cobrem inteiro (decisão A do merge do #44 no #45). O resto da OS antiga, a placa e os itens
+     * diretos, segue com o consumo informado pelo operador, sem baixa no fim e sem virar perda.
+     */
+    fun isAutomatic(order: ProductionOrder, material: OrderMaterial): Boolean {
+        if (order.partSheets()) return true
+        val steps = order.stepTotals()[material.materialId] ?: return false
+        return steps.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP) >= material.required.value
+    }
 
     private fun StageReport.pieces() = quantity.toLong() + lost
 
     /**
      * Os itens diretos do produto (a caixa), pelo total do lote: o material da OS que não é insumo de peça, menos o que sai nas
-     * etapas (D2). A OS antiga, sem baixa automática, não tem.
+     * etapas (D2). A OS do formato antigo não tem: o item direto dela segue informado (decisão A).
      */
     private fun ProductionOrder.direct(): Map<UUID, BigDecimal> {
-        if (!automated(this)) return emptyMap()
+        if (!partSheets()) return emptyMap()
         val inputs = pieces.flatMap { it.inputs }.map { it.materialId }.toSet()
         val steps = stepTotals()
         return materials.filter { it.materialId !in inputs }

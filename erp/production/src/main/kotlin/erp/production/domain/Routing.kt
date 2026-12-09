@@ -89,7 +89,6 @@ object RoutingProgress {
         val informed = reports.mapNotNull { it.consumption }.groupBy { it.materialId }
             .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
         val automatic = MaterialUse.automatic(order, reports)
-        val automated = MaterialUse.automated(order)
         val materials = order.materials.map { material ->
             val adjusted = informed.getOrDefault(material.materialId, Quantity.ZERO)
             val auto = Quantity.of(automatic[material.materialId] ?: BigDecimal.ZERO)
@@ -103,9 +102,7 @@ object RoutingProgress {
                 material.required,
                 used,
                 remaining,
-                auto.takeIf {
-                    automated
-                },
+                auto.takeIf { MaterialUse.isAutomatic(order, material) },
                 adjusted,
             )
         }

@@ -115,11 +115,11 @@ data class ProductionOrder(
 
     /**
      * O necessário de cada material mais a perda líquida da OS (Correção 1 da Fase 7): a soma dos ajustes do operador
-     * ([adjusted], a perda positiva e a sobra negativa), nunca abaixo de zero. Na OS antiga, sem baixa automática, o ajuste é o
-     * consumo informado e não soma.
+     * ([adjusted], a perda positiva e a sobra negativa), nunca abaixo de zero. No material sem baixa automática (a OS antiga,
+     * fora o que as etapas cobrem), o ajuste é o consumo informado e não soma.
      */
     private fun needed(material: OrderMaterial, adjusted: Map<UUID, Quantity>): Quantity {
-        val lost = adjusted[material.materialId]?.takeIf { MaterialUse.automated(this) } ?: Quantity.ZERO
+        val lost = adjusted[material.materialId]?.takeIf { MaterialUse.isAutomatic(this, material) } ?: Quantity.ZERO
         return material.required + maxOf(lost, Quantity.ZERO)
     }
 
