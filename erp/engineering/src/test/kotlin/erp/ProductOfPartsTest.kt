@@ -111,6 +111,27 @@ class ProductOfPartsTest {
     }
 
     /**
+     * O roteiro da peça vai à OS com o tempo por kit, como a linha antiga o guarda: o tempo da ficha da peça é por peça e
+     * multiplica pelas peças por kit (5 min × 2 Casinhas = 10 min); o Kanban divide pelas peças por kit e mostra o tempo das
+     * peças do cartão. Os outros parâmetros e a linha antiga seguem como estão.
+     */
+    @Test fun thePieceRouteCarriesTheTimePerKit() {
+        val note = StepParameter(ParameterKind.INFO, "Cuidado", text = "Pano seco")
+        val cleaning = RouteStep("Limpeza", parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = "2.5".toBigDecimal()), note))
+        val timed = houseSheet.copy(steps = houseSheet.steps + cleaning)
+        val frozen = published + (house.id to PartVersion(2, PartSnapshot.of(house, timed, found)))
+        val snapshot = PublicationSnapshot.of(product, sheet, ::lookup).freezing(frozen)
+        val houseRoute = snapshot.steps(sheet.pieces[1])
+        assertEquals(listOf(RouteStep("Corte Laser")), houseRoute.dropLast(1))
+        assertEquals(listOf("5.0"), houseRoute.last().parameters.mapNotNull { it.minutes?.toPlainString() })
+        assertEquals(note, houseRoute.last().parameters.last())
+        assertEquals(chaletSheet.steps, snapshot.steps(sheet.pieces[0]))
+        val legacy = PieceLine(chalet.id, 3, steps = listOf(cleaning))
+        val old = PublicationSnapshot.of(product, Sheet(listOf(legacy), sheet.materials), ::lookup).freezing(published)
+        assertEquals(listOf(cleaning), old.steps(legacy))
+    }
+
+    /**
      * Composição, 5.3 (decisão 2): a placa do corte de cada peça vai com as peças por kit, as peças por placa e as 2 placas de
      * cada corte, para a OS contar a placa inteira; a parte que não é placa do corte (o item direto, a cola) segue a fração.
      */

@@ -3,6 +3,7 @@ package erp.engineering.domain
 import erp.engineering.api.PublishedCut
 import erp.engineering.api.PublishedInput
 import erp.shared.kernel.Limits
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -68,8 +69,16 @@ data class PublicationSnapshot(
     /** Os insumos da peça para a baixa na OS (composição, 7.1): os da ficha congelada; no formato antigo, nenhum. */
     fun inputs(piece: PieceLine): List<PublishedInput> = frozen(piece)?.sheet?.published().orEmpty()
 
-    /** O roteiro da peça: o da ficha congelada dela ou, no formato antigo, o da linha. */
-    fun steps(piece: PieceLine): List<RouteStep> = frozen(piece)?.sheet?.steps ?: piece.steps
+    /**
+     * O roteiro da peça com o tempo por kit, como a linha antiga o guarda e a OS o lê: o da ficha congelada, com o tempo dela
+     * (por peça) vezes as peças por kit, ou, no formato antigo, o da linha.
+     */
+    fun steps(piece: PieceLine): List<RouteStep> =
+        frozen(piece)?.sheet?.steps?.map { it.perKit(piece.quantity.toBigDecimal()) } ?: piece.steps
+
+    private fun RouteStep.perKit(pieces: BigDecimal) = copy(
+        parameters = parameters.map { if (it.kind == ParameterKind.TIME) it.copy(minutes = it.minutes?.multiply(pieces)) else it },
+    )
 
     /**
      * Minutos por kit somados por etapa entre as [pieces] (todas as peças, sem elas) e o roteiro do produto: a quantidade por
