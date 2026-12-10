@@ -28,11 +28,12 @@ function changedRates(form: HTMLFormElement, names: string[], saved: Record<stri
 /**
  * O R$/hora de cada etapa das fichas vigentes (kit, peça e subproduto) num lugar só, também a da peça ou do subproduto que
  * nenhum kit usa, cujo custo calculado depende dela. Salva só as etapas preenchidas que mudaram; só para quem configura Custos.
+ * Uma nova [revision] (o R$/hora salvo no custo do produto) relê as taxas, e o campo de cada taxa que mudou volta com ela.
  */
-export function PlantStageRates() {
+export function PlantStageRates({ revision }: Readonly<{ revision: number }>) {
   const api = useApi();
   const stages = useRead<string[]>(api, costPaths.allStages);
-  const saved = useRead<Record<string, string>>(api, costPaths.stageRates);
+  const saved = useRead<Record<string, string>>(api, costPaths.stageRates, revision);
   const [outcome, setOutcome] = useState<Outcome>(null);
   if (stages.value === "error" || saved.value === "error") {
     const retry = () => {
@@ -71,7 +72,7 @@ export function PlantStageRates() {
         {names.map((name, i) => (
           <label key={name}>
             {name} (R$/hora)
-            <AmountInput name={"r" + i} defaultValue={rates[name] ? moneyText(rates[name]) : ""} />
+            <AmountInput key={rates[name]} name={"r" + i} defaultValue={rates[name] ? moneyText(rates[name]) : ""} />
           </label>
         ))}
         <button type="submit">Salvar R$/hora das etapas</button>

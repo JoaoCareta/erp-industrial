@@ -43,24 +43,18 @@ function inputsOf(form: HTMLFormElement, stages: string[]): CostInputs {
   };
 }
 
-/** Salva na fábrica o R$/hora do formulário; só para quem configura Custos e vê os custos. */
-function SaveRates({ names, shown }: Readonly<{ names: string[]; shown: boolean }>) {
-  const api = useApi();
-  const [saved, setSaved] = useState<boolean | null>(null);
+/** O valor do botão Salvar R$/hora: o envio por ele grava as taxas; o Enter e o Calcular custo calculam o custo. */
+const SAVE_RATES = "rates";
+
+/**
+ * Salvar R$/hora envia o formulário, como o Calcular custo: o que foi salvo não fica como informação não salva da tela. Só
+ * para quem configura Custos e vê os custos.
+ */
+function SaveRates({ shown, saved }: Readonly<{ shown: boolean; saved: boolean | null }>) {
   if (!shown) return null;
-  async function save(form: HTMLFormElement) {
-    const inputs = inputsOf(form, names);
-    setSaved(null);
-    try {
-      await saveStageRates(api, Object.fromEntries(inputs.stages.map((s) => [s.name, s.rate])));
-      setSaved(true);
-    } catch {
-      setSaved(false);
-    }
-  }
   return (
     <>
-      <button type="button" onClick={(e) => e.currentTarget.form && void save(e.currentTarget.form)}>
+      <button type="submit" value={SAVE_RATES}>
         Salvar R$/hora
       </button>
       {saved === true && <output>R$/hora salvo para a fábrica.</output>}
@@ -75,13 +69,15 @@ type Props = {
   onCost: (value: Costing | null) => void;
   /** Configura Custos: só assim o R$/hora pode ser salvo na fábrica. */
   canManage: boolean;
+  /** Avisa que o R$/hora da fábrica mudou, para a lista de etapas reler. */
+  onRatesSaved?: () => void;
 };
 
 /**
  * Qualquer alteração descarta o custo anterior. Calcular nunca grava: o R$/hora é configuração da gestão, salvo por
  * quem configura Custos, e volta preenchido em qualquer produto com a mesma etapa.
  */
-export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>) {
+export function CostForm({ product, quote, onCost, canManage, onRatesSaved }: Readonly<Props>) {
   const api = useApi();
   const stages = useStages(product);
   // Sem custos visíveis o servidor não devolve nem aceita taxas: a simulação segue sem gravar.
@@ -89,6 +85,7 @@ export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>)
   const saved = useRead<Record<string, string>>(api, keepsRates ? costPaths.stageRates : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [ratesSaved, setRatesSaved] = useState<boolean | null>(null);
   const revision = useRef(0);
   if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
   if (!stages.value || (keepsRates && saved.value === null)) return <p>Consultando roteiro…</p>;
@@ -110,6 +107,17 @@ export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>)
       setBusy(false);
     }
   }
+  async function saveRates(form: HTMLFormElement) {
+    const inputs = inputsOf(form, names);
+    setRatesSaved(null);
+    try {
+      await saveStageRates(api, Object.fromEntries(inputs.stages.map((s) => [s.name, s.rate])));
+      setRatesSaved(true);
+      onRatesSaved?.();
+    } catch {
+      setRatesSaved(false);
+    }
+  }
   return (
     <>
       <form
@@ -120,7 +128,9 @@ export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>)
         }}
         onSubmit={(e) => {
           e.preventDefault();
-          void submit(e.currentTarget);
+          const by = (e.nativeEvent as SubmitEvent).submitter;
+          if (by instanceof HTMLButtonElement && by.value === SAVE_RATES) void saveRates(e.currentTarget);
+          else void submit(e.currentTarget);
         }}
       >
         <fieldset disabled={busy}>
@@ -147,7 +157,7 @@ export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>)
               <AmountInput name="external" defaultValue="0" required />
             </label>
             <button type="submit">Calcular custo</button>
-            <SaveRates names={names} shown={canManage} />
+            <SaveRates shown={canManage} saved={ratesSaved} />
           </div>
         </fieldset>
       </form>

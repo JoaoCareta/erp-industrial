@@ -14,6 +14,8 @@ type Props = {
   canManage: boolean;
   canSimulate: boolean;
   onPrepareSale?: (draft: PreparedSale) => void;
+  /** O R$/hora da fábrica salvo no custo do produto. */
+  onRatesSaved?: () => void;
 };
 type Tab = "cost" | "price";
 
@@ -44,7 +46,7 @@ function SheetTabs({ tab, canSeeCosts, open }: Readonly<{ tab: Tab; canSeeCosts:
 
 type SheetProps = Props & { product: CostedProduct; channels: Channels; open: () => void };
 
-function Sheet({ product, canManage, canSimulate, onPrepareSale, channels, open }: Readonly<SheetProps>) {
+function Sheet({ product, canManage, canSimulate, onPrepareSale, onRatesSaved, channels, open }: Readonly<SheetProps>) {
   const [tab, setTab] = useState<Tab>("cost");
   const [cost, setCost] = useState<Costing | null>(null);
   const canSeeCosts = product.visibleFields?.costs !== false;
@@ -60,7 +62,13 @@ function Sheet({ product, canManage, canSimulate, onPrepareSale, channels, open 
       />
       <div hidden={tab !== "cost"}>
         {canSeeCosts && canSimulate ? (
-          <CostForm product={product} quote={cost?.quote ?? null} onCost={setCost} canManage={canManage} />
+          <CostForm
+            product={product}
+            quote={cost?.quote ?? null}
+            onCost={setCost}
+            canManage={canManage}
+            onRatesSaved={onRatesSaved}
+          />
         ) : (
           <ProductRoute product={product} />
         )}
@@ -86,7 +94,7 @@ function Sheet({ product, canManage, canSimulate, onPrepareSale, channels, open 
 }
 
 /** Custo por kit, preços por canal e, para quem gerencia, a configuração dos canais da unidade. */
-export function ProductSheet({ product, canManage, canSimulate, onPrepareSale }: Readonly<Props>) {
+export function ProductSheet({ product, canManage, canSimulate, onPrepareSale, onRatesSaved }: Readonly<Props>) {
   const [settings, setSettings] = useState(false);
   const [requested, setRequested] = useState(false);
   const channels = useChannels(product?.productId, requested);
@@ -113,6 +121,7 @@ export function ProductSheet({ product, canManage, canSimulate, onPrepareSale }:
             canManage={canManage}
             canSimulate={canSimulate}
             onPrepareSale={onPrepareSale}
+            onRatesSaved={onRatesSaved}
             channels={channels}
             open={() => setRequested(true)}
           />
