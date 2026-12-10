@@ -270,6 +270,17 @@ class PartStageRulesTest {
         }
     }
 
+    /**
+     * Re-revisão I-R1: sem reserva automática, a pronta segue só o livre. Com 100 concluídas, o inventário de 5 e a montagem de
+     * 50 deixam a soma dos movimentos em −45, mas o livre de 55 cobre o estorno do inventário.
+     */
+    @Test fun aReadyReversalWithoutAutomaticReservationFollowsTheFree() {
+        val opening = move(PartMoveKind.OPENING, 5)
+        val assembled = record(record(emptyList(), opening, PartBalance(100)), move(PartMoveKind.ASSEMBLY, 50), PartBalance(105))
+        val reversal = PartLedger(assembled).move(move(PartMoveKind.REVERSAL, 5, origin = opening.id), PartBalance(55)).first
+        assertEquals(-5, reversal.physical)
+    }
+
     /** As sub-linhas saem fora da pronta, pelo alfabeto; o custo médio só para quem vê custos. */
     @Test fun stageRowsShowTheAverageOnlyWithCosts() {
         val other = UUID.randomUUID()

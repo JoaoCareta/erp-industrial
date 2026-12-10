@@ -290,6 +290,8 @@ class PartLedger(private val events: List<PartEvent>) {
     private fun requireNotGiven(move: PartMove, source: PartEvent?, part: List<PartEvent>, physical: Int) {
         if (source == null || move.stage != null) return
         val given = part.filter { it.kind == PartMoveKind.ALLOCATE }.sumOf { it.quantity.toLong() }
+        // Sem reserva automática vale só o livre: perdas e montagens do lote podem deixar a soma dos movimentos negativa.
+        if (given == 0L) return
         ensureNoConflict(physical >= 0 || given - physical <= part.sumOf { it.physical.toLong() }) {
             "As peças deste lançamento já foram reservadas para uma OS"
         }
