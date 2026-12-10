@@ -44,6 +44,8 @@ data class Purchase(
 )
 
 /** Pedido de registro de uma compra, já validado. */
+const val SUBPRODUCT_PURCHASE = "Compras registra só matéria-prima: o subproduto entra no estoque pela OS de subproduto"
+
 data class PurchaseOrder(
     val id: UUID,
     val materialId: UUID,
@@ -58,6 +60,9 @@ data class PurchaseOrder(
         existing.materialId == materialId && existing.unitId == unitId && existing.quantity == quantity &&
             existing.supplier == supplier && existing.date == date && existing.amount == amount,
     ) { "Chave de compra já utilizada" }
+
+    /** Compras registra só matéria-prima: o subproduto (um dos [subproducts] do grupo) entra no estoque pela OS de subproduto. */
+    fun requireRaw(subproducts: Set<UUID>) = ensure(materialId !in subproducts) { SUBPRODUCT_PURCHASE }
 
     companion object {
         fun of(

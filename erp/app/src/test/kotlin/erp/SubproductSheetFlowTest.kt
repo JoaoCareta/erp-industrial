@@ -19,7 +19,7 @@ import erp.engineering.domain.StockOutput
 import erp.engineering.domain.SubproductDraft
 import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
-import erp.purchasing.application.SUBPRODUCT_PURCHASE
+import erp.purchasing.domain.SUBPRODUCT_PURCHASE
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError

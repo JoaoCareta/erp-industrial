@@ -1,15 +1,12 @@
 package erp.purchasing.application
 
 import erp.engineering.api.StockCatalog
+import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.ensure
 import erp.stock.api.MaterialStock
 import erp.stock.api.StockMaterial
 import org.springframework.stereotype.Service
-import java.util.UUID
-
-const val SUBPRODUCT_PURCHASE = "Compras registra só matéria-prima: o subproduto entra no estoque pela OS de subproduto"
 
 /**
  * Compras registra só matéria-prima. O subproduto, o mesmo que o Estoque separa da matéria-prima, continua na lista (o histórico
@@ -22,5 +19,5 @@ class PurchasableMaterials(private val stock: MaterialStock, private val catalog
         return stock.list(group, plant).map { it.copy(canReceive = it.canReceive && it.id !in subproducts) }
     }
 
-    fun requireRaw(group: GroupId, material: UUID) = ensure(material !in catalog.subproducts(group)) { SUBPRODUCT_PURCHASE }
+    fun requireRaw(group: GroupId, order: PurchaseOrder) = order.requireRaw(catalog.subproducts(group))
 }

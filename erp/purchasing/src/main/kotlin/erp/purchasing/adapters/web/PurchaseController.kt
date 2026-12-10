@@ -114,7 +114,7 @@ class PurchaseController(
             BusinessDate.of(input.date, calendar.today(access.plant)),
             Text.clean(input.supplier),
         )
-        purchasable.requireRaw(access.group, order.materialId)
+        purchasable.requireRaw(access.group, order)
         return purchases.record(access.group, access.plant, order, access.actor)
     }
 

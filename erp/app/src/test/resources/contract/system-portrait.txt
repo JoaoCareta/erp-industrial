@@ -1047,7 +1047,6 @@ class|erp.purchasing.api.PurchaseReversed
 class|erp.purchasing.application.MaterialPriceRepository
 class|erp.purchasing.application.MaterialPriceService
 class|erp.purchasing.application.PurchasableMaterials
-class|erp.purchasing.application.PurchasableMaterialsKt
 class|erp.purchasing.application.PurchaseQuery
 class|erp.purchasing.application.PurchaseRepository
 class|erp.purchasing.application.PurchaseService
@@ -1055,6 +1054,7 @@ class|erp.purchasing.application.PurchaseServiceKt
 class|erp.purchasing.domain.MaterialPrice
 class|erp.purchasing.domain.MaterialPrice$Companion
 class|erp.purchasing.domain.Purchase
+class|erp.purchasing.domain.PurchaseKt
 class|erp.purchasing.domain.PurchaseMath
 class|erp.purchasing.domain.PurchaseMath$WhenMappings
 class|erp.purchasing.domain.PurchaseOrder
