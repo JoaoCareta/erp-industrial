@@ -21,7 +21,7 @@ function Releases({ balance }: Readonly<{ balance: Balance }>) {
   return (
     <section>
       <h2>Reservas liberadas</h2>
-      <p>Material que voltou ao livre: a sobra devolvida no encerramento e o que as peças do estoque poupam à OS.</p>
+      <p>Material que voltou ao livre: a sobra devolvida no encerramento e o que as peças do estoque poupam da reserva da OS.</p>
       <ul>
         {balance.releases.map((r) => (
           <li key={r.orderId}>

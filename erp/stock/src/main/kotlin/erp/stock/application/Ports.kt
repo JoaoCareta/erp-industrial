@@ -68,6 +68,7 @@ interface MaterialAccounts {
 
     fun movementCount(plant: PlantId, material: UUID): Long
 
+    /** O que cada OS devolveu ao livre de fato: o devolvido menos o poupado pelas peças ([Reservations.spare]), que nunca esteve nele. */
     fun releases(plant: PlantId, material: UUID): List<ReservationRelease>
 
     fun reserved(plant: PlantId, material: UUID): BigDecimal
@@ -129,7 +130,10 @@ interface Reservations {
     /** Acrescenta [quantity] à reserva da OS no material, criando-a quando a liberação não reservou nada dele (composição, 5.7). */
     fun add(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
 
-    /** Acrescenta [quantity] à reserva da OS no material já devolvida (o reservado e o devolvido sobem juntos), criando-a. */
+    /**
+     * Acrescenta [quantity] à reserva da OS no material já devolvida, criando-a: o reservado, o devolvido e o poupado sobem
+     * juntos. O poupado nunca esteve no livre e fica fora das reservas liberadas ([MaterialAccounts.releases]).
+     */
     fun spare(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
 
     /**

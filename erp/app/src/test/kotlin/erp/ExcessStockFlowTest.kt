@@ -381,27 +381,29 @@ class ExcessStockFlowTest @Autowired constructor(
 
     /**
      * A OS que já baixou os 10 L reservados e mais 2 (estoque negativo) não tem reserva a devolver: nada volta ao livre e a
-     * reserva não fica negativa. Os 0,5 L que as peças poupam entram reservados e devolvidos, como na liberação.
+     * reserva não fica negativa. Os 0,5 L que as peças poupam entram reservados e devolvidos, como na liberação, e ficam fora
+     * das reservas liberadas, porque nunca estiveram no livre.
      */
     @Test fun reductionNeverGoesBelowWhatIsLeft() {
         val order = releasedOrder(paintStock = "10", paintPerKit = 0.1)
         val used = listOf(mapOf("materialId" to paint.id, "quantity" to "12"))
         send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 50, "consumption" to used))
         receive(order)
-        assertEquals(listOf(key(order) to "0.5"), releases())
+        assertEquals(emptyList<Any>(), releases())
         assertEquals(listOf("0", "-2", "-2"), listOf("reserved", "physical", "available").map { paint()[it].stringValue() })
     }
 
     /**
-     * A OS-0016 do manual: liberada com 5 L dos 200 que precisa, recebe 5 A·Corte, que poupam 10 L. Devolve os 5 que tinha, e os
-     * outros 5 que as peças poupam entram reservados e devolvidos, como na liberação: a falta cai para os 190 L das 95 que ela
-     * ainda corta, e a entrada de 500 L reserva só esses 190, sem prender material que nenhum corte vai usar.
+     * A OS-0016 do manual: liberada com 5 L dos 200 que precisa, recebe 5 A·Corte, que poupam 10 L. Devolve ao livre os 5 que
+     * tinha, e os outros 5 que as peças poupam entram reservados e devolvidos, como na liberação, sem contar como reserva
+     * liberada: a falta cai para os 190 L das 95 que ela ainda corta, e a entrada de 500 L reserva só esses 190, sem prender
+     * material que nenhum corte vai usar.
      */
     @Test fun stockPartsBeyondAShortReservationNeverComeBackAsShortage() {
         published(paintStock = "5")
         val order = anotherOrder(withShortage = true)
         receive(order)
-        assertEquals(listOf(key(order) to "10"), releases())
+        assertEquals(listOf(key(order) to "5"), releases())
         assertEquals("190", read(order)["shortages"].single()["quantity"].stringValue())
         send("$units/stock/materials/${paint.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "500"))
         assertNull(read(order)["shortages"])
@@ -547,13 +549,15 @@ class ExcessStockFlowTest @Autowired constructor(
 
     /**
      * Com 100 L de tinta e 4 A·Corte livres, a OS libera com falta: recebe as 4, reserva 100 L e falta 92 L (os 192 das 96 que
-     * corta). Os 8 L que as peças poupam entram reservados e devolvidos, e a entrada de 500 L cobre só os 92.
+     * corta). Os 8 L que as peças poupam entram reservados e devolvidos, fora das reservas liberadas (a OS-0021 do manual), e
+     * a entrada de 500 L cobre só os 92.
      */
     @Test fun releaseWithShortageAndStockPartsShowsTheNetShortage() {
         published(paintStock = "100")
         move("opening", "Corte", quantity = 4)
         val order = anotherOrder(withShortage = true)
         assertEquals("92", read(order)["shortages"].single()["quantity"].stringValue())
+        assertEquals(emptyList<Any>(), releases())
         send("$units/stock/materials/${paint.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "500"))
         assertNull(read(order)["shortages"])
         assertEquals("192", paint()["reserved"].stringValue())

@@ -122,8 +122,9 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
     )
 
     override fun releases(plant: PlantId, material: UUID): List<ReservationRelease> = db.query(
-        "select order_id,relinquished from stock_reservation where plant_id=? and material_id=? and relinquished>0 order by order_id",
-        { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), Quantity.of(row.getBigDecimal("relinquished"))) },
+        """select order_id,relinquished-spared returned from stock_reservation
+            where plant_id=? and material_id=? and relinquished-spared>0 order by order_id""",
+        { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), Quantity.of(row.getBigDecimal("returned"))) },
         plant.value,
         material,
     )
