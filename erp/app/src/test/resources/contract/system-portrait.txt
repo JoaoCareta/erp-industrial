@@ -265,6 +265,7 @@ bean|productionVisibility|erp.production.application.ProductionVisibility
 bean|profileAdministrationService|erp.access.application.ProfileAdministrationService
 bean|publishedCompositions|erp.engineering.application.PublishedCompositions
 bean|publishedSheets|erp.engineering.application.PublishedSheets
+bean|purchasableMaterials|erp.purchasing.application.PurchasableMaterials
 bean|purchaseController|erp.purchasing.adapters.web.PurchaseController
 bean|purchaseService|erp.purchasing.application.PurchaseService
 bean|readLimits|erp.shared.web.ReadLimits
@@ -1045,6 +1046,8 @@ class|erp.purchasing.api.PurchaseRecorded
 class|erp.purchasing.api.PurchaseReversed
 class|erp.purchasing.application.MaterialPriceRepository
 class|erp.purchasing.application.MaterialPriceService
+class|erp.purchasing.application.PurchasableMaterials
+class|erp.purchasing.application.PurchasableMaterialsKt
 class|erp.purchasing.application.PurchaseQuery
 class|erp.purchasing.application.PurchaseRepository
 class|erp.purchasing.application.PurchaseService

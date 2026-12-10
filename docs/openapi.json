@@ -4484,7 +4484,7 @@
     },
     "/api/units/{plant}/purchases/materials": {
       "get": {
-        "summary": "Materiais para compras",
+        "summary": "Materiais para compras. Compras registra só matéria-prima: o subproduto vem com canReceive falso, e a compra dele é recusada (400).",
         "parameters": [
           {
             "name": "plant",

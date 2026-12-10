@@ -6381,7 +6381,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Materiais para compras */
+        /** Materiais para compras. Compras registra só matéria-prima: o subproduto vem com canReceive falso, e a compra dele é recusada (400). */
         get: {
             parameters: {
                 query?: never;

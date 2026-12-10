@@ -19,6 +19,7 @@ import erp.engineering.domain.StockOutput
 import erp.engineering.domain.SubproductDraft
 import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
+import erp.purchasing.application.SUBPRODUCT_PURCHASE
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
@@ -283,6 +284,29 @@ class SubproductSheetFlowTest @Autowired constructor(
         ok(put(catalogPath, body + ("isSubproduct" to true)))
         assertEquals(setOf(painted.id), compositions.compositions(group, setOf(painted.id)).keys)
         assertEquals("[1]", read("$path/versions").toString())
+    }
+
+    /**
+     * Defeito 16 do manual: Compras registra só matéria-prima. O subproduto continua na lista de Compras, que nomeia as compras
+     * antigas dele no histórico, mas sem aceitar compra; a compra dele é recusada.
+     */
+    @Test fun purchasesTakeOnlyRawMaterials() {
+        val materials = listOf(raw, painted)
+        val listed = read("/api/units/eduk/purchases/materials").associate { it["id"].stringValue() to it["canReceive"].booleanValue() }
+        assertEquals(listOf(true, false), materials.map { listed[it.id.toString()] })
+        fun purchase(material: Item) = put(
+            "/api/units/eduk/purchases/${UUID.randomUUID()}",
+            mapOf(
+                "materialId" to material.id,
+                "unitId" to plate.id,
+                "quantity" to "2",
+                "amount" to "20",
+                "date" to "2026-01-05",
+                "supplier" to "Madeireira",
+            ),
+        )
+        refused(purchase(painted), 400, SUBPRODUCT_PURCHASE)
+        ok(purchase(raw))
     }
 
     /** Lacuna da Fase 2: a saída da ficha de produto vira subproduto; a matéria-prima de um subproduto publicado não pode sê-la. */
