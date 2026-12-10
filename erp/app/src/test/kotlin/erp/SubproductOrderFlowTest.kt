@@ -264,8 +264,11 @@ class SubproductOrderFlowTest @Autowired constructor(
         ok(report(1, "stock"))
         ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "10", "source" to "Ensaio")))
         val receipts = "$orders/$id/finished-receipts"
+        // A tela conta o excedente pronto no que falta conferir: o formulário aceita 6, como a regra.
+        assertEquals(6, read(receipts)["remaining"].intValue())
         assertEquals(409, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 7, "lost" to 0)).status)
         ok(put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 6, "lost" to 0)))
+        assertEquals(0, read(receipts)["remaining"].intValue())
         assertEquals("6", read("$units/stock/materials/${painted.id}")["physical"].stringValue())
     }
 }
