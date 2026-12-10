@@ -5549,6 +5549,42 @@
         }
       }
     },
+    "/api/units/{plant}/costs/stages": {
+      "get": {
+        "summary": "Etapas de todas as fichas vigentes (kit, peça e subproduto), para o R$/hora de cada uma",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/costs/products/{product}/versions/{version}/stages": {
       "get": {
         "summary": "Etapas da versão",

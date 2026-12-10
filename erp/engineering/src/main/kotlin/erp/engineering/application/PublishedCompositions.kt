@@ -3,6 +3,7 @@ package erp.engineering.application
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ItemComposition
+import erp.engineering.api.ProductionCatalog
 import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialNames
 import erp.engineering.domain.PartSnapshot
@@ -29,6 +30,7 @@ class PublishedCompositions(
     private val partSheets: PartSheetService,
     private val products: SheetService,
     private val catalog: CatalogService,
+    private val sheets: ProductionCatalog,
 ) : CompositionCatalog {
     override fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition> =
         subproducts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) } +
@@ -53,6 +55,12 @@ class PublishedCompositions(
 
     override fun kit(group: GroupId, product: UUID, version: Int): ItemComposition =
         products.version(group, product, version).snapshot.kit(product, version)
+
+    override fun stages(group: GroupId): List<String> {
+        val kits = sheets.kitSheets(group).distinctBy { it.product.productId }.flatMap { it.steps() }
+        val items = subproducts.latest(group).flatMap { it.snapshot.sheet.steps } + parts.latest(group).flatMap { it.snapshot.sheet.steps }
+        return (kits + items.map { it.name }).distinct()
+    }
 
     private fun latestKit(group: GroupId, product: UUID): ItemComposition =
         kit(group, product, products.versions(group, product).lastOrNull() ?: notFound("Ficha publicada ausente"))

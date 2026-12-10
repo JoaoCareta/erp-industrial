@@ -123,6 +123,9 @@ interface ItemSheetRepository<S, P> {
 
     /** A última versão publicada de cada um dos [owners] do grupo, em lotes de `IN_CHUNK`. */
     fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>>
+
+    /** A última versão publicada de cada cadastro do grupo que tem ficha. */
+    fun latest(group: GroupId): List<StoredPublication<P>>
 }
 
 interface SubproductSheetRepository : ItemSheetRepository<SubproductSheet, SubproductSnapshot> {

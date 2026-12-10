@@ -69,6 +69,7 @@ function fixture(initial?: Channel[], canManage = true, canSell = true) {
       return { price: base };
     }
     if (path === "costs/products") return [{ productId: "p", name: "Relógio", version: 1 }];
+    if (path === "costs/stages") return ["Verniz da placa", "Pintura", "Corte"];
     if (path.endsWith("/stages")) return ["Corte"];
     if (path.endsWith("/simulation"))
       return {
@@ -378,7 +379,27 @@ test("quem só simula calcula o custo sem salvar o R$/hora da fábrica", async (
   fireEvent.click(button("Calcular custo"));
   await screen.findByText("R$ 6,16");
   expect(screen.queryByRole("button", { name: "Salvar R$/hora" })).toBeNull();
+  expect(screen.queryByRole("form", { name: "R$/hora das etapas" })).toBeNull();
   expect(api).not.toHaveBeenCalledWith("costs/stage-rates", "PUT", expect.anything());
+});
+
+/** Revisão 2: o R$/hora de cada etapa das fichas vigentes num lugar só, também a do subproduto que nenhum kit usa. */
+test("R$/hora das etapas lista todas as etapas e salva só as preenchidas que mudaram", async () => {
+  const { api } = fixture();
+  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
+  const fields = await within(form).findAllByRole("textbox");
+  expect(fields.map((f) => f.closest("label")?.textContent)).toEqual([
+    "Corte (R$/hora)",
+    "Pintura (R$/hora)",
+    "Verniz da placa (R$/hora)",
+  ]);
+  fireEvent.change(within(form).getByLabelText("Verniz da placa (R$/hora)"), { target: { value: "15,5" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  await within(form).findByText("R$/hora das etapas salvo para a fábrica.");
+  expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { "Verniz da placa": "15.5" });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  await within(form).findByText("Nenhum R$/hora alterado.");
+  expect(api.mock.calls.filter(([path, method]) => path === "costs/stage-rates" && method === "PUT")).toHaveLength(1);
 });
 
 test("o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado", async () => {

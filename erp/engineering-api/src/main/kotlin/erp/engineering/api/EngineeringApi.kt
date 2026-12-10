@@ -138,6 +138,12 @@ interface CompositionCatalog {
 
     /** A versão [version] da ficha do produto [product], com a ficha de cada peça congelada nela, para a simulação do kit. */
     fun kit(group: GroupId, product: UUID, version: Int): ItemComposition
+
+    /**
+     * O nome de cada etapa das fichas vigentes do grupo, uma vez: a última versão de cada kit, de cada peça e de cada
+     * subproduto, para o R$/hora de cada uma, também a da ficha que nenhum kit usa.
+     */
+    fun stages(group: GroupId): List<String>
 }
 
 /** Identificação de um material ou produto nas classificações do Estoque. */

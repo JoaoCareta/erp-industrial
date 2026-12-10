@@ -261,6 +261,8 @@ class PortContractTest @Autowired constructor(
         assertEquals("Ficha publicada ausente", unpublished.message)
         val version = assertThrows<DomainError.NotFound> { compositions.kit(group, UUID.randomUUID(), 1) }
         assertEquals("Versão publicada ausente", version.message)
+        // O grupo sem ficha publicada não tem etapa para o R$/hora.
+        assertTrue(compositions.stages(GroupId("grupo-sem-fichas")).isEmpty())
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())

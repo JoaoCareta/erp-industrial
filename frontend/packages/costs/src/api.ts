@@ -54,6 +54,8 @@ const internalOrder = (orderId: string) => urlPath("costs", "internal-orders", o
 export const costPaths = {
   products: "costs/products",
   stageRates: "costs/stage-rates",
+  /** As etapas de todas as fichas vigentes (kit, peça e subproduto), para o R$/hora de cada uma. */
+  allStages: "costs/stages",
   basePrice: (productId: string) => urlPath("costs", "products", productId, "base-price"),
   stages: (productId: string, v: string) => version(productId, v) + "/stages",
   internalOrder,
