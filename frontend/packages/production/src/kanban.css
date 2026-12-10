@@ -202,10 +202,12 @@
 .work-event small {
   grid-column: 1/-1;
 }
-/* O Estornar (ou a marca de estornado) abre a linha seguinte na coluna da data: a coluna larga do meio não o estica. */
+/* O Estornar (ou a marca de estornado) abre a linha seguinte na coluna da data, do tamanho do texto: nenhuma coluna o estica,
+   nem a larga do celular. */
 .work-event > button,
 .work-event > em {
   grid-column: 1;
+  justify-self: start;
 }
 .work-detail [role="alert"] {
   color: #ffc5b9;
