@@ -127,10 +127,10 @@ class ProductOfPartsFlowTest @Autowired constructor(
     @Test fun costsListsTheStagesOfEverySheetInForce() {
         publishPlan()
         val lonePart = item(Kind.PART, "Telhado solto")
-        val draft = parts.create(group, lonePart.id, partSheet(10).copy(steps = listOf(RouteStep("Lixa $code"))))
+        val draft = parts.create(group, lonePart.id, partSheet(10).copy(steps = listOf(RouteStep("Lixa $code", "pintura"))))
         parts.publish(group, lonePart.id, draft.id, draft.revision, author, PlantId("eduk"))
         val varnished = item(Kind.MATERIAL, "Placa envernizada", plate, subproduct = true)
-        val sheet = SubproductSheet(listOf(SubproductMaterial(raw.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Verniz $code")))
+        val sheet = SubproductSheet(listOf(SubproductMaterial(raw.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Verniz $code", "pintura")))
         val loneSubproduct = subproducts.create(group, varnished.id, sheet)
         subproducts.publish(group, varnished.id, loneSubproduct.id, loneSubproduct.revision, author, PlantId("eduk"))
         val stages = read("$units/costs/stages").values().map { it.stringValue() }
