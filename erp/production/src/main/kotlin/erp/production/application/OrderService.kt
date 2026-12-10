@@ -13,8 +13,8 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
-import erp.stock.api.StockReservations
 import erp.stock.api.OrderNumbers
+import erp.stock.api.StockReservations
 import erp.stock.api.WaitingOrders
 import erp.stock.api.WaitingReservation
 import org.springframework.stereotype.Service

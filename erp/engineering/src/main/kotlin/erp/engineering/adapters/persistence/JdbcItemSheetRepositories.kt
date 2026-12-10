@@ -79,7 +79,11 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
     ).firstOrNull()
 
     private val latestRow = RowMapper { row, _ ->
-        StoredPublication(row.getObject("product_id", UUID::class.java), row.getInt("version"), snapshots.readValue<P>(row.getString("body")))
+        StoredPublication(
+            row.getObject("product_id", UUID::class.java),
+            row.getInt("version"),
+            snapshots.readValue<P>(row.getString("body")),
+        )
     }
 
     private val latest = "select p.product_id,p.version,p.body $owned " +

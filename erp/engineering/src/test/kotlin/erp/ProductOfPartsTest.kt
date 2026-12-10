@@ -117,7 +117,8 @@ class ProductOfPartsTest {
      */
     @Test fun thePieceRouteCarriesTheTimePerKit() {
         val note = StepParameter(ParameterKind.INFO, "Cuidado", text = "Pano seco")
-        val cleaning = RouteStep("Limpeza", parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = "2.5".toBigDecimal()), note))
+        val cleaning =
+            RouteStep("Limpeza", parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = "2.5".toBigDecimal()), note))
         val timed = houseSheet.copy(steps = houseSheet.steps + cleaning)
         val frozen = published + (house.id to PartVersion(2, PartSnapshot.of(house, timed, found)))
         val snapshot = PublicationSnapshot.of(product, sheet, ::lookup).freezing(frozen)
