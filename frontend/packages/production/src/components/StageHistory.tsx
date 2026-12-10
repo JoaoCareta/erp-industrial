@@ -1,13 +1,17 @@
 import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { pendingCounts } from "../domain/excess";
 import { consumptionLabel, type Execution, type StageReport } from "../domain/execution";
 import type { WorkTarget } from "../domain/kanban";
 import { ReportReversal } from "./ReportReversal";
 
-/** Sem [target], a OS inteira: cada apontamento diz a peça (ou o produto) e a etapa. */
-type Props = { work: Execution; target?: WorkTarget; reversed: () => void };
+/**
+ * Sem [target], a OS inteira: cada apontamento diz a peça (ou o produto) e a etapa. [notice] é o retorno do último estorno,
+ * para a tela que não tem outro lugar de aviso.
+ */
+type Props = { work: Execution; target?: WorkTarget; reversed: () => void; notice?: string };
 
 /** A peça e a etapa do apontamento, pelos índices do roteiro da OS. */
 function stageName(work: Execution, report: StageReport) {
@@ -19,7 +23,7 @@ function stageName(work: Execution, report: StageReport) {
  * Os apontamentos da etapa, ou de toda a OS, do mais recente; quem corrige a OS estorna o apontamento errado, e o estornado
  * fica marcado.
  */
-export function StageHistory({ work, target, reversed }: Readonly<Props>) {
+export function StageHistory({ work, target, reversed, notice }: Readonly<Props>) {
   const timeZone = useTimeZone();
   const opensOrders = useAllowed("orders.open", "production.read");
   const corrects = useAllowed("orders.correct.unit", "production.correct");
@@ -32,6 +36,7 @@ export function StageHistory({ work, target, reversed }: Readonly<Props>) {
   return (
     <section className={place + " work-history"} aria-label={title}>
       <h2>{title}</h2>
+      {notice && <StatusLine>{notice}</StatusLine>}
       {!reports.length && <p>{target ? "Nenhum apontamento nesta etapa." : "Nenhum apontamento nesta OS."}</p>}
       {reports.map((r) => (
         <div className="work-event" key={r.requestId}>

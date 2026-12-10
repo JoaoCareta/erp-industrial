@@ -131,12 +131,18 @@ function ExecutionSections({ order, reload, closure }: Readonly<Pick<Loaded, "or
   );
 }
 
-/** Os apontamentos de todas as etapas da OS liberada, com o estorno para quem corrige a OS. */
+/** Os apontamentos de todas as etapas da OS liberada, com o estorno para quem corrige a OS e o aviso de que ele valeu. */
 function OrderReports({
   progress,
   reversed,
 }: Readonly<{ progress: Execution | "error" | null; reversed: () => void }>) {
-  return progress && progress !== "error" ? <StageHistory work={progress} reversed={reversed} /> : null;
+  const [notice, setNotice] = useState("");
+  if (!progress || progress === "error") return null;
+  const done = () => {
+    setNotice("Apontamento estornado.");
+    reversed();
+  };
+  return <StageHistory work={progress} reversed={done} notice={notice} />;
 }
 
 function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
