@@ -7,6 +7,9 @@ import { loginToFactory, stepCard, stepSectors } from "./catalog";
  */
 test("publica V1 e V2 pelas fichas das peças e preserva a composição e o roteiro de cada versão", async ({ page }) => {
   const headers = { authorization: await loginToFactory(page) };
+  // O setor da embalagem cadastra o material Filme: o cartão da etapa dele mostra a busca e a quantidade por kit. A
+  // Engenharia lê os setores ao abrir, então o setor vem antes.
+  await stepSectors(page.request, headers.authorization, ["Filmagem"], [{ kind: "material", name: "Filme" }]);
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const field = (label: string) =>
     ["Tipo", "Produto pai", "Família do material", "Unidade de referência"].includes(label)
@@ -79,8 +82,6 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
   };
   // A ficha da peça só publica com o setor de cada etapa: o lixamento da Roda V2 ganha o setor dele.
   await stepSectors(page.request, headers.authorization, ["lixamento"]);
-  // O setor da embalagem cadastra o material Filme: o cartão da etapa dele mostra a busca e a quantidade por kit.
-  await stepSectors(page.request, headers.authorization, ["Filmagem"], [{ kind: "material", name: "Filme" }]);
   await publishPart("RO", ["corte", "pintura"]);
   await publishPart("BA", ["montagem"]);
   await field("Produto pai").selectOption({ label: "Kit" });
