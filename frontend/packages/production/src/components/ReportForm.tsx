@@ -63,15 +63,15 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
   ];
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!counts) return setError(String(split));
-    const asks = counts.excess > 0 && !route.last && !subproduct;
+    if (typeof split === "string") return setError(split);
+    const asks = split.excess > 0 && !route.last && !subproduct;
     if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque");
     const consumption = typedConsumption(
       lines.filter((line) => line.materialId in edited || added.includes(line.materialId)),
     );
     if (typeof consumption === "string") return setError(consumption);
-    const excessTo = counts.excess > 0 && !route.last ? (choice ?? "next") : undefined;
-    save(excessTo ? { ...counts, excessTo } : counts, consumption);
+    const excessTo = split.excess > 0 && !route.last ? (choice ?? "next") : undefined;
+    save(excessTo ? { ...split, excessTo } : split, consumption);
   }
   return (
     <form className="report-form" onSubmit={submit}>
