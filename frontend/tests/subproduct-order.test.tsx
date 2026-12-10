@@ -108,7 +108,7 @@ test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de
   expect(
     within(notice).getByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
   ).toBeTruthy();
-  expect(within(materials).getByRole("button", { name: "Criar OS de subproduto (12 PL)" })).toBeTruthy();
+  expect(await within(materials).findByRole("button", { name: "Criar OS de subproduto (12 PL)" })).toBeTruthy();
 });
 
 test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece", async () => {
