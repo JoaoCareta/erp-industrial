@@ -1,3 +1,4 @@
+import { counted } from "@erp/shared/domain/plural";
 import React from "react";
 import { decimalFromNumber } from "@erp/shared/domain/decimal";
 import { displayQuantity } from "@erp/shared/format/quantity";
@@ -42,7 +43,7 @@ function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
             <li key={input.materialId}>
               {materials[i].material.value.name} ·{" "}
               {line.plate
-                ? "1 " + unit + " a cada " + sheet.piecesPerPlate + " peças"
+                ? "1 " + unit + " a cada " + counted(sheet.piecesPerPlate ?? 0, "peça", "peças")
                 : displayQuantity(decimalFromNumber(input.perPiece ?? 0), unit)}{" "}
               · Consumido em {consumedAt(line, sheet.steps)}
             </li>

@@ -26,7 +26,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
         </div>
         <div>
           <dt>Saldo do produto na fábrica</dt>
-          <dd>{totals.stock} kits</dd>
+          <dd>{kits(totals.stock)}</dd>
         </div>
       </dl>
     </>

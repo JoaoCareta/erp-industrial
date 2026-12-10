@@ -1,3 +1,4 @@
+import { kits } from "@erp/shared/format/quantity";
 import React, { useState } from "react";
 import { formatDate } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
@@ -92,8 +93,11 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
   );
 }
 
+/** `10 × R$ 5,00 = R$ 50,00` com o preço à vista; sem ele, `1 kit` ou `10 kits`. */
 const amount = (s: Sale) =>
-  s.unitPrice != null && s.total != null ? " × " + money(s.unitPrice) + " = " + money(s.total) : " kits";
+  s.unitPrice != null && s.total != null
+    ? s.quantity + " × " + money(s.unitPrice) + " = " + money(s.total)
+    : kits(s.quantity);
 
 function SaleDetail({ sale, name }: Readonly<{ sale: Sale; name?: string }>) {
   return (
@@ -102,7 +106,8 @@ function SaleDetail({ sale, name }: Readonly<{ sale: Sale; name?: string }>) {
         {name} · {statuses[sale.status]}
       </h2>
       <p>
-        {sale.channel} · {formatDate(sale.date)} · {sale.quantity} kits{sale.total != null && " · " + money(sale.total)}
+        {sale.channel} · {formatDate(sale.date)} · {kits(sale.quantity)}
+        {sale.total != null && " · " + money(sale.total)}
       </p>
       {sale.referencePrice != null && sale.unitPrice != null && (
         <p>
@@ -150,8 +155,7 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
         {sales.items.map((s) => (
           <li key={s.id}>
             <button type="button" aria-pressed={s.id === selected} onClick={() => setSelected(s.id)}>
-              {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {s.quantity}
-              {amount(s)}
+              {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {amount(s)}
             </button>
           </li>
         ))}

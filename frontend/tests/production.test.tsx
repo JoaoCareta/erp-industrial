@@ -486,6 +486,23 @@ test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async
   expect(screen.getByText("Liberada")).toBeTruthy();
 });
 
+/** Defeito 13 do manual: com 1 kit no estoque, o saldo do produto na conferência fica no singular. */
+test("o saldo de 1 kit na conferência fica no singular", async () => {
+  portal(
+    (path) => {
+      if (path === base) return page([released]);
+      if (path === base + "/" + released.id) return released;
+      return { received: 1, remaining: 99, stock: 1 };
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
+  expect(await within(panel).findByText("1 kit")).toBeTruthy();
+  expect(within(panel).queryByText("1 kits")).toBeNull();
+});
+
 test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async () => {
   let reads = 0;
   portal(
