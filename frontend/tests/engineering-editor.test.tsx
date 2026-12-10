@@ -403,10 +403,22 @@ test("o cartão mostra os campos do setor da etapa e envia só os preenchidos no
   expect(paint().getByText("Parâmetros de Pintura")).toBeTruthy();
   expect(paint().queryByRole("button", { name: "Incluir parâmetro" })).toBeNull();
   fireEvent.change(paint().getByLabelText("Secagem (min por kit)"), { target: { value: "2.5" } });
-  fireEvent.change(paint().getByLabelText("Tinta azul"), { target: { value: "MDF" } });
-  fireEvent.click(paint().getByRole("button", { name: "MDF · Madeira" }));
+  const chooseInk = () => {
+    fireEvent.change(paint().getByLabelText("Tinta azul"), { target: { value: "MDF" } });
+    fireEvent.click(paint().getByRole("button", { name: "MDF · Madeira" }));
+  };
+  chooseInk();
+  expect(paint().getByText("PL")).toBeTruthy();
+  // Apagar o material escolhido, sem quantidade, tira o campo da etapa; o campo é opcional.
+  fireEvent.change(paint().getByLabelText("Tinta azul"), { target: { value: " " } });
+  expect(paint().queryByText("PL")).toBeNull();
+  chooseInk();
   fireEvent.change(paint().getByLabelText("Quantidade de Tinta azul por kit"), { target: { value: "0.5" } });
   expect(paint().getByText("PL")).toBeTruthy();
+  fireEvent.change(paint().getByLabelText("Cor"), { target: { value: "Verde" } });
+  fireEvent.change(paint().getByLabelText("Cor"), { target: { value: "" } });
+  fireEvent.blur(paint().getByLabelText("Cor"));
+  expect((paint().getByLabelText("Cor") as HTMLInputElement).value).toBe("");
   fireEvent.change(paint().getByLabelText("Cor"), { target: { value: "  Azul  claro " } });
   fireEvent.blur(paint().getByLabelText("Cor"));
   fireEvent.change(paint().getByLabelText("Demãos"), { target: { value: "2" } });
@@ -438,14 +450,20 @@ test("o cartão mostra os campos do setor da etapa e envia só os preenchidos no
 });
 
 test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o setor não tem fica em Fora do setor", async () => {
-  const old = { kind: "info", name: "Velho", text: "5,00" };
+  const old = [
+    { kind: "info", name: "Velho", text: "5,00" },
+    { kind: "number", name: "Furos", value: 3 },
+    { kind: "time", name: "Espera", minutes: 1.5 },
+    { kind: "material", name: "Cola", materialId: "mdf", unitId: "pl", quantity: 0.25 },
+    { kind: "material", name: "Fita", materialId: "sumiu", quantity: 1 },
+  ];
   const sectors = [
     { id: "pintura", name: "Pintura", cutting: false, parameters: paintFields },
     { id: "laser", name: "Laser", cutting: true, parameters: [] },
   ];
   const write = await openProduct(
     true,
-    [{ ...routed[0], steps: ["corte", { name: "Chapa", sectorId: "laser", parameters: [old] }] }],
+    [{ ...routed[0], steps: ["corte", { name: "Chapa", sectorId: "laser", parameters: old }] }],
     { "route-steps": sectors },
   );
   expect(card("corte").queryByText("Cálculo do corte a laser")).toBeNull();
@@ -453,12 +471,25 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
   const plate = () => card("Chapa");
   expect(plate().getByText("Parâmetros de Laser")).toBeTruthy();
   expect(plate().getByText("Cálculo do corte a laser")).toBeTruthy();
-  expect(plate().getByText("Velho · Informativo · 5,00")).toBeTruthy();
+  for (const text of [
+    "Velho · Informativo · 5,00",
+    "Furos · Número · 3",
+    "Espera · Tempo · 1,5 min por kit",
+    "Cola · Material · Madeira · 0,25 PL por kit",
+    "Fita · Material · material · 1 por kit",
+  ])
+    expect(plate().getByText(text)).toBeTruthy();
   expect(plate().getByText(/O setor Laser não tem estes parâmetros/)).toBeTruthy();
-  fireEvent.click(plate().getByRole("button", { name: "Remover Velho" }));
+  for (const { name } of old) fireEvent.click(plate().getByRole("button", { name: "Remover " + name }));
   expect(plate().queryByText("Fora do setor")).toBeNull();
-  fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value: "laser" } });
+  const sector = (value: string) => fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value } });
+  sector("laser");
   expect(card("corte").getByText("Cálculo do corte a laser")).toBeTruthy();
+  // Sem setor, a etapa mantém a marca de corte gravada até a pessoa escolher outro setor.
+  sector("");
+  expect(card("corte").getByText("Parâmetros da etapa")).toBeTruthy();
+  expect(card("corte").getByText("Cálculo do corte a laser")).toBeTruthy();
+  sector("laser");
   expect(plate().queryByText("Cálculo do corte a laser")).toBeNull();
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));

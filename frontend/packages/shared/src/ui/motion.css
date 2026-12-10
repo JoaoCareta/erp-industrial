@@ -111,5 +111,10 @@
     details[open]::details-content {
       block-size: auto;
     }
+
+    /* The clip that animates the opening would cut off a search's list of results when it overflows the box. */
+    details[open]:has(.search-results)::details-content {
+      overflow-y: visible;
+    }
   }
 }

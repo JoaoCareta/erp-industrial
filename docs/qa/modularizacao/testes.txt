@@ -686,6 +686,7 @@ ui|tests/domain-dashboard.test.ts#indicadores > montagem final entre colchetes
 ui|tests/domain-dashboard.test.ts#indicadores > plural simples
 ui|tests/domain-dashboard.test.ts#indicadores > totais em centavos ou inteiros
 ui|tests/domain-engineering.test.ts#campos do setor na etapa > a etapa leva a marca de corte do setor escolhido; o setor fora da lista mantém a gravada
+ui|tests/domain-engineering.test.ts#campos do setor na etapa > a etapa nova, ainda sem parâmetros gravados, recebe o primeiro campo e não tem nada fora do setor
 ui|tests/domain-engineering.test.ts#campos do setor na etapa > o valor do campo entra no lugar do anterior e o campo vazio sai da etapa
 ui|tests/domain-engineering.test.ts#catálogo > a classificação só acompanha materiais
 ui|tests/domain-engineering.test.ts#catálogo > busca por código e nome sem diferenciar maiúsculas

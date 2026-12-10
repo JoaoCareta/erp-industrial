@@ -598,7 +598,14 @@ test("o setor cadastra os parâmetros do cartão da etapa e a marca de corte a l
   const toggle = screen.getByRole("button", { name: "Parâmetros de Pintura" });
   expect(toggle.textContent).toContain("Parâmetros (1)");
   fireEvent.click(toggle);
+  fireEvent.click(toggle);
+  expect(screen.queryByRole("form", { name: "Parâmetros de Pintura" })).toBeNull();
+  fireEvent.click(toggle);
   const form = screen.getByRole("form", { name: "Parâmetros de Pintura" });
+  // A lista esvaziada recebe o parâmetro de novo pelo mesmo botão.
+  fireEvent.click(within(form).getByRole("button", { name: "Remover parâmetro 1" }));
+  fireEvent.click(within(form).getByRole("button", { name: "Incluir parâmetro" }));
+  fireEvent.change(within(form).getByLabelText("Nome do parâmetro 1"), { target: { value: "Cor" } });
   expect(within(form).queryByText("Cálculo do corte a laser (do sistema)")).toBeNull();
   fireEvent.click(within(form).getByRole("checkbox", { name: "Setor de corte a laser" }));
   expect(within(form).getByText("Cálculo do corte a laser (do sistema)")).toBeDefined();

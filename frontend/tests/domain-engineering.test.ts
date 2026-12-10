@@ -128,6 +128,12 @@ describe("campos do setor na etapa", () => {
     expect(outsideSector(colored, undefined)).toEqual(colored.parameters);
   });
 
+  test("a etapa nova, ainda sem parâmetros gravados, recebe o primeiro campo e não tem nada fora do setor", () => {
+    const fresh = { name: "Pintura" };
+    expect(withField(fresh, coats, { value: 2 }).parameters).toEqual([{ kind: "number", name: "Demãos", value: 2 }]);
+    expect(outsideSector(fresh, paint)).toEqual([]);
+  });
+
   test("a etapa leva a marca de corte do setor escolhido; o setor fora da lista mantém a gravada", () => {
     const step = { name: "Chapa", sectorId: null, parameters: [] };
     const cut = withSector(step, "laser", [laser, paint]);

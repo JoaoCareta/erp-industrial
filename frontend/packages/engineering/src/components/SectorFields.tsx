@@ -61,7 +61,9 @@ function MaterialField({ step, field, set, all, onCatalog }: Readonly<FieldProps
   const { per } = useContext(StepUnit);
   const saved = fieldValue(step, field);
   // Dentro da etapa o material não se repete: a busca oferece só os que outro campo ainda não usa.
-  const used = (step.parameters ?? []).filter((p) => p !== saved && p.kind === "material").map((p) => p.materialId);
+  const used = new Set(
+    (step.parameters ?? []).filter((p) => p !== saved && p.kind === "material").map((p) => p.materialId),
+  );
   const value = { materialId: saved?.materialId, unitId: saved?.unitId, quantity: saved?.quantity };
   const keep = (next: FieldValue) => set(next.materialId || next.quantity !== undefined ? next : undefined);
   return (
@@ -69,7 +71,7 @@ function MaterialField({ step, field, set, all, onCatalog }: Readonly<FieldProps
       <ItemSearch
         key={saved?.materialId ?? ""}
         label={field.name}
-        items={all.material.filter((m) => !used.includes(m.id))}
+        items={all.material.filter((m) => !used.has(m.id))}
         id={saved?.materialId ?? ""}
         choose={(id) =>
           keep({ ...value, materialId: id || undefined, unitId: all.material.find((m) => m.id === id)?.value.unitId })
