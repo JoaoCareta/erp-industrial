@@ -138,7 +138,7 @@ route|PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}|erp.stock.adap
 route|PUT /api/units/{plant}/subproducts/{subproduct}/drafts/{id}|erp.engineering.adapters.web.SubproductSheetController#edit|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|PUT /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#updatePerson|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#updateProfile|auth=Authorizer|unit=administration
-route|PUT /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#markSector|auth=Authorizer|unit=administration
+route|PUT /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#updateSector|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/teams/{id}|erp.access.adapters.web.UserAdministrationController#updateTeam|auth=Authorizer|unit=administration
 bean|accessWebConfiguration|erp.access.adapters.web.AccessWebConfiguration
 bean|accountsController|erp.access.adapters.web.AccountsController
@@ -396,6 +396,7 @@ flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_pla
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|4|V4__access_remove_orders_report.sql|218925906
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|5|V5__access_remove_people_fields.sql|-10456804
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|6|V6__access_add_sector_production_step.sql|-1445541730
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|7|V7__access_add_sector_parameters.sql|-450266387
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|0|<< Flyway Baseline >>|null
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|1|V1__erp_baseline_tables.sql|591002255
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp_baseline_views.sql|-839194888
@@ -454,6 +455,8 @@ class|erp.access.adapters.persistence.JdbcAuthoritiesKt
 class|erp.access.adapters.persistence.JdbcPersonPolicies
 class|erp.access.adapters.persistence.JdbcPlantLockRepository
 class|erp.access.adapters.persistence.JdbcPlantSectors
+class|erp.access.adapters.persistence.JdbcPlantSectorsKt
+class|erp.access.adapters.persistence.JdbcPlantSectorsKt$parameters$1
 class|erp.access.adapters.persistence.JdbcPoliciesKt
 class|erp.access.adapters.persistence.JdbcPolicyRepository
 class|erp.access.adapters.persistence.JdbcProfiles
@@ -1121,6 +1124,7 @@ class|erp.shared.kernel.Reason$Companion
 class|erp.shared.kernel.RouteKt
 class|erp.shared.kernel.RouteStep
 class|erp.shared.kernel.Search
+class|erp.shared.kernel.SectorParameter
 class|erp.shared.kernel.Shown
 class|erp.shared.kernel.Shown$Account
 class|erp.shared.kernel.Shown$ContractUnit
@@ -1336,6 +1340,7 @@ resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea
 resource|db/platform/V4__access_remove_orders_report.sql|21d31faa5b5e28290ac4b9d66e0b79f9983670edb677014a9c734958d433c233
 resource|db/platform/V5__access_remove_people_fields.sql|58ec88b8d8ab4c41495dae28df4d5fcfc5acf8c32774d788f2ce41b3bfc6e415
 resource|db/platform/V6__access_add_sector_production_step.sql|8604685b63a320df0e6364016307f21d0bd26bfb7ecaa372aead949c038a0b67
+resource|db/platform/V7__access_add_sector_parameters.sql|8f128fbdb98d1769e8c1e187c8ff29aee88713266d77b0558d07f40b3c42f15a
 resource|seed/demo/V1__demo.sql|2c546877464648cbfc481f3d709a624808793269c34151345b0459376df9c467
 resource|seed/demo/V2__demo_remove_orders_report.sql|4a3059cb271f0c894ad743c7f9a0fd14e6451375feab18e20aed3b2642706825
 resource|seed/demo/V3__demo_remove_people_fields.sql|2b4f9050a2443b5f4663f32bf25fb82d01804c9a15a719a5a06e6105e55b8927

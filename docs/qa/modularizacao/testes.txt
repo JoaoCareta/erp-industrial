@@ -685,6 +685,8 @@ ui|tests/domain-dashboard.test.ts#indicadores > grupos de movimentos
 ui|tests/domain-dashboard.test.ts#indicadores > montagem final entre colchetes
 ui|tests/domain-dashboard.test.ts#indicadores > plural simples
 ui|tests/domain-dashboard.test.ts#indicadores > totais em centavos ou inteiros
+ui|tests/domain-engineering.test.ts#campos do setor na etapa > a etapa leva a marca de corte do setor escolhido; o setor fora da lista mantém a gravada
+ui|tests/domain-engineering.test.ts#campos do setor na etapa > o valor do campo entra no lugar do anterior e o campo vazio sai da etapa
 ui|tests/domain-engineering.test.ts#catálogo > a classificação só acompanha materiais
 ui|tests/domain-engineering.test.ts#catálogo > busca por código e nome sem diferenciar maiúsculas
 ui|tests/domain-engineering.test.ts#catálogo > itens por tipo do formulário
@@ -823,15 +825,17 @@ ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicaç�
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
 ui|tests/engineering-editor.test.tsx#com peça sem ficha publicada, o custo do kit fica fora da tela até publicar a ficha
-ui|tests/engineering-editor.test.tsx#inclui parâmetros de tempo, material e informativo e envia no rascunho
+ui|tests/engineering-editor.test.tsx#o cartão mostra os campos do setor da etapa e envia só os preenchidos no rascunho
 ui|tests/engineering-editor.test.tsx#o rascunho salvo mostra os materiais e os minutos do kit calculados e o custo do kit
 ui|tests/engineering-editor.test.tsx#o roteiro da linha antiga oferece os setores-etapa e as digitadas; Excluir etapa tira a digitada da tela
 ui|tests/engineering-editor.test.tsx#o roteiro do produto aceita Limpeza e Embalagem depois das peças
+ui|tests/engineering-editor.test.tsx#o setor de corte a laser leva o cálculo do corte e o parâmetro que o setor não tem fica em Fora do setor
 ui|tests/engineering-editor.test.tsx#o setor gravado fora da lista aparece no cartão como está no estado
 ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão
 ui|tests/engineering-part.test.tsx#a ficha da peça leva subproduto e matéria-prima, com Consumido em e a placa do corte, e grava a publicação
 ui|tests/engineering-part.test.tsx#a peça republicada lista os produtos que usam a ficha anterior e publica a nova versão de cada um
 ui|tests/engineering-part.test.tsx#a versão publicada mostra os insumos, onde são consumidos e o custo por peça
+ui|tests/engineering-part.test.tsx#o cartão da etapa cria o insumo já consumido nela
 ui|tests/engineering-part.test.tsx#o rascunho da peça com mais de duas casas retomado e publicado grava antes o valor arredondado
 ui|tests/engineering-part.test.tsx#quem não publica fichas vê os produtos desatualizados sem o botão
 ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem material, e grava rascunho e publicação
@@ -899,7 +903,7 @@ ui|tests/kanban.test.tsx#incluir outro material da OS só aparece para quem vê 
 ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo
 ui|tests/kanban.test.tsx#na última etapa o excedente vai para o estoque sem perguntar
 ui|tests/kanban.test.tsx#o apontamento já traz os materiais da etapa com o previsto e envia o real corrigido
-ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto e informativos da etapa
+ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto, informativos e números da etapa
 ui|tests/kanban.test.tsx#o cartão da etapa seguinte mostra 5 do estoque
 ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
 ui|tests/kanban.test.tsx#o histórico da etapa mostra o excedente do apontamento que se estorna
@@ -1101,6 +1105,7 @@ ui|tests/user-administration.test.tsx#o histórico de acessos mostra quem fez o 
 ui|tests/user-administration.test.tsx#o histórico indisponível oferece nova tentativa
 ui|tests/user-administration.test.tsx#o perfil escolhido já marca os acessos dele, e a ficha envia o perfil
 ui|tests/user-administration.test.tsx#o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê
+ui|tests/user-administration.test.tsx#o setor cadastra os parâmetros do cartão da etapa e a marca de corte a laser
 ui|tests/user-administration.test.tsx#preserva a edição do usuário e orienta como conferir a gravação após um 503
 ui|tests/user-administration.test.tsx#preserva o formulário na recusa e recarrega a ficha do servidor
 ui|tests/user-administration.test.tsx#remove a exceção de todos os setores sem descartar a regra específica
@@ -1113,6 +1118,7 @@ ui|tests/workbook-production.test.tsx#confere lote, quantidades e roteiro impres
 ui|tests/workbook-production.test.tsx#confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel
 unit|erp.AdministrationRulesTest#aCreationReplaysTheSavedRecordAndRefusesAnIdTakenElsewhere
 unit|erp.AdministrationRulesTest#aNewPersonNeedsALoginAndAPasswordAndAProfileNameIsUnique
+unit|erp.AdministrationRulesTest#aSectorChangeKeepsWhatItDoesNotNameAndCleansTheParameters
 unit|erp.AdministrationRulesTest#aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent
 unit|erp.AdministrationRulesTest#aTeamNameIsFreeOnlyForTheTeamThatHoldsIt
 unit|erp.AdministrationRulesTest#anIdentityChangeKnowsWhatChangedAndKeepsTheLoginRequired
@@ -1402,6 +1408,7 @@ unit|erp.RepublicationTest#aProductIsOutdatedWhenItFreezesAnEarlierVersionOfTheP
 unit|erp.RepublicationTest#onlyTheLatestVersionOfTheProductIsRepublished
 unit|erp.RouteStepJsonTest#aStepWithoutNameReadsAsEmptyForTheRuleToRefuse
 unit|erp.RouteStepJsonTest#readsLegacyStringStepsAndNewRecords
+unit|erp.RouteStepJsonTest#readsTheCuttingMarkAndTheNumberParameter
 unit|erp.RouteStepJsonTest#sumsTimesAndPicksMaterials
 unit|erp.RouteStepJsonTest#writesStepsAsRecords
 unit|erp.RouteTest#fieldsAndKindKeys
@@ -1456,6 +1463,7 @@ unit|erp.SheetTest#sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines
 unit|erp.SheetTest#stepMaterialsJoinReferencesAndTheCycleCheck
 unit|erp.SheetTest#theFirstStepMentioningCutOrLaserTakesTheCuttingTime
 unit|erp.SheetTest#theOutputIsNotARawMaterialOfAPublishedSubproduct
+unit|erp.SheetTest#theStepMarkedByTheCuttingSectorTakesTheCuttingTimeBeforeTheNameRule
 unit|erp.SheetTest#timeParametersAddToTheStageAndTheCuttingStepAddsThemToTheCalculatedTime
 unit|erp.SheetTest#whatIsTypedInTheSheetTakesAtMostTwoPlaces
 unit|erp.StageProjectionTest#aPartialReporterReportsOnlyInItsSectors
