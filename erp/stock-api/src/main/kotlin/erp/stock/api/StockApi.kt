@@ -223,7 +223,8 @@ interface StockReservations {
     fun reduce(plant: PlantId, lines: Map<UUID, List<ReservationLine>>)
 
     /**
-     * O total já reservado (inclusive o que foi baixado) de cada material de cada OS entre [orders]; a OS sem reserva fica de
+     * O que já cobre o necessário de cada material de cada OS entre [orders]: o total reservado (inclusive o que foi baixado)
+     * mais o que as baixas dela sem devolução tiraram além do livre (o estoque negativo); a OS sem reserva nem baixa fica de
      * fora. A falta que resta de uma OS liberada com falta é o necessário menos esse total (composição, 5.7).
      */
     fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>

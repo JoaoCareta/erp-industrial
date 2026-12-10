@@ -132,7 +132,10 @@ interface Reservations {
     /** Acrescenta [quantity] à reserva da OS no material já devolvida (o reservado e o devolvido sobem juntos), criando-a. */
     fun spare(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
 
-    /** O total já reservado de cada material de cada OS entre [orders], em lotes. */
+    /**
+     * O que já cobre o necessário de cada material de cada OS entre [orders], em lotes: o total reservado (inclusive o baixado e
+     * o devolvido) mais o que as baixas dela sem devolução tiraram além do livre (o estoque negativo, que não entra na reserva).
+     */
     fun totals(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>>
 
     /** O que resta da reserva de cada material de cada OS entre [orders] (o reservado menos o baixado e o devolvido), em lotes. */

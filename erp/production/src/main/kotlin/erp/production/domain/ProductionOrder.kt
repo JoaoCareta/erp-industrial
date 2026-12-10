@@ -124,7 +124,7 @@ data class ProductionOrder(
     /** Kits que a OS ainda pode receber da fábrica: os encomendados menos os que estão com terceiros. */
     fun receivable(withPartners: Long) = quantity - withPartners
 
-    /** Com [reserved] (o total reservado de cada material), a falta que resta; sem ele, a gravada na liberação. */
+    /** Com [reserved] (o que já cobre cada material, `StockReservations.reserved`), a falta que resta; sem ele, a da liberação. */
     fun view(reserved: Map<UUID, Quantity>? = null, adjusted: Map<UUID, Quantity> = emptyMap()) = OrderView(
         id, number, productId, productCode, productName, version, quantity, createdAt, releasedAt, pieces, materials,
         closedAt, closureReason, output, status,
@@ -152,7 +152,7 @@ data class ProductionOrder(
             WaitingReservation(id, material.materialId, material.unitId, needed(material, adjusted))
         }
 
-    /** A falta que resta de cada material que faltou na liberação: o necessário (e a perda) menos o já reservado. */
+    /** A falta que resta de cada material que faltou na liberação: o necessário (e a perda) menos o que já o cobre. */
     fun remaining(reserved: Map<UUID, Quantity>, adjusted: Map<UUID, Quantity> = emptyMap()): List<MaterialShortage> =
         shortages.mapNotNull { short ->
             val required = needed(materials.first { it.materialId == short.materialId }, adjusted)

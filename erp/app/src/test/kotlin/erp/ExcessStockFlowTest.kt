@@ -409,6 +409,26 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals("190", read("$order/execution")["materials"].single()["remaining"].stringValue())
     }
 
+    /**
+     * A OS-0022 do manual: liberada com 100 dos 200 L de tinta, corta os 100 kits e baixa os 200 L, 100 além do livre (estoque
+     * negativo). A falta acaba ali, e a entrada de 500 L fica livre, sem reservar à OS o que ela já gastou. O estorno do corte
+     * devolve a baixa: a falta volta e o livre a cobre na hora.
+     */
+    @Test fun consumptionBeyondTheFreeStockEndsTheShortage() {
+        published(paintStock = "100")
+        val order = anotherOrder(withShortage = true)
+        assertEquals("100", read(order)["shortages"].single()["quantity"].stringValue())
+        val cutting = UUID.randomUUID()
+        send("$order/reports/$cutting", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 100))
+        assertEquals(listOf("0", "-100"), listOf("reserved", "physical").map { paint()[it].stringValue() })
+        assertNull(read(order)["shortages"])
+        send("$units/stock/materials/${paint.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "500"))
+        assertEquals(listOf("0", "400"), listOf("reserved", "available").map { paint()[it].stringValue() })
+        reverse(order, cutting)
+        assertEquals(listOf("200", "600"), listOf("reserved", "physical").map { paint()[it].stringValue() })
+        assertNull(read(order)["shortages"])
+    }
+
     /** Das 5 de A·Corte recebidas, a Pintura apontou 98 de 100: o encerramento devolve 2 a A·Corte, pelo custo da reserva. */
     @Test fun closingAnOrderGivesBackUnusedStockParts() {
         val order = releasedOrder()
