@@ -277,6 +277,9 @@ test("encerramento identifica a OS e a quantidade liberada no extrato", async ()
   await openStock();
   expect(await screen.findByText("OS-0012 · 18 PL liberadas")).toBeTruthy();
   expect(screen.getByText("OS · 2 PL liberadas")).toBeTruthy();
+  // A OS aberta que recebeu peças do estoque também libera material: o título não promete só o encerramento.
+  expect(screen.getByRole("heading", { name: "Reservas liberadas" })).toBeTruthy();
+  expect(screen.getByText(/sobra devolvida no encerramento/).textContent).toMatch(/peças do estoque/);
   expect(screen.queryByText(/os-vila/)).toBeNull();
 });
 

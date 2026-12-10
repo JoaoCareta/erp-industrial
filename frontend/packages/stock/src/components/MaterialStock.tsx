@@ -15,11 +15,13 @@ import { RelatedItems, StockSummary } from "./StockSummary";
 import { useStockCommand } from "./useStockCommand";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
+/** O que cada OS devolveu da reserva ao livre: no encerramento ou ao receber peças do estoque, ainda aberta. */
 function Releases({ balance }: Readonly<{ balance: Balance }>) {
   if (!balance.releases?.length) return null;
   return (
     <section>
-      <h2>Reservas liberadas por encerramento</h2>
+      <h2>Reservas liberadas</h2>
+      <p>Material que voltou ao livre: a sobra devolvida no encerramento e o que as peças do estoque poupam à OS.</p>
       <ul>
         {balance.releases.map((r) => (
           <li key={r.orderId}>
