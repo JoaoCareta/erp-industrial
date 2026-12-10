@@ -95,6 +95,12 @@ function PlannedMaterial({
         </div>
         {known && (
           <>
+            {known.spared && /[1-9]/.test(known.spared) && (
+              <div>
+                <dt>Poupado pelas peças do estoque</dt>
+                <dd>{displayQuantity(known.spared, m.unitCode)}</dd>
+              </div>
+            )}
             <div>
               <dt>Disponível</dt>
               <dd>{displayQuantity(known.available, m.unitCode)}</dd>

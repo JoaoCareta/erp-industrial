@@ -25,7 +25,12 @@ export type CreateOrder = { productId: string; version: number; quantity: number
 export type OrderStatus = "draft" | "released" | "closed";
 export type OrderMaterial = { materialId: string; name: string; unitCode: string; perKit: string; required: string };
 export type MaterialShortage = { materialId: string; name: string; unitCode: string; quantity: string };
-export type MaterialAvailability = Omit<OrderMaterial, "perKit"> & { available: string; shortage: string };
+/** O material diante do livre; [spared] é o que as peças livres do estoque que a OS receberia na liberação poupam. */
+export type MaterialAvailability = Omit<OrderMaterial, "perKit"> & {
+  available: string;
+  shortage: string;
+  spared?: string;
+};
 /** A falta com o disponível do material (só a da OS em rascunho o traz): o negativo, que a entrada cobre antes da OS. */
 export type DraftShortage = MaterialShortage & { available?: string };
 export type Order = CreateOrder & {

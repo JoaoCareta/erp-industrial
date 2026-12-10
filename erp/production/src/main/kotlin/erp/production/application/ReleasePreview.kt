@@ -15,7 +15,7 @@ import java.util.UUID
 /**
  * A prévia da liberação (composição, 5.4): o necessário, o disponível e a falta de cada material, na OS em rascunho ou antes
  * de criá-la, com a conta da liberação ([OrderLifecycle.release]): as peças do estoque que a OS receberia agora poupam material
- * e a falta é do que resta; o necessário mostrado continua o da OS inteira. Fica fora de [OrderService], que o estoque de peças
+ * e a falta é do que resta; o necessário mostrado continua o da OS inteira, ao lado do poupado. Fica fora de [OrderService], que o estoque de peças
  * lê: depender dele fecharia um ciclo de beans.
  */
 @Service
@@ -37,6 +37,6 @@ class ReleasePreview(
         val parts = if (order.status == OrderStatus.DRAFT) stockParts.preview(group, plant, order) else emptyList()
         val net = PartNeeds.reservation(order, parts)
         return MaterialNeed.availability(net, stock.available(plant, net.map { it.materialId }))
-            .zip(order.materials) { row, full -> row.copy(required = full.required) }
+            .zip(order.materials) { row, full -> row.copy(required = full.required, spared = full.required - row.required) }
     }
 }

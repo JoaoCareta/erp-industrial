@@ -29,7 +29,11 @@ import java.util.UUID
 /** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
 
-/** Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). */
+/**
+ * Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). Na prévia da
+ * liberação, [spared] é o que as peças livres do estoque que a OS receberia poupam: a falta é o necessário menos o poupado e
+ * o disponível.
+ */
 data class MaterialAvailability(
     val materialId: UUID,
     val name: String,
@@ -37,6 +41,7 @@ data class MaterialAvailability(
     val required: Quantity,
     val available: Quantity,
     val shortage: Quantity,
+    val spared: Quantity = Quantity.ZERO,
 )
 
 /**

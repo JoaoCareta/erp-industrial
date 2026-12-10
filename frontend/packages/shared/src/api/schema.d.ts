@@ -10465,8 +10465,10 @@ export interface components {
             required: string;
             /** @description Saldo livre na fábrica (físico menos reservado); zero sem conta. */
             available: string;
-            /** @description O que o disponível não cobre; zero quando cobre. */
+            /** @description O que o disponível não cobre do necessário menos o poupado; zero quando cobre. */
             shortage: string;
+            /** @description O que as peças livres do estoque que a OS receberia na liberação poupam deste material; zero sem peças e na OS já liberada. */
+            spared: string;
         };
         OrderMaterial: {
             /** Format: uuid */
