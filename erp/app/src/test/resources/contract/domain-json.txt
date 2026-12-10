@@ -409,6 +409,9 @@ erp.stock.domain.PartMove
 erp.stock.domain.PartMoveTotal
   {"kind":"opening","reverses":"opening","physical":7,"reserved":7}
   {"kind":"giveBack","reverses":"giveBack","physical":3,"reserved":3}
+erp.stock.domain.PartSaving
+  {"orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","returned":7.25,"spared":7.25}
+  {"orderId":"8d917831-3202-3edd-a543-211c39bdd804","materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","returned":3.50,"spared":3.50}
 erp.stock.domain.PartSheets
   {"uses":{"61e6ff35-6d16-3065-a97d-88507f9639ee":[{"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productName":"productName-a","perKit":7}]},"stages":{"14616367-040f-3fff-9332-15e2dec10121":["stages-a"]}}
   {"uses":{"07b7ab0c-9da2-391c-9dc3-df3dd924f75e":[{"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productName":"productName-b","perKit":3}]},"stages":{"0ce73dc6-513f-3bed-a3d5-9f27239a75fd":["stages-b"]}}
