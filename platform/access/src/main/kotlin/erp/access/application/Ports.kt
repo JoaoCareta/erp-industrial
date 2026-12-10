@@ -1,5 +1,6 @@
 package erp.access.application
 
+import erp.access.api.PlantSector
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditEntry
@@ -11,7 +12,6 @@ import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
 import erp.access.domain.ProfileInput
 import erp.access.domain.RevisionFacts
-import erp.access.api.PlantSector
 import erp.access.domain.Sector
 import erp.access.domain.TeamMember
 import erp.access.domain.TenantAddress

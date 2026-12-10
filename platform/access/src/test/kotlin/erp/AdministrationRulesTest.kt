@@ -283,7 +283,9 @@ class AdministrationRulesTest {
         assertEquals(
             """{"capabilities":["people.write"],""" +
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
-                """"memberIds":["${uuid(2)}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
+                """"memberIds":["${uuid(
+                    2,
+                )}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
                 """"parameters":[{"kind":"number","name":"Espessura"}]}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[{"key":"planning.open","label":"Consultar"},""" +
                 """{"key":"planning.write","label":"Separar peças para montagem"}],"fields":[]}],""" +

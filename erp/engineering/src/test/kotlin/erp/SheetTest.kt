@@ -323,13 +323,13 @@ class SheetTest {
             "Peça 1: o informativo da etapa Pintura deve ter de 1 a 80 caracteres",
             problem(withStep(step(StepParameter(ParameterKind.INFO, "Nota")))),
         )
-        withStep(step(coats("0.01"), coats("1000000").copy(name = "Camadas"))).validate()
-        for (bad in listOf("0", "-1", "1000000.01", "0.0000001")) {
+        withStep(step(coats("0.01"), coats("100000").copy(name = "Camadas"))).validate()
+        for (bad in listOf("0", "-1", "100000.01", "0.0000001")) {
             val message = problem(withStep(step(coats(bad))))
-            assertEquals("Peça 1: o número Demãos da etapa Pintura deve ser positivo, até 1000000 com duas casas", message, bad)
+            assertEquals("Peça 1: o número Demãos da etapa Pintura deve ser positivo, até 100000 com duas casas", message, bad)
         }
         assertEquals(
-            "Peça 1: o número Demãos da etapa Pintura deve ser positivo, até 1000000 com duas casas",
+            "Peça 1: o número Demãos da etapa Pintura deve ser positivo, até 100000 com duas casas",
             problem(withStep(step(StepParameter(ParameterKind.NUMBER, "Demãos")))),
         )
         val missing = "Peça 1: informe material, unidade e uma quantidade positiva na etapa Pintura"

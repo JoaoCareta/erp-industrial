@@ -73,7 +73,7 @@ export const STEP_NAME_MAX = 80;
 export const MINUTES_MAX = 100_000;
 export const INFO_MAX = 80;
 /** Teto do parâmetro Número da etapa (`SheetLimits.NUMBER`). */
-export const NUMBER_MAX = 1_000_000;
+export const NUMBER_MAX = 100_000;
 /** Texto limpo como o servidor exige: sem espaços repetidos nem nas pontas. */
 export const cleanText = (text: string) => text.normalize("NFKC").replaceAll(/\s+/g, " ").trim();
 

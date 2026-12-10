@@ -52,7 +52,11 @@ class RouteStepJsonTest {
 
         assertEquals(
             listOf(
-                RouteStep("Chapa", parameters = listOf(StepParameter(ParameterKind.NUMBER, "Demãos", value = BigDecimal("2"))), cutting = true),
+                RouteStep(
+                    "Chapa",
+                    parameters = listOf(StepParameter(ParameterKind.NUMBER, "Demãos", value = BigDecimal("2"))),
+                    cutting = true,
+                ),
                 RouteStep("Corte"),
             ),
             steps,

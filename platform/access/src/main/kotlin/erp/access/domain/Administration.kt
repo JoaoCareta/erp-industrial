@@ -279,11 +279,7 @@ data class SectorInput(val name: String, val productionStep: Boolean = true) {
 }
 
 /** Troca num setor já cadastrado: a marca de etapa da produção, a de corte a laser e os parâmetros; nulo mantém o que está. */
-data class SectorChange(
-    val productionStep: Boolean? = null,
-    val cutting: Boolean? = null,
-    val parameters: List<SectorParameter>? = null,
-)
+data class SectorChange(val productionStep: Boolean? = null, val cutting: Boolean? = null, val parameters: List<SectorParameter>? = null)
 
 /**
  * O setor com a [change], ou nulo se nada muda. Os nomes dos parâmetros chegam limpos ([Text.clean]) e não se repetem sem

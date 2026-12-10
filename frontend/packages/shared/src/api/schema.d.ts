@@ -10748,7 +10748,7 @@ export interface components {
             unitId?: string | null;
             quantity?: number | null;
             text?: string | null;
-            /** @description Valor do parâmetro Número: positivo, até 1000000 com duas casas */
+            /** @description Valor do parâmetro Número: positivo, até 100000 com duas casas */
             value?: number | null;
         };
         PieceLine: {

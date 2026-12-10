@@ -78,12 +78,7 @@ data class ProductionSheet(
  * Setor da fábrica que a Engenharia oferece como responsável por uma etapa do roteiro: [cutting] marca o setor de corte a
  * laser e [parameters] são os campos que o cartão da etapa desse setor mostra.
  */
-data class RouteSector(
-    val id: String,
-    val name: String,
-    val cutting: Boolean = false,
-    val parameters: List<SectorParameter> = emptyList(),
-)
+data class RouteSector(val id: String, val name: String, val cutting: Boolean = false, val parameters: List<SectorParameter> = emptyList())
 
 /** Material e unidade de referência que o Estoque usa para abrir e movimentar contas. */
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)

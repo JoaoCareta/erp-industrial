@@ -9702,7 +9702,7 @@
           "unitId": {"type": "string", "format": "uuid", "nullable": true},
           "quantity": {"type": "number", "nullable": true},
           "text": {"type": "string", "nullable": true},
-          "value": {"type": "number", "nullable": true, "description": "Valor do parâmetro Número: positivo, até 1000000 com duas casas"}
+          "value": {"type": "number", "nullable": true, "description": "Valor do parâmetro Número: positivo, até 100000 com duas casas"}
         }
       },
       "PieceLine": {

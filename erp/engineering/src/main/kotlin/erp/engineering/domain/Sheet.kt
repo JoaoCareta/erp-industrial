@@ -124,7 +124,7 @@ object SheetLimits {
     const val PIECES_PER_KIT = 100_000
     const val PIECES_PER_PLATE = 100_000
     val MINUTES = BigDecimal("100000")
-    val NUMBER = BigDecimal("1000000")
+    val NUMBER = BigDecimal("100000")
     val THICKNESS_MM = BigDecimal("1000")
 }
 

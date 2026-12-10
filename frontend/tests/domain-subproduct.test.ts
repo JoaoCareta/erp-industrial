@@ -73,7 +73,9 @@ describe("ficha do subproduto no editor", () => {
   /** ADR 0016: o salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. */
   test("a ficha do subproduto abre com duas casas e recusa antes de enviar o número com mais casas", () => {
     const precise = { ...published, materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.125 }] };
-    const opened = editSubproduct({ ...precise, stageMinutes: { pintura: 1.005 } }, [{ id: "pint", name: "Pintura", cutting: false, parameters: [] }]);
+    const opened = editSubproduct({ ...precise, stageMinutes: { pintura: 1.005 } }, [
+      { id: "pint", name: "Pintura", cutting: false, parameters: [] },
+    ]);
     expect(opened).toEqual({
       lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0.13" }],
       steps: [pintura(1.01)],

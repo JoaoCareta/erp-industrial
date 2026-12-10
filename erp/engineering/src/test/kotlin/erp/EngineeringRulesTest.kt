@@ -281,8 +281,8 @@ class EngineeringRulesTest {
         )
         assertEquals(
             """{"id":"$id","revision":3,"sheet":{"pieces":[{"partId":"$id","quantity":2,"steps":""" +
-                """[{"name":"Corte","sectorId":null,"parameters":[]},""" +
-                """{"name":"Pintura","sectorId":null,"parameters":[]}],"thicknessMm":3,""" +
+                """[{"name":"Corte","sectorId":null,"parameters":[],"cutting":false},""" +
+                """{"name":"Pintura","sectorId":null,"parameters":[],"cutting":false}],"thicknessMm":3,""" +
                 """"piecesPerPlate":4,"piecesPerCut":8,"minutesPerCut":1.5,"stageMinutes":{"Pintura":2}}],""" +
                 """"materials":[],"output":null,"productSteps":[]}}""",
             json.writeValueAsString(Draft(id, 3, Sheet(listOf(piece), emptyList()))),
