@@ -121,6 +121,9 @@ class PortContractTest @Autowired constructor(
     /** A Produção mostra a falta que resta pelo reservado (composição, 5.7): a OS sem reserva fica fora do mapa. */
     @Test fun anOrderWithoutReservationIsLeftOutOfTheReserved() = assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())
 
+    /** A Produção mostra a reserva restante pelo que o Estoque guarda: a OS sem reserva fica fora do mapa. */
+    @Test fun anOrderWithoutReservationHasNothingLeft() = assertTrue(reservations.left(plant, listOf(order)).isEmpty())
+
     /** A Produção estorna o apontamento (Economia): o apontamento sem baixa não tem o que devolver, e nada é gravado. */
     @Test fun restoringAReportWithoutConsumptionWritesNothing() {
         reservations.restore(plant, order, UUID.randomUUID(), Actor("local", "contrato"), LocalDateTime.now(ZoneOffset.UTC))

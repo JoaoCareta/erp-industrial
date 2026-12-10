@@ -2,6 +2,7 @@ package erp.production.application
 
 import erp.access.api.PlantAccess
 import erp.production.api.Execution
+import erp.production.api.StageReport
 import erp.production.api.MaterialCosts
 import erp.production.api.PlannedMaterial
 import erp.production.api.StageReported
@@ -9,6 +10,7 @@ import erp.production.api.StageTotal
 import erp.production.api.StageTotals
 import erp.production.domain.MaterialUse
 import erp.production.domain.PlannedMaterials
+import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
@@ -40,11 +42,14 @@ class ExecutionService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun board(plant: PlantId): List<Execution> {
         val byOrder = reports.forOpenOrders(plant)
-        return repository.released(plant).map { RoutingProgress.of(it, byOrder[it.id].orEmpty()) }
+        val released = repository.released(plant)
+        val left = reservations.left(plant, released.map { it.id })
+        return released.map { RoutingProgress.of(it, byOrder[it.id].orEmpty(), left[it.id].orEmpty()) }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun detail(plant: PlantId, id: UUID): Execution = RoutingProgress.of(repository.required(plant, id), reports.forOrder(plant, id))
+    fun detail(plant: PlantId, id: UUID): Execution =
+        reservations.progress(plant, repository.required(plant, id), reports.forOrder(plant, id))
 
     /** O previsto exato do apontamento [command] sobre os já gravados, pela conta da baixa automática (o Kanban o mostra). */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -68,8 +73,9 @@ class ExecutionService(
     fun report(access: PlantAccess, id: UUID, request: UUID, command: StageCommand, wholePlant: Boolean = true): Execution {
         val plant = access.plant
         val order = repository.required(plant, id, lock = true)
-        val before = RoutingProgress.of(order, reports.forOrder(plant, id))
-        if (!RoutingProgress.accepts(order, before, request, command)) return before
+        val recorded = reports.forOrder(plant, id)
+        val before = RoutingProgress.of(order, recorded)
+        if (!RoutingProgress.accepts(order, before, request, command)) return reservations.progress(plant, order, recorded)
         val used = ReportMaterials.of(order, before.reports, command, wholePlant)
         val prices = if (used.isEmpty()) emptyMap() else costs.average(access.group, plant, used.map { it.materialId }.toSet())
         val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
@@ -78,6 +84,10 @@ class ExecutionService(
         reservations.consume(access.group, plant, id, request, ReportMaterials.debit(order, materials), access.actor, occurredAt)
         reports.insert(access, id, request, command, materials, occurredAt)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
-        return RoutingProgress.of(order, reports.forOrder(plant, id))
+        return reservations.progress(plant, order, reports.forOrder(plant, id))
     }
 }
+
+/** O andamento da OS com os apontamentos [recorded] e a reserva que o Estoque ainda guarda para ela. */
+internal fun StockReservations.progress(plant: PlantId, order: ProductionOrder, recorded: List<StageReport>): Execution =
+    RoutingProgress.of(order, recorded, left(plant, listOf(order.id))[order.id].orEmpty())

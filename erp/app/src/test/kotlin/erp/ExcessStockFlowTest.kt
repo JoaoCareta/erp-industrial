@@ -372,6 +372,7 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(listOf(order.substringAfterLast('/') to "0.5"), releases())
         assertEquals(read(order)["number"].longValue(), paint()["releases"].single()["number"].longValue())
         assertEquals("10", paint()["reserved"].stringValue())
+        assertEquals("9.5", read("$order/execution")["materials"].single()["remaining"].stringValue())
         assertEquals("9.5", read(waiting)["shortages"].single()["quantity"].stringValue())
         val steps = read("$order/execution")["pieces"].single()["steps"]
         assertEquals(listOf("95", "5"), listOf(steps[0]["available"].stringValue(), steps[1]["available"].stringValue()))

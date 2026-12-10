@@ -226,6 +226,12 @@ interface StockReservations {
      * fora. A falta que resta de uma OS liberada com falta é o necessário menos esse total (composição, 5.7).
      */
     fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
+
+    /**
+     * O que ainda está reservado de cada material de cada OS entre [orders]: o reservado menos o baixado e o que voltou ao
+     * livre (as peças do estoque, o encerramento). A OS sem reserva fica de fora.
+     */
+    fun left(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
 }
 
 /** Saldo de kits acabados de um produto na fábrica. */

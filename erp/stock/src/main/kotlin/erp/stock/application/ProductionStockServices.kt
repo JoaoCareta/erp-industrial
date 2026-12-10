@@ -205,6 +205,9 @@ class ReservationService(
 
     override fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
         reservations.totals(plant, orders).mapValues { (_, materials) -> materials.mapValues { (_, total) -> Quantity.of(total) } }
+
+    override fun left(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
+        reservations.left(plant, orders).mapValues { (_, materials) -> materials.mapValues { (_, left) -> Quantity.of(left) } }
 }
 
 @Service

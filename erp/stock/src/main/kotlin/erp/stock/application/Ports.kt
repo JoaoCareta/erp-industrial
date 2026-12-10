@@ -134,6 +134,9 @@ interface Reservations {
 
     /** O total já reservado de cada material de cada OS entre [orders], em lotes. */
     fun totals(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>>
+
+    /** O que resta da reserva de cada material de cada OS entre [orders] (o reservado menos o baixado e o devolvido), em lotes. */
+    fun left(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>>
 }
 
 interface InternalLots {
