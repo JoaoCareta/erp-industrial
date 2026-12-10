@@ -597,6 +597,7 @@ ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão
 ui|tests/catalog-feedback.test.tsx#se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele
 ui|tests/catalog-feedback.test.tsx#se a compra do mesmo dia continua valendo, o cadastro diz isso junto com o salvo
 ui|tests/catalog-feedback.test.tsx#só o administrador vê Excluir cadastro
+ui|tests/channel-pricing.test.tsx#R$/hora das etapas lista todas as etapas e salva só as preenchidas que mudaram
 ui|tests/channel-pricing.test.tsx#a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o ponto virando vírgula
 ui|tests/channel-pricing.test.tsx#cadastro com resposta perdida pode ser reenviado usando o mesmo ID
 ui|tests/channel-pricing.test.tsx#configura taxas por unidade, habilita canais e inclui um novo com um identificador estável
@@ -1363,6 +1364,7 @@ unit|erp.ProductOfPartsTest#theDraftPreviewLeavesOutThePartsWithoutPublishedShee
 unit|erp.ProductOfPartsTest#theKitTakesTheStepMaterialsOfTheRoutedLineAndOfTheProductRoute
 unit|erp.ProductOfPartsTest#theKitTellsWhichMaterialIsTheCuttingPlateOfEachPart
 unit|erp.ProductOfPartsTest#theOldFormatLineKeepsItsRouteBesideAPartOfItsSheet
+unit|erp.ProductOfPartsTest#thePieceRouteCarriesTheTimePerKit
 unit|erp.ProductOfPartsTest#thePublicationFreezesThePartSheetsAndCalculatesTheKit
 unit|erp.ProductionRulesTest#aKitReceiptHasNoLossesAndAtLeastOneKit
 unit|erp.ProductionRulesTest#closingNeedsAReleasedOrderWithNothingAtPartners
@@ -1614,6 +1616,7 @@ unit|erp.stock.domain.PartStockRulesTest#partUsesKeepTheLatestVersionOfEachProdu
 unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
 unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
 unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
+unit|erp.stock.domain.PartStockRulesTest#theHistoryNamesTheOrderOfEachSystemMove
 unit|erp.stock.domain.ReportDebitTest#aBatchSharesTheFreeBalanceInOrder
 unit|erp.stock.domain.ReportDebitTest#aMaterialWithoutAccountIsRefusedWithWhatIsMissing
 unit|erp.stock.domain.ReportDebitTest#aReductionNeverGoesBelowWhatIsLeft
