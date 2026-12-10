@@ -43,6 +43,22 @@ class RouteStepJsonTest {
         assertEquals(listOf(RouteStep("", "corte"), RouteStep("")), steps)
     }
 
+    /** A etapa marcada como corte (setor de corte a laser) e o parâmetro Número chegam da ficha; a antiga não é marcada. */
+    @Test
+    fun readsTheCuttingMarkAndTheNumberParameter() {
+        val text = """[{"name":"Chapa","cutting":true,"parameters":[{"kind":"number","name":"Demãos","value":2}]},"Corte"]"""
+
+        val steps = json.readValue(text, object : TypeReference<List<RouteStep>>() {})
+
+        assertEquals(
+            listOf(
+                RouteStep("Chapa", parameters = listOf(StepParameter(ParameterKind.NUMBER, "Demãos", value = BigDecimal("2"))), cutting = true),
+                RouteStep("Corte"),
+            ),
+            steps,
+        )
+    }
+
     @Test
     fun writesStepsAsRecords() {
         assertEquals("Corte", json.readTree(json.writeValueAsString(RouteStep("Corte"))).get("name").asString())

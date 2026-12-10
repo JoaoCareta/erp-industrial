@@ -47,6 +47,9 @@ internal object RouteRules {
             ) {
                 "$label: informe material, unidade e uma quantidade positiva na etapa $step"
             }
+            ParameterKind.NUMBER -> ensure(parameter.value?.let { it.signum() > 0 && it.fits(SheetLimits.NUMBER) } == true) {
+                "$label: o número ${parameter.name} da etapa $step deve ser positivo, até ${SheetLimits.NUMBER} com duas casas"
+            }
             ParameterKind.INFO -> ensure(
                 parameter.text.orEmpty().let {
                     it.isNotEmpty() && it.length <= SheetLimits.INFO &&
@@ -81,7 +84,7 @@ internal fun requireRoute(owner: String, steps: List<RouteStep>, stageMinutes: M
 
 /** Os decimais digitados das [steps] e os [values] do resto da ficha, cada um com no máximo duas casas (ADR 0016). */
 private fun requireTyped(steps: List<RouteStep>, values: List<BigDecimal?>) =
-    (values + steps.flatMap { it.parameters }.flatMap { listOf(it.minutes, it.quantity) }).forEach { it?.requireTyped() }
+    (values + steps.flatMap { it.parameters }.flatMap { listOf(it.minutes, it.quantity, it.value) }).forEach { it?.requireTyped() }
 
 /**
  * A ficha como a pessoa a envia (rascunho novo ou editado): cada decimal com no máximo duas casas (ADR 0016). Fica fora do

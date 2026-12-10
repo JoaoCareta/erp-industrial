@@ -62,6 +62,7 @@ class SheetTest {
                 pieces = listOf(line.copy(steps = listOf(RouteStep("corte", parameters = listOf(time.copy(minutes = tooPrecise)))))),
             ),
             typed.copy(productSteps = listOf(RouteStep("embalagem", parameters = listOf(paint.copy(quantity = tooPrecise))))),
+            typed.copy(productSteps = listOf(RouteStep("embalagem", parameters = listOf(coats(tooPrecise.toPlainString()))))),
         )) {
             bad.validate()
             assertEquals("Informe no máximo 2 casas decimais", assertThrows(DomainError.Invalid::class.java) { bad.typed() }.message)
@@ -102,6 +103,15 @@ class SheetTest {
         assertEquals("Laser CNC", wheel.copy(steps = listOf(RouteStep("Lixa"), RouteStep("Laser CNC"), RouteStep("Corte"))).cuttingStep())
         assertEquals("Recorte", wheel.copy(steps = listOf(RouteStep("Lixa"), RouteStep("Recorte"))).cuttingStep())
         assertEquals("Pintura", wheel.copy(steps = listOf(RouteStep("Pintura"), RouteStep("Lixa"))).cuttingStep())
+    }
+
+    /** A etapa do setor de corte a laser leva o corte, mesmo sem "corte" no nome e depois de outra que o menciona. */
+    @Test fun theStepMarkedByTheCuttingSectorTakesTheCuttingTimeBeforeTheNameRule() {
+        val steps = listOf(RouteStep("Recorte manual"), RouteStep("Chapa", cutting = true), RouteStep("Fresa", cutting = true))
+        assertEquals("Chapa", wheel.copy(steps = steps).cuttingStep())
+        val cut = wheel.copy(steps = steps, quantity = 2, piecesPerPlate = 10, minutesPerCut = 4.toBigDecimal())
+        assertEquals(0, "0.4".toBigDecimal().compareTo(cut.minutesPerKit().getValue("Chapa")))
+        assertEquals(BigDecimal.ZERO, cut.minutesPerKit().getValue("Recorte manual"))
     }
 
     @Test fun limitsAreInclusiveAndErrorsNameThePosition() {
@@ -239,6 +249,8 @@ class SheetTest {
 
     private fun info(text: String) = StepParameter(ParameterKind.INFO, "Nota", text = text)
 
+    private fun coats(value: String) = StepParameter(ParameterKind.NUMBER, "Demãos", value = value.toBigDecimal())
+
     private fun problem(sheet: Sheet) = assertThrows(erp.shared.kernel.DomainError::class.java) { sheet.validate() }.message
 
     private fun withStep(step: RouteStep) = Sheet(listOf(wheel.copy(steps = listOf(step))), emptyList())
@@ -310,6 +322,15 @@ class SheetTest {
         assertEquals(
             "Peça 1: o informativo da etapa Pintura deve ter de 1 a 80 caracteres",
             problem(withStep(step(StepParameter(ParameterKind.INFO, "Nota")))),
+        )
+        withStep(step(coats("0.01"), coats("1000000").copy(name = "Camadas"))).validate()
+        for (bad in listOf("0", "-1", "1000000.01", "0.0000001")) {
+            val message = problem(withStep(step(coats(bad))))
+            assertEquals("Peça 1: o número Demãos da etapa Pintura deve ser positivo, até 1000000 com duas casas", message, bad)
+        }
+        assertEquals(
+            "Peça 1: o número Demãos da etapa Pintura deve ser positivo, até 1000000 com duas casas",
+            problem(withStep(step(StepParameter(ParameterKind.NUMBER, "Demãos")))),
         )
         val missing = "Peça 1: informe material, unidade e uma quantidade positiva na etapa Pintura"
         assertEquals(missing, problem(withStep(step(StepParameter(ParameterKind.MATERIAL, "Tinta", materialId = paint, unitId = paint)))))
