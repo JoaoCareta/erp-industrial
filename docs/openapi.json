@@ -7850,7 +7850,8 @@
           },
           "stage": {"type": "string", "description": "Etapa do movimento; ausente na peça pronta"},
           "unitCost": {"type": "string", "description": "Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs"},
-          "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"}
+          "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"},
+          "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS do movimento de sistema; ausente nos manuais"}
         },
         "required": [
           "id",
@@ -11915,6 +11916,12 @@
           },
           "quantity": {
             "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Número da OS que devolveu a reserva ao livre"
           }
         }
       },

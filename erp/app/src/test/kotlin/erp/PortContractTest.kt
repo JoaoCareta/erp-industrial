@@ -30,6 +30,7 @@ import erp.shared.web.TrustedIssuers
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import erp.stock.api.NegativeStock
+import erp.stock.api.OrderNumbers
 import erp.stock.api.PartDemand
 import erp.stock.api.PartStock
 import erp.stock.api.PartStockEntries
@@ -82,6 +83,7 @@ class PortContractTest @Autowired constructor(
     private val stocked: StockedMaterials,
     private val available: AvailableMaterials,
     private val waiting: WaitingOrders,
+    private val numbers: OrderNumbers,
     private val reservations: StockReservations,
     private val negative: NegativeStock,
     private val partEntries: PartStockEntries,
@@ -112,6 +114,9 @@ class PortContractTest @Autowired constructor(
 
     /** O Estoque cobre a falta das OS a cada entrada (composição, 5.7): sem OS liberada com falta, ninguém espera. */
     @Test fun noOrderWaitsForAMaterialInANewPlant() = assertTrue(waiting.waiting(plant, listOf(UUID.randomUUID())).isEmpty())
+
+    /** O Estoque mostra a OS da reserva liberada e da peça reservada pelo número: a OS de outra fábrica fica fora do mapa. */
+    @Test fun anOrderOfAnotherPlantHasNoNumber() = assertTrue(numbers.numbers(plant, setOf(order)).isEmpty())
 
     /** A Produção mostra a falta que resta pelo reservado (composição, 5.7): a OS sem reserva fica fora do mapa. */
     @Test fun anOrderWithoutReservationIsLeftOutOfTheReserved() = assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())

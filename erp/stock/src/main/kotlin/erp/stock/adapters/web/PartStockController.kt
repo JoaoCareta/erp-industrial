@@ -10,6 +10,7 @@ import erp.access.api.UnitRoutes
 import erp.shared.kernel.Reason
 import erp.shared.web.integerAtLeast
 import erp.shared.web.optionalDecimalText
+import erp.stock.application.NumberedPartStock
 import erp.stock.application.PartStockService
 import erp.stock.domain.PartCost
 import erp.stock.domain.PartDetail
@@ -42,7 +43,11 @@ data class PartMoveInput(
 @RestController
 @RequestMapping("/api/units/{plant}/stock/parts")
 @UnitRoutes(UnitModule.STOCK)
-class PartStockController(private val parts: PartStockService, private val authorizer: Authorizer) {
+class PartStockController(
+    private val parts: PartStockService,
+    private val numbered: NumberedPartStock,
+    private val authorizer: Authorizer,
+) {
     @ScopedProjection
     @GetMapping
     @RequiresAction(Permission.STOCK_OPEN)
@@ -52,7 +57,7 @@ class PartStockController(private val parts: PartStockService, private val autho
     @GetMapping("/{partId}")
     @RequiresAction(Permission.STOCK_OPEN)
     fun detail(access: PlantAccess, @PathVariable partId: UUID, @RequestParam(required = false) after: String?): PartDetail =
-        parts.detail(access.group, access.plant, partId, after, costs(access))
+        numbered.detail(access.group, access.plant, partId, after, costs(access))
 
     /** Lança quem tem `stock.write` ou é administrador (o administrador passa em toda ação, ADR 0017). */
     @ScopedProjection
@@ -64,7 +69,7 @@ class PartStockController(private val parts: PartStockService, private val autho
         val costs = costs(access)
         val unitCost = PartCost.typed(kind, input.unitCost.optionalDecimalText(PartCost.INVALID_COST), costs)
         val move = PartMove(key, partId, kind, quantity, Reason.of(input.reason).text, input.origin, input.stage, unitCost)
-        return parts.move(access.group, access.plant, partId, move, access.actor, costs)
+        return numbered.move(access.group, access.plant, partId, move, access.actor, costs)
     }
 
     /** O custo aparece, e é aceito no inventário inicial, só para quem vê os custos do estoque. */

@@ -19,6 +19,7 @@ import erp.stock.api.MaterialPosted
 import erp.stock.api.MaterialStock
 import erp.stock.api.MaterialWindow
 import erp.stock.api.MovementKind
+import erp.stock.api.OrderNumbers
 import erp.stock.api.StockMaterial
 import erp.stock.domain.MaterialLedger
 import erp.stock.domain.Posting
@@ -68,6 +69,7 @@ class MaterialLedgerService(
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
     private val coverage: ShortageCoverage,
+    private val orders: OrderNumbers,
 ) : MaterialStock {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun list(group: GroupId, plant: PlantId): List<StockMaterial> = materials(catalog.list(group), accounts.all(plant))
@@ -146,13 +148,15 @@ class MaterialLedgerService(
         val physical = Quantity.of(accounts.physical(plant, material))
         val reserved = Quantity.of(accounts.reserved(plant, material))
         val page = Page.of(accounts.movementPage(plant, material, before, Page.SIZE + 1)) { listOf(it.first) }
+        val releases = accounts.releases(plant, material)
+        val numbers = orders.numbers(plant, releases.mapTo(mutableSetOf()) { it.orderId })
         return Balance(
             physical,
             reserved,
             MaterialLedger.available(physical, reserved),
             account.unitCode,
             page.items.map { it.second },
-            accounts.releases(plant, material),
+            releases.map { it.copy(number = numbers[it.orderId]) },
             accounts.movementCount(plant, material),
             page.next,
         )

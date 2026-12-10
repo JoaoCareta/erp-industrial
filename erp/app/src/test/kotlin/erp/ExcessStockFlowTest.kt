@@ -370,6 +370,7 @@ class ExcessStockFlowTest @Autowired constructor(
         receive(order, movement)
         receive(order, movement)
         assertEquals(listOf(order.substringAfterLast('/') to "0.5"), releases())
+        assertEquals(read(order)["number"].longValue(), paint()["releases"].single()["number"].longValue())
         assertEquals("10", paint()["reserved"].stringValue())
         assertEquals("9.5", read(waiting)["shortages"].single()["quantity"].stringValue())
         val steps = read("$order/execution")["pieces"].single()["steps"]
@@ -432,6 +433,8 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(listOf(key(first) to "10"), releases())
         assertEquals(0L, checkNotNull(cut())["free"].longValue())
         assertEquals(listOf(key(first) to 5), allocated())
+        val allocation = history().single { it["kind"].stringValue() == "allocate" }
+        assertEquals(read(first)["number"].longValue(), allocation["orderNumber"].longValue())
         val given = events.stream(StockPartsAllocated::class.java).toList()
         assertEquals(listOf(UUID.fromString(key(first))), given.map { it.orderId })
     }

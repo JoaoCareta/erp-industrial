@@ -9994,6 +9994,11 @@ export interface components {
              * @description OS do movimento de sistema; ausente nos manuais
              */
             orderId?: string;
+            /**
+             * Format: int64
+             * @description Número da OS do movimento de sistema; ausente nos manuais
+             */
+            orderNumber?: number;
         };
         /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
         PartEntryPage: {
@@ -11508,6 +11513,11 @@ export interface components {
             /** Format: uuid */
             orderId: string;
             quantity: string;
+            /**
+             * Format: int64
+             * @description Número da OS que devolveu a reserva ao livre
+             */
+            number?: number | null;
         };
         DispatchPiece: {
             name: string;

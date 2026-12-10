@@ -9,6 +9,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.CompletedParts
+import erp.stock.api.OrderNumbers
 import erp.stock.api.PartBalance
 import erp.stock.api.PartMoved
 import erp.stock.api.PartStock
@@ -105,4 +106,19 @@ class PartStockService(
             staged(plant, setOf(part.id), costs),
             movements.page(plant, part.id, cursor),
         )
+}
+
+/**
+ * O detalhe da peça que a tela recebe: o de [PartStockService], com o número da OS de cada movimento de sistema do histórico
+ * ([OrderNumbers]), numa leitura só por página.
+ */
+@Service
+class NumberedPartStock(private val parts: PartStockService, private val orders: OrderNumbers) {
+    fun detail(group: GroupId, plant: PlantId, part: UUID, cursor: String?, costs: Boolean): PartDetail =
+        numbered(plant, parts.detail(group, plant, part, cursor, costs))
+
+    fun move(group: GroupId, plant: PlantId, part: UUID, move: PartMove, actor: Actor, costs: Boolean): PartDetail =
+        numbered(plant, parts.move(group, plant, part, move, actor, costs))
+
+    private fun numbered(plant: PlantId, detail: PartDetail) = detail.numbered(orders.numbers(plant, detail.orderIds()))
 }

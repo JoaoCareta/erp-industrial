@@ -1,3 +1,4 @@
+import { orderNumber } from "@erp/production";
 import { counted } from "@erp/shared/domain/plural";
 
 export type PieceMove = {
@@ -9,6 +10,8 @@ export type PieceMove = {
   origin: string | null;
   /** O servidor diz se já existe estorno deste movimento. */
   reversed: boolean;
+  /** O número da OS do movimento de sistema; ausente nos manuais. */
+  orderNumber?: number | null;
 };
 
 export const moveLabels: Record<string, string> = {
@@ -24,6 +27,17 @@ export const moveLabels: Record<string, string> = {
   allocate: "Reserva automática para OS",
   giveBack: "Devolução da OS",
 };
+
+/**
+ * O rótulo do movimento com a OS que ele envolve: "Reserva automática para OS-0012", "Excedente da OS-0019"; o rótulo que não
+ * termina na OS ganha o número depois ("Estorno · OS-0003"), e o movimento sem número fica só com o rótulo.
+ */
+export function moveTitle({ kind, orderNumber: number }: Pick<PieceMove, "kind" | "orderNumber">): string {
+  const label = moveLabels[kind];
+  if (number == null) return label;
+  const order = orderNumber(number);
+  return label.endsWith(" OS") ? label.slice(0, -"OS".length) + order : label + " · " + order;
+}
 
 /** Os de sistema e o estorno não se escolhem: os de sistema nascem da OS e se desfazem por ela. */
 const notChosen = new Set(["reversal", "excess", "allocate", "giveBack"]);

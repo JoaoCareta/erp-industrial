@@ -8,7 +8,7 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { movePart, stockPaths, type PartDetail, type PartEntry } from "../api";
 import { relationLabels } from "../domain/categories";
 import { STOCK_READ_ERROR } from "../domain/movements";
-import { canMovePart, canReverse, moveLabels } from "../domain/partMovements";
+import { canMovePart, canReverse, moveTitle } from "../domain/partMovements";
 import { PartMovementForm } from "./PartMovementForm";
 
 function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: PartEntry; done: () => void }>) {
@@ -86,7 +86,7 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
       <ul>
         {part.history.items.map((entry) => (
           <li key={entry.id}>
-            {moveLabels[entry.kind]} · {entry.stage && entry.stage + " · "}
+            {moveTitle(entry)} · {entry.stage && entry.stage + " · "}
             {entry.quantity} · {entry.reason}
             {canMove && canReverse(entry) && (
               <details>

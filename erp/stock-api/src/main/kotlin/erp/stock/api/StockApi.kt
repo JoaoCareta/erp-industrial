@@ -51,7 +51,8 @@ data class Movement(
     val sourceAt: Instant? = null,
 )
 
-data class ReservationRelease(val orderId: UUID, val quantity: Quantity)
+/** A reserva que a OS [orderId] devolveu ao livre, com o [number] da OS para a tela ([OrderNumbers]). */
+data class ReservationRelease(val orderId: UUID, val quantity: Quantity, val number: Long? = null)
 
 /** Extrato de um material na fábrica: físico, reservado para OS e disponível. */
 data class Balance(

@@ -46,7 +46,7 @@ export type Balance = {
   movements: Movement[];
   movementCount: number;
   next: string | null;
-  releases?: { orderId: string; quantity: string }[];
+  releases?: { orderId: string; quantity: string; number?: number | null }[];
   /** Preço em uso da matéria-prima em Compras, só para leitura e presente só quando `showsCosts`. */
   priceInUse?: PriceInUse | null;
   showsCosts?: boolean;
