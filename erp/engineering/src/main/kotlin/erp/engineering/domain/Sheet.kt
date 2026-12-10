@@ -66,11 +66,12 @@ data class PieceLine(
 }
 
 /**
- * Etapa que recebe o tempo calculado pelo rendimento do corte. O roteiro é texto livre;
- * a primeira etapa cujo nome menciona corte ou laser é a etapa de corte, ou a primeira etapa do roteiro.
+ * Etapa que recebe o tempo calculado pelo rendimento do corte: a primeira marcada pelo setor de corte a laser ([RouteStep.cutting]).
+ * Sem marca (ficha antiga ou setor ainda não marcado), a primeira etapa cujo nome menciona corte ou laser, ou a primeira do roteiro.
  */
-internal fun cuttingStep(steps: List<RouteStep>): String =
-    steps.firstOrNull { step -> cuttingNames.any { step.name.contains(it, ignoreCase = true) } }?.name ?: steps.first().name
+internal fun cuttingStep(steps: List<RouteStep>): String = steps.firstOrNull { it.cutting }?.name
+    ?: steps.firstOrNull { step -> cuttingNames.any { step.name.contains(it, ignoreCase = true) } }?.name
+    ?: steps.first().name
 
 /**
  * Minutos de [quantity] peças em cada etapa: o [stageMinutes] antigo mais os parâmetros de tempo. Com [capacity] peças por corte de
@@ -119,11 +120,11 @@ data class StockOutput(val materialId: UUID, val unitId: UUID)
 object SheetLimits {
     const val LINES = SHEET_LINES
     const val STEPS = 50
-    const val PARAMETERS = 20
     const val INFO = 80
     const val PIECES_PER_KIT = 100_000
     const val PIECES_PER_PLATE = 100_000
     val MINUTES = BigDecimal("100000")
+    val NUMBER = BigDecimal("100000")
     val THICKNESS_MM = BigDecimal("1000")
 }
 

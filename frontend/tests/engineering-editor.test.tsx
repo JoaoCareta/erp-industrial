@@ -12,6 +12,13 @@ const unit = { id: "pl", value: { code: "PL", name: "Placa", active: true } };
 const savedMaterial = { materialId: "mdf", quantity: 2, unitId: "pl" };
 const house = { id: "casa", kind: "part", value: { code: "CASA", name: "Casinha", active: true } };
 const roof = { id: "telhado", kind: "part", value: { code: "TEL", name: "Telhado", active: true } };
+/** Os campos que o setor Pintura cadastrou (Permissões › Setores): o cartão da etapa dele os mostra. */
+const paintFields = [
+  { kind: "time", name: "Secagem" },
+  { kind: "material", name: "Tinta azul" },
+  { kind: "info", name: "Cor" },
+  { kind: "number", name: "Demãos" },
+];
 /** Linhas do formato antigo, com o roteiro e o corte na linha da peça. */
 const routed = [
   { partId: "casa", quantity: 2, steps: ["corte"], piecesPerPlate: 4, minutesPerCut: 3 },
@@ -30,8 +37,8 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
     "catalog/unit": [unit],
     "catalog/part": [house, roof],
     "route-steps": [
-      { id: "pintura", name: "Pintura" },
-      { id: "estampa", name: "Estampa" },
+      { id: "pintura", name: "Pintura", cutting: false, parameters: paintFields },
+      { id: "estampa", name: "Estampa", cutting: false, parameters: [] },
     ],
     "products/kit/versions": published ? [1] : [],
     "products/kit/versions/1": {
@@ -231,12 +238,12 @@ test("a peça nova leva só a peça e a quantidade por kit; a linha antiga sem e
   fireEvent.click(button("Adicionar item"));
   const added = within(screen.getByRole("group", { name: "Peça 2" }));
   expect(added.queryByLabelText("Nova etapa")).toBeNull();
-  expect(added.queryByText("Parâmetros de corte")).toBeNull();
+  expect(added.queryByText("Cálculo do corte a laser")).toBeNull();
   fireEvent.change(added.getByLabelText("Peça do kit"), { target: { value: "tel" } });
   fireEvent.click(added.getByRole("button", { name: "TEL · Telhado" }));
   fireEvent.change(added.getByLabelText("Quantidade por kit"), { target: { value: "3" } });
   const old = within(screen.getByRole("group", { name: "Peça 1" }));
-  expect(old.getByText("Parâmetros de corte")).toBeTruthy();
+  expect(old.getByText("Cálculo do corte a laser")).toBeTruthy();
   fireEvent.click(old.getByRole("checkbox", { name: "corte" }));
   expect(old.queryByLabelText("Nova etapa")).toBeNull();
   const direct = within(screen.getByRole("group", { name: "Item direto 1" }));
@@ -349,9 +356,7 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tem
   fireEvent.keyDown(cut, { key: "ArrowLeft" });
   expect(stepNames()).toEqual(["corte", "pintura"]);
   for (const label of ["Espessura (mm)", "Peças por placa", "Minutos por corte"]) change(label, "2");
-  fireEvent.click(card("pintura").getByRole("button", { name: "Incluir parâmetro" }));
-  fireEvent.change(card("pintura").getByLabelText("Nome do parâmetro"), { target: { value: "Secagem" } });
-  fireEvent.change(card("pintura").getByLabelText("Minutos por kit"), { target: { value: "3" } });
+  fireEvent.change(card("pintura").getByLabelText("Secagem (min por kit)"), { target: { value: "3" } });
   change("Espessura (mm)", "");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
@@ -391,26 +396,33 @@ test("a etapa sem setor pede setor e a ficha só publica com setor", async () =>
   expect(write).toHaveBeenCalledWith("products/kit/drafts/draft/publication", "POST", { revision: 1 });
 });
 
-test("inclui parâmetros de tempo, material e informativo e envia no rascunho", async () => {
+test("o cartão mostra os campos do setor da etapa e envia só os preenchidos no rascunho", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
   fireEvent.click(piece().getByRole("checkbox", { name: "pintura" }));
   const paint = () => card("pintura");
-  for (let i = 0; i < 4; i++) fireEvent.click(paint().getByRole("button", { name: "Incluir parâmetro" }));
-  fireEvent.click(paint().getAllByRole("button", { name: "Remover parâmetro" })[3]);
-  const kinds = () => paint().getAllByLabelText("Tipo do parâmetro");
-  const names = () => paint().getAllByLabelText("Nome do parâmetro");
-  fireEvent.change(kinds()[1], { target: { value: "material" } });
-  fireEvent.change(kinds()[2], { target: { value: "info" } });
-  fireEvent.change(names()[0], { target: { value: "Secagem" } });
-  fireEvent.change(names()[1], { target: { value: "  Tinta  azul " } });
-  fireEvent.blur(names()[1]);
-  fireEvent.change(names()[2], { target: { value: "Cor" } });
-  fireEvent.change(paint().getByLabelText("Minutos por kit"), { target: { value: "2.5" } });
-  fireEvent.change(paint().getByLabelText("Material da etapa"), { target: { value: "MDF" } });
-  fireEvent.click(paint().getByRole("button", { name: "MDF · Madeira" }));
-  fireEvent.change(paint().getByLabelText("Quantidade do material por kit"), { target: { value: "0.5" } });
+  expect(paint().getByText("Parâmetros de Pintura")).toBeTruthy();
+  expect(paint().queryByRole("button", { name: "Incluir parâmetro" })).toBeNull();
+  fireEvent.change(paint().getByLabelText("Secagem (min por kit)"), { target: { value: "2.5" } });
+  const chooseInk = () => {
+    fireEvent.change(paint().getByLabelText("Tinta azul"), { target: { value: "MDF" } });
+    fireEvent.click(paint().getByRole("button", { name: "MDF · Madeira" }));
+  };
+  chooseInk();
   expect(paint().getByText("PL")).toBeTruthy();
-  fireEvent.change(paint().getByLabelText("Valor"), { target: { value: "Azul" } });
+  // Apagar o material escolhido, sem quantidade, tira o campo da etapa; o campo é opcional.
+  fireEvent.change(paint().getByLabelText("Tinta azul"), { target: { value: " " } });
+  expect(paint().queryByText("PL")).toBeNull();
+  chooseInk();
+  fireEvent.change(paint().getByLabelText("Quantidade de Tinta azul por kit"), { target: { value: "0.5" } });
+  expect(paint().getByText("PL")).toBeTruthy();
+  fireEvent.change(paint().getByLabelText("Cor"), { target: { value: "Verde" } });
+  fireEvent.change(paint().getByLabelText("Cor"), { target: { value: "" } });
+  fireEvent.blur(paint().getByLabelText("Cor"));
+  expect((paint().getByLabelText("Cor") as HTMLInputElement).value).toBe("");
+  fireEvent.change(paint().getByLabelText("Cor"), { target: { value: "  Azul  claro " } });
+  fireEvent.blur(paint().getByLabelText("Cor"));
+  fireEvent.change(paint().getByLabelText("Demãos"), { target: { value: "2" } });
+  fireEvent.change(paint().getByLabelText("Demãos"), { target: { value: "" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -426,9 +438,69 @@ test("inclui parâmetros de tempo, material e informativo e envia no rascunho", 
             parameters: [
               { kind: "time", name: "Secagem", minutes: 2.5 },
               { kind: "material", name: "Tinta azul", materialId: "mdf", unitId: "pl", quantity: 0.5 },
-              { kind: "info", name: "Cor", text: "Azul" },
+              { kind: "info", name: "Cor", text: "Azul claro" },
             ],
           },
+        ],
+      },
+    ],
+    materials: [savedMaterial],
+    productSteps: [],
+  });
+});
+
+test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o setor não tem fica em Fora do setor", async () => {
+  const old = [
+    { kind: "info", name: "Velho", text: "5,00" },
+    { kind: "number", name: "Furos", value: 3 },
+    { kind: "time", name: "Espera", minutes: 1.5 },
+    { kind: "material", name: "Cola", materialId: "mdf", unitId: "pl", quantity: 0.25 },
+    { kind: "material", name: "Fita", materialId: "sumiu", quantity: 1 },
+  ];
+  const sectors = [
+    { id: "pintura", name: "Pintura", cutting: false, parameters: paintFields },
+    { id: "laser", name: "Laser", cutting: true, parameters: [] },
+  ];
+  const write = await openProduct(
+    true,
+    [{ ...routed[0], steps: ["corte", { name: "Chapa", sectorId: "laser", parameters: old }] }],
+    { "route-steps": sectors },
+  );
+  expect(card("corte").queryByText("Cálculo do corte a laser")).toBeNull();
+  expect(card("corte").getByText("Escolha o setor para ver os parâmetros da etapa.")).toBeTruthy();
+  const plate = () => card("Chapa");
+  expect(plate().getByText("Parâmetros de Laser")).toBeTruthy();
+  expect(plate().getByText("Cálculo do corte a laser")).toBeTruthy();
+  for (const text of [
+    "Velho · Informativo · 5,00",
+    "Furos · Número · 3",
+    "Espera · Tempo · 1,5 min por kit",
+    "Cola · Material · Madeira · 0,25 PL por kit",
+    "Fita · Material · material · 1 por kit",
+  ])
+    expect(plate().getByText(text)).toBeTruthy();
+  expect(plate().getByText(/O setor Laser não tem estes parâmetros/)).toBeTruthy();
+  for (const { name } of old) fireEvent.click(plate().getByRole("button", { name: "Remover " + name }));
+  expect(plate().queryByText("Fora do setor")).toBeNull();
+  const sector = (value: string) => fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value } });
+  sector("laser");
+  expect(card("corte").getByText("Cálculo do corte a laser")).toBeTruthy();
+  // Sem setor, a etapa mantém a marca de corte gravada até a pessoa escolher outro setor.
+  sector("");
+  expect(card("corte").getByText("Parâmetros da etapa")).toBeTruthy();
+  expect(card("corte").getByText("Cálculo do corte a laser")).toBeTruthy();
+  sector("laser");
+  expect(plate().queryByText("Cálculo do corte a laser")).toBeNull();
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
+    pieces: [
+      {
+        ...oldLine,
+        steps: [
+          { ...corte, sectorId: "laser", cutting: true },
+          { name: "Chapa", sectorId: "laser", parameters: [], cutting: true },
         ],
       },
     ],

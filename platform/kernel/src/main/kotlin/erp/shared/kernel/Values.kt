@@ -62,6 +62,9 @@ object Limits {
     /** Nome de uma etapa do roteiro, na ficha e na taxa por etapa dos custos, VARCHAR(80). */
     const val STEP_NAME = 80
 
+    /** Parâmetros de uma etapa do roteiro e do setor que os cadastra. */
+    const val STEP_PARAMETERS = 20
+
     /** Canal de venda digitado numa venda ou numa simulação, VARCHAR(120). */
     const val SALE_CHANNEL = 120
 

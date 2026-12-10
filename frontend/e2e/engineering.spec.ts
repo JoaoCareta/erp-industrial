@@ -7,6 +7,9 @@ import { loginToFactory, stepCard, stepSectors } from "./catalog";
  */
 test("publica V1 e V2 pelas fichas das peças e preserva a composição e o roteiro de cada versão", async ({ page }) => {
   const headers = { authorization: await loginToFactory(page) };
+  // O setor da embalagem cadastra o material Filme: o cartão da etapa dele mostra a busca e a quantidade por kit. A
+  // Engenharia lê os setores ao abrir, então o setor vem antes.
+  await stepSectors(page.request, headers.authorization, ["Filmagem"], [{ kind: "material", name: "Filme" }]);
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const field = (label: string) =>
     ["Tipo", "Produto pai", "Família do material", "Unidade de referência"].includes(label)
@@ -131,13 +134,10 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
   await productRoute.getByLabel("Nova etapa", { exact: true }).fill("Embalagem");
   await productRoute.getByRole("button", { name: "Incluir etapa", exact: true }).click();
   const packing = stepCard(page, "Embalagem", productRoute);
-  await packing.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: "Montagem" });
-  await packing.getByRole("button", { name: "Incluir parâmetro", exact: true }).click();
-  await packing.getByRole("combobox", { name: "Tipo do parâmetro", exact: true }).selectOption({ label: "Material" });
-  await packing.getByLabel("Nome do parâmetro", { exact: true }).fill("Filme");
-  await packing.getByLabel("Material da etapa", { exact: true }).fill("MDF");
+  await packing.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: "Filmagem" });
+  await packing.getByLabel("Filme", { exact: true }).fill("MDF");
   await packing.getByRole("button", { name: "MDF · Painel", exact: true }).click();
-  await packing.getByLabel("Quantidade do material por kit", { exact: true }).fill("0.25");
+  await packing.getByLabel("Quantidade de Filme por kit", { exact: true }).fill("0.25");
   await field("Quantidade por kit").last().fill("0.75");
   await click("Publicar ficha");
   await click("Consultar V2");

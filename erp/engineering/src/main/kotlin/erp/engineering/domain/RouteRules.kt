@@ -16,6 +16,12 @@ internal const val DECIMAL_PLACES = 6
 
 internal fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= DECIMAL_PLACES
 
+/** Positivo e dentro de [max]; o nulo não serve. */
+private fun BigDecimal?.positiveUpTo(max: BigDecimal) = this != null && signum() > 0 && fits(max)
+
+/** Informativo de 1 a [SheetLimits.INFO] caracteres, já limpo. */
+private fun String?.validInfo() = !isNullOrEmpty() && length <= SheetLimits.INFO && Text.clean(this) == this
+
 /** Regras das etapas do roteiro, as da peça e as do produto: [label] abre a mensagem ("Peça 2", "Roteiro do produto"). */
 internal object RouteRules {
     fun validate(steps: List<RouteStep>, label: String) {
@@ -24,8 +30,8 @@ internal object RouteRules {
         }
         ensure(steps.map { it.name }.toSet().size == steps.size) { "$label: etapa repetida no roteiro" }
         steps.forEach { step ->
-            ensure(step.parameters.size <= SheetLimits.PARAMETERS) {
-                "$label: use até ${SheetLimits.PARAMETERS} parâmetros na etapa ${step.name}"
+            ensure(step.parameters.size <= Limits.STEP_PARAMETERS) {
+                "$label: use até ${Limits.STEP_PARAMETERS} parâmetros na etapa ${step.name}"
             }
             step.parameters.forEach { parameter(it, step.name, label) }
             ensure(step.materials().distinctBy { it.materialId }.size == step.materials().size) {
@@ -39,7 +45,7 @@ internal object RouteRules {
             "$label: use nomes de parâmetro com até ${Limits.STEP_NAME} caracteres na etapa $step"
         }
         when (parameter.kind) {
-            ParameterKind.TIME -> ensure(parameter.minutes?.let { it.signum() > 0 && it.fits(SheetLimits.MINUTES) } == true) {
+            ParameterKind.TIME -> ensure(parameter.minutes.positiveUpTo(SheetLimits.MINUTES)) {
                 "$label: o tempo da etapa $step deve ser positivo, até ${SheetLimits.MINUTES} minutos com duas casas"
             }
             ParameterKind.MATERIAL -> ensure(
@@ -47,12 +53,10 @@ internal object RouteRules {
             ) {
                 "$label: informe material, unidade e uma quantidade positiva na etapa $step"
             }
-            ParameterKind.INFO -> ensure(
-                parameter.text.orEmpty().let {
-                    it.isNotEmpty() && it.length <= SheetLimits.INFO &&
-                        Text.clean(it) == it
-                },
-            ) {
+            ParameterKind.NUMBER -> ensure(parameter.value.positiveUpTo(SheetLimits.NUMBER)) {
+                "$label: o número ${parameter.name} da etapa $step deve ser positivo, até ${SheetLimits.NUMBER} com duas casas"
+            }
+            ParameterKind.INFO -> ensure(parameter.text.validInfo()) {
                 "$label: o informativo da etapa $step deve ter de 1 a ${SheetLimits.INFO} caracteres"
             }
         }
@@ -81,7 +85,7 @@ internal fun requireRoute(owner: String, steps: List<RouteStep>, stageMinutes: M
 
 /** Os decimais digitados das [steps] e os [values] do resto da ficha, cada um com no máximo duas casas (ADR 0016). */
 private fun requireTyped(steps: List<RouteStep>, values: List<BigDecimal?>) =
-    (values + steps.flatMap { it.parameters }.flatMap { listOf(it.minutes, it.quantity) }).forEach { it?.requireTyped() }
+    (values + steps.flatMap { it.parameters }.flatMap { listOf(it.minutes, it.quantity, it.value) }).forEach { it?.requireTyped() }
 
 /**
  * A ficha como a pessoa a envia (rascunho novo ou editado): cada decimal com no máximo duas casas (ADR 0016). Fica fora do

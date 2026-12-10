@@ -60,6 +60,12 @@ const button = (name: string) => screen.getByRole("button", { name });
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 
+/** Os campos do setor Pintura: o tempo vai na etapa; a Tinta, material, vai nas matérias-primas do subproduto. */
+const paintFields = [
+  { kind: "time", name: "Tempo" },
+  { kind: "material", name: "Tinta" },
+];
+
 /**
  * Abre a Engenharia na ficha do subproduto Placa branca pintada, com [versions] publicadas. Sem [managed], a unidade usa as
  * concessões operacionais (abrir Custos é `costs.read`); com perfil, `costs.open`.
@@ -74,6 +80,7 @@ async function openSubproduct(
   const reads: Record<string, unknown> = {
     "catalog/material": [raw, paint, painted],
     "catalog/unit": [plate, liter],
+    "route-steps": [{ id: "pintura", name: "Pintura", cutting: false, parameters: paintFields }],
     "subproducts/pintada/versions": versions,
     "subproducts/pintada/versions/1": snapshot,
     "subproducts/pintada/draft": { draft: null },
@@ -104,18 +111,17 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem m
   change("Quantidade por unidade", "0.15");
   expect(screen.getByText("L")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: "pintura" }));
-  fireEvent.click(button("Incluir parâmetro"));
-  // O material da etapa do subproduto vai na matéria-prima: a etapa só tem tempo e informativo.
-  expect(screen.queryByRole("option", { name: "Material" })).toBeNull();
-  change("Nome do parâmetro", "Tempo");
-  change("Minutos por unidade", "10");
+  // O material da etapa do subproduto vai na matéria-prima: o cartão só avisa.
+  expect(screen.getByText("Tinta (material): informe nas matérias-primas do subproduto.")).toBeTruthy();
+  expect(screen.queryByLabelText("Quantidade de Tinta por unidade")).toBeNull();
+  change("Tempo (min por unidade)", "10");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
   const time = { kind: "time", name: "Tempo", minutes: 10 };
   const body = {
     materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.15 }],
-    steps: [{ name: "pintura", sectorId: null, parameters: [time] }],
+    steps: [{ name: "pintura", sectorId: "pintura", parameters: [time] }],
   };
   expect(write).toHaveBeenCalledWith("subproducts/pintada/drafts", "POST", body);
   await act(async () => {

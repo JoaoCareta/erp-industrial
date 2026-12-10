@@ -7,7 +7,7 @@ import {
   typedDecimal,
   typedNumber,
 } from "@erp/shared/domain/decimal";
-import type { Item } from "./catalog";
+import type { Catalog, Item } from "./catalog";
 import { cuttingStep } from "./cutting";
 import { editRoute, type Piece, type RouteSector, type RouteStep } from "./sheet";
 import { requireTypedRoute, typedSteps } from "./typedRoute";
@@ -70,8 +70,28 @@ export function editPart(sheet: PublishedPart, sectors: RouteSector[] = []): Edi
 }
 
 /** "Consumido em" sem escolha, pela regra do servidor: a etapa de corte para a placa e a primeira etapa para os demais. */
-export const consumedAt = (line: PartLine, steps: { name: string }[]) =>
+export const consumedAt = (line: PartLine, steps: { name: string; cutting?: boolean }[]) =>
   line.step || ((line.plate ? cuttingStep(steps) : steps[0]?.name) ?? "");
+
+/** A ficha com um insumo novo no fim, consumido em [step] ou, vazio, no "Consumido em" padrão. */
+export const withInput = (editor: EditablePart, step = ""): EditablePart => ({
+  ...editor,
+  lines: [...editor.lines, { ...blankPartLine((editor.lines.at(-1)?.key ?? 0) + 1), step }],
+});
+
+/** Os insumos consumidos em [step], como o cartão da etapa os mostra: o material e a quantidade por peça ou a placa. */
+export function inputsAt(editor: EditablePart, all: Catalog, step: string): string[] {
+  return editor.lines
+    .filter((line) => line.materialId && consumedAt(line, editor.route.steps) === step)
+    .map((line) => {
+      const material = all.material.find((m) => m.id === line.materialId)?.value.name ?? "Material";
+      const unit = all.unit.find((u) => u.id === line.unitId)?.value.code ?? "";
+      const amount = line.plate
+        ? "placa do corte"
+        : `${Number(line.perPiece).toLocaleString("pt-BR")} ${unit} por peça`;
+      return `${material} · ${amount}`;
+    });
+}
 
 /** O pedido do rascunho: a placa vai sem quantidade e o insumo no "Consumido em" padrão vai sem etapa. */
 export function toPartSheet(editor: EditablePart) {

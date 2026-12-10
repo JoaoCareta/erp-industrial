@@ -2,10 +2,21 @@ package erp.access.api
 
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.SectorParameter
 import java.util.UUID
 
-/** Setor cadastrado na fábrica; [productionStep] falso marca setor que não é etapa do roteiro (administrativo, comercial). */
-data class PlantSector(val id: String, val name: String, val productionStep: Boolean = true)
+/**
+ * Setor cadastrado na fábrica; [productionStep] falso marca setor que não é etapa do roteiro (administrativo, comercial).
+ * [cutting] marca o setor de corte a laser, cuja etapa leva o cálculo do corte; [parameters] são os campos que o cartão da
+ * etapa desse setor mostra na ficha.
+ */
+data class PlantSector(
+    val id: String,
+    val name: String,
+    val productionStep: Boolean = true,
+    val cutting: Boolean = false,
+    val parameters: List<SectorParameter> = emptyList(),
+)
 
 /** Setores da fábrica, usados para situar as etapas livres dos roteiros. */
 fun interface PlantSectors {

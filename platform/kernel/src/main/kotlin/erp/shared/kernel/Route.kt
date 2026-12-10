@@ -3,11 +3,12 @@ package erp.shared.kernel
 import java.math.BigDecimal
 import java.util.UUID
 
-/** Tipo do parâmetro de uma etapa: tempo em minutos, material consumido ou informação em texto. */
+/** Tipo do parâmetro de uma etapa: tempo em minutos, material consumido, informação em texto ou número (ex.: demãos). */
 enum class ParameterKind(override val key: String) : Keyed {
     TIME("time"),
     MATERIAL("material"),
     INFO("info"),
+    NUMBER("number"),
     ;
 
     override fun toString() = key
@@ -22,10 +23,22 @@ data class StepParameter(
     val unitId: UUID? = null,
     val quantity: BigDecimal? = null,
     val text: String? = null,
+    val value: BigDecimal? = null,
 )
 
-/** Etapa do roteiro. O JSON antigo guardava só o nome; ver o desserializador no `ValueJson`. */
-data class RouteStep(val name: String, val sectorId: String? = null, val parameters: List<StepParameter> = emptyList())
+/** Parâmetro cadastrado no setor: o tipo e o nome, o campo que o cartão da etapa do setor mostra; o valor fica na etapa. */
+data class SectorParameter(val kind: ParameterKind, val name: String)
+
+/**
+ * Etapa do roteiro. O JSON antigo guardava só o nome; ver o desserializador no `ValueJson`. [cutting] marca a etapa de corte,
+ * copiada do setor de corte a laser ao escolher o setor; sem nenhuma marcada, vale a regra antiga pelo nome.
+ */
+data class RouteStep(
+    val name: String,
+    val sectorId: String? = null,
+    val parameters: List<StepParameter> = emptyList(),
+    val cutting: Boolean = false,
+)
 
 /** Soma dos parâmetros de tempo da etapa. */
 fun RouteStep.minutes(): BigDecimal = parameters.filter { it.kind == ParameterKind.TIME }.sumOf { it.minutes ?: BigDecimal.ZERO }

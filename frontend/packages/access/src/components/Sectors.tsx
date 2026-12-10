@@ -2,11 +2,16 @@ import React, { useState } from "react";
 import type { Directory } from "../domain/administration";
 import type { Administration } from "./useAdministration";
 import { counted } from "@erp/shared/domain/plural";
+import { SectorParameters } from "./SectorParameters";
 
-/** Setores da unidade, cadastrados na própria tela de equipes; só sai o setor que nenhuma equipe usa. */
+/**
+ * Setores da unidade, cadastrados na própria tela de equipes; só sai o setor que nenhuma equipe usa. O setor da produção
+ * abre os parâmetros que o cartão da etapa dele mostra na ficha.
+ */
 export function SectorManager({ directory, admin }: Readonly<{ directory: Directory; admin: Administration }>) {
   const [name, setName] = useState("");
   const [office, setOffice] = useState(false);
+  const [opened, setOpened] = useState("");
   const writable = directory.capabilities.includes("sectors.write");
   const teams = (sector: string) => directory.teams.filter((t) => t.sectorId === sector).length;
   function create(e: React.FormEvent<HTMLFormElement>) {
@@ -20,7 +25,8 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
       <h3>Setores</h3>
       <p className="ua-hint">
         Use o mesmo nome da etapa no roteiro (por exemplo, Pintura). Assim quem trabalha no setor vê e aponta essa
-        etapa. Setor administrativo fica marcado como &quot;Não é uma etapa da produção&quot; e não aparece no roteiro.
+        etapa. Os parâmetros cadastrados no setor aparecem no cartão da etapa, na ficha da Engenharia. Setor
+        administrativo fica marcado como &quot;Não é uma etapa da produção&quot; e não aparece no roteiro.
       </p>
       <ul className="ua-sectors">
         {directory.sectors.map((s) => (
@@ -28,7 +34,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
             <span>
               {s.name} · {counted(teams(s.id), "equipe", "equipes")}
             </span>
-            <label>
+            <label className="ua-sector-office">
               <input
                 type="checkbox"
                 aria-label={`${s.name} não é uma etapa da produção`}
@@ -45,7 +51,19 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
               />
               <span aria-hidden="true">Não é uma etapa da produção</span>
             </label>
-            {writable && !teams(s.id) && (
+            {writable && s.productionStep ? (
+              <button
+                type="button"
+                aria-label={`Parâmetros de ${s.name}`}
+                aria-expanded={opened === s.id}
+                onClick={() => setOpened(opened === s.id ? "" : s.id)}
+              >
+                Parâmetros ({s.parameters.length}) {opened === s.id ? "▴" : "▾"}
+              </button>
+            ) : (
+              <span />
+            )}
+            {writable && !teams(s.id) ? (
               <button
                 type="button"
                 className="ua-danger"
@@ -55,6 +73,11 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
               >
                 Excluir
               </button>
+            ) : (
+              <span />
+            )}
+            {opened === s.id && s.productionStep && (
+              <SectorParameters key={JSON.stringify([s.cutting, s.parameters])} sector={s} admin={admin} />
             )}
           </li>
         ))}
@@ -66,7 +89,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
             <span>Novo setor</span>
             <input required pattern=".*\S.*" maxLength={128} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          <label>
+          <label className="ua-sector-office">
             <input type="checkbox" checked={office} onChange={(e) => setOffice(e.target.checked)} />
             <span>Não é uma etapa da produção</span>
           </label>

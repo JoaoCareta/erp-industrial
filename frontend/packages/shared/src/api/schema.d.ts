@@ -927,7 +927,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Marcar se o setor é etapa da produção; o que não é fica fora do roteiro da Engenharia */
+        /** Trocar as marcas do setor (etapa da produção, corte a laser) e os parâmetros que o cartão da etapa dele mostra; o campo ausente fica como está */
         put: {
             parameters: {
                 query?: never;
@@ -941,7 +941,12 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        productionStep: boolean;
+                        /** @description Falso: setor administrativo, fora das etapas do roteiro. */
+                        productionStep?: boolean;
+                        /** @description Setor de corte a laser: a etapa dele leva o cálculo do corte. */
+                        cutting?: boolean;
+                        /** @description Lista inteira dos parâmetros; nomes diferentes sem contar caixa e acento, de 1 a 80 caracteres. */
+                        parameters?: components["schemas"]["SectorParameter"][];
                     };
                 };
             };
@@ -9959,6 +9964,9 @@ export interface components {
             name: string;
             /** @description Falso: setor administrativo, fora das etapas do roteiro. */
             productionStep: boolean;
+            /** @description Setor de corte a laser: a etapa dele leva o cálculo do corte. */
+            cutting: boolean;
+            parameters: components["schemas"]["SectorParameter"][];
         };
         PartEntry: {
             /** Format: uuid */
@@ -10711,16 +10719,27 @@ export interface components {
         RouteSector: {
             id: string;
             name: string;
+            /** @description Setor de corte a laser: a etapa dele leva o cálculo do corte. */
+            cutting: boolean;
+            /** @description Campos que o cartão da etapa do setor mostra, na ordem do cadastro. */
+            parameters: components["schemas"]["SectorParameter"][];
+        };
+        SectorParameter: {
+            /** @enum {string} */
+            kind: "time" | "material" | "info" | "number";
+            name: string;
         };
         RouteStep: {
             name: string;
             /** @description Setor responsável; a ficha antiga, só com o nome, resolve o setor pelo nome */
             sectorId?: string | null;
             parameters?: components["schemas"]["StepParameter"][];
+            /** @description Etapa do setor de corte a laser: leva o tempo calculado do corte; sem nenhuma marcada, vale a etapa cujo nome menciona corte ou laser */
+            cutting?: boolean;
         };
         StepParameter: {
             /** @enum {string} */
-            kind: "time" | "material" | "info";
+            kind: "time" | "material" | "info" | "number";
             name: string;
             minutes?: number | null;
             /** Format: uuid */
@@ -10729,6 +10748,8 @@ export interface components {
             unitId?: string | null;
             quantity?: number | null;
             text?: string | null;
+            /** @description Valor do parâmetro Número: positivo, até 100000 com duas casas */
+            value?: number | null;
         };
         PieceLine: {
             /** Format: uuid */

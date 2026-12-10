@@ -15,9 +15,6 @@ data class Sector(val id: String, val name: String, val productionStep: Boolean 
         ensureNoConflict(sectors.none { it.id == id || it.name.equals(name, ignoreCase = true) }) { "Já existe um setor com esse nome" }
         return true
     }
-
-    /** O setor com a nova marcação de etapa, ou nulo se ela não muda. */
-    fun marked(change: SectorChange): Sector? = copy(productionStep = change.productionStep).takeIf { it != this }
 }
 
 fun requireSectorUnused(inUse: Boolean) = ensureNoConflict(!inUse) { "Setor em uso por equipes ou regras pessoais" }

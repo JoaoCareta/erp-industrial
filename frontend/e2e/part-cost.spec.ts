@@ -91,7 +91,6 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
     await page.getByRole("button", { name: "Incluir etapa", exact: true }).click();
   }
   await select("Consumido em").nth(1).selectOption(assembly);
-  await page.getByText("Parâmetros de corte", { exact: true }).click();
   await field("Peças por placa").fill("33");
   await field("Minutos por corte").fill("57");
   await stepTime(page, assembly, "2");

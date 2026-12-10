@@ -51,7 +51,7 @@ class RouteTest {
         assertEquals(5, step.parameters.size)
         assertEquals(BigDecimal("1.5"), step.parameters[0].minutes)
         assertEquals("200 °C", step.parameters[2].text)
-        assertEquals(listOf("time", "material", "info"), ParameterKind.entries.map { it.key })
-        assertEquals(listOf("time", "material", "info"), ParameterKind.entries.map { it.toString() })
+        assertEquals(listOf("time", "material", "info", "number"), ParameterKind.entries.map { it.key })
+        assertEquals(listOf("time", "material", "info", "number"), ParameterKind.entries.map { it.toString() })
     }
 }

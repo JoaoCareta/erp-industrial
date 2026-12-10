@@ -21,6 +21,7 @@ import {
   cuttingStep,
   isCuttingName,
 } from "../packages/engineering/src/domain/cutting";
+import { outsideSector, withField, withSector } from "../packages/engineering/src/domain/sectorFields";
 import {
   cuttingPieces,
   laserRows,
@@ -109,11 +110,51 @@ describe("catálogo", () => {
   });
 });
 
+describe("campos do setor na etapa", () => {
+  const color = { kind: "info", name: "Cor" } as const;
+  const coats = { kind: "number", name: "Demãos" } as const;
+  const laser = { id: "laser", name: "Laser", cutting: true, parameters: [color] };
+  const paint = { id: "pintura", name: "Pintura", cutting: false, parameters: [color, coats] };
+
+  test("o valor do campo entra no lugar do anterior e o campo vazio sai da etapa", () => {
+    const old = { kind: "time", name: "Velho", minutes: 2 } as const;
+    const step = { name: "Pintura", parameters: [old] };
+    const colored = withField(step, color, { text: "Azul" });
+    expect(colored.parameters).toEqual([old, { kind: "info", name: "Cor", text: "Azul" }]);
+    expect(withField(colored, color, { text: "Verde" }).parameters).toEqual([old, { ...color, text: "Verde" }]);
+    expect(withField(colored, color, undefined).parameters).toEqual([old]);
+    expect(withField(step, coats, undefined)).toBe(step);
+    expect(outsideSector(colored, paint)).toEqual([old]);
+    expect(outsideSector(colored, undefined)).toEqual(colored.parameters);
+  });
+
+  test("a etapa nova, ainda sem parâmetros gravados, recebe o primeiro campo e não tem nada fora do setor", () => {
+    const fresh = { name: "Pintura" };
+    expect(withField(fresh, coats, { value: 2 }).parameters).toEqual([{ kind: "number", name: "Demãos", value: 2 }]);
+    expect(outsideSector(fresh, paint)).toEqual([]);
+  });
+
+  test("a etapa leva a marca de corte do setor escolhido; o setor fora da lista mantém a gravada", () => {
+    const step = { name: "Chapa", sectorId: null, parameters: [] };
+    const cut = withSector(step, "laser", [laser, paint]);
+    expect(cut).toEqual({ ...step, sectorId: "laser", cutting: true });
+    expect(withSector(cut, "pintura", [laser, paint])).toEqual({ ...step, sectorId: "pintura" });
+    expect(withSector(cut, "antigo", [paint])).toEqual({ ...step, sectorId: "antigo", cutting: true });
+    expect(normalizeSteps([{ name: "Chapa", sectorId: "pintura", cutting: true }], undefined, [paint])).toEqual([
+      { name: "Chapa", sectorId: "pintura", parameters: [] },
+    ]);
+  });
+});
+
 describe("corte", () => {
   test("etapa de corte pelo nome ou a primeira do roteiro", () => {
     expect(cuttingStep(steps("lixa", "Laser", "corte"))).toBe("Laser");
     expect(cuttingStep(steps("lixa", "pintura"))).toBe("lixa");
     expect(cuttingStep([])).toBeUndefined();
+    // A etapa do setor de corte a laser leva o corte, antes da regra do nome.
+    expect(cuttingStep([{ name: "Recorte" }, { name: "Chapa", cutting: true }, { name: "Fresa", cutting: true }])).toBe(
+      "Chapa",
+    );
     expect(isCuttingName("Recorte")).toBe(true);
     expect(isCuttingName("LASER")).toBe(true);
     expect(isCuttingName("pintura")).toBe(false);
@@ -192,8 +233,8 @@ describe("plano do laser", () => {
 
 describe("ficha técnica", () => {
   const sectors = [
-    { id: "pintura", name: "Pintura" },
-    { id: "usinagem", name: "Usinagem" },
+    { id: "pintura", name: "Pintura", cutting: false, parameters: [] },
+    { id: "usinagem", name: "Usinagem", cutting: false, parameters: [] },
   ];
   const step = (name: string, sectorId: string | null = null, parameters = []) => ({ name, sectorId, parameters });
 

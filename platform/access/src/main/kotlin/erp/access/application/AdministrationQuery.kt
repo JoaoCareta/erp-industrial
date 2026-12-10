@@ -1,5 +1,6 @@
 package erp.access.application
 
+import erp.access.api.PlantSectors
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditPage
 import erp.access.domain.DirectoryView
@@ -20,9 +21,9 @@ class AdministrationQuery(
     private val accounts: AccountRepository,
     private val teams: TeamRepository,
     private val profiles: ProfileRepository,
-    private val policies: PolicyRepository,
     private val authorization: AuthorizationService,
     private val audit: AuditLog,
+    private val sectors: PlantSectors,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun view(actor: Actor, plant: PlantId): DirectoryView {
@@ -30,7 +31,7 @@ class AdministrationQuery(
         return DirectoryView(
             PermissionCatalog.capabilities,
             teams.teams(plant),
-            policies.sectors(plant),
+            sectors.sectors(plant),
             PermissionCatalog.modules,
             profiles.profiles(plant),
         )

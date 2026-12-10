@@ -1,10 +1,12 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
-import { blankPartLine, consumedAt, withPartRoute, type EditablePart, type PartLine } from "../domain/part";
+import { consumedAt, inputsAt, withInput, withPartRoute, type EditablePart, type PartLine } from "../domain/part";
+import type { RouteStep } from "../domain/sheet";
 import "../engineering.css";
 import { PieceRouteFields } from "./PieceRouteFields";
+import { PartInputs } from "./StepUnit";
 
 type Props = {
   sheet: EditablePart;
@@ -15,7 +17,7 @@ type Props = {
 type LineProps = Pick<Props, "all" | "onCatalog"> & {
   line: PartLine;
   legend: string;
-  steps: string[];
+  steps: RouteStep[];
   replace: (line: PartLine) => void;
   remove: () => void;
 };
@@ -56,16 +58,10 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
       <span className="sheet-line-unit">{all.unit.find((u) => u.id === line.unitId)?.value.code}</span>
       <label>
         Consumido em{" "}
-        <select
-          value={consumedAt(
-            line,
-            steps.map((name) => ({ name })),
-          )}
-          onChange={(e) => replace({ ...line, step: e.target.value })}
-        >
-          {steps.map((step) => (
-            <option key={step} value={step}>
-              {step}
+        <select value={consumedAt(line, steps)} onChange={(e) => replace({ ...line, step: e.target.value })}>
+          {steps.map(({ name }) => (
+            <option key={name} value={name}>
+              {name}
             </option>
           ))}
         </select>
@@ -81,6 +77,11 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
 export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
   const replace = (next: PartLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === next.key ? next : line)) });
+  // O cartão da etapa lista os insumos consumidos nela e cria o insumo já consumido nela (decisão D1).
+  const inputs = useMemo(
+    () => ({ at: (step: string) => inputsAt(sheet, all, step), add: (step: string) => change(withInput(sheet, step)) }),
+    [sheet, all, change],
+  );
   return (
     <>
       <h3>Composição da peça</h3>
@@ -90,27 +91,25 @@ export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
           key={line.key}
           line={line}
           legend={"Insumo " + (index + 1)}
-          steps={sheet.route.steps.map((step) => step.name)}
+          steps={sheet.route.steps}
           all={all}
           replace={replace}
           remove={() => change({ ...sheet, lines: sheet.lines.filter((other) => other.key !== line.key) })}
           onCatalog={onCatalog}
         />
       ))}
-      <button
-        className="add-line"
-        type="button"
-        onClick={() => change({ ...sheet, lines: [...sheet.lines, blankPartLine((sheet.lines.at(-1)?.key ?? 0) + 1)] })}
-      >
+      <button className="add-line" type="button" onClick={() => change(withInput(sheet))}>
         <span aria-hidden="true">+ </span>Adicionar insumo
       </button>
-      <PieceRouteFields
-        piece={sheet.route}
-        per="peça"
-        update={(route) => change(withPartRoute(sheet, route))}
-        all={all}
-        onCatalog={onCatalog}
-      />
+      <PartInputs.Provider value={inputs}>
+        <PieceRouteFields
+          piece={sheet.route}
+          per="peça"
+          update={(route) => change(withPartRoute(sheet, route))}
+          all={all}
+          onCatalog={onCatalog}
+        />
+      </PartInputs.Provider>
     </>
   );
 }

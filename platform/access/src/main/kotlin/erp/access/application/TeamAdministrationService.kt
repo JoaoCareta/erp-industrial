@@ -1,5 +1,7 @@
 package erp.access.application
 
+import erp.access.api.PlantSector
+import erp.access.api.PlantSectors
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditAction
 import erp.access.domain.Decision
@@ -10,6 +12,7 @@ import erp.access.domain.Sector
 import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
+import erp.access.domain.changed
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
 import erp.access.domain.requireSectorUnused
@@ -30,6 +33,7 @@ class TeamAdministrationService(
     private val teams: TeamRepository,
     private val personPolicies: PersonPolicyRepository,
     private val policies: PolicyRepository,
+    private val sectors: PlantSectors,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun createTeam(actor: Actor, plant: PlantId, input: TeamInput): AdminTeam {
@@ -64,25 +68,36 @@ class TeamAdministrationService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun createSector(actor: Actor, plant: PlantId, input: SectorInput): Sector {
+    fun createSector(actor: Actor, plant: PlantId, input: SectorInput): PlantSector {
         gate.lockedGroup(actor, plant)
         input.validate()
         val sector = Sector(input.id, input.trimmedName, input.productionStep)
-        if (!sector.isNewAmong(policies.sectors(plant))) return sector
-        teams.createSector(plant, sector)
-        gate.done(actor, AuditAction.SECTOR_CREATE, plant, input.id, input.trimmedName)
-        return sector
+        if (sector.isNewAmong(policies.sectors(plant))) {
+            teams.createSector(plant, sector)
+            gate.done(actor, AuditAction.SECTOR_CREATE, plant, input.id, input.trimmedName)
+        }
+        return sector(plant, sector.id)
     }
 
+    /** Troca as marcas e os parâmetros do setor; a troca que nada muda devolve o setor sem gravar, auditar nem publicar. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun markSector(actor: Actor, plant: PlantId, id: String, change: SectorChange): Sector {
+    fun updateSector(actor: Actor, plant: PlantId, id: String, change: SectorChange): PlantSector {
         gate.lockedGroup(actor, plant)
-        val sector = policies.sectors(plant).find { it.id == id } ?: notFound("Setor não encontrado")
-        val marked = sector.marked(change) ?: return sector
-        teams.markSector(plant, id, change.productionStep)
-        gate.done(actor, AuditAction.SECTOR_UPDATE, plant, id, "productionStep=${change.productionStep}")
-        return marked
+        val sector = sector(plant, id)
+        val changed = sector.changed(change) ?: return sector
+        teams.updateSector(plant, changed)
+        val parameters = changed.parameters.joinToString(",") { "${it.name}:${it.kind}" }
+        gate.done(
+            actor,
+            AuditAction.SECTOR_UPDATE,
+            plant,
+            id,
+            "productionStep=${changed.productionStep};cutting=${changed.cutting};parameters=$parameters",
+        )
+        return changed
     }
+
+    private fun sector(plant: PlantId, id: String) = sectors.sectors(plant).find { it.id == id } ?: notFound("Setor não encontrado")
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deleteSector(actor: Actor, plant: PlantId, id: String) {

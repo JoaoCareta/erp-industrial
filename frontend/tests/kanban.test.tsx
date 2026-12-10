@@ -347,11 +347,13 @@ test("o cartão do produto mostra o nome do produto", async () => {
   expect(screen.getByText("150 kits")).toBeTruthy();
 });
 
-test("o apontamento mostra tempo, material previsto e informativos da etapa", async () => {
+test("o apontamento mostra tempo, material previsto, informativos e números da etapa", async () => {
   const parameters = [
     { kind: "time", name: "Tempo da etapa", minutes: 0.5 },
     { kind: "material", name: "Placa do corte", materialId: "branca", quantity: 0.2 },
     { kind: "info", name: "Cor", text: "Branca" },
+    { kind: "number", name: "Demãos", value: 2 },
+    { kind: "number", name: "Furos" },
   ];
   const step = { ...initial.pieces[0].steps[0], available: "60", parameters };
   const work = { ...initial, pieces: [{ ...initial.pieces[0], steps: [step, initial.pieces[0].steps[1]] }] };
@@ -364,6 +366,8 @@ test("o apontamento mostra tempo, material previsto e informativos da etapa", as
   expect(read("Tempo da etapa").textContent).toBe("15 min");
   expect(read("Placa do corte").textContent).toBe("Placa branca · 6 PL");
   expect(read("Cor").textContent).toBe("Branca");
+  expect(read("Demãos").textContent).toBe("2");
+  expect(read("Furos").textContent).toBe("0");
 });
 
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {

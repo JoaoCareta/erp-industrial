@@ -104,6 +104,7 @@ object RouteStepText : ValueDeserializer<RouteStep>() {
             node.path("name").asString(""),
             node.get("sectorId")?.takeUnless { it.isNull }?.asString(),
             node.path("parameters").let { list -> List(list.size()) { ctxt.readTreeAsValue(list.get(it), StepParameter::class.java) } },
+            node.path("cutting").asBoolean(false),
         )
     }
 }

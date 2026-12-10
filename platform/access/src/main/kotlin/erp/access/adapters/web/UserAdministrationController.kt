@@ -1,5 +1,6 @@
 package erp.access.adapters.web
 
+import erp.access.api.PlantSector
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationQuery
@@ -14,7 +15,6 @@ import erp.access.domain.DirectoryView
 import erp.access.domain.PersonEntry
 import erp.access.domain.PersonInput
 import erp.access.domain.ProfileInput
-import erp.access.domain.Sector
 import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
@@ -101,18 +101,18 @@ class UserAdministrationController(
         profiles.deleteProfile(currentActor(), PlantId(plant), id, revision)
 }
 
-/** Setores da unidade: cadastro, marca de etapa da produção e exclusão do setor sem uso. */
+/** Setores da unidade: cadastro, marcas (etapa da produção, corte a laser), parâmetros e exclusão do setor sem uso. */
 @RestController
 @RequestMapping("/api/units/{plant}/user-administration/sectors")
 @UnitRoutes(UnitModule.ADMINISTRATION)
 class SectorAdministrationController(private val teams: TeamAdministrationService) {
     @PostMapping
-    fun createSector(@PathVariable plant: String, @RequestBody input: SectorInput): Sector =
+    fun createSector(@PathVariable plant: String, @RequestBody input: SectorInput): PlantSector =
         teams.createSector(currentActor(), PlantId(plant), input)
 
     @PutMapping("/{id}")
-    fun markSector(@PathVariable plant: String, @PathVariable id: String, @RequestBody change: SectorChange): Sector =
-        teams.markSector(currentActor(), PlantId(plant), id, change)
+    fun updateSector(@PathVariable plant: String, @PathVariable id: String, @RequestBody change: SectorChange): PlantSector =
+        teams.updateSector(currentActor(), PlantId(plant), id, change)
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -37,7 +37,7 @@ describe("ficha do subproduto no editor", () => {
   });
 
   test("abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome", () => {
-    expect(editSubproduct(published, [{ id: "pint", name: "Pintura" }])).toEqual({
+    expect(editSubproduct(published, [{ id: "pint", name: "Pintura", cutting: false, parameters: [] }])).toEqual({
       lines: [
         { key: 1, materialId: "mdf", unitId: "pl", perUnit: "1" },
         { key: 2, materialId: "tinta", unitId: "l", perUnit: "0.15" },
@@ -73,7 +73,9 @@ describe("ficha do subproduto no editor", () => {
   /** ADR 0016: o salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. */
   test("a ficha do subproduto abre com duas casas e recusa antes de enviar o número com mais casas", () => {
     const precise = { ...published, materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.125 }] };
-    const opened = editSubproduct({ ...precise, stageMinutes: { pintura: 1.005 } }, [{ id: "pint", name: "Pintura" }]);
+    const opened = editSubproduct({ ...precise, stageMinutes: { pintura: 1.005 } }, [
+      { id: "pint", name: "Pintura", cutting: false, parameters: [] },
+    ]);
     expect(opened).toEqual({
       lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0.13" }],
       steps: [pintura(1.01)],
