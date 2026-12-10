@@ -264,7 +264,9 @@ test("o extrato nomeia a devolução de apontamento", async () => {
 
 test("encerramento identifica a OS e a quantidade liberada no extrato", async () => {
   portal((path) =>
-    path === "stock/materials" ? [material] : { ...balance, releases: [{ orderId: "os-vila", quantity: "18", number: 12 }] },
+    path === "stock/materials"
+      ? [material]
+      : { ...balance, releases: [{ orderId: "os-vila", quantity: "18", number: 12 }] },
   );
   await openStock();
   expect(await screen.findByText("OS-0012 · 18 PL liberadas")).toBeTruthy();
