@@ -30,6 +30,27 @@ export function displayInteger(value: string | number | bigint): string {
   return integerFormat.format(typeof value === "string" ? BigInt(value) : value);
 }
 
+/** Uma unidade do saldo do estoque em milionésimos: as seis casas do `Quantity` do back. */
+const LEDGER_UNIT = 1_000_000n;
+const LEDGER_DIGITS = 6;
+
+/** O decimal do estoque em milionésimos, sem ponto flutuante: `-2.5` vira `-2500000n`. */
+function ledgerUnits(value: string): bigint {
+  const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
+  const units = BigInt(whole) * LEDGER_UNIT + BigInt(fraction.padEnd(LEDGER_DIGITS, "0").slice(0, LEDGER_DIGITS));
+  return value.startsWith("-") ? -units : units;
+}
+
+/**
+ * A entrada inteira que cobre a [shortage] e, antes dela, o negativo do livre [available], arredondada para cima: falta de
+ * 2 com o livre em -2 pede 4; falta de 3,5 com o livre em 6 pede 4.
+ */
+export function entryCovering(shortage: string, available = "0"): number {
+  const free = ledgerUnits(available);
+  const needed = ledgerUnits(shortage) + (free < 0n ? -free : 0n);
+  return Number((needed + LEDGER_UNIT - 1n) / LEDGER_UNIT);
+}
+
 /** `1 kit`, `2 kits`. */
 export function kits(count: number): string {
   return count + (count === 1 ? " kit" : " kits");
