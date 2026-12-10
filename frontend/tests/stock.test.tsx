@@ -266,10 +266,17 @@ test("encerramento identifica a OS e a quantidade liberada no extrato", async ()
   portal((path) =>
     path === "stock/materials"
       ? [material]
-      : { ...balance, releases: [{ orderId: "os-vila", quantity: "18", number: 12 }] },
+      : {
+          ...balance,
+          releases: [
+            { orderId: "os-vila", quantity: "18", number: 12 },
+            { orderId: "os-sem-numero", quantity: "2", number: null },
+          ],
+        },
   );
   await openStock();
   expect(await screen.findByText("OS-0012 · 18 PL liberadas")).toBeTruthy();
+  expect(screen.getByText("OS · 2 PL liberadas")).toBeTruthy();
   expect(screen.queryByText(/os-vila/)).toBeNull();
 });
 

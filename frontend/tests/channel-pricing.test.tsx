@@ -46,7 +46,7 @@ function outcomeOf(rows: Channel[], path: string) {
   const margin = net === null || price === 0 ? null : Number(percentageOf(net, price));
   return { fees, total, net, margin };
 }
-function fixture(initial?: Channel[], canManage = true, canSell = true) {
+function fixture(initial?: Channel[], canManage = true, canSell = true, down: string[] = []) {
   const rows: Channel[] = initial ?? [
     structuredClone(channel),
     {
@@ -57,7 +57,7 @@ function fixture(initial?: Channel[], canManage = true, canSell = true) {
       rates: { commission: 0, fixed: 0, payment: 300, tax: 1100 },
     },
   ];
-  const unavailable = new Set<string>();
+  const unavailable = new Set<string>(down);
   let rates: Record<string, string> = {};
   let base: number | null = null;
   const api = vi.fn(async (path: string, method?: string, body?: any) => {
@@ -400,6 +400,18 @@ test("R$/hora das etapas lista todas as etapas e salva só as preenchidas que mu
   fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
   await within(form).findByText("Nenhum R$/hora alterado.");
   expect(api.mock.calls.filter(([path, method]) => path === "costs/stage-rates" && method === "PUT")).toHaveLength(1);
+});
+
+test("R$/hora das etapas sem leitura tenta de novo e avisa quando não salva", async () => {
+  const { unavailable } = fixture(undefined, true, true, ["costs/stages"]);
+  await screen.findByText("Não foi possível carregar as etapas.");
+  unavailable.clear();
+  fireEvent.click(button("Tentar novamente"));
+  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
+  unavailable.add("costs/stage-rates");
+  fireEvent.change(within(form).getByLabelText("Corte (R$/hora)"), { target: { value: "12" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  expect((await within(form).findByRole("alert")).textContent).toMatch(/Não foi possível salvar o R\$\/hora/);
 });
 
 test("o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado", async () => {

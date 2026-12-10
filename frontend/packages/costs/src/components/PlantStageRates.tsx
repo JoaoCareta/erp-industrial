@@ -50,7 +50,8 @@ export function PlantStageRates() {
     if (!Object.keys(changed).length) return setOutcome("unchanged");
     try {
       await saveStageRates(api, changed);
-      saved.refresh();
+      // O salvo vale na hora: um segundo clique antes de uma nova leitura não reenvia o mesmo valor.
+      saved.setValue({ ...rates, ...changed });
       setOutcome("saved");
     } catch {
       setOutcome("failed");
