@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.PlantSector
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
@@ -23,6 +24,7 @@ import erp.access.domain.Sector
 import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
+import erp.access.domain.changed
 import erp.access.domain.identityInUse
 import erp.access.domain.identityRefused
 import erp.access.domain.replayedCreation
@@ -34,6 +36,8 @@ import erp.access.domain.staleRecord
 import erp.access.domain.validatePermissionKey
 import erp.access.domain.validateRules
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
+import erp.shared.kernel.SectorParameter
 import erp.shared.kernel.Shown
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
@@ -272,14 +276,15 @@ class AdministrationRulesTest {
         val view = DirectoryView(
             listOf(Capability.PEOPLE_WRITE),
             listOf(AdminTeam(uuid(1), "Corte A", "corte", setOf("planning.open"), setOf(uuid(2)), 3)),
-            listOf(Sector("corte", "Corte")),
+            listOf(PlantSector("corte", "Corte", cutting = true, parameters = listOf(SectorParameter(ParameterKind.NUMBER, "Espessura")))),
             PermissionCatalog.modules.filter { it.id == "planning" },
             listOf(AdminProfile(uuid(3), "Líder", "Turno", "unit", setOf("planning.open"), 2, members = 5)),
         )
         assertEquals(
             """{"capabilities":["people.write"],""" +
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
-                """"memberIds":["${uuid(2)}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte","productionStep":true}],""" +
+                """"memberIds":["${uuid(2)}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
+                """"parameters":[{"kind":"number","name":"Espessura"}]}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[{"key":"planning.open","label":"Consultar"},""" +
                 """{"key":"planning.write","label":"Separar peças para montagem"}],"fields":[]}],""" +
                 """"profiles":[{"id":"${uuid(3)}","name":"Líder","description":"Turno","scope":"unit","rights":["planning.open"],""" +
@@ -368,6 +373,30 @@ class AdministrationRulesTest {
         assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }
     }
 
+    /** O setor guarda as marcas e os parâmetros que o cartão da etapa mostra; o que a troca não nomeia fica, e sem mudança nada grava. */
+    @Test fun aSectorChangeKeepsWhatItDoesNotNameAndCleansTheParameters() {
+        val painting = PlantSector("pintura", "Pintura")
+        val color = SectorParameter(ParameterKind.INFO, "Cor")
+        val coats = SectorParameter(ParameterKind.NUMBER, "Demãos")
+        assertEquals(null, painting.changed(SectorChange()))
+        assertEquals(null, painting.changed(SectorChange(productionStep = true, cutting = false, parameters = emptyList())))
+        assertEquals(painting.copy(productionStep = false), painting.changed(SectorChange(productionStep = false)))
+        val changed = checkNotNull(painting.changed(SectorChange(cutting = true, parameters = listOf(color.copy(name = " Cor​ "), coats))))
+        assertEquals(painting.copy(cutting = true, parameters = listOf(color, coats)), changed)
+        assertEquals(null, changed.changed(SectorChange(parameters = listOf(color, coats))))
+        assertEquals(changed.copy(productionStep = false), changed.changed(SectorChange(productionStep = false)))
+        assertEquals(20, painting.changed(SectorChange(parameters = List(20) { color.copy(name = "p$it") }))?.parameters?.size)
+        val refusal = "Use até 20 parâmetros no setor, com nomes diferentes de até 80 caracteres"
+        for (bad in listOf(
+            List(21) { color.copy(name = "p$it") },
+            listOf(color.copy(name = " ​")),
+            listOf(color.copy(name = "x".repeat(81))),
+            listOf(color, SectorParameter(ParameterKind.TIME, "CÓR")),
+        )) {
+            assertEquals(refusal, assertThrows<DomainError.Invalid> { painting.changed(SectorChange(parameters = bad)) }.message)
+        }
+    }
+
     @Test fun aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent() {
         val sectors = listOf(Sector("corte", "Corte"), Sector("vendas", "Vendas", false))
         assertFalse(Sector("corte", "Corte").isNewAmong(sectors))
@@ -376,8 +405,8 @@ class AdministrationRulesTest {
         val taken = assertThrows<DomainError.Conflict> { Sector("corte", "Corte", false).isNewAmong(sectors) }
         assertEquals("Já existe um setor com esse nome", taken.message)
         assertThrows<DomainError.Conflict> { Sector("outro", "CORTE").isNewAmong(sectors) }
-        assertEquals(null, Sector("corte", "Corte").marked(SectorChange(true)))
-        assertEquals(Sector("corte", "Corte", false), Sector("corte", "Corte").marked(SectorChange(false)))
+        assertEquals(null, PlantSector("corte", "Corte").changed(SectorChange(true)))
+        assertEquals(PlantSector("corte", "Corte", false), PlantSector("corte", "Corte").changed(SectorChange(false)))
         assertDoesNotThrow { requireSectorUnused(false) }
         assertEquals(
             "Setor em uso por equipes ou regras pessoais",

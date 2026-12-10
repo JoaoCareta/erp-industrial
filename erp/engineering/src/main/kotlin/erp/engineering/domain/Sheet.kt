@@ -120,7 +120,6 @@ data class StockOutput(val materialId: UUID, val unitId: UUID)
 object SheetLimits {
     const val LINES = SHEET_LINES
     const val STEPS = 50
-    const val PARAMETERS = 20
     const val INFO = 80
     const val PIECES_PER_KIT = 100_000
     const val PIECES_PER_PLATE = 100_000

@@ -334,6 +334,52 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         assertEquals(4, events.stream(AdministrationChanged::class.java).count())
     }
 
+    /** Os parâmetros e a marca de corte a laser do setor chegam ao diretório e aos setores do roteiro da Engenharia. */
+    @Test fun sectorParametersAndTheCuttingMarkReachTheRouteSteps(events: ApplicationEvents) {
+        fun update(body: String, who: String = admin) = mvc.put("$path/sectors/plasma") {
+            with(principal(who))
+            contentType = APPLICATION_JSON
+            content = body
+        }
+        mvc.post("$path/sectors") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Plasma"}"""
+        }.andExpect {
+            jsonPath("$.cutting") { value(false) }
+            jsonPath("$.parameters") { isEmpty() }
+        }
+        val body = """{"cutting":true,"parameters":[{"kind":"time","name":" Setup "},{"kind":"number","name":"Passadas"}]}"""
+        repeat(2) {
+            update(body).andExpect {
+                status { isOk() }
+                jsonPath("$.productionStep") { value(true) }
+                jsonPath("$.cutting") { value(true) }
+                jsonPath("$.parameters[*].name") { value(org.hamcrest.Matchers.contains("Setup", "Passadas")) }
+            }
+        }
+        mvc.get(path) { with(principal(admin)) }.andExpect {
+            jsonPath("$.sectors[?(@.id == 'plasma')].parameters[1].kind") { value("number") }
+        }
+        mvc.get("/api/units/eduk/route-steps") { with(principal(admin)) }.andExpect {
+            jsonPath("$[?(@.id == 'plasma')].cutting") { value(true) }
+            jsonPath("$[?(@.id == 'plasma')].parameters[0].kind") { value("time") }
+            jsonPath("$[?(@.id == 'corte')].cutting") { value(false) }
+        }
+        update("""{"parameters":[{"kind":"info","name":"Cor"},{"kind":"info","name":"COR"}]}""").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error") { value("Use até 20 parâmetros no setor, com nomes diferentes de até 80 caracteres") }
+        }
+        update("""{"parameters":[{"kind":"outro","name":"Cor"}]}""").andExpect { status { isBadRequest() } }
+        update("""{"cutting":false}""", leader).andExpect { status { isForbidden() } }
+        assertEquals(
+            "productionStep=true;cutting=true;parameters=Setup:time,Passadas:number",
+            db.one("select reason from access_audit where action='sector.update' and target='eduk/plasma'", String::class.java),
+        )
+        // Setor criado e alterado uma vez: a repetição e as recusas não publicam.
+        assertEquals(2, events.stream(AdministrationChanged::class.java).count())
+    }
+
     @Test fun readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit() {
         fun profile(name: String) = db.one("select id from access_profile where plant_id='eduk' and name=?", UUID::class.java, name)
         mvc.get(path) { with(principal(admin)) }.andExpect {

@@ -1,5 +1,6 @@
 package erp.access.adapters.persistence
 
+import erp.access.api.PlantSector
 import erp.access.application.TeamRepository
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
@@ -13,10 +14,11 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
 @Repository
-class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
+class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper) : TeamRepository {
     override fun teams(plant: PlantId): List<AdminTeam> = db.teams(plant, null)
 
     override fun team(plant: PlantId, id: UUID): AdminTeam? = db.teams(plant, id).firstOrNull()
@@ -85,8 +87,15 @@ class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
         )
     }
 
-    override fun markSector(plant: PlantId, id: String, productionStep: Boolean) {
-        db.update("update sector set production_step=? where plant_id=? and id=?", productionStep, plant.value, id)
+    override fun updateSector(plant: PlantId, sector: PlantSector) {
+        db.update(
+            "update sector set production_step=?,cutting=?,parameters=? where plant_id=? and id=?",
+            sector.productionStep,
+            sector.cutting,
+            json.writeValueAsString(sector.parameters),
+            plant.value,
+            sector.id,
+        )
     }
 
     override fun sectorInUse(plant: PlantId, id: String) = db.one(

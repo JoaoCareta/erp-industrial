@@ -11,6 +11,7 @@ import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
 import erp.access.domain.ProfileInput
 import erp.access.domain.RevisionFacts
+import erp.access.api.PlantSector
 import erp.access.domain.Sector
 import erp.access.domain.TeamMember
 import erp.access.domain.TenantAddress
@@ -157,7 +158,8 @@ interface TeamRepository {
 
     fun createSector(plant: PlantId, sector: Sector)
 
-    fun markSector(plant: PlantId, id: String, productionStep: Boolean)
+    /** Grava as marcas e os parâmetros do setor. */
+    fun updateSector(plant: PlantId, sector: PlantSector)
 
     /** Equipes, regras pessoais e vínculos antigos que ainda apontam para o setor. */
     fun sectorInUse(plant: PlantId, id: String): Boolean

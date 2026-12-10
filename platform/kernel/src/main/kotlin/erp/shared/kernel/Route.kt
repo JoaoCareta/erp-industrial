@@ -26,6 +26,9 @@ data class StepParameter(
     val value: BigDecimal? = null,
 )
 
+/** Parâmetro cadastrado no setor: o tipo e o nome, o campo que o cartão da etapa do setor mostra; o valor fica na etapa. */
+data class SectorParameter(val kind: ParameterKind, val name: String)
+
 /**
  * Etapa do roteiro. O JSON antigo guardava só o nome; ver o desserializador no `ValueJson`. [cutting] marca a etapa de corte,
  * copiada do setor de corte a laser ao escolher o setor; sem nenhuma marcada, vale a regra antiga pelo nome.

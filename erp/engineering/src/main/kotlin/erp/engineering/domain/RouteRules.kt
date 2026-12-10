@@ -24,8 +24,8 @@ internal object RouteRules {
         }
         ensure(steps.map { it.name }.toSet().size == steps.size) { "$label: etapa repetida no roteiro" }
         steps.forEach { step ->
-            ensure(step.parameters.size <= SheetLimits.PARAMETERS) {
-                "$label: use até ${SheetLimits.PARAMETERS} parâmetros na etapa ${step.name}"
+            ensure(step.parameters.size <= Limits.STEP_PARAMETERS) {
+                "$label: use até ${Limits.STEP_PARAMETERS} parâmetros na etapa ${step.name}"
             }
             step.parameters.forEach { parameter(it, step.name, label) }
             ensure(step.materials().distinctBy { it.materialId }.size == step.materials().size) {
