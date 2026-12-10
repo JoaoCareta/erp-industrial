@@ -12,6 +12,9 @@
       "path": "../engineering"
     },
     {
+      "path": "../production"
+    },
+    {
       "path": "../shared"
     }
   ]

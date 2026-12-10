@@ -8,7 +8,6 @@
   "53": "frontend/e2e: assembly.spec.ts",
   "54": "erp/app: HarnessSelfTest",
   "58": "frontend/packages/shared: shared/package.json",
-  "64": "Conceitos: Advisor",
   "65": "erp/app: classutils",
   "66": "erp/app: MockMvc",
   "68": ".github/workflows: mutation.yml",

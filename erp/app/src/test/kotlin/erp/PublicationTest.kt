@@ -12,6 +12,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
@@ -34,8 +35,17 @@ class PublicationTest @Autowired constructor(
     val db: JdbcTemplate,
     val transactions: PlatformTransactionManager,
 ) {
+    // Grupo e fábrica próprios: o teste grava de verdade e a demonstração fica intocada para o retrato de telas.
+    private val group = GroupId("publication-group-${UUID.randomUUID()}")
+    private val plant = "publication-plant-${UUID.randomUUID()}"
+
+    @BeforeEach fun factory() {
+        db.createGroup(group.value)
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group.value, plant)
+        db.update("insert into sector(plant_id,id,name) values(?,?,?)", plant, "corte", "Corte")
+    }
+
     @Test fun publicationsOfTheSameGroupNeverRunTogether() {
-        val group = GroupId("mundo-eduk")
         val code = "zz-" + UUID.randomUUID()
         val product = catalog.save(group, Kind.PRODUCT, ItemInput(code, "Kit"), null)
         val part = catalog.save(group, Kind.PART, ItemInput(code, "Peça"), null)
@@ -55,7 +65,7 @@ class PublicationTest @Autowired constructor(
             assertTrue(held.await(10, TimeUnit.SECONDS))
             val waiting = pool.submit(
                 Callable {
-                    sheets.publishIn(db, "eduk", group, product.id, draft, draft.revision, Actor("teste", "teste"))
+                    sheets.publishIn(db, plant, group, product.id, draft, draft.revision, Actor("teste", "teste"))
                 },
             )
             Thread.sleep(500)
@@ -71,10 +81,10 @@ class PublicationTest @Autowired constructor(
 
     @Test fun concurrentRetryAndImmutableHistory() {
         val code = "zz-" + UUID.randomUUID()
-        val product = catalog.save(GroupId("mundo-eduk"), Kind.PRODUCT, ItemInput(code, "Kit"), null)
-        val part = catalog.save(GroupId("mundo-eduk"), Kind.PART, ItemInput(code, "Peça"), null)
+        val product = catalog.save(group, Kind.PRODUCT, ItemInput(code, "Kit"), null)
+        val part = catalog.save(group, Kind.PART, ItemInput(code, "Peça"), null)
         val sheet = Sheet(listOf(PieceLine(part.id, 2, listOf(RouteStep("corte")))), emptyList())
-        val draft = sheets.create(GroupId("mundo-eduk"), product.id, sheet)
+        val draft = sheets.create(group, product.id, sheet)
         fun publishTogether(first: Draft, second: Draft): List<Int> {
             val pool = Executors.newFixedThreadPool(2)
             val barrier = CyclicBarrier(2)
@@ -85,8 +95,8 @@ class PublicationTest @Autowired constructor(
                             barrier.await(10, TimeUnit.SECONDS)
                             sheets.publishIn(
                                 db,
-                                "eduk",
-                                GroupId("mundo-eduk"),
+                                plant,
+                                group,
                                 product.id,
                                 candidate,
                                 candidate.revision,
@@ -103,15 +113,15 @@ class PublicationTest @Autowired constructor(
         assertEquals(listOf(1, 1), publishTogether(draft, draft))
         assertThrows<DataAccessException> { db.update("update publication set actor='outro' where draft_id=?", draft.id) }
         assertThrows<DataAccessException> { db.update("delete from publication where draft_id=?", draft.id) }
-        assertEquals(listOf(1), sheets.versions(GroupId("mundo-eduk"), product.id))
-        val second = sheets.create(GroupId("mundo-eduk"), product.id, sheet)
-        val third = sheets.create(GroupId("mundo-eduk"), product.id, sheet)
+        assertEquals(listOf(1), sheets.versions(group, product.id))
+        val second = sheets.create(group, product.id, sheet)
+        val third = sheets.create(group, product.id, sheet)
         assertEquals(listOf(2, 3), publishTogether(second, third))
-        val invalidated = sheets.create(GroupId("mundo-eduk"), product.id, sheet)
-        catalog.save(GroupId("mundo-eduk"), Kind.PART, part.value.copy(active = false), part.id)
+        val invalidated = sheets.create(group, product.id, sheet)
+        catalog.save(group, Kind.PART, part.value.copy(active = false), part.id)
         assertThrows<DomainError> {
-            sheets.publishIn(db, "eduk", GroupId("mundo-eduk"), product.id, invalidated, 1, Actor("teste", "teste"))
+            sheets.publishIn(db, plant, group, product.id, invalidated, 1, Actor("teste", "teste"))
         }
-        assertEquals(listOf(1, 2, 3), sheets.versions(GroupId("mundo-eduk"), product.id))
+        assertEquals(listOf(1, 2, 3), sheets.versions(group, product.id))
     }
 }

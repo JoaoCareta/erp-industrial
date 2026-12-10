@@ -106,6 +106,26 @@ class PartStockRulesTest {
         assertEquals(none, empty)
     }
 
+    /**
+     * O histórico diz qual OS recebeu ou mandou as peças: cada movimento de sistema ganha o número da OS dele; o manual, sem
+     * OS, e o da OS que o mapa não traz ficam sem número, e o JSON não leva o campo.
+     */
+    @Test fun theHistoryNamesTheOrderOfEachSystemMove() {
+        val (first, second, gone) = listOf(id(), id(), id())
+        fun entry(kind: PartMoveKind, order: UUID?) = PartEntry(id(), part, kind, 5, 0, 5, "Motivo", null, false, orderId = order)
+        val entries = listOf(entry(PartMoveKind.ALLOCATE, first), entry(PartMoveKind.OPENING, null), entry(PartMoveKind.EXCESS, second))
+        val history = Page(entries + entry(PartMoveKind.GIVE_BACK, gone), "c1")
+        val sheets = PartSheets(emptyMap(), emptyMap())
+        val detail = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), null, emptyList(), null, sheets, noStages, history)
+        assertEquals(setOf(first, second, gone), detail.orderIds())
+        val numbered = detail.numbered(mapOf(first to 12L, second to 7L))
+        assertEquals(listOf(12L, null, 7L, null), numbered.history.items.map { it.orderNumber })
+        assertEquals("c1", numbered.history.next)
+        assertEquals(entries.map { it.id }, numbered.history.items.take(entries.size).map { it.id })
+        assertTrue(""""orderNumber":12""" in json.writeValueAsString(numbered.history.items[0]))
+        assertFalse("orderNumber" in json.writeValueAsString(numbered.history.items[1]))
+    }
+
     private fun sheet(product: UUID, name: String, version: Int, vararg lines: Pair<UUID?, Int>, output: PublishedOutput? = null) =
         ProductionSheet(
             PublishedProduct(product, name, name, version, output?.unitCode),

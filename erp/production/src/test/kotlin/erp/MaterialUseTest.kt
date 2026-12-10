@@ -129,7 +129,8 @@ class MaterialUseTest {
 
     /**
      * Composição, 7.4: a OS mostra a baixa automática e os ajustes em separado. 70 Chalés cortados (4 PL), 10 montados com
-     * sobra de 1 g (5 g automáticos) e a perda de 1 caixa; a reserva restante não fica negativa quando a perda passa dela.
+     * sobra de 1 g (5 g automáticos) e a perda de 1 caixa. A reserva restante é a que o Estoque ainda guarda para a OS: a perda
+     * que passou da reserva da caixa saiu do livre, e a caixa não tem reserva restante.
      */
     @Test fun theOrderShowsTheAutomaticUseAndTheAdjustmentsApart() {
         val reports = listOf(
@@ -137,7 +138,8 @@ class MaterialUseTest {
             report(0, 1, 10, 0, Consumption(glue.materialId, q("4"))),
             report(0, 1, 1, 0, Consumption(glue.materialId, q("0.5")), Consumption(carton.materialId, q("101"))),
         )
-        val totals = RoutingProgress.of(order, reports).materials.map {
+        val left = mapOf(painted.materialId to q("6"), glue.materialId to q("45.5"))
+        val totals = RoutingProgress.of(order, reports, left).materials.map {
             listOf(it.name, it.automatic.toString(), it.adjusted.toString(), it.consumed.toString(), it.remaining.toString())
         }
         assertEquals(

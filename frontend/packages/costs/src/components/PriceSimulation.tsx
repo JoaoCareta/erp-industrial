@@ -4,6 +4,7 @@ import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, type CostedProduct } from "../api";
 import type { PreparedSale } from "../domain/pricing";
+import { PlantStageRates } from "./PlantStageRates";
 import { ProductSheet } from "./ProductSheet";
 import "../costs.css";
 
@@ -52,6 +53,7 @@ export function PriceSimulation({
         canSimulate={canSimulate}
         onPrepareSale={onPrepareSale}
       />
+      {canManage && canSimulate && <PlantStageRates />}
     </div>
   );
 }

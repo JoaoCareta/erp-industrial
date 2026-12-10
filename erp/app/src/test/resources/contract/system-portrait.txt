@@ -20,6 +20,7 @@ route|GET /api/units/{plant}/costs/products/{productId}/channels/{channelId}/out
 route|GET /api/units/{plant}/costs/products/{product}/versions/{version}/stages|erp.costs.adapters.web.CostingController#stages|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/products|erp.costs.adapters.web.CostingController#products|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/stage-rates|erp.costs.adapters.web.CostingController#rates|auth=RequiresAction:costs.open+costs.simulate|unit=costs
+route|GET /api/units/{plant}/costs/stages|erp.costs.adapters.web.CostingController#allStages|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/dashboard/changes|erp.dashboard.adapters.web.DashboardController#changes|auth=RequiresAction:dashboard.open|unit=dashboard
 route|GET /api/units/{plant}/dashboard/current/assembly|erp.dashboard.adapters.web.CurrentDashboardController#assembly|auth=RequiresAction:dashboard.open+planning.open|unit=dashboard
 route|GET /api/units/{plant}/dashboard/current/materials|erp.dashboard.adapters.web.CurrentDashboardController#materials|auth=RequiresAction:dashboard.open+planning.open+stock.open|unit=dashboard
@@ -226,6 +227,7 @@ bean|materialPriceService|erp.purchasing.application.MaterialPriceService
 bean|materialReferences|erp.engineering.application.MaterialReferences
 bean|materialWindowQuery|erp.stock.application.MaterialWindowQuery
 bean|migrations|erp.shared.adapters.persistence.Migrations
+bean|numberedPartStock|erp.stock.application.NumberedPartStock
 bean|openedMaterialAccounts|erp.stock.application.OpenedMaterialAccounts
 bean|operationAuditLog|erp.access.application.OperationAuditLog
 bean|orderConsumptionController|erp.production.adapters.web.OrderConsumptionController
@@ -291,6 +293,7 @@ bean|shiftQuery|erp.dashboard.application.ShiftQuery
 bean|shortageCoverage|erp.stock.application.ShortageCoverage
 bean|stockController|erp.stock.adapters.web.StockController
 bean|stockInventoryService|erp.stock.application.StockInventoryService
+bean|stockOrderNumbers|erp.production.application.StockOrderNumbers
 bean|subproductSheetController|erp.engineering.adapters.web.SubproductSheetController
 bean|subproductSheetService|erp.engineering.application.SubproductSheetService
 bean|teamAdministrationService|erp.access.application.TeamAdministrationService
@@ -978,6 +981,7 @@ class|erp.production.application.ReversedParts
 class|erp.production.application.StageReportEntry
 class|erp.production.application.StageReports
 class|erp.production.application.StageReports$DefaultImpls
+class|erp.production.application.StockOrderNumbers
 class|erp.production.application.StockPartOrders
 class|erp.production.application.StoredRecount
 class|erp.production.domain.ClosureMaterials
@@ -1204,6 +1208,7 @@ class|erp.stock.api.Movement
 class|erp.stock.api.MovementKind
 class|erp.stock.api.NegativeStock
 class|erp.stock.api.OrderDebit
+class|erp.stock.api.OrderNumbers
 class|erp.stock.api.PartBalance
 class|erp.stock.api.PartDemand
 class|erp.stock.api.PartMoved
@@ -1245,6 +1250,7 @@ class|erp.stock.application.MaterialWindowQuery
 class|erp.stock.application.MaterialWindows
 class|erp.stock.application.MaterialWindows$DefaultImpls
 class|erp.stock.application.NewMovement
+class|erp.stock.application.NumberedPartStock
 class|erp.stock.application.OpenedMaterialAccounts
 class|erp.stock.application.PartAutoReservation
 class|erp.stock.application.PartAutoReservationKt

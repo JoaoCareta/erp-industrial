@@ -148,10 +148,15 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
         )
     }
 
-    override fun totals(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>> =
+    override fun totals(plant: PlantId, orders: Collection<UUID>) = byOrder(plant, orders, "quantity")
+
+    override fun left(plant: PlantId, orders: Collection<UUID>) = byOrder(plant, orders, "quantity-consumed-relinquished")
+
+    /** Uma quantidade da reserva ([amount], uma expressão fixa das colunas) de cada material de cada OS, em lotes. */
+    private fun byOrder(plant: PlantId, orders: Collection<UUID>, amount: String): Map<UUID, Map<UUID, BigDecimal>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(
-                "select order_id,material_id,quantity from stock_reservation where plant_id=? and order_id in (${chunk.marks()})",
+                "select order_id,material_id,$amount from stock_reservation where plant_id=? and order_id in (${chunk.marks()})",
                 { row, _ ->
                     Triple(row.getObject(1, UUID::class.java), row.getObject(2, UUID::class.java), row.getBigDecimal(3))
                 },

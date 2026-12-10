@@ -97,8 +97,9 @@ class RoutingRulesTest {
             reports,
             productId = order.productId,
         )
-        assertEquals(expected, before)
-        assertEquals(Quantity.ZERO, RoutingProgress.of(order.copy(closedAt = now), reports).materials.single().remaining)
+        // A reserva restante é a que o Estoque ainda guarda para a OS; sem reserva no Estoque, não resta nada.
+        assertEquals(expected, RoutingProgress.of(order, reports, mapOf(mdf.materialId to q("3"))))
+        assertEquals(Quantity.ZERO, before.materials.single().remaining)
         conflict { RoutingProgress.of(order.copy(releasedAt = null), reports) }
     }
 
@@ -278,7 +279,7 @@ class RoutingRulesTest {
         assertTrue(reverses(wheels, on = painted))
         val after = painted.map { if (it == wheels) it.copy(reversed = true) else it }
         val material = RoutingProgress.of(order, after).materials.single()
-        assertEquals(listOf(q("1.5"), q("3.5")), listOf(material.consumed, material.remaining))
+        assertEquals(q("1.5"), material.consumed)
         val again = StageCommand(1, 0, 10, emptyList())
         assertTrue(RoutingProgress.accepts(order, RoutingProgress.of(order, after), UUID.randomUUID(), again))
         assertEquals(
@@ -378,6 +379,6 @@ class RoutingRulesTest {
         assertTrue(painting.consumption.isEmpty())
         assertTrue(reverses(painting))
         val material = RoutingProgress.of(order, reversing(painting)).materials.single()
-        assertEquals(listOf(q("2"), q("3")), listOf(material.consumed, material.remaining))
+        assertEquals(q("2"), material.consumed)
     }
 }

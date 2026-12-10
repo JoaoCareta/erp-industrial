@@ -15,7 +15,7 @@ function Totals({ balance, unit }: Readonly<{ balance: InternalBalance; unit: st
   const rows: [string, number][] = [
     ["Aprovadas", balance.received],
     ["Perdas", balance.lost],
-    ["Restantes no lote", balance.remaining],
+    ["Restantes a conferir", balance.remaining],
     ["Disponível na fábrica", balance.stock],
   ];
   return (

@@ -322,6 +322,8 @@ integration|erp.PortContractTest#aPartWithoutMovementsHasNoStagesNorAverages
 integration|erp.PortContractTest#aPlantWithoutRatesHasNoHourlyRates
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
 integration|erp.PortContractTest#anItemWithoutAPublishedSheetUsesNoMaterial
+integration|erp.PortContractTest#anOrderOfAnotherPlantHasNoNumber
+integration|erp.PortContractTest#anOrderWithoutReservationHasNothingLeft
 integration|erp.PortContractTest#anOrderWithoutReservationIsLeftOutOfTheReserved
 integration|erp.PortContractTest#boardFinancesOmitOrdersWithoutValues
 integration|erp.PortContractTest#compositionsOmitItemsWithoutAPublishedSheet
@@ -345,6 +347,7 @@ integration|erp.PortContractTest#salesChannelsRefuseUnknownChannels
 integration|erp.PortContractTest#stageLocatorAnswersEmptyForUnknownReports
 integration|erp.PortContractTest#trustedIssuersIgnoreUnknownIssuers
 integration|erp.ProductOfPartsFlowTest#aPartWithoutPublishedSheetOrInactiveRefusesThePublication
+integration|erp.ProductOfPartsFlowTest#costsListsTheStagesOfEverySheetInForce
 integration|erp.ProductOfPartsFlowTest#theEditorPreviewsTheKitOfTheSavedDraft
 integration|erp.ProductOfPartsFlowTest#theKitOfThePlanCostsTheSameByItsPartsAndInTheSimulation
 integration|erp.ProductOfPartsFlowTest#thePublicationFreezesThePartSheetsAndProductionReadsTheKit
@@ -547,6 +550,7 @@ integration|erp.UserAdministrationTest#managementRequiresAnAdministratorInTheSel
 integration|erp.UserAdministrationTest#onlyProductionSectorsAreOfferedAsRouteSteps
 integration|erp.UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone
 integration|erp.UserAdministrationTest#readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit
+integration|erp.UserAdministrationTest#sectorParametersAndTheCuttingMarkReachTheRouteSteps
 integration|erp.UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem
 integration|erp.UserAdministrationTest#staleDirectoryRequestsCannotOverwriteOrRecreateRecords
 integration|erp.UserAdministrationTest#stalePasswordResetFromAnotherLegacyPlantRequiresReloadingThePerson
@@ -597,6 +601,8 @@ ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão
 ui|tests/catalog-feedback.test.tsx#se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele
 ui|tests/catalog-feedback.test.tsx#se a compra do mesmo dia continua valendo, o cadastro diz isso junto com o salvo
 ui|tests/catalog-feedback.test.tsx#só o administrador vê Excluir cadastro
+ui|tests/channel-pricing.test.tsx#R$/hora das etapas lista todas as etapas e salva só as preenchidas que mudaram
+ui|tests/channel-pricing.test.tsx#R$/hora das etapas sem leitura tenta de novo e avisa quando não salva
 ui|tests/channel-pricing.test.tsx#a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o ponto virando vírgula
 ui|tests/channel-pricing.test.tsx#cadastro com resposta perdida pode ser reenviado usando o mesmo ID
 ui|tests/channel-pricing.test.tsx#configura taxas por unidade, habilita canais e inclui um novo com um identificador estável
@@ -731,6 +737,7 @@ ui|tests/domain-operations.test.ts#movimentos de peças > fora de pronta só há
 ui|tests/domain-operations.test.ts#movimentos de peças > lança peças quem tem stock.write ou é administrador
 ui|tests/domain-operations.test.ts#movimentos de peças > lugar atual das peças
 ui|tests/domain-operations.test.ts#movimentos de peças > movimentos de sistema não são estornados pela tela
+ui|tests/domain-operations.test.ts#movimentos de peças > o movimento de sistema diz qual OS recebeu ou mandou as peças
 ui|tests/domain-operations.test.ts#movimentos de peças > rótulo da peça mostra a etapa ou pronta
 ui|tests/domain-operations.test.ts#movimentos de peças > rótulos, operações manuais e fluxos
 ui|tests/domain-operations.test.ts#plural > singular só para um
@@ -953,6 +960,7 @@ ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma 
 ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
 ui|tests/production.test.tsx#a OS de intermediário continua pedindo o custo total
 ui|tests/production.test.tsx#a OS impressa lista o roteiro do produto depois das peças
+ui|tests/production.test.tsx#a OS lista os apontamentos por peça e etapa e estorna o apontamento errado
 ui|tests/production.test.tsx#a OS sem saldo mostra o necessário, o disponível e a falta, também antes de criar
 ui|tests/production.test.tsx#a aba Consumo mostra as peças do estoque e o R$ só para quem vê custos
 ui|tests/production.test.tsx#a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira
@@ -975,6 +983,7 @@ ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa 
 ui|tests/production.test.tsx#ordem sem matéria-prima informa que a ficha dispensa reserva
 ui|tests/production.test.tsx#recupera a criação após perda de resposta usando a mesma chave e os mesmos dados
 ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
+ui|tests/production.test.tsx#sem orders.correct a OS lista os apontamentos sem Estornar
 ui|tests/production.test.tsx#sem orders.data.costs a aba mostra só quantidades
 ui|tests/purchases-summary.test.tsx#Alterar preço grava o preço digitado em reais e relê o preço em uso
 ui|tests/purchases-summary.test.tsx#Alterar preço mostra a recusa do servidor
@@ -1363,6 +1372,7 @@ unit|erp.ProductOfPartsTest#theDraftPreviewLeavesOutThePartsWithoutPublishedShee
 unit|erp.ProductOfPartsTest#theKitTakesTheStepMaterialsOfTheRoutedLineAndOfTheProductRoute
 unit|erp.ProductOfPartsTest#theKitTellsWhichMaterialIsTheCuttingPlateOfEachPart
 unit|erp.ProductOfPartsTest#theOldFormatLineKeepsItsRouteBesideAPartOfItsSheet
+unit|erp.ProductOfPartsTest#thePieceRouteCarriesTheTimePerKit
 unit|erp.ProductOfPartsTest#thePublicationFreezesThePartSheetsAndCalculatesTheKit
 unit|erp.ProductionRulesTest#aKitReceiptHasNoLossesAndAtLeastOneKit
 unit|erp.ProductionRulesTest#closingNeedsAReleasedOrderWithNothingAtPartners
@@ -1614,6 +1624,7 @@ unit|erp.stock.domain.PartStockRulesTest#partUsesKeepTheLatestVersionOfEachProdu
 unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
 unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
 unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
+unit|erp.stock.domain.PartStockRulesTest#theHistoryNamesTheOrderOfEachSystemMove
 unit|erp.stock.domain.ReportDebitTest#aBatchSharesTheFreeBalanceInOrder
 unit|erp.stock.domain.ReportDebitTest#aMaterialWithoutAccountIsRefusedWithWhatIsMissing
 unit|erp.stock.domain.ReportDebitTest#aReductionNeverGoesBelowWhatIsLeft

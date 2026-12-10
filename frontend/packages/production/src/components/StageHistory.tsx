@@ -2,25 +2,39 @@ import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
 import { pendingCounts } from "../domain/excess";
-import { consumptionLabel, type Execution } from "../domain/execution";
+import { consumptionLabel, type Execution, type StageReport } from "../domain/execution";
 import type { WorkTarget } from "../domain/kanban";
 import { ReportReversal } from "./ReportReversal";
 
-type Props = { work: Execution; target: WorkTarget; reversed: () => void };
+/** Sem [target], a OS inteira: cada apontamento diz a peça (ou o produto) e a etapa. */
+type Props = { work: Execution; target?: WorkTarget; reversed: () => void };
 
-/** Os apontamentos da etapa, do mais recente; quem corrige a OS estorna o apontamento errado, e o estornado fica marcado. */
+/** A peça e a etapa do apontamento, pelos índices do roteiro da OS. */
+function stageName(work: Execution, report: StageReport) {
+  const piece = work.pieces.find((p) => p.pieceIndex === report.pieceIndex);
+  return [piece?.name, piece?.steps.find((s) => s.stepIndex === report.stepIndex)?.name].filter(Boolean).join(" · ");
+}
+
+/**
+ * Os apontamentos da etapa, ou de toda a OS, do mais recente; quem corrige a OS estorna o apontamento errado, e o estornado
+ * fica marcado.
+ */
 export function StageHistory({ work, target, reversed }: Readonly<Props>) {
   const timeZone = useTimeZone();
   const opensOrders = useAllowed("orders.open", "production.read");
   const corrects = useAllowed("orders.correct.unit", "production.correct");
-  const reports = work.reports.filter((r) => r.pieceIndex === target.pieceIndex && r.stepIndex === target.stepIndex);
+  const reports = target
+    ? work.reports.filter((r) => r.pieceIndex === target.pieceIndex && r.stepIndex === target.stepIndex)
+    : work.reports;
+  const title = target ? "Apontamentos da etapa" : "Apontamentos";
   return (
-    <section className="order-pieces work-history" aria-label="Apontamentos da etapa">
-      <h2>Apontamentos da etapa</h2>
-      {!reports.length && <p>Nenhum apontamento nesta etapa.</p>}
+    <section className="order-pieces work-history" aria-label={title}>
+      <h2>{title}</h2>
+      {!reports.length && <p>{target ? "Nenhum apontamento nesta etapa." : "Nenhum apontamento nesta OS."}</p>}
       {reports.map((r) => (
         <div className="work-event" key={r.requestId}>
           <time dateTime={r.occurredAt}>{formatDateTime(r.occurredAt, timeZone)}</time>
+          {!target && <span>{stageName(work, r)}</span>}
           <strong>{pendingCounts(r)}</strong>
           {r.actor && <span>{r.actor}</span>}
           {r.consumption.length > 0 && (

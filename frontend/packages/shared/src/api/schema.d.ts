@@ -7775,6 +7775,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/costs/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Etapas de todas as fichas vigentes (kit, peça e subproduto), para o R$/hora de cada uma */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string[];
+                    };
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/costs/products/{product}/versions/{version}/stages": {
         parameters: {
             query?: never;
@@ -9994,6 +10046,11 @@ export interface components {
              * @description OS do movimento de sistema; ausente nos manuais
              */
             orderId?: string;
+            /**
+             * Format: int64
+             * @description Número da OS do movimento de sistema; ausente nos manuais
+             */
+            orderNumber?: number;
         };
         /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
         PartEntryPage: {
@@ -11508,6 +11565,11 @@ export interface components {
             /** Format: uuid */
             orderId: string;
             quantity: string;
+            /**
+             * Format: int64
+             * @description Número da OS que devolveu a reserva ao livre
+             */
+            number?: number | null;
         };
         DispatchPiece: {
             name: string;

@@ -33,11 +33,13 @@ class IntermediateReceipts(
     private val costs: InternalCostGate,
     private val events: ApplicationEventPublisher,
 ) {
-    fun balance(plant: PlantId, order: ProductionOrder, output: OrderOutput): FinishedBalance {
+    /** O que falta conferir é o lote mais o excedente pronto do subproduto ([RoutingProgress.readyExcess]), como na [receive]. */
+    fun balance(plant: PlantId, order: ProductionOrder, output: OrderOutput, reports: List<StageReport>): FinishedBalance {
         val entries = internal.receipts(plant, order.id)
         val received = entries.sumOf { it.quantity }
         val lost = entries.sumOf { it.lost }
-        return FinishedBalance.of(order.quantity, received, internal.available(plant, output.materialId), lost)
+        val ordered = order.quantity + RoutingProgress.readyExcess(order, reports).toInt()
+        return FinishedBalance.of(ordered, received, internal.available(plant, output.materialId), lost)
     }
 
     /** Uma repetição idempotente ou uma conferência recusada pela [ReceiptPolicy] não grava nem publica. */

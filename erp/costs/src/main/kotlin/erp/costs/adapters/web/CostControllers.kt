@@ -101,6 +101,12 @@ class CostingController(private val costing: CostingService, private val itemCos
         return ItemCostView(itemCosts.itemCost(access.group, access.plant, id, method, draft, fields))
     }
 
+    /** As etapas de todas as fichas vigentes, para o R$/hora de cada uma em Custos e preços. */
+    @ScopedProjection
+    @GetMapping("/stages")
+    @RequiresAction(Permission.COSTS_OPEN)
+    fun allStages(access: PlantAccess): List<String> = costing.stages(access.group)
+
     /** Taxas gravadas da fábrica; quem não vê custos recebe a lista vazia. */
     @ScopedProjection
     @GetMapping("/stage-rates")

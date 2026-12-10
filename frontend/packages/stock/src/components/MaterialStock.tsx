@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { orderNumber } from "@erp/production";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
 import { isCalculated, priceInUseText } from "@erp/shared/domain/priceInUse";
@@ -22,7 +23,7 @@ function Releases({ balance }: Readonly<{ balance: Balance }>) {
       <ul>
         {balance.releases.map((r) => (
           <li key={r.orderId}>
-            OS {r.orderId} · {display(r.quantity, balance.unitCode)} liberadas
+            {r.number == null ? "OS" : orderNumber(r.number)} · {display(r.quantity, balance.unitCode)} liberadas
           </li>
         ))}
       </ul>

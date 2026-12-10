@@ -26,6 +26,7 @@ import {
   moveFlow,
   moveLabels,
   movesAt,
+  moveTitle,
   type PieceMove,
 } from "../packages/stock/src/domain/partMovements";
 import {
@@ -118,6 +119,15 @@ describe("movimentos de peças", () => {
       loss: ["free", null],
       gain: [null, "free"],
     });
+  });
+
+  test("o movimento de sistema diz qual OS recebeu ou mandou as peças", () => {
+    expect(moveTitle({ kind: "allocate", orderNumber: 12 })).toBe("Reserva automática para OS-0012");
+    expect(moveTitle({ kind: "excess", orderNumber: 7 })).toBe("Excedente da OS-0007");
+    expect(moveTitle({ kind: "giveBack", orderNumber: 10345 })).toBe("Devolução da OS-10345");
+    expect(moveTitle({ kind: "reversal", orderNumber: 3 })).toBe("Estorno · OS-0003");
+    expect(moveTitle({ kind: "allocate" })).toBe("Reserva automática para OS");
+    expect(moveTitle({ kind: "opening", orderNumber: null })).toBe("Inventário inicial");
   });
 
   test("rótulo da peça mostra a etapa ou pronta", () => {

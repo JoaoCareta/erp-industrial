@@ -117,6 +117,13 @@ data class PartDetail(
     /** A conta vê custos do estoque (`stock.data.costs`): a tela mostra o custo médio e pede o custo do inventário. */
     val showsCosts: Boolean,
 ) {
+    /** As OS dos movimentos de sistema desta página do histórico. */
+    fun orderIds(): Set<UUID> = history.items.mapNotNullTo(mutableSetOf()) { it.orderId }
+
+    /** O histórico com o número de cada OS ([numbers]: OS → número); a OS fora do mapa fica sem número. */
+    fun numbered(numbers: Map<UUID, Long>) =
+        copy(history = history.map { page -> page.map { it.copy(orderNumber = it.orderId?.let(numbers::get)) } })
+
     companion object {
         private val ASSEMBLING = setOf(PartMoveKind.ASSEMBLY, PartMoveKind.ASSEMBLE_RESERVED)
 
@@ -219,6 +226,8 @@ data class PartEntry(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val stage: String? = null,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val unitCost: Money? = null,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderId: UUID? = null,
+    /** O número da OS do movimento de sistema, para a tela dizer qual OS recebeu ou mandou as peças ([PartDetail.numbered]). */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderNumber: Long? = null,
 )
 
 /** Soma dos lançamentos manuais de uma peça de um [kind]; no estorno, [reverses] é o tipo da origem. */

@@ -87,6 +87,9 @@ class CostingService(
 
     fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).steps()
 
+    /** As etapas de todas as fichas vigentes (kit, peça e subproduto), para o R$/hora da fábrica ([CompositionCatalog.stages]). */
+    fun stages(group: GroupId): List<String> = compositions.stages(group)
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)

@@ -78,23 +78,24 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         version,
     ).firstOrNull()
 
+    private val latestRow = RowMapper { row, _ ->
+        StoredPublication(
+            row.getObject("product_id", UUID::class.java),
+            row.getInt("version"),
+            snapshots.readValue<P>(row.getString("body")),
+        )
+    }
+
+    private val latest = "select p.product_id,p.version,p.body $owned " +
+        "and p.version=(select max(v.version) from publication v where v.product_id=p.product_id)"
+
     override fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>> = owners
         .chunked(IN_CHUNK)
         .flatMap { chunk ->
-            db.query(
-                """select p.product_id,p.version,p.body $owned and p.product_id in (${chunk.joinToString(",") { "?" }})
-                   and p.version=(select max(v.version) from publication v where v.product_id=p.product_id)""",
-                { row, _ ->
-                    StoredPublication(
-                        row.getObject("product_id", UUID::class.java),
-                        row.getInt("version"),
-                        snapshots.readValue<P>(row.getString("body")),
-                    )
-                },
-                group.value,
-                *chunk.toTypedArray(),
-            )
+            db.query("$latest and p.product_id in (${chunk.joinToString(",") { "?" }})", latestRow, group.value, *chunk.toTypedArray())
         }
+
+    override fun latest(group: GroupId): List<StoredPublication<P>> = db.query(latest, latestRow, group.value)
 }
 
 /**

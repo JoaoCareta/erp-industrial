@@ -16,6 +16,7 @@ import { OrderConsumption, ORDER_PANEL, OrderTabs, type OrderTab } from "./Order
 import { OrderMaterials } from "./OrderMaterials";
 import { OrderPieces } from "./OrderPieces";
 import { OrderRelease } from "./OrderRelease";
+import { StageHistory } from "./StageHistory";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 function Summary({ order }: Readonly<{ order: Order }>) {
@@ -46,7 +47,7 @@ function Summary({ order }: Readonly<{ order: Order }>) {
 
 type Loaded = {
   order: Order;
-  progress: { value: Execution | "error" | null; reload: () => void };
+  progress: { value: Execution | "error" | null; reload: () => void; refresh: () => void };
   update: (order: Order) => void;
   reload: () => void;
 };
@@ -130,6 +131,14 @@ function ExecutionSections({ order, reload, closure }: Readonly<Pick<Loaded, "or
   );
 }
 
+/** Os apontamentos de todas as etapas da OS liberada, com o estorno para quem corrige a OS. */
+function OrderReports({
+  progress,
+  reversed,
+}: Readonly<{ progress: Execution | "error" | null; reversed: () => void }>) {
+  return progress && progress !== "error" ? <StageHistory work={progress} reversed={reversed} /> : null;
+}
+
 function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
   const started = !!progress.value && progress.value !== "error" && progress.value.reports.length > 0;
   const tracked = !order.partial && order.status !== "draft";
@@ -139,6 +148,11 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
   const panel = tracked ? { role: "tabpanel", id: ORDER_PANEL + "-order", "aria-labelledby": "order-tab-order" } : {};
   const closed = () => {
     reload();
+    consumption.refresh();
+  };
+  /** O estorno devolve peças e consumo: o andamento e a aba Consumo releem. */
+  const reversed = () => {
+    progress.refresh();
     consumption.refresh();
   };
   return (
@@ -169,6 +183,7 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
           </>
         )}
         <OrderPieces order={order} />
+        <OrderReports progress={progress.value} reversed={reversed} />
       </div>
     </div>
   );

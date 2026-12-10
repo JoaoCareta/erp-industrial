@@ -779,6 +779,10 @@ test("na última etapa o excedente vai para o estoque sem perguntar", async () =
   expect(
     await screen.findByText("O excedente de 2 peças entra no estoque do subproduto pela conferência."),
   ).toBeTruthy();
+  await change("Peças concluídas", "61");
+  expect(
+    await screen.findByText("O excedente de 1 peça entra no estoque do subproduto pela conferência."),
+  ).toBeTruthy();
 });
 
 test("o cartão da etapa seguinte mostra 5 do estoque", async () => {

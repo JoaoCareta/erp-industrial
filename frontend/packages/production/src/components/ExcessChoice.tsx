@@ -20,7 +20,7 @@ type Props = {
  */
 export function ExcessChoice({ excess, last, next, subproduct, choice, choose }: Readonly<Props>) {
   if (!excess) return null;
-  const pieces = "O excedente de " + integerFormat.format(excess) + " peças";
+  const pieces = "O excedente de " + integerFormat.format(excess) + (excess === 1 ? " peça" : " peças");
   if (last)
     return (
       <p>

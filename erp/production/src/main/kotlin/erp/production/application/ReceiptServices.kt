@@ -48,7 +48,7 @@ class ReceiptService(
 
     private fun balance(plant: PlantId, order: ProductionOrder): FinishedBalance {
         val output = order.output ?: return balance(plant, order.view())
-        return intermediates.balance(plant, order, output)
+        return intermediates.balance(plant, order, output, reports.forOrder(plant, order.id))
     }
 
     /**

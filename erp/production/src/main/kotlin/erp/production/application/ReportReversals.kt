@@ -46,14 +46,14 @@ class ReportReversals(
         val order = repository.required(plant, id, lock = true)
         val recorded = reports.forOrder(plant, id)
         val parts = guard.accepts(group, plant, order, recorded, reports.reversals(plant, id), request, report)
-            ?: return RoutingProgress.of(order, recorded)
+            ?: return reservations.progress(plant, order, recorded)
         guard.unstock(group, plant, parts, request, actor)
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         reservations.restore(plant, id, report, actor, occurredAt)
         reports.reverse(plant, id, request, report, actor, actorName, occurredAt)
         audit.record(actor, AuditedOperation.STAGE_REPORT_REVERSAL, "$plant/$id", "Estorno do apontamento $report")
         events.publishEvent(StageReportReversed(plant, id, report))
-        return RoutingProgress.of(order, reports.forOrder(plant, id))
+        return reservations.progress(plant, order, reports.forOrder(plant, id))
     }
 }
 

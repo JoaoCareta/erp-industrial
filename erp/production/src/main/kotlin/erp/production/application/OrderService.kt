@@ -13,6 +13,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
+import erp.stock.api.OrderNumbers
 import erp.stock.api.StockReservations
 import erp.stock.api.WaitingOrders
 import erp.stock.api.WaitingReservation
@@ -102,4 +103,10 @@ class OrderWaitingList(private val orders: OrderRepository, private val reports:
         val adjusted = reports.adjusted(plant, waiting.map { it.id })
         return waiting.flatMap { it.waiting(among, adjusted[it.id].orEmpty()) }
     }
+}
+
+/** Implementa os números das OS para o Estoque (ADR 0002): a reserva liberada e o histórico da peça dizem qual OS foi. */
+@Service
+class StockOrderNumbers(private val orders: OrderRepository) : OrderNumbers {
+    override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 }

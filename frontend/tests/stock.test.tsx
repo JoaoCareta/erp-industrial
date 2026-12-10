@@ -264,10 +264,20 @@ test("o extrato nomeia a devolução de apontamento", async () => {
 
 test("encerramento identifica a OS e a quantidade liberada no extrato", async () => {
   portal((path) =>
-    path === "stock/materials" ? [material] : { ...balance, releases: [{ orderId: "os-vila", quantity: "18" }] },
+    path === "stock/materials"
+      ? [material]
+      : {
+          ...balance,
+          releases: [
+            { orderId: "os-vila", quantity: "18", number: 12 },
+            { orderId: "os-sem-numero", quantity: "2", number: null },
+          ],
+        },
   );
   await openStock();
-  expect(await screen.findByText("OS os-vila · 18 PL liberadas")).toBeTruthy();
+  expect(await screen.findByText("OS-0012 · 18 PL liberadas")).toBeTruthy();
+  expect(screen.getByText("OS · 2 PL liberadas")).toBeTruthy();
+  expect(screen.queryByText(/os-vila/)).toBeNull();
 });
 
 test("entrada decimal e estorno confirmado conservam valor e origem", async () => {
@@ -738,9 +748,10 @@ const corteExcess = {
   id: "7a1d1f0e-0000-4000-8000-000000000005",
   kind: "excess",
   quantity: 3,
-  reason: "Excedente da OS-0019",
+  reason: "Excedente do apontamento",
   stage: "Corte",
   orderId: "7a1d1f0e-0000-4000-8000-000000000019",
+  orderNumber: 19,
 };
 const stagedDetail = {
   ...chaleDetail,
@@ -814,7 +825,7 @@ test("administrador e responsável do estoque lançam peças; quem só consulta 
 test("responsável do estoque sem administração lança e estorna peças", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
-  expect(screen.getByText(/Excedente da OS · Corte · 3 · Excedente da OS-0019/)).toBeTruthy();
+  expect(screen.getByText(/Excedente da OS-0019 · Corte · 3 · Excedente do apontamento/)).toBeTruthy();
   const excess = within(screen.getByText(/Excedente da OS-0019/).closest("li") as HTMLElement);
   expect(excess.queryByText("Estornar movimento")).toBeNull();
   const line = within(

@@ -18,6 +18,14 @@ fun interface CompletedParts {
 }
 
 /**
+ * Implementado pela Produção (ADR 0002): o número de cada OS da fábrica entre [ids], para o extrato do material e o histórico
+ * da peça dizerem qual OS liberou a reserva ou recebeu as peças. A OS de outra fábrica fica fora do mapa.
+ */
+fun interface OrderNumbers {
+    fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long>
+}
+
+/**
  * Saldo de peças lido pelo Planejamento para a capacidade e a separação; com [parts], só o delas. É `interface`, não
  * `fun interface`: o Kotlin não aceita valor padrão no método de uma interface funcional.
  */

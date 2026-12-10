@@ -120,7 +120,12 @@ object RoutingProgress {
     /** O apontamento manda excedente ao estoque de peças ([ExcessRules.toStock]). */
     fun excessStock(order: ProductionOrder, command: StageCommand): Boolean = ExcessRules.toStock(order, command)
 
-    fun of(order: ProductionOrder, reports: List<StageReport>): Execution {
+    /**
+     * O andamento da OS: o saldo de cada etapa e, por material, a reserva inicial, o consumo e a reserva restante, que é a que
+     * o Estoque ainda guarda para a OS ([left]): o reservado menos o baixado e o que voltou ao livre (as peças do estoque, a perda
+     * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante.
+     */
+    fun of(order: ProductionOrder, reports: List<StageReport>, left: Map<UUID, Quantity> = emptyMap()): Execution {
         ensureNoConflict(order.releasedAt != null) { "Libere a OS antes de iniciar o roteiro" }
         val pieces = balances(order, reports).mapIndexed { pieceIndex, steps ->
             val piece = order.pieces.getOrNull(pieceIndex)
@@ -153,15 +158,13 @@ object RoutingProgress {
         val materials = order.materials.map { material ->
             val used = consumed.getOrDefault(material.materialId, Quantity.ZERO)
             val auto = Quantity.of(automatic[material.materialId] ?: BigDecimal.ZERO)
-            // A perda que passou da reserva saiu do saldo livre (composição, 7.2): a reserva restante não fica negativa.
-            val remaining = if (order.closedAt == null) maxOf(material.required - used, Quantity.ZERO) else Quantity.ZERO
             MaterialProgress(
                 material.materialId,
                 material.name,
                 material.unitCode,
                 material.required,
                 used,
-                remaining,
+                left[material.materialId] ?: Quantity.ZERO,
                 auto.takeIf { MaterialUse.isAutomatic(order, material) },
                 used - auto,
             )

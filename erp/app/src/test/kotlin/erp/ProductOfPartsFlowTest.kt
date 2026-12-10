@@ -16,6 +16,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -30,6 +31,7 @@ import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.math.BigDecimal
 import java.util.UUID
 
 /**
@@ -116,6 +118,25 @@ class ProductOfPartsFlowTest @Autowired constructor(
         publishPart(chalet, 33)
         publishPart(house, 49)
         return ok(publication(draft(kit()))).intValue()
+    }
+
+    /**
+     * Revisão 2: Custos lista uma vez cada etapa das fichas vigentes, do kit, da peça e do subproduto, para o R$/hora de cada
+     * uma, também a da peça e a do subproduto que nenhum kit usa, cujo custo calculado depende dela.
+     */
+    @Test fun costsListsTheStagesOfEverySheetInForce() {
+        publishPlan()
+        val lonePart = item(Kind.PART, "Telhado solto")
+        val draft = parts.create(group, lonePart.id, partSheet(10).copy(steps = listOf(RouteStep("Lixa $code", "pintura"))))
+        parts.publish(group, lonePart.id, draft.id, draft.revision, author, PlantId("eduk"))
+        val varnished = item(Kind.MATERIAL, "Placa envernizada", plate, subproduct = true)
+        val sheet =
+            SubproductSheet(listOf(SubproductMaterial(raw.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Verniz $code", "pintura")))
+        val loneSubproduct = subproducts.create(group, varnished.id, sheet)
+        subproducts.publish(group, varnished.id, loneSubproduct.id, loneSubproduct.revision, author, PlantId("eduk"))
+        val stages = read("$units/costs/stages").values().map { it.stringValue() }
+        assertTrue(stages.containsAll(listOf("Corte Laser", "Pintura", "Lixa $code", "Verniz $code")), stages.toString())
+        assertEquals(stages.distinct(), stages)
     }
 
     /**
