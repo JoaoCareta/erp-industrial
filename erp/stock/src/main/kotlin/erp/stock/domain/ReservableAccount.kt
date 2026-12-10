@@ -61,19 +61,26 @@ data class ConsumptionDraw(val fromReserve: BigDecimal, val fromFree: BigDecimal
 data class ReportDebit(val materialId: UUID, val quantity: BigDecimal, val draw: ConsumptionDraw)
 
 /**
- * O que a OS devolve ao livre de cada material das [lines] (Decisão 9 do plano do estoque de peças): a soma pedida, no máximo o
- * que resta da reserva dela ([left]); a OS que já baixou além da reserva (estoque negativo) devolve só o que resta, e o
- * material sem resto fica de fora.
+ * O que as peças do estoque poupam a uma OS num material ao chegar depois da liberação (Decisão 9 do plano do estoque de
+ * peças): [returned] sai do que resta da reserva dela e volta ao livre; [spared], o que passa desse resto (a falta da liberação
+ * ou a baixa além da reserva), nunca foi reservado e entra reservado e devolvido ao mesmo tempo, como o que as peças poupam na
+ * liberação. O total reservado continua contando o necessário inteiro, e a cobertura da falta (composição, 5.7) não volta a
+ * pedir o que as peças já cobrem.
  */
-fun relinquishable(lines: List<ReservationLine>, left: Map<UUID, BigDecimal>): Map<UUID, BigDecimal> =
-    lines.groupBy({ it.materialId }, { it.quantity.value }).mapValues { (material, asked) ->
-        asked.fold(BigDecimal.ZERO, BigDecimal::add).min(left[material] ?: BigDecimal.ZERO)
-    }.filterValues { it.signum() > 0 }
+data class PartSaving(val orderId: UUID, val materialId: UUID, val returned: BigDecimal, val spared: BigDecimal)
 
-/** [relinquishable] de cada OS ([lines]: OS → linhas; [left]: OS → material → o que resta), como (OS, material, quantidade). */
-fun relinquishable(lines: Map<UUID, List<ReservationLine>>, left: Map<UUID, Map<UUID, BigDecimal>>): List<Triple<UUID, UUID, BigDecimal>> =
+/**
+ * O [PartSaving] de cada material das linhas de cada OS ([lines]: OS → linhas, somadas por material), contra o que resta da
+ * reserva dela ([left]: OS → material → resto; o resto ausente ou negativo não devolve nada). Só os materiais com conta na
+ * fábrica ([accounts]) têm o que lançar, e a linha sem economia fica de fora.
+ */
+fun partSavings(lines: Map<UUID, List<ReservationLine>>, left: Map<UUID, Map<UUID, BigDecimal>>, accounts: Set<UUID>): List<PartSaving> =
     lines.flatMap { (order, asked) ->
-        relinquishable(asked, left[order].orEmpty()).map { (material, quantity) -> Triple(order, material, quantity) }
+        asked.filter { it.materialId in accounts }.groupBy({ it.materialId }, { it.quantity.value }).mapNotNull { (material, amounts) ->
+            val saved = amounts.fold(BigDecimal.ZERO, BigDecimal::add)
+            val returned = saved.min((left[order]?.get(material) ?: BigDecimal.ZERO).max(BigDecimal.ZERO))
+            PartSaving(order, material, returned, saved - returned).takeIf { saved.signum() > 0 }
+        }
     }
 
 /**

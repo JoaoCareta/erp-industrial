@@ -58,16 +58,42 @@ class ReportDebitTest {
     /** A OS que recebeu peças do estoque devolve no máximo o que resta da reserva (Decisão 9); o resto zerado ou negativo, nada. */
     @Test fun aReductionNeverGoesBelowWhatIsLeft() {
         val lines = listOf(line(plate, "0.5"), line(box, "3"), line(plate, "0.25"))
-        val left = mapOf(plate to BigDecimal("1"), box to BigDecimal("2"))
-        assertEquals(mapOf(plate to "0.75", box to "2"), relinquishable(lines, left).mapValues { it.value.toPlainString() })
-        assertEquals(mapOf(plate to "0.5"), relinquishable(lines, mapOf(plate to BigDecimal("0.5"))).mapValues { it.value.toPlainString() })
-        assertEquals(emptyMap<UUID, Any>(), relinquishable(lines, mapOf(plate to BigDecimal("-1"), box to BigDecimal.ZERO)))
         val order = UUID.randomUUID()
         val other = UUID.randomUUID()
-        val each = relinquishable(mapOf(order to lines, other to lines), mapOf(order to left)).map {
-            Triple(it.first, it.second, it.third.toPlainString())
-        }
-        assertEquals(listOf(Triple(order, plate, "0.75"), Triple(order, box, "2")), each)
+        fun returned(left: Map<UUID, Map<UUID, BigDecimal>>, asked: Map<UUID, List<ReservationLine>> = mapOf(order to lines)) =
+            partSavings(asked, left, setOf(plate, box)).map { Triple(it.orderId, it.materialId, it.returned.toPlainString()) }
+        val left = mapOf(plate to BigDecimal("1"), box to BigDecimal("2"))
+        assertEquals(listOf(Triple(order, plate, "0.75"), Triple(order, box, "2")), returned(mapOf(order to left)))
+        val half = mapOf(order to mapOf(plate to BigDecimal("0.5")))
+        assertEquals(listOf(Triple(order, plate, "0.5"), Triple(order, box, "0")), returned(half))
+        val negative = mapOf(order to mapOf(plate to BigDecimal("-1"), box to BigDecimal.ZERO))
+        assertEquals(listOf(Triple(order, plate, "0"), Triple(order, box, "0")), returned(negative))
+        val each = returned(mapOf(order to left), mapOf(order to lines, other to lines))
+        assertEquals(
+            listOf(Triple(order, plate, "0.75"), Triple(order, box, "2"), Triple(other, plate, "0"), Triple(other, box, "0")),
+            each,
+        )
+    }
+
+    /**
+     * O que as peças poupam além do que resta da reserva (a falta da liberação, a baixa além da reserva) nunca foi reservado:
+     * entra reservado e devolvido, como na liberação, para a falta não voltar a pedir o que as peças cobrem. A OS-0016 do
+     * manual reservou 1 de 2 placas e recebeu as peças das duas.
+     */
+    @Test fun whatTheReservationLacksIsSparedNotAskedAgain() {
+        val order = UUID.randomUUID()
+        fun saved(asked: List<ReservationLine>, left: Map<UUID, String>) =
+            partSavings(mapOf(order to asked), mapOf(order to left.mapValues { BigDecimal(it.value) }), setOf(plate)).map {
+                listOf(it.materialId, it.returned.toPlainString(), it.spared.toPlainString())
+            }
+        assertEquals(listOf(listOf(plate, "1", "1")), saved(listOf(line(plate, "2")), mapOf(plate to "1")))
+        assertEquals(listOf(listOf(plate, "2", "0")), saved(listOf(line(plate, "2")), mapOf(plate to "3")))
+        assertEquals(listOf(listOf(plate, "0", "2")), saved(listOf(line(plate, "2")), emptyMap()))
+        assertEquals(listOf(listOf(plate, "0", "2")), saved(listOf(line(plate, "2")), mapOf(plate to "-1")))
+        assertEquals(listOf(listOf(plate, "1", "0.5")), saved(listOf(line(plate, "1"), line(plate, "0.5")), mapOf(plate to "1")))
+        assertEquals(emptyList<Any>(), saved(listOf(line(plate, "0")), mapOf(plate to "1")))
+        assertEquals(emptyList<Any>(), saved(emptyList(), mapOf(plate to "1")))
+        assertEquals(emptyList<Any>(), saved(listOf(line(box, "2", "Caixa", "CX")), emptyMap()))
     }
 
     /** Duas OS na mesma baixa: o livre que a primeira toma some para a segunda, como se cada uma travasse as contas de novo. */

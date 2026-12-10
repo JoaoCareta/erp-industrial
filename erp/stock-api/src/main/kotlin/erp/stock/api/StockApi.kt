@@ -215,9 +215,10 @@ interface StockReservations {
 
     /**
      * As OS que receberam peças do estoque reservam menos (Decisão 9 do plano do estoque de peças): cada uma devolve ao livre
-     * as suas [lines] (OS → linhas), no máximo o que resta da reserva de cada material, sem mexer no reservado (a falta da OS
-     * não volta). O que volta ao livre cobre a falta das outras OS liberadas com falta (composição, 5.7). A OS sem reserva não
-     * muda nada.
+     * as suas [lines] (OS → linhas), no máximo o que resta da reserva de cada material, sem mexer no reservado. O que passa do
+     * resto (a falta da liberação, a baixa além da reserva) entra reservado e devolvido, como o que as peças poupam na
+     * liberação: a falta da OS não volta a pedir o que as peças cobrem. O que volta ao livre cobre a falta das outras OS
+     * liberadas com falta (composição, 5.7). O material sem conta na fábrica não tem o que lançar.
      */
     fun reduce(plant: PlantId, lines: Map<UUID, List<ReservationLine>>)
 
