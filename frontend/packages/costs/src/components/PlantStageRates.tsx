@@ -15,8 +15,8 @@ const outcomes = {
   failed: <p role="alert">Não foi possível salvar o R$/hora. Confira os valores e tente novamente.</p>,
 };
 
-/** As taxas preenchidas que mudaram, por etapa, como o servidor as recebe. */
-function changedRates(form: HTMLFormElement, names: string[], saved: Record<string, string>) {
+/** As taxas preenchidas (campos `r0`, `r1`…, na ordem de [names]) que mudaram, por etapa, como o servidor as recebe. */
+export function changedRates(form: HTMLFormElement, names: string[], saved: Record<string, string>) {
   const data = new FormData(form);
   return Object.fromEntries(
     names
@@ -28,9 +28,10 @@ function changedRates(form: HTMLFormElement, names: string[], saved: Record<stri
 /**
  * O R$/hora de cada etapa das fichas vigentes (kit, peça e subproduto) num lugar só, também a da peça ou do subproduto que
  * nenhum kit usa, cujo custo calculado depende dela. Salva só as etapas preenchidas que mudaram; só para quem configura Custos.
- * Uma nova [revision] (o R$/hora salvo no custo do produto) relê as taxas, e o campo de cada taxa que mudou volta com ela.
+ * Uma nova [revision] (o R$/hora salvo no custo do produto) relê as taxas, e o campo de cada taxa que mudou volta com ela;
+ * [onSaved] avisa o custo do produto aberto, que relê as dele.
  */
-export function PlantStageRates({ revision }: Readonly<{ revision: number }>) {
+export function PlantStageRates({ revision, onSaved }: Readonly<{ revision: number; onSaved?: () => void }>) {
   const api = useApi();
   const stages = useRead<string[]>(api, costPaths.allStages);
   const saved = useRead<Record<string, string>>(api, costPaths.stageRates, revision);
@@ -54,6 +55,7 @@ export function PlantStageRates({ revision }: Readonly<{ revision: number }>) {
       // O salvo vale na hora: um segundo clique antes de uma nova leitura não reenvia o mesmo valor.
       saved.setValue({ ...rates, ...changed });
       setOutcome("saved");
+      onSaved?.();
     } catch {
       setOutcome("failed");
     }

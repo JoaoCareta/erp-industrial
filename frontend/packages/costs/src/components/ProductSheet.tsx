@@ -16,6 +16,8 @@ type Props = {
   onPrepareSale?: (draft: PreparedSale) => void;
   /** O R$/hora da fábrica salvo no custo do produto. */
   onRatesSaved?: () => void;
+  /** Muda a cada R$/hora salvo na fábrica: o custo do produto relê as taxas. */
+  ratesRevision?: number;
 };
 type Tab = "cost" | "price";
 
@@ -46,7 +48,8 @@ function SheetTabs({ tab, canSeeCosts, open }: Readonly<{ tab: Tab; canSeeCosts:
 
 type SheetProps = Props & { product: CostedProduct; channels: Channels; open: () => void };
 
-function Sheet({ product, canManage, canSimulate, onPrepareSale, onRatesSaved, channels, open }: Readonly<SheetProps>) {
+function Sheet(props: Readonly<SheetProps>) {
+  const { product, canManage, canSimulate, onPrepareSale, onRatesSaved, ratesRevision, channels, open } = props;
   const [tab, setTab] = useState<Tab>("cost");
   const [cost, setCost] = useState<Costing | null>(null);
   const canSeeCosts = product.visibleFields?.costs !== false;
@@ -68,6 +71,7 @@ function Sheet({ product, canManage, canSimulate, onPrepareSale, onRatesSaved, c
             onCost={setCost}
             canManage={canManage}
             onRatesSaved={onRatesSaved}
+            ratesRevision={ratesRevision}
           />
         ) : (
           <ProductRoute product={product} />
@@ -94,7 +98,8 @@ function Sheet({ product, canManage, canSimulate, onPrepareSale, onRatesSaved, c
 }
 
 /** Custo por kit, preços por canal e, para quem gerencia, a configuração dos canais da unidade. */
-export function ProductSheet({ product, canManage, canSimulate, onPrepareSale, onRatesSaved }: Readonly<Props>) {
+export function ProductSheet(props: Readonly<Props>) {
+  const { product, canManage, canSimulate, onPrepareSale, onRatesSaved, ratesRevision } = props;
   const [settings, setSettings] = useState(false);
   const [requested, setRequested] = useState(false);
   const channels = useChannels(product?.productId, requested);
@@ -122,6 +127,7 @@ export function ProductSheet({ product, canManage, canSimulate, onPrepareSale, o
             canSimulate={canSimulate}
             onPrepareSale={onPrepareSale}
             onRatesSaved={onRatesSaved}
+            ratesRevision={ratesRevision}
             channels={channels}
             open={() => setRequested(true)}
           />
