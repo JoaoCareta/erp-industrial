@@ -14,6 +14,7 @@ import {
 } from "../packages/production/src/domain/execution";
 import {
   cardAmount,
+  cardCount,
   excessNote,
   excessRoute,
   fromStockNote,
@@ -544,6 +545,12 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(cardAmount(card("100", "5", true))).toBe("40");
     const old = card("100", "0");
     expect(cardAmount({ ...old, step: { ...old.step, excess: undefined } })).toBe("100");
+    expect(cardCount(card("1", "0"))).toBe("1 disponível");
+    expect(cardCount(card("1", "5"))).toBe("1 + 5 excedente disponíveis");
+    expect(cardCount(card("100", "0"))).toBe("100 disponíveis");
+    expect(cardCount(card("100", "0", true))).toBe("40 concluídas");
+    const one = card("100", "0", true);
+    expect(cardCount({ ...one, step: { ...one.step, completed: "1" } })).toBe("1 concluída");
     const only = card("0", "5");
     const order = {
       ...kit,
@@ -573,6 +580,10 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(pendingCounts({ ...pending, quantity: 0, lost: 4 })).toBe("0 peças · 4 perdidas");
     expect(pendingCounts({ ...pending, quantity: 100, excess: 5, excessTo: "next", excessLost: 1 })).toBe(
       "100 peças + 5 excedente · segue · 0 + 1 excedente perdidas",
+    );
+    expect(pendingCounts({ ...pending, quantity: 1, lost: 1 })).toBe("1 peça · 1 perdida");
+    expect(pendingCounts({ ...pending, quantity: 1, lost: 1, excessLost: 1 })).toBe(
+      "1 peça · 1 + 1 excedente perdidas",
     );
   });
 

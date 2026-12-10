@@ -1,3 +1,4 @@
+import { counted, pluralOf } from "@erp/shared/domain/plural";
 import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { usePagedRead } from "@erp/shared/reads/usePagedRead";
@@ -23,7 +24,9 @@ export function recountPreview(receipts: ReceiptLine[], available: number, recei
   return (
     "Ajuste de " +
     delta +
-    " kits. " +
+    " " +
+    pluralOf(Math.abs(delta), "kit", "kits") +
+    ". " +
     (projected < 0 ? "Faltam " + -projected + " para conciliar." : "Saldo projetado: " + projected + ".")
   );
 }
@@ -58,7 +61,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
             label: "Conferência original",
             options: receipts.map((l) => ({
               value: l.id + "|" + l.revision,
-              label: [formatDateTime(l.receivedAt, timeZone), l.actor, l.effective + " kits"]
+              label: [formatDateTime(l.receivedAt, timeZone), l.actor, counted(l.effective, "kit", "kits")]
                 .filter(Boolean)
                 .join(" · "),
             })),
