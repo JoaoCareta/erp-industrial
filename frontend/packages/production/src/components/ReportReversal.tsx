@@ -32,7 +32,8 @@ export function ReportReversal({ orderId, report, done }: Readonly<Props>) {
     }
   }
   const extra = (report.excess ?? 0) + (report.excessLost ?? 0);
-  const pieces = integerFormat.format(report.quantity + (report.lost ?? 0) + extra);
+  const count = report.quantity + (report.lost ?? 0) + extra;
+  const pieces = count === 1 ? "a 1 peça" : "as " + integerFormat.format(count) + " peças";
   return (
     <>
       <button type="button" disabled={busy} onClick={() => setConfirming(true)}>
@@ -47,7 +48,7 @@ export function ReportReversal({ orderId, report, done }: Readonly<Props>) {
           onConfirm={() => void reverse()}
           close={() => setConfirming(false)}
         >
-          {"O estorno devolve as " + pieces + " peças à etapa e o consumo ao estoque."}
+          {"O estorno devolve " + pieces + " à etapa e o consumo ao estoque."}
         </ConfirmDialog>
       )}
     </>

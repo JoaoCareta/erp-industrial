@@ -2,7 +2,9 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { ReportReversal } from "../packages/production/src/components/ReportReversal";
 import { checkNotNull } from "./support/checkNotNull";
+import { renderWithPlant } from "./support/renderWithPlant";
 
 const grants = ["production.read", "production.create", "production.release"];
 const product = { productId: "toy", code: "CAR", name: "Carrinho de madeira", version: 1 };
@@ -873,6 +875,15 @@ test("a OS lista os apontamentos por peça e etapa e estorna o apontamento errad
   expect(within(history).getByText("Apontamento estornado.")).toBeTruthy();
   expect(sent).toEqual([{ reportId: "cut" }]);
   expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
+});
+
+/** O aviso do estorno concorda com a quantidade: "a 1 peça", e não "as 1 peças". */
+test("o aviso do estorno de uma peça fica no singular", async () => {
+  renderWithPlant(<ReportReversal orderId="o" report={{ ...cutReport, quantity: 1 }} done={() => undefined} />, {
+    api: vi.fn(),
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Estornar" }));
+  expect(await screen.findByText("O estorno devolve a 1 peça à etapa e o consumo ao estoque.")).toBeTruthy();
 });
 
 test("sem orders.correct a OS lista os apontamentos sem Estornar", async () => {

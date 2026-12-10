@@ -64,9 +64,13 @@ export const missing = (rows: MaterialAvailability[]): MaterialShortage[] =>
 export const shortageText = (items: MaterialShortage[]) =>
   items.map((m) => displayQuantity(m.quantity, m.unitCode) + " de " + m.name).join(", ");
 
-/** Unidade do lote: o intermediário produzido, kits ou, na visão parcial do setor, unidades. */
-export const lotUnit = (order: { output?: { unitCode: string } | null; partial?: boolean }) =>
-  order.output?.unitCode ?? (order.partial ? "unidades" : "kits");
+/** Unidade do lote: o intermediário produzido, kits ou, na visão parcial do setor, unidades; no singular para 1. */
+export function lotUnit(order: { output?: { unitCode: string } | null; partial?: boolean; quantity?: number }) {
+  if (order.output) return order.output.unitCode;
+  const one = order.quantity === 1;
+  if (order.partial) return one ? "unidade" : "unidades";
+  return one ? "kit" : "kits";
+}
 
 /**
  * Produtos com ficha publicada. O seletor mostra o nome da versão mais recente; o comando guarda a

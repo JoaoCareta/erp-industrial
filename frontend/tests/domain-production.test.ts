@@ -147,6 +147,9 @@ describe("ordem de produção", () => {
     expect(lotUnit({ output: { unitCode: "kg" }, partial: true })).toBe("kg");
     expect(lotUnit({ output: null, partial: true })).toBe("unidades");
     expect(lotUnit({})).toBe("kits");
+    expect(lotUnit({ quantity: 1 })).toBe("kit");
+    expect(lotUnit({ quantity: 1, partial: true })).toBe("unidade");
+    expect(lotUnit({ quantity: 1, output: { unitCode: "kg" } })).toBe("kg");
   });
 
   test("produtos pela versão mais recente e revisões da mais nova para a mais antiga", () => {
