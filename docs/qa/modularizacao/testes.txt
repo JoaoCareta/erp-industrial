@@ -131,6 +131,7 @@ e2e|production.spec.ts#conferir 30 kits da Vila dá entrada parcial e mantém a 
 e2e|production.spec.ts#liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis
 e2e|production.spec.ts#o Planejamento laser da Vila feita pelas fichas das peças lê o corte congelado na versão
 e2e|production.spec.ts#o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
+e2e|production.spec.ts#o excedente do corte vai para o estoque e a OS liberada antes o recebe na etapa seguinte
 e2e|production.spec.ts#o real corrigido passa da reserva, é estornado, e o encerramento com perda fecha a economia da OS
 e2e|production.spec.ts#o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe os kits
 e2e|purchase-price.spec.ts#o preço digitado em Compras vale até uma compra no mesmo dia ou depois
@@ -138,6 +139,7 @@ e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha 
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
 e2e|stock.spec.ts#o material que a produção deixou negativo volta ao saldo pela devolução de apontamento
 e2e|stock.spec.ts#o preço em uso de Compras aparece no Estoque só para leitura
+e2e|stock.spec.ts#o responsável do estoque, sem administração, lança peças por etapa e o administrador lança com custo
 e2e|stock.spec.ts#peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário
 e2e|subproduct-cost.spec.ts#a ficha do subproduto calcula o custo por unidade no rascunho salvo e na versão publicada
 e2e|subproduct-order.spec.ts#a falta de 4 PL de placa pintada cria pela OS de kits a OS de subproduto de 4 PL
@@ -167,6 +169,7 @@ integration|erp.CommandRacesTest#aTeamIsRemovedOnce
 integration|erp.CommandRacesTest#anInternalOrderTakesOneEstimateAndOneEqualCorrection
 integration|erp.CommandRacesTest#anItemEditedTwiceKeepsOneWholeEditAndIsRemovedOnce
 integration|erp.CommandRacesTest#anOrderIsCreatedOnceAndItsKitsAreReceivedAndRecountedOnce
+integration|erp.CommandRacesTest#closingAndAReportOnTheSameOrderGiveBackOnce
 integration|erp.CommandRacesTest#draftsRaceWithoutLosingAnEditOrPublishingTwice
 integration|erp.CommandRacesTest#equalPricesAndRatesSavedTogetherAuditOnceAndSimulationsAgree
 integration|erp.CommandRacesTest#kitOpeningsCorrectionsAndCreditsOfASaleRaceSafely
@@ -178,6 +181,7 @@ integration|erp.CommandRacesTest#rivalExcessReportsEnterTheStockOnce
 integration|erp.CommandRacesTest#rivalPartMovementsHaveOneWinnerAndASeparationIsCancelledOnce
 integration|erp.CommandRacesTest#rivalShipmentsAndSupplementsOfOneLotHaveOneWinner
 integration|erp.CommandRacesTest#sectorsRaceToOneNameOneMarkAndOneRemoval
+integration|erp.CommandRacesTest#stockEntriesAndAReleaseAllocateEachPartOnce
 integration|erp.CommandRacesTest#subproductDraftsRaceWithoutLosingAnEditOrARawMaterial
 integration|erp.CommandRacesTest#twoCreationsOfOneCodeHaveOneWinner
 integration|erp.CommandRacesTest#twoRepublicationsOfTheSameVersionPublishOnce
@@ -213,15 +217,30 @@ integration|erp.EntryIntegrityTest#catalogCodesHaveCeilingsAndIgnoreCaseAndAccen
 integration|erp.EntryIntegrityTest#malformedRequestsGetAFixedMessage
 integration|erp.EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited
 integration|erp.EntryIntegrityTest#theReferencePriceComesFromTheChannelNotFromTheScreen
+integration|erp.ExcessStockFlowTest#aCutLossWithExcessKeepsTheLotWhole
 integration|erp.ExcessStockFlowTest#aPartSheetExcessCostsItsMinutesPerPiece
 integration|erp.ExcessStockFlowTest#aProductWithOutputSendsItsExcessToThePartStock
+integration|erp.ExcessStockFlowTest#closingAnOrderGivesBackUnusedStockParts
+integration|erp.ExcessStockFlowTest#closingReoffersReturnedParts
+integration|erp.ExcessStockFlowTest#entryIsReservedForTheOldestReleasedOrderThatStillNeedsIt
 integration|erp.ExcessStockFlowTest#excessAtTheLastStepEntersAsReadyOnce
 integration|erp.ExcessStockFlowTest#excessBeyondTheReservationLeavesTheMaterialNegative
 integration|erp.ExcessStockFlowTest#excessSentToStockEntersAtTheOrderAverageCost
+integration|erp.ExcessStockFlowTest#leftoverAfterTheOldestGoesToTheNextAndTheRestStaysFree
+integration|erp.ExcessStockFlowTest#legacyOrderWithoutPartIdIsSkipped
+integration|erp.ExcessStockFlowTest#manualOpeningIsOfferedToo
+integration|erp.ExcessStockFlowTest#orderThatAlreadyCutEverythingIsSkipped
+integration|erp.ExcessStockFlowTest#orderWhoseRouteLacksTheStageIsSkipped
 integration|erp.ExcessStockFlowTest#plannedMaterialsRouteCountsTheExcess
+integration|erp.ExcessStockFlowTest#receivingStockPartsReducesTheMaterialReservation
+integration|erp.ExcessStockFlowTest#reductionNeverGoesBelowWhatIsLeft
+integration|erp.ExcessStockFlowTest#releaseNeverTakesPartsAnotherOrderCompleted
+integration|erp.ExcessStockFlowTest#releaseTakesFreeStockMostAdvancedFirst
+integration|erp.ExcessStockFlowTest#releaseWithShortageAndStockPartsShowsTheNetShortage
 integration|erp.ExcessStockFlowTest#reportReplayDoesNotEnterTwice
 integration|erp.ExcessStockFlowTest#reversingAReportUndoesItsStockEntry
 integration|erp.ExcessStockFlowTest#reversingTheLastStepCountsReadyOnce
+integration|erp.FactDisciplineTest#anOwnTransactionIsItsOwnUseCase
 integration|erp.FactDisciplineTest#factsNeedAWriteBeforeAndNoneAfter
 integration|erp.IndustrialCostingTest#averageCostForProductionMatchesTheSimulation
 integration|erp.IndustrialCostingTest#costCountsStepTimesProductStepsAndStepMaterials
@@ -248,12 +267,17 @@ integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEvery
 integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
 integration|erp.MaterialUseFlowTest#consumptionBeyondTheReserveGoesNegativeAndAlerts
 integration|erp.MaterialUseFlowTest#eachReportConsumesTheInputsOfItsStepFromTheReservation
+integration|erp.MaterialUseFlowTest#readyStockAfterAReportTakesTheBoxOfTheKitsItCompletes
+integration|erp.MaterialUseFlowTest#readyStockCoveringTheWholeLotTakesTheBoxOnArrival
 integration|erp.MaterialUseFlowTest#reportStoresPlannedActualAndAverageCost
+integration|erp.MaterialUseFlowTest#reversingAReportKeepsTheBoxOfTheReadyStockKits
 integration|erp.MaterialUseFlowTest#theBoardReadsTheExactPlannedOfTheTypedPieces
 integration|erp.MaterialUseFlowTest#theLossAddsToTheShortageAndTheArrivalCoversIt
 integration|erp.MaterialUseFlowTest#theMigrationCopiesEachOldReportFromItsStockDebit
 integration|erp.MaterialUseFlowTest#theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss
 integration|erp.MaterialUseFlowTest#theOrderCopiesTheInputsOfEachPartWithTheirStep
+integration|erp.MaterialUseFlowTest#theReversalThatUndoesKitsOfANewerReportWaitsForIt
+integration|erp.MaterialUseFlowTest#theReversalThatUndoesKitsTheReadyStockPaidIsRefused
 integration|erp.MaterialUseFlowTest#theTypedConsumptionIsCheckedBeforeAnythingLeaves
 integration|erp.MaterialUseFlowTest#withoutReservationNorFreeBalanceTheReportLeavesTheStockNegative
 integration|erp.OrderShortageFlowTest#releasingAnywayReservesWhatIsFreeAndShowsTheShortage
@@ -270,6 +294,12 @@ integration|erp.PartSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoThePart
 integration|erp.PartSheetFlowTest#theCompositionOfAPartIsItsLastPublishedSheetPerPiece
 integration|erp.PartSheetFlowTest#thePartIsNotAProductOfTheNewOrder
 integration|erp.PartSheetFlowTest#theProductReadingsDoNotShowAPartSheet
+integration|erp.PartStageStockTest#capacityIgnoresPartsStoppedAtOtherStages
+integration|erp.PartStageStockTest#oldMovementsWithoutStageStayReady
+integration|erp.PartStageStockTest#openingByStageShowsBalanceAndAverageCost
+integration|erp.PartStageStockTest#readerWithoutStockWriteCannotMoveParts
+integration|erp.PartStageStockTest#stageRulesAtTheRoute
+integration|erp.PartStageStockTest#stockKeeperRecordsPartMovements
 integration|erp.PartStockTest#aPartDetailSplitsProducedAdjustedAndAssembled
 integration|erp.PartStockTest#historyIsPagedAndMarksReversals
 integration|erp.PartStockTest#listsEveryActivePartAndThoseWithStock
@@ -284,6 +314,7 @@ integration|erp.PortContractTest#aMaterialWithoutAccountHasNothingAvailable
 integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
 integration|erp.PortContractTest#aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse
 integration|erp.PortContractTest#aNewPlantHasNoNegativeStock
+integration|erp.PortContractTest#aPartWithoutMovementsHasNoStagesNorAverages
 integration|erp.PortContractTest#aPlantWithoutRatesHasNoHourlyRates
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
 integration|erp.PortContractTest#anItemWithoutAPublishedSheetUsesNoMaterial
@@ -292,13 +323,17 @@ integration|erp.PortContractTest#boardFinancesOmitOrdersWithoutValues
 integration|erp.PortContractTest#compositionsOmitItemsWithoutAPublishedSheet
 integration|erp.PortContractTest#externalBacklogIsZeroWithoutShipments
 integration|erp.PortContractTest#internalCostGateRefusesOrdersWithoutEstimate
+integration|erp.PortContractTest#lockingNeedsOutsideATransactionIsRefused
 integration|erp.PortContractTest#materialCostsListOnlyPricedMaterials
+integration|erp.PortContractTest#noOrderNeedsAPartInANewPlant
 integration|erp.PortContractTest#noOrderWaitsForAMaterialInANewPlant
 integration|erp.PortContractTest#partsAreEmptyForANewPlant
 integration|erp.PortContractTest#pendingServicesAreEmptyWithoutLots
 integration|erp.PortContractTest#plantSectorsAreEmptyForANewPlant
 integration|erp.PortContractTest#plantSectorsCarryTheProductionStepMark
 integration|erp.PortContractTest#purchasePricesListOnlyBoughtMaterials
+integration|erp.PortContractTest#receivingStockPartsOutsideATransactionIsRefused
+integration|erp.PortContractTest#reducingAnOrderWithoutReservationChangesNothing
 integration|erp.PortContractTest#restoringAReportWithoutConsumptionWritesNothing
 integration|erp.PortContractTest#reversingPartsOutsideATransactionIsRefused
 integration|erp.PortContractTest#reversingPartsWithoutFreeBalanceIsAConflict
@@ -709,6 +744,12 @@ ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a d
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a sobra mostrada desconta a perda digitada, sem ficar negativa
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a sobra nunca fica negativa
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > o encerramento envia só a perda maior que zero e recusa a terceira casa
+ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > aponta o lote antes do excedente
+ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > cartão mostra 100 + 5 excedente
+ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > na primeira etapa o que passa do lote é excedente até o lote
+ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > o excedente segue, vai para o estoque ou entra pronto
+ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > o histórico mostra o excedente e o destino dele
+ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > peças do estoque aparecem como do estoque
 ui|tests/domain-production.test.ts#execução > material consumido na unidade da reserva
 ui|tests/domain-production.test.ts#execução > material previsto do cartão segue a quantidade do cartão
 ui|tests/domain-production.test.ts#execução > material zerado vai no apontamento como zero
@@ -842,6 +883,7 @@ ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libe
 ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#a perda de acesso à peça entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#apontamento registra só a perda da etapa e mostra as perdas no histórico
+ui|tests/kanban.test.tsx#apontar excedente fora da última etapa pergunta se segue ou vai para o estoque e envia a escolha
 ui|tests/kanban.test.tsx#apontar sem mexer envia lista vazia
 ui|tests/kanban.test.tsx#ausência de ordem liberada e falha da consulta permitem atualizar o quadro
 ui|tests/kanban.test.tsx#bloqueia clique duplo e conserva um apontamento posterior no armazenamento
@@ -851,12 +893,17 @@ ui|tests/kanban.test.tsx#consumo acima do reservado é enviado e confirmado como
 ui|tests/kanban.test.tsx#duas peças no mesmo corte compartilham a coluna e um envio pendente identifica a etapa original
 ui|tests/kanban.test.tsx#incluir outro material da OS só aparece para quem vê a OS inteira
 ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo
+ui|tests/kanban.test.tsx#na última etapa o excedente vai para o estoque sem perguntar
 ui|tests/kanban.test.tsx#o apontamento já traz os materiais da etapa com o previsto e envia o real corrigido
 ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto e informativos da etapa
+ui|tests/kanban.test.tsx#o cartão da etapa seguinte mostra 5 do estoque
 ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
+ui|tests/kanban.test.tsx#o histórico da etapa mostra o excedente do apontamento que se estorna
 ui|tests/kanban.test.tsx#o histórico da fábrica marca o apontamento estornado
 ui|tests/kanban.test.tsx#o histórico de apontamentos fica oculto para quem só aponta
+ui|tests/kanban.test.tsx#o histórico de apontamentos mostra o excedente e o destino dele
 ui|tests/kanban.test.tsx#o previsto exato do servidor substitui o estimado
+ui|tests/kanban.test.tsx#o previsto exato pede o material do excedente
 ui|tests/kanban.test.tsx#quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas
 ui|tests/kanban.test.tsx#recusa do estorno mostra a mensagem do servidor
 ui|tests/kanban.test.tsx#uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave
@@ -888,6 +935,7 @@ ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto 
 ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
 ui|tests/production-intents.test.ts#apontamento offline aceita ajuste de sobra negativo
 ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
+ui|tests/production-intents.test.ts#apontamento só de excedente entra na fila offline
 ui|tests/production-intents.test.ts#intenção guardada com consumption objeto continua o ajuste antigo
 ui|tests/production-intents.test.ts#lista com material repetido é descartada
 ui|tests/production.test.tsx#Encerrar OS abre a conferência e envia a perda por material
@@ -897,6 +945,7 @@ ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após 
 ui|tests/production.test.tsx#a OS de intermediário continua pedindo o custo total
 ui|tests/production.test.tsx#a OS impressa lista o roteiro do produto depois das peças
 ui|tests/production.test.tsx#a OS sem saldo mostra o necessário, o disponível e a falta, também antes de criar
+ui|tests/production.test.tsx#a aba Consumo mostra as peças do estoque e o R$ só para quem vê custos
 ui|tests/production.test.tsx#a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira
 ui|tests/production.test.tsx#a fila de divergências abre a OS correspondente
 ui|tests/production.test.tsx#a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade
@@ -1190,6 +1239,7 @@ unit|erp.ExcessRulesTest#excessFollowsWhenAskedAndTheCardShowsIt
 unit|erp.ExcessRulesTest#excessNeverBecomesKits
 unit|erp.ExcessRulesTest#excessSentToStockLeavesTheRoute
 unit|erp.ExcessRulesTest#firstStepAcceptsExcessOnlyAfterTheLot
+unit|erp.ExcessRulesTest#goodPiecesCompleteTheLotBeforeTheExcess
 unit|erp.ExcessRulesTest#intermediateExcessGoesToStockOnlyReady
 unit|erp.ExcessRulesTest#lastStepExcessAlwaysGoesToStock
 unit|erp.ExcessRulesTest#lotIsConsumedBeforeTheExcessAndLossesWork
@@ -1372,6 +1422,7 @@ unit|erp.RoutingRulesTest#reversalIsRefusedWhenKitsWereAlreadyReceived
 unit|erp.RoutingRulesTest#reversalIsRefusedWhenTheNextStageUsedThePieces
 unit|erp.RoutingRulesTest#reversalOfAMissingReportOrOfAReversalIsNotFound
 unit|erp.RoutingRulesTest#reversalOfAReportWithoutMaterialWorks
+unit|erp.RoutingRulesTest#reversalOfThePartnerOfFinishedKitsWaitsForTheNewerLastStep
 unit|erp.RoutingRulesTest#reversalReturnsTheConsumptionAndThePlannedUse
 unit|erp.RoutingRulesTest#routeIsThePieceStepsOrTheProductStepsAfterTheLastPiece
 unit|erp.RoutingRulesTest#sameStepWithDifferentSectorsSharesOneColumn
@@ -1423,6 +1474,8 @@ unit|erp.StageProjectionTest#unknownSectorFallsBackToTheName
 unit|erp.StageRatesTest#keepsCentsAndRejectsMoreDecimalsOrInvalidNames
 unit|erp.StageReversalOrderTest#aReportOfAnotherStepOrPieceDoesNotHoldTheReversal
 unit|erp.StageReversalOrderTest#anOlderReportOfTheStepIsReversedOnlyAfterTheNewerOnes
+unit|erp.StageReversalOrderTest#theReportThatUndoesKitsFinishedByANewerOneWaitsForIt
+unit|erp.StageReversalOrderTest#theReportWhoseKitsTheReadyStockPartsPaidIsNotReversed
 unit|erp.StepMaterialUseTest#anOrderWithPartSheetInputsKeepsEveryMaterialAutomatic
 unit|erp.StepMaterialUseTest#inTheOldFormatOnlyTheStepMaterialIsAutomatic
 unit|erp.StepMaterialUseTest#thePieceStepMaterialLeavesPerReportedPiece
@@ -1504,6 +1557,7 @@ unit|erp.shared.web.ReadLimitsTest#theSpringMapperIsBornWithTheReadLimits
 unit|erp.shared.web.ValueJsonTest#aClearableIntegerTellsAbsentFromNull
 unit|erp.shared.web.ValueJsonTest#aPatchCarriesOnlyTheAcceptedFieldsAndTypes
 unit|erp.shared.web.ValueJsonTest#accessSummaryIsWrittenHere
+unit|erp.shared.web.ValueJsonTest#anOptionalDecimalIsNullWhenAbsentOrNull
 unit|erp.shared.web.ValueJsonTest#fieldLabelsAreWrittenHere
 unit|erp.shared.web.ValueJsonTest#integersHaveACeiling
 unit|erp.shared.web.ValueJsonTest#jsonReadingHasLimits
