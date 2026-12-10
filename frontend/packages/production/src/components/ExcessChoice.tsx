@@ -34,12 +34,12 @@ export function ExcessChoice({ excess, last, next, subproduct, choice, choose }:
     <fieldset className="excess-choice">
       <legend>{pieces} segue para a próxima etapa ou vai para o estoque?</legend>
       <label>
-        <input type="radio" name="excessTo" checked={choice === "next"} onChange={() => choose("next")} />{" "}
-        Segue para {following}
+        <input type="radio" name="excessTo" checked={choice === "next"} onChange={() => choose("next")} /> Segue para{" "}
+        {following}
       </label>
       <label>
-        <input type="radio" name="excessTo" checked={choice === "stock"} onChange={() => choose("stock")} />{" "}
-        Vai para o estoque
+        <input type="radio" name="excessTo" checked={choice === "stock"} onChange={() => choose("stock")} /> Vai para o
+        estoque
       </label>
     </fieldset>
   );
