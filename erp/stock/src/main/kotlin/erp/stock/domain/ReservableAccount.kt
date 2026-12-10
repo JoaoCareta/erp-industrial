@@ -16,13 +16,12 @@ data class ReservableAccount(val unitId: UUID, val free: BigDecimal)
  * As linhas da reserva de uma OS, na ordem dos materiais, conferidas contra as contas travadas ([accounts]: só os
  * materiais com conta na fábrica). Uma linha conta o que as anteriores do mesmo material já tomaram, como quando cada
  * uma gravava antes da conferência da seguinte. O material sem conta tem o livre zerado, e a recusa diz o que falta de cada
- * material (composição, 5.1). Com [partial] ("Liberar mesmo assim", 5.5a), nada é recusado por falta: cada linha toma o
- * menor entre o pedido e o livre, e a linha que não toma nada fica de fora.
+ * material (composição, 5.1); enquanto o livre de algum material estiver negativo (Economia), a recusa diz quais e quanto.
+ * Com [partial] ("Liberar mesmo assim", 5.5a), nada é recusado por falta: cada linha toma o menor entre o pedido e o livre, e
+ * a linha que não toma nada fica de fora.
  */
 fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>, partial: Boolean = false): List<ReservationLine> {
-    ensureNoConflict(partial || lines.none { (accounts[it.materialId]?.free ?: BigDecimal.ZERO).signum() < 0 }) {
-        "Saldo disponível insuficiente para a reserva"
-    }
+    if (!partial) refuseNegative(lines, accounts)
     val taken = mutableMapOf<UUID, BigDecimal>()
     val missing = mutableListOf<String>()
     val reserved = lines.sortedBy { it.materialId }.mapNotNull { line ->
@@ -61,19 +60,26 @@ data class ConsumptionDraw(val fromReserve: BigDecimal, val fromFree: BigDecimal
 data class ReportDebit(val materialId: UUID, val quantity: BigDecimal, val draw: ConsumptionDraw)
 
 /**
- * O que a OS devolve ao livre de cada material das [lines] (Decisão 9 do plano do estoque de peças): a soma pedida, no máximo o
- * que resta da reserva dela ([left]); a OS que já baixou além da reserva (estoque negativo) devolve só o que resta, e o
- * material sem resto fica de fora.
+ * O que as peças do estoque poupam a uma OS num material ao chegar depois da liberação (Decisão 9 do plano do estoque de
+ * peças): [returned] sai do que resta da reserva dela e volta ao livre; [spared], o que passa desse resto (a falta da liberação
+ * ou a baixa além da reserva), nunca foi reservado e entra reservado e devolvido ao mesmo tempo, como o que as peças poupam na
+ * liberação. O total reservado continua contando o necessário inteiro, e a cobertura da falta (composição, 5.7) não volta a
+ * pedir o que as peças já cobrem.
  */
-fun relinquishable(lines: List<ReservationLine>, left: Map<UUID, BigDecimal>): Map<UUID, BigDecimal> =
-    lines.groupBy({ it.materialId }, { it.quantity.value }).mapValues { (material, asked) ->
-        asked.fold(BigDecimal.ZERO, BigDecimal::add).min(left[material] ?: BigDecimal.ZERO)
-    }.filterValues { it.signum() > 0 }
+data class PartSaving(val orderId: UUID, val materialId: UUID, val returned: BigDecimal, val spared: BigDecimal)
 
-/** [relinquishable] de cada OS ([lines]: OS → linhas; [left]: OS → material → o que resta), como (OS, material, quantidade). */
-fun relinquishable(lines: Map<UUID, List<ReservationLine>>, left: Map<UUID, Map<UUID, BigDecimal>>): List<Triple<UUID, UUID, BigDecimal>> =
+/**
+ * O [PartSaving] de cada material das linhas de cada OS ([lines]: OS → linhas, somadas por material), contra o que resta da
+ * reserva dela ([left]: OS → material → resto; o resto ausente ou negativo não devolve nada). Só os materiais com conta na
+ * fábrica ([accounts]) têm o que lançar, e a linha sem economia fica de fora.
+ */
+fun partSavings(lines: Map<UUID, List<ReservationLine>>, left: Map<UUID, Map<UUID, BigDecimal>>, accounts: Set<UUID>): List<PartSaving> =
     lines.flatMap { (order, asked) ->
-        relinquishable(asked, left[order].orEmpty()).map { (material, quantity) -> Triple(order, material, quantity) }
+        asked.filter { it.materialId in accounts }.groupBy({ it.materialId }, { it.quantity.value }).mapNotNull { (material, amounts) ->
+            val saved = amounts.fold(BigDecimal.ZERO, BigDecimal::add)
+            val returned = saved.min((left[order]?.get(material) ?: BigDecimal.ZERO).max(BigDecimal.ZERO))
+            PartSaving(order, material, returned, saved - returned).takeIf { saved.signum() > 0 }
+        }
     }
 
 /**
@@ -123,6 +129,15 @@ private fun ReservationLine.requireUnitOf(account: ReservableAccount?) =
 
 /** O que falta da linha, como a recusa o escreve: "4 PL de Placa branca pintada", com vírgula decimal. */
 private fun ReservationLine.missing(quantity: BigDecimal) = "${quantity.plain().replace('.', ',')} $unitCode de $name"
+
+/** Recusa a reserva enquanto o livre de algum material das [lines] estiver negativo: "Placa (-3 PL) e Lixa (-0,1 CX)". */
+private fun refuseNegative(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>) {
+    val negative = lines.distinctBy { it.materialId }.mapNotNull { line ->
+        val free = accounts[line.materialId]?.free?.takeIf { it.signum() < 0 } ?: return@mapNotNull null
+        "${line.name} (${free.plain().replace('.', ',')} ${line.unitCode})"
+    }
+    ensureNoConflict(negative.isEmpty()) { "Estoque negativo de ${negative.joinToString(" e ")}: dê entrada do material antes de reservar" }
+}
 
 /** O que uma entrada de saldo livre acrescenta à reserva da OS [orderId] no material [materialId] (composição, 5.7). */
 data class ShortageCover(val materialId: UUID, val orderId: UUID, val quantity: BigDecimal)

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { moneyText, moneyValue } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
@@ -7,6 +7,7 @@ import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, saveStageRates, simulate, type CostedProduct, type Quote } from "../api";
 import { formText } from "@erp/shared/ui/forms";
 import type { CostInputs } from "../domain/pricing";
+import { changedRates } from "./PlantStageRates";
 import { QuoteMemory } from "./QuoteMemory";
 
 /** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
@@ -43,30 +44,85 @@ function inputsOf(form: HTMLFormElement, stages: string[]): CostInputs {
   };
 }
 
-/** Salva na fábrica o R$/hora do formulário; só para quem configura Custos e vê os custos. */
-function SaveRates({ names, shown }: Readonly<{ names: string[]; shown: boolean }>) {
-  const api = useApi();
-  const [saved, setSaved] = useState<boolean | null>(null);
+/** O valor do botão Salvar R$/hora: o envio por ele grava as taxas; o Enter e o Calcular custo calculam o custo. */
+const SAVE_RATES = "rates";
+
+/** A mesma taxa salva: as duas ausentes, ou o mesmo número ("12.5" e "12.50"). */
+const sameRate = (a?: string, b?: string) => (a === undefined || b === undefined ? a === b : Number(a) === Number(b));
+
+type RatesOutcome = "saved" | "unchanged" | "failed" | null;
+
+const ratesOutcomes = {
+  saved: <output>R$/hora salvo para a fábrica.</output>,
+  unchanged: <output>Nenhum R$/hora alterado.</output>,
+  failed: <p role="alert">Não foi possível salvar o R$/hora. Confira os valores e tente novamente.</p>,
+};
+
+/**
+ * Salvar R$/hora envia o formulário, como o Calcular custo: o que foi salvo não fica como informação não salva da tela. Só
+ * para quem configura Custos e vê os custos.
+ */
+function SaveRates({ shown, outcome }: Readonly<{ shown: boolean; outcome: RatesOutcome }>) {
   if (!shown) return null;
-  async function save(form: HTMLFormElement) {
-    const inputs = inputsOf(form, names);
-    setSaved(null);
-    try {
-      await saveStageRates(api, Object.fromEntries(inputs.stages.map((s) => [s.name, s.rate])));
-      setSaved(true);
-    } catch {
-      setSaved(false);
-    }
-  }
   return (
     <>
-      <button type="button" onClick={(e) => e.currentTarget.form && void save(e.currentTarget.form)}>
+      <button type="submit" value={SAVE_RATES}>
         Salvar R$/hora
       </button>
-      {saved === true && <output>R$/hora salvo para a fábrica.</output>}
-      {saved === false && <p role="alert">Não foi possível salvar o R$/hora. Confira os valores e tente novamente.</p>}
+      {outcome && ratesOutcomes[outcome]}
     </>
   );
+}
+
+type Rates = Record<string, string>;
+
+type SavedRates = {
+  product: CostedProduct;
+  /** Muda a cada R$/hora salvo na fábrica: as taxas são lidas de novo. */
+  revision?: number;
+  /** As etapas do produto, quando já lidas. */
+  route: string[] | null;
+  /** Uma leitura nova mudou alguma etapa do produto: o custo calculado com a taxa anterior sai. */
+  changed: () => void;
+  /** O formulário salvou: a lista de etapas da fábrica relê. */
+  saved?: () => void;
+};
+
+/**
+ * O R$/hora da fábrica para o custo do produto. Sem custos visíveis o servidor não devolve nem aceita taxas: a simulação segue
+ * sem gravar, e uma falha ao ler só deixa os campos vazios. [save] grava só as etapas que mudaram, sem desfazer o que foi
+ * salvo na lista da fábrica.
+ */
+function useSavedRates({ product, revision, route, changed, saved }: SavedRates) {
+  const api = useApi();
+  const keepsRates = product.visibleFields?.costs !== false;
+  const read = useRead<Rates>(api, keepsRates ? costPaths.stageRates : null, revision);
+  const [outcome, setOutcome] = useState<RatesOutcome>(null);
+  const filled = useRef<Rates | null>(null);
+  const current = read.value && read.value !== "error" ? read.value : null;
+  useEffect(() => {
+    if (!current || !route) return;
+    const before = filled.current;
+    filled.current = current;
+    if (before && route.some((name) => !sameRate(before[name], current[name]))) changed();
+  }, [current, route, changed]);
+  const rates = current ?? {};
+  async function save(form: HTMLFormElement, names: string[]) {
+    const sent = changedRates(form, names, rates);
+    setOutcome(null);
+    if (!Object.keys(sent).length) return setOutcome("unchanged");
+    try {
+      await saveStageRates(api, sent);
+      // O salvo vale na hora, sem descartar o custo: os campos já mostram estas taxas.
+      filled.current = { ...rates, ...sent };
+      read.setValue(filled.current);
+      setOutcome("saved");
+      saved?.();
+    } catch {
+      setOutcome("failed");
+    }
+  }
+  return { loading: keepsRates && read.value === null, rates, outcome, save };
 }
 
 type Props = {
@@ -75,26 +131,34 @@ type Props = {
   onCost: (value: Costing | null) => void;
   /** Configura Custos: só assim o R$/hora pode ser salvo na fábrica. */
   canManage: boolean;
+  /** Avisa que o R$/hora da fábrica mudou, para a lista de etapas reler. */
+  onRatesSaved?: () => void;
+  /** Muda a cada R$/hora salvo na fábrica: as taxas são lidas de novo. */
+  ratesRevision?: number;
 };
 
 /**
  * Qualquer alteração descarta o custo anterior. Calcular nunca grava: o R$/hora é configuração da gestão, salvo por
- * quem configura Custos, e volta preenchido em qualquer produto com a mesma etapa.
+ * quem configura Custos, e volta preenchido em qualquer produto com a mesma etapa. O R$/hora salvo em outro lugar da tela
+ * ([ratesRevision]) volta ao campo da etapa, e o custo calculado com a taxa anterior sai; Salvar R$/hora grava só as etapas
+ * que mudaram, sem desfazer o que foi salvo na lista da fábrica.
  */
-export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>) {
+export function CostForm({ product, quote, onCost, canManage, onRatesSaved, ratesRevision }: Readonly<Props>) {
   const api = useApi();
   const stages = useStages(product);
-  // Sem custos visíveis o servidor não devolve nem aceita taxas: a simulação segue sem gravar.
-  const keepsRates = product.visibleFields?.costs !== false;
-  const saved = useRead<Record<string, string>>(api, keepsRates ? costPaths.stageRates : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const revision = useRef(0);
+  const discard = useCallback(() => {
+    revision.current++;
+    onCost(null);
+  }, [onCost]);
+  const route = Array.isArray(stages.value) ? stages.value : null;
+  const saved = useSavedRates({ product, revision: ratesRevision, route, changed: discard, saved: onRatesSaved });
   if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
-  if (!stages.value || (keepsRates && saved.value === null)) return <p>Consultando roteiro…</p>;
+  if (!stages.value || saved.loading) return <p>Consultando roteiro…</p>;
   const names = stages.value;
-  // Uma falha ao ler as taxas gravadas só deixa os campos vazios, como antes.
-  const rates = saved.value && saved.value !== "error" ? saved.value : {};
+  const { rates } = saved;
   async function submit(form: HTMLFormElement) {
     const inputs = inputsOf(form, names);
     const current = revision.current;
@@ -120,7 +184,9 @@ export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>)
         }}
         onSubmit={(e) => {
           e.preventDefault();
-          void submit(e.currentTarget);
+          const by = (e.nativeEvent as SubmitEvent).submitter;
+          if (by instanceof HTMLButtonElement && by.value === SAVE_RATES) void saved.save(e.currentTarget, names);
+          else void submit(e.currentTarget);
         }}
       >
         <fieldset disabled={busy}>
@@ -137,7 +203,12 @@ export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>)
               <legend>{name}</legend>
               <label>
                 R$/hora em {name}
-                <AmountInput name={"r" + i} required defaultValue={rates[name] ? moneyText(rates[name]) : ""} />
+                <AmountInput
+                  key={rates[name]}
+                  name={"r" + i}
+                  required
+                  defaultValue={rates[name] ? moneyText(rates[name]) : ""}
+                />
               </label>
             </fieldset>
           ))}
@@ -147,7 +218,7 @@ export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>)
               <AmountInput name="external" defaultValue="0" required />
             </label>
             <button type="submit">Calcular custo</button>
-            <SaveRates names={names} shown={canManage} />
+            <SaveRates shown={canManage} outcome={saved.outcome} />
           </div>
         </fieldset>
       </form>

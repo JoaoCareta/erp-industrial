@@ -23,13 +23,14 @@ import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.FinishedDebit
 import erp.stock.domain.FinishedOpening
 import erp.stock.domain.InternalLot
+import erp.stock.domain.PartSaving
 import erp.stock.domain.ReportDebit
 import erp.stock.domain.ReservableAccount
 import erp.stock.domain.afterUse
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
 import erp.stock.domain.consumableInTurn
-import erp.stock.domain.relinquishable
+import erp.stock.domain.partSavings
 import erp.stock.domain.reservable
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -190,17 +191,24 @@ class ReservationService(
 
     /**
      * As contas travam numa leitura só, como na baixa; o que resta da reserva é lido com elas travadas e a devolução tem teto
-     * ([relinquishable]). O que volta ao livre cobre a falta das outras OS, nunca a da própria.
+     * ([partSavings]). O que volta ao livre cobre a falta das outras OS, nunca a da própria.
      */
     @Transactional(propagation = MANDATORY)
     override fun reduce(plant: PlantId, lines: Map<UUID, List<ReservationLine>>) {
         val materials = lines.values.flatten().map { it.materialId }.toSet()
         if (materials.isEmpty()) return
-        accounts.lockForReservation(plant, materials)
-        for ((order, material, quantity) in relinquishable(lines, reservations.left(plant, lines.keys, materials))) {
-            check(reservations.relinquish(plant, material, order, quantity)) { "A reserva travada da OS cobre a devolução" }
-        }
+        val locked = accounts.lockForReservation(plant, materials).keys
+        for (saving in partSavings(lines, reservations.left(plant, lines.keys, materials), locked)) save(plant, saving)
         coverage.cover(plant, materials, skip = lines.keys)
+    }
+
+    /** O que sai do resto da reserva volta ao livre; o que passa dele entra reservado e devolvido, como na liberação. */
+    private fun save(plant: PlantId, saving: PartSaving) {
+        val (order, material, returned, spared) = saving
+        if (returned.signum() > 0) {
+            check(reservations.relinquish(plant, material, order, returned)) { "A reserva travada da OS cobre a devolução" }
+        }
+        if (spared.signum() > 0) reservations.spare(plant, material, order, spared)
     }
 
     override fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =

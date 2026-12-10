@@ -379,14 +379,56 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals("5", steps[1]["fromStock"].stringValue())
     }
 
-    /** A OS que já baixou os 10 L reservados e mais 2 (estoque negativo) não tem o que devolver: a reserva não fica negativa. */
+    /**
+     * A OS que já baixou os 10 L reservados e mais 2 (estoque negativo) não tem reserva a devolver: nada volta ao livre e a
+     * reserva não fica negativa. Os 0,5 L que as peças poupam entram reservados e devolvidos, como na liberação, e ficam fora
+     * das reservas liberadas, porque nunca estiveram no livre.
+     */
     @Test fun reductionNeverGoesBelowWhatIsLeft() {
         val order = releasedOrder(paintStock = "10", paintPerKit = 0.1)
         val used = listOf(mapOf("materialId" to paint.id, "quantity" to "12"))
         send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 50, "consumption" to used))
         receive(order)
         assertEquals(emptyList<Any>(), releases())
-        assertEquals(listOf("0", "-2"), listOf("reserved", "physical").map { paint()[it].stringValue() })
+        assertEquals(listOf("0", "-2", "-2"), listOf("reserved", "physical", "available").map { paint()[it].stringValue() })
+    }
+
+    /**
+     * A OS-0016 do manual: liberada com 5 L dos 200 que precisa, recebe 5 A·Corte, que poupam 10 L. Devolve ao livre os 5 que
+     * tinha, e os outros 5 que as peças poupam entram reservados e devolvidos, como na liberação, sem contar como reserva
+     * liberada: a falta cai para os 190 L das 95 que ela ainda corta, e a entrada de 500 L reserva só esses 190, sem prender
+     * material que nenhum corte vai usar.
+     */
+    @Test fun stockPartsBeyondAShortReservationNeverComeBackAsShortage() {
+        published(paintStock = "5")
+        val order = anotherOrder(withShortage = true)
+        receive(order)
+        assertEquals(listOf(key(order) to "5"), releases())
+        assertEquals("190", read(order)["shortages"].single()["quantity"].stringValue())
+        send("$units/stock/materials/${paint.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "500"))
+        assertNull(read(order)["shortages"])
+        assertEquals("190", paint()["reserved"].stringValue())
+        assertEquals("190", read("$order/execution")["materials"].single()["remaining"].stringValue())
+    }
+
+    /**
+     * A OS-0022 do manual: liberada com 100 dos 200 L de tinta, corta os 100 kits e baixa os 200 L, 100 além do livre (estoque
+     * negativo). A falta acaba ali, e a entrada de 500 L fica livre, sem reservar à OS o que ela já gastou. O estorno do corte
+     * devolve a baixa: a falta volta e o livre a cobre na hora.
+     */
+    @Test fun consumptionBeyondTheFreeStockEndsTheShortage() {
+        published(paintStock = "100")
+        val order = anotherOrder(withShortage = true)
+        assertEquals("100", read(order)["shortages"].single()["quantity"].stringValue())
+        val cutting = UUID.randomUUID()
+        send("$order/reports/$cutting", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 100))
+        assertEquals(listOf("0", "-100"), listOf("reserved", "physical").map { paint()[it].stringValue() })
+        assertNull(read(order)["shortages"])
+        send("$units/stock/materials/${paint.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "500"))
+        assertEquals(listOf("0", "400"), listOf("reserved", "available").map { paint()[it].stringValue() })
+        reverse(order, cutting)
+        assertEquals(listOf("200", "600"), listOf("reserved", "physical").map { paint()[it].stringValue() })
+        assertNull(read(order)["shortages"])
     }
 
     /** Das 5 de A·Corte recebidas, a Pintura apontou 98 de 100: o encerramento devolve 2 a A·Corte, pelo custo da reserva. */
@@ -507,16 +549,39 @@ class ExcessStockFlowTest @Autowired constructor(
 
     /**
      * Com 100 L de tinta e 4 A·Corte livres, a OS libera com falta: recebe as 4, reserva 100 L e falta 92 L (os 192 das 96 que
-     * corta). Os 8 L que as peças poupam entram reservados e devolvidos, e a entrada de 500 L cobre só os 92.
+     * corta). Os 8 L que as peças poupam entram reservados e devolvidos, fora das reservas liberadas (a OS-0021 do manual), e
+     * a entrada de 500 L cobre só os 92.
      */
     @Test fun releaseWithShortageAndStockPartsShowsTheNetShortage() {
         published(paintStock = "100")
         move("opening", "Corte", quantity = 4)
         val order = anotherOrder(withShortage = true)
         assertEquals("92", read(order)["shortages"].single()["quantity"].stringValue())
+        assertEquals(emptyList<Any>(), releases())
         send("$units/stock/materials/${paint.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "500"))
         assertNull(read(order)["shortages"])
         assertEquals("192", paint()["reserved"].stringValue())
+    }
+
+    /**
+     * A prévia da liberação faz a conta da liberação, sem reservar nada: com 100 L de tinta e 4 A·Corte livres, a Nova OS e a
+     * OS em rascunho mostram a falta dos 92 L que as 96 cortadas pedem, não a dos 100 da OS inteira (a OS-0029 do manual), e o
+     * necessário continua o da OS inteira. A liberação dá a mesma falta; liberada, a OS não recebe peças de novo, e o aviso dela
+     * volta ao necessário inteiro diante do livre.
+     */
+    @Test fun releasePreviewCountsTheStockPartsTheOrderWouldReceive() {
+        published(paintStock = "100")
+        move("opening", "Corte", quantity = 4)
+        val before = read("$units/production-orders/materials?productId=${product.id}&version=1&quantity=100").single()
+        val order = "$units/production-orders/${UUID.randomUUID()}"
+        send(order, mapOf("productId" to product.id, "version" to 1, "quantity" to 100))
+        assertEquals(listOf("200", "100", "92"), listOf("required", "available", "shortage").map { before[it].stringValue() })
+        assertEquals(before, read("$order/materials").single())
+        assertEquals(emptyList<Any>(), allocated())
+        send("$order/release", mapOf("withShortage" to true))
+        assertEquals("92", read(order)["shortages"].single()["quantity"].stringValue())
+        val after = read("$order/materials").single()
+        assertEquals(listOf("200", "0", "200"), listOf("required", "available", "shortage").map { after[it].stringValue() })
     }
 
     /** A OS-1 concluiu as 100 A do lote (pronta 100, sem movimento): liberar a OS-2 não toma nenhuma. */

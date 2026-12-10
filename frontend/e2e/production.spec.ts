@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { addCatalogItem, finishRouting, loginToFactory, stepSectors } from "./catalog";
+import { checkNotNull } from "../tests/support/checkNotNull";
 import { plant, prepareVillage, productName } from "./village";
 
 /** O Planejamento laser da Vila para o lote de 150 kits, aberto na ficha publicada do produto escolhido. */
@@ -553,6 +554,15 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
     await orderTab.click();
     await expect(materials).toBeVisible();
     await expect(consumption).toBeHidden();
+  });
+
+  await test.step("os Apontamentos da OS ficam abaixo de Peças e roteiro, sem cobrir a seção", async () => {
+    const pieces = page.getByRole("region", { name: "Peças e roteiro", exact: true });
+    const reports = page.getByRole("region", { name: "Apontamentos", exact: true });
+    await expect(reports.getByText("Casinha Branca · Corte Laser", { exact: true }).first()).toBeVisible();
+    const routing = checkNotNull(await pieces.boundingBox(), "caixa de Peças e roteiro");
+    const history = checkNotNull(await reports.boundingBox(), "caixa dos Apontamentos");
+    expect(history.y).toBeGreaterThanOrEqual(routing.y + routing.height);
   });
 
   await test.step("o encerramento confere a perda de um quarto de placa, que entra como excesso", async () => {

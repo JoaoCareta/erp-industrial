@@ -1,0 +1,42 @@
+package erp.production.application
+
+import erp.engineering.api.ProductionCatalog
+import erp.production.api.OrderStatus
+import erp.production.domain.MaterialAvailability
+import erp.production.domain.MaterialNeed
+import erp.production.domain.PartNeeds
+import erp.production.domain.ProductionOrder
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.stock.api.AvailableMaterials
+import org.springframework.stereotype.Service
+import java.util.UUID
+
+/**
+ * A prévia da liberação (composição, 5.4): o necessário, o disponível e a falta de cada material, na OS em rascunho ou antes
+ * de criá-la, com a conta da liberação ([OrderLifecycle.release]): as peças do estoque que a OS receberia agora poupam material
+ * e a falta é do que resta; o necessário mostrado continua o da OS inteira. Fica fora de [OrderService], que o estoque de peças
+ * lê: depender dele fecharia um ciclo de beans.
+ */
+@Service
+class ReleasePreview(
+    private val orders: OrderRepository,
+    private val catalog: ProductionCatalog,
+    private val stock: AvailableMaterials,
+    private val stockParts: OrderStockParts,
+) {
+    /** A prévia da OS [id]; a já liberada não recebe peças de novo e mostra o necessário inteiro diante do livre. */
+    fun availability(group: GroupId, plant: PlantId, id: UUID): List<MaterialAvailability> =
+        availability(group, plant, orders.required(plant, id))
+
+    /** A mesma conta antes de criar a OS: [quantity] kits da [version] de [product]. */
+    fun availability(group: GroupId, plant: PlantId, product: UUID, version: Int, quantity: Int): List<MaterialAvailability> =
+        availability(group, plant, catalog.sheet(group, product, version).draftOrder(ProductionOrder.lot(quantity)))
+
+    private fun availability(group: GroupId, plant: PlantId, order: ProductionOrder): List<MaterialAvailability> {
+        val parts = if (order.status == OrderStatus.DRAFT) stockParts.preview(group, plant, order) else emptyList()
+        val net = PartNeeds.reservation(order, parts)
+        return MaterialNeed.availability(net, stock.available(plant, net.map { it.materialId }))
+            .zip(order.materials) { row, full -> row.copy(required = full.required) }
+    }
+}

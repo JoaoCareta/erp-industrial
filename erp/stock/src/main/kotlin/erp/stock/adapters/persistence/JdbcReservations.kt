@@ -138,30 +138,58 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
 
     override fun spare(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal) {
         db.update(
-            """insert into stock_reservation(plant_id, material_id, order_id, quantity, relinquished) values(?,?,?,?,?)
-                on duplicate key update quantity=quantity+values(quantity), relinquished=relinquished+values(relinquished)""",
+            """insert into stock_reservation(plant_id, material_id, order_id, quantity, relinquished, spared) values(?,?,?,?,?,?)
+                on duplicate key update quantity=quantity+values(quantity), relinquished=relinquished+values(relinquished),
+                    spared=spared+values(spared)""",
             plant.value,
             material,
             order,
             quantity,
             quantity,
+            quantity,
         )
     }
 
-    override fun totals(plant: PlantId, orders: Collection<UUID>) = byOrder(plant, orders, "quantity")
+    /** A baixa anterior à V14 não guardou a origem: saiu inteira da reserva e não passou do livre (como em [unreturned]). */
+    override fun totals(plant: PlantId, orders: Collection<UUID>) = grouped(
+        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select order_id,material_id,sum(amount) from (
+                    select order_id,material_id,quantity amount from stock_reservation where plant_id=? and order_id in (${chunk.marks()})
+                    union all
+                    select m.order_id,m.material_id,-m.quantity-m.from_reserve-coalesce(m.from_free,0) from stock_movement m
+                    where m.plant_id=? and m.order_id in (${chunk.marks()}) and m.kind='consumption' and m.from_reserve is not null
+                        and not exists(select 1 from stock_movement x
+                            where x.plant_id=m.plant_id and x.material_id=m.material_id and x.source_id=m.request_id)
+                ) covered group by order_id,material_id""",
+                triple,
+                plant.value,
+                *chunk.toTypedArray(),
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        },
+    )
 
     override fun left(plant: PlantId, orders: Collection<UUID>) = byOrder(plant, orders, "quantity-consumed-relinquished")
 
     /** Uma quantidade da reserva ([amount], uma expressão fixa das colunas) de cada material de cada OS, em lotes. */
-    private fun byOrder(plant: PlantId, orders: Collection<UUID>, amount: String): Map<UUID, Map<UUID, BigDecimal>> =
+    private fun byOrder(plant: PlantId, orders: Collection<UUID>, amount: String): Map<UUID, Map<UUID, BigDecimal>> = grouped(
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(
                 "select order_id,material_id,$amount from stock_reservation where plant_id=? and order_id in (${chunk.marks()})",
-                { row, _ ->
-                    Triple(row.getObject(1, UUID::class.java), row.getObject(2, UUID::class.java), row.getBigDecimal(3))
-                },
+                triple,
                 plant.value,
                 *chunk.toTypedArray(),
             )
-        }.groupBy({ it.first }) { it.second to it.third }.mapValues { (_, rows) -> rows.toMap() }
+        },
+    )
+
+    /** OS, material e quantidade, nas três primeiras colunas. */
+    private val triple = RowMapper { row, _ ->
+        Triple(row.getObject(1, UUID::class.java), row.getObject(2, UUID::class.java), row.getBigDecimal(3))
+    }
+
+    private fun grouped(rows: List<Triple<UUID, UUID, BigDecimal>>): Map<UUID, Map<UUID, BigDecimal>> =
+        rows.groupBy({ it.first }) { it.second to it.third }.mapValues { (_, found) -> found.toMap() }
 }

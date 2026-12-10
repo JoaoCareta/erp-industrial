@@ -272,6 +272,7 @@ bean|readiness|erp.shared.web.Readiness
 bean|receiptController|erp.production.adapters.web.ReceiptController
 bean|receiptService|erp.production.application.ReceiptService
 bean|recountService|erp.production.application.RecountService
+bean|releasePreview|erp.production.application.ReleasePreview
 bean|replenishment|erp.planning.application.Replenishment
 bean|reportGate|erp.dashboard.application.ReportGate
 bean|reportReversals|erp.production.application.ReportReversals
@@ -422,6 +423,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|18|V18__p
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|19|V19__stock_piece_movement_stage_and_cost.sql|-1408482587
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|20|V20__production_stage_report_excess.sql|-1868926201
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|21|V21__production_order_stock_parts.sql|1049854984
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|22|V22__stock_add_reservation_spared.sql|-2073941040
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -964,6 +966,7 @@ class|erp.production.application.OrderService
 class|erp.production.application.OrderServiceKt
 class|erp.production.application.OrderStockParts
 class|erp.production.application.OrderStockParts$atRelease$parts$1
+class|erp.production.application.OrderStockParts$preview$1
 class|erp.production.application.OrderWaitingList
 class|erp.production.application.PreviewCard
 class|erp.production.application.PreviewLane
@@ -975,6 +978,7 @@ class|erp.production.application.ReceiptService
 class|erp.production.application.RecountRepository
 class|erp.production.application.RecountRequest
 class|erp.production.application.RecountService
+class|erp.production.application.ReleasePreview
 class|erp.production.application.ReportReversals
 class|erp.production.application.ReversalGuard
 class|erp.production.application.ReversedParts
@@ -1292,6 +1296,7 @@ class|erp.stock.domain.PartMove
 class|erp.stock.domain.PartMoveKind
 class|erp.stock.domain.PartMoveKind$Companion
 class|erp.stock.domain.PartMoveTotal
+class|erp.stock.domain.PartSaving
 class|erp.stock.domain.PartSheets
 class|erp.stock.domain.PartStage
 class|erp.stock.domain.PartStageRow
@@ -1332,6 +1337,7 @@ resource|db/erp/V19__stock_piece_movement_stage_and_cost.sql|9b82b559f256d989840
 resource|db/erp/V1__erp_baseline_tables.sql|a84df6a9523b1597b395783a5ab504d0881b493f3364dae472c181c0e26843ab
 resource|db/erp/V20__production_stage_report_excess.sql|5352b71f92751a53af24915d9c12e667a04b6649508081dd2eda1b9a7c225764
 resource|db/erp/V21__production_order_stock_parts.sql|6054e0cb2aaaae163fa041ca11381fff725595fc00fc8d75f8bfc74a8d1ace5a
+resource|db/erp/V22__stock_add_reservation_spared.sql|29406b169ea448a11ade8cd88abc24a1d974defe69afde8dca9965340df96fbf
 resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191cc89a808d839b3e0cf10b2e9f70
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164

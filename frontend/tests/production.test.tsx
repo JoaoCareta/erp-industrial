@@ -2,7 +2,9 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { ReportReversal } from "../packages/production/src/components/ReportReversal";
 import { checkNotNull } from "./support/checkNotNull";
+import { renderWithPlant } from "./support/renderWithPlant";
 
 const grants = ["production.read", "production.create", "production.release"];
 const product = { productId: "toy", code: "CAR", name: "Carrinho de madeira", version: 1 };
@@ -767,9 +769,13 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
   expect(row?.textContent).toContain("30 PL");
   await enter("Perda de Placa de MDF", "1,555");
   expect(await screen.findByText("Informe no máximo 2 casas decimais")).toBeTruthy();
+  await enter("Motivo do encerramento", "Fim do turno");
+  // Nada foi enviado: fica só o aviso das casas, sem a recusa genérica do servidor.
+  await click("Confirmar encerramento");
+  expect(screen.queryByText(/Operação recusada/)).toBeNull();
+  expect(bodies).toEqual([]);
   await enter("Perda de Placa de MDF", "1,5");
   expect(row?.textContent).toContain("28,5 PL");
-  await enter("Motivo do encerramento", "Fim do turno");
   fireEvent.click(screen.getByRole("tab", { name: "Consumo" }));
   expect(screen.queryByRole("table", { name: "Conferência dos materiais" })).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: "Ordem" }));
@@ -866,8 +872,18 @@ test("a OS lista os apontamentos por peça e etapa e estorna o apontamento errad
   fireEvent.click(within(history).getByRole("button", { name: "Estornar" }));
   await click("Estornar apontamento");
   expect(await within(history).findByText("Estornado")).toBeTruthy();
+  expect(within(history).getByText("Apontamento estornado.")).toBeTruthy();
   expect(sent).toEqual([{ reportId: "cut" }]);
   expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
+});
+
+/** O aviso do estorno concorda com a quantidade: "a 1 peça", e não "as 1 peças". */
+test("o aviso do estorno de uma peça fica no singular", async () => {
+  renderWithPlant(<ReportReversal orderId="o" report={{ ...cutReport, quantity: 1 }} done={() => undefined} />, {
+    api: vi.fn(),
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Estornar" }));
+  expect(await screen.findByText("O estorno devolve a 1 peça à etapa e o consumo ao estoque.")).toBeTruthy();
 });
 
 test("sem orders.correct a OS lista os apontamentos sem Estornar", async () => {

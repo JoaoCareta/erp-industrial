@@ -6,7 +6,7 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
-import erp.production.application.OrderService
+import erp.production.application.ReleasePreview
 import erp.production.domain.MaterialAvailability
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -19,7 +19,7 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
 @UnitRoutes(UnitModule.ORDERS)
-class OrderMaterialsController(private val orders: OrderService) {
+class OrderMaterialsController(private val orders: ReleasePreview) {
     @ScopedProjection
     @GetMapping("/materials")
     @RequiresAction(Permission.ORDERS_OPEN)
@@ -33,5 +33,6 @@ class OrderMaterialsController(private val orders: OrderService) {
     @ScopedProjection
     @GetMapping("/{id}/materials")
     @RequiresAction(Permission.ORDERS_OPEN)
-    fun availability(access: PlantAccess, @PathVariable id: UUID): List<MaterialAvailability> = orders.availability(access.plant, id)
+    fun availability(access: PlantAccess, @PathVariable id: UUID): List<MaterialAvailability> =
+        orders.availability(access.group, access.plant, id)
 }

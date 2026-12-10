@@ -28,6 +28,9 @@ export function PriceSimulation({
   const api = useApi();
   const products = useRead<CostedProduct[]>(api, costPaths.products);
   const [selection, setSelection] = useState("");
+  // Cada R$/hora salvo, no custo do produto ou na lista de etapas da fábrica: o outro lado relê as taxas.
+  const [ratesSaved, setRatesSaved] = useState(0);
+  const ratesChanged = () => setRatesSaved((n) => n + 1);
   const product = Array.isArray(products.value) ? products.value.find((p) => keyOf(p) === selection) : undefined;
   return (
     <div className="cost-ficha">
@@ -52,8 +55,10 @@ export function PriceSimulation({
         canManage={canManage}
         canSimulate={canSimulate}
         onPrepareSale={onPrepareSale}
+        ratesRevision={ratesSaved}
+        onRatesSaved={ratesChanged}
       />
-      {canManage && canSimulate && <PlantStageRates />}
+      {canManage && canSimulate && <PlantStageRates revision={ratesSaved} onSaved={ratesChanged} />}
     </div>
   );
 }

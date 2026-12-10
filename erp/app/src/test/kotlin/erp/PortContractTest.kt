@@ -171,7 +171,7 @@ class PortContractTest @Autowired constructor(
         assertThrows<IllegalTransactionStateException> { demand.lockNeeds(plant, UUID.randomUUID(), null) }
     }
 
-    /** A OS que recebe peças do estoque reserva menos (Decisão 9): a OS sem reserva não tem o que devolver, e nada muda. */
+    /** A OS que recebe peças do estoque reserva menos (Decisão 9): sem reserva nem conta do material na fábrica, nada muda. */
     @Test fun reducingAnOrderWithoutReservationChangesNothing() {
         val line = ReservationLine(UUID.randomUUID(), UUID.randomUUID(), Quantity.of(BigDecimal.ONE), "Tinta", "L")
         reservations.reduce(plant, mapOf(order to listOf(line)))

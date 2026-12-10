@@ -235,13 +235,23 @@ class StockDomainTest {
         assertEquals("Saldo disponível insuficiente", assertThrows<DomainError.Conflict> { refused.post(reversal, unit) }.message)
     }
 
-    /** Economia: enquanto o livre de um material estiver negativo, uma nova reserva dele é recusada. */
+    /**
+     * Economia: enquanto o livre de um material estiver negativo, uma nova reserva dele é recusada, e a recusa diz qual material
+     * e quanto (o manual, 13.2); o material com livre não entra nela.
+     */
     @Test fun reservationIsRefusedWhileTheFreeIsNegative() {
         val material = id()
-        val refused = assertThrows<DomainError.Conflict> {
-            reservable(listOf(line(material, "1")), mapOf(material to ReservableAccount(unit, BigDecimal("-1"))))
-        }
-        assertEquals("Saldo disponível insuficiente para a reserva", refused.message)
+        val sandpaper = id()
+        val free = id()
+        val accounts = mapOf(
+            material to ReservableAccount(unit, BigDecimal("-1")),
+            sandpaper to ReservableAccount(unit, BigDecimal("-0.1")),
+            free to ReservableAccount(unit, BigDecimal("5")),
+        )
+        val lines = listOf(line(material, "1"), line(material, "2"), line(sandpaper, "1", name = "Lixa"), line(free, "1", name = "Saco"))
+        val refused = assertThrows<DomainError.Conflict> { reservable(lines, accounts) }
+        val named = "Placa branca pintada (-1 PL) e Lixa (-0,1 PL)"
+        assertEquals("Estoque negativo de $named: dê entrada do material antes de reservar", refused.message)
         // "Liberar mesmo assim" não recusa: o material negativo só fica de fora da reserva.
         val negative = mapOf(material to ReservableAccount(unit, BigDecimal("-1")))
         assertEquals(emptyList<ReservationLine>(), reservable(listOf(line(material, "1")), negative, partial = true))

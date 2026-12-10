@@ -223,6 +223,7 @@ integration|erp.ExcessStockFlowTest#aProductWithOutputSendsItsExcessToThePartSto
 integration|erp.ExcessStockFlowTest#aStageThatEndsTheDestinationRouteIsNotOfferedAsReady
 integration|erp.ExcessStockFlowTest#closingAnOrderGivesBackUnusedStockParts
 integration|erp.ExcessStockFlowTest#closingReoffersReturnedParts
+integration|erp.ExcessStockFlowTest#consumptionBeyondTheFreeStockEndsTheShortage
 integration|erp.ExcessStockFlowTest#entryIsReservedForTheOldestReleasedOrderThatStillNeedsIt
 integration|erp.ExcessStockFlowTest#excessAtTheLastStepEntersAsReadyOnce
 integration|erp.ExcessStockFlowTest#excessBeyondTheReservationLeavesTheMaterialNegative
@@ -239,11 +240,13 @@ integration|erp.ExcessStockFlowTest#receivingStockPartsReducesTheMaterialReserva
 integration|erp.ExcessStockFlowTest#reductionNeverGoesBelowWhatIsLeft
 integration|erp.ExcessStockFlowTest#releaseChecksEachPartAtItsOwnStage
 integration|erp.ExcessStockFlowTest#releaseNeverTakesPartsAnotherOrderCompleted
+integration|erp.ExcessStockFlowTest#releasePreviewCountsTheStockPartsTheOrderWouldReceive
 integration|erp.ExcessStockFlowTest#releaseTakesFreeStockMostAdvancedFirst
 integration|erp.ExcessStockFlowTest#releaseWithShortageAndStockPartsShowsTheNetShortage
 integration|erp.ExcessStockFlowTest#reportReplayDoesNotEnterTwice
 integration|erp.ExcessStockFlowTest#reversingAReportUndoesItsStockEntry
 integration|erp.ExcessStockFlowTest#reversingTheLastStepCountsReadyOnce
+integration|erp.ExcessStockFlowTest#stockPartsBeyondAShortReservationNeverComeBackAsShortage
 integration|erp.FactDisciplineTest#anOwnTransactionIsItsOwnUseCase
 integration|erp.FactDisciplineTest#factsNeedAWriteBeforeAndNoneAfter
 integration|erp.IndustrialCostingTest#averageCostForProductionMatchesTheSimulation
@@ -608,9 +611,13 @@ ui|tests/channel-pricing.test.tsx#cadastro com resposta perdida pode ser reenvia
 ui|tests/channel-pricing.test.tsx#configura taxas por unidade, habilita canais e inclui um novo com um identificador estável
 ui|tests/channel-pricing.test.tsx#editores ficam abaixo da linha escolhida e o preço negociado sobrevive à alteração de taxa
 ui|tests/channel-pricing.test.tsx#interpreta limites decimais do contrato sem arredondar uma taxa inválida
+ui|tests/channel-pricing.test.tsx#o R$/hora salvo em R$/hora das etapas aparece na hora no custo do produto e descarta o custo calculado
+ui|tests/channel-pricing.test.tsx#o R$/hora salvo no custo do produto aparece na hora em R$/hora das etapas
 ui|tests/channel-pricing.test.tsx#o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado
 ui|tests/channel-pricing.test.tsx#quem só simula calcula o custo sem salvar o R$/hora da fábrica
 ui|tests/channel-pricing.test.tsx#referência e taxa fixa específica pertencem ao produto; taxa em branco volta ao padrão
+ui|tests/channel-pricing.test.tsx#salvar o R$/hora conta como envio e a tela não fica com informação não salva
+ui|tests/channel-pricing.test.tsx#salvar o R$/hora no custo do produto não desfaz o salvo em R$/hora das etapas
 ui|tests/channel-pricing.test.tsx#sem gestão consulta valores pendentes, sem canal habilitado e falha de leitura com recuperação
 ui|tests/channel-pricing.test.tsx#sugere preço pela API com base industrial integral e soma fixa sem contaminar o custo
 ui|tests/channel-pricing.test.tsx#trocar o modo preserva os centavos negociados quando o percentual exibido é aproximado
@@ -978,6 +985,7 @@ ui|tests/production.test.tsx#lista de OS anda pelas páginas pelo cursor do serv
 ui|tests/production.test.tsx#listas e detalhe permitem tentar novamente, incluindo uma unidade sem fichas
 ui|tests/production.test.tsx#material com parte sem custo mostra o R$ e avisa a parte sem custo
 ui|tests/production.test.tsx#material sem custo mostra sem custo
+ui|tests/production.test.tsx#o aviso do estorno de uma peça fica no singular
 ui|tests/production.test.tsx#o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Consumo
 ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa consulta, criação e liberação
 ui|tests/production.test.tsx#ordem sem matéria-prima informa que a ficha dispensa reserva
@@ -1630,6 +1638,7 @@ unit|erp.stock.domain.ReportDebitTest#aMaterialWithoutAccountIsRefusedWithWhatIs
 unit|erp.stock.domain.ReportDebitTest#aReductionNeverGoesBelowWhatIsLeft
 unit|erp.stock.domain.ReportDebitTest#theReservationGoesFirstAndTheFreeBalanceTakesWhatPassesIt
 unit|erp.stock.domain.ReportDebitTest#usedLotsShrinkForTheNextDebit
+unit|erp.stock.domain.ReportDebitTest#whatTheReservationLacksIsSparedNotAskedAgain
 unit|erp.stock.domain.ShortageCoverTest#nothingIsCoveredWithoutFreeBalanceAccountOrTheSameUnit
 unit|erp.stock.domain.ShortageCoverTest#theCoverNeverGoesBeyondTheShortageNorTheFreeBalance
 unit|erp.stock.domain.ShortageCoverTest#theOldestOrderIsCoveredFirstAndTheNewestTakesWhatIsLeft

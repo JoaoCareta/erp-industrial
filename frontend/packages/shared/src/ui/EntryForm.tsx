@@ -95,7 +95,8 @@ type Props = {
   shown?: { after: string; label: string; value: (values: Raw) => string };
   /**
    * Congela dados derivados no primeiro envio, como o nome do canal e o preço de referência. Os reenvios
-   * repetem essa carga mesmo que as opções mudem. `null` recusa a entrada.
+   * repetem essa carga mesmo que as opções mudem. `null` recusa a entrada sem enviar nada: a tela que recusa já mostra o
+   * motivo junto dos campos (a perda com casas a mais, a falta de canal ativo), e o formulário não soma a recusa do servidor.
    */
   capture?: (values: Raw) => Raw | null;
   /** Identifica o rascunho que preencheu o formulário: `onDraftConfirmed` só roda para um comando nascido dele. */
@@ -150,7 +151,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   }
   async function send(form: HTMLFormElement) {
     const intent = pending ?? createIntent(props, read(form, shownFields));
-    if (intent === null) return setMessage(refused + refusedHint);
+    if (intent === null) return setMessage("");
     const base = intent.payload ?? intent.values;
     const converted = convertEntry(fieldsAt(fields, base), base);
     if (converted === null) return setMessage(decimalMessage(fieldsAt(fields, base), base));

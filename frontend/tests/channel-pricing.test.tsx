@@ -1,6 +1,7 @@
 import React from "react";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { useUnsavedEdits } from "../packages/app/src/ReloadGuard";
 import { PriceSimulation } from "../packages/costs/src";
 import { actualRate, asUnits, type Channel, type RateKey } from "../packages/costs/src/domain/pricing";
 import { percentageOf, portion } from "../packages/shared/src/format/money";
@@ -46,7 +47,13 @@ function outcomeOf(rows: Channel[], path: string) {
   const margin = net === null || price === 0 ? null : Number(percentageOf(net, price));
   return { fees, total, net, margin };
 }
-function fixture(initial?: Channel[], canManage = true, canSell = true, down: string[] = []) {
+function fixture(
+  initial?: Channel[],
+  canManage = true,
+  canSell = true,
+  down: string[] = [],
+  wrap = (sheet: React.ReactElement) => sheet,
+) {
   const rows: Channel[] = initial ?? [
     structuredClone(channel),
     {
@@ -96,7 +103,9 @@ function fixture(initial?: Channel[], canManage = true, canSell = true, down: st
     throw Error(path);
   });
   const prepare = vi.fn();
-  renderWithPlant(<PriceSimulation canManage={canManage} onPrepareSale={canSell ? prepare : undefined} />, { api });
+  renderWithPlant(wrap(<PriceSimulation canManage={canManage} onPrepareSale={canSell ? prepare : undefined} />), {
+    api,
+  });
   return { api, prepare, rows, unavailable };
 }
 const button = (name: string) => screen.getByRole("button", { name });
@@ -370,6 +379,78 @@ test("a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o
   fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "" } });
   fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "p|1" } });
   expect(((await screen.findByLabelText("R$/hora em Corte")) as HTMLInputElement).value).toBe("12,34");
+});
+
+/** O R$/hora salvo na ficha do produto vale para a fábrica: a lista de etapas mostra o novo valor sem sair da tela. */
+test("o R$/hora salvo no custo do produto aparece na hora em R$/hora das etapas", async () => {
+  fixture();
+  await openProduct();
+  const form = screen.getByRole("form", { name: "R$/hora das etapas" });
+  expect(within(form).getByLabelText<HTMLInputElement>("Corte (R$/hora)").value).toBe("");
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "12,5" } });
+  fireEvent.click(button("Salvar R$/hora"));
+  await screen.findByText("R$/hora salvo para a fábrica.");
+  await waitFor(() => expect(within(form).getByLabelText<HTMLInputElement>("Corte (R$/hora)").value).toBe("12,5"));
+});
+
+/**
+ * O R$/hora salvo na lista de etapas da fábrica volta na hora ao custo do produto aberto, e o custo calculado com a taxa
+ * anterior sai: a tela nunca mostra um custo que não bate com os campos.
+ */
+test("o R$/hora salvo em R$/hora das etapas aparece na hora no custo do produto e descarta o custo calculado", async () => {
+  fixture();
+  await openProduct();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
+  fireEvent.click(button("Calcular custo"));
+  await screen.findByText("R$ 6,16");
+  const form = screen.getByRole("form", { name: "R$/hora das etapas" });
+  fireEvent.change(within(form).getByLabelText("Corte (R$/hora)"), { target: { value: "20" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  await within(form).findByText("R$/hora das etapas salvo para a fábrica.");
+  await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("R$/hora em Corte").value).toBe("20"));
+  expect(screen.queryByText("R$ 6,16")).toBeNull();
+});
+
+/**
+ * Salvar R$/hora no custo do produto grava só as etapas que mudaram: o que foi salvo na lista da fábrica não volta ao valor
+ * antigo sem aviso.
+ */
+test("salvar o R$/hora no custo do produto não desfaz o salvo em R$/hora das etapas", async () => {
+  const { api } = fixture();
+  await openProduct();
+  const form = screen.getByRole("form", { name: "R$/hora das etapas" });
+  fireEvent.change(within(form).getByLabelText("Corte (R$/hora)"), { target: { value: "20" } });
+  fireEvent.change(within(form).getByLabelText("Pintura (R$/hora)"), { target: { value: "30" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("R$/hora em Corte").value).toBe("20"));
+  const puts = () => api.mock.calls.filter(([path, method]) => path === "costs/stage-rates" && method === "PUT");
+  fireEvent.click(button("Salvar R$/hora"));
+  await screen.findByText("Nenhum R$/hora alterado.");
+  expect(puts()).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "25" } });
+  fireEvent.click(button("Salvar R$/hora"));
+  await screen.findByText("R$/hora salvo para a fábrica.");
+  expect(puts().at(-1)).toEqual(["costs/stage-rates", "PUT", { Corte: "25" }]);
+  await waitFor(() => expect(within(form).getByLabelText<HTMLInputElement>("Corte (R$/hora)").value).toBe("25"));
+  expect(within(form).getByLabelText<HTMLInputElement>("Pintura (R$/hora)").value).toBe("30");
+});
+
+/** Salvar o R$/hora é um envio do formulário: o aviso de informações não salvas não pergunta pelo que já foi salvo. */
+test("salvar o R$/hora conta como envio e a tela não fica com informação não salva", async () => {
+  const guard = { pending: () => false };
+  function Guarded({ children }: Readonly<{ children: React.ReactNode }>) {
+    const edits = useUnsavedEdits();
+    guard.pending = edits.pending;
+    return <main {...edits.watch}>{children}</main>;
+  }
+  fixture(undefined, true, true, [], (sheet) => <Guarded>{sheet}</Guarded>);
+  await openProduct();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "12" } });
+  expect(guard.pending()).toBe(true);
+  fireEvent.click(button("Salvar R$/hora"));
+  await screen.findByText("R$/hora salvo para a fábrica.");
+  expect(guard.pending()).toBe(false);
+  expect(screen.queryByText("R$ 6,16")).toBeNull();
 });
 
 test("quem só simula calcula o custo sem salvar o R$/hora da fábrica", async () => {

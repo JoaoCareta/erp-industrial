@@ -10541,7 +10541,7 @@ export interface components {
             partial: boolean;
             /** @description Indica a visibilidade de custos internos quando aplicável à OS. */
             canSeeInternalCosts?: boolean;
-            /** @description Liberada com falta: o que ainda falta reservar de cada material que faltou na liberação "mesmo assim" (o necessário menos o já reservado; a OS reserva sozinha quando o material chega). Só na OS liberada; ausente sem falta. */
+            /** @description Liberada com falta: o que ainda falta reservar de cada material que faltou na liberação "mesmo assim" (o necessário menos o que já o cobre: o reservado e o que a OS baixou além do livre; a OS reserva sozinha quando o material chega). Só na OS liberada; ausente sem falta. */
             shortages?: components["schemas"]["MaterialShortage"][];
             /** @description Roteiro do produto, apontado no índice original na OS inteira; na visão setorial use a execução, e aqui ficam só as etapas permitidas. Omitido quando a OS não tem. */
             productSteps?: components["schemas"]["RouteStep"][];
