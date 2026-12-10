@@ -240,6 +240,7 @@ integration|erp.ExcessStockFlowTest#receivingStockPartsReducesTheMaterialReserva
 integration|erp.ExcessStockFlowTest#reductionNeverGoesBelowWhatIsLeft
 integration|erp.ExcessStockFlowTest#releaseChecksEachPartAtItsOwnStage
 integration|erp.ExcessStockFlowTest#releaseNeverTakesPartsAnotherOrderCompleted
+integration|erp.ExcessStockFlowTest#releasePreviewCountsTheStockPartsTheOrderWouldReceive
 integration|erp.ExcessStockFlowTest#releaseTakesFreeStockMostAdvancedFirst
 integration|erp.ExcessStockFlowTest#releaseWithShortageAndStockPartsShowsTheNetShortage
 integration|erp.ExcessStockFlowTest#reportReplayDoesNotEnterTwice
@@ -984,6 +985,7 @@ ui|tests/production.test.tsx#lista de OS anda pelas páginas pelo cursor do serv
 ui|tests/production.test.tsx#listas e detalhe permitem tentar novamente, incluindo uma unidade sem fichas
 ui|tests/production.test.tsx#material com parte sem custo mostra o R$ e avisa a parte sem custo
 ui|tests/production.test.tsx#material sem custo mostra sem custo
+ui|tests/production.test.tsx#o aviso do estorno de uma peça fica no singular
 ui|tests/production.test.tsx#o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Consumo
 ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa consulta, criação e liberação
 ui|tests/production.test.tsx#ordem sem matéria-prima informa que a ficha dispensa reserva

@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/domain-production.test.ts": {
-    "mtime": 1796925388.7418745,
-    "seen": 1796926467.9194434,
-    "ast_hash": "b5679e380a6cbfab61a9ae214844ffe3",
+    "mtime": 1796936691.6495762,
+    "seen": 1796937226.7312863,
+    "ast_hash": "08d0e6fc92cc84e0e5fb6141735b509c",
     "semantic_hash": ""
   },
   "frontend/tests/engineering-editor.test.tsx": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/production.test.tsx": {
-    "mtime": 1796925715.6953635,
-    "seen": 1796926467.919474,
-    "ast_hash": "f9921a7a97773316da384c0485927905",
+    "mtime": 1796936711.849509,
+    "seen": 1796937226.735767,
+    "ast_hash": "209af6c66b3c235eb6e010fa2eea5a6e",
     "semantic_hash": ""
   },
   "frontend/tests/sale-terms.test.ts": {
@@ -1098,9 +1098,9 @@
     "semantic_hash": ""
   },
   "docs/comportamento/estoque.md": {
-    "mtime": 1796931476.6441946,
-    "seen": 1796932159.483522,
-    "ast_hash": "6289e00451259677a15cfb65123383e8",
+    "mtime": 1796936627.324824,
+    "seen": 1796937226.7808943,
+    "ast_hash": "9b78020a162a1cec570782f8c5ba01a8",
     "semantic_hash": ""
   },
   "docs/comportamento/painel.md": {
@@ -1122,9 +1122,9 @@
     "semantic_hash": ""
   },
   "docs/comportamento/producao.md": {
-    "mtime": 1796931379.553367,
-    "seen": 1796932159.484241,
-    "ast_hash": "5c1e7e1ce49bbacfa2f3e5558c0c1d35",
+    "mtime": 1796936775.3005881,
+    "seen": 1796937226.7815905,
+    "ast_hash": "b7265a54707f0ba212d1817589d343b4",
     "semantic_hash": ""
   },
   "docs/comportamento/telas-producao.md": {
@@ -1434,9 +1434,9 @@
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/StockTest.kt": {
-    "mtime": 1796925388.4903667,
-    "seen": 1796926467.918572,
-    "ast_hash": "ddcf8bc5e0498201db8acdab4f50e37c",
+    "mtime": 1796936627.3238192,
+    "seen": 1796937226.6040907,
+    "ast_hash": "7a6a03ed364ccf134d9b98dc6a789061",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/TableOwnershipTest.kt": {
@@ -2016,15 +2016,15 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/OrderLifecycle.kt": {
-    "mtime": 1796925388.5827782,
-    "seen": 1796926467.91886,
-    "ast_hash": "b0597776a58b54257be73fce150b3508",
+    "mtime": 1796936531.2703526,
+    "seen": 1796937226.6413236,
+    "ast_hash": "d97ae96ef1d54f0a3088afa75b532c02",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/OrderService.kt": {
-    "mtime": 1796925388.58479,
-    "seen": 1796926467.9188619,
-    "ast_hash": "fcf4e84d7ddae0229a11c51001b374de",
+    "mtime": 1796936526.601021,
+    "seen": 1796937226.6413274,
+    "ast_hash": "7613395db629b2ebeb17963aab0c9dde",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/Ports.kt": {
@@ -2286,9 +2286,9 @@
     "semantic_hash": ""
   },
   "erp/stock/src/test/kotlin/erp/stock/domain/StockDomainTest.kt": {
-    "mtime": 1796925388.6338212,
-    "seen": 1796926467.919008,
-    "ast_hash": "c0ca01f63f045c7cc054ff4e07689878",
+    "mtime": 1796936627.32332,
+    "seen": 1796937226.6605868,
+    "ast_hash": "5242c5c95bd5b1471ef07d8a466a9f77",
     "semantic_hash": ""
   },
   "frontend/e2e/portrait.spec.ts": {
@@ -3078,9 +3078,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/production/src/domain/order.ts": {
-    "mtime": 1796925388.7078736,
-    "seen": 1796926467.919314,
-    "ast_hash": "a5096f9e00994e76e370c598f2dcda63",
+    "mtime": 1796936745.6266682,
+    "seen": 1796937226.7104912,
+    "ast_hash": "1147d1b78a0561e1f57dc8aa4a0e2937",
     "semantic_hash": ""
   },
   "frontend/packages/production/src/index.ts": {
@@ -3198,8 +3198,8 @@
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/api/schema.d.ts": {
-    "mtime": 1796931381.7031376,
-    "seen": 1796932159.4188278,
+    "mtime": 1796933994.4159174,
+    "seen": 1796937226.7155082,
     "ast_hash": "1eb786764f413382ac03044fa62677e3",
     "semantic_hash": ""
   },
@@ -3366,9 +3366,9 @@
     "semantic_hash": "165a8aab0d8c2d4de011268a5347f56c"
   },
   "frontend/packages/stock/src/components/MaterialStock.tsx": {
-    "mtime": 1796931461.9016573,
-    "seen": 1796932159.4262602,
-    "ast_hash": "d2b5c5fe70c0b62d749e385349ddbef4",
+    "mtime": 1796932612.2089605,
+    "seen": 1796937226.7229207,
+    "ast_hash": "1311560591c1873d8b707381d715651f",
     "semantic_hash": ""
   },
   "frontend/packages/stock/src/components/ProductStock.tsx": {
@@ -4116,9 +4116,9 @@
     "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/domain/ReservableAccount.kt": {
-    "mtime": 1796926263.8358388,
-    "seen": 1796926467.9189966,
-    "ast_hash": "df8d8ee91c01a376480b5204c769285d",
+    "mtime": 1796936651.0178804,
+    "seen": 1796937226.659117,
+    "ast_hash": "e58a6ca972121dc48fca37184cb1df43",
     "semantic_hash": ""
   },
   "frontend/tests/lint-rules.test.ts": {
@@ -4230,9 +4230,9 @@
     "semantic_hash": ""
   },
   "erp/stock-api/src/main/kotlin/erp/stock/api/PartStockApi.kt": {
-    "mtime": 1796925388.6163118,
-    "seen": 1796926467.9189515,
-    "ast_hash": "a7b101bd56bcc473ff73dc44b0e44f16",
+    "mtime": 1796936454.5840728,
+    "seen": 1796937226.6525016,
+    "ast_hash": "c2b1afaf5b7440ea5d223d05f1aaff40",
     "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/adapters/persistence/JdbcPieceMovements.kt": {
@@ -4746,9 +4746,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/adapters/web/OrderMaterialsController.kt": {
-    "mtime": 1796925388.579765,
-    "seen": 1796926467.9188457,
-    "ast_hash": "7523ec470f5645d569a62c99cc98a85a",
+    "mtime": 1796936506.2378685,
+    "seen": 1796937226.6394584,
+    "ast_hash": "ea50673a4ecc6fd4b371a4ac5861652c",
     "semantic_hash": ""
   },
   "frontend/e2e/order-shortage.spec.ts": {
@@ -5046,9 +5046,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/production/src/components/ReportReversal.tsx": {
-    "mtime": 1796925388.7043731,
-    "seen": 1796926467.9192975,
-    "ast_hash": "d1a71ac2428979a263bd36871399bd58",
+    "mtime": 1796936745.626166,
+    "seen": 1796937226.7079885,
+    "ast_hash": "dd9f05b5ad64a88e386496901b54f024",
     "semantic_hash": ""
   },
   "frontend/packages/production/src/components/StageHistory.tsx": {
@@ -5064,9 +5064,9 @@
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/ExcessStockFlowTest.kt": {
-    "mtime": 1796931423.403386,
-    "seen": 1796932159.294937,
-    "ast_hash": "7ea32f700c8603e53585bac3d108df91",
+    "mtime": 1796936444.0514212,
+    "seen": 1796937226.5954168,
+    "ast_hash": "4a0fac6dad487d618d5cab87d77a43b9",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/PartStageStockTest.kt": {
@@ -5100,9 +5100,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/OrderStockParts.kt": {
-    "mtime": 1796925388.5852945,
-    "seen": 1796926467.918865,
-    "ast_hash": "f996b88fa0ff3233e3cc75a21721bf21",
+    "mtime": 1796936506.2358687,
+    "seen": 1796937226.6413302,
+    "ast_hash": "e571dee7f0d2d29be0701634ddf4c758",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/domain/ExcessCost.kt": {
@@ -5160,9 +5160,9 @@
     "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/application/PartEntryService.kt": {
-    "mtime": 1796925388.625314,
-    "seen": 1796926467.9189777,
-    "ast_hash": "9dffadfd5a4905bd6a3d81ec3f17dfef",
+    "mtime": 1796936543.2826805,
+    "seen": 1796937226.6563401,
+    "ast_hash": "b1042a34a3702179a0f9e3b64c8ca244",
     "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/domain/PartStages.kt": {
@@ -5241,6 +5241,12 @@
     "mtime": 1796931747.56609,
     "seen": 1796932159.3811939,
     "ast_hash": "421463a69d9b08ac18ea93219c7828f5",
+    "semantic_hash": ""
+  },
+  "erp/production/src/main/kotlin/erp/production/application/ReleasePreview.kt": {
+    "mtime": 1796936526.6015213,
+    "seen": 1796937226.6420524,
+    "ast_hash": "4403ca44df048e0f5f2cbd6779f32fb2",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
