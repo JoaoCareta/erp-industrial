@@ -43,7 +43,7 @@ function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
             <li key={input.materialId}>
               {materials[i].material.value.name} ·{" "}
               {line.plate
-                ? "1 " + unit + " a cada " + counted(sheet.piecesPerPlate ?? 0, "peça", "peças")
+                ? "1 " + unit + " a cada " + counted(Number(sheet.piecesPerPlate), "peça", "peças")
                 : displayQuantity(decimalFromNumber(input.perPiece ?? 0), unit)}{" "}
               · Consumido em {consumedAt(line, sheet.steps)}
             </li>

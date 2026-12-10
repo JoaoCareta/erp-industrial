@@ -110,7 +110,8 @@ export function subproductOrders(items: DraftShortage[], published: PublishedPro
 }
 
 /** O material está com o estoque negativo, que a entrada cobre antes de chegar à OS (só a OS em rascunho traz o disponível). */
-export const isNegative = (m: DraftShortage) => (m.available ?? "").startsWith("-");
+export const isNegative = (m: DraftShortage): m is DraftShortage & { available: string } =>
+  (m.available ?? "").startsWith("-");
 
 /** Título da etapa de liberação conforme o estado da OS e o início da execução. */
 export function releaseHeading(order: Order, started: boolean): string {

@@ -548,6 +548,8 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(cardCount(card("1", "0"))).toBe("1 disponível");
     expect(cardCount(card("1", "5"))).toBe("1 + 5 excedente disponíveis");
     expect(cardCount(card("100", "0"))).toBe("100 disponíveis");
+    const single = card("1", "0");
+    expect(cardCount({ ...single, step: { ...single.step, excess: undefined } })).toBe("1 disponível");
     expect(cardCount(card("100", "0", true))).toBe("40 concluídas");
     const one = card("100", "0", true);
     expect(cardCount({ ...one, step: { ...one.step, completed: "1" } })).toBe("1 concluída");

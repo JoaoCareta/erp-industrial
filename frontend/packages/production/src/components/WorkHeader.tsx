@@ -11,6 +11,7 @@ export function WorkHeader({ work, target }: Readonly<{ work: Execution; target:
   const navigate = useNavigate();
   const canOpenOrder = useAllowed("orders.open", "production.read");
   const piece = work.pieces.find((p) => p.pieceIndex === target.pieceIndex);
+  const lot = piece?.total ?? 0;
   return (
     <div className="order-summary">
       <div>
@@ -35,10 +36,8 @@ export function WorkHeader({ work, target }: Readonly<{ work: Execution; target:
       <div className="order-lot">
         <span className="order-label">{piece?.product ? "Kits no lote" : "Quantidade da peça no lote"}</span>
         <strong>
-          {integerFormat.format(BigInt(piece?.total ?? 0))}{" "}
-          {piece?.product
-            ? pluralOf(Number(piece.total), "kit", "kits")
-            : pluralOf(Number(piece?.total ?? 0), "peça", "peças")}
+          {integerFormat.format(BigInt(lot))}{" "}
+          {piece?.product ? pluralOf(Number(lot), "kit", "kits") : pluralOf(Number(lot), "peça", "peças")}
         </strong>
       </div>
     </div>

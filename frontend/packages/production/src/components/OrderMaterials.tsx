@@ -56,8 +56,8 @@ function ShortageNotice({ items, actions }: Readonly<{ items: DraftShortage[]; a
       <p>{shortageText(items)}</p>
       {negative.map((m) => (
         <p key={m.materialId}>
-          {"Estoque negativo de " + m.name + " (" + displayQuantity(m.available ?? "0", m.unitCode) + "): "}a entrada
-          cobre primeiro o negativo, antes de chegar à OS.
+          {"Estoque negativo de " + m.name + " (" + displayQuantity(m.available, m.unitCode) + "): "}a entrada cobre
+          primeiro o negativo, antes de chegar à OS.
         </p>
       ))}
       {actions && canCreate && <SubproductOrders items={items} />}
