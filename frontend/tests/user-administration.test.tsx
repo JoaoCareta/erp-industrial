@@ -49,7 +49,7 @@ const directory = {
       members: 0,
     },
   ],
-  sectors: [{ id: "s1", name: "Pintura", productionStep: true }],
+  sectors: [{ id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [] }],
   modules: [
     {
       id: "board",
@@ -540,8 +540,8 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
 
 test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante", async () => {
   const sectors = [
-    { id: "s1", name: "Pintura", productionStep: true },
-    { id: "s2", name: "Corte", productionStep: true },
+    { id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [] },
+    { id: "s2", name: "Corte", productionStep: true, cutting: false, parameters: [] },
   ];
   const api = server(() => ({ ...directory, sectors }));
   renderWithPlant(<UserAdministration />, { api: api });
@@ -584,6 +584,54 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
   );
   fireEvent.click(await screen.findByRole("button", { name: "Editar equipe" }));
   expect(await screen.findByText("Sem perfil", { selector: ".ua-member small" })).toBeDefined();
+});
+
+test("o setor cadastra os parâmetros do cartão da etapa e a marca de corte a laser", async () => {
+  const sectors = [
+    { id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [{ kind: "info", name: "Cor" }] },
+    { id: "adm", name: "Escritório", productionStep: false, cutting: false, parameters: [] },
+  ];
+  const api = server(() => ({ ...directory, sectors }));
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  expect(screen.queryByRole("button", { name: "Parâmetros de Escritório" })).toBeNull();
+  const toggle = screen.getByRole("button", { name: "Parâmetros de Pintura" });
+  expect(toggle.textContent).toContain("Parâmetros (1)");
+  fireEvent.click(toggle);
+  const form = screen.getByRole("form", { name: "Parâmetros de Pintura" });
+  expect(within(form).queryByText("Cálculo do corte a laser (do sistema)")).toBeNull();
+  fireEvent.click(within(form).getByRole("checkbox", { name: "Setor de corte a laser" }));
+  expect(within(form).getByText("Cálculo do corte a laser (do sistema)")).toBeDefined();
+  const include = within(form).getByRole("button", { name: "Incluir parâmetro" });
+  for (const [kind, name] of [
+    ["material", " Tinta "],
+    ["number", "Demãos"],
+    ["time", "CÓR"],
+  ]) {
+    fireEvent.click(include);
+    const row = within(form).getAllByRole("combobox").length;
+    fireEvent.change(within(form).getByLabelText(`Tipo do parâmetro ${row}`), { target: { value: kind } });
+    fireEvent.change(within(form).getByLabelText(`Nome do parâmetro ${row}`), { target: { value: name } });
+  }
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
+  expect(within(form).getByRole("alert").textContent).toBe("Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.");
+  expect(api.mock.calls.some(([, m]) => m === "PUT")).toBe(false);
+  fireEvent.click(within(form).getByRole("button", { name: "Remover parâmetro 4" }));
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "PUT")).toEqual([
+      "user-administration/sectors/s1",
+      "PUT",
+      {
+        cutting: true,
+        parameters: [
+          { kind: "info", name: "Cor" },
+          { kind: "material", name: "Tinta" },
+          { kind: "number", name: "Demãos" },
+        ],
+      },
+    ]),
+  );
 });
 
 test("sem setores, a tela de equipes orienta a cadastrar o setor primeiro", async () => {
@@ -688,7 +736,7 @@ test("a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores", 
 });
 
 test("o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê", async () => {
-  const sectors = [...directory.sectors, { id: "s2", name: "Corte", productionStep: true }];
+  const sectors = [...directory.sectors, { id: "s2", name: "Corte", productionStep: true, cutting: false, parameters: [] }];
   const api = server((_path, method) => {
     if (method === "DELETE") throw new ApiError(409);
     return { ...directory, sectors };

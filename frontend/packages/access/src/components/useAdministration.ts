@@ -4,6 +4,7 @@ import { saveDirectoryEntry } from "../api";
 import {
   administrationError,
   type DirectoryKind,
+  type DirectorySector,
   type PersonInput,
   type ProfileInput,
   type Screen,
@@ -16,7 +17,11 @@ export type DirectoryCommand = {
   /** Sem `revision` (setor), a exclusão vai sem revisão. */
   item?: { id: string; revision?: number };
   data?:
-    PersonInput | TeamInput | ProfileInput | { name: string; productionStep: boolean } | { productionStep: boolean };
+    | PersonInput
+    | TeamInput
+    | ProfileInput
+    | { name: string; productionStep: boolean }
+    | Partial<Pick<DirectorySector, "productionStep" | "cutting" | "parameters">>;
 };
 
 type Entry = { id: string; body?: object; revision?: number };

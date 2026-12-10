@@ -1,4 +1,5 @@
 import { Status } from "@erp/shared/api/http";
+import type { components } from "@erp/shared/api/schema";
 
 export type Capability =
   | "people.write"
@@ -38,12 +39,16 @@ export type Profile = Named & {
   /** Quantas pessoas usam o perfil. */
   members: number;
 };
+/**
+ * Setor da unidade: `productionStep` falso é setor administrativo, fora das etapas do roteiro da Engenharia; `cutting` e
+ * `parameters` são o bloco do corte a laser e os campos que o cartão da etapa do setor mostra na ficha.
+ */
+export type DirectorySector = components["schemas"]["DirectorySector"];
 export type Directory = {
   capabilities: Capability[];
   teams: Team[];
   profiles: Profile[];
-  /** `productionStep` falso: setor administrativo, fora das etapas do roteiro da Engenharia. */
-  sectors: (Named & { productionStep: boolean })[];
+  sectors: DirectorySector[];
   modules: AccessModule[];
 };
 export type PersonInput = Pick<Person, "name" | "login" | "administrator" | "teamIds" | "rules"> & {

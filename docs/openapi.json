@@ -290,7 +290,7 @@
     },
     "/api/units/{plant}/user-administration/sectors/{id}": {
       "put": {
-        "summary": "Marcar se o setor é etapa da produção; o que não é fica fora do roteiro da Engenharia",
+        "summary": "Trocar as marcas do setor (etapa da produção, corte a laser) e os parâmetros que o cartão da etapa dele mostra; o campo ausente fica como está",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
@@ -311,8 +311,16 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {"productionStep": {"type": "boolean"}},
-                "required": ["productionStep"]
+                "properties": {
+                  "productionStep": {"type": "boolean", "description": "Falso: setor administrativo, fora das etapas do roteiro."},
+                  "cutting": {"type": "boolean", "description": "Setor de corte a laser: a etapa dele leva o cálculo do corte."},
+                  "parameters": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "description": "Lista inteira dos parâmetros; nomes diferentes sem contar caixa e acento, de 1 a 80 caracteres.",
+                    "items": {"$ref": "#/components/schemas/SectorParameter"}
+                  }
+                }
               }
             }
           }
@@ -7796,9 +7804,11 @@
         "properties": {
           "id": {"type": "string"},
           "name": {"type": "string"},
-          "productionStep": {"type": "boolean", "description": "Falso: setor administrativo, fora das etapas do roteiro."}
+          "productionStep": {"type": "boolean", "description": "Falso: setor administrativo, fora das etapas do roteiro."},
+          "cutting": {"type": "boolean", "description": "Setor de corte a laser: a etapa dele leva o cálculo do corte."},
+          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/SectorParameter"}}
         },
-        "required": ["id", "name", "productionStep"]
+        "required": ["id", "name", "productionStep", "cutting", "parameters"]
       },
       "PartEntry": {
         "type": "object",
@@ -8467,7 +8477,8 @@
           "reversed": {
             "type": "boolean",
             "description": "O apontamento foi estornado; ausente quando não foi."
-          },
+          }
+,
           "excess": {
             "type": "integer",
             "format": "int32",
@@ -9647,10 +9658,24 @@
       },
       "RouteSector": {
         "type": "object",
-        "required": ["id", "name"],
+        "required": ["id", "name", "cutting", "parameters"],
         "properties": {
           "id": {"type": "string"},
-          "name": {"type": "string"}
+          "name": {"type": "string"},
+          "cutting": {"type": "boolean", "description": "Setor de corte a laser: a etapa dele leva o cálculo do corte."},
+          "parameters": {
+            "type": "array",
+            "description": "Campos que o cartão da etapa do setor mostra, na ordem do cadastro.",
+            "items": {"$ref": "#/components/schemas/SectorParameter"}
+          }
+        }
+      },
+      "SectorParameter": {
+        "type": "object",
+        "required": ["kind", "name"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["time", "material", "info", "number"]},
+          "name": {"type": "string", "minLength": 1, "maxLength": 80}
         }
       },
       "RouteStep": {
@@ -9659,20 +9684,25 @@
         "properties": {
           "name": {"type": "string"},
           "sectorId": {"type": "string", "nullable": true, "description": "Setor responsável; a ficha antiga, só com o nome, resolve o setor pelo nome"},
-          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/StepParameter"}}
+          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/StepParameter"}},
+          "cutting": {
+            "type": "boolean",
+            "description": "Etapa do setor de corte a laser: leva o tempo calculado do corte; sem nenhuma marcada, vale a etapa cujo nome menciona corte ou laser"
+          }
         }
       },
       "StepParameter": {
         "type": "object",
         "required": ["kind", "name"],
         "properties": {
-          "kind": {"type": "string", "enum": ["time", "material", "info"]},
+          "kind": {"type": "string", "enum": ["time", "material", "info", "number"]},
           "name": {"type": "string"},
           "minutes": {"type": "number", "nullable": true},
           "materialId": {"type": "string", "format": "uuid", "nullable": true},
           "unitId": {"type": "string", "format": "uuid", "nullable": true},
           "quantity": {"type": "number", "nullable": true},
-          "text": {"type": "string", "nullable": true}
+          "text": {"type": "string", "nullable": true},
+          "value": {"type": "number", "nullable": true, "description": "Valor do parâmetro Número: positivo, até 1000000 com duas casas"}
         }
       },
       "PieceLine": {
