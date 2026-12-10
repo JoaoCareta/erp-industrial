@@ -33,10 +33,19 @@ let availability: unknown = covered;
 const noEconomy = { saving: null, excess: null, net: null, materials: [] };
 /** Economia, Excesso e Economia líquida que o servidor devolve para a OS (Economia). */
 let economy: unknown = noEconomy;
+const idle = {
+  reports: [],
+  materials: [
+    { materialId: "mdf", name: "Placa de MDF", unitCode: "PL", initial: "30", consumed: "0", remaining: "30" },
+  ],
+};
+/** O andamento que o servidor devolve para a OS liberada. */
+let progress: unknown = idle;
 
 afterEach(() => {
   availability = covered;
   economy = noEconomy;
+  progress = idle;
   cleanup();
   sessionStorage.clear();
   vi.unstubAllGlobals();
@@ -55,22 +64,7 @@ function portal(handler: Handler, actions = grants, managed = false) {
       if (url.endsWith("/consumption")) return new Response(JSON.stringify(economy));
       if (/production-orders\/(materials\?|[^/]+\/materials$)/.test(url))
         return new Response(JSON.stringify(availability));
-      if (url.endsWith("/execution"))
-        return new Response(
-          JSON.stringify({
-            reports: [],
-            materials: [
-              {
-                materialId: "mdf",
-                name: "Placa de MDF",
-                unitCode: "PL",
-                initial: "30",
-                consumed: "0",
-                remaining: "30",
-              },
-            ],
-          }),
-        );
+      if (url.endsWith("/execution")) return new Response(JSON.stringify(progress));
       const result =
         url === "/api/me/context"
           ? { accountId: "operator", units }
@@ -822,4 +816,66 @@ test("a aba Consumo mostra as peças do estoque e o R$ só para quem vê custos"
   fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
   await screen.findByRole("table", { name: "Consumo da ordem" });
   expect(screen.queryByText(/Peças do estoque/)).toBeNull();
+});
+
+const cutReport = {
+  requestId: "cut",
+  pieceIndex: 0,
+  stepIndex: 1,
+  quantity: 40,
+  consumption: [],
+  actor: "Ana",
+  occurredAt: "2026-11-27T15:00:00Z",
+};
+const painting = {
+  ...idle,
+  pieces: [
+    {
+      pieceIndex: 0,
+      name: "Roda",
+      total: "400",
+      steps: [
+        { stepIndex: 0, name: "Corte", completed: "400", available: "0" },
+        { stepIndex: 1, name: "Pintura", completed: "40", available: "360" },
+      ],
+    },
+  ],
+  reports: [cutReport],
+};
+
+/** Revisão 6: a OS lista os apontamentos de todas as etapas, e quem corrige a OS estorna dali, sem passar pelo Kanban. */
+test("a OS lista os apontamentos por peça e etapa e estorna o apontamento errado", async () => {
+  progress = painting;
+  const sent: unknown[] = [];
+  portal(
+    (path, init) => {
+      if (path === base) return page([released]);
+      if (path.endsWith("/receipt-lines")) return [];
+      if (!/report-reversals\/[\w-]+$/.test(path)) return released;
+      sent.push(JSON.parse(String(init.body)));
+      progress = { ...painting, reports: [{ ...cutReport, reversed: true }] };
+      return progress;
+    },
+    [...grants, "production.correct"],
+  );
+  await open();
+  await click(/OS-0019/);
+  const history = await screen.findByRole("region", { name: "Apontamentos" });
+  expect(within(history).getByText("Roda · Pintura")).toBeTruthy();
+  expect(within(history).getByText("Ana")).toBeTruthy();
+  fireEvent.click(within(history).getByRole("button", { name: "Estornar" }));
+  await click("Estornar apontamento");
+  expect(await within(history).findByText("Estornado")).toBeTruthy();
+  expect(sent).toEqual([{ reportId: "cut" }]);
+  expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
+});
+
+test("sem orders.correct a OS lista os apontamentos sem Estornar", async () => {
+  progress = painting;
+  portal((path) => (path === base ? page([released]) : path.endsWith("/receipt-lines") ? [] : released));
+  await open();
+  await click(/OS-0019/);
+  const history = await screen.findByRole("region", { name: "Apontamentos" });
+  expect(within(history).getByText("Roda · Pintura")).toBeTruthy();
+  expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
 });
