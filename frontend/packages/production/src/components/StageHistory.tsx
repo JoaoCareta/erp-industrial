@@ -27,8 +27,10 @@ export function StageHistory({ work, target, reversed }: Readonly<Props>) {
     ? work.reports.filter((r) => r.pieceIndex === target.pieceIndex && r.stepIndex === target.stepIndex)
     : work.reports;
   const title = target ? "Apontamentos da etapa" : "Apontamentos";
+  // No Kanban, o histórico ocupa o lugar das peças; na OS, as peças estão lá e ele fica numa faixa própria, fora da impressão.
+  const place = target ? "order-pieces" : "order-reports no-print";
   return (
-    <section className="order-pieces work-history" aria-label={title}>
+    <section className={place + " work-history"} aria-label={title}>
       <h2>{title}</h2>
       {!reports.length && <p>{target ? "Nenhum apontamento nesta etapa." : "Nenhum apontamento nesta OS."}</p>}
       {reports.map((r) => (

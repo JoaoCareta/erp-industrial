@@ -184,6 +184,13 @@
 .order-pieces {
   grid-area: pieces;
 }
+/* Os apontamentos de toda a OS: uma faixa inteira depois das outras seções, nunca a área das peças. */
+.order-columns > .order-reports {
+  grid-column: 1 / -1;
+}
+.work-history h2 {
+  margin-bottom: 1rem;
+}
 .order-stage {
   border-inline-start: 0.32rem solid var(--accent);
 }
