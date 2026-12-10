@@ -7,19 +7,24 @@ export type SearchItem = { id: string; value: { code: string; name: string; acti
 
 const format = (item: SearchItem) => item.value.code + " · " + item.value.name;
 
-/** Busca por código ou nome entre itens ativos. O campo só é válido com um item escolhido da lista. */
+/**
+ * Busca por código ou nome entre itens ativos. O campo só é válido com um item escolhido da lista; o [optional] vale também
+ * vazio, e apagar o texto desfaz a escolha (`choose("")`).
+ */
 export function ItemSearch({
   label,
   items,
   id,
   choose,
   create,
+  optional = false,
 }: Readonly<{
   label: string;
   items: SearchItem[];
   id: string;
   choose: (id: string) => void;
   create: { label: string; open: () => void };
+  optional?: boolean;
 }>) {
   const selected = items.find((item) => item.id === id);
   const [query, setQuery] = useState(selected ? format(selected) : "");
@@ -41,7 +46,7 @@ export function ItemSearch({
         <span>
           <input
             ref={input}
-            required
+            required={!optional}
             placeholder="Digite o código ou o nome"
             value={query}
             onFocus={(event) => event.target.select()}
@@ -49,8 +54,10 @@ export function ItemSearch({
               const text = event.target.value;
               setQuery(text);
               setOpen(true);
+              const cleared = optional && !text.trim();
+              if (cleared && selected) choose("");
               event.target.setCustomValidity(
-                selected && text === format(selected) ? "" : "Selecione um item da lista.",
+                cleared || (selected && text === format(selected)) ? "" : "Selecione um item da lista.",
               );
             }}
           />

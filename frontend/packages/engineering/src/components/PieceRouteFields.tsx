@@ -4,7 +4,7 @@ import type { Catalog, Kind } from "../domain/catalog";
 import { cutCapacity, cuttingMinutesPerKit, cuttingStep } from "../domain/cutting";
 import type { Piece } from "../domain/sheet";
 import { RouteEditor } from "./RouteEditor";
-import type { Per } from "./StepParameters";
+import type { Per } from "./StepUnit";
 
 type Props = {
   piece: Piece;
@@ -20,36 +20,41 @@ const cutFields = [
   ["minutesPerCut", "Minutos por corte"],
 ] as const;
 
-/** Campos de corte, no cartão da etapa de corte: o tempo calculado soma-se aos parâmetros de tempo dela. */
+/**
+ * O cálculo do corte a laser, no cartão da etapa de corte (a do setor marcado como de corte a laser ou, sem marca, a que o
+ * nome indica): o tempo calculado soma-se aos parâmetros de tempo dela.
+ */
 function CutFields({ piece, update, per }: Readonly<Pick<Props, "piece" | "update"> & { per: Per }>) {
   const minutes = cuttingMinutesPerKit(piece, cuttingStep(piece.steps) ?? "");
   return (
-    <details>
-      <summary>Parâmetros de corte</summary>
-      {cutFields.map(([key, label]) => (
-        <label key={key}>
-          {label}
-          <input
-            type="number"
-            min="0"
-            step={key === "piecesPerPlate" ? 1 : TYPED_STEP}
-            value={piece[key] ?? ""}
-            onChange={(e) =>
-              update({
-                ...piece,
-                ...(key === "piecesPerPlate" ? { piecesPerCut: undefined } : {}),
-                [key]: e.target.value ? Number(e.target.value) : undefined,
-              })
-            }
-          />
-        </label>
-      ))}
+    <div className="step-cut">
+      <span className="step-group-title">Cálculo do corte a laser</span>
+      <div className="row pricing-fields">
+        {cutFields.map(([key, label]) => (
+          <label key={key}>
+            {label}
+            <input
+              type="number"
+              min="0"
+              step={key === "piecesPerPlate" ? 1 : TYPED_STEP}
+              value={piece[key] ?? ""}
+              onChange={(e) =>
+                update({
+                  ...piece,
+                  ...(key === "piecesPerPlate" ? { piecesPerCut: undefined } : {}),
+                  [key]: e.target.value ? Number(e.target.value) : undefined,
+                })
+              }
+            />
+          </label>
+        ))}
+      </div>
       <p>
         Peças por corte (duas placas): {cutCapacity(piece) ?? "—"}. Tempo calculado do corte:{" "}
         {minutes === undefined ? "—" : minutes.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} min por {per},
         somado aos parâmetros de tempo da etapa.
       </p>
-    </details>
+    </div>
   );
 }
 

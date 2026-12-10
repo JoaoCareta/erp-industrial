@@ -61,7 +61,7 @@ describe("ficha da peça no editor", () => {
         { key: 2, materialId: "cola", unitId: "kg", perPiece: "0.01", step: "montagem", plate: false },
       ],
     });
-    const sectors = [{ id: "mont", name: "Montagem" }];
+    const sectors = [{ id: "mont", name: "Montagem", cutting: false, parameters: [] }];
     const bare = editPart(
       { inputs: [{ materialId: "cola", unitId: "kg", perPiece: 1 }], steps: [{ name: "montagem" }] },
       sectors,

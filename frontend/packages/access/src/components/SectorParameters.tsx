@@ -27,8 +27,8 @@ function CutBlock() {
         <li>Minutos por corte</li>
       </ul>
       <p>
-        Calculam o tempo por peça (minutos por corte ÷ 2 × peças por placa), as placas que a OS consome e o
-        Planejamento laser. Para tirar, desmarque &quot;Setor de corte a laser&quot;.
+        Calculam o tempo por peça (minutos por corte ÷ 2 × peças por placa), as placas que a OS consome e o Planejamento
+        laser. Para tirar, desmarque &quot;Setor de corte a laser&quot;.
       </p>
     </div>
   );

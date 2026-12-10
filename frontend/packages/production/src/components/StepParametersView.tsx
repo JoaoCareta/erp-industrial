@@ -7,11 +7,12 @@ type Props = { parameters: StepParameter[]; materials: MaterialUse[]; cardQuanti
 const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
 
 /**
- * Informativos, tempo e material previsto da etapa para as unidades do cartão. Na visão do setor a execução não traz os
+ * Informativos, números, tempo e material previsto da etapa para as unidades do cartão. Na visão do setor a execução não traz os
  * materiais da OS: o material aparece pelo nome do parâmetro, sem unidade.
  */
 function value(parameter: StepParameter, { materials, cardQuantity, perKit }: Omit<Props, "parameters">): string {
   if (parameter.kind === "info") return parameter.text ?? "";
+  if (parameter.kind === "number") return decimal.format(parameter.value ?? 0);
   if (parameter.kind === "time") return decimal.format(plannedMinutes(parameter, cardQuantity, perKit)) + " min";
   const planned = decimal.format(plannedMaterial(parameter, cardQuantity, perKit));
   const material = materials.find((m) => m.materialId === parameter.materialId);

@@ -3,7 +3,7 @@ import type { Catalog, Kind } from "../domain/catalog";
 import { cleanText, normalizeSteps, standardSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
 import { SectorSteps, TypedSteps } from "./SectorSteps";
 import { StepCard } from "./StepCard";
-import { StepUnit, type Per } from "./StepParameters";
+import { StepUnit, type Per } from "./StepUnit";
 
 type Props = {
   title?: string;
@@ -11,8 +11,7 @@ type Props = {
   update: (steps: RouteStep[]) => void;
   all: Catalog;
   onCatalog: (kind: Kind) => void;
-  /** Campos a mais no cartão de uma etapa, como os do corte. */
-  /** O conteúdo a mais no cartão de uma etapa, pelo nome dela. */
+  /** O conteúdo a mais no cartão de uma etapa, pelo nome dela: o bloco do corte. */
   extra?: { step?: string; node: ReactNode };
   /** Unidade do tempo e do material dos parâmetros: por kit no produto, por peça ou por unidade do subproduto. */
   per?: Per;

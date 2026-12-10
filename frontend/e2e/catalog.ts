@@ -39,16 +39,27 @@ export async function countingUnit(request: APIRequestContext, authorization: st
 }
 
 /**
- * Cadastra um setor para cada etapa: a ficha só publica etapa com setor conhecido, e a etapa em texto (formato antigo)
- * acha o setor pelo nome. O setor que já existe volta como está.
+ * Cadastra um setor para cada etapa, com os [parameters] que o cartão da etapa dele mostra (por padrão, o Tempo): a ficha
+ * só publica etapa com setor conhecido, e a etapa em texto (formato antigo) acha o setor pelo nome. O setor que já existe
+ * volta como está e recebe os parâmetros.
  */
-export async function stepSectors(request: APIRequestContext, authorization: string, names: string[]) {
-  const responses = await Promise.all(
-    names.map((name) =>
-      request.post("/api/units/eduk/user-administration/sectors", { headers: { authorization }, data: { name } }),
-    ),
+export async function stepSectors(
+  request: APIRequestContext,
+  authorization: string,
+  names: string[],
+  parameters = [{ kind: "time", name: "Tempo" }],
+) {
+  const path = "/api/units/eduk/user-administration/sectors";
+  const headers = { authorization };
+  await Promise.all(
+    names.map(async (name) => {
+      const created = await request.post(path, { headers, data: { name } });
+      expect(created.ok(), created.statusText()).toBe(true);
+      const { id } = (await created.json()) as { id: string };
+      const updated = await request.put(path + "/" + id, { headers, data: { parameters } });
+      expect(updated.ok(), updated.statusText()).toBe(true);
+    }),
   );
-  for (const response of responses) expect(response.ok(), response.statusText()).toBe(true);
 }
 
 /** Aponta todas as etapas da OS liberada: a conferência só aceita o que a última etapa concluiu. */
@@ -78,12 +89,14 @@ export async function finishRouting(request: APIRequestContext, authorization: s
 export const stepCard = (page: Page, step: string, scope: Page | Locator = page) =>
   scope.locator("fieldset.route-step").filter({ has: page.locator("legend").getByText(step, { exact: true }) });
 
-/** Dá à etapa [step] um parâmetro Tempo com [minutes] minutos por [per] (peça, unidade ou kit), no cartão dela. */
+/**
+ * Preenche o campo Tempo que o setor da etapa [step] cadastrou ([stepSectors]) com [minutes] minutos por [per] (peça,
+ * unidade ou kit), no cartão dela.
+ */
 export async function stepTime(page: Page, step: string, minutes: string, per = "peça") {
-  const card = stepCard(page, step);
-  await card.getByRole("button", { name: "Incluir parâmetro", exact: true }).click();
-  await card.getByLabel("Nome do parâmetro", { exact: true }).fill("Tempo");
-  await card.getByLabel("Minutos por " + per, { exact: true }).fill(minutes);
+  await stepCard(page, step)
+    .getByLabel("Tempo (min por " + per + ")", { exact: true })
+    .fill(minutes);
 }
 
 /**

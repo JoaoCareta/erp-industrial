@@ -31,7 +31,7 @@ const sent = {
   inputs: [sheet.inputs[0], { ...sheet.inputs[1], perPiece: 0.01 }],
   steps: [
     { name: "corte", sectorId: null, parameters: [] },
-    { name: "montagem", sectorId: null, parameters: [{ kind: "time", name: "Montar", minutes: 2 }] },
+    { name: "montagem", sectorId: "montagem", parameters: [{ kind: "time", name: "Montar", minutes: 2 }] },
   ],
   piecesPerPlate: 33,
   minutesPerCut: 57,
@@ -68,6 +68,12 @@ const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 const consumedIn = () => screen.getAllByLabelText<HTMLSelectElement>("Consumido em").map((select) => select.value);
 
+/** Os campos do setor Montagem: o tempo vai na etapa; a Cola, material, vai nos insumos da peça (decisão D1). */
+const assemblyFields = [
+  { kind: "time", name: "Montar" },
+  { kind: "material", name: "Cola" },
+];
+
 /** Abre a Engenharia na ficha da peça Chalé, com [versions] publicadas e as leituras de custo [costs]. */
 async function openPart(versions: number[], actions: Action[], costs: Record<string, unknown> = {}) {
   const write = vi.fn();
@@ -75,6 +81,7 @@ async function openPart(versions: number[], actions: Action[], costs: Record<str
     "catalog/material": [painted, glue],
     "catalog/unit": [plate, kilo],
     "catalog/part": [chalet, house],
+    "route-steps": [{ id: "montagem", name: "Montagem", cutting: false, parameters: assemblyFields }],
     "parts/chale/versions": versions,
     "parts/chale/versions/1": snapshot,
     "parts/chale/draft": { draft: null },
@@ -116,11 +123,12 @@ test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e a pl
   change("Peças por placa", "33");
   change("Minutos por corte", "57");
   const assembly = within(screen.getByRole("group", { name: "montagem" }));
-  fireEvent.click(assembly.getByRole("button", { name: "Incluir parâmetro" }));
-  // O material da peça vai no insumo, com "Consumido em": a etapa só tem tempo e informativo.
-  expect(assembly.queryByRole("option", { name: "Material" })).toBeNull();
-  fireEvent.change(assembly.getByLabelText("Nome do parâmetro"), { target: { value: "Montar" } });
-  fireEvent.change(assembly.getByLabelText("Minutos por peça"), { target: { value: "2" } });
+  // O material da peça vai no insumo, com "Consumido em": o cartão lista o insumo consumido na etapa.
+  expect(assembly.getByText("Cola (material) · nos insumos da peça")).toBeTruthy();
+  expect(assembly.getByText(/^Cola · 0,01 KG por peça/)).toBeTruthy();
+  expect(assembly.queryByLabelText("Quantidade de Cola por peça")).toBeNull();
+  expect(within(screen.getByRole("group", { name: "corte" })).getByText("Cálculo do corte a laser")).toBeTruthy();
+  fireEvent.change(assembly.getByLabelText("Montar (min por peça)"), { target: { value: "2" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -130,6 +138,17 @@ test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e a pl
   });
   expect(write).toHaveBeenLastCalledWith("parts/chale/drafts/d1/publication", "POST", { revision: 1 });
   expect(write).toHaveBeenCalledTimes(2);
+});
+
+test("o cartão da etapa cria o insumo já consumido nela", async () => {
+  await openPart([], ["engineering.edit"]);
+  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "montagem" }));
+  const assembly = within(screen.getByRole("group", { name: "montagem" }));
+  expect(assembly.getByText("Nenhum insumo consumido em montagem.")).toBeTruthy();
+  fireEvent.click(assembly.getByRole("button", { name: "Adicionar insumo em montagem" }));
+  expect(consumedIn()).toEqual(["corte", "montagem"]);
+  expect(screen.getAllByLabelText("Insumo da peça")).toHaveLength(2);
 });
 
 test("a versão publicada mostra os insumos, onde são consumidos e o custo por peça", async () => {

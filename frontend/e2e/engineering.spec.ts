@@ -79,6 +79,8 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
   };
   // A ficha da peça só publica com o setor de cada etapa: o lixamento da Roda V2 ganha o setor dele.
   await stepSectors(page.request, headers.authorization, ["lixamento"]);
+  // O setor da embalagem cadastra o material Filme: o cartão da etapa dele mostra a busca e a quantidade por kit.
+  await stepSectors(page.request, headers.authorization, ["Filmagem"], [{ kind: "material", name: "Filme" }]);
   await publishPart("RO", ["corte", "pintura"]);
   await publishPart("BA", ["montagem"]);
   await field("Produto pai").selectOption({ label: "Kit" });
@@ -131,13 +133,10 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
   await productRoute.getByLabel("Nova etapa", { exact: true }).fill("Embalagem");
   await productRoute.getByRole("button", { name: "Incluir etapa", exact: true }).click();
   const packing = stepCard(page, "Embalagem", productRoute);
-  await packing.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: "Montagem" });
-  await packing.getByRole("button", { name: "Incluir parâmetro", exact: true }).click();
-  await packing.getByRole("combobox", { name: "Tipo do parâmetro", exact: true }).selectOption({ label: "Material" });
-  await packing.getByLabel("Nome do parâmetro", { exact: true }).fill("Filme");
-  await packing.getByLabel("Material da etapa", { exact: true }).fill("MDF");
+  await packing.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: "Filmagem" });
+  await packing.getByLabel("Filme", { exact: true }).fill("MDF");
   await packing.getByRole("button", { name: "MDF · Painel", exact: true }).click();
-  await packing.getByLabel("Quantidade do material por kit", { exact: true }).fill("0.25");
+  await packing.getByLabel("Quantidade de Filme por kit", { exact: true }).fill("0.25");
   await field("Quantidade por kit").last().fill("0.75");
   await click("Publicar ficha");
   await click("Consultar V2");

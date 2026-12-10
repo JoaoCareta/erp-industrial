@@ -108,3 +108,134 @@
   border: 1px solid var(--control-edge);
   border-radius: 0.3rem;
 }
+
+/*
+ * Cartão da etapa: o nome (alça de arrastar) e o "Excluir etapa" na mesma linha, o setor embaixo e os campos do setor num
+ * bloco próprio. O que a etapa grava e o setor não tem fica em "Fora do setor".
+ */
+.route-preview fieldset.route-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem 1rem;
+}
+.route-step > legend {
+  width: auto;
+  margin: 0;
+}
+.route-editor > .row {
+  margin-block: 0.5rem 0.75rem;
+}
+.route-step > .step-remove {
+  grid-column: 2;
+  grid-row: 1;
+}
+.route-step > :not(legend, .step-remove) {
+  grid-column: 1 / -1;
+}
+.route-step > label {
+  justify-self: start;
+  margin: 0;
+}
+.route-step details {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+}
+.route-step details > * + * {
+  margin-top: 0.75rem;
+}
+.route-step details .row {
+  gap: 0.75rem 0.9rem;
+}
+.route-step details label {
+  margin: 0;
+}
+.route-step details label input {
+  width: 100%;
+  min-width: 8.5rem;
+}
+.route-step details p {
+  font-size: 0.9rem;
+}
+/* Os grupos do bloco (corte, campos simples, materiais) separados por uma linha tracejada. */
+.route-step details > :not(summary) + :not(summary) {
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--edge);
+}
+.step-cut,
+.step-materials {
+  display: grid;
+  gap: 0.75rem;
+}
+.step-group-title {
+  display: block;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.step-inputs,
+.step-outside {
+  display: grid;
+  gap: 0.5rem;
+}
+.step-inputs ul,
+.step-outside ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step-inputs li,
+.step-outside li {
+  color: var(--text);
+}
+.step-inputs li small {
+  color: var(--muted);
+}
+.step-inputs > button {
+  justify-self: start;
+}
+.step-material {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 0.9rem;
+}
+.step-material .item-search {
+  width: 22rem;
+  margin: 0;
+}
+.step-material .item-search label input {
+  min-width: 0;
+}
+.step-material .unit {
+  margin-top: 2.2rem;
+  color: var(--muted);
+}
+.step-outside {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--control-edge);
+  background: var(--panel);
+}
+.step-outside li {
+  display: grid;
+  grid-template-columns: 20rem auto;
+  justify-content: start;
+  align-items: center;
+  gap: 0.75rem;
+}
+.step-outside li button {
+  min-height: 2.1rem;
+  padding-block: 0.2rem;
+}
+.step-outside p {
+  font-size: 0.85rem;
+}
+@media (max-width: 760px) {
+  .step-outside li {
+    grid-template-columns: 1fr;
+  }
+}

@@ -4,7 +4,7 @@
  */
 export const PLATES_PER_CUT = 2;
 
-type NamedStep = { name: string };
+type NamedStep = { name: string; cutting?: boolean };
 
 export type CutParameters = {
   steps?: NamedStep[];
@@ -16,11 +16,11 @@ export type CutParameters = {
 };
 
 /**
- * Etapa de corte do roteiro, pela mesma regra do backend (`PieceLine.cuttingStep`): a primeira etapa
- * cujo nome contém "cort" ou "laser", ou a primeira etapa do roteiro.
+ * Etapa de corte do roteiro, pela mesma regra do backend (`cuttingStep`): a primeira marcada pelo setor de corte a laser;
+ * sem marca, a primeira cujo nome contém "cort" ou "laser", ou a primeira etapa do roteiro.
  */
 export function cuttingStep(steps: NamedStep[]): string | undefined {
-  return (steps.find((step) => isCuttingName(step.name)) ?? steps[0])?.name;
+  return (steps.find((step) => step.cutting) ?? steps.find((step) => isCuttingName(step.name)) ?? steps[0])?.name;
 }
 
 export function isCuttingName(step: string): boolean {

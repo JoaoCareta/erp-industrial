@@ -1,8 +1,10 @@
 import React, { useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Catalog, Kind } from "../domain/catalog";
+import { withSector } from "../domain/sectorFields";
 import type { RouteStep } from "../domain/sheet";
+import { OutsideParameters } from "./OutsideParameters";
+import { SectorFields } from "./SectorFields";
 import { SectorSteps } from "./SectorSteps";
-import { StepParameters } from "./StepParameters";
 
 type Props = {
   step: RouteStep;
@@ -12,12 +14,17 @@ type Props = {
   remove: () => void;
   all: Catalog;
   onCatalog: (kind: Kind) => void;
+  /** O bloco do corte, na etapa de corte. */
   children?: ReactNode;
 };
 
-/** Cartão de uma etapa: setor que a executa, parâmetros e exclusão. Etapa sem setor não publica. */
+/**
+ * Cartão de uma etapa: o setor que a executa e os campos que esse setor cadastrou; o que está gravado e o setor não tem
+ * fica em "Fora do setor". Etapa sem setor não publica.
+ */
 export function StepCard({ step, handle, update, remove, all, onCatalog, children }: Readonly<Props>) {
   const sectors = useContext(SectorSteps);
+  const sector = sectors.find((s) => s.id === step.sectorId);
   return (
     <li>
       <fieldset className="route-step">
@@ -26,30 +33,28 @@ export function StepCard({ step, handle, update, remove, all, onCatalog, childre
             {step.name}
           </button>
         </legend>
+        <button type="button" className="step-remove" onClick={remove}>
+          Excluir etapa
+        </button>
         <label>
           Setor{" "}
-          <select value={step.sectorId ?? ""} onChange={(e) => update({ ...step, sectorId: e.target.value || null })}>
+          <select
+            value={step.sectorId ?? ""}
+            onChange={(e) => update(withSector(step, e.target.value || null, sectors))}
+          >
             <option value="">Escolha o setor</option>
-            {step.sectorId && !sectors.some((sector) => sector.id === step.sectorId) && (
-              <option value={step.sectorId}>{step.sectorId} (fora da lista)</option>
-            )}
-            {sectors.map((sector) => (
-              <option key={sector.id} value={sector.id}>
-                {sector.name}
+            {step.sectorId && !sector && <option value={step.sectorId}>{step.sectorId} (fora da lista)</option>}
+            {sectors.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
               </option>
             ))}
           </select>
         </label>
-        {children}
-        <StepParameters
-          parameters={step.parameters ?? []}
-          update={(parameters) => update({ ...step, parameters })}
-          all={all}
-          onCatalog={onCatalog}
-        />
-        <button type="button" onClick={remove}>
-          Excluir etapa
-        </button>
+        <SectorFields step={step} sector={sector} update={update} all={all} onCatalog={onCatalog}>
+          {children}
+        </SectorFields>
+        <OutsideParameters step={step} sector={sector} update={update} all={all} />
       </fieldset>
     </li>
   );

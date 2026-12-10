@@ -614,7 +614,9 @@ test("o setor cadastra os parâmetros do cartão da etapa e a marca de corte a l
     fireEvent.change(within(form).getByLabelText(`Nome do parâmetro ${row}`), { target: { value: name } });
   }
   fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
-  expect(within(form).getByRole("alert").textContent).toBe("Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.");
+  expect(within(form).getByRole("alert").textContent).toBe(
+    "Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.",
+  );
   expect(api.mock.calls.some(([, m]) => m === "PUT")).toBe(false);
   fireEvent.click(within(form).getByRole("button", { name: "Remover parâmetro 4" }));
   fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
@@ -736,7 +738,10 @@ test("a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores", 
 });
 
 test("o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê", async () => {
-  const sectors = [...directory.sectors, { id: "s2", name: "Corte", productionStep: true, cutting: false, parameters: [] }];
+  const sectors = [
+    ...directory.sectors,
+    { id: "s2", name: "Corte", productionStep: true, cutting: false, parameters: [] },
+  ];
   const api = server((_path, method) => {
     if (method === "DELETE") throw new ApiError(409);
     return { ...directory, sectors };
