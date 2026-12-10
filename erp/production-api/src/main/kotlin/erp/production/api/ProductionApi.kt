@@ -67,16 +67,6 @@ data class OrderMaterial(
 /** O que falta de um material da OS: o que o saldo livre não cobre ou o que a liberação "mesmo assim" não reservou (composição, 5). */
 data class MaterialShortage(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
 
-/** Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). */
-data class MaterialAvailability(
-    val materialId: UUID,
-    val name: String,
-    val unitCode: String,
-    val required: Quantity,
-    val available: Quantity,
-    val shortage: Quantity,
-)
-
 data class OrderView(
     val id: UUID,
     val number: Long,
@@ -113,7 +103,19 @@ fun routeAt(pieces: List<OrderPiece>, productSteps: List<RouteStep>, pieceIndex:
 
 data class Consumption(val materialId: UUID, val quantity: Quantity)
 
-/** Apontamento de etapa; [consumption] é o consumo real de cada material que ele baixou do estoque. */
+/** Para onde vai o excedente concluído numa etapa: segue no roteiro para a próxima ou entra no estoque de peças daquela etapa. */
+enum class ExcessDestination(override val key: String) : Keyed {
+    NEXT("next"),
+    STOCK("stock"),
+    ;
+
+    override fun toString() = key
+}
+
+/**
+ * Apontamento de etapa; [consumption] é o consumo real de cada material que ele baixou do estoque. [excess] e [excessLost] são
+ * as peças além do lote, concluídas e perdidas, e [excessTo] o destino do excedente concluído (nulo na última etapa: estoque).
+ */
 data class StageReport(
     val requestId: UUID,
     val pieceIndex: Int,
@@ -124,6 +126,9 @@ data class StageReport(
     val occurredAt: Instant,
     val lost: Int = 0,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excess: Int = 0,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excessLost: Int = 0,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
 )
 
 /** Rótulo da OS na tela e na busca: `OS-0007`, com ao menos [DIGITS] dígitos. */
@@ -135,20 +140,6 @@ object OrderLabel {
 
 /** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
 data class PreviewField(val label: Shown.Label, val value: Shown)
-
-/** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */
-data class StageReportEntry(
-    val orderId: UUID,
-    val number: Long,
-    val piece: String,
-    val stage: String,
-    val quantity: Int,
-    val lost: Int,
-    val consumption: List<Consumption>,
-    val actor: String,
-    val occurredAt: Instant,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
-)
 
 /** O que a baixa automática leva de um material se o disponível inteiro da etapa for apontado (Economia, apontamento no Kanban). */
 data class PlannedMaterial(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
@@ -164,6 +155,10 @@ data class StageProgress(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val parameters: List<StepParameter> = emptyList(),
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val planned: List<PlannedMaterial> = emptyList(),
+    /** O excedente disponível na etapa, fora do lote ([available]); nunca vira kit. */
+    val excess: Quantity = Quantity.ZERO,
+    /** As peças do estoque que a OS recebeu nesta etapa; já estão em [available]. */
+    val fromStock: Quantity = Quantity.ZERO,
 )
 
 /**
@@ -206,6 +201,8 @@ data class Execution(
     val reports: List<StageReport>,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
     @get:JsonIgnore val productId: UUID,
+    /** OS de subproduto: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val subproduct: Boolean = false,
 )
 
 data class StageCard(
@@ -218,6 +215,8 @@ data class StageCard(
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
     /** Setor gravado na etapa do cartão; a mesma coluna junta etapas de setores diferentes. */
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
+    /** O excedente disponível na etapa do cartão, além do lote ([quantity]); o cartão final não tem. */
+    val excess: Quantity = Quantity.ZERO,
 )
 
 /** Coluna do Kanban: a etapa pelo nome, separada entre peças e roteiro do produto ([product]); `stage` nulo é a coluna final. */
@@ -234,9 +233,9 @@ data class StageTotal(
 
 data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int = 0) {
     companion object {
-        /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido. */
+        /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido; o excedente conferido não deixa negativo. */
         fun of(ordered: Int, received: Int, stock: Quantity, lost: Int = 0) =
-            FinishedBalance(received, ordered - received - lost, stock, lost)
+            FinishedBalance(received, (ordered - received - lost).coerceAtLeast(0), stock, lost)
     }
 }
 
@@ -342,6 +341,11 @@ fun interface MaterialCosts {
     fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
 }
 
+/** Implementado por Custos: o R$/hora gravado de cada etapa da fábrica, pelo nome; a etapa sem taxa fica fora do mapa. */
+fun interface StageHourlyRates {
+    fun rates(plant: PlantId): Map<String, Money>
+}
+
 /** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */
 interface InternalCostGate {
     fun requireEstimate(plant: PlantId, order: UUID)
@@ -358,14 +362,6 @@ data class StageReported(
     val quantity: Int,
     val lost: Int,
 ) : PlantEvent
-
-/**
- * Implementado pelo Planejamento (ADR 0002). Na transação do estorno, depois da trava da OS, trava as peças na ordem da
- * separação e recusa quando o livre de alguma não cobre o que o estorno tira das concluídas ([parts]: peça → quantidade).
- */
-fun interface PartReversals {
-    fun requireFree(group: GroupId, plant: PlantId, parts: Map<UUID, Long>)
-}
 
 /** Um apontamento foi estornado: as peças voltaram à etapa e o consumo ao estoque. A repetição não publica outro fato. */
 data class StageReportReversed(override val plant: PlantId, val orderId: UUID, val reportId: UUID) : PlantEvent

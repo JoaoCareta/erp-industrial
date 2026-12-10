@@ -4,6 +4,7 @@ import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.UnitCost
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalReceiving
@@ -21,6 +22,8 @@ import erp.stock.domain.LedgerEntry
 import erp.stock.domain.PartEntry
 import erp.stock.domain.PartEvent
 import erp.stock.domain.PartMoveTotal
+import erp.stock.domain.PartStage
+import erp.stock.domain.PartStageTotal
 import erp.stock.domain.ReservableAccount
 import erp.stock.domain.StockAccount
 import java.math.BigDecimal
@@ -117,11 +120,17 @@ interface Reservations {
 
     fun relinquishRemaining(plant: PlantId, material: UUID, order: UUID)
 
-    /** O que resta da reserva da OS [order] em cada um dos [materials] (o reservado menos o baixado e o devolvido), em lotes. */
-    fun left(plant: PlantId, order: UUID, materials: Collection<UUID>): Map<UUID, BigDecimal>
+    /** Devolve ao livre [quantity] da reserva da OS no material, sem baixar o reservado; falso quando o que resta não cobre. */
+    fun relinquish(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal): Boolean
+
+    /** O que resta da reserva de cada uma das [orders] em cada um dos [materials] (o reservado menos o baixado e o devolvido), em lotes. */
+    fun left(plant: PlantId, orders: Collection<UUID>, materials: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>>
 
     /** Acrescenta [quantity] à reserva da OS no material, criando-a quando a liberação não reservou nada dele (composição, 5.7). */
     fun add(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
+
+    /** Acrescenta [quantity] à reserva da OS no material já devolvida (o reservado e o devolvido sobem juntos), criando-a. */
+    fun spare(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
 
     /** O total já reservado de cada material de cada OS entre [orders], em lotes. */
     fun totals(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>>
@@ -209,13 +218,22 @@ interface PieceMovements {
     /** O movimento com [id] (repetição) e todos os da peça [part]: o que o [erp.stock.domain.PartLedger] confere. */
     fun forMove(plant: PlantId, id: UUID, part: UUID): List<PartEvent>
 
+    /** Os movimentos com id entre [ids] (repetição) e todos os das [parts], numa leitura só: o que cada [erp.stock.domain.PartLedger] confere. */
+    fun forMoves(plant: PlantId, ids: Collection<UUID>, parts: Collection<UUID>): List<PartEvent>
+
     /** Histórico da peça [part], do mais novo para o mais antigo. */
     fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry>
 
-    /** O saldo manual de cada peça; com [parts], só delas. */
+    /** O saldo manual pronto (etapa nula) de cada peça; com [parts], só delas. */
     fun totals(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
 
-    /** Os lançamentos da peça [part] somados por tipo e, no estorno, pelo tipo da origem. */
+    /** Os movimentos somados por peça·etapa, a pronta inclusive; com [parts], só delas. */
+    fun stages(plant: PlantId, parts: Set<UUID>?): List<PartStageTotal>
+
+    /** O custo médio depois do último movimento de cada peça·etapa, quando há; com [parts], só delas. */
+    fun averages(plant: PlantId, parts: Set<UUID>?): Map<PartStage, UnitCost>
+
+    /** Os lançamentos prontos da peça [part] somados por tipo e, no estorno, pelo tipo da origem. */
     fun byKind(plant: PlantId, part: UUID): List<PartMoveTotal>
 
     fun insert(plant: PlantId, event: PartEvent, actor: Actor)

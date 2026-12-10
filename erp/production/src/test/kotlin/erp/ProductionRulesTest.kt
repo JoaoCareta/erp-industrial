@@ -5,7 +5,6 @@ import erp.access.api.RecordScope
 import erp.engineering.api.PublishedCut
 import erp.production.api.Consumption
 import erp.production.api.FinishedBalance
-import erp.production.api.MaterialAvailability
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -15,6 +14,7 @@ import erp.production.api.StageReport
 import erp.production.domain.ClosureMaterials
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitRecount
+import erp.production.domain.MaterialAvailability
 import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
@@ -345,6 +345,15 @@ class ProductionRulesTest {
         conflict { ReceiptPolicy.acceptsIntermediate(intermediate, request, 2, 1, entries) }
         assertThrows<DomainError.Invalid> { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 0, 0, entries) }
         conflict { ReceiptPolicy.acceptsIntermediate(intermediate.copy(closedAt = now), UUID.randomUUID(), 1, 0, emptyList()) }
+    }
+
+    /** O excedente pronto do subproduto entra pela conferência: o limite passa a ser o lote mais ele, e o terminado o conta. */
+    @Test fun readyIntermediateExcessIsCheckedBeyondTheBatch() {
+        val batch = listOf(IntermediateCheck(UUID.randomUUID(), intermediate.quantity, 0))
+        val finished = intermediate.quantity + 3L
+        assertTrue(ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 2, 1, batch, finished, excess = 3))
+        conflict { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 4, 0, batch, finished + 1, excess = 3) }
+        conflict { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 1, 0, batch, finished) }
     }
 
     @Test fun aKitReceiptHasNoLossesAndAtLeastOneKit() {

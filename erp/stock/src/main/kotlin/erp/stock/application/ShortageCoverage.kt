@@ -19,10 +19,10 @@ class ShortageCoverage(
     private val reservations: Reservations,
     private val waiting: WaitingOrders,
 ) {
-    /** [skip] é a OS que está devolvendo a reserva ao ser encerrada: ela não volta a reservar. */
+    /** [skip] são as OS que devolvem a reserva (no encerramento ou ao receber peças do estoque): elas não voltam a reservar. */
     @Transactional(propagation = MANDATORY)
-    fun cover(plant: PlantId, materials: Collection<UUID>, skip: UUID? = null) {
-        val queue = waiting.waiting(plant, materials).filter { it.orderId != skip }
+    fun cover(plant: PlantId, materials: Collection<UUID>, skip: Set<UUID> = emptySet()) {
+        val queue = waiting.waiting(plant, materials).filter { it.orderId !in skip }
         if (queue.isEmpty()) return
         val locked = accounts.lockForReservation(plant, queue.map { it.materialId }.toSet())
         val reserved = reservations.totals(plant, queue.map { it.orderId }.toSet())

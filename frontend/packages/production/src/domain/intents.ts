@@ -1,5 +1,6 @@
 import { isDecimal, isInteger, isKey, isRecord, isText } from "@erp/shared/commands/intent";
-import type { Consumption, ReportData } from "./execution";
+import type { ReportCounts } from "./excess";
+import type { Consumption, ExcessTo, ReportData } from "./execution";
 import type { CreateOrder } from "./order";
 
 const PRODUCT_NAME_MAX = 512;
@@ -46,20 +47,32 @@ function parseConsumption(raw: unknown): ReportData["consumption"] | undefined {
     : undefined;
 }
 
-/** Concluídas e perdidas inteiras, somando ao menos uma peça. */
-function parseCounts(quantity: unknown, lost: unknown = 0) {
-  return isInteger(quantity, 0) && isInteger(lost, 0) && quantity + lost >= 1 ? { quantity, lost } : null;
+/** Concluídas e perdidas do lote e do excedente, inteiras e somando ao menos uma peça; os zeros opcionais não voltam. */
+function parseCounts({ quantity, lost = 0, excess = 0, excessLost = 0 }: Record<string, unknown>) {
+  const optional = { lost, excess, excessLost };
+  const all = [quantity, ...Object.values(optional)];
+  if (!all.every((n) => isInteger(n, 0)) || (all as number[]).reduce((sum, n) => sum + n, 0) < 1) return null;
+  const given = Object.entries(optional).filter(([, n]) => n) as [string, number][];
+  return { quantity: quantity as number, ...(Object.fromEntries(given) as Omit<ReportCounts, "quantity">) };
 }
+
+const destinations: unknown[] = ["next", "stock"] satisfies ExcessTo[];
 
 export function parseReport(raw: unknown): ReportIntent | null {
   if (!isRecord(raw) || !isKey(raw.orderId) || !isKey(raw.requestId) || !isRecord(raw.data)) return null;
-  const { pieceIndex, stepIndex } = raw.data;
+  const { pieceIndex, stepIndex, excessTo } = raw.data;
   const consumption = parseConsumption(raw.data.consumption);
-  const counts = parseCounts(raw.data.quantity, raw.data.lost);
+  const counts = parseCounts(raw.data);
   if (!isInteger(pieceIndex, 0) || !isInteger(stepIndex, 0) || !counts || consumption === undefined) return null;
-  const { quantity, lost } = counts;
-  const data = { pieceIndex, stepIndex, quantity, consumption };
-  return { orderId: raw.orderId, requestId: raw.requestId, data: lost ? { ...data, lost } : data };
+  if (excessTo !== undefined && !destinations.includes(excessTo)) return null;
+  // A mesma ordem dos campos do envio: o reenvio repete o corpo byte a byte.
+  const { quantity, ...extra } = counts;
+  const data = { pieceIndex, stepIndex, quantity, consumption, ...extra };
+  return {
+    orderId: raw.orderId,
+    requestId: raw.requestId,
+    data: excessTo ? { ...data, excessTo: excessTo as ExcessTo } : data,
+  };
 }
 
 export function parseReceipt(raw: unknown): ReceiptIntent | null {

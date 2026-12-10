@@ -31,7 +31,8 @@ export function ReportReversal({ orderId, report, done }: Readonly<Props>) {
       setBusy(false);
     }
   }
-  const pieces = integerFormat.format(report.quantity + (report.lost ?? 0));
+  const extra = (report.excess ?? 0) + (report.excessLost ?? 0);
+  const pieces = integerFormat.format(report.quantity + (report.lost ?? 0) + extra);
   return (
     <>
       <button type="button" disabled={busy} onClick={() => setConfirming(true)}>

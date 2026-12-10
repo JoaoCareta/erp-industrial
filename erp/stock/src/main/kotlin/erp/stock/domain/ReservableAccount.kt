@@ -3,6 +3,7 @@ package erp.stock.domain
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.plain
+import erp.stock.api.OrderDebit
 import erp.stock.api.ReservationLine
 import erp.stock.api.WaitingReservation
 import java.math.BigDecimal
@@ -60,6 +61,22 @@ data class ConsumptionDraw(val fromReserve: BigDecimal, val fromFree: BigDecimal
 data class ReportDebit(val materialId: UUID, val quantity: BigDecimal, val draw: ConsumptionDraw)
 
 /**
+ * O que a OS devolve ao livre de cada material das [lines] (Decisão 9 do plano do estoque de peças): a soma pedida, no máximo o
+ * que resta da reserva dela ([left]); a OS que já baixou além da reserva (estoque negativo) devolve só o que resta, e o
+ * material sem resto fica de fora.
+ */
+fun relinquishable(lines: List<ReservationLine>, left: Map<UUID, BigDecimal>): Map<UUID, BigDecimal> =
+    lines.groupBy({ it.materialId }, { it.quantity.value }).mapValues { (material, asked) ->
+        asked.fold(BigDecimal.ZERO, BigDecimal::add).min(left[material] ?: BigDecimal.ZERO)
+    }.filterValues { it.signum() > 0 }
+
+/** [relinquishable] de cada OS ([lines]: OS → linhas; [left]: OS → material → o que resta), como (OS, material, quantidade). */
+fun relinquishable(lines: Map<UUID, List<ReservationLine>>, left: Map<UUID, Map<UUID, BigDecimal>>): List<Triple<UUID, UUID, BigDecimal>> =
+    lines.flatMap { (order, asked) ->
+        relinquishable(asked, left[order].orEmpty()).map { (material, quantity) -> Triple(order, material, quantity) }
+    }
+
+/**
  * A baixa de um apontamento ([lines]) contra as contas travadas ([accounts]) e o que resta da reserva da OS ([left]). Nada é
  * recusado por falta de saldo: o que passar da reserva e do livre deixa o estoque negativo (Economia). Só o material sem conta
  * na fábrica é recusado, com o que falta de cada um, e nada sai.
@@ -79,6 +96,25 @@ fun consumable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccou
     }
     ensureNoConflict(missing.isEmpty()) { "Faltam ${missing.joinToString(" e ")} para apontar" }
     return debits
+}
+
+/**
+ * [consumable] de cada baixa de [debits] (uma por OS), na ordem, com o que resta da reserva de cada OS ([left]: OS → material →
+ * resto): o livre que uma baixa toma (o que não sai da reserva) some para a seguinte, como se cada uma travasse as contas de novo.
+ */
+fun consumableInTurn(
+    debits: List<OrderDebit>,
+    accounts: Map<UUID, ReservableAccount>,
+    left: Map<UUID, Map<UUID, BigDecimal>>,
+): List<Pair<OrderDebit, List<ReportDebit>>> {
+    val current = accounts.toMutableMap()
+    return debits.map { debit ->
+        val drawn = consumable(debit.lines, current, left[debit.orderId].orEmpty())
+        for ((material, quantity, draw) in drawn) {
+            current.computeIfPresent(material) { _, account -> account.copy(free = account.free - (quantity - draw.fromReserve)) }
+        }
+        debit to drawn
+    }
 }
 
 /** A linha está na unidade da conta do material, quando ela existe. */

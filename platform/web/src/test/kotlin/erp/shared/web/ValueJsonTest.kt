@@ -89,6 +89,15 @@ class ValueJsonTest {
     }
 
     /** Volta ao 10/10, 9.4: a forma do PATCH (campos aceitos, texto, booleano) é conferida aqui; o controlador só lê. */
+    @Test fun anOptionalDecimalIsNullWhenAbsentOrNull() {
+        val json = JsonMapper.builder().build()
+        val body = json.readTree("""{"cost":"1.50","none":null}""")
+        assertEquals("1.50", body.get("cost").optionalDecimalText("Custo"))
+        assertNull(body.get("none").optionalDecimalText("Custo"))
+        assertNull(body.get("absent").optionalDecimalText("Custo"))
+        assertEquals("Custo", assertThrows<DomainError.Invalid> { json.readTree("1.5").optionalDecimalText("Custo") }.message)
+    }
+
     @Test fun aPatchCarriesOnlyTheAcceptedFieldsAndTypes() {
         val json = JsonMapper.builder().build()
         val patch = json.readTree("""{"name":"Loja","active":true,"n":1}""")

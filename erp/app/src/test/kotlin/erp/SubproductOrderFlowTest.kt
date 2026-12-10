@@ -237,4 +237,35 @@ class SubproductOrderFlowTest @Autowired constructor(
         val balance = read("$units/stock/materials/${painted.id}")
         assertEquals(listOf("10", "10", "0"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
     }
+
+    /**
+     * Excedente do subproduto (estoque de peças, Peças 5): no meio do roteiro ele só segue, porque não há subproduto pela
+     * metade; pronto, entra pela conferência no estoque do próprio subproduto, além do lote. 4 placas mais 2 de excedente: a
+     * conferência aceita 6, nunca 7.
+     */
+    @Test fun readySubproductExcessEntersThroughTheCheck() {
+        val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Corte"), RouteStep("Pintura")))
+        val path = "$units/subproducts/${painted.id}"
+        val draft = ok(post("$path/drafts", sheet))["id"].stringValue()
+        ok(post("$path/drafts/$draft/publication", mapOf("revision" to 1)))
+        val id = createSubproductOrder(4)
+        stockOf(raw, plate, "6")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$id/release"))
+        assertTrue(read("$orders/$id/execution")["subproduct"].booleanValue())
+        fun report(step: Int, excessTo: String) = put(
+            "$orders/$id/reports/${UUID.randomUUID()}",
+            mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 4, "excess" to 2, "excessTo" to excessTo),
+        )
+        val refused = report(0, "stock")
+        assertEquals(409, refused.status)
+        assertTrue("O excedente do subproduto só vai ao estoque pronto" in refused.contentAsString)
+        ok(report(0, "next"))
+        ok(report(1, "stock"))
+        ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "10", "source" to "Ensaio")))
+        val receipts = "$orders/$id/finished-receipts"
+        assertEquals(409, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 7, "lost" to 0)).status)
+        ok(put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 6, "lost" to 0)))
+        assertEquals("6", read("$units/stock/materials/${painted.id}")["physical"].stringValue())
+    }
 }

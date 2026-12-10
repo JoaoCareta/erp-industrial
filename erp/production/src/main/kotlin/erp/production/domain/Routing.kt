@@ -1,6 +1,7 @@
 package erp.production.domain
 
 import erp.production.api.Consumption
+import erp.production.api.ExcessDestination
 import erp.production.api.Execution
 import erp.production.api.MaterialProgress
 import erp.production.api.PieceProgress
@@ -14,6 +15,7 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
 import java.math.BigDecimal
 import java.util.UUID
@@ -21,6 +23,7 @@ import java.util.UUID
 /**
  * Apontamento de etapa: peças concluídas seguem para a próxima etapa; peças perdidas saem do roteiro. [consumption] é o consumo
  * real de cada material; [adjustment], o objeto único da versão anterior, o ajuste com sinal sobre o previsto de um material.
+ * [excess], [excessLost] e [excessTo] são o excedente ([ExcessRules]), além do lote.
  */
 data class StageCommand(
     val pieceIndex: Int,
@@ -29,42 +32,67 @@ data class StageCommand(
     val consumption: List<Consumption> = emptyList(),
     val lost: Int = 0,
     val adjustment: Consumption? = null,
+    val excess: Int = 0,
+    val excessLost: Int = 0,
+    val excessTo: ExcessDestination? = null,
+)
+
+/**
+ * Saldo numérico de uma etapa, do lote e do excedente ([ExcessRules]); o contrato o leva como texto para não perder precisão no
+ * navegador.
+ */
+internal data class StepBalance(
+    val available: Long,
+    val done: Long,
+    val lost: Long,
+    val excessAvailable: Long = 0,
+    val excessDone: Long = 0,
+    val excessLost: Long = 0,
+    val fromStock: Long = 0,
 )
 
 /**
  * Saldo de cada etapa do roteiro. A etapa pode receber o volume concluído na anterior, descontadas as peças já apontadas nela;
  * a primeira etapa de cada peça recebe o lote inteiro. O roteiro do produto, quando existe, é o último trecho (índice igual
  * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um. O apontamento
- * estornado não conta nos saldos nem no consumo.
+ * estornado não conta nos saldos nem no consumo. As peças do estoque ([StockParts]) saem do lote da primeira etapa e entram na
+ * etapa delas; as prontas contam direto nos kits.
  */
 object RoutingProgress {
-    /** Saldo numérico de uma etapa; o contrato o leva como texto para não perder precisão no navegador. */
-    private data class StepBalance(val available: Long, val done: Long, val lost: Long)
-
     /** Saldos de cada etapa de cada peça e, por último, do roteiro do produto, pela ordem do roteiro. */
-    private fun balances(order: ProductionOrder, reports: List<StageReport>): List<List<StepBalance>> {
+    internal fun balances(order: ProductionOrder, reports: List<StageReport>): List<List<StepBalance>> {
         val byStep = reports.filterNot { it.reversed }.groupBy { it.pieceIndex to it.stepIndex }
-        fun route(index: Int, steps: List<RouteStep>, start: Long): List<StepBalance> {
+        fun route(index: Int, steps: List<RouteStep>, start: Long, stock: Map<Int, Long> = emptyMap()): List<StepBalance> {
             var received = start
+            var arriving: Long? = null
             return steps.indices.map { stepIndex ->
                 val work = byStep[index to stepIndex].orEmpty()
                 val done = work.sumOf { it.quantity.toLong() }
                 val discarded = work.sumOf { it.lost.toLong() }
-                StepBalance(received - done - discarded, done, discarded).also { received = done }
+                val fromStock = stock[stepIndex] ?: 0
+                val lot = StepBalance(received + fromStock - done - discarded, done, discarded, fromStock = fromStock)
+                ExcessRules.balance(lot, work, arriving).also {
+                    received = done
+                    arriving = ExcessRules.following(work)
+                }
             }
         }
-        val pieces = order.pieces.mapIndexed { index, piece -> route(index, piece.steps, order.quantity.toLong() * piece.perKit) }
+        val pieces = order.pieces.mapIndexed { index, piece ->
+            val stock = StockParts.received(order, index)
+            route(index, piece.steps, order.quantity.toLong() * piece.perKit - stock.values.sum(), stock)
+        }
         if (order.productSteps.isEmpty()) return pieces
         return pieces + listOf(route(order.pieces.size, order.productSteps, kits(order, pieces)))
     }
 
     /**
-     * Kits que as peças já terminaram: em cada peça, o concluído na última etapa dividido pela quantidade por unidade; vale a
-     * peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro.
+     * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
+     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro.
      */
     private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>): Long =
-        order.pieces.zip(balances).filter { (piece, _) -> piece.steps.isNotEmpty() && piece.perKit > 0 }
-            .minOfOrNull { (piece, steps) -> steps.last().done / piece.perKit } ?: order.quantity.toLong()
+        order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
+            .minOfOrNull { (index, it) -> (it.second.last().done + StockParts.ready(order, index)) / it.first.perKit }
+            ?: order.quantity.toLong()
 
     /**
      * Unidades (kits, ou unidades do intermediário) que o roteiro já terminou: com roteiro do produto, o concluído na última
@@ -74,6 +102,23 @@ object RoutingProgress {
         val balances = balances(order, reports)
         return balances.getOrNull(order.pieces.size)?.last()?.done ?: kits(order, balances)
     }
+
+    /**
+     * O excedente pronto do subproduto, em unidades: o concluído na última etapa das peças, que entra pela conferência além
+     * do lote. Nas outras OS (kit e produto com saída), zero: a peça pronta vai ao estoque de peças e nunca vira kit.
+     */
+    fun readyExcess(order: ProductionOrder, reports: List<StageReport>): Long {
+        if (!order.producesSubproduct || order.productSteps.isNotEmpty()) return 0
+        // A peça do subproduto é uma por unidade (SubproductSheet.production): o excedente dela já está em unidades.
+        return balances(order, reports).take(order.pieces.size).minOfOrNull { it.lastOrNull()?.excessDone ?: 0 } ?: 0
+    }
+
+    /** O destino do excedente digitado, pela chave; sem chave, nenhum. */
+    fun excessDestination(key: String?): ExcessDestination? =
+        key?.let { ensureNotNull(keyed<ExcessDestination>(it)) { "Destino do excedente inválido" } }
+
+    /** O apontamento manda excedente ao estoque de peças ([ExcessRules.toStock]). */
+    fun excessStock(order: ProductionOrder, command: StageCommand): Boolean = ExcessRules.toStock(order, command)
 
     fun of(order: ProductionOrder, reports: List<StageReport>): Execution {
         ensureNoConflict(order.releasedAt != null) { "Libere a OS antes de iniciar o roteiro" }
@@ -93,7 +138,9 @@ object RoutingProgress {
                         lost = Quantity.of(step.lost.toBigDecimal()),
                         sectorId = route[stepIndex].sectorId,
                         parameters = route[stepIndex].parameters,
-                        planned = PlannedMaterials.plan(order, reports, pieceIndex, stepIndex, step.available),
+                        planned = PlannedMaterials.plan(order, reports, pieceIndex, stepIndex, step.available, step.excessAvailable),
+                        excess = Quantity.of(step.excessAvailable.toBigDecimal()),
+                        fromStock = Quantity.of(step.fromStock.toBigDecimal()),
                     )
                 },
                 product = piece == null,
@@ -121,7 +168,7 @@ object RoutingProgress {
         }
         return Execution(
             order.id, order.number, order.productName, order.quantity, order.version, pieces, materials, reports,
-            productId = order.productId,
+            productId = order.productId, subproduct = order.producesSubproduct,
         )
     }
 
@@ -145,22 +192,23 @@ object RoutingProgress {
         val step = ensureNotNull(balances(order, before.reports).getOrNull(command.pieceIndex)?.getOrNull(command.stepIndex)) {
             "Etapa ausente no roteiro da peça"
         }
-        ensure(command.quantity >= 0 && command.lost >= 0 && command.quantity + command.lost > 0) {
-            "Informe as peças concluídas ou a perda"
-        }
+        val counts = listOf(command.quantity, command.lost, command.excess, command.excessLost)
+        ensure(counts.all { it >= 0 } && counts.sumOf { it.toLong() } > 0) { "Informe as peças concluídas ou a perda" }
         ensureNoConflict(command.quantity.toLong() + command.lost <= step.available) {
             "Peças concluídas e perdidas acima do saldo disponível nesta etapa (${step.available})"
         }
+        ExcessRules.requireValid(order, step, command)
         return true
     }
 
     /**
      * Valida o estorno [request] do apontamento [report]. Devolve falso quando a mesma chave já estornou o mesmo apontamento
      * ([reversals]: chave do estorno → apontamento). As peças do apontamento já seguiram no roteiro quando, sem ele, alguma
-     * etapa fica com saldo negativo ou a conferência da OS tirou do roteiro mais do que ele termina: [unchecked] dá, para o
-     * total terminado, o que sobra dele depois da conferência ([ReceiptPolicy.unchecked] nos kits). Na mesma etapa, estorna-se do
-     * mais novo para o mais antigo ([reports] vem do mais novo): o previsto de cada apontamento conta os anteriores, e a placa
-     * do corte, que sai por corte inteiro, pode ter sido paga só pelo mais antigo (revisão final da Economia, I1).
+     * etapa fica com saldo negativo, no lote ou no excedente que ele mandou seguir, ou a conferência da OS tirou do roteiro mais
+     * do que ele termina: [unchecked] dá, para o total terminado, o que sobra dele depois da conferência ([ReceiptPolicy.unchecked]
+     * nos kits). Na mesma etapa, estorna-se do mais novo para o mais antigo ([reports] vem do mais novo), com ou sem excedente:
+     * o previsto de cada apontamento conta os anteriores, e a placa do corte, que sai por corte inteiro, pode ter sido paga só
+     * pelo mais antigo (revisão final da Economia, I1).
      */
     fun acceptsReversal(
         order: ProductionOrder,
@@ -178,19 +226,48 @@ object RoutingProgress {
         val target = reports.find { it.requestId == report } ?: notFound("Apontamento ausente nesta OS")
         ensureNoConflict(!target.reversed) { "Apontamento já estornado" }
         val after = reports.map { if (it.requestId == report) it.copy(reversed = true) else it }
-        ensureNoConflict(balances(order, after).flatten().all { it.available >= 0 } && unchecked(finished(order, after)) >= 0) {
+        val covered = balances(order, after).flatten().all { it.available >= 0 && it.excessAvailable >= 0 }
+        ensureNoConflict(covered && unchecked(finished(order, after) + readyExcess(order, after)) >= 0) {
             "As peças deste apontamento já seguiram no roteiro"
         }
         val newer = reports.takeWhile { it.requestId != report }
         ensureNoConflict(newer.none { !it.reversed && it.pieceIndex == target.pieceIndex && it.stepIndex == target.stepIndex }) {
             "Estorne antes os apontamentos mais recentes desta etapa"
         }
+        val kits = finished(order, after) to finished(order, reports)
+        if (kits.first < kits.second) undoesKits(order, target, newer, kits)
         return true
     }
 
-    /** O apontamento gravado [recorded] tem as mesmas peças e o mesmo consumo real do [command]; [earlier] veio antes dele. */
+    /**
+     * O estorno que derruba [kits] terminados (depois e antes) só vale para quem os terminou, porque a caixa (item direto) saiu
+     * com ele: com apontamento vivo mais novo numa última etapa, foi esse que terminou; com peças prontas do estoque, a recepção
+     * paga a caixa dos kits que completa, e o [target] só desfaz os kits cuja caixa levou. Senão o novo apontamento a levaria de
+     * novo.
+     */
+    private fun undoesKits(order: ProductionOrder, target: StageReport, newer: List<StageReport>, kits: Pair<Long, Long>) {
+        fun last(report: StageReport) =
+            report.stepIndex == (order.pieces.getOrNull(report.pieceIndex)?.steps ?: order.productSteps).lastIndex
+        // O apontamento só de excedente não termina kit: não segura o estorno.
+        ensureNoConflict(newer.none { !it.reversed && it.quantity > 0 && last(it) }) {
+            "Estorne antes o apontamento mais recente que terminou kits"
+        }
+        if (order.pieces.indices.none { StockParts.ready(order, it) > 0 }) return
+        val paid = target.consumption.associate { it.materialId to it.quantity.value }
+        val undone = MaterialUse.direct(order, kits.first, kits.second)
+        ensureNoConflict(undone.all { (material, boxes) -> (paid[material] ?: BigDecimal.ZERO) >= boxes }) {
+            "As peças prontas do estoque já completaram kits com este apontamento"
+        }
+    }
+
+    /**
+     * O apontamento gravado [recorded] tem as mesmas peças, o mesmo excedente e o mesmo consumo real do [command]; [earlier] veio
+     * antes dele.
+     */
     private fun sameReport(order: ProductionOrder, earlier: List<StageReport>, recorded: StageReport, command: StageCommand): Boolean {
-        val same = StageCommand(recorded.pieceIndex, recorded.stepIndex, recorded.quantity, lost = recorded.lost)
+        val same = with(recorded) {
+            StageCommand(pieceIndex, stepIndex, quantity, lost = lost, excess = excess, excessLost = excessLost, excessTo = excessTo)
+        }
         if (same != command.copy(consumption = emptyList(), adjustment = null)) return false
         val actual = ReportMaterials.of(order, earlier, command).map { Consumption(it.materialId, it.actual) }
         return ReportMaterials.used(actual) == ReportMaterials.used(recorded.consumption)
@@ -199,7 +276,8 @@ object RoutingProgress {
     /**
      * Conserva cada saldo do Kanban. A coluna é a etapa pelo nome, separada entre peças e roteiro do produto; as colunas do
      * produto vêm depois das das peças. A coluna sem etapa reúne o que passou pela última operação: com roteiro do produto,
-     * só os kits da última etapa dele, porque as peças que fecharam o kit já aparecem na primeira etapa do produto.
+     * só os kits da última etapa dele, porque as peças que fecharam o kit já aparecem na primeira etapa do produto. A etapa
+     * com só excedente disponível também tem cartão.
      */
     fun columns(board: List<Execution>): List<StageTotal> {
         val stages = linkedMapOf<Pair<Boolean, String>, MutableList<StageCard>>()
@@ -207,7 +285,7 @@ object RoutingProgress {
             for (piece in order.pieces) {
                 for (step in piece.steps) {
                     val cards = stages.getOrPut(piece.product to step.name) { mutableListOf() }
-                    if (!step.available.isZero) cards.add(card(order, piece, step, step.available))
+                    if (!step.available.isZero || !step.excess.isZero) cards.add(card(order, piece, step, step.available))
                 }
             }
         }
@@ -222,7 +300,7 @@ object RoutingProgress {
         return if (totals.isEmpty()) totals else totals + StageTotal(null, finished)
     }
 
-    /** O cartão da coluna final ([finished]) não tem etapa; o setor segue sendo o da última etapa. */
+    /** O cartão da coluna final ([finished]) não tem etapa nem excedente; o setor segue sendo o da última etapa. */
     private fun card(order: Execution, piece: PieceProgress, step: StageProgress, quantity: Quantity, finished: Boolean = false) =
         StageCard(
             order.orderId,
@@ -233,5 +311,6 @@ object RoutingProgress {
             quantity,
             piece.product,
             step.sectorId,
+            step.excess.takeUnless { finished } ?: Quantity.ZERO,
         )
 }

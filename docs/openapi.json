@@ -505,7 +505,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/report-reversals/{requestId}": {
       "put": {
-        "summary": "Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo.",
+        "summary": "Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo.",
         "parameters": [
           {
             "name": "plant",
@@ -568,14 +568,14 @@
             "description": "OS ausente nesta unidade ou apontamento ausente nesta OS"
           },
           "409": {
-            "description": "OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro ou chave reutilizada com outros dados"
+            "description": "OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro, excedente do apontamento já saiu do estoque ou chave reutilizada com outros dados"
           }
         }
       }
     },
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
       "put": {
-        "summary": "Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos.",
+        "summary": "Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos.",
         "parameters": [
           {
             "name": "plant",
@@ -1240,7 +1240,7 @@
     "/api/units/{plant}/stock/parts": {
       "get": {
         "summary": "Listar as peças com saldo e onde cada uma é usada",
-        "description": "As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora.",
+        "description": "As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora. O saldo e averageCost são da peça pronta; stages traz as etapas em que a peça parou (ADR 0017). O custo médio sai nulo sem stock.data.costs.",
         "parameters": [
           {
             "name": "plant",
@@ -1277,7 +1277,7 @@
     "/api/units/{plant}/stock/parts/{partId}": {
       "get": {
         "summary": "Consultar saldo e histórico de uma peça",
-        "description": "Físico = produzidas na última etapa do roteiro + inventário e ajustes - usadas na montagem; reservado = reserva manual + separações em aberto.",
+        "description": "Saldo da peça pronta: físico = produzidas na última etapa do roteiro + inventário e ajustes - usadas na montagem; reservado = reserva manual + separações em aberto. stages traz as etapas em que a peça parou e stageNames as etapas em que ela pode parar. Custo médio e custo do histórico só com stock.data.costs.",
         "parameters": [
           {
             "name": "plant",
@@ -1334,7 +1334,7 @@
     },
     "/api/units/{plant}/stock/parts/{partId}/movements/{key}": {
       "put": {
-        "summary": "Lançar movimento de peça (só administrador)",
+        "summary": "Lançar movimento de peça (stock.write ou administrador)",
         "parameters": [
           {
             "name": "plant",
@@ -1363,7 +1363,7 @@
             }
           }
         ],
-        "description": "Inventário, reserva, liberação, montagem, perda ou estorno. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
+        "description": "Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017). O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1392,13 +1392,13 @@
             "description": "Credencial inválida"
           },
           "403": {
-            "description": "Sem permissão de lançar estoque ou sem acesso de administrador"
+            "description": "Sem stock.write nesta unidade, ou custo informado sem stock.data.costs"
           },
           "404": {
             "description": "Peça ausente"
           },
           "409": {
-            "description": "Saldo insuficiente, estorno repetido, origem inexistente ou chave usada em outro lançamento"
+            "description": "Saldo insuficiente, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas"
           }
         }
       }
@@ -3987,7 +3987,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/planned-materials": {
       "get": {
-        "summary": "Previsto exato de quantity concluídas e lost perdidas na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto dos kits que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa.",
+        "summary": "Previsto exato de quantity concluídas e lost perdidas (e excess e excessLost do excedente, que contam nos insumos por peça e no material da etapa) na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto dos kits que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa.",
         "parameters": [
           {
             "name": "plant",
@@ -4040,6 +4040,28 @@
             "name": "lost",
             "in": "query",
             "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "excess",
+            "in": "query",
+            "required": false,
+            "description": "Excedente concluído no apontamento; zero sem valor.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "excessLost",
+            "in": "query",
+            "required": false,
+            "description": "Excedente perdido no apontamento; zero sem valor.",
             "schema": {
               "type": "integer",
               "format": "int32",
@@ -7815,7 +7837,10 @@
           "reversed": {
             "type": "boolean",
             "description": "Já existe estorno deste movimento"
-          }
+          },
+          "stage": {"type": "string", "description": "Etapa do movimento; ausente na peça pronta"},
+          "unitCost": {"type": "string", "description": "Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs"},
+          "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"}
         },
         "required": [
           "id",
@@ -8176,6 +8201,28 @@
                 "$ref": "#/components/schemas/StageConsumption"
               }
             ]
+          },
+          "excess": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças além do lote concluídas na etapa (excedente). Só depois que o lote da etapa se esgota; na primeira etapa da peça, o excedente com o perdido dele vai até o lote da peça. Nunca vira kit."
+          },
+          "excessLost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças do excedente perdidas na etapa. As peças boas completam o lote antes do excedente, inclusive na primeira etapa: com excedente concluído, lost é zero e a perda do apontamento vai aqui; senão 409 \"As peças boas completam o lote antes do excedente\"."
+          },
+          "excessTo": {
+            "type": "string",
+            "enum": [
+              "next",
+              "stock"
+            ],
+            "description": "Destino do excedente concluído: next segue para a próxima etapa, stock entra no estoque de peças daquela etapa, com o custo da OS. Obrigatório com excedente fora da última etapa; na última, o excedente entra pronto no estoque. Chave desconhecida: 400 \"Destino do excedente inválido\"."
           }
         }
       },
@@ -8186,7 +8233,9 @@
           "name",
           "available",
           "completed",
-          "lost"
+          "lost",
+          "excess",
+          "fromStock"
         ],
         "properties": {
           "stepIndex": {
@@ -8240,6 +8289,16 @@
               "$ref": "#/components/schemas/PlannedMaterial"
             },
             "description": "O que a baixa automática leva de cada material se todo o disponível da etapa for apontado; o Kanban preenche o apontamento com ele, repartido pelas peças apontadas. Omitido quando vazio."
+          },
+          "excess": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Excedente disponível na etapa, fora do lote (available), em inteiro decimal exato; nunca vira kit."
+          },
+          "fromStock": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos."
           }
         }
       },
@@ -8408,6 +8467,28 @@
           "reversed": {
             "type": "boolean",
             "description": "O apontamento foi estornado; ausente quando não foi."
+          },
+          "excess": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças além do lote concluídas; ausente quando zero."
+          },
+          "excessLost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças do excedente perdidas; ausente quando zero."
+          },
+          "excessTo": {
+            "type": "string",
+            "enum": [
+              "next",
+              "stock"
+            ],
+            "description": "Destino do excedente concluído; ausente sem excedente ou na última etapa, em que ele entra pronto no estoque."
           }
         }
       },
@@ -8465,6 +8546,28 @@
           "reversed": {
             "type": "boolean",
             "description": "O apontamento foi estornado; ausente quando não foi."
+          },
+          "excess": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças além do lote concluídas; ausente quando zero."
+          },
+          "excessLost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças do excedente perdidas; ausente quando zero."
+          },
+          "excessTo": {
+            "type": "string",
+            "enum": [
+              "next",
+              "stock"
+            ],
+            "description": "Destino do excedente concluído; ausente sem excedente ou na última etapa, em que ele entra pronto no estoque."
           }
         }
       },
@@ -8526,6 +8629,11 @@
             "type": "boolean",
             "default": false,
             "description": "Verdadeiro para uma visão restrita a setores. Os índices de execução identificam as posições originais."
+          },
+          "subproduct": {
+            "type": "boolean",
+            "default": false,
+            "description": "OS de subproduto: no meio do roteiro o excedente só segue para a próxima etapa (o estoque é recusado); pronto, entra pela conferência no estoque do próprio subproduto. Omitido nas outras OS."
           }
         }
       },
@@ -8628,7 +8736,16 @@
           "saving": {"type": "string", "nullable": true, "description": "Economia: soma das etapas com diferença valorada negativa, positiva. Nula sem orders.data.costs."},
           "excess": {"type": "string", "nullable": true, "description": "Excesso: soma das etapas com diferença valorada positiva, com a perda do encerramento. Nulo sem orders.data.costs."},
           "net": {"type": "string", "nullable": true, "description": "Economia líquida: economia − excesso. Nula sem orders.data.costs."},
-          "materials": {"type": "array", "items": {"$ref": "#/components/schemas/MaterialUsage"}}
+          "materials": {"type": "array", "items": {"$ref": "#/components/schemas/MaterialUsage"}},
+          "stockParts": {"allOf": [{"$ref": "#/components/schemas/StockPartsUsage"}], "nullable": true, "description": "Peças do estoque que a OS recebeu; nulo sem elas."}
+        }
+      },
+      "StockPartsUsage": {
+        "type": "object",
+        "required": ["quantity", "amount"],
+        "properties": {
+          "quantity": {"type": "integer", "format": "int32", "minimum": 1},
+          "amount": {"type": "string", "nullable": true, "description": "Valor das peças pelo custo da reserva. Nulo sem custo ou sem orders.data.costs."}
         }
       },
       "MaterialUsage": {
@@ -11103,7 +11220,8 @@
               "assembly",
               "assembleReserved",
               "loss",
-              "reversal"
+              "reversal",
+              "gain"
             ]
           },
           "quantity": {
@@ -11119,7 +11237,9 @@
             "format": "uuid",
             "nullable": true,
             "description": "Movimento estornado; só no estorno"
-          }
+          },
+          "stage": {"type": "string", "nullable": true, "maxLength": 80, "description": "Etapa do roteiro vigente da peça; nula é a peça pronta"},
+          "unitCost": {"type": "string", "nullable": true, "pattern": "^\\d{1,13}(\\.\\d{1,2})?$", "description": "Reais com até duas casas decimais; só no inventário inicial, com stock.data.costs"}
         },
         "required": [
           "kind",
@@ -11178,7 +11298,9 @@
             "items": {
               "$ref": "#/components/schemas/PartUse"
             }
-          }
+          },
+          "averageCost": {"type": "string", "nullable": true, "description": "Custo médio da peça pronta em reais; nulo sem custo ou sem stock.data.costs"},
+          "stages": {"type": "array", "items": {"$ref": "#/components/schemas/PartStageRow"}, "description": "Etapas em que a peça parou, pela ordem alfabética"}
         },
         "required": [
           "partId",
@@ -11187,8 +11309,21 @@
           "physical",
           "reserved",
           "free",
-          "usedIn"
+          "usedIn",
+          "averageCost",
+          "stages"
         ]
+      },
+      "PartStageRow": {
+        "type": "object",
+        "properties": {
+          "stage": {"type": "string"},
+          "physical": {"type": "integer", "format": "int64"},
+          "reserved": {"type": "integer", "format": "int64"},
+          "free": {"type": "integer", "format": "int64"},
+          "averageCost": {"type": "string", "nullable": true, "description": "Custo médio da peça nesta etapa em reais; nulo sem custo ou sem stock.data.costs"}
+        },
+        "required": ["stage", "physical", "reserved", "free", "averageCost"]
       },
       "PartDetail": {
         "type": "object",
@@ -11239,7 +11374,11 @@
           },
           "history": {
             "$ref": "#/components/schemas/PartEntryPage"
-          }
+          },
+          "averageCost": {"type": "string", "nullable": true, "description": "Custo médio da peça pronta em reais; nulo sem custo ou sem stock.data.costs"},
+          "stages": {"type": "array", "items": {"$ref": "#/components/schemas/PartStageRow"}, "description": "Etapas em que a peça parou, pela ordem alfabética"},
+          "stageNames": {"type": "array", "items": {"type": "string"}, "description": "Etapas da peça nos roteiros vigentes, sem a última de cada roteiro (a pronta)"},
+          "showsCosts": {"type": "boolean", "description": "A conta vê os custos do estoque (stock.data.costs): o custo médio e o custo unitário do inventário inicial"}
         },
         "required": [
           "partId",
@@ -11252,7 +11391,11 @@
           "reserved",
           "free",
           "usedIn",
-          "history"
+          "history",
+          "averageCost",
+          "stages",
+          "stageNames",
+          "showsCosts"
         ]
       },
       "PartCapacity": {
@@ -12097,7 +12240,8 @@
           "pieceIndex",
           "pieceName",
           "stepIndex",
-          "quantity"
+          "quantity",
+          "excess"
         ],
         "properties": {
           "orderId": {
@@ -12131,6 +12275,11 @@
           "sectorId": {
             "type": "string",
             "description": "Setor gravado na etapa do cartão; omitido na etapa antiga, que resolve o setor pelo nome."
+          },
+          "excess": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Excedente disponível na etapa do cartão, além do lote (quantity); zero no cartão final."
           }
         }
       },

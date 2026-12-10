@@ -2,6 +2,7 @@ package erp.stock.domain
 
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
+import erp.stock.api.OrderDebit
 import erp.stock.api.ReservationLine
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
@@ -52,5 +53,40 @@ class ReportDebitTest {
         }
         assertEquals("A unidade de medida da ficha difere da unidade do estoque", wrongUnit.message)
         assertThrows<DomainError.Conflict> { consumable(listOf(line(plate, "0.0000001")), free(plate to "1"), emptyMap()) }
+    }
+
+    /** A OS que recebeu peças do estoque devolve no máximo o que resta da reserva (Decisão 9); o resto zerado ou negativo, nada. */
+    @Test fun aReductionNeverGoesBelowWhatIsLeft() {
+        val lines = listOf(line(plate, "0.5"), line(box, "3"), line(plate, "0.25"))
+        val left = mapOf(plate to BigDecimal("1"), box to BigDecimal("2"))
+        assertEquals(mapOf(plate to "0.75", box to "2"), relinquishable(lines, left).mapValues { it.value.toPlainString() })
+        assertEquals(mapOf(plate to "0.5"), relinquishable(lines, mapOf(plate to BigDecimal("0.5"))).mapValues { it.value.toPlainString() })
+        assertEquals(emptyMap<UUID, Any>(), relinquishable(lines, mapOf(plate to BigDecimal("-1"), box to BigDecimal.ZERO)))
+        val order = UUID.randomUUID()
+        val other = UUID.randomUUID()
+        val each = relinquishable(mapOf(order to lines, other to lines), mapOf(order to left)).map {
+            Triple(it.first, it.second, it.third.toPlainString())
+        }
+        assertEquals(listOf(Triple(order, plate, "0.75"), Triple(order, box, "2")), each)
+    }
+
+    /** Duas OS na mesma baixa: o livre que a primeira toma some para a segunda, como se cada uma travasse as contas de novo. */
+    @Test fun aBatchSharesTheFreeBalanceInOrder() {
+        val first = OrderDebit(UUID.randomUUID(), UUID.randomUUID(), listOf(line(box, "3")))
+        val second = OrderDebit(UUID.randomUUID(), UUID.randomUUID(), listOf(line(box, "4")))
+        val left = mapOf(first.orderId to mapOf(box to BigDecimal("1")))
+        val drawn = consumableInTurn(listOf(first, second), free(box to "5"), left).map { (debit, lines) ->
+            val draw = lines.single().draw
+            "${debit.orderId} ${draw.fromReserve} ${draw.fromFree} ${draw.beyondFree}"
+        }
+        assertEquals(listOf("${first.orderId} 1 2 0", "${second.orderId} 0 3 1"), drawn)
+    }
+
+    /** A entrada interna gasta numa baixa encolhe para a seguinte; a gasta até o fim sai. */
+    @Test fun usedLotsShrinkForTheNextDebit() {
+        val spent = InternalLot(UUID.randomUUID(), Quantity.of(BigDecimal("2")))
+        val kept = InternalLot(UUID.randomUUID(), Quantity.of(BigDecimal("5")))
+        val uses = allocateLots(listOf(spent, kept), Quantity.of(BigDecimal("3")))
+        assertEquals(listOf(kept.copy(remainder = Quantity.of(BigDecimal("4")))), afterUse(listOf(spent, kept), uses))
     }
 }

@@ -3,6 +3,7 @@ package erp.production.domain
 import erp.production.api.StageReport
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.stock.api.StockPart
 import java.math.BigDecimal
 import java.math.MathContext
 import java.util.UUID
@@ -35,8 +36,29 @@ data class MaterialUsage(
     val steps: List<StepUsage>,
 )
 
-/** Economia, excesso e economia líquida (economia − excesso) da OS; nulos para quem não vê os custos das OS. */
-data class ConsumptionSummary(val saving: Money?, val excess: Money?, val net: Money?, val materials: List<MaterialUsage>)
+/** As peças do estoque que a OS recebeu: a [quantity] e o valor pelo custo da reserva, nulo sem custo ou sem `orders.data.costs`. */
+data class StockPartsUsage(val quantity: Int, val amount: Money?) {
+    companion object {
+        /** Nulo sem peças do estoque; o valor soma `quantidade × custo` das peças com custo e arredonda uma vez só. */
+        fun of(parts: List<StockPart>, showCosts: Boolean): StockPartsUsage? = parts.takeIf { it.isNotEmpty() }?.let {
+            val costed = parts.mapNotNull { part -> part.unitCost?.let { it.amount * part.quantity.toBigDecimal() } }
+            val amount = costed.takeIf { showCosts && it.isNotEmpty() }?.let { Money.of(it.fold(BigDecimal.ZERO, BigDecimal::add)) }
+            StockPartsUsage(parts.sumOf { it.quantity }, amount)
+        }
+    }
+}
+
+/**
+ * Economia, excesso e economia líquida (economia − excesso) da OS; nulos para quem não vê os custos das OS. [stockParts], as
+ * peças do estoque que a OS recebeu ("Peças do estoque"), nulo sem elas.
+ */
+data class ConsumptionSummary(
+    val saving: Money?,
+    val excess: Money?,
+    val net: Money?,
+    val materials: List<MaterialUsage>,
+    val stockParts: StockPartsUsage? = null,
+)
 
 /**
  * Economia e excesso da OS (Economia). A diferença é classificada por material e etapa pelo sinal da diferença de
@@ -106,10 +128,11 @@ object Economy {
                 steps.map { it.usage(order, showCosts) },
             )
         }
-        if (!showCosts) return ConsumptionSummary(null, null, null, materials)
+        val stock = StockPartsUsage.of(order.stockParts, showCosts)
+        if (!showCosts) return ConsumptionSummary(null, null, null, materials, stock)
         val differences = lines.flatMap { it.second }.mapNotNull { it.difference }
         val saving = differences.fold(BigDecimal.ZERO) { sum, difference -> sum - difference.min(BigDecimal.ZERO) }
         val excess = differences.fold(BigDecimal.ZERO) { sum, difference -> sum + difference.max(BigDecimal.ZERO) }
-        return ConsumptionSummary(Money.of(saving), Money.of(excess), Money.of(saving - excess), materials)
+        return ConsumptionSummary(Money.of(saving), Money.of(excess), Money.of(saving - excess), materials, stock)
     }
 }

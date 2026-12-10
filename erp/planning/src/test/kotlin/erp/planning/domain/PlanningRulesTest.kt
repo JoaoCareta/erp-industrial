@@ -64,17 +64,6 @@ class PlanningRulesTest {
         )
     }
 
-    /** Economia: o estorno que tira peças das concluídas só passa se o livre de cada uma cobrir o que sai. */
-    @Test fun aReversalTakesOnlyFreeCompletedParts() {
-        val (wheel, roof) = id() to id()
-        val balances = mapOf(wheel to PartBalance(10, 6), roof to PartBalance(3))
-        AssemblyRules.requireReversible(mapOf(wheel to 4L, roof to 3L), balances)
-        for (refused in listOf(mapOf(wheel to 5L), mapOf(roof to 4L), mapOf(id() to 1L))) {
-            val message = conflict { AssemblyRules.requireReversible(refused, balances) }.message
-            assertEquals("As peças deste apontamento já seguiram no roteiro", message)
-        }
-    }
-
     @Test fun theRestockQueryChecksTheRequestAndComparesTheChosenBalance() {
         val day = LocalDate.parse("2026-11-20")
         val available = RestockQuery.of(day, day.plusDays(6), "available", BigDecimal("5"), -180)

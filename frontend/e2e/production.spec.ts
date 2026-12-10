@@ -408,6 +408,70 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   });
 });
 
+test("o excedente do corte vai para o estoque e a OS liberada antes o recebe na etapa seguinte", async ({ page }) => {
+  test.slow(); // Publish the Vila, release two orders and walk the Kanban, the reversal and the parts tab.
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const { productId } = await prepareVillage(page.request, authorization);
+  // 50 kits: o lote da Casinha Branca (2 por kit) é de 100 peças.
+  const release = async () => {
+    const path = plant + "/production-orders/" + randomUUID();
+    await expect(await page.request.put(path, { headers, data: { productId, version: 1, quantity: 50 } })).toBeOK();
+    const released = await page.request.put(path + "/release", { headers });
+    await expect(released).toBeOK();
+    return "OS-" + String((await released.json()).number).padStart(4, "0");
+  };
+  const first = await release();
+  const second = await release();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const card = (number: string, step: string) =>
+    page
+      .getByRole("region", { name: step, exact: true })
+      .getByRole("button", { name: number + " · Casinha Branca · " + step, exact: true });
+  const history = page.getByRole("region", { name: "Apontamentos da etapa" });
+
+  await test.step("a OS liberada depois corta 100 + 5 e manda o excedente para o estoque", async () => {
+    await button("Kanban").click();
+    await card(second, "Corte Laser").click();
+    await page.getByLabel("Peças concluídas", { exact: true }).fill("105");
+    await expect(
+      page.getByText("O excedente de 5 peças segue para a próxima etapa ou vai para o estoque?"),
+    ).toBeVisible();
+    await page.getByRole("radio", { name: "Vai para o estoque", exact: true }).check();
+    await button("Registrar apontamento").click();
+    await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
+    await expect(history.getByText("100 peças + 5 excedente · estoque", { exact: true })).toBeVisible();
+  });
+
+  await test.step("o estorno é recusado: o excedente já foi reservado para a outra OS", async () => {
+    await history.getByRole("button", { name: "Estornar", exact: true }).click();
+    await button("Estornar apontamento").click();
+    await expect(history.getByRole("alert")).toContainText("O excedente deste apontamento já saiu do estoque");
+    await expect(history.getByText("Estornado", { exact: true })).toHaveCount(0);
+    await button("Voltar ao Kanban").click();
+  });
+
+  await test.step("a OS liberada antes recebe as 5 na Limpeza e corta só 95", async () => {
+    await expect(card(first, "Limpeza")).toContainText("5 disponíveis");
+    await expect(card(first, "Limpeza")).toContainText("5 do estoque");
+    await expect(card(first, "Corte Laser")).toContainText("95 disponíveis");
+  });
+
+  await test.step("o Estoque mostra a etapa Corte Laser zerada e a reserva automática no histórico", async () => {
+    await button("Estoque").click();
+    await page.getByRole("tab", { name: "Peças", exact: true }).click();
+    await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
+    const stage = page
+      .getByRole("row")
+      .filter({ has: page.getByText("Casinha Branca · Corte Laser", { exact: true }) });
+    await expect(stage.getByRole("cell").nth(1)).toHaveText("0");
+    await expect(stage.getByRole("cell").nth(3)).toHaveText("0");
+    await button("Ver Casinha Branca").click();
+    await expect(page.getByText(/^Excedente da OS · Corte Laser · 5 /)).toBeVisible();
+    await expect(page.getByText(/^Reserva automática para OS · Corte Laser · /)).toBeVisible();
+  });
+});
+
 test("o real corrigido passa da reserva, é estornado, e o encerramento com perda fecha a economia da OS", async ({
   page,
 }) => {

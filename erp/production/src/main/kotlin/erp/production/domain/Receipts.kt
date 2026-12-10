@@ -67,6 +67,7 @@ object ReceiptPolicy {
         lost: Int,
         entries: List<IntermediateCheck>,
         finished: Long = Long.MAX_VALUE,
+        excess: Long = 0,
     ): Boolean {
         val checked = quantity.toLong() + lost
         ensure(checked > 0) { "Informe a quantidade aprovada ou a perda da conferência" }
@@ -75,7 +76,7 @@ object ReceiptPolicy {
             return false
         }
         val previous = entries.sumOf { it.quantity.toLong() + it.lost }
-        ensureNoConflict(order.status == OrderStatus.RELEASED && checked + previous <= order.quantity) { RECEIPT_CONFLICT }
+        ensureNoConflict(order.status == OrderStatus.RELEASED && checked + previous <= order.quantity + excess) { RECEIPT_CONFLICT }
         ensureNoConflict(checked + previous <= finished) { NOT_FINISHED }
         return true
     }

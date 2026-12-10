@@ -15,7 +15,7 @@ import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
 import erp.production.api.MaterialCosts
-import erp.production.api.PartReversals
+import erp.production.api.StageHourlyRates
 import erp.production.api.StageLocator
 import erp.production.api.StageTotals
 import erp.purchasing.api.PriceMethod
@@ -30,10 +30,15 @@ import erp.shared.web.TrustedIssuers
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import erp.stock.api.NegativeStock
+import erp.stock.api.PartDemand
 import erp.stock.api.PartStock
+import erp.stock.api.PartStockEntries
 import erp.stock.api.PricesInUse
+import erp.stock.api.ReservationLine
+import erp.stock.api.StockPart
 import erp.stock.api.StockReservations
 import erp.stock.api.WaitingOrders
+import erp.stock.application.PieceMovements
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -42,7 +47,10 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.IllegalTransactionStateException
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -76,10 +84,13 @@ class PortContractTest @Autowired constructor(
     private val waiting: WaitingOrders,
     private val reservations: StockReservations,
     private val negative: NegativeStock,
-    private val partReversals: PartReversals,
+    private val partEntries: PartStockEntries,
+    private val stageRates: StageHourlyRates,
     private val issuers: TrustedIssuers,
     private val catalog: CatalogService,
+    private val pieceMovements: PieceMovements,
     private val db: JdbcTemplate,
+    private val demand: PartDemand,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -116,10 +127,53 @@ class PortContractTest @Autowired constructor(
         db.update("insert into plant(id,group_id,name) values(?,?,?)", plant.value, "mundo-eduk", plant.value)
         val group = GroupId("mundo-eduk")
         val part = catalog.save(group, Kind.PART, ItemInput("PECA-${UUID.randomUUID().toString().take(8)}", "Peça sem saldo"), null).id
-        partReversals.requireFree(group, plant, emptyMap())
-        val refusal = assertThrows<DomainError.Conflict> { partReversals.requireFree(group, plant, mapOf(part to 1L)) }
+        val actor = Actor("local", "contrato")
+        partEntries.reverse(group, plant, emptyMap(), null, UUID.randomUUID(), actor)
+        val refusal =
+            assertThrows<DomainError.Conflict> { partEntries.reverse(group, plant, mapOf(part to 1L), null, UUID.randomUUID(), actor) }
         assertEquals("As peças deste apontamento já seguiram no roteiro", refusal.message)
     }
+
+    /** O estorno trava as peças na transação da OS (ADR 0010): fora de uma transação, o Estoque recusa antes de ler. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun reversingPartsOutsideATransactionIsRefused() {
+        assertThrows<IllegalTransactionStateException> {
+            partEntries.reverse(GroupId("mundo-eduk"), plant, emptyMap(), null, UUID.randomUUID(), Actor("local", "contrato"))
+        }
+    }
+
+    /** O Estoque entrega peças à OS travada (ADR 0010): fora de uma transação, a Produção recusa antes de ler. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun receivingStockPartsOutsideATransactionIsRefused() {
+        val parts = listOf(StockPart(order, 0, 1, 1, null))
+        assertThrows<IllegalTransactionStateException> {
+            demand.receive(GroupId("mundo-eduk"), plant, mapOf(order to parts), Actor("local", "contrato"))
+        }
+    }
+
+    /** O Estoque oferece a peça que entrou às OS liberadas (Decisão 7): a fábrica sem OS não tem necessidade. */
+    @Test fun noOrderNeedsAPartInANewPlant() = assertTrue(demand.lockNeeds(plant, UUID.randomUUID(), "Corte").isEmpty())
+
+    /** A reserva automática trava as OS antes das peças (ADR 0010): fora de uma transação, a Produção recusa antes de ler. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun lockingNeedsOutsideATransactionIsRefused() {
+        assertThrows<IllegalTransactionStateException> { demand.lockNeeds(plant, UUID.randomUUID(), null) }
+    }
+
+    /** A OS que recebe peças do estoque reserva menos (Decisão 9): a OS sem reserva não tem o que devolver, e nada muda. */
+    @Test fun reducingAnOrderWithoutReservationChangesNothing() {
+        val line = ReservationLine(UUID.randomUUID(), UUID.randomUUID(), Quantity.of(BigDecimal.ONE), "Tinta", "L")
+        reservations.reduce(plant, mapOf(order to listOf(line)))
+        reservations.reduce(plant, mapOf(order to emptyList()))
+        assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())
+        assertEquals(0, db.queryForObject("select count(*) from stock_reservation where plant_id=?", Int::class.java, plant.value))
+    }
+
+    /** O custo do excedente (Decisão 5): a fábrica sem taxa gravada não tem R$/hora, e a etapa conta só o material. */
+    @Test fun aPlantWithoutRatesHasNoHourlyRates() = assertTrue(stageRates.rates(plant).isEmpty())
 
     /** O Painel e o Estoque mostram o estoque negativo (Economia): a fábrica sem conta de material não tem alerta. */
     @Test fun aNewPlantHasNoNegativeStock() = assertTrue(negative.alerts(plant).isEmpty())
@@ -166,6 +220,14 @@ class PortContractTest @Autowired constructor(
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant))
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant, setOf(UUID.randomUUID())))
         assertEquals(emptyList<Any>(), partCatalog.parts(group, setOf(UUID.randomUUID())))
+    }
+
+    /** O saldo e o custo médio por etapa (ADR 0017): a peça sem movimento fica fora, nunca com erro. */
+    @Test fun aPartWithoutMovementsHasNoStagesNorAverages() {
+        val part = setOf(UUID.randomUUID())
+        assertEquals(emptyList<Any>(), pieceMovements.stages(plant, part))
+        assertEquals(emptyMap<Any, Any>(), pieceMovements.averages(plant, part))
+        assertEquals(emptyList<Any>(), pieceMovements.stages(plant, null))
     }
 
     /** O "Usado em" do Estoque (composição, 4.9): o item sem ficha vigente não usa material, e a lista vem vazia, nunca com erro. */

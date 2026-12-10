@@ -19,9 +19,11 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Role
 import org.springframework.context.event.EventListener
+import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DelegatingDataSource
 import org.springframework.stereotype.Component
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.InvocationTargetException
@@ -58,24 +60,35 @@ class FactDiscipline {
         useCase.last = written.get()
     }
 
-    /** Cerca o caso de uso mais externo (`@Transactional` da camada de aplicação) e confere os fatos ao sair sem erro. */
+    /**
+     * Cerca o caso de uso mais externo (`@Transactional` da camada de aplicação) e confere os fatos ao sair sem erro. A
+     * transação própria (`REQUIRES_NEW`, como a reserva automática depois do commit de quem publicou) é outro caso de uso: as
+     * gravações dela não contam para o de fora.
+     */
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
     fun factDisciplineAdvisor(): Advisor = DefaultPointcutAdvisor(
         AnnotationMatchingPointcut(null, Transactional::class.java, true),
         MethodInterceptor { call ->
-            if (running.get() != null) return@MethodInterceptor call.proceed()
-            val useCase = UseCase(written.get())
+            val outer = running.get()
+            val own =
+                AnnotatedElementUtils.findMergedAnnotation(call.method, Transactional::class.java)?.propagation == Propagation.REQUIRES_NEW
+            if (outer != null && !own) return@MethodInterceptor call.proceed()
+            val before = written.get()
+            val useCase = UseCase(before)
             running.set(useCase)
+            var after = before
             val result = try {
                 call.proceed()
             } finally {
-                running.remove()
+                running.set(outer)
+                after = written.get()
+                if (outer != null) written.set(before)
             }
             val fact = useCase.fact
             if (fact != null) {
                 check(useCase.first > useCase.start) { "${call.method.name} publicou $fact sem gravar antes: uma repetição não publica" }
-                check(useCase.last == written.get()) { "${call.method.name} gravou depois de publicar $fact" }
+                check(useCase.last == after) { "${call.method.name} gravou depois de publicar $fact" }
             }
             result
         },
@@ -120,12 +133,27 @@ class WriteCounter : BeanPostProcessor {
     }
 }
 
-/** Casos de uso de ensaio, com a ordem certa e as duas erradas. */
-@Component
-class FactRehearsal(private val events: ApplicationEventPublisher, private val db: JdbcTemplate) {
-    private val fact = CatalogChanged(GroupId("ensaio"))
+private val fact = CatalogChanged(GroupId("ensaio"))
 
-    private fun write() = UUID.randomUUID().toString().let { db.update("insert into business_group values(?,?)", it, it) }
+private fun JdbcTemplate.write() = UUID.randomUUID().toString().let { update("insert into business_group values(?,?)", it, it) }
+
+/** Casos de uso de ensaio em transação própria (`REQUIRES_NEW`), chamados de dentro de outro caso de uso. */
+@Component
+class OwnFactRehearsal(private val events: ApplicationEventPublisher, private val db: JdbcTemplate) {
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    fun writeThenPublish() {
+        db.write()
+        events.publishEvent(fact)
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    fun publishWithoutWriting() = events.publishEvent(fact)
+}
+
+/** Casos de uso de ensaio, com a ordem certa e as duas erradas, e os que chamam um caso de uso em transação própria. */
+@Component
+class FactRehearsal(private val events: ApplicationEventPublisher, private val db: JdbcTemplate, private val own: OwnFactRehearsal) {
+    private fun write() = db.write()
 
     @Transactional
     fun writeThenPublish() {
@@ -141,6 +169,19 @@ class FactRehearsal(private val events: ApplicationEventPublisher, private val d
         writeThenPublish()
         write()
     }
+
+    /** O caso de uso próprio grava e publica; as gravações dele não contam para este, que grava e publica depois. */
+    @Transactional
+    fun aroundOwnThatWritesThenPublishes() {
+        own.writeThenPublish()
+        writeThenPublish()
+    }
+
+    @Transactional
+    fun aroundOwnThatPublishesWithoutWriting() {
+        write()
+        own.publishWithoutWriting()
+    }
 }
 
 /** Prova que a conferência está ligada: sem isto, um erro na montagem do proxy deixaria todos os testes verdes. */
@@ -150,5 +191,12 @@ class FactDisciplineTest @Autowired constructor(private val rehearsal: FactRehea
         rehearsal.writeThenPublish()
         assertTrue("sem gravar antes" in assertThrows<IllegalStateException> { rehearsal.publishWithoutWriting() }.message.orEmpty())
         assertTrue("gravou depois" in assertThrows<IllegalStateException> { rehearsal.writeAfterPublishing() }.message.orEmpty())
+    }
+
+    /** O caso de uso em transação própria é conferido sozinho, chamado direto (não por listener, que só loga a falha). */
+    @Test fun anOwnTransactionIsItsOwnUseCase() {
+        rehearsal.aroundOwnThatWritesThenPublishes()
+        val refused = assertThrows<IllegalStateException> { rehearsal.aroundOwnThatPublishesWithoutWriting() }
+        assertTrue("sem gravar antes" in refused.message.orEmpty())
     }
 }

@@ -23,14 +23,6 @@ object AssemblyRules {
         order.status == OrderStatus.RELEASED && order.output == null && kits <= remaining(order.quantity, received, separations),
     ) { "Confira o saldo a separar da OS" }
 
-    /**
-     * O estorno de um apontamento tira das concluídas as [parts] (peça → quantidade): o livre de cada uma precisa cobrir o que
-     * sai, ou as peças já foram separadas ou montadas adiante.
-     */
-    fun requireReversible(parts: Map<UUID, Long>, balances: Map<UUID, PartBalance>) = parts.forEach { (part, quantity) ->
-        ensureNoConflict((balances[part]?.free ?: 0) >= quantity) { "As peças deste apontamento já seguiram no roteiro" }
-    }
-
     /** Cada peça do kit precisa de saldo livre para os [kits]; a recusa nomeia a primeira que falta. */
     fun requireFree(kits: Int, parts: List<KitPart>, balances: Map<UUID, PartBalance>) = parts.forEach { part ->
         ensureNoConflict((balances[part.partId]?.free ?: 0) >= kits.toLong() * part.perKit) { "Saldo livre insuficiente para ${part.name}" }

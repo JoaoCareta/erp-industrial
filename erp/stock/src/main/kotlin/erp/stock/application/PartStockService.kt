@@ -16,10 +16,12 @@ import erp.stock.domain.PartBalances
 import erp.stock.domain.PartDetail
 import erp.stock.domain.PartLedger
 import erp.stock.domain.PartMove
+import erp.stock.domain.PartSheets
+import erp.stock.domain.PartStages
 import erp.stock.domain.PartStockRow
-import erp.stock.domain.PartUse
+import erp.stock.domain.StagedStock
 import erp.stock.domain.partRows
-import erp.stock.domain.partUses
+import erp.stock.domain.partSheets
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -28,7 +30,8 @@ import java.util.UUID
 
 /**
  * O estoque de peças: as concluídas no roteiro (da Produção), os lançamentos manuais (inventário, reserva, perda, estorno) e
- * o efeito das separações. A conta da peça serializa os lançamentos e as separações da mesma peça.
+ * o efeito das separações; fora da pronta, os movimentos por etapa (ADR 0017). A conta da peça serializa os lançamentos e as
+ * separações da mesma peça.
  */
 @Service
 class PartStockService(
@@ -44,50 +47,62 @@ class PartStockService(
     override fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>?): Map<UUID, PartBalance> =
         PartBalances.all(completed.completed(group, plant), movements.totals(plant, parts), assembly.effects(plant, parts), parts)
 
-    /** Peças ativas e as inativas com movimento na fábrica, com o saldo e onde são usadas; cada leitura uma vez, nunca por peça. */
+    /**
+     * Peças ativas e as inativas com movimento na fábrica, com o saldo pronto, as etapas e onde são usadas; cada leitura uma
+     * vez, nunca por peça. O custo médio só com [costs].
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun list(group: GroupId, plant: PlantId): List<PartStockRow> {
+    fun list(group: GroupId, plant: PlantId, costs: Boolean): List<PartStockRow> {
         val balances = balances(group, plant, null)
-        return partRows(stockCatalog.parts(group, balances.keys), balances, uses(group))
+        val staged = staged(plant, null, costs)
+        return partRows(stockCatalog.parts(group, balances.keys + staged.parts), balances, sheets(group).uses, staged)
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun detail(group: GroupId, plant: PlantId, part: UUID, cursor: String?): PartDetail =
-        detail(group, plant, catalog.part(group, part), uses(group), cursor)
+    fun detail(group: GroupId, plant: PlantId, part: UUID, cursor: String?, costs: Boolean): PartDetail =
+        detail(group, plant, catalog.part(group, part), sheets(group), cursor, costs)
 
     /**
-     * Peça de fora do grupo: 404 antes de travar; as fichas do "Usada em" também são lidas antes da trava. A repetição com a
-     * mesma chave devolve o detalhe sem gravar nem publicar.
+     * Peça de fora do grupo: 404 antes de travar; as fichas do "Usada em" e das etapas também são lidas antes da trava, e a
+     * etapa fora delas é recusada ali. O [PartLedger] confere o saldo da peça·etapa. A repetição com a mesma chave devolve o
+     * detalhe sem gravar nem publicar.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun move(group: GroupId, plant: PlantId, part: UUID, move: PartMove, actor: Actor): PartDetail {
+    fun move(group: GroupId, plant: PlantId, part: UUID, move: PartMove, actor: Actor, costs: Boolean): PartDetail {
         val entry = catalog.part(group, part)
-        val uses = uses(group)
+        val routes = sheets(group)
+        PartStages.requireStage(move, routes.stages[part].orEmpty())
         assembly.lockParts(plant, listOf(part))
-        val current = balances(group, plant, setOf(part))[part] ?: PartBalance()
+        val current = PartStages.current(part, move.stage, balances(group, plant, setOf(part))[part], movements.stages(plant, setOf(part)))
         val (event, isNew) = PartLedger(movements.forMove(plant, move.id, part)).move(move, current)
         if (isNew) {
             movements.insert(plant, event, actor)
-            events.publishEvent(PartMoved(plant, part))
+            events.publishEvent(PartMoved(plant, group, part, move.stage))
         }
-        return detail(group, plant, entry, uses, null)
+        return detail(group, plant, entry, routes, null, costs)
     }
 
     /**
-     * O "Usada em" ([partUses]) com os cabeçalhos das versões publicadas e os produtos ativos que podem ter kits
-     * ([StockCatalog.finishedProducts]); os corpos, só das versões que o domínio escolhe, numa leitura.
+     * O "Usada em" e as etapas ([partSheets]) com os cabeçalhos das versões publicadas e os produtos ativos que podem ter
+     * kits ([StockCatalog.finishedProducts]); os corpos, só das versões que o domínio escolhe, numa leitura.
      */
-    private fun uses(group: GroupId): Map<UUID, List<PartUse>> {
+    private fun sheets(group: GroupId): PartSheets {
         val active = stockCatalog.finishedProducts(group, emptySet()).mapTo(HashSet()) { it.id }
-        return partUses(sheets.products(group), active) { sheets.sheets(group, it) }
+        return partSheets(sheets.products(group), active) { sheets.sheets(group, it) }
     }
 
-    private fun detail(group: GroupId, plant: PlantId, part: CatalogEntry, uses: Map<UUID, List<PartUse>>, cursor: String?) = PartDetail.of(
-        part,
-        completed.completed(group, plant)[part.id],
-        movements.byKind(plant, part.id),
-        assembly.effects(plant, setOf(part.id))[part.id],
-        uses[part.id].orEmpty(),
-        movements.page(plant, part.id, cursor),
-    )
+    /** As etapas e o custo médio de [parts] (todas, quando nulo); o domínio esconde o custo sem [costs]. */
+    private fun staged(plant: PlantId, parts: Set<UUID>?, costs: Boolean) =
+        StagedStock(movements.stages(plant, parts), movements.averages(plant, parts), costs)
+
+    private fun detail(group: GroupId, plant: PlantId, part: CatalogEntry, routes: PartSheets, cursor: String?, costs: Boolean) =
+        PartDetail.of(
+            part,
+            completed.completed(group, plant)[part.id],
+            movements.byKind(plant, part.id),
+            assembly.effects(plant, setOf(part.id))[part.id],
+            routes,
+            staged(plant, setOf(part.id), costs),
+            movements.page(plant, part.id, cursor),
+        )
 }

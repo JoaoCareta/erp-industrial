@@ -75,6 +75,13 @@ class CostRulesTest {
 
     private fun reais(text: String) = Money.of(text.toBigDecimal())
 
+    /** O excedente do subproduto aprovado na conferência é unidade boa: o mesmo total da OS se divide por mais unidades. */
+    @Test fun approvedExcessLowersTheFinalUnitCost() {
+        val basis = InternalCost(BigDecimal("1.00"), "Ficha", Money.of(BigDecimal("105")))
+        assertEquals(reais("1.05"), InternalCost.value(basis, 100, 0, emptyList()).finalUnitCost)
+        assertEquals(reais("1.00"), InternalCost.value(basis, 105, 0, emptyList()).finalUnitCost)
+    }
+
     /** Volta ao 10/10, 9.4: o custo unitário chega tipado de Compras e do Estoque; a compra vale antes do inventário inicial. */
     @Test fun priceDividesDirectCostPlusFeeByWhatTheChannelLeaves() {
         assertEquals(

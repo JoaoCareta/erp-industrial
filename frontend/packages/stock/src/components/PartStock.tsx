@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { useApi, usePlantSession } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { movePart, stockPaths, type PartDetail, type PartEntry } from "../api";
 import { relationLabels } from "../domain/categories";
 import { STOCK_READ_ERROR } from "../domain/movements";
-import { canReverse, moveLabels } from "../domain/partMovements";
+import { canMovePart, canReverse, moveLabels } from "../domain/partMovements";
 import { PartMovementForm } from "./PartMovementForm";
 
 function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: PartEntry; done: () => void }>) {
@@ -24,6 +24,7 @@ function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: 
           quantity: entry.quantity,
           reason: String(v.reason),
           origin: entry.id,
+          stage: entry.stage ?? null,
         })
       }
       done={done}
@@ -41,6 +42,11 @@ function Totals({ part }: Readonly<{ part: PartDetail }>) {
       <p>
         Em estoque {part.physical} · Reservadas {part.reserved} · Livres {part.free}
       </p>
+      {part.stages.map((row) => (
+        <p key={row.stage}>
+          {row.stage}: Em estoque {row.physical} · Reservadas {row.reserved} · Livres {row.free}
+        </p>
+      ))}
       <section className="stock-relations" aria-labelledby="stock-part-uses">
         <h3 id="stock-part-uses">{title}</h3>
         {part.usedIn.length ? (
@@ -59,9 +65,9 @@ function Totals({ part }: Readonly<{ part: PartDetail }>) {
   );
 }
 
-/** Origem do saldo, onde a peça é usada e o histórico paginado; só administradores lançam e estornam. */
+/** Origem do saldo, onde a peça é usada e o histórico paginado; lança e estorna quem lança no estoque ou é administrador. */
 export function PartStock({ partId, changed }: Readonly<{ partId: string; changed: () => void }>) {
-  const canMove = usePermission("admin.open");
+  const canMove = canMovePart(usePlantSession().plant);
   const [cursors, setCursors] = useState<string[]>([]);
   const read = useRead<PartDetail>(useApi(), withCursor(stockPaths.part(partId), cursors.at(-1)));
   if (!read.value) return <StatusLine>Consultando saldo…</StatusLine>;
@@ -80,7 +86,8 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
       <ul>
         {part.history.items.map((entry) => (
           <li key={entry.id}>
-            {moveLabels[entry.kind]} · {entry.quantity} · {entry.reason}
+            {moveLabels[entry.kind]} · {entry.stage && entry.stage + " · "}
+            {entry.quantity} · {entry.reason}
             {canMove && canReverse(entry) && (
               <details>
                 <summary>Estornar movimento</summary>
@@ -91,7 +98,7 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
         ))}
       </ul>
       <PageNav cursors={cursors} next={part.history.next} go={setCursors} />
-      {canMove && <PartMovementForm partId={partId} free={part.free} done={done} />}
+      {canMove && <PartMovementForm partId={partId} part={part} done={done} />}
     </div>
   );
 }

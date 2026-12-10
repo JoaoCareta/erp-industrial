@@ -3,7 +3,6 @@ package erp.production.domain
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.PublishedCut
-import erp.production.api.MaterialAvailability
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -22,12 +21,23 @@ import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.isMoneyText
+import erp.stock.api.StockPart
 import erp.stock.api.WaitingReservation
 import java.time.Instant
 import java.util.UUID
 
 /** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
+
+/** Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). */
+data class MaterialAvailability(
+    val materialId: UUID,
+    val name: String,
+    val unitCode: String,
+    val required: Quantity,
+    val available: Quantity,
+    val shortage: Quantity,
+)
 
 /**
  * Linha de material da ficha publicada, antes de multiplicar pelo lote. Na placa do corte das peças (composição, decisão 2),
@@ -90,6 +100,8 @@ data class ProductionOrder(
      */
     val shortages: List<MaterialShortage> = emptyList(),
     val productSteps: List<RouteStep> = emptyList(),
+    /** As peças do estoque que a OS recebeu ([StockParts]): cortam menos e entram na etapa seguinte à delas. */
+    val stockParts: List<StockPart> = emptyList(),
 ) {
     val status: OrderStatus
         get() = when {
@@ -99,6 +111,12 @@ data class ProductionOrder(
         }
 
     val producesIntermediate get() = output != null
+
+    /**
+     * OS de subproduto: produz o próprio subproduto, numa peça sem cadastro. O produto com saída também é de intermediário,
+     * mas a peça dele é cadastrada e o excedente dela segue a rota do kit.
+     */
+    val producesSubproduct get() = output?.materialId == productId
 
     /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
@@ -172,7 +190,8 @@ data class ProductionOrder(
     }
 
     /** Peça cadastrada de cada linha do roteiro. OS antigas sem `partId` recorrem à ficha publicada. */
-    fun partOf(index: Int, legacy: () -> List<UUID?>): UUID = pieces[index].partId ?: checkNotNull(legacy()[index])
+    fun partOf(index: Int, legacy: () -> List<UUID?>): UUID =
+        pieces[index].partId ?: checkNotNull(legacy()[index]) { "Peça do roteiro sem cadastro na ficha publicada" }
 
     /** OS antiga, com alguma linha do roteiro sem a peça cadastrada: a peça vem da ficha publicada. */
     fun lacksPartIds() = pieces.any { it.partId == null }

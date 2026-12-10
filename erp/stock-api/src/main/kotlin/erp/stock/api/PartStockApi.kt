@@ -1,8 +1,10 @@
 package erp.stock.api
 
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.UnitCost
 import java.util.UUID
 
 /** Saldo de uma peça na fábrica: físico e a parte reservada (manual mais separações em aberto). */
@@ -23,5 +25,58 @@ interface PartStock {
     fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
 }
 
-/** Um lançamento manual alterou o saldo ou a reserva de uma peça. */
-data class PartMoved(override val plant: PlantId, val partId: UUID) : PlantEvent
+/** Um lançamento alterou o saldo ou a reserva de uma peça na etapa [stage] (nula é a pronta); depois do commit, a peça é oferecida. */
+data class PartMoved(override val plant: PlantId, val group: GroupId, val partId: UUID, val stage: String? = null) : PlantEvent
+
+/** A reserva automática deu à OS [orderId] peças [partId] do estoque. */
+data class StockPartsAllocated(override val plant: PlantId, val orderId: UUID, val partId: UUID) : PlantEvent
+
+/** A etapa [stepIndex] da rota da OS em que entra a peça parada no estoque em [stage] (nula é a pronta). */
+data class StageTarget(val stage: String?, val stepIndex: Int)
+
+/** O lote ainda não iniciado ([quantity]) da peça [pieceIndex] da OS [orderId], com os alvos [targets] na ordem de preferência. */
+data class StockNeed(val orderId: UUID, val pieceIndex: Int, val partId: UUID, val quantity: Int, val targets: List<StageTarget>)
+
+/** As [quantity] peças da OS [orderId] que o apontamento [request] pôs no estoque na etapa [stage] (nula é a pronta). */
+data class StockedParts(
+    val request: UUID,
+    val orderId: UUID,
+    val partId: UUID,
+    val stage: String?,
+    val quantity: Int,
+    val unitCost: UnitCost?,
+)
+
+/** Peças que a Produção põe no estoque ou tira dele. Na transação de quem chama, depois da trava da OS; travam as peças. */
+interface PartStockEntries {
+    fun stock(group: GroupId, plant: PlantId, parts: StockedParts, actor: Actor)
+
+    /**
+     * Estorna o apontamento: tira das prontas as [completed] (peça → quantidade concluídas na última etapa) e desfaz a entrada
+     * do [excess], com o movimento [reversal]. Recusa quando o livre não cobre o que sai.
+     */
+    fun reverse(group: GroupId, plant: PlantId, completed: Map<UUID, Long>, excess: StockedParts?, reversal: UUID, actor: Actor)
+
+    /** Devolve no encerramento da OS as [parts] do estoque que ela não usou (`GIVE_BACK`, pelo custo da reserva); publica [PartMoved]. */
+    fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor)
+
+    /** Reserva às [needs], na ordem delas, o oferecível de cada peça·etapa (`ALLOCATE`); devolve as peças de cada OS. */
+    fun offer(group: GroupId, plant: PlantId, needs: List<StockNeed>, actor: Actor): Map<UUID, List<StockPart>>
+}
+
+/**
+ * Peças do estoque recebidas por uma OS: [quantity] da peça [pieceIndex] entram na etapa [stepIndex] do roteiro dela (o tamanho
+ * do roteiro é a pronta), ao custo da reserva; [movementId] é o movimento do estoque que as reservou.
+ */
+data class StockPart(val movementId: UUID, val pieceIndex: Int, val stepIndex: Int, val quantity: Int, val unitCost: UnitCost?)
+
+/**
+ * Implementado pela Produção (ADR 0002). Na transação de quem chama; as OS já estão travadas. Cada OS recebe as suas [StockPart]
+ * (OS → peças), de uma vez; a caixa dos kits que as peças prontas completam sai na recepção, em nome do [Actor].
+ */
+interface PartDemand {
+    fun receive(group: GroupId, plant: PlantId, parts: Map<UUID, List<StockPart>>, actor: Actor)
+
+    /** Trava, em ordem de liberação, as OS liberadas e abertas cuja peça [part] passa pela etapa [stage] e devolve o que pedem. */
+    fun lockNeeds(plant: PlantId, part: UUID, stage: String?): List<StockNeed>
+}

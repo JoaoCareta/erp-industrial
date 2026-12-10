@@ -11,6 +11,7 @@ import erp.production.api.InternalCostGate
 import erp.production.api.MaterialCosts
 import erp.production.api.OrderClosed
 import erp.production.api.OrderCreated
+import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderReleased
@@ -18,6 +19,7 @@ import erp.production.api.OrderView
 import erp.production.api.PieceInput
 import erp.production.domain.ClosureMaterials
 import erp.production.domain.MaterialNeed
+import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.production.domain.ReportMaterials
@@ -53,6 +55,7 @@ class OrderLifecycle(
     private val reports: StageReports,
     private val materialCosts: MaterialCosts,
     private val clock: Clock,
+    private val stockParts: OrderStockParts,
 ) {
     /**
      * A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. O bloqueio
@@ -82,12 +85,14 @@ class OrderLifecycle(
     }
 
     /**
-     * O bloqueio da OS precede os dos materiais. A reserva e a liberação confirmam ou revertem juntas. Sem material bastante, a
+     * O bloqueio da OS precede o das peças e o dos materiais. A OS recebe antes o livre do estoque de peças
+     * ([OrderStockParts.atRelease], Decisão 7) e reserva o material já líquido ([PartNeeds.reservation]); a caixa dos kits
+     * que as prontas completam sai depois. A reserva e a liberação confirmam ou revertem juntas. Sem material bastante, a
      * reserva recusa dizendo o que falta; com [withShortage] ("Liberar mesmo assim", composição, 5.5a), ela reserva o
      * disponível de cada material e a OS grava a falta, na mesma transação.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun release(plant: PlantId, id: UUID, actor: Actor, withShortage: Boolean = false): OrderView {
+    fun release(group: GroupId, plant: PlantId, id: UUID, actor: Actor, withShortage: Boolean = false): OrderView {
         val order = orders.required(plant, id, lock = true)
         // A repetição mostra a falta que resta, com a conta da consulta ([OrderService.views]): a OS pode ter reservado depois,
         // quando o material chegou (composição, 5.7), e a perda líquida soma ao necessário (Correção 1 da Fase 7).
@@ -95,18 +100,23 @@ class OrderLifecycle(
             val ids = listOf(id)
             return order.view(reservations.reserved(plant, ids)[id].orEmpty(), reports.adjusted(plant, ids)[id].orEmpty())
         }
-        val lines = order.materials.map { ReservationLine(it.materialId, it.unitId, it.required, it.name, it.unitCode) }
-        val reserved = reservations.reserve(plant, id, lines, withShortage).groupBy({ it.materialId }) { it.quantity }
+        val received = stockParts.atRelease(group, plant, order, actor)
+        val materials = PartNeeds.reservation(order, received)
+        val lines = materials.filter { it.required > Quantity.ZERO }.map(::line)
+        val spared = PartNeeds.spared(order, received).map(::line)
+        val reserved = reservations.reserve(plant, id, lines, withShortage, spared).groupBy({ it.materialId }) { it.quantity }
             .mapValues { (_, quantities) -> quantities.reduce(Quantity::plus) }
-        orders.markReleased(plant, id, actor, MaterialNeed.shortage(order.materials, reserved))
+        orders.markReleased(plant, id, actor, MaterialNeed.shortage(materials, reserved))
+        stockParts.debitBox(group, plant, order, emptyList(), received, actor)
         audit.record(actor, AuditedOperation.ORDER_RELEASE, "$plant/$id", "OS ${order.number}")
         events.publishEvent(OrderReleased(plant, id))
         return orders.required(plant, id).view()
     }
 
     /**
-     * Encerra a OS: baixa a perda de cada material conferido ([losses], Economia) com o custo médio do momento, grava as perdas,
-     * devolve a reserva restante (a sobra) e cancela separações abertas. Intermediários registram o custo final. A repetição
+     * Encerra a OS: devolve ao estoque as peças do estoque que sobraram ([OrderStockParts.giveBack]), baixa a perda de cada
+     * material conferido ([losses], Economia) com o custo médio do momento, grava as perdas, devolve a reserva restante (a
+     * sobra) e cancela separações abertas. Intermediários registram o custo final. A repetição
      * (o mesmo motivo) não baixa de novo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -123,6 +133,7 @@ class OrderLifecycle(
         val finalCost = order.finalCost(reading, totalCost)
         if (finalCost != null) costs.finalize(plant, id, finalCost)
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
+        stockParts.giveBack(reading.group, plant, order, actor)
         writeOff(reading.group, plant, order, ClosureMaterials.of(order, losses), actor)
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)
@@ -144,4 +155,7 @@ class OrderLifecycle(
         reservations.consume(group, plant, order.id, order.id, ReportMaterials.debit(order, lines), actor, occurredAt)
         orders.insertClosure(plant, order.id, lines)
     }
+
+    private fun line(material: OrderMaterial) =
+        ReservationLine(material.materialId, material.unitId, material.required, material.name, material.unitCode)
 }

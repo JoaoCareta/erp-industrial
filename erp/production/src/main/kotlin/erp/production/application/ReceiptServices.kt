@@ -82,8 +82,8 @@ class ReceiptService(
             ReceiptPolicy.requireKitEntry(quantity, lost)
             return receiveKits(plant, order, request, quantity, actor, actorName, external = false)
         }
-        val finished = RoutingProgress.finished(order, reports.forOrder(plant, order.id))
-        intermediates.receive(plant, order, output, IntermediateEntry(request, quantity, lost), finished, actor, actorName)
+        val recorded = reports.forOrder(plant, order.id)
+        intermediates.receive(plant, order, output, IntermediateEntry(request, quantity, lost), recorded, actor, actorName)
         return balance(plant, order)
     }
 

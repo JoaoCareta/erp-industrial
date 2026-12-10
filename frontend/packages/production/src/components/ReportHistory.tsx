@@ -4,6 +4,7 @@ import { formatDateTime } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
+import { excessNote, lostNote } from "../domain/excess";
 import { orderNumber } from "../domain/execution";
 import { ProductionError } from "./common";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
@@ -38,8 +39,8 @@ function HistoryBody({ entries, reload }: Readonly<{ entries: Entry[] | "error" 
             <td>{orderNumber(entry.number)}</td>
             <td>{entry.piece}</td>
             <td>{entry.stage}</td>
-            <td>{entry.quantity}</td>
-            <td>{entry.lost}</td>
+            <td>{entry.quantity + excessNote(entry)}</td>
+            <td>{entry.lost + lostNote(entry)}</td>
             <td>{entry.reversed ? "Estornado" : ""}</td>
           </tr>
         ))}

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { addCatalogItem, countingUnit, finishRouting, loginToFactory, negativeMaterial } from "./catalog";
 import { plant, prepareVillage } from "./village";
 
@@ -184,6 +184,67 @@ test("peças da Vila Natalina produzidas na OS aparecem no Estoque e o administr
   await page.getByLabel("Motivo", { exact: true }).fill("Contagem do dia");
   await page.getByRole("button", { name: "Lançar movimento", exact: true }).click();
   await expect(row.getByRole("cell").nth(1)).toHaveText("15");
+});
+
+test("o responsável do estoque, sem administração, lança peças por etapa e o administrador lança com custo", async ({
+  page,
+  browser,
+}) => {
+  test.slow(); // Publishes the Vila, registers the stock keeper and drives two sessions through the parts tab.
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const { productId } = await prepareVillage(page.request, authorization);
+  const login = "estoque-" + randomUUID();
+  const password = "Temporaria-" + randomUUID();
+  const allow = (key: string) => ({ key, decision: "allow" });
+  const keeper = await page.request.post(plant + "/user-administration/people", {
+    headers,
+    data: {
+      name: "Responsável do estoque " + login.slice(-8),
+      login,
+      temporaryPassword: password,
+      // O módulo inteiro do Estoque menos a administração: a tela lança com `stock.write.unit`, que pede todos os campos.
+      rules: ["stock.open", "stock.write", "stock.data.costs", "stock.data.people"].map(allow),
+    },
+  });
+  expect(keeper.ok(), await keeper.text()).toBe(true);
+  const launch = async (session: Page, stage: string, quantity: string, cost?: string) => {
+    // Com só o Estoque liberado, não há menu: a estação abre direto nele.
+    if (session === page) await session.getByRole("button", { name: "Estoque", exact: true }).click();
+    await expect(session.getByRole("heading", { level: 1, name: "Estoque", exact: true })).toBeVisible();
+    await session.getByRole("tab", { name: "Peças", exact: true }).click();
+    await session.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
+    await session.getByRole("button", { name: "Ver Chalé A Branca", exact: true }).click();
+    await session.getByLabel("Etapa", { exact: true }).selectOption({ label: stage });
+    await session.getByLabel("Operação", { exact: true }).selectOption({ label: "Inventário inicial" });
+    await session.getByLabel("Quantidade de peças", { exact: true }).fill(quantity);
+    if (cost) await session.getByLabel("Custo unitário (R$)", { exact: true }).fill(cost);
+    await session.getByLabel("Motivo", { exact: true }).fill("Contagem por etapa");
+    await session.getByRole("button", { name: "Lançar movimento", exact: true }).click();
+    const row = session
+      .getByRole("row")
+      .filter({ has: session.getByText("Chalé A Branca · " + stage, { exact: true }) });
+    await expect(row.getByRole("cell").nth(1)).toHaveText(quantity);
+    return row;
+  };
+
+  const other = await browser.newPage({ baseURL: process.env.WEB_ORIGIN || "http://localhost:18081" });
+  try {
+    await other.goto("/");
+    await other.locator("#username").fill(login);
+    await other.locator("#password").fill(password);
+    await other.locator("#kc-login").click();
+    const personal = "Pessoal-" + randomUUID();
+    await other.locator("#password-new").fill(personal);
+    await other.locator("#password-confirm").fill(personal);
+    await other.locator('button[type="submit"], input[type="submit"]').first().click();
+    await launch(other, "Corte Laser", "4");
+  } finally {
+    await other.screenshot({ path: resolve("../reports/estoque-pecas-responsavel.png"), fullPage: true });
+    await other.close();
+  }
+  const limpeza = await launch(page, "Limpeza", "2", "1,50");
+  await expect(limpeza.getByRole("cell").nth(4)).toHaveText(/^R\$\s1,50$/);
 });
 
 test("o material que a produção deixou negativo volta ao saldo pela devolução de apontamento", async ({ page }) => {

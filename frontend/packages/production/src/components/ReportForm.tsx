@@ -1,44 +1,55 @@
 import React, { useState } from "react";
-import { INT_MAX } from "@erp/shared/commands/intent";
 import { typedDecimal } from "@erp/shared/domain/decimal";
+import { excessRoute, splitReport, type ReportCounts } from "../domain/excess";
 import {
   prefilledConsumption,
   typedConsumption,
   type Consumption,
+  type ExcessTo,
   type MaterialUse,
+  type PieceProgress,
   type StepProgress,
 } from "../domain/execution";
 import { ConsumptionFields, type ConsumptionLine } from "./ConsumptionFields";
+import { ExcessChoice } from "./ExcessChoice";
 import { useExactPlanned } from "./useExactPlanned";
 
 type Props = {
   orderId: string;
-  pieceIndex: number;
+  piece: PieceProgress;
   step: StepProgress;
+  /** OS de subproduto: o excedente não vai ao estoque no meio do roteiro. */
+  subproduct: boolean;
   /** Os materiais da OS; vazio na visão do setor. */
   materials: MaterialUse[];
-  save: (quantity: number, consumption: Consumption[], lost: number) => void;
+  save: (counts: ReportCounts & { excessTo?: ExcessTo }, consumption: Consumption[]) => void;
 };
+
+/** O lote da peça na primeira etapa, onde o excedente nasce; o roteiro do produto não tem excedente. */
+const lotAt = (piece: PieceProgress, step: StepProgress) =>
+  step.stepIndex === 0 && !piece.product ? Number(piece.total) : null;
 
 /**
  * Peças concluídas e perdidas na etapa e o consumo real de cada material (Economia). O previsto acompanha concluídas mais
  * perdidas até o operador alterar o campo: o exato do servidor quando ele responde, senão o estimado proporcional. Só vai o
- * material que o operador alterou (o zero inclusive) ou incluiu; o resto o servidor baixa pelo seu previsto exato.
+ * material que o operador alterou (o zero inclusive) ou incluiu; o resto o servidor baixa pelo seu previsto exato. O que passa
+ * do lote é excedente (estoque de peças), e fora da última etapa a pessoa escolhe se ele segue ou vai para o estoque.
  */
-export function ReportForm({ orderId, pieceIndex, step, materials, save }: Readonly<Props>) {
+export function ReportForm({ orderId, piece, step, subproduct, materials, save }: Readonly<Props>) {
   const [pieces, setPieces] = useState("");
   const [losses, setLosses] = useState("");
   const [edited, setEdited] = useState<Record<string, string>>({});
   const [added, setAdded] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const max = Math.min(Number(step.available), INT_MAX);
-  const quantity = Number(pieces || 0);
-  const lost = Number(losses || 0);
-  const counted = [quantity, lost].every((n) => Number.isInteger(n) && n >= 0);
-  const estimate = prefilledConsumption(step, counted ? quantity + lost : 0);
+  const [choice, setChoice] = useState<ExcessTo | null>(null);
+  const lot = lotAt(piece, step);
+  const split = splitReport(step, lot, Number(pieces || 0), Number(losses || 0));
+  const counts = typeof split === "string" ? null : split;
+  const route = excessRoute(piece, step);
+  const estimate = prefilledConsumption(step, counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : 0);
   const exact = useExactPlanned(
-    { orderId, pieceIndex, stepIndex: step.stepIndex, quantity, lost },
-    counted && estimate.length > 0,
+    { orderId, pieceIndex: piece.pieceIndex, stepIndex: step.stepIndex, ...(counts ?? { quantity: 0, lost: 0 }) },
+    counts !== null && estimate.length > 0,
   );
   const planned = estimate.map((line) =>
     exact ? { ...line, planned: typedDecimal(exact[line.materialId] ?? "0") } : { ...line, estimated: true },
@@ -52,26 +63,33 @@ export function ReportForm({ orderId, pieceIndex, step, materials, save }: Reado
   ];
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!counted || quantity + lost < 1 || quantity + lost > max)
-      return setError(
-        "Informe peças concluídas ou perdidas como quantidade inteira, somando até " + max + " (saldo da etapa).",
-      );
+    if (typeof split === "string") return setError(split);
+    const asks = split.excess > 0 && !route.last && !subproduct;
+    if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque");
     const consumption = typedConsumption(
       lines.filter((line) => line.materialId in edited || added.includes(line.materialId)),
     );
     if (typeof consumption === "string") return setError(consumption);
-    save(quantity, consumption, lost);
+    const excessTo = split.excess > 0 && !route.last ? (choice ?? "next") : undefined;
+    save(excessTo ? { ...split, excessTo } : split, consumption);
   }
   return (
     <form className="report-form" onSubmit={submit}>
       <label>
         Peças concluídas{" "}
-        <input type="number" min="0" step="1" max={max} value={pieces} onChange={(e) => setPieces(e.target.value)} />
+        <input type="number" min="0" step="1" value={pieces} onChange={(e) => setPieces(e.target.value)} />
       </label>
       <label>
         Peças perdidas{" "}
-        <input type="number" min="0" step="1" max={max} value={losses} onChange={(e) => setLosses(e.target.value)} />
+        <input type="number" min="0" step="1" value={losses} onChange={(e) => setLosses(e.target.value)} />
       </label>
+      <ExcessChoice
+        excess={counts?.excess ?? 0}
+        {...route}
+        subproduct={subproduct}
+        choice={choice}
+        choose={setChoice}
+      />
       <ConsumptionFields
         lines={lines}
         others={materials.filter((m) => !listed.has(m.materialId))}

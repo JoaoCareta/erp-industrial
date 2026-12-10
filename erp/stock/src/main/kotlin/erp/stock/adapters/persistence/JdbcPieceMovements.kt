@@ -1,8 +1,11 @@
 package erp.stock.adapters.persistence
 
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
+import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.pageCursor
 import erp.shared.kernel.stored
 import erp.stock.api.PartBalance
@@ -11,6 +14,8 @@ import erp.stock.domain.PartEntry
 import erp.stock.domain.PartEvent
 import erp.stock.domain.PartMoveKind
 import erp.stock.domain.PartMoveTotal
+import erp.stock.domain.PartStage
+import erp.stock.domain.PartStageTotal
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -38,6 +43,10 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
             row.getInt("reserved_delta"),
             row.getString("reason"),
             row.getObject("origin", UUID::class.java),
+            row.getString("stage"),
+            row.getBigDecimal("unit_cost")?.let(UnitCost::of),
+            row.getObject("order_id", UUID::class.java),
+            row.getBigDecimal("average_cost")?.let(UnitCost::of),
         )
     }
 
@@ -48,6 +57,19 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         id,
         part,
     )
+
+    /** Os movimentos de cada peça saem inteiros e em ordem no lote dela: o [erp.stock.domain.PartLedger] só os compara na peça. */
+    override fun forMoves(plant: PlantId, ids: Collection<UUID>, parts: Collection<UUID>): List<PartEvent> {
+        fun read(column: String, keys: Collection<UUID>) = keys.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                "select * from piece_movement where plant_id=? and $column in (${chunk.marks()}) order by created_at,id",
+                event,
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }
+        return (read("part_id", parts) + read("id", ids)).distinctBy { it.id }
+    }
 
     override fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry> {
         val after = pageCursor(cursor, 2) { listOf(LocalDateTime.parse(it[0]), UUID.fromString(it[1])) }
@@ -68,19 +90,49 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         "size" to Page.SIZE + 1,
     )
 
-    private fun entry(row: ResultSet, n: Int) =
-        with(event.mapRow(row, n)) { PartEntry(id, partId, kind, quantity, physical, reserved, reason, origin, row.getBoolean("reversed")) }
+    private fun entry(row: ResultSet, n: Int) = with(event.mapRow(row, n)) {
+        val cost = unitCost?.let { Money.of(it.amount) }
+        PartEntry(id, partId, kind, quantity, physical, reserved, reason, origin, row.getBoolean("reversed"), stage, cost, orderId)
+    }
+
+    /** A fábrica e, com [parts], só as peças delas: `:allParts` sem filtro. */
+    private fun partArgs(plant: PlantId, parts: Set<UUID>?) =
+        mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) })
 
     override fun totals(plant: PlantId, parts: Set<UUID>?): Map<UUID, PartBalance> = named.query(
         """select part_id,sum(physical_delta) physical,sum(reserved_delta) reserved from piece_movement
-            where plant_id=:plant and (:allParts or part_id in (:parts)) group by part_id""",
-        mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) }),
+            where plant_id=:plant and (:allParts or part_id in (:parts)) and stage is null group by part_id""",
+        partArgs(plant, parts),
     ) { row, _ -> row.getObject("part_id", UUID::class.java) to PartBalance(row.getLong("physical"), row.getLong("reserved")) }.toMap()
+
+    override fun stages(plant: PlantId, parts: Set<UUID>?): List<PartStageTotal> = named.query(
+        """select part_id,stage,sum(physical_delta) physical,sum(reserved_delta) reserved,
+            sum(case when kind=:allocate then quantity else 0 end) allocated from piece_movement
+            where plant_id=:plant and (:allParts or part_id in (:parts)) group by part_id,stage""",
+        partArgs(plant, parts) + ("allocate" to PartMoveKind.ALLOCATE.key),
+    ) { row, _ ->
+        PartStageTotal(
+            row.getObject("part_id", UUID::class.java),
+            row.getString("stage"),
+            row.getLong("physical"),
+            row.getLong("reserved"),
+            row.getLong("allocated"),
+        )
+    }
+
+    override fun averages(plant: PlantId, parts: Set<UUID>?): Map<PartStage, UnitCost> = named.query(
+        """select part_id,stage,average_cost from (select part_id,stage,average_cost,
+            row_number() over (partition by part_id,stage order by created_at desc,id desc) latest from piece_movement
+            where plant_id=:plant and (:allParts or part_id in (:parts))) m where latest=1 and average_cost is not null""",
+        partArgs(plant, parts),
+    ) { row, _ ->
+        PartStage(row.getObject("part_id", UUID::class.java), row.getString("stage")) to UnitCost.of(row.getBigDecimal("average_cost"))
+    }.toMap()
 
     override fun byKind(plant: PlantId, part: UUID): List<PartMoveTotal> = db.query(
         """select m.kind,o.kind origin_kind,sum(m.physical_delta) physical,sum(m.reserved_delta) reserved from piece_movement m
             left join piece_movement o on o.plant_id=m.plant_id and o.id=m.origin
-            where m.plant_id=? and m.part_id=? group by m.kind,o.kind""",
+            where m.plant_id=? and m.part_id=? and m.stage is null group by m.kind,o.kind""",
         { row, _ ->
             PartMoveTotal(
                 stored(row.getString("kind")),
@@ -95,9 +147,10 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
 
     override fun insert(plant: PlantId, event: PartEvent, actor: Actor) = with(event) {
         db.update(
-            """insert into piece_movement(plant_id,part_id,id,kind,quantity,physical_delta,reserved_delta,reason,origin,actor_subject,actor_issuer)
-            values(?,?,?,?,?,?,?,?,?,?,?)""",
+            """insert into piece_movement(plant_id,part_id,id,kind,quantity,physical_delta,reserved_delta,reason,origin,actor_subject,
+            actor_issuer,stage,unit_cost,average_cost,order_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, partId, id, kind.key, quantity, physical, reserved, reason, origin, actor.subject, actor.issuer,
+            stage, unitCost?.amount, average?.amount, orderId,
         )
         Unit
     }

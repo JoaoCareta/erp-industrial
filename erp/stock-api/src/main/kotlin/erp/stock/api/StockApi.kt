@@ -138,6 +138,9 @@ interface MaterialBalances {
 /** Uma linha da reserva de uma OS, com o nome e a unidade que a recusa usa para dizer o que falta (composição, 5.1). */
 data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity, val name: String, val unitCode: String)
 
+/** A baixa de uma OS ([orderId]) com a chave do apontamento ([reportId]), numa baixa de várias OS de uma vez. */
+data class OrderDebit(val orderId: UUID, val reportId: UUID, val lines: List<ReservationLine>)
+
 /**
  * O saldo livre (o físico menos o reservado) de cada material na fábrica, para o aviso de falta da OS (composição, 5.2). Cada
  * material pedido vem no mapa; o que não tem conta na fábrica vem com zero.
@@ -162,9 +165,18 @@ fun interface WaitingOrders {
 interface StockReservations {
     /**
      * Reserva todas as [lines] ou recusa dizendo o que falta. Com [partial] ("Liberar mesmo assim", composição, 5.5a), reserva
-     * de cada material o menor entre o pedido e o livre e devolve o que reservou; a linha sem saldo não volta.
+     * de cada material o menor entre o pedido e o livre e devolve o que reservou; a linha sem saldo não volta. O que as peças
+     * do estoque poupam ([spared], Decisão 9 do plano do estoque de peças) entra reservado e devolvido ao mesmo tempo: o total
+     * reservado conta o necessário inteiro, e a falta e a cobertura não pedem o que as peças já cobrem. Material sem conta não
+     * tem o que lançar.
      */
-    fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>, partial: Boolean = false): List<ReservationLine>
+    fun reserve(
+        plant: PlantId,
+        orderId: UUID,
+        lines: List<ReservationLine>,
+        partial: Boolean = false,
+        spared: List<ReservationLine> = emptyList(),
+    ): List<ReservationLine>
 
     /**
      * A baixa de um apontamento ([reportId]), um movimento por material de [lines]. Cada material sai da reserva da OS, depois do
@@ -183,6 +195,9 @@ interface StockReservations {
         occurredAt: LocalDateTime,
     )
 
+    /** [consume] de várias OS de uma vez, uma trava e uma leitura: o livre e as entradas internas que uma toma somem para a seguinte. */
+    fun consume(group: GroupId, plant: PlantId, debits: List<OrderDebit>, actor: Actor, occurredAt: LocalDateTime)
+
     /**
      * Devolve cada baixa do apontamento [reportId] ainda não devolvida, com um movimento [MovementKind.RETURN] da quantidade
      * inteira. Desfaz exatamente o que aquela baixa tirou: o que saiu da reserva da OS volta à reserva; o que veio do saldo livre
@@ -196,6 +211,14 @@ interface StockReservations {
      * que volta ao livre cobre a falta das outras OS liberadas com falta (composição, 5.7).
      */
     fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>)
+
+    /**
+     * As OS que receberam peças do estoque reservam menos (Decisão 9 do plano do estoque de peças): cada uma devolve ao livre
+     * as suas [lines] (OS → linhas), no máximo o que resta da reserva de cada material, sem mexer no reservado (a falta da OS
+     * não volta). O que volta ao livre cobre a falta das outras OS liberadas com falta (composição, 5.7). A OS sem reserva não
+     * muda nada.
+     */
+    fun reduce(plant: PlantId, lines: Map<UUID, List<ReservationLine>>)
 
     /**
      * O total já reservado (inclusive o que foi baixado) de cada material de cada OS entre [orders]; a OS sem reserva fica de

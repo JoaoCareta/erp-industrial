@@ -1,7 +1,7 @@
 import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
-import { integerFormat } from "@erp/shared/format/quantity";
 import { useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
+import { pendingCounts } from "../domain/excess";
 import { consumptionLabel, type Execution } from "../domain/execution";
 import type { WorkTarget } from "../domain/kanban";
 import { ReportReversal } from "./ReportReversal";
@@ -21,10 +21,7 @@ export function StageHistory({ work, target, reversed }: Readonly<Props>) {
       {reports.map((r) => (
         <div className="work-event" key={r.requestId}>
           <time dateTime={r.occurredAt}>{formatDateTime(r.occurredAt, timeZone)}</time>
-          <strong>
-            {integerFormat.format(r.quantity)} peças
-            {r.lost ? " · " + integerFormat.format(r.lost) + " perdidas" : ""}
-          </strong>
+          <strong>{pendingCounts(r)}</strong>
           {r.actor && <span>{r.actor}</span>}
           {r.consumption.length > 0 && (
             <small>{r.consumption.map((used) => consumptionLabel(work.materials, used)).join(", ")}</small>

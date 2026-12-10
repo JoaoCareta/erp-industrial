@@ -60,3 +60,30 @@ test("lista com material repetido é descartada", () => {
   for (const bad of [[{ materialId: "m1", quantity: "-1" }], [{ materialId: "", quantity: "1" }], ["m1"]])
     expect(parseReport(intent({ quantity: 1, consumption: bad }))).toBeNull();
 });
+
+/** Estoque de peças: o apontamento que leva só excedente (o lote já esgotado) também espera a rede na fila. */
+test("apontamento só de excedente entra na fila offline", () => {
+  const onlyExcess = { quantity: 0, excess: 3, excessLost: 1, excessTo: "next", consumption: [] };
+  expect(parseReport(intent(onlyExcess))?.data).toEqual({ pieceIndex: 0, stepIndex: 1, ...onlyExcess });
+  expect(parseReport(intent({ quantity: 0, excessLost: 2, consumption: [] }))?.data).toEqual({
+    pieceIndex: 0,
+    stepIndex: 1,
+    quantity: 0,
+    excessLost: 2,
+    consumption: [],
+  });
+  expect(parseReport(intent({ quantity: 2, excess: 0, excessTo: "stock", consumption: [] }))?.data).toEqual({
+    pieceIndex: 0,
+    stepIndex: 1,
+    quantity: 2,
+    excessTo: "stock",
+    consumption: [],
+  });
+  for (const bad of [
+    { quantity: 0, excess: 0, excessLost: 0 },
+    { quantity: 1, excess: -1 },
+    { quantity: 1, excessLost: 1.5 },
+    { quantity: 1, excess: 1, excessTo: "fora" },
+  ])
+    expect(parseReport(intent({ consumption: [], ...bad }))).toBeNull();
+});

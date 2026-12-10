@@ -12,6 +12,15 @@ import {
   type Execution,
   type MaterialUse,
 } from "../packages/production/src/domain/execution";
+import {
+  cardAmount,
+  excessNote,
+  excessRoute,
+  fromStockNote,
+  lostNote,
+  pendingCounts,
+  splitReport,
+} from "../packages/production/src/domain/excess";
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
 import { finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
 import {
@@ -461,5 +470,121 @@ describe("conferência do encerramento (Economia)", () => {
     expect(quantityDifference("0.3", "0.1")).toBe("0.2");
     expect(quantityDifference("12", "12")).toBe("0");
     expect(quantityDifference("1.000001", "0")).toBe("1.000001");
+  });
+});
+
+describe("excedente e peças do estoque (estoque de peças)", () => {
+  const step = (available: string, excess = "0", fromStock = "0") => ({
+    stepIndex: 1,
+    name: "Pintura",
+    completed: "0",
+    available,
+    excess,
+    fromStock,
+  });
+
+  test("aponta o lote antes do excedente", () => {
+    const painting = step("100", "5");
+    expect(splitReport(painting, null, 50, 1)).toEqual({ quantity: 50, lost: 1, excess: 0, excessLost: 0 });
+    expect(splitReport(painting, null, 100, 0)).toEqual({ quantity: 100, lost: 0, excess: 0, excessLost: 0 });
+    expect(splitReport(painting, null, 103, 2)).toEqual({ quantity: 100, lost: 0, excess: 3, excessLost: 2 });
+    expect(splitReport(painting, null, 98, 4)).toEqual({ quantity: 98, lost: 2, excess: 0, excessLost: 2 });
+    expect(splitReport(painting, null, 105, 0)).toEqual({ quantity: 100, lost: 0, excess: 5, excessLost: 0 });
+    expect(splitReport(painting, null, 100, 6)).toBe("Excedente acima do disponível nesta etapa (5)");
+    expect(splitReport(step("0", "5"), null, 2, 1)).toEqual({ quantity: 0, lost: 0, excess: 2, excessLost: 1 });
+    const whole = "Informe peças concluídas ou perdidas como quantidade inteira, somando até ";
+    expect(splitReport(step("100"), null, 101, 0)).toBe(whole + "100 (saldo da etapa).");
+    expect(splitReport(step("100"), null, 99, 1)).toEqual({ quantity: 99, lost: 1, excess: 0, excessLost: 0 });
+    expect(splitReport({ ...step("100"), excess: undefined }, null, 101, 0)).toMatch(/somando até 100 /);
+    expect(splitReport(painting, null, 0, 0)).toBe(whole + "105 (saldo da etapa).");
+    expect(splitReport(painting, null, 1.5, 0)).toBe(whole + "105 (saldo da etapa).");
+    expect(splitReport(painting, null, 2, -1)).toBe(whole + "105 (saldo da etapa).");
+    expect(splitReport(step("3000000000"), null, 1, 0)).toEqual({ quantity: 1, lost: 0, excess: 0, excessLost: 0 });
+    expect(splitReport(step("3000000000"), null, 0, 0)).toBe(whole + "2147483647 (saldo da etapa).");
+  });
+
+  test("na primeira etapa o que passa do lote é excedente até o lote", () => {
+    const cut = { ...step("100"), stepIndex: 0 };
+    expect(splitReport(cut, 100, 105, 0)).toEqual({ quantity: 100, lost: 0, excess: 5, excessLost: 0 });
+    // As peças boas completam o lote antes do excedente, também no corte: a perda que sobra é do excedente.
+    expect(splitReport(cut, 100, 105, 3)).toEqual({ quantity: 100, lost: 0, excess: 5, excessLost: 3 });
+    expect(splitReport(cut, 100, 98, 4)).toEqual({ quantity: 98, lost: 2, excess: 0, excessLost: 2 });
+    expect(splitReport(cut, 100, 200, 0)).toEqual({ quantity: 100, lost: 0, excess: 100, excessLost: 0 });
+    expect(splitReport(cut, 100, 199, 1)).toEqual({ quantity: 100, lost: 0, excess: 99, excessLost: 1 });
+    expect(splitReport(cut, 100, 201, 0)).toBe("Excedente acima do lote da peça (100)");
+    expect(splitReport(cut, 100, 199, 2)).toBe("Excedente acima do lote da peça (100)");
+    expect(splitReport(cut, 100, 1, 199)).toEqual({ quantity: 1, lost: 99, excess: 0, excessLost: 100 });
+    expect(splitReport(cut, 100, 0, 0)).toMatch(/somando até 200 /);
+  });
+
+  const card = (available: string, excess: string, finished = false) => {
+    const painting = { ...step(available, excess), completed: "40" };
+    const piece = { pieceIndex: 0, name: "A", total: "100", steps: [painting] };
+    const order: Execution = { ...kit, pieces: [piece] };
+    return { order, piece, step: painting, finished };
+  };
+  const kit: Execution = {
+    orderId: "o1",
+    number: 1,
+    productName: "Kit",
+    quantity: 100,
+    version: 1,
+    materials: [],
+    reports: [],
+    pieces: [],
+  };
+
+  test("cartão mostra 100 + 5 excedente", () => {
+    expect(cardAmount(card("1000", "5"))).toBe("1.000 + 5 excedente");
+    expect(cardAmount(card("100", "0"))).toBe("100");
+    expect(cardAmount(card("0", "5"))).toBe("0 + 5 excedente");
+    expect(cardAmount(card("100", "5", true))).toBe("40");
+    const old = card("100", "0");
+    expect(cardAmount({ ...old, step: { ...old.step, excess: undefined } })).toBe("100");
+    const only = card("0", "5");
+    const order = {
+      ...kit,
+      pieces: [{ ...only.piece, steps: [only.step, { ...only.step, stepIndex: 2, excess: "0" }] }],
+    };
+    expect(lanesFor([order])[0].cards).toHaveLength(1);
+    expect(lanesFor([{ ...order, pieces: [card("0", "0").piece] }])[0].cards).toHaveLength(0);
+  });
+
+  test("peças do estoque aparecem como do estoque", () => {
+    expect(fromStockNote(step("100", "0", "5"))).toBe("5 do estoque");
+    expect(fromStockNote(step("100", "0", "1000"))).toBe("1.000 do estoque");
+    expect(fromStockNote(step("100"))).toBe("");
+    expect(fromStockNote({ ...step("100"), fromStock: undefined })).toBe("");
+  });
+
+  test("o histórico mostra o excedente e o destino dele", () => {
+    expect(excessNote({})).toBe("");
+    expect(excessNote({ excess: 5, excessTo: "next" })).toBe(" + 5 excedente · segue");
+    expect(excessNote({ excess: 5, excessTo: "stock" })).toBe(" + 5 excedente · estoque");
+    expect(excessNote({ excess: 5 })).toBe(" + 5 excedente · estoque");
+    expect(excessNote({ excessLost: 2 })).toBe("");
+    expect(lostNote({ excessLost: 2 })).toBe(" + 2 excedente");
+    expect(lostNote({})).toBe("");
+    const pending = { pieceIndex: 0, stepIndex: 1, consumption: [] };
+    expect(pendingCounts({ ...pending, quantity: 1000 })).toBe("1.000 peças");
+    expect(pendingCounts({ ...pending, quantity: 0, lost: 4 })).toBe("0 peças · 4 perdidas");
+    expect(pendingCounts({ ...pending, quantity: 100, excess: 5, excessTo: "next", excessLost: 1 })).toBe(
+      "100 peças + 5 excedente · segue · 0 + 1 excedente perdidas",
+    );
+  });
+
+  test("o excedente segue, vai para o estoque ou entra pronto", () => {
+    const piece = {
+      pieceIndex: 0,
+      name: "A",
+      total: "100",
+      steps: [step("1"), { ...step("1"), stepIndex: 2, name: "Montagem" }],
+    };
+    expect(excessRoute(piece, piece.steps[0])).toEqual({ last: false, next: "Montagem" });
+    expect(excessRoute(piece, piece.steps[1])).toEqual({ last: true, next: null });
+    const partial = { ...piece, includesLastStep: false, steps: [piece.steps[1]] };
+    expect(excessRoute(partial, piece.steps[1])).toEqual({ last: false, next: null });
+    expect(excessRoute({ ...piece, steps: [piece.steps[0]] }, piece.steps[0])).toEqual({ last: true, next: null });
+    expect(excessRoute({ ...piece, steps: [] }, piece.steps[0])).toEqual({ last: false, next: null });
   });
 });

@@ -71,6 +71,12 @@ function StepSection({
           <dt>Disponíveis para esta etapa</dt>
           <dd>{integerFormat.format(BigInt(step.available))}</dd>
         </div>
+        {(step.excess ?? "0") !== "0" && (
+          <div>
+            <dt>Excedente nesta etapa</dt>
+            <dd>{integerFormat.format(BigInt(step.excess ?? "0"))}</dd>
+          </div>
+        )}
         {step.fields?.map((field) => (
           <div key={field.label}>
             <dt>{field.label}</dt>

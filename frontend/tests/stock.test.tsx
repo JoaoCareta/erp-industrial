@@ -6,6 +6,7 @@ import { StockPage } from "../packages/stock/src";
 import { registeredTab } from "../packages/stock/src/components/StockPage";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 
 const material = {
   id: "mdf",
@@ -662,10 +663,11 @@ const casinha = { partId: "casinha", code: "P-2", name: "Casinha Branca", physic
 const roda = { partId: "roda", code: "P-3", name: "Roda", physical: 8, reserved: 0, free: 8 };
 const vila = { productId: "vila2", productName: "Vila Natalina 2", perKit: 1 };
 const carrinho = { productId: "carro", productName: "Carrinho", perKit: 4 };
+const unstaged = { averageCost: null, stages: [] };
 const partRows = [
-  { ...chale, usedIn: [vila] },
-  { ...casinha, usedIn: [vila] },
-  { ...roda, usedIn: [carrinho] },
+  { ...chale, ...unstaged, usedIn: [vila] },
+  { ...casinha, ...unstaged, usedIn: [vila] },
+  { ...roda, ...unstaged, usedIn: [carrinho] },
 ];
 const chaleEntry = {
   id: "7a1d1f0e-0000-4000-8000-000000000001",
@@ -691,20 +693,66 @@ const chaleDetail = {
   assembled: 200,
   usedIn: [vila, { productId: "vila1", productName: "Vila Natalina 1", perKit: 2 }],
   history: { items: [chaleEntry, chaleLoss], next: null },
+  ...unstaged,
+  stageNames: [],
+  showsCosts: false,
 };
 
-function partsApi(sent: { path: string; method?: string; body?: unknown }[] = []) {
+type Sent = { path: string; method?: string; body?: unknown }[];
+function partsApi(sent: Sent = [], rows: unknown[] = partRows, detail: object = chaleDetail) {
   return vi.fn(async (path: string, method?: string, body?: unknown) => {
     if (method === "PUT") {
       sent.push({ path, method, body });
-      return chaleDetail;
+      return detail;
     }
     if (path === "stock/materials") return [];
-    if (path === "stock/parts") return partRows;
-    if (path === "stock/parts/chale") return chaleDetail;
+    if (path === "stock/parts") return rows;
+    if (path === "stock/parts/chale") return detail;
     throw Error(path);
   });
 }
+
+async function openChale(api: ReturnType<typeof partsApi>, actions: Action[]) {
+  renderWithPlant(<StockPage />, { api, actions });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  await screen.findByText(/Produzidas nas OS 300/);
+}
+
+const cellsOf = (label: string) =>
+  within(checkNotNull(screen.getByRole("cell", { name: label }).closest("tr"), "linha de " + label))
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent);
+
+const corte = { stage: "Corte", physical: 10, reserved: 0, free: 10, averageCost: "2.50" };
+const corteOpening = {
+  ...chaleEntry,
+  id: "7a1d1f0e-0000-4000-8000-000000000004",
+  quantity: 10,
+  reason: "Contagem do corte",
+  stage: "Corte",
+  unitCost: "2.50",
+};
+const corteExcess = {
+  ...chaleEntry,
+  id: "7a1d1f0e-0000-4000-8000-000000000005",
+  kind: "excess",
+  quantity: 3,
+  reason: "Excedente da OS-0019",
+  stage: "Corte",
+  orderId: "7a1d1f0e-0000-4000-8000-000000000019",
+};
+const stagedDetail = {
+  ...chaleDetail,
+  averageCost: "4.00",
+  stages: [corte],
+  stageNames: ["Corte", "Pintura"],
+  history: { items: [corteExcess, corteOpening, chaleLoss], next: null },
+  showsCosts: true,
+};
+const costedRows = [{ ...partRows[0], averageCost: "4.00", stages: [corte] }, partRows[1], partRows[2]];
+const optionsOf = (label: string) =>
+  Array.from((screen.getByLabelText(label) as HTMLSelectElement).options).map((option) => option.textContent);
 
 test("aba Peças filtra pelo produto e mostra em estoque, reservadas e livres", async () => {
   renderWithPlant(<StockPage />, { api: partsApi(), actions: ["stock.read"] });
@@ -732,12 +780,9 @@ test("aba Peças filtra pelo produto e mostra em estoque, reservadas e livres", 
   expect(screen.queryByText("Estornar movimento")).toBeNull();
 });
 
-test("administrador lança e estorna peças; quem não é administrador só consulta", async () => {
-  const sent: { path: string; method?: string; body?: unknown }[] = [];
-  renderWithPlant(<StockPage />, { api: partsApi(sent), actions: ["stock.read", "stock.write", "admin.open"] });
-  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
-  await screen.findByText(/Produzidas nas OS 300/);
+test("administrador e responsável do estoque lançam peças; quem só consulta não lança", async () => {
+  const sent: Sent = [];
+  await openChale(partsApi(sent), ["stock.read", "admin.open"]);
   enter("Operação", "opening");
   enter("Quantidade de peças", "20");
   enter("Motivo", "Contagem");
@@ -752,17 +797,96 @@ test("administrador lança e estorna peças; quem não é administrador só cons
     "stock/parts/chale/movements/uuid",
   ]);
   expect(sent.map((s) => s.body)).toEqual([
-    { kind: "opening", quantity: 20, reason: "Contagem" },
-    { kind: "reversal", quantity: 5, reason: "Contagem errada", origin: chaleLoss.id },
+    { kind: "opening", quantity: 20, reason: "Contagem", stage: null, unitCost: null },
+    { kind: "reversal", quantity: 5, reason: "Contagem errada", origin: chaleLoss.id, stage: null },
   ]);
   cleanup();
-  renderWithPlant(<StockPage />, { api: partsApi(), actions: ["stock.read", "stock.write"] });
-  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
-  await screen.findByText(/Produzidas nas OS 300/);
+  await openChale(partsApi(), ["stock.read", "stock.write"]);
+  expect(screen.getByRole("button", { name: "Lançar movimento" })).toBeTruthy();
+  expect(screen.getAllByText("Estornar movimento")).toHaveLength(2);
+  cleanup();
+  await openChale(partsApi(), ["stock.read"]);
   expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
   expect(screen.queryByText("Estornar movimento")).toBeNull();
   expect(screen.queryByRole("button", { name: "Confirmar estorno" })).toBeNull();
+});
+
+test("responsável do estoque sem administração lança e estorna peças", async () => {
+  const sent: Sent = [];
+  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
+  expect(screen.getByText(/Excedente da OS · Corte · 3 · Excedente da OS-0019/)).toBeTruthy();
+  const excess = within(screen.getByText(/Excedente da OS-0019/).closest("li") as HTMLElement);
+  expect(excess.queryByText("Estornar movimento")).toBeNull();
+  const line = within(
+    screen.getByText(/Inventário inicial · Corte · 10 · Contagem do corte/).closest("li") as HTMLElement,
+  );
+  line.getByText("Estornar movimento").click();
+  fireEvent.change(line.getByLabelText("Motivo do estorno"), { target: { value: "Contagem dobrada" } });
+  await act(async () => fireEvent.click(line.getByRole("button", { name: "Confirmar estorno" })));
+  expect(sent.map((s) => s.body)).toEqual([
+    { kind: "reversal", quantity: 10, reason: "Contagem dobrada", origin: corteOpening.id, stage: "Corte" },
+  ]);
+});
+
+test("quem só consulta o estoque não vê o formulário de peças", async () => {
+  await openChale(partsApi([], costedRows, stagedDetail), ["stock.read"]);
+  expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
+  expect(screen.queryByLabelText("Etapa")).toBeNull();
+  expect(screen.queryByText("Estornar movimento")).toBeNull();
+});
+
+test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
+  renderWithPlant(<StockPage />, { api: partsApi([], costedRows, stagedDetail), actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  await screen.findByRole("cell", { name: "Chalé A Branca · Corte" });
+  expect(screen.getByRole("columnheader", { name: "Custo médio" })).toBeTruthy();
+  expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "R$ 4,00", "Ver"]);
+  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$ 2,50", ""]);
+  expect(cellsOf("Casinha Branca")).toEqual(["Casinha Branca", "250", "40", "210", "sem custo", "Ver"]);
+  enter("Produto", "carro");
+  expect(screen.queryByRole("cell", { name: "Chalé A Branca · Corte" })).toBeNull();
+  enter("Produto", "");
+  click("Ver Chalé A Branca");
+  expect(await screen.findByText(/Corte: Em estoque 10 · Reservadas 0 · Livres 10/)).toBeTruthy();
+});
+
+test("inventário inicial por etapa envia etapa e custo", async () => {
+  const sent: Sent = [];
+  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
+  expect(optionsOf("Etapa")).toEqual(["Selecione", "Pronta", "Corte", "Pintura"]);
+  enter("Etapa", "Corte");
+  expect(optionsOf("Operação")).toEqual(["Selecione", "Inventário inicial", "Perda confirmada", "Ajuste para mais"]);
+  enter("Operação", "loss");
+  expect(screen.getByText("De: Livre (10) → Para: Baixa por perda")).toBeTruthy();
+  expect(screen.queryByLabelText("Custo unitário (R$)")).toBeNull();
+  enter("Operação", "opening");
+  enter("Quantidade de peças", "10");
+  enter("Custo unitário (R$)", "2,50");
+  enter("Motivo", "Contagem do corte");
+  await act(async () => click("Lançar movimento"));
+  expect(sent.map((s) => s.body)).toEqual([
+    { kind: "opening", quantity: 10, reason: "Contagem do corte", stage: "Corte", unitCost: "2.50" },
+  ]);
+});
+
+test("quem não vê custos não vê a coluna Custo médio nem o campo de custo", async () => {
+  await openChale(partsApi([], partRows, { ...chaleDetail, stageNames: ["Corte"] }), ["stock.read", "stock.write"]);
+  expect(screen.queryByRole("columnheader", { name: "Custo médio" })).toBeNull();
+  expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "Ver"]);
+  enter("Operação", "opening");
+  expect(screen.queryByLabelText("Custo unitário (R$)")).toBeNull();
+});
+
+test("custo com três casas é recusado antes de enviar", async () => {
+  const sent: Sent = [];
+  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
+  enter("Operação", "opening");
+  enter("Quantidade de peças", "10");
+  enter("Custo unitário (R$)", "2,555");
+  enter("Motivo", "Contagem");
+  await act(async () => click("Lançar movimento"));
+  expect(screen.getByText("Informe no máximo 2 casas decimais")).toBeTruthy();
+  expect(sent).toEqual([]);
 });
 
 test("histórico da peça anda pelas páginas e volta à mais recente", async () => {

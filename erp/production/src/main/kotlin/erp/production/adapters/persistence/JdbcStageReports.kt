@@ -2,16 +2,17 @@ package erp.production.adapters.persistence
 
 import erp.access.api.PlantAccess
 import erp.production.api.Consumption
+import erp.production.api.ExcessDestination
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.StageRef
 import erp.production.api.StageReport
-import erp.production.api.StageReportEntry
 import erp.production.application.KitReceiptRepository
 import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
 import erp.production.application.RecountRepository
+import erp.production.application.StageReportEntry
 import erp.production.application.StageReports
 import erp.production.application.StoredRecount
 import erp.production.domain.KitRecount
@@ -25,6 +26,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -49,6 +51,9 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             row.moment("occurred_at"),
             row.getInt("lost"),
             row.getBoolean("reversed"),
+            row.getInt("excess"),
+            row.getInt("excess_lost"),
+            row.getString("excess_to")?.let { stored<ExcessDestination>(it) },
         )
     }
 
@@ -128,6 +133,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
                 StageReportEntry(
                     row.getObject("order_id", UUID::class.java), row.getLong("number"), row.getString("piece_name"),
                     row.getString("stage"), r.quantity, r.lost, r.consumption, r.actor.orEmpty(), r.occurredAt, r.reversed,
+                    r.excess, r.excessLost, r.excessTo,
                 )
             },
             plant.value,
@@ -196,10 +202,10 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     ) {
         val plant = access.plant
         db.update(
-            """insert into production_stage_report(plant_id, order_id, request_id, piece_index, step_index,
-            quantity, lost, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?)""",
+            """insert into production_stage_report(plant_id, order_id, request_id, piece_index, step_index, quantity, lost,
+            excess, excess_lost, excess_to, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, order, request, command.pieceIndex, command.stepIndex, command.quantity, command.lost,
-            access.actorName, access.actor.issuer, access.actor.subject, at,
+            command.excess, command.excessLost, command.excessTo?.key, access.actorName, access.actor.issuer, access.actor.subject, at,
         )
         db.batchUpdate(
             """insert into production_report_material(plant_id, order_id, request_id, material_id, planned, actual, unit_cost)

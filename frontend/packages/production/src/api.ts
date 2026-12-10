@@ -39,8 +39,11 @@ export const productionPaths = {
   materials: (id: string) => order(id) + "/materials",
   /** Economia, Excesso e Economia líquida da OS, por material e etapa (Economia). */
   consumption: (id: string) => order(id) + "/consumption",
-  /** O previsto exato de concluídas e perdidas na etapa, pela conta da baixa automática (Economia). */
-  plannedMaterials: (id: string, at: { pieceIndex: number; stepIndex: number; quantity: number; lost: number }) =>
+  /** O previsto exato de concluídas e perdidas na etapa, com o excedente, pela conta da baixa automática (Economia). */
+  plannedMaterials: (
+    id: string,
+    at: { pieceIndex: number; stepIndex: number; quantity: number; lost: number; excess?: number; excessLost?: number },
+  ) =>
     order(id) +
     "/planned-materials?" +
     new URLSearchParams(Object.entries(at).map(([k, v]) => [k, String(v)])).toString(),
