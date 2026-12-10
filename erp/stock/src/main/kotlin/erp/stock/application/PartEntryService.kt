@@ -70,7 +70,7 @@ class PartEntryService(
         val ready = stock.balances(group, plant, parts)
         val staged = movements.stages(plant, parts)
         PartStages.requireReversible(completed, excess, ready, staged)
-        val current = PartStages.current((excess ?: return).stage, ready[excess.partId], staged)
+        val current = PartStages.current((excess ?: return).partId, excess.stage, ready[excess.partId], staged)
         record(group, plant, undoing(excess, reversal), current, actor)
     }
 
@@ -121,7 +121,7 @@ class PartEntryService(
         val moved = mutableMapOf<PartStage, Long>()
         return allocations.map { allocation ->
             val at = PartStage(allocation.need.partId, allocation.target.stage)
-            val current = PartStages.current(at.stage, ready[at.partId], totals)
+            val current = PartStages.current(at.partId, at.stage, ready[at.partId], totals)
             val event = allocate(allocation, known.toList(), current.copy(physical = current.physical + (moved[at] ?: 0)))
             movements.insert(plant, event, actor)
             known += event

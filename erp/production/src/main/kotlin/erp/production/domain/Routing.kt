@@ -248,7 +248,10 @@ object RoutingProgress {
     private fun undoesKits(order: ProductionOrder, target: StageReport, newer: List<StageReport>, kits: Pair<Long, Long>) {
         fun last(report: StageReport) =
             report.stepIndex == (order.pieces.getOrNull(report.pieceIndex)?.steps ?: order.productSteps).lastIndex
-        ensureNoConflict(newer.none { !it.reversed && last(it) }) { "Estorne antes o apontamento mais recente que terminou kits" }
+        // O apontamento só de excedente não termina kit: não segura o estorno.
+        ensureNoConflict(newer.none { !it.reversed && it.quantity > 0 && last(it) }) {
+            "Estorne antes o apontamento mais recente que terminou kits"
+        }
         if (order.pieces.indices.none { StockParts.ready(order, it) > 0 }) return
         val paid = target.consumption.associate { it.materialId to it.quantity.value }
         val undone = MaterialUse.direct(order, kits.first, kits.second)

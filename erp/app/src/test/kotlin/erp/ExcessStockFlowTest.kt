@@ -173,10 +173,17 @@ class ExcessStockFlowTest @Autowired constructor(
     private fun reverse(order: String, report: UUID, status: Int = 200) =
         send("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report), status)
 
-    private fun move(kind: String, stage: String? = null, quantity: Int = 5, origin: UUID? = null): UUID {
+    private fun move(
+        kind: String,
+        stage: String? = null,
+        quantity: Int = 5,
+        origin: UUID? = null,
+        of: Item = part,
+        status: Int = 200,
+    ): UUID {
         val key = UUID.randomUUID()
         val body = mapOf("kind" to kind, "quantity" to quantity, "reason" to "Contagem", "stage" to stage, "origin" to origin)
-        send("$parts/${part.id}/movements/$key", body.filterValues { it != null })
+        send("$parts/${of.id}/movements/$key", body.filterValues { it != null }, status)
         return key
     }
 
@@ -529,5 +536,75 @@ class ExcessStockFlowTest @Autowired constructor(
         send("$first/closure", mapOf("reason" to "Lote encerrado"))
         assertEquals(listOf("0", "2"), fromStock(second))
         assertEquals(0L, checkNotNull(cut())["free"].longValue())
+    }
+
+    /**
+     * Revisão final C1: as 5 A prontas do inventário vão para a OS liberada, que corta 5 a menos e as conta nos kits; o livre
+     * pronto ainda as conta (a reserva da pronta não tira o físico), mas o estorno do inventário é recusado.
+     */
+    @Test fun readyOpeningGivenToAnOrderIsNotReversed() {
+        published(paintStock = "1000")
+        val opening = move("opening", quantity = 5)
+        val order = anotherOrder()
+        assertEquals(listOf(key(order) to 5), allocated())
+        val refusal = send("$parts/${part.id}/movements/${UUID.randomUUID()}", reversalOf(opening), 409)
+        assertEquals("As peças deste lançamento já foram reservadas para uma OS", refusal["error"].stringValue())
+        assertEquals(5L, row()["physical"].longValue())
+    }
+
+    /** Revisão final C1: o excedente pronto da última etapa da OS-1 vai para a OS-2; o estorno do apontamento é recusado. */
+    @Test fun readyExcessGivenToAnOrderIsNotReversed() {
+        val first = releasedOrder(paintStock = "1000")
+        val second = anotherOrder()
+        report(first, 0, "next")
+        val last = report(first, 1)
+        assertEquals(listOf(key(second) to 5), allocated())
+        assertEquals("As peças deste lançamento já foram reservadas para uma OS", reverse(first, last, 409)["error"].stringValue())
+        assertEquals(105L, row()["physical"].longValue())
+    }
+
+    private fun reversalOf(origin: UUID) = mapOf("kind" to "reversal", "quantity" to 5, "reason" to "Engano", "origin" to origin)
+
+    /**
+     * Revisão final C2: a liberação confere o livre de cada peça na etapa dela. A e B no Corte, com livres diferentes, em duas
+     * liberações com os livres trocados: em qualquer ordem das peças, a conferência pela peça errada recusaria uma delas.
+     */
+    @Test fun releaseChecksEachPartAtItsOwnStage() {
+        val wheel = item(Kind.PART, "Peça B")
+        val pair = item(Kind.PRODUCT, "Par")
+        val route = listOf(mapOf("name" to "Corte"), mapOf("name" to "Pintura"))
+        val pieces = listOf(part, wheel).map { mapOf("partId" to it.id, "quantity" to 1, "steps" to route) }
+        val draft = send("$units/products/${pair.id}/drafts", mapOf("pieces" to pieces, "materials" to emptyList<Any>()), post = true)
+        send("$units/products/${pair.id}/drafts/${draft["id"].stringValue()}/publication", mapOf("revision" to 1), post = true)
+        fun release(): String {
+            val order = "$units/production-orders/${UUID.randomUUID()}"
+            send(order, mapOf("productId" to pair.id, "version" to 1, "quantity" to 3))
+            send("$order/release", mapOf("withShortage" to false))
+            return order
+        }
+        fun free(of: Item) = read(parts).single { it["partId"].stringValue() == of.id.toString() }["stages"]
+            .single { it["stage"].stringValue() == "Corte" }["free"].longValue()
+        move("opening", "Corte", quantity = 1)
+        move("opening", "Corte", quantity = 5, of = wheel)
+        release()
+        assertEquals(listOf(0L, 2L), listOf(free(part), free(wheel)))
+        move("gain", "Corte", quantity = 5)
+        assertEquals(3L, free(part))
+        release()
+        assertEquals(listOf(0L, 0L), listOf(free(part), free(wheel)))
+    }
+
+    /**
+     * Revisão final I1: A·Dobra (5) é etapa do meio no Kit (Corte, Dobra, Pintura), mas a última no Kit curto (Corte, Dobra). A
+     * OS do curto não a recebe como pronta: as peças ficam em A·Dobra, que não é o saldo pronto da separação.
+     */
+    @Test fun aStageThatEndsTheDestinationRouteIsNotOfferedAsReady() {
+        publish(product, listOf(mapOf("name" to "Corte"), mapOf("name" to "Dobra"), mapOf("name" to "Pintura")))
+        val short = item(Kind.PRODUCT, "Kit curto")
+        publish(short, listOf(mapOf("name" to "Corte"), mapOf("name" to "Dobra")))
+        move("opening", "Dobra", quantity = 5)
+        anotherOrder(owner = short)
+        assertEquals(emptyList<Any>(), allocated())
+        assertEquals(5L, row()["stages"].single { it["stage"].stringValue() == "Dobra" }["free"].longValue())
     }
 }

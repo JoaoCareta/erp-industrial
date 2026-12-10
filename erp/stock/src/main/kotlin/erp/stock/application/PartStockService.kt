@@ -73,7 +73,7 @@ class PartStockService(
         val routes = sheets(group)
         PartStages.requireStage(move, routes.stages[part].orEmpty())
         assembly.lockParts(plant, listOf(part))
-        val current = PartStages.current(move.stage, balances(group, plant, setOf(part))[part], movements.stages(plant, setOf(part)))
+        val current = PartStages.current(part, move.stage, balances(group, plant, setOf(part))[part], movements.stages(plant, setOf(part)))
         val (event, isNew) = PartLedger(movements.forMove(plant, move.id, part)).move(move, current)
         if (isNew) {
             movements.insert(plant, event, actor)

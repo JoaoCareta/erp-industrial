@@ -82,7 +82,9 @@ class StockPartsRulesTest {
         assertEquals(2, StockParts.target(route, "Dobra"))
         assertEquals(1, StockParts.target(route, "Corte"))
         assertEquals(3, StockParts.target(route, null))
-        assertEquals(2, StockParts.target(route.take(2), "Dobra"))
+        // Revisão final I1: a peça parada na última etapa da rota destino não é a pronta dela; só a pronta chega ao fim.
+        assertNull(StockParts.target(route.take(2), "Dobra"))
+        assertNull(StockParts.target(route, route.last().name))
     }
 
     /**
@@ -181,14 +183,14 @@ class StockPartsRulesTest {
     }
 
     /**
-     * Na liberação, cada peça cadastrada com lote não iniciado pede da pronta até a primeira etapa: a peça parada em Pintura
-     * já está pronta, em Dobra entra na Pintura e em Corte, na Dobra. A entrada numa etapa pede só a etapa dela.
+     * Na liberação, cada peça cadastrada com lote não iniciado pede da pronta até a primeira etapa: em Dobra entra na Pintura e em
+     * Corte, na Dobra; a parada em Pintura, a última da rota, não é a pronta e fica de fora. A entrada numa etapa pede só a dela.
      */
     @Test fun needsGoFromReadyToTheFirstStage() {
         val need = PartNeeds.of(order, listOf(report(0, 60)), PartNeeds::everyStage).single()
         assertEquals(listOf<Any?>(order.id, 0, part, 40), listOf(need.orderId, need.pieceIndex, need.partId, need.quantity))
         val ready = StageTarget(null, 3)
-        assertEquals(listOf(ready, StageTarget("Pintura", 3), StageTarget("Dobra", 2), StageTarget("Corte", 1)), need.targets)
+        assertEquals(listOf(ready, StageTarget("Dobra", 2), StageTarget("Corte", 1)), need.targets)
         assertEquals(listOf(StageTarget("Dobra", 2)), PartNeeds.of(order, emptyList(), PartNeeds.at("Dobra")).single().targets)
         assertEquals(listOf(ready), PartNeeds.of(order, emptyList(), PartNeeds.at(null)).single().targets)
         assertEquals(emptyList<StockNeed>(), PartNeeds.of(order, emptyList(), PartNeeds.at("Lixa")))

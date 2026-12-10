@@ -77,6 +77,9 @@ class StageReversalOrderTest {
         // Sem kit terminado, o parceiro não segura: a Roda parcial não fecha kit nenhum.
         val partial = r2.copy(quantity = 0, lost = 10)
         assertTrue(reverses(listOf(partial, r1), r1))
+        // Revisão final, Minor 1: o apontamento só de excedente numa última etapa não termina kit e não segura o estorno.
+        val excess = StageReport(UUID.randomUUID(), 0, 0, 0, emptyList(), "Ana", now, excess = 5)
+        assertTrue(reverses(listOf(excess, r2, r1), r2))
     }
 
     /**

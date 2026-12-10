@@ -273,6 +273,7 @@ class PartLedger(private val events: List<PartEvent>) {
             val asked = counted(taken.toLong(), "pedida", "pedidas")
             "Saldo livre insuficiente: ${counted(current.free, "livre", "livres")}, $asked"
         }
+        requireNotGiven(move, source, part, physical)
         // Na pronta, perdas e montagens podem levar peças do lote, que não estão nos movimentos: o peso nunca fica negativo.
         val moved = maxOf(0L, part.sumOf { it.physical.toLong() })
         val average = PartCost.after(moved, part.lastOrNull()?.average, physical, move.unitCost, source)
@@ -280,6 +281,18 @@ class PartLedger(private val events: List<PartEvent>) {
             move.id, move.partId, move.kind, move.quantity, physical, reserved, move.reason, move.origin,
             move.stage, move.unitCost, move.orderId, average,
         ) to true
+    }
+
+    /**
+     * Na pronta, a reserva automática não tira o físico: o livre ainda conta as peças dadas às OS. O estorno ([source]) que tira
+     * [physical] da pronta leva só o que os movimentos de pronta ([part]) trouxeram menos o já dado.
+     */
+    private fun requireNotGiven(move: PartMove, source: PartEvent?, part: List<PartEvent>, physical: Int) {
+        if (source == null || move.stage != null) return
+        val given = part.filter { it.kind == PartMoveKind.ALLOCATE }.sumOf { it.quantity.toLong() }
+        ensureNoConflict(physical >= 0 || given - physical <= part.sumOf { it.physical.toLong() }) {
+            "As peças deste lançamento já foram reservadas para uma OS"
+        }
     }
 
     private fun effect(move: PartMove, part: List<PartEvent>, source: PartEvent?): Pair<Int, Int> = when {

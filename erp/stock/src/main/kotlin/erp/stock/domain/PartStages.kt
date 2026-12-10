@@ -112,16 +112,19 @@ object PartStages {
             ensureNoConflict((ready[part]?.free ?: 0) >= quantity) { "As peças deste apontamento já seguiram no roteiro" }
         }
         val stagedExcess = excess?.takeIf { it.stage != null } ?: return
-        ensureNoConflict(current(stagedExcess.stage, null, staged).free >= stagedExcess.quantity) {
+        ensureNoConflict(current(stagedExcess.partId, stagedExcess.stage, null, staged).free >= stagedExcess.quantity) {
             "O excedente deste apontamento já saiu do estoque"
         }
     }
 
-    /** O saldo que o [PartLedger] confere: o da pronta ([ready]) ou o dos movimentos da peça·etapa ([totals]). */
-    fun current(stage: String?, ready: PartBalance?, totals: List<PartStageTotal>): PartBalance = if (stage == null) {
+    /**
+     * O saldo que o [PartLedger] confere: o da pronta ([ready]) ou o dos movimentos da [part] na [stage] ([totals], que podem
+     * trazer outras peças).
+     */
+    fun current(part: UUID, stage: String?, ready: PartBalance?, totals: List<PartStageTotal>): PartBalance = if (stage == null) {
         ready ?: PartBalance()
     } else {
-        totals.find { it.stage == stage }?.let { PartBalance(it.physical, it.reserved) } ?: PartBalance()
+        totals.find { it.partId == part && it.stage == stage }?.let { PartBalance(it.physical, it.reserved) } ?: PartBalance()
     }
 }
 

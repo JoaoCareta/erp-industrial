@@ -36,10 +36,10 @@ object StockParts {
 
     /**
      * A etapa da rota em que entra a peça parada no estoque em [stage]: a seguinte a ela, ou o tamanho da rota na pronta (nula);
-     * nula quando a rota não tem a etapa.
+     * nula quando a rota não tem a etapa ou ela é a última, porque só a pronta conta nos kits e volta como pronta.
      */
     fun target(route: List<RouteStep>, stage: String?): Int? =
-        if (stage == null) route.size else route.indexOfFirst { it.name == stage }.takeIf { it >= 0 }?.plus(1)
+        if (stage == null) route.size else route.indexOfFirst { it.name == stage }.takeIf { it in 0 until route.lastIndex }?.plus(1)
 
     /** A etapa do estoque de onde veio a [part] e para onde volta: a anterior à de entrada na rota da OS. */
     fun stage(order: ProductionOrder, part: StockPart): String = order.pieces[part.pieceIndex].steps[part.stepIndex - 1].name

@@ -233,11 +233,41 @@ class PartStageRulesTest {
     }
 
     @Test fun theLedgerChecksTheBalanceOfItsStage() {
-        val totals = listOf(PartStageTotal(part, null, 9, 1, 0), PartStageTotal(part, "Corte", 7, 2, 0))
-        assertEquals(PartBalance(30, 4), PartStages.current(null, PartBalance(30, 4), totals))
-        assertEquals(PartBalance(), PartStages.current(null, null, totals))
-        assertEquals(PartBalance(7, 2), PartStages.current("Corte", PartBalance(30, 4), totals))
-        assertEquals(PartBalance(), PartStages.current("Dobra", PartBalance(30, 4), totals))
+        val other = UUID.randomUUID()
+        val totals =
+            listOf(PartStageTotal(other, "Corte", 2, 0, 0), PartStageTotal(part, null, 9, 1, 0), PartStageTotal(part, "Corte", 7, 2, 0))
+        assertEquals(PartBalance(30, 4), PartStages.current(part, null, PartBalance(30, 4), totals))
+        assertEquals(PartBalance(), PartStages.current(part, null, null, totals))
+        assertEquals(PartBalance(7, 2), PartStages.current(part, "Corte", PartBalance(30, 4), totals))
+        assertEquals(PartBalance(2, 0), PartStages.current(other, "Corte", null, totals))
+        assertEquals(PartBalance(), PartStages.current(part, "Dobra", PartBalance(30, 4), totals))
+    }
+
+    /**
+     * Revisão final C1: a reserva automática da pronta não tira o físico, então o livre pronto ainda conta as peças dadas à OS. O
+     * estorno de um lançamento da pronta (inventário, ajuste ou o excedente pronto) só leva o que a reserva automática não deu.
+     */
+    @Test fun aReadyReversalLeavesWhatTheAutomaticReservationGave() {
+        val opening = move(PartMoveKind.OPENING, 5)
+        val opened = record(emptyList(), opening, PartBalance())
+        val given = record(opened, move(PartMoveKind.ALLOCATE, 3, orderId = order), PartBalance(5))
+        val reversal = move(PartMoveKind.REVERSAL, 5, origin = opening.id)
+        conflict("As peças deste lançamento já foram reservadas para uma OS") { record(given, reversal, PartBalance(5)) }
+        assertEquals(-5, PartLedger(opened).move(reversal, PartBalance(5)).first.physical)
+        // O ajuste de 4 depois da reserva de 3: sobram 6 que a reserva não deu, e o ajuste se estorna.
+        val gain = move(PartMoveKind.GAIN, 4)
+        val more = record(given, gain, PartBalance(5))
+        assertEquals(-4, PartLedger(more).move(move(PartMoveKind.REVERSAL, 4, origin = gain.id), PartBalance(9)).first.physical)
+        val excess = PartMove(UUID.randomUUID(), part, PartMoveKind.EXCESS, 5, "Excedente", null, orderId = order)
+        val stocked = record(emptyList(), excess, PartBalance())
+        val taken = record(stocked, move(PartMoveKind.ALLOCATE, 5, orderId = UUID.randomUUID()), PartBalance(5))
+        val undo = PartMove(UUID.randomUUID(), part, PartMoveKind.REVERSAL, 5, "Estorno", excess.id, orderId = order)
+        conflict("As peças deste lançamento já foram reservadas para uma OS") { record(taken, undo, PartBalance(5)) }
+        val cut = record(emptyList(), move(PartMoveKind.OPENING, 5, "Corte"), PartBalance())
+        val cutGiven = record(cut, move(PartMoveKind.ALLOCATE, 3, "Corte", orderId = order), PartBalance(5))
+        conflict("Saldo livre insuficiente: 2 livres, 5 pedidas") {
+            record(cutGiven, move(PartMoveKind.REVERSAL, 5, "Corte", origin = cut.first().id), PartBalance(2))
+        }
     }
 
     /** As sub-linhas saem fora da pronta, pelo alfabeto; o custo médio só para quem vê custos. */

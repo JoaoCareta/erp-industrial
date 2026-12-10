@@ -190,7 +190,8 @@ data class ProductionOrder(
     }
 
     /** Peça cadastrada de cada linha do roteiro. OS antigas sem `partId` recorrem à ficha publicada. */
-    fun partOf(index: Int, legacy: () -> List<UUID?>): UUID = pieces[index].partId ?: checkNotNull(legacy()[index])
+    fun partOf(index: Int, legacy: () -> List<UUID?>): UUID =
+        pieces[index].partId ?: checkNotNull(legacy()[index]) { "Peça do roteiro sem cadastro na ficha publicada" }
 
     /** OS antiga, com alguma linha do roteiro sem a peça cadastrada: a peça vem da ficha publicada. */
     fun lacksPartIds() = pieces.any { it.partId == null }
