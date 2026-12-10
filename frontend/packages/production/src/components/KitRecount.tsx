@@ -1,4 +1,5 @@
-import { counted, pluralOf } from "@erp/shared/domain/plural";
+import { pluralOf } from "@erp/shared/domain/plural";
+import { kits } from "@erp/shared/format/quantity";
 import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { usePagedRead } from "@erp/shared/reads/usePagedRead";
@@ -61,9 +62,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
             label: "Conferência original",
             options: receipts.map((l) => ({
               value: l.id + "|" + l.revision,
-              label: [formatDateTime(l.receivedAt, timeZone), l.actor, counted(l.effective, "kit", "kits")]
-                .filter(Boolean)
-                .join(" · "),
+              label: [formatDateTime(l.receivedAt, timeZone), l.actor, kits(l.effective)].filter(Boolean).join(" · "),
             })),
           },
           { name: "counted", label: "Quantidade recontada", kind: "integer", min: "0" },

@@ -1,4 +1,4 @@
-import { counted } from "@erp/shared/domain/plural";
+import { kits } from "@erp/shared/format/quantity";
 import React, { useState } from "react";
 import { refusalDetail } from "@erp/shared/api/http";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
@@ -102,7 +102,7 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
       setAmount("");
       setEditing(false);
       onReceived?.();
-      setMessage("Entrada confirmada de " + counted(Number(intent.quantity), "kit", "kits") + ".");
+      setMessage("Entrada confirmada de " + kits(Number(intent.quantity)) + ".");
     } else if (outcome.status === "refused") {
       balance.refresh();
       setMessage("Entrada recusada. " + refusalDetail(outcome.error, "Confira o saldo e a permissão de conferência."));
