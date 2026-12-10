@@ -247,7 +247,7 @@ class StockTest @Autowired constructor(
         val refused = assertThrows(DomainError.Conflict::class.java) {
             inTransaction { reservations.reserve(plant, UUID.randomUUID(), listOf(plateLine(plate, unit, "1"))) }
         }
-        assertEquals("Saldo disponível insuficiente para a reserva", refused.message)
+        assertEquals("Estoque negativo de Placa (-3 PL): dê entrada do material antes de reservar", refused.message)
         // A OS sem reserva do material também baixa, e o alerta aponta a baixa mais recente.
         inTransaction { reservations.consume(group, plant, stranger, strangerReport, listOf(plateLine(plate, unit, "1")), actor, now) }
         assertEquals(stranger, alert()?.orderId)

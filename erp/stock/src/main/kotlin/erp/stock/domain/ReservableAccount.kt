@@ -16,13 +16,12 @@ data class ReservableAccount(val unitId: UUID, val free: BigDecimal)
  * As linhas da reserva de uma OS, na ordem dos materiais, conferidas contra as contas travadas ([accounts]: só os
  * materiais com conta na fábrica). Uma linha conta o que as anteriores do mesmo material já tomaram, como quando cada
  * uma gravava antes da conferência da seguinte. O material sem conta tem o livre zerado, e a recusa diz o que falta de cada
- * material (composição, 5.1). Com [partial] ("Liberar mesmo assim", 5.5a), nada é recusado por falta: cada linha toma o
- * menor entre o pedido e o livre, e a linha que não toma nada fica de fora.
+ * material (composição, 5.1); enquanto o livre de algum material estiver negativo (Economia), a recusa diz quais e quanto.
+ * Com [partial] ("Liberar mesmo assim", 5.5a), nada é recusado por falta: cada linha toma o menor entre o pedido e o livre, e
+ * a linha que não toma nada fica de fora.
  */
 fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>, partial: Boolean = false): List<ReservationLine> {
-    ensureNoConflict(partial || lines.none { (accounts[it.materialId]?.free ?: BigDecimal.ZERO).signum() < 0 }) {
-        "Saldo disponível insuficiente para a reserva"
-    }
+    if (!partial) refuseNegative(lines, accounts)
     val taken = mutableMapOf<UUID, BigDecimal>()
     val missing = mutableListOf<String>()
     val reserved = lines.sortedBy { it.materialId }.mapNotNull { line ->
@@ -130,6 +129,15 @@ private fun ReservationLine.requireUnitOf(account: ReservableAccount?) =
 
 /** O que falta da linha, como a recusa o escreve: "4 PL de Placa branca pintada", com vírgula decimal. */
 private fun ReservationLine.missing(quantity: BigDecimal) = "${quantity.plain().replace('.', ',')} $unitCode de $name"
+
+/** Recusa a reserva enquanto o livre de algum material das [lines] estiver negativo: "Placa (-3 PL) e Lixa (-0,1 CX)". */
+private fun refuseNegative(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>) {
+    val negative = lines.distinctBy { it.materialId }.mapNotNull { line ->
+        val free = accounts[line.materialId]?.free?.takeIf { it.signum() < 0 } ?: return@mapNotNull null
+        "${line.name} (${free.plain().replace('.', ',')} ${line.unitCode})"
+    }
+    ensureNoConflict(negative.isEmpty()) { "Estoque negativo de ${negative.joinToString(" e ")}: dê entrada do material antes de reservar" }
+}
 
 /** O que uma entrada de saldo livre acrescenta à reserva da OS [orderId] no material [materialId] (composição, 5.7). */
 data class ShortageCover(val materialId: UUID, val orderId: UUID, val quantity: BigDecimal)
