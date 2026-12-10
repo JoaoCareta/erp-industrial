@@ -12,11 +12,8 @@ import erp.production.api.MaterialCosts
 import erp.production.api.OrderClosed
 import erp.production.api.OrderCreated
 import erp.production.api.OrderMaterial
-import erp.production.api.OrderOutput
-import erp.production.api.OrderPiece
 import erp.production.api.OrderReleased
 import erp.production.api.OrderView
-import erp.production.api.PieceInput
 import erp.production.domain.ClosureMaterials
 import erp.production.domain.MaterialNeed
 import erp.production.domain.PartNeeds
@@ -65,17 +62,11 @@ class OrderLifecycle(
     fun create(group: GroupId, plant: PlantId, id: UUID, productId: UUID, version: Int, quantity: Int, actor: Actor): OrderView {
         plants.lock(plant)
         val sheet = catalog.sheet(group, productId, version)
-        val materials = sheet.orderMaterials(quantity)
-        val pieces = sheet.pieces.map { piece ->
-            val inputs = piece.inputs.map { PieceInput(it.materialId, it.step, it.perPiece, it.piecesPerPlate, it.platesPerCut) }
-            OrderPiece(piece.name, piece.perKit, piece.steps, piece.partId, inputs)
-        }
-        val output = sheet.output?.let { OrderOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val created = orders.find(plant, id, lock = false) == null
         orders.insertIfAbsent(
             NewOrder(
-                plant, id, productId, version, quantity, sheet.product.code, sheet.product.name, materials, pieces,
-                output, actor, sheet.productSteps,
+                plant, id, productId, version, quantity, sheet.product.code, sheet.product.name, sheet.orderMaterials(quantity),
+                sheet.orderPieces(), sheet.orderOutput(), actor, sheet.productSteps,
             ),
         )
         val order = orders.required(plant, id)

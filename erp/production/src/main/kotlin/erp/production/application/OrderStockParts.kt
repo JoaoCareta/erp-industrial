@@ -84,6 +84,10 @@ class OrderStockParts(
         return parts
     }
 
+    /** As peças que [atRelease] daria agora à OS em rascunho [order], sem reservar nem gravar: a prévia da liberação. */
+    fun preview(group: GroupId, plant: PlantId, order: ProductionOrder): List<StockPart> =
+        entries.offerable(group, plant, PartNeeds.of(order, emptyList(), PartNeeds::everyStage))[order.id].orEmpty()
+
     /** A caixa dos kits que as [fresh] completam ao chegar à OS [order] ([StockParts.directDebit]) sai pela reserva. */
     fun debitBox(group: GroupId, plant: PlantId, order: ProductionOrder, reports: List<StageReport>, fresh: List<StockPart>, actor: Actor) =
         debit(group, plant, listOfNotNull(box(order, reports, fresh)), actor)

@@ -563,6 +563,24 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals("192", paint()["reserved"].stringValue())
     }
 
+    /**
+     * A prévia da liberação faz a conta da liberação, sem reservar nada: com 100 L de tinta e 4 A·Corte livres, a Nova OS e a
+     * OS em rascunho mostram a falta dos 92 L que as 96 cortadas pedem, não a dos 100 da OS inteira (a OS-0029 do manual), e o
+     * necessário continua o da OS inteira. A liberação dá a mesma falta.
+     */
+    @Test fun releasePreviewCountsTheStockPartsTheOrderWouldReceive() {
+        published(paintStock = "100")
+        move("opening", "Corte", quantity = 4)
+        val before = read("$units/production-orders/materials?productId=${product.id}&version=1&quantity=100").single()
+        val order = "$units/production-orders/${UUID.randomUUID()}"
+        send(order, mapOf("productId" to product.id, "version" to 1, "quantity" to 100))
+        assertEquals(listOf("200", "100", "92"), listOf("required", "available", "shortage").map { before[it].stringValue() })
+        assertEquals(before, read("$order/materials").single())
+        assertEquals(emptyList<Any>(), allocated())
+        send("$order/release", mapOf("withShortage" to true))
+        assertEquals("92", read(order)["shortages"].single()["quantity"].stringValue())
+    }
+
     /** A OS-1 concluiu as 100 A do lote (pronta 100, sem movimento): liberar a OS-2 não toma nenhuma. */
     @Test fun releaseNeverTakesPartsAnotherOrderCompleted() {
         val first = releasedOrder(paintStock = "1000")

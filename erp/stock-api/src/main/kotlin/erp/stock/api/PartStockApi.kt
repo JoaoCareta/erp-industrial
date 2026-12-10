@@ -70,6 +70,12 @@ interface PartStockEntries {
 
     /** Reserva às [needs], na ordem delas, o oferecível de cada peça·etapa (`ALLOCATE`); devolve as peças de cada OS. */
     fun offer(group: GroupId, plant: PlantId, needs: List<StockNeed>, actor: Actor): Map<UUID, List<StockPart>>
+
+    /**
+     * As peças que [offer] daria agora a cada uma das [needs], sem travar nem gravar: a prévia da liberação. Nenhuma tem
+     * movimento (o id zerado) nem custo.
+     */
+    fun offerable(group: GroupId, plant: PlantId, needs: List<StockNeed>): Map<UUID, List<StockPart>>
 }
 
 /**

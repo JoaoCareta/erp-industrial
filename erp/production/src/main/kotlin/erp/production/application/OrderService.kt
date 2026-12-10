@@ -4,14 +4,15 @@ import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.SheetVersion
 import erp.production.api.OrderMaterial
+import erp.production.api.OrderOutput
+import erp.production.api.OrderPiece
 import erp.production.api.OrderView
+import erp.production.api.PieceInput
 import erp.production.api.ProductionOrders
-import erp.production.domain.MaterialAvailability
 import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import erp.stock.api.OrderNumbers
 import erp.stock.api.StockReservations
@@ -20,12 +21,29 @@ import erp.stock.api.WaitingReservation
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.UUID
 
 /** Os materiais de [quantity] kits da ficha publicada, com a placa do corte pelo corte inteiro (composição, decisão 2). */
 internal fun ProductionSheet.orderMaterials(quantity: Int): List<OrderMaterial> = ProductionOrder.materials(
     materials.map { MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit, it.loosePerKit, it.cuts) },
     quantity,
+)
+
+/** As peças da OS criada da ficha publicada, com o insumo de cada uma para a baixa automática. */
+internal fun ProductionSheet.orderPieces(): List<OrderPiece> = pieces.map { piece ->
+    val inputs = piece.inputs.map { PieceInput(it.materialId, it.step, it.perPiece, it.piecesPerPlate, it.platesPerCut) }
+    OrderPiece(piece.name, piece.perKit, piece.steps, piece.partId, inputs)
+}
+
+/** O intermediário que a OS criada da ficha publicada abastece, quando ela tem saída. */
+internal fun ProductionSheet.orderOutput(): OrderOutput? =
+    output?.let { OrderOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
+
+/** A OS de [quantity] kits que a ficha publicada criaria, antes de existir (sem id nem número): a prévia da Nova OS. */
+internal fun ProductionSheet.draftOrder(quantity: Int) = ProductionOrder(
+    UUID(0, 0), 0, product.productId, product.code, product.name, product.version, quantity, Instant.EPOCH, null,
+    orderPieces(), orderMaterials(quantity), output = orderOutput(), productSteps = productSteps,
 )
 
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
@@ -35,7 +53,6 @@ class OrderService(
     private val reports: StageReports,
     private val receipts: KitReceiptRepository,
     private val catalog: ProductionCatalog,
-    private val stock: AvailableMaterials,
     private val reservations: StockReservations,
 ) : ProductionOrders,
     CompletedParts {
@@ -59,16 +76,6 @@ class OrderService(
         val adjusted = reports.adjusted(plant, waiting)
         return list.map { it.view(reserved[it.id].orEmpty(), adjusted[it.id].orEmpty()) }
     }
-
-    /** O necessário, o disponível e a falta de cada material da OS (composição, 5.4). */
-    fun availability(plant: PlantId, id: UUID): List<MaterialAvailability> = availability(plant, aggregate(plant, id).materials)
-
-    /** A mesma conta antes de criar a OS: os materiais de [quantity] kits da [version] de [product]. */
-    fun availability(group: GroupId, plant: PlantId, product: UUID, version: Int, quantity: Int): List<MaterialAvailability> =
-        availability(plant, catalog.sheet(group, product, version).orderMaterials(ProductionOrder.lot(quantity)))
-
-    private fun availability(plant: PlantId, materials: List<OrderMaterial>) =
-        MaterialNeed.availability(materials, stock.available(plant, materials.map { it.materialId }))
 
     override fun views(plant: PlantId, ids: Set<UUID>): Map<UUID, OrderView> = views(plant, orders.orders(plant, ids)).associateBy { it.id }
 

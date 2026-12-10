@@ -17,6 +17,7 @@ import erp.stock.domain.PartLedger
 import erp.stock.domain.PartMove
 import erp.stock.domain.PartMoveKind
 import erp.stock.domain.PartStage
+import erp.stock.domain.PartStageTotal
 import erp.stock.domain.PartStages
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -115,9 +116,7 @@ class PartEntryService(
         val ready = stock.balances(group, plant, parts)
         val totals = movements.stages(plant, parts)
         val known = movements.forMoves(plant, emptyList(), parts).toMutableList()
-        val allocations = needs.groupBy { it.partId }.flatMap { (part, wanted) ->
-            PartStages.allocate(PartStages.offerables(part, ready[part], totals), wanted)
-        }
+        val allocations = allocations(needs, ready, totals)
         val moved = mutableMapOf<PartStage, Long>()
         return allocations.map { allocation ->
             val at = PartStage(allocation.need.partId, allocation.target.stage)
@@ -130,6 +129,18 @@ class PartEntryService(
                 StockPart(event.id, allocation.need.pieceIndex, allocation.target.stepIndex, allocation.quantity, event.unitCost)
         }.groupBy({ it.first }, { it.second })
     }
+
+    override fun offerable(group: GroupId, plant: PlantId, needs: List<StockNeed>): Map<UUID, List<StockPart>> {
+        if (needs.isEmpty()) return emptyMap()
+        val parts = needs.mapTo(sortedSetOf()) { it.partId }
+        return allocations(needs, stock.balances(group, plant, parts), movements.stages(plant, parts))
+            .groupBy({ it.need.orderId }) { StockPart(UUID(0, 0), it.need.pieceIndex, it.target.stepIndex, it.quantity, null) }
+    }
+
+    /** O oferecível de cada peça·etapa repartido entre as [needs], na ordem delas ([PartStages.allocate]). */
+    private fun allocations(needs: List<StockNeed>, ready: Map<UUID, PartBalance>, totals: List<PartStageTotal>) = needs.groupBy {
+        it.partId
+    }.flatMap { (part, wanted) -> PartStages.allocate(PartStages.offerables(part, ready[part], totals), wanted) }
 
     /** O `ALLOCATE` da [allocation] sobre os movimentos [known] e o saldo [current], pelo custo médio atual da peça·etapa. */
     private fun allocate(allocation: Allocation, known: List<PartEvent>, current: PartBalance): PartEvent = with(allocation) {

@@ -272,6 +272,7 @@ bean|readiness|erp.shared.web.Readiness
 bean|receiptController|erp.production.adapters.web.ReceiptController
 bean|receiptService|erp.production.application.ReceiptService
 bean|recountService|erp.production.application.RecountService
+bean|releasePreview|erp.production.application.ReleasePreview
 bean|replenishment|erp.planning.application.Replenishment
 bean|reportGate|erp.dashboard.application.ReportGate
 bean|reportReversals|erp.production.application.ReportReversals
@@ -965,6 +966,7 @@ class|erp.production.application.OrderService
 class|erp.production.application.OrderServiceKt
 class|erp.production.application.OrderStockParts
 class|erp.production.application.OrderStockParts$atRelease$parts$1
+class|erp.production.application.OrderStockParts$preview$1
 class|erp.production.application.OrderWaitingList
 class|erp.production.application.PreviewCard
 class|erp.production.application.PreviewLane
@@ -976,6 +978,7 @@ class|erp.production.application.ReceiptService
 class|erp.production.application.RecountRepository
 class|erp.production.application.RecountRequest
 class|erp.production.application.RecountService
+class|erp.production.application.ReleasePreview
 class|erp.production.application.ReportReversals
 class|erp.production.application.ReversalGuard
 class|erp.production.application.ReversedParts
