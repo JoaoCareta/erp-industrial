@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { moneyText, moneyValue } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
@@ -100,7 +100,8 @@ function useSavedRates({ product, revision, route, changed, saved }: SavedRates)
   const [outcome, setOutcome] = useState<RatesOutcome>(null);
   const filled = useRef<Rates | null>(null);
   const current = read.value && read.value !== "error" ? read.value : null;
-  useEffect(() => {
+  // Antes da pintura: a tela nunca mostra, nem por um quadro, o custo calculado com a taxa anterior ao lado da nova.
+  useLayoutEffect(() => {
     if (!current || !route) return;
     const before = filled.current;
     filled.current = current;
