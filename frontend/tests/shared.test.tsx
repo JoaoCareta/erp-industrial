@@ -132,7 +132,7 @@ describe("datas no fuso da fábrica", () => {
 
 test("dinheiro preserva centavos além do inteiro seguro", () => {
   expect(money("12.5")).toBe("R$\u00a012,50");
-  expect(money("-0.05")).toBe("R$\u00a0-0,05");
+  expect(money("-0.05")).toBe("-R$\u00a00,05");
   expect(money("90071992547409.99")).toBe("R$\u00a090.071.992.547.409,99");
 });
 

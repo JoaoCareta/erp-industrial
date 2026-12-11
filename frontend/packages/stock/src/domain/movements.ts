@@ -1,5 +1,6 @@
 import { isDecimal, isKey, isRecord } from "@erp/shared/commands/intent";
 import type { PriceInUse } from "@erp/shared/domain/priceInUse";
+import { formatDate } from "@erp/shared/format/dates";
 
 export type StockItem = { id: string; code: string; name: string };
 export type StockCategory = "raw" | "subproduct" | "product" | "part";
@@ -22,6 +23,8 @@ export type ProductBalance = {
   subproducts: StockItem[];
 };
 export type MovementKind = "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return";
+/** A compra de uma entrada: [id] abre a compra em Compras; [date] é a data da compra, não a do lançamento. */
+export type PurchaseOrigin = { id: string; supplier: string; date: string };
 export type Movement = {
   requestId: string;
   kind: MovementKind;
@@ -29,6 +32,10 @@ export type Movement = {
   quantity: string;
   occurredAt: string;
   orderId?: string;
+  /** O número da OS de [orderId], para a tela dizer OS-0001 (Dia na fábrica, A1-29). */
+  orderNumber?: number | null;
+  /** A compra que gerou a entrada; nula na entrada manual (Dia na fábrica, A1-23). */
+  purchase?: PurchaseOrigin | null;
   receiptId?: string;
   actorName?: string;
   /** Já estornado, mesmo que o estorno esteja em outra página do extrato. */
@@ -66,10 +73,17 @@ export const movementTitles: Record<MovementKind, string> = {
   return: "Devolução de apontamento",
 };
 
-/** Só inventário inicial e entradas manuais podem ser estornados, uma única vez. */
+/**
+ * Só inventário inicial e entradas manuais podem ser estornados, uma única vez; a entrada que veio de compra se estorna em
+ * Compras (Dia na fábrica, A1-23).
+ */
 export function canReverse(movement: Movement): boolean {
-  return (movement.kind === "opening" || movement.kind === "receipt") && !movement.reversed;
+  return (movement.kind === "opening" || movement.kind === "receipt") && !movement.reversed && !movement.purchase;
 }
+
+/** "Compra · Ferragens Silva · 09/12/2026": a entrada que veio de compra, com a data da compra. */
+export const purchaseLabel = (purchase: PurchaseOrigin) =>
+  "Compra · " + purchase.supplier + " · " + formatDate(purchase.date);
 
 /** Rótulo de cada movimento da página e da origem de cada estorno, que pode estar em outra página. */
 export function originLabels(movements: Movement[], formatDate: (instant: string) => string): Map<string, string> {

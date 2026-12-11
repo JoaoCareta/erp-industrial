@@ -27,6 +27,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.event.ApplicationEvents
 import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request.RequestPostProcessor
@@ -264,5 +265,27 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals(shown("35.90", "typed", "1999-12-31"), inUse(opened))
         purchase(opened, "2000-01-01")
         assertEquals(shown("10.00", "purchase", "2000-01-01"), inUse(opened))
+    }
+
+    /**
+     * Dia na fábrica, A1-24: o preço digitado não conta como uso. O material só com preço sai do cadastro e leva o preço junto;
+     * o que foi comprado continua recusado.
+     */
+    @Test fun aMaterialWithOnlyATypedPriceIsDeletedWithItsPrice() {
+        val remove = { material: UUID, status: Int ->
+            val response = mvc.delete("$units/catalog/material/$material") { with(admin) }.andReturn().response
+            assertEquals(status, response.status, response.contentAsString)
+            response.contentAsString
+        }
+        val priced = material()
+        price(priced, "7.90")
+        remove(priced, 204)
+        val left = "select count(*) from material_price where material_id=?"
+        assertEquals(0, db.queryForObject(left, Int::class.java, priced))
+        val bought = material()
+        price(bought, "7.90")
+        purchase(bought, today.toString())
+        assertTrue(remove(bought, 409).contains("já foi usado em outros registros"))
+        assertEquals(1, db.queryForObject(left, Int::class.java, bought))
     }
 }

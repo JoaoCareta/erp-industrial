@@ -21,6 +21,7 @@ import erp.stock.api.MaterialWindow
 import erp.stock.api.MovementKind
 import erp.stock.api.OrderNumbers
 import erp.stock.api.StockMaterial
+import erp.stock.domain.Holding
 import erp.stock.domain.MaterialLedger
 import erp.stock.domain.Posting
 import erp.stock.domain.StockAccount
@@ -134,29 +135,39 @@ class MaterialLedgerService(
         is Posting.Reversal -> MovementKind.REVERSAL
     }
 
-    /** O livro-razão sob a trava da conta, com o saldo somado no banco e só os lançamentos das chaves do [posting]. */
-    private fun ledger(plant: PlantId, account: StockAccount, posting: Posting) = MaterialLedger(
-        account,
-        accounts.keyed(plant, account.materialId, posting.keys()),
-        Quantity.of(accounts.physical(plant, account.materialId)),
-        accounts.movementCount(plant, account.materialId),
-        Quantity.of(accounts.reserved(plant, account.materialId)),
-    ) { lots.remaining(plant, account.materialId).fold(Quantity.ZERO) { sum, lot -> sum + lot.remainder } }
+    /**
+     * O livro-razão sob a trava da conta, com o saldo somado no banco e só os lançamentos das chaves do [posting]; o número de
+     * cada OS que prende o material só é lido na recusa do estorno.
+     */
+    private fun ledger(plant: PlantId, account: StockAccount, posting: Posting): MaterialLedger {
+        val held = accounts.reserved(plant, account.materialId)
+        return MaterialLedger(
+            account,
+            accounts.keyed(plant, account.materialId, posting.keys()),
+            Quantity.of(accounts.physical(plant, account.materialId)),
+            accounts.movementCount(plant, account.materialId),
+            total(held),
+            { orders.numbers(plant, held.keys).let { numbers -> held.map { (order, q) -> Holding(numbers[order], Quantity.of(q)) } } },
+        ) { lots.remaining(plant, account.materialId).fold(Quantity.ZERO) { sum, lot -> sum + lot.remainder } }
+    }
+
+    private fun total(held: Map<UUID, BigDecimal>) = Quantity.of(held.values.fold(BigDecimal.ZERO, BigDecimal::add))
 
     /** Saldo somado no banco e uma página do extrato, a partir da sequência [before] (a primeira página quando nulo). */
     private fun statement(plant: PlantId, account: StockAccount, before: Long? = null): Balance {
         val material = account.materialId
         val physical = Quantity.of(accounts.physical(plant, material))
-        val reserved = Quantity.of(accounts.reserved(plant, material))
+        val reserved = total(accounts.reserved(plant, material))
         val page = Page.of(accounts.movementPage(plant, material, before, Page.SIZE + 1)) { listOf(it.first) }
         val releases = accounts.releases(plant, material)
-        val numbers = orders.numbers(plant, releases.mapTo(mutableSetOf()) { it.orderId })
+        val movements = page.items.map { it.second }
+        val numbers = orders.numbers(plant, (releases.map { it.orderId } + movements.mapNotNull { it.orderId }).toSet())
         return Balance(
             physical,
             reserved,
             MaterialLedger.available(physical, reserved),
             account.unitCode,
-            page.items.map { it.second },
+            movements.map { it.copy(orderNumber = it.orderId?.let(numbers::get)) },
             releases.map { it.copy(number = numbers[it.orderId]) },
             accounts.movementCount(plant, material),
             page.next,

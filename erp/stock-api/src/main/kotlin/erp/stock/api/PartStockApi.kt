@@ -61,7 +61,7 @@ data class StockedParts(
     val unitCost: UnitCost?,
 )
 
-/** Peças que a Produção põe no estoque ou tira dele. Na transação de quem chama, depois da trava da OS; travam as peças. */
+/** Peças que a Produção e Terceiros põem no estoque ou tiram dele. Na transação de quem chama, depois da trava da OS; travam as peças. */
 interface PartStockEntries {
     fun stock(group: GroupId, plant: PlantId, parts: StockedParts, actor: Actor)
 
@@ -70,6 +70,12 @@ interface PartStockEntries {
      * do [excess], com o movimento [reversal]. Recusa quando o livre não cobre o que sai.
      */
     fun reverse(group: GroupId, plant: PlantId, completed: Map<UUID, Long>, excess: StockedParts?, reversal: UUID, actor: Actor)
+
+    /**
+     * As [parts] que o terceiro devolveu (`PARTNER`, prontas, ao preço do serviço), com o lote em [reason]; chamado por
+     * Terceiros sob a trava da OS. Repetir o [StockedParts.request] não grava de novo; publica [PartMoved].
+     */
+    fun fromPartner(group: GroupId, plant: PlantId, parts: StockedParts, reason: String, actor: Actor)
 
     /** Devolve no encerramento da OS as [parts] do estoque que ela não usou (`GIVE_BACK`, pelo custo da reserva); publica [PartMoved]. */
     fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor)

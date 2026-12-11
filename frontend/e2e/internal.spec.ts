@@ -110,7 +110,9 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   await expect(page.getByRole("region", { name: "Usado em" })).toContainText("Kit consumidor " + prefix);
   const rows = page.getByRole("row").filter({ hasText: "Produção interna" });
   await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText("Conferência");
+  // Dia na fábrica, A1-45: a OS pelo número, sem a conferência pelo identificador interno.
+  await expect(rows.first()).toContainText(/Produção interna · OS-\d{4}/);
+  await expect(rows.first()).not.toContainText("Conferência");
   await expect(page.getByRole("row").filter({ hasText: "Consumo da produção" })).toContainText("-10 PL");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole("tab", { name: "Produtos", exact: true }).click();

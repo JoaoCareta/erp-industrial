@@ -63,7 +63,8 @@ object BusinessDate {
     }
 
     /** O início não passa do fim; sem uma das datas, não há o que conferir. */
-    fun ordered(from: LocalDate?, until: LocalDate?) = ensure(from == null || until == null || from <= until) { "Confira o período" }
+    fun ordered(from: LocalDate?, until: LocalDate?) =
+        ensure(from == null || until == null || from <= until) { "A data inicial não pode ser posterior à data final" }
 }
 
 /** Quantos minutos o fuso que o navegador informa pode se afastar de UTC: 18 horas. */

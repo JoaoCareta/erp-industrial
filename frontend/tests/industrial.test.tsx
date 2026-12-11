@@ -150,6 +150,7 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
               { name: "Roda", registered: true },
               { name: "Eixo", registered: false },
             ],
+            kits: true,
           },
         ]
       : p === "outsourcing/summary"
@@ -209,7 +210,7 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
   };
   const m = mock((p) =>
     p === "outsourcing/orders"
-      ? [{ id: "os", number: 7, productName: "Vila", pieces: [] }]
+      ? [{ id: "os", number: 7, productName: "Vila", pieces: [], kits: true }]
       : p === "outsourcing/summary"
         ? []
         : page([
@@ -683,7 +684,8 @@ test("corrigir conferência apaga a recusa anterior quando a recontagem muda", a
   await field("Quantidade recontada", "4");
   await field("Motivo da correção", "Recontagem");
   await send("Confirmar correção");
-  expect(await screen.findByText("Operação recusada. " + refusal)).toBeTruthy();
+  // Dia na fábrica, A1-37: a mensagem do servidor ganha o ponto final.
+  expect(await screen.findByText("Operação recusada. " + refusal + ".")).toBeTruthy();
   await field("Quantidade recontada", "3");
   expect(await screen.findByText("Ajuste de -2 kits. Saldo projetado: 3.")).toBeTruthy();
   expect(screen.queryByText(/Operação recusada/)).toBeNull();
@@ -815,7 +817,9 @@ test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Painel",
       Painel: <ShiftDashboard />,
       Correções: <KitRecount orderId="os" refresh={() => {}} />,
     };
-    show(components[name], fn, name === "Planejamento" ? ["stock.read"] : []);
+    // O Painel sem nenhum movimento liberado não consulta o período (Dia na fábrica, A1-44): a compra liberada consulta.
+    const actions: Record<string, Action[]> = { Planejamento: ["stock.read"], Painel: ["purchases.read"] };
+    show(components[name], fn, actions[name] ?? []);
     const retry = (await screen.findAllByRole("button", { name: "Tentar novamente" }))[0];
     const calls = fn.mock.calls.length;
     fireEvent.click(retry);

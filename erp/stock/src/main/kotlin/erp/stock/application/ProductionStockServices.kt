@@ -220,7 +220,7 @@ class ReservationService(
 
 @Service
 class FinishedStockService(private val accounts: FinishedAccounts) : FinishedStock {
-    override fun balance(plant: PlantId, product: UUID): KitBalance = accounts.balance(plant, product) ?: KitBalance(0, 0, 0)
+    override fun balance(plant: PlantId, product: UUID): KitBalance = balances(plant, listOf(product)).getValue(product)
 
     override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> =
         accounts.balances(plant, products).let { found -> products.associateWith { found[it] ?: KitBalance(0, 0, 0) } }
@@ -258,6 +258,10 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
     @Transactional(propagation = MANDATORY)
     override fun inspectReturn(plant: PlantId, product: UUID, good: Int) =
         FinishedDebit.returned(accounts.inspectReturn(plant, product, good))
+
+    @Transactional(propagation = MANDATORY)
+    override fun reverseInspection(plant: PlantId, product: UUID, good: Int) =
+        FinishedDebit.inspectionReversed(accounts.reverseInspection(plant, product, good))
 
     /** O inventário inicial é registrado uma única vez; repetir a mesma requisição é aceito. */
     @Transactional(propagation = MANDATORY)

@@ -189,6 +189,7 @@ export function Negotiation(props: Readonly<Props>) {
         result={outcome}
         complete={deal.complete}
         slots={slots}
+        openCost={props.openCost}
       />
     </div>
   );

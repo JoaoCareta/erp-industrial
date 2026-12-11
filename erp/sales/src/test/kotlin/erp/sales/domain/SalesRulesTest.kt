@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -81,6 +82,14 @@ class SalesRulesTest {
             json.writeValueAsString(ReturnRecord.inspection(day, 3, 1, " Avaria ")),
         )
         assertEquals("shipped" to "adjustment", SaleStatus.SHIPPED.toString() to ReturnKind.ADJUSTMENT.toString())
+        // Dia na fábrica, A1-40: a remessa leva o instante do registro; a gravada antes dele fica sem.
+        val at = Instant.parse("2026-11-20T17:56:00Z")
+        assertEquals(
+            """{"id":"$key","date":"2026-11-20","quantity":3,"adjusted":0,"inspected":0,"recordedAt":"2026-11-20T17:56:00Z",""" +
+                """"inspections":[{"id":"$key","date":"2026-11-20","good":1,"damaged":0,"reason":"Ok","reversedOn":"2026-11-21"}]}""",
+            json.writeValueAsString(SaleDispatch(key, day, 3, 0, 0, at, listOf(Inspection(key, day, 1, 0, "Ok", day.plusDays(1))))),
+        )
+        assertNull(SaleDispatch(key, day, 3, 0, 0).recordedAt)
     }
 
     @Test fun aSaleAlwaysComesFromARegisteredChannel() {
@@ -102,21 +111,35 @@ class SalesRulesTest {
     @Test fun dispatchAndCancellationFollowTheSaleState() {
         val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "1", "ml").copy(shipped = 4)
         sale.requireDispatchable(day, 6)
-        conflict { sale.requireDispatchable(day, 7) }
-        conflict { sale.requireDispatchable(day.minusDays(1), 1) }
-        conflict { sale.copy(status = SaleStatus.CANCELLED).requireDispatchable(day, 1) }
+        // Dia na fábrica, A1-37: cada recusa diz o motivo e o número que falta, não "Confira a data, a quantidade e a situação".
+        assertEquals("A expedição cabe até 6 kits: 10 vendidos, 4 já expedidos", conflict { sale.requireDispatchable(day, 7) }.message)
+        assertEquals(
+            "A expedição cabe até 1 kit: 10 vendidos, 9 já expedidos",
+            conflict { sale.copy(shipped = 9).requireDispatchable(day, 2) }.message,
+        )
+        assertEquals(
+            "A data da expedição não pode ser anterior à data da venda",
+            conflict { sale.requireDispatchable(day.minusDays(1), 1) }.message,
+        )
+        assertEquals(
+            "Só a venda confirmada pode ser expedida",
+            conflict { sale.copy(status = SaleStatus.CANCELLED).requireDispatchable(day, 1) }.message,
+        )
 
         val open = sale.copy(shipped = 0)
         assertTrue(open.cancels(day, null))
-        conflict { open.cancels(day.minusDays(1), null) }
-        conflict { sale.cancels(day, null) }
+        assertEquals(
+            "A data do cancelamento não pode ser anterior à data da venda",
+            conflict { open.cancels(day.minusDays(1), null) }.message,
+        )
+        assertEquals("A venda já tem expedição: reconheça um estorno em vez de cancelar", conflict { sale.cancels(day, null) }.message)
         val cancelled = open.copy(status = SaleStatus.CANCELLED)
         assertFalse(cancelled.cancels(day.plusDays(1), day.plusDays(1)))
-        conflict { cancelled.cancels(day.plusDays(2), day.plusDays(1)) }
+        assertEquals("A venda já foi cancelada em outra data", conflict { cancelled.cancels(day.plusDays(2), day.plusDays(1)) }.message)
 
         val shipment = SaleDispatch(UUID.randomUUID(), day, 5, 0, 0)
         requireSameDispatch(shipment, day, 5)
-        conflict { requireSameDispatch(shipment, day, 4) }
+        assertEquals("Chave já utilizada em outra expedição", conflict { requireSameDispatch(shipment, day, 4) }.message)
         conflict { requireSameDispatch(shipment, day.plusDays(1), 5) }
     }
 
@@ -130,30 +153,91 @@ class SalesRulesTest {
     }
 
     @Test fun returnsStayWithinWhatEachShipmentDelivered() {
-        val shipment = SaleDispatch(UUID.randomUUID(), day, 5, adjusted = 2, inspected = 4)
+        val shipment = SaleDispatch(UUID.randomUUID(), day, 5, adjusted = 2, inspected = 1)
         val adjustment = ReturnRecord(ReturnKind.ADJUSTMENT, day, 3, 0, "Desconto")
         for (size in listOf(1, 500)) assertEquals(size, adjustment.copy(reason = "m".repeat(size)).reason.length)
         for (size in listOf(0, 501)) invalid { adjustment.copy(reason = "m".repeat(size)) }
         assertTrue(adjustment.accepts(shipment, null))
-        conflict { adjustment.copy(quantity = 4).accepts(shipment, null) }
-        conflict { adjustment.copy(date = day.minusDays(1)).accepts(shipment, null) }
+        assertEquals(
+            "O estorno cabe até 3 kits: 5 expedidos, 2 já estornados",
+            conflict {
+                adjustment.copy(quantity = 4).accepts(shipment, null)
+            }.message,
+        )
+        assertEquals(
+            "A data não pode ser anterior à data da expedição",
+            conflict { adjustment.copy(date = day.minusDays(1)).accepts(shipment, null) }.message,
+        )
         assertFalse(adjustment.accepts(shipment, adjustment))
-        conflict { adjustment.accepts(shipment, adjustment.copy(reason = "Outro")) }
+        assertEquals(
+            "Chave já utilizada em outro lançamento",
+            conflict {
+                adjustment.accepts(shipment, adjustment.copy(reason = "Outro"))
+            }.message,
+        )
 
+        // Dia na fábrica, A1-36: a inspeção física cabe só nos kits estornados da remessa que ainda não foram inspecionados.
         val inspection = ReturnRecord(ReturnKind.INSPECTION, day, 1, 1, "Quebrado")
         assertTrue(inspection.accepts(shipment, null))
-        conflict { inspection.copy(quantity = 2, damaged = 0).accepts(shipment, null) }
+        assertEquals(
+            "A inspeção cabe até 1 kit: 2 estornados nesta expedição, 1 já inspecionado",
+            conflict { inspection.copy(quantity = 2, damaged = 0).accepts(shipment, null) }.message,
+        )
+        assertEquals(
+            "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física",
+            conflict { inspection.accepts(shipment.copy(adjusted = 0, inspected = 0), null) }.message,
+        )
+        assertEquals(
+            "O estorno cabe até 1 kit: 5 expedidos, 4 já estornados",
+            conflict { adjustment.copy(quantity = 2).accepts(shipment.copy(adjusted = 4), null) }.message,
+        )
         assertEquals(0, inspection.good)
         assertEquals(2, ReturnRecord(ReturnKind.INSPECTION, day, 3, 1, "Ok").good)
         invalid { ReturnRecord(ReturnKind.ADJUSTMENT, day, 1, 0, "") }
         invalid { ReturnRecord(ReturnKind.ADJUSTMENT, day, 1, 0, "m".repeat(501)) }
     }
 
+    /**
+     * Dia na fábrica, A1-36: a inspeção lançada errada é estornada uma vez; a repetição da mesma chave não grava, a data não
+     * fica antes da inspeção e os kits aproveitáveis precisam estar no disponível de acabados.
+     */
+    @Test fun anInspectionIsReversedOnceWhileItsGoodKitsAreAvailable() {
+        val inspection = Inspection(UUID.randomUUID(), day, good = 3, damaged = 1, reason = "Conferência")
+        val key = UUID.randomUUID()
+        val reversal = InspectionReversal.of(day.plusDays(1), " Lançada sem devolução ")
+        assertEquals("Lançada sem devolução", reversal.reason)
+        assertTrue(reversal.reverses(inspection, key, null, available = 3))
+        assertEquals(
+            "O estorno tira 3 kits aproveitáveis do estoque de acabados; disponível: 2 kits",
+            conflict { reversal.reverses(inspection, key, null, available = 2) }.message,
+        )
+        assertTrue(reversal.reverses(inspection.copy(good = 0, damaged = 2), key, null, available = 0))
+        assertEquals(
+            "A data do estorno não pode ser anterior à data da inspeção",
+            conflict { reversal.copy(date = day.minusDays(1)).reverses(inspection, key, null, 3) }.message,
+        )
+        val stored = StoredReversal(key, reversal)
+        assertFalse(reversal.reverses(inspection, key, stored, available = 0))
+        assertEquals("Esta inspeção já foi estornada", conflict { reversal.reverses(inspection, UUID.randomUUID(), stored, 3) }.message)
+        assertEquals(
+            "Chave já utilizada em outro lançamento",
+            conflict { reversal.copy(reason = "Outro").reverses(inspection, key, stored, 3) }.message,
+        )
+        assertEquals("Informe o motivo", invalid { InspectionReversal.of(day, "  ") }.message)
+        invalid { InspectionReversal.of(day, "m".repeat(501)) }
+        assertEquals(500, InspectionReversal.of(day, "m".repeat(500)).reason.length)
+        assertEquals(inspection, listOf(inspection).inspection(inspection.id))
+        val missing = assertThrows<DomainError.NotFound> { listOf(inspection).inspection(UUID.randomUUID()) }
+        assertEquals("Inspeção ausente nesta expedição", missing.message)
+        InspectionReversal.recorded(true)
+        assertEquals("A inspeção já saiu do inspecionado da venda", conflict { InspectionReversal.recorded(false) }.message)
+    }
+
     /** Bons e avariados somam em Long: a soma que passa de Int.MAX_VALUE é recusada em vez de virar negativa. */
     @Test fun inspectionRejectsTotalsOutsideTheIntRange() {
         assertEquals(Int.MAX_VALUE, ReturnRecord.inspection(day, Int.MAX_VALUE - 1, 1, "Teto").quantity)
         invalid { ReturnRecord.inspection(day, Int.MAX_VALUE, 1, "Estouro") }
-        invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }
+        assertEquals("Informe ao menos 1 kit aproveitável ou avariado", invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }.message)
         assertEquals(1, ReturnRecord.inspection(day, 0, 1, "Avaria").quantity)
     }
 

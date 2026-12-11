@@ -89,10 +89,10 @@ class PartStageRulesTest {
     }
 
     @Test fun systemMovesAreNotManual() {
-        val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK)
+        val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK, PartMoveKind.PARTNER)
         assertEquals(system, PartMoveKind.entries.filterNot { it.manual })
         assertEquals(PartMoveKind.GAIN, PartMoveKind.parse("gain"))
-        for (key in listOf("excess", "allocate", "giveBack")) {
+        for (key in listOf("excess", "allocate", "giveBack", "partner")) {
             assertEquals("Tipo de movimento inválido", assertThrows<DomainError.Invalid> { PartMoveKind.parse(key) }.message)
         }
         val excess = move(PartMoveKind.EXCESS, 5, "Corte", cost("4"), orderId = order)
@@ -134,6 +134,18 @@ class PartStageRulesTest {
         val valued = record(events, move(PartMoveKind.EXCESS, 10, "Corte", cost("4"), orderId = order), PartBalance(10))
         assertEquals(listOf(cost("2"), cost("3")), valued.map { it.average })
         assertEquals(cost("3"), PartLedger(valued).move(move(PartMoveKind.LOSS, 5, "Corte"), PartBalance(20)).first.average)
+    }
+
+    /** A1-41: a devolução do terceiro entra pronta, ao preço do serviço, no custo médio; não se estorna pela rota manual. */
+    @Test fun partnerReturnEntersReadyAtTheServicePrice() {
+        val opening = record(emptyList(), move(PartMoveKind.OPENING, 10, unitCost = cost("3")), PartBalance())
+        val back = move(PartMoveKind.PARTNER, 10, unitCost = cost("5"), orderId = order)
+        val returned = PartLedger(opening).move(back, PartBalance(10)).first
+        assertEquals(10 to 0, effect(returned))
+        assertEquals(cost("4"), returned.average)
+        conflict("Este movimento se desfaz pela OS") {
+            PartLedger(opening + returned).move(move(PartMoveKind.REVERSAL, 10, origin = back.id), PartBalance(20))
+        }
     }
 
     /** Na pronta, perdas e montagens podem levar peças do lote (fora dos movimentos): o peso do médio nunca fica negativo. */

@@ -70,7 +70,8 @@ class KernelInputsTest {
         BusinessDate.ordered(today, null)
         BusinessDate.ordered(null, null)
         val reversed = assertThrows<DomainError.Invalid> { BusinessDate.ordered(today, today.minusDays(1)) }
-        assertEquals("Confira o período", reversed.message)
+        // Dia na fábrica, A1-27: a recusa diz o que conferir.
+        assertEquals("A data inicial não pode ser posterior à data final", reversed.message)
     }
 
     @Test fun queryPeriodsMayTouchBothEndsOfTheSupportedRange() {

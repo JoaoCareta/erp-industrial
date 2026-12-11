@@ -44,5 +44,25 @@ export function dashboardAccess({ actions, managed }: Access) {
     if (kind === "purchase") return unit("purchases.unit") && can("dashboard.data.prices");
     return unit(kind === "sale" ? "sales.unit" : "orders.unit");
   }
-  return { whole, metrics, showKind, canRead: (action: Action) => sources.includes(action) };
+  return {
+    whole,
+    metrics,
+    showKind,
+    canRead: (action: Action) => sources.includes(action),
+    periodNotice: periodNotice(eventGroups.some((group) => showKind(group.kind)) || metrics.length > 0, () =>
+      Boolean(managed && unit("purchases.unit") && !can("dashboard.data.prices")),
+    ),
+  };
+}
+
+/**
+ * O aviso no lugar dos movimentos do período quando o perfil não vê nenhum deles nem a Gestão (Dia na fábrica, A1-44): sem
+ * ele, a tela mostrava só as datas e o fuso. Quem tem Compras sem o campo de preços do Painel fica sabendo o que falta.
+ */
+function periodNotice(anyShown: boolean, purchasesWithoutPrices: () => boolean): string | null {
+  if (anyShown) return null;
+  const notice = "Nenhum movimento do período está liberado para o seu perfil.";
+  return purchasesWithoutPrices()
+    ? notice + ' As compras aparecem com "Preços e valores comerciais" do Painel do turno liberado no perfil.'
+    : notice;
 }

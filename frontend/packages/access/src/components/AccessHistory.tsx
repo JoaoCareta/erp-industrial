@@ -77,7 +77,7 @@ function HistoryTable({
             <td>{entry.actorName ?? "Conta desconhecida"}</td>
             <td>{historyLabel(entry.action, names.modules, entry.result)}</td>
             <td>
-              <small>{historyTarget(entry.target, names)}</small>
+              <small>{historyTarget(entry.target, names, entry.action)}</small>
             </td>
             <td>{historyResult(entry.result, entry.occurrences)}</td>
             <td>{historyReason(entry.reason, names)}</td>

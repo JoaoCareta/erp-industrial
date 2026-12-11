@@ -49,7 +49,22 @@ data class Movement(
     /** Tipo e instante do movimento de origem de um estorno, para o rótulo da origem em qualquer página. */
     val sourceKind: MovementKind? = null,
     val sourceAt: Instant? = null,
+    /** O número da OS de [orderId] ([OrderNumbers]), para a tela dizer `OS-0001` e nunca o identificador. */
+    val orderNumber: Long? = null,
+    /** A compra que gerou a entrada ([PurchaseOrigins]); nula na entrada manual e nos outros movimentos. */
+    val purchase: PurchaseOrigin? = null,
 )
+
+/** A compra de uma entrada do estoque: [id] abre a compra em Compras; [date] é a data da compra, não a do lançamento. */
+data class PurchaseOrigin(val id: UUID, val supplier: String, val date: LocalDate)
+
+/**
+ * Implementado por Compras (ADR 0002): a compra que gerou cada entrada entre [movements] (a chave do movimento no Estoque).
+ * A entrada manual e a de outra fábrica ficam fora do mapa (Dia na fábrica, A1-23).
+ */
+fun interface PurchaseOrigins {
+    fun of(plant: PlantId, movements: Collection<UUID>): Map<UUID, PurchaseOrigin>
+}
 
 /** A reserva que a OS [orderId] devolveu ao livre, com o [number] da OS para a tela ([OrderNumbers]). */
 data class ReservationRelease(val orderId: UUID, val quantity: Quantity, val number: Long? = null)
@@ -287,6 +302,9 @@ interface FinishedStock {
     fun cancelSale(plant: PlantId, product: UUID, quantity: Int)
 
     fun inspectReturn(plant: PlantId, product: UUID, good: Int)
+
+    /** Tira os [good] kits que uma inspeção estornada tinha devolvido; recusa se o disponível não cobrir. */
+    fun reverseInspection(plant: PlantId, product: UUID, good: Int)
 
     /** Devolve falso quando a mesma requisição já tinha aberto o estoque com a mesma quantidade. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean

@@ -15,12 +15,19 @@ function EntrySelect({
   stored,
   storedLabel,
   options,
+  invalid,
 }: Readonly<InputProps & { options: { value: string; label: string }[] }>) {
   const missing = stored !== undefined && stored !== "" && !options.some((o) => o.value === stored);
   return (
     <label>
       {field.label}
-      <select aria-label={field.label} required name={field.name} defaultValue={stored ?? field.defaultValue ?? ""}>
+      <select
+        aria-label={field.label}
+        aria-invalid={invalid}
+        required
+        name={field.name}
+        defaultValue={stored ?? field.defaultValue ?? ""}
+      >
         <option value="">Selecione</option>
         {missing && <option value={stored}>{storedLabel ?? stored}</option>}
         {options.map((o) => (
@@ -46,7 +53,9 @@ const inputType = (kind: EntryField["kind"]) => (kind === "integer" ? "number" :
 export function EntryInput({ field, stored, storedLabel, invalid = false }: Readonly<InputProps>) {
   const bounds = useBounds(field);
   if (field.options)
-    return <EntrySelect field={field} stored={stored} storedLabel={storedLabel} options={field.options} />;
+    return (
+      <EntrySelect field={field} stored={stored} storedLabel={storedLabel} options={field.options} invalid={invalid} />
+    );
   // Dinheiro e quantidade cortam a 3ª casa enquanto se digita (ADR 0016).
   if (field.kind === "money" || field.kind === "decimal")
     return (
@@ -71,7 +80,7 @@ export function EntryInput({ field, stored, storedLabel, invalid = false }: Read
         step={field.kind === "integer" ? "1" : undefined}
         min={bounds.min}
         max={bounds.max}
-        maxLength={field.maxLength}
+        aria-invalid={invalid}
         defaultValue={stored ?? field.defaultValue ?? ""}
       />
     </label>

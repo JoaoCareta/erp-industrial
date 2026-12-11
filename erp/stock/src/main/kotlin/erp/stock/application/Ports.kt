@@ -71,7 +71,8 @@ interface MaterialAccounts {
     /** O que cada OS devolveu ao livre de fato: o devolvido menos o poupado pelas peças ([Reservations.spare]), que nunca esteve nele. */
     fun releases(plant: PlantId, material: UUID): List<ReservationRelease>
 
-    fun reserved(plant: PlantId, material: UUID): BigDecimal
+    /** O que cada OS ainda prende do material (o reservado menos o baixado e o devolvido); a soma é o reservado da conta. */
+    fun reserved(plant: PlantId, material: UUID): Map<UUID, BigDecimal>
 
     fun physical(plant: PlantId, material: UUID): BigDecimal
 
@@ -164,8 +165,6 @@ interface InternalLots {
 }
 
 interface FinishedAccounts {
-    fun balance(plant: PlantId, product: UUID): KitBalance?
-
     /** As contas de acabados que existem entre [products]. */
     fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance>
 
@@ -195,6 +194,9 @@ interface FinishedAccounts {
 
     /** Falso quando os kits vendidos são menos que [good]: nada é gravado. */
     fun inspectReturn(plant: PlantId, product: UUID, good: Int): Boolean
+
+    /** Falso quando o disponível ou os kits devolvidos são menos que [good]: nada é gravado. */
+    fun reverseInspection(plant: PlantId, product: UUID, good: Int): Boolean
 
     /** Falso quando o inventário inicial já foi registrado. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean

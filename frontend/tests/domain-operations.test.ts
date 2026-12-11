@@ -42,6 +42,7 @@ import {
   movementTitles,
   originLabels as stockOriginLabels,
   parseStockIntent,
+  purchaseLabel,
   STOCK_READ_ERROR,
   type Movement,
 } from "../packages/stock/src/domain/movements";
@@ -99,6 +100,7 @@ describe("movimentos de peças", () => {
       excess: "Excedente da OS",
       allocate: "Reserva automática para OS",
       giveBack: "Devolução da OS",
+      partner: "Devolução do terceiro",
     });
     expect(manualMoves).toEqual([
       { value: "opening", label: "Inventário inicial" },
@@ -124,6 +126,7 @@ describe("movimentos de peças", () => {
     expect(moveTitle({ kind: "allocate", orderNumber: 12 })).toBe("Reserva automática para OS-0012");
     expect(moveTitle({ kind: "excess", orderNumber: 7 })).toBe("Excedente da OS-0007");
     expect(moveTitle({ kind: "giveBack", orderNumber: 10345 })).toBe("Devolução da OS-10345");
+    expect(moveTitle({ kind: "partner", orderNumber: 21 })).toBe("Devolução do terceiro · OS-0021");
     expect(moveTitle({ kind: "reversal", orderNumber: 3 })).toBe("Estorno · OS-0003");
     expect(moveTitle({ kind: "allocate" })).toBe("Reserva automática para OS");
     expect(moveTitle({ kind: "opening", orderNumber: null })).toBe("Inventário inicial");
@@ -239,12 +242,23 @@ describe("remessas", () => {
       { name: "Fundo", registered: false },
       { name: "Tampo", registered: true },
     ];
-    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces }];
+    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces, kits: true }];
     // C4: a peça da OS sem vínculo com o cadastro sai das escolhas, sem mudar o índice das demais.
     expect(serviceOptions(orders, (n) => "OS-" + n)).toEqual([
       { value: "o1|kit", label: "OS-7 · Kit · Montagem por kit" },
       { value: "o1|0", label: "OS-7 · Kit · Lateral por peça" },
       { value: "o1|2", label: "OS-7 · Kit · Tampo por peça" },
+    ]);
+    // A1-42: a OS de subproduto não produz kits e não oferece a montagem por kit.
+    const plate = {
+      id: "o2",
+      number: 8,
+      productName: "Placa pintada",
+      pieces: [{ name: "Placa", registered: true }],
+      kits: false,
+    };
+    expect(serviceOptions([plate], (n) => "OS-" + n)).toEqual([
+      { value: "o2|0", label: "OS-8 · Placa pintada · Placa por peça" },
     ]);
     expect(unregisteredPieces(orders, (n) => "OS-" + n)).toEqual(["OS-7 · Fundo"]);
     expect(serviceOf("o1|kit")).toStrictEqual({ orderId: "o1", contractUnit: "kit" });
@@ -298,6 +312,11 @@ describe("estoque", () => {
     const kinds = ["opening", "receipt", "reversal", "consumption", "internal"] as const;
     expect(kinds.map((kind) => canReverseStock(movement("r1", kind)))).toEqual([true, true, false, false, false]);
     expect(canReverseStock({ ...movement("r2", "receipt"), reversed: true })).toBe(false);
+    // Dia na fábrica, A1-23: a entrada que veio de compra se estorna em Compras.
+    const purchase = { id: "p1", supplier: "Ferragens Silva", date: "2026-12-09" };
+    expect(canReverseStock({ ...movement("r3", "receipt"), purchase })).toBe(false);
+    expect(canReverseStock({ ...movement("r4", "receipt"), purchase: null })).toBe(true);
+    expect(purchaseLabel(purchase)).toBe("Compra · Ferragens Silva · 09/12/2026");
   });
 
   test("rótulo da origem de um estorno vem do servidor quando a origem está em outra página", () => {

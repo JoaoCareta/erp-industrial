@@ -2383,7 +2383,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito com o histórico ou com a chave do lançamento */
+                /** @description Conflito com o histórico ou com a chave do lançamento; a entrada que veio de compra se estorna em Compras */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9177,6 +9177,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Estornar a inspeção física lançada errada com sales.read e stock.write */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    dispatch: string;
+                    inspection: string;
+                    event: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        date: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Sale"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Origem ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Saldo, estado ou chave incompatível */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/outsourcing/{key}/supplements/{event}": {
         parameters: {
             query?: never;
@@ -10749,6 +10834,26 @@ export interface components {
              * @description Instante da origem de um estorno
              */
             sourceAt?: string | null;
+            /**
+             * Format: int64
+             * @description Número da OS de orderId, para a tela dizer OS-0001
+             */
+            orderNumber?: number | null;
+            /** @description A compra que gerou a entrada; nula na entrada manual */
+            purchase?: components["schemas"]["StockPurchaseOrigin"] | null;
+        };
+        StockPurchaseOrigin: {
+            /**
+             * Format: uuid
+             * @description Abre a compra em Compras
+             */
+            id: string;
+            supplier: string;
+            /**
+             * Format: date
+             * @description Data da compra, não a do lançamento
+             */
+            date: string;
         };
         StockStatement: {
             physical: components["schemas"]["StockQuantity"];
@@ -11615,6 +11720,8 @@ export interface components {
             number: number;
             productName: string;
             pieces: components["schemas"]["DispatchPiece"][];
+            /** @description A OS produz kits; a de subproduto não, e só manda peças a terceiros. */
+            kits: boolean;
         };
         ValidationError: {
             error: string;
@@ -11690,8 +11797,34 @@ export interface components {
             quantity: number;
             /** Format: int32 */
             adjusted: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Kits inspecionados, sem as inspeções estornadas
+             */
             inspected: number;
+            /** @description Inspeções da remessa; a estornada traz reversedOn */
+            inspections: components["schemas"]["SaleInspection"][];
+            /**
+             * Format: date-time
+             * @description Quando a remessa foi registrada; nulo nas gravadas antes de 11/12/2026
+             */
+            recordedAt?: string | null;
+        };
+        SaleInspection: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            good: number;
+            /** Format: int32 */
+            damaged: number;
+            reason: string;
+            /**
+             * Format: date
+             * @description Data do estorno da inspeção
+             */
+            reversedOn?: string | null;
         };
         Supplement: {
             /** Format: uuid */

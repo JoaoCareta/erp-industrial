@@ -13,6 +13,7 @@ import erp.production.api.OrderView
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
+import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -85,9 +86,23 @@ class OutsourcingRulesTest {
         pieces.requireFits(released = true, producesIntermediate = false, capacity = 5)
         pieces.requireFits(released = true, producesIntermediate = true, capacity = 5)
         kits.requireFits(released = true, producesIntermediate = false, capacity = 5)
-        conflict { pieces.requireFits(released = false, producesIntermediate = false, capacity = 5) }
-        conflict { pieces.requireFits(released = true, producesIntermediate = false, capacity = 4) }
-        conflict { kits.requireFits(released = true, producesIntermediate = true, capacity = 5) }
+        // A1-42: cada recusa diz o motivo e o limite.
+        assertEquals(
+            "A OS não está liberada: só OS liberada envia a terceiros",
+            conflict { pieces.requireFits(released = false, producesIntermediate = false, capacity = 5) }.message,
+        )
+        assertEquals(
+            "Quantidade acima do que a OS ainda pode mandar a terceiros: até 4 peças",
+            conflict { pieces.requireFits(released = true, producesIntermediate = false, capacity = 4) }.message,
+        )
+        assertEquals(
+            "Quantidade acima do que a OS ainda pode mandar a terceiros: até 1 kit",
+            conflict { kits.requireFits(released = true, producesIntermediate = false, capacity = 1) }.message,
+        )
+        assertEquals(
+            "A OS de subproduto não produz kits: envie as peças dela por peça",
+            conflict { kits.requireFits(released = true, producesIntermediate = true, capacity = 5) }.message,
+        )
         assertEquals(-1, kits.pieceIndex)
         assertEquals(ContractUnit.KIT, ContractUnit.parse("kit"))
         assertEquals("Unidade de contrato inválida", assertThrows<DomainError.Invalid> { ContractUnit.parse("box") }.message)
@@ -202,11 +217,16 @@ class OutsourcingRulesTest {
         conflict { lot.hasRecorded(first.copy(kitReceiptId = null, returned = 8)) }
 
         lot.requireAccepts(delivery(3, 1))
-        conflict { lot.requireAccepts(delivery(3, 2)) }
-        conflict { lot.requireAccepts(delivery(1, 1)) }
-        conflict { lot().requireAccepts(delivery(-1, 1)) }
+        // A1-42: a recusa diz o que estava com o terceiro (o menor saldo da data em diante) ou a data do envio.
+        val over = "Devolvidas e perdas passam do que estava com o terceiro na data do retorno: até "
+        assertEquals(over + "1 peça", conflict { lot.requireAccepts(delivery(3, 2)) }.message)
+        assertEquals(over + "0 peças", conflict { lot.requireAccepts(delivery(1, 1)) }.message)
+        assertEquals(
+            "A data do retorno não pode ser anterior à data do envio",
+            conflict { lot().requireAccepts(delivery(-1, 1)) }.message,
+        )
         lot().requireAccepts(delivery(0, 10))
-        conflict { lot().requireAccepts(delivery(0, 10, 1)) }
+        assertEquals(over + "10 peças", conflict { lot().requireAccepts(delivery(0, 10, 1)) }.message)
     }
 
     @Test fun theLastReturnCompletesTheContractOnTheLatestReturnDate() {
@@ -231,33 +251,41 @@ class OutsourcingRulesTest {
         conflict { lot.hasRecorded(known.copy(quantity = 2)) }
 
         lot.requireAccepts(supplement(2, 1))
-        conflict { lot.requireAccepts(supplement(2, 2)) }
-        lot(delivery(0, 0, 2)).requireAccepts(supplement(0, 1))
-        conflict { lot.requireAccepts(supplement(-1, 1)) }
-        conflict { lot.copy(releaseOnCompletion = false).requireAccepts(supplement(2, 1)) }
-    }
-
-    @Test fun returnedPiecesGoToTheSingleHomonymMaterial() {
-        val wheel = ReturnTarget(UUID.randomUUID(), UUID.randomUUID())
-        val materials = listOf("Roda" to wheel, "Eixo" to ReturnTarget(UUID.randomUUID(), UUID.randomUUID()))
-        val part = UUID.randomUUID()
-        assertEquals(wheel, ReturnTarget.forPiece("RODA", part, materials))
-        // C4: só vai a terceiros a peça cadastrada como material, que recebe as peças devolvidas.
-        val missing = conflict { ReturnTarget.forPiece("Casinha", part, materials) }
         assertEquals(
-            "Cadastre o material Casinha antes de enviar a peça ao terceiro: é ele que recebe as peças devolvidas",
-            missing.message,
+            "O complemento passa das perdas a repor na data dele: até 1 peça",
+            conflict { lot.requireAccepts(supplement(2, 2)) }.message,
         )
-        conflict { ReturnTarget.forPiece("Roda", part, materials + ("roda" to ReturnTarget(UUID.randomUUID(), UUID.randomUUID()))) }
+        lot(delivery(0, 0, 2)).requireAccepts(supplement(0, 1))
+        assertEquals(
+            "A data do complemento não pode ser anterior à data do envio",
+            conflict { lot.requireAccepts(supplement(-1, 1)) }.message,
+        )
+        assertEquals(
+            "Este lote não repõe perdas: o contrato paga só as peças devolvidas",
+            conflict { lot.copy(releaseOnCompletion = false).requireAccepts(supplement(2, 1)) }.message,
+        )
     }
 
     @Test fun onlyAnOrderPieceLinkedToTheCatalogGoesToAPartner() {
-        // C4: a peça da OS precisa estar ligada a uma peça cadastrada, mesmo havendo material homônimo.
-        val materials = listOf("Roda" to ReturnTarget(UUID.randomUUID(), UUID.randomUUID()))
+        // C4: a peça da OS precisa estar ligada a uma peça cadastrada; A1-41: não precisa de material com o nome dela.
+        ReturnTarget.requireRegistered("Casinha", UUID.randomUUID())
         assertEquals(
             "A peça Roda desta OS não está ligada a uma peça cadastrada: só peças do cadastro vão a terceiros",
-            conflict { ReturnTarget.forPiece("Roda", null, materials) }.message,
+            conflict { ReturnTarget.requireRegistered("Roda", null) }.message,
         )
+    }
+
+    @Test fun returnedPiecesEnterThePartStockOfTheRegisteredPiece() {
+        // A1-41: sem material fixado no envio, as peças devolvidas vão à peça cadastrada da OS; o lote antigo segue no material.
+        val view = order()
+        val returned = delivery(0, 2)
+        val parts = checkNotNull(lot().partsIn(returned, view))
+        val fields = with(parts) { listOf(request, orderId, partId, stage, quantity, unitCost) }
+        assertEquals(listOf(returned.id, pieces.orderId, view.pieces.single().partId, null, 2, UnitCost.of(BigDecimal("1.50"))), fields)
+        assertNull(lot().partsIn(delivery(0, 0, 1), view))
+        assertNull(lot().copy(target = ReturnTarget(id(), id())).partsIn(returned, view))
+        assertNull(lot().copy(unit = ContractUnit.KIT, pieceIndex = -1).partsIn(returned, view))
+        assertEquals("Lote 1 · Pintura Silva", lot().returnReason())
     }
 
     @Test fun externalLotKeepsPhysicalBalanceOnEveryDayAndReleasesOnCompletion() {

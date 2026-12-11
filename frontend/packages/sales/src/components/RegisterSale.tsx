@@ -9,12 +9,14 @@ import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { formText } from "@erp/shared/ui/forms";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { registerSale, salesPaths, type ProductChannelTerms, type SalesChannel } from "../api";
+import { atMost, available } from "../domain/refusals";
 import { feeSummary, termsOf } from "../domain/terms";
 
 type Option = { value: string; label: string };
 type Values = Record<string, string>;
 export type DraftProps = { initialDraft?: PreparedSale; onDraftConsumed?: () => void };
-type Props = DraftProps & { products: Option[]; refresh: () => void };
+/** [availability]: o disponível de acabados de cada produto, que limita a venda antes de enviar. */
+type Props = DraftProps & { products: Option[]; availability: Map<string, number>; refresh: () => void };
 
 /** O rascunho só preenche a venda quando produto e canal ainda estão disponíveis. */
 function usableDraft(draft: PreparedSale | undefined, products: Option[], channels: SalesChannel[]) {
@@ -79,7 +81,7 @@ const draftKeyOf = (draft?: PreparedSale) =>
  * Congela o canal e o preço de referência quando o operador confirma. Os reenvios repetem essa carga
  * mesmo depois de o canal ser alterado ou desabilitado.
  */
-export function RegisterSale({ products, initialDraft, onDraftConsumed, refresh }: Props) {
+export function RegisterSale({ products, availability, initialDraft, onDraftConsumed, refresh }: Props) {
   const api = useApi();
   const free = useFreeSaleConfirmation();
   const channels = useRead<SalesChannel[]>(api, salesPaths.channels);
@@ -133,6 +135,7 @@ export function RegisterSale({ products, initialDraft, onDraftConsumed, refresh 
               .filter(Boolean)
               .join(" · ");
           }}
+          check={(values) => atMost("quantity", availability.get(values.productId) ?? 0, available)(values)}
           submit={(id, v) => registerSale(api, id, v)}
           draftKey={draftKeyOf(initialDraft)}
           onDraftConfirmed={onDraftConsumed}

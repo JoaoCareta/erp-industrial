@@ -133,6 +133,9 @@ data class PartDetail(
     companion object {
         private val ASSEMBLING = setOf(PartMoveKind.ASSEMBLY, PartMoveKind.ASSEMBLE_RESERVED)
 
+        /** Entradas de sistema que contam como produzidas: o excedente do apontamento e a devolução do terceiro. */
+        private val PRODUCED = setOf(PartMoveKind.EXCESS, PartMoveKind.PARTNER)
+
         /**
          * As peças das OS ([orders]), lançamentos manuais ([manual]) e separações ([effect]), como em [PartBalances.all].
          * Produzidas = concluídas nas OS + o excedente que os apontamentos mandaram ao estoque, líquido dos estornos dele.
@@ -153,7 +156,7 @@ data class PartDetail(
             val used = (effect?.used ?: 0) + (orders?.assembled ?: 0)
             val balance = PartBalances.of(orders?.completed, moved, used, effect?.reserved)
             val (assembly, others) = manual.partition { (it.reverses ?: it.kind) in ASSEMBLING }
-            val (excess, adjustments) = others.partition { (it.reverses ?: it.kind) == PartMoveKind.EXCESS }
+            val (excess, adjustments) = others.partition { (it.reverses ?: it.kind) in PRODUCED }
             val produced = (orders?.completed ?: 0) + excess.sumOf { it.physical }
             val adjusted = adjustments.sumOf { it.physical }
             val assembled = used - assembly.sumOf { it.physical }
@@ -190,6 +193,9 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
 
     /** Devolução da OS no encerramento. */
     GIVE_BACK("giveBack", 1, 0),
+
+    /** Peças que o terceiro devolveu de um lote por peça, prontas e ao preço do serviço (Dia na fábrica, A1-41). */
+    PARTNER("partner", 1, 0),
     ;
 
     /** Os de sistema nascem só dos serviços, nunca da rota manual, e se desfazem pela OS. */
@@ -201,7 +207,7 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
     override fun toString() = key
 
     companion object {
-        private val SYSTEM = setOf(EXCESS, ALLOCATE, GIVE_BACK)
+        private val SYSTEM = setOf(EXCESS, ALLOCATE, GIVE_BACK, PARTNER)
         private val STAGED = setOf(OPENING, GAIN, LOSS, REVERSAL)
 
         /** O tipo de um lançamento manual: os de sistema também são recusados. */

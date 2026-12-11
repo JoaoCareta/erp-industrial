@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { priceField, type PriceInUse } from "@erp/shared/domain/priceInUse";
+import { withinYear } from "@erp/shared/format/dates";
 import type { PurchaseFilter, PurchaseMaterial } from "../api";
 import "../purchasing.css";
 
@@ -20,6 +21,18 @@ export function typedOver(value: string, system: string): string {
   if (value.startsWith(system)) return value.slice(system.length).trimStart();
   return system.startsWith(value) ? "" : value;
 }
+
+/** O limite da busca no servidor (`Search.MAX`). */
+const SEARCH_MAX = 100;
+
+/**
+ * Os filtros que o servidor recusa, para marcar o campo junto da recusa dele (Dia na fábrica, A1-27): o fornecedor acima do
+ * limite da busca e o período invertido ou acima de 1 ano.
+ */
+export const refusedFilters = ({ supplier, from, until }: PurchaseFilter) => ({
+  supplier: supplier.trim().length > SEARCH_MAX,
+  period: from !== "" && until !== "" && (from > until || !withinYear(from, until)),
+});
 
 export const PRICE_SHOWN =
   "Fornecedor, data e preço do preço em uso; a lista mostra todas as compras até você mudar um desses campos.";
@@ -42,6 +55,7 @@ export function Filters({ filter, materials, price, unit, set }: Readonly<Props>
     set(next);
   };
   const unitPrice = priceField(price);
+  const refused = refusedFilters(filter);
   const shown = !typed && filter.material !== "" && unitPrice !== "" ? price : null;
   return (
     <>
@@ -59,6 +73,7 @@ export function Filters({ filter, materials, price, unit, set }: Readonly<Props>
       <label>
         Pesquisar fornecedor{" "}
         <input
+          aria-invalid={refused.supplier}
           value={shown ? (shown.supplier ?? "") : filter.supplier}
           onChange={(e) =>
             type({ ...filter, supplier: shown ? typedOver(e.target.value, shown.supplier ?? "") : e.target.value })
@@ -69,13 +84,19 @@ export function Filters({ filter, materials, price, unit, set }: Readonly<Props>
         Data inicial{" "}
         <input
           type="date"
+          aria-invalid={refused.period}
           value={shown ? (shown.date ?? "") : filter.from}
           onChange={(e) => type({ ...filter, from: e.target.value })}
         />
       </label>
       <label>
         Data final{" "}
-        <input type="date" value={filter.until} onChange={(e) => type({ ...filter, until: e.target.value })} />
+        <input
+          type="date"
+          aria-invalid={refused.period}
+          value={filter.until}
+          onChange={(e) => type({ ...filter, until: e.target.value })}
+        />
       </label>
       {filter.material && unitPrice && (
         <label className="price-in-use-field">

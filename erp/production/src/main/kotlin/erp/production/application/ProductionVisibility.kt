@@ -8,7 +8,6 @@ import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.production.api.BoardFinances
 import erp.production.api.Execution
-import erp.production.api.OrderLabel
 import erp.production.api.OrderView
 import erp.production.api.PieceProgress
 import erp.production.api.PlannedMaterial
@@ -25,6 +24,7 @@ import erp.production.domain.ofReport
 import erp.production.domain.responsible
 import erp.production.domain.stageLanes
 import erp.shared.kernel.Actor
+import erp.shared.kernel.OrderLabel
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity

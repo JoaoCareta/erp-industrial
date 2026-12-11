@@ -25,6 +25,8 @@ import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
 import erp.stock.api.PriceInUse
+import erp.stock.api.PurchaseOrigin
+import erp.stock.api.PurchaseOrigins
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -57,6 +59,17 @@ interface PurchaseRepository {
     fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate, supplier: String?): List<Purchase>
 
     fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
+
+    /** As compras cuja entrada no estoque está entre [movements], em lotes. */
+    fun byMovements(plant: PlantId, movements: Collection<UUID>): List<Purchase>
+}
+
+/** A compra de cada entrada que o extrato do Estoque mostra (Dia na fábrica, A1-23). */
+@Service
+class StockPurchaseOrigins(private val purchases: PurchaseRepository) : PurchaseOrigins {
+    @Transactional(readOnly = true)
+    override fun of(plant: PlantId, movements: Collection<UUID>): Map<UUID, PurchaseOrigin> =
+        purchases.byMovements(plant, movements).associate { it.movementId to PurchaseOrigin(it.id, it.supplier, it.date) }
 }
 
 /** O preço digitado de cada matéria-prima, um por fábrica. */

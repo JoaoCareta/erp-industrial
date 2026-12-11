@@ -36,12 +36,12 @@ export function ShiftDashboard() {
   const [from, setFrom] = useState(() => todayIn(timeZone));
   const [until, setUntil] = useState(() => todayIn(timeZone));
   const { revision: refresh, refresh: update } = useLiveRefresh(REFRESH_MS);
-  const { whole, metrics: visible } = dashboardAccess(plant);
+  const { whole, metrics: visible, periodNotice } = dashboardAccess(plant);
   const crowded = useDashboardChanges(api, update, whole);
   const ordered = Boolean(from && until && from <= until);
   const valid = ordered && withinYear(from, until);
   const query = new URLSearchParams({ from, until }).toString();
-  const result = useRead<ShiftEvent[]>(api, valid ? "dashboard?" + query : null, refresh);
+  const result = useRead<ShiftEvent[]>(api, valid && !periodNotice ? "dashboard?" + query : null, refresh);
   // O período que o servidor recusa (fora de 2000 a 2100) mostra o motivo junto das datas; o painel fica de pé.
   const notice = valid ? result.refusal : periodProblem(ordered);
   return (
@@ -53,40 +53,46 @@ export function ShiftDashboard() {
       </div>
       <CurrentSituation refresh={refresh} />
       <h2>Movimentos do período</h2>
-      <div className="shift-dates">
-        <label>
-          Início do período{" "}
-          <input
-            type="date"
-            value={from}
-            onInput={(e) => setFrom(e.currentTarget.value)}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-        </label>
-        <label>
-          Fim do período{" "}
-          <input
-            type="date"
-            value={until}
-            onInput={(e) => setUntil(e.currentTarget.value)}
-            onChange={(e) => setUntil(e.target.value)}
-          />
-        </label>
-        <span>Calendário da fábrica · {timeZone}</span>
-      </div>
-      {notice ? (
-        <p role={result.refusal ? "alert" : undefined}>{notice}</p>
+      {periodNotice ? (
+        <p>{periodNotice}</p>
       ) : (
         <>
-          <PeriodResult value={result.value} reload={result.reload} />
-          {visible.length > 0 && (
+          <div className="shift-dates">
+            <label>
+              Início do período{" "}
+              <input
+                type="date"
+                value={from}
+                onInput={(e) => setFrom(e.currentTarget.value)}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+            </label>
+            <label>
+              Fim do período{" "}
+              <input
+                type="date"
+                value={until}
+                onInput={(e) => setUntil(e.currentTarget.value)}
+                onChange={(e) => setUntil(e.target.value)}
+              />
+            </label>
+            <span>Calendário da fábrica · {timeZone}</span>
+          </div>
+          {notice ? (
+            <p role={result.refusal ? "alert" : undefined}>{notice}</p>
+          ) : (
             <>
-              <h2>Gestão</h2>
-              <div className="shift-grid">
-                {visible.map((metric) => (
-                  <ManagementIndicator key={metric} metric={metric} query={query} refresh={refresh} />
-                ))}
-              </div>
+              <PeriodResult value={result.value} reload={result.reload} />
+              {visible.length > 0 && (
+                <>
+                  <h2>Gestão</h2>
+                  <div className="shift-grid">
+                    {visible.map((metric) => (
+                      <ManagementIndicator key={metric} metric={metric} query={query} refresh={refresh} />
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           )}
         </>
