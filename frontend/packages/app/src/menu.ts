@@ -40,10 +40,12 @@ export function visibleMenu(plant: Plant): Entry[] {
 
 /**
  * Uma rota sem permissão na unidade volta à primeira tela liberada, inclusive após revogação ou troca de
- * unidade. `null` quando nenhum módulo está liberado.
+ * unidade. `null` quando nenhum módulo está liberado. A nova OS exige também criar OS, como o botão "Nova OS"; a conta
+ * gerenciada recebe a ação antiga equivalente.
  */
 export function allowedRoute(route: Route, plant: Plant): Route | null {
   const entries = visibleMenu(plant);
-  if (entries.some((entry) => entry.page === menuPage(route))) return route;
+  const creates = route.page !== "newOrder" || plant.actions.includes("production.create");
+  if (creates && entries.some((entry) => entry.page === menuPage(route))) return route;
   return entries.length ? ({ page: entries[0].page } as Route) : null;
 }

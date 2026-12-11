@@ -33,6 +33,7 @@ Unidade legada (`managed` falso) exige a ação operacional (`action`); unidade 
 | Estoque | `stock.read` | `stock.unit` | `ui.test.tsx › Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada` |
 | Kanban | `production.read` | `board.open` | `user-administration.spec.ts › a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban` |
 | Ordens de produção | `production.read` | `orders.open` | `ui.test.tsx › Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada` |
+| Nova OS (`?page=newOrder`, mesmo pelo endereço) | `production.read` e `production.create` | `orders.open` e `production.create` (a ação antiga que acompanha `orders.create`); sem ela, volta à primeira tela liberada (varredura V07) | `ui.test.tsx › a nova OS pelo endereço só abre para quem cria OS` |
 
 ### Equipe (`access/components/TeamRoster.tsx`)
 
