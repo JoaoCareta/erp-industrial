@@ -811,14 +811,14 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
   expect(row?.textContent).toContain("12 PL");
   expect(row?.textContent).toContain("0 PL");
   expect(row?.textContent).toContain("30 PL");
+  // Varredura V22 (ADR 0016): a perda corta a 3ª casa enquanto se digita, e a sobra acompanha o que ficou no campo.
   await enter("Perda de Placa de MDF", "1,555");
-  expect(await screen.findByText("Informe no máximo 2 casas decimais")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Perda de Placa de MDF").value).toBe("1,55");
+  expect(row?.textContent).toContain("28,45 PL");
+  expect(screen.queryByText("Informe no máximo 2 casas decimais")).toBeNull();
   await enter("Motivo do encerramento", "Fim do turno");
-  // Nada foi enviado: fica só o aviso das casas, sem a recusa genérica do servidor.
-  await click("Confirmar encerramento");
-  expect(screen.queryByText(/Operação recusada/)).toBeNull();
   expect(bodies).toEqual([]);
-  await enter("Perda de Placa de MDF", "1,5");
+  await enter("Perda de Placa de MDF", "1.5");
   expect(row?.textContent).toContain("28,5 PL");
   fireEvent.click(screen.getByRole("tab", { name: "Consumo" }));
   expect(screen.queryByRole("table", { name: "Conferência dos materiais" })).toBeNull();

@@ -414,13 +414,14 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   await change(plateField, "");
   fireEvent.submit(form);
   expect((await screen.findByRole("alert")).textContent).toMatch(/consumo real de cada material/);
+  // Varredura V22 (ADR 0016): o campo corta o sinal e a 3ª casa enquanto se digita, e o ponto vira vírgula.
+  const plate = screen.getByLabelText<HTMLInputElement>(plateField);
   await change(plateField, "-1");
-  fireEvent.submit(form);
-  expect(put).toBe(0);
-  // ADR 0016: o consumo digitado tem no máximo duas casas, com a recusa do servidor.
+  expect(plate.value).toBe("1");
   await change(plateField, "1,125");
-  fireEvent.submit(form);
-  expect((await screen.findByRole("alert")).textContent).toBe("Informe no máximo 2 casas decimais");
+  expect(plate.value).toBe("1,12");
+  await change(plateField, "0.5");
+  expect(plate.value).toBe("0,5");
   expect(put).toBe(0);
   await change(plateField, "1,25");
   await click("Registrar apontamento");

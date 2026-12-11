@@ -1,5 +1,6 @@
 import React from "react";
 import { displayQuantity } from "@erp/shared/format/quantity";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
 import type { MaterialUse } from "../domain/execution";
 
 /**
@@ -36,11 +37,9 @@ export function ConsumptionFields({ lines, others, change, include }: Readonly<P
         <label key={line.materialId} className="work-amount">
           <span>{"Consumo real de " + line.name}</span>
           <span>
-            <input
-              type="text"
-              inputMode="decimal"
+            <AmountInput
               value={line.real}
-              onChange={(e) => change(line.materialId, e.target.value)}
+              onValue={(real) => change(line.materialId, real)}
               aria-label={"Consumo real de " + line.name}
             />{" "}
             {line.unitCode}
