@@ -92,6 +92,8 @@ function PersonDetails({ person, directory, open }: Readonly<Props & { person: P
 
 type ListProps = Props & {
   people: PersonEntry[] | "error" | null;
+  /** Busca recusada pelo servidor: o motivo vem no [nav], no lugar de "Nenhuma pessoa encontrada". */
+  refused: boolean;
   nav: React.ReactNode;
   search: string;
   setSearch: (search: string) => void;
@@ -99,7 +101,7 @@ type ListProps = Props & {
 };
 
 /** Lista paginada de pessoas, com busca, ao lado do resumo de acesso calculado pelo servidor para a selecionada. */
-export function PeopleDirectory({ people, nav, search, setSearch, select, ...props }: Readonly<ListProps>) {
+export function PeopleDirectory({ people, refused, nav, search, setSearch, select, ...props }: Readonly<ListProps>) {
   const { person, directory } = props;
   return (
     <div className="ua-directory">
@@ -114,7 +116,7 @@ export function PeopleDirectory({ people, nav, search, setSearch, select, ...pro
         />
         {people === "error" && <output>Lista de pessoas indisponível.</output>}
         {people === null && <output>Consultando pessoas…</output>}
-        {Array.isArray(people) && !people.length && <p>Nenhuma pessoa encontrada.</p>}
+        {Array.isArray(people) && !people.length && !refused && <p>Nenhuma pessoa encontrada.</p>}
         {Array.isArray(people) &&
           people.map((p) => (
             <button key={p.id} aria-pressed={person?.id === p.id} onClick={() => select(p.id)}>
@@ -178,6 +180,7 @@ export function PeopleOverview({
       ) : (
         <PeopleDirectory
           people={list.items}
+          refused={list.refusal !== null}
           nav={list.nav}
           search={search}
           setSearch={setSearch}

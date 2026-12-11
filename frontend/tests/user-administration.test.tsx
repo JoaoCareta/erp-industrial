@@ -209,6 +209,20 @@ test("a busca de integrante recusada mostra o motivo e mantém a equipe", async 
   expect((screen.getByLabelText("Buscar integrante") as HTMLInputElement).value).toHaveLength(101);
 });
 
+/** Varredura V02: a busca de pessoa que o servidor recusa mostra só o motivo, sem dizer que ninguém foi encontrado. */
+test("a busca de pessoa recusada mostra o motivo e não a lista vazia", async () => {
+  const reason = "Busque com até 100 caracteres";
+  const api = server((path) => {
+    if (path.startsWith("user-administration/people?q=m")) throw new ApiError(400, reason);
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.change(await screen.findByLabelText("Buscar pessoa"), { target: { value: "m".repeat(101) } });
+  expect(await screen.findByText(reason)).toBeDefined();
+  expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
+  expect((screen.getByLabelText("Buscar pessoa") as HTMLInputElement).value).toHaveLength(101);
+});
+
 test("edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente", async () => {
   const api = server();
   renderWithPlant(<UserAdministration />, { api: api });
