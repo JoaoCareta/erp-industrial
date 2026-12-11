@@ -143,7 +143,7 @@ data class ReceiptLine(
 ) {
     companion object {
         /** O autor de cada conferência aparece só para quem vê o campo de pessoas das OS. */
-        fun shown(actor: String?, scope: RecordScope) = actor.takeIf { scope.allowsField(Permission.ORDERS_PEOPLE) }
+        fun shown(name: String?, scope: RecordScope) = name.takeIf { scope.allowsField(Permission.ORDERS_PEOPLE) }
     }
 }
 
