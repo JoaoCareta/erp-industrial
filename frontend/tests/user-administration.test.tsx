@@ -792,6 +792,36 @@ test("o nome de setor ou de equipe recusado fica marcado até mudar", async () =
   expect(screen.queryByRole("button", { name: "Recarregar cadastros" })).toBeNull();
 });
 
+/** Dia na fábrica A1-01 e A1-02: o nome vazio, só de espaços ou longo demais é recusado na tela, sem cortar nem enviar. */
+test("o setor sem nome ou com nome acima de 128 caracteres é recusado na tela, com o campo marcado", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  const sector = screen.getByLabelText<HTMLInputElement>("Novo setor");
+  const create = screen.getByRole("button", { name: "Cadastrar setor" });
+  fireEvent.click(create);
+  expect(screen.getByRole("alert").textContent).toBe("Informe o nome do setor.");
+  expect(sector.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.change(sector, { target: { value: "   " } });
+  expect(sector.getAttribute("aria-invalid")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(create);
+  expect(screen.getByRole("alert").textContent).toBe("Informe o nome do setor.");
+  const long = "Montagem dos kits pedagógicos ".repeat(5);
+  fireEvent.change(sector, { target: { value: long } });
+  expect(sector.value).toBe(long);
+  expect(sector.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByRole("alert").textContent).toBe("Use até 128 caracteres no nome do setor (tem 149).");
+  fireEvent.click(create);
+  expect(api.mock.calls.some(([, m]) => m === "POST")).toBe(false);
+  fireEvent.change(sector, { target: { value: long.slice(0, 128) } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(create);
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "POST")?.[2]).toMatchObject({ name: long.slice(0, 128).trim() }),
+  );
+});
+
 test("o setor cadastra os parâmetros do cartão da etapa e a marca de corte a laser", async () => {
   const sectors = [
     { id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [{ kind: "info", name: "Cor" }] },

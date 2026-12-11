@@ -380,6 +380,9 @@
   flex: none;
   min-height: 2.65rem;
 }
+.ua-new-sector .ua-field-error {
+  flex-basis: 100%;
+}
 .ua-member {
   display: grid;
   line-height: 1.25;
