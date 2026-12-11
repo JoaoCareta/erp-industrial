@@ -97,6 +97,7 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
         name={team.name}
         kind="teams"
         busy={busy}
+        users={team.memberIds.length}
         confirm={() => void submit({ kind: "teams", mode: "delete", item: team })}
         cancel={cancel}
       />

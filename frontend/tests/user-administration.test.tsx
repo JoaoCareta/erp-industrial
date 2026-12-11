@@ -835,6 +835,47 @@ test("a equipe oferece só os acessos que valem num setor", async () => {
   expect(screen.queryByLabelText("Planejamento · Consultar")).toBeNull();
 });
 
+/** Os parágrafos da confirmação de exclusão aberta. */
+const confirmationText = (heading: string) =>
+  [
+    ...checkNotNull(screen.getByRole("heading", { name: heading }).parentElement, "confirmação").querySelectorAll("p"),
+  ].map((p) => p.textContent);
+
+/** Dia na fábrica, R1-12: sem ninguém, a exclusão só diz isso; com gente, diz quantos no número certo. */
+test("excluir perfil ou equipe diz quem perde os acessos no número certo, e sem ninguém só diz isso", async () => {
+  const empty = { ...directory.teams[0], memberIds: [], memberNames: [] };
+  const crowded = {
+    ...directory.teams[0],
+    id: "t2",
+    name: "Corte",
+    memberIds: ["p1", "p2"],
+    memberNames: ["Maria", "Ana"],
+  };
+  const profiles = [directory.profiles[0], { ...directory.profiles[0], id: "pr2", name: "Turno", members: 2 }];
+  renderWithPlant(<UserAdministration />, { api: server(() => ({ ...directory, teams: [empty, crowded], profiles })) });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Excluir perfil" })[0]);
+  expect(confirmationText("Excluir Produção?")).toEqual(["Ninguém usa este perfil."]);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Editar perfil" })[1]);
+  expect(screen.getByText("2 pessoas usam este perfil; as mudanças valem para todas.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Excluir perfil" })[1]);
+  expect(confirmationText("Excluir Turno?")).toEqual([
+    "2 pessoas usam este perfil e perderão os acessos dele. Suas contas e seus registros serão preservados.",
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(screen.getByRole("button", { name: "Voltar às pessoas" }));
+  fireEvent.click(screen.getByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Excluir equipe" })[0]);
+  expect(confirmationText("Excluir Pintura das placas?")).toEqual(["Ninguém está nesta equipe."]);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Excluir equipe" })[1]);
+  expect(confirmationText("Excluir Corte?")).toEqual([
+    "2 integrantes perderão os acessos concedidos por esta equipe. Suas contas e seus registros serão preservados.",
+  ]);
+});
+
 test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", async () => {
   const profiles = [{ ...directory.profiles[0], members: 1 }];
   const api = server(() => ({ ...directory, profiles }));
@@ -842,7 +883,7 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
   expect(screen.getByText("1 pessoa")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
-  expect(screen.getByText("1 pessoa usa este perfil; as mudanças valem para todas.")).toBeDefined();
+  expect(screen.getByText("1 pessoa usa este perfil; as mudanças valem para ela.")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
   await screen.findByText("Alterações confirmadas.");
   expect(api.mock.calls.find(([, m]) => m === "PUT")?.slice(0, 3)).toEqual([
@@ -852,9 +893,9 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
   ]);
   fireEvent.click(await screen.findByRole("button", { name: "Excluir perfil" }));
   // Dia na fábrica, A1-18: a confirmação diz quantos perdem os acessos.
-  expect(screen.getByText("1 pessoa usa este perfil e perderá os acessos dele.")).toBeDefined();
-  expect(screen.getByText(/Quem usa este perfil perderá os acessos dele/)).toBeDefined();
-  expect(screen.queryByText(/concedidos por esta equipe/)).toBeNull();
+  expect(confirmationText("Excluir Produção?")).toEqual([
+    "1 pessoa usa este perfil e perderá os acessos dele. Sua conta e seus registros serão preservados.",
+  ]);
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "DELETE")).toEqual([

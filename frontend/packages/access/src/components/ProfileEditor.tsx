@@ -9,7 +9,7 @@ import {
 } from "../domain/administration";
 import { EditorActions, longName, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { formText } from "@erp/shared/ui/forms";
-import { counted } from "@erp/shared/domain/plural";
+import { counted, pluralOf } from "@erp/shared/domain/plural";
 
 /** Dia na fábrica, A1-09 e A2-15: o que cada alcance oferece e o que fica de fora. */
 const scopeHints: Record<ProfileScope, string> = {
@@ -29,7 +29,8 @@ function ProfileNotes({ users, scope }: Readonly<{ users: number; scope: Profile
     <>
       {users > 0 && (
         <p className="ua-hint">
-          {counted(users, "pessoa usa", "pessoas usam")} este perfil; as mudanças valem para todas.
+          {counted(users, "pessoa usa", "pessoas usam")} este perfil; as mudanças valem para{" "}
+          {pluralOf(users, "ela", "todas")}.
         </p>
       )}
       <p className="ua-hint">{scopeHints[scope]}</p>
