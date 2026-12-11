@@ -146,6 +146,9 @@ data class Authority(
     /**
      * Revisão do acesso na fábrica: resumo SHA-256 das entradas ordenadas que definem a autoridade, para que a interface
      * descarte telas em cache mesmo quando o menu visível não muda. [memberships] são as equipes (ou setores legados) da conta.
+     * A lista de [sectors] fica de fora: é da unidade, não da pessoa. Um setor novo não tem regra, equipe nem vínculo, e só
+     * se exclui o que nada usa (`requireSectorUnused`), então nenhum dos dois muda o que a pessoa alcança; a lista nova
+     * chega à tela pelo contexto, sem remontar a unidade de todos.
      */
     fun revision(plant: PlantId, memberships: RevisionFacts): String {
         val legacy = old.sortedWith(compareBy({ it.first }, { it.second })).map { listOf(it.first, it.second) }
@@ -154,7 +157,6 @@ data class Authority(
             accountId.toString(),
             managed,
             administrator,
-            sectors.map { listOf(it.id, it.name) },
             personal.map { listOf(it.key, it.sectorId, it.decision.key) },
             memberships,
             legacy,

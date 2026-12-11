@@ -1,5 +1,5 @@
 import React from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
 
@@ -42,4 +42,35 @@ test("a releitura do contexto que não responde expira e a seguinte volta a vale
   expect(screen.queryByRole("alert")).toBeNull();
   expect(reads).toBe(2);
   vi.restoreAllMocks();
+});
+
+/**
+ * Varredura V01: criar ou excluir um setor muda só a lista de setores da unidade. A lista nova chega pela sessão sem
+ * remontar a unidade, então o que a pessoa escolheu ou digitou fica; só a revisão do acesso (ou, sem ela, as ações) remonta.
+ */
+test.each([
+  ["com a revisão do servidor", { accessRevision: "r1" }, { accessRevision: "r2" }],
+  ["sem a revisão, pelas ações", {}, { actions: ["team.read", "stock.read"] }],
+])("um setor novo chega à tela sem remontar a unidade (%s)", async (_, revision, changed) => {
+  const corte = { id: "corte", name: "Corte" };
+  const pintura = { id: "pintura", name: "Pintura" };
+  let unit: Record<string, unknown> = { ...plant, actions: ["team.read"], sectors: [corte, pintura], ...revision };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path === "/api/me/context" ? Response.json({ accountId: "a", units: [unit] }) : Response.json([]),
+    ),
+  );
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  const sector = (await screen.findByLabelText("Setor")) as HTMLSelectElement;
+  fireEvent.change(sector, { target: { value: "pintura" } });
+  unit = { ...unit, sectors: [corte, { id: "costura", name: "Costura" }, pintura] };
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  await screen.findByRole("option", { name: "Costura" });
+  expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe("pintura");
+  unit = { ...unit, ...changed };
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  await vi.waitFor(() => expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe(""));
+  cleanup();
+  vi.unstubAllGlobals();
 });

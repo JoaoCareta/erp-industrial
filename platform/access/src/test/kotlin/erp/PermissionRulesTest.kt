@@ -239,8 +239,22 @@ class PermissionRulesTest {
         )
         val memberships = listOf("t\\1", null, 3)
         val revision = actor.revision(PlantId("p"), memberships)
-        assertEquals("c63d20a8323b73d62d1d45ad93c1acd65f3e341b70bffea83c945b9cb91ec717", revision)
+        assertEquals("95a28a41c8d12bb7064a37706da96fc51ed816de126fcdf513dbf75d8778cd20", revision)
         assertNotEquals(revision, actor.revision(PlantId("q"), memberships))
         assertNotEquals(revision, actor.copy(administrator = true).revision(PlantId("p"), memberships))
+    }
+
+    /**
+     * Varredura V01: a lista de setores é da unidade, não da pessoa. Um setor novo ou excluído (só sai o que nada usa) não
+     * muda o que ela alcança, então não remonta a tela de ninguém; regra, equipe e perfil continuam na revisão.
+     */
+    @Test fun revisionIgnoresTheSectorListOfTheUnit() {
+        val actor = managed.copy(personal = listOf(on("stock.open"), on("board.open", "a")))
+        val memberships = listOf("equipe", "a", 1, "board.report")
+        val revision = actor.revision(PlantId("p"), memberships)
+        assertEquals(revision, actor.copy(sectors = managed.sectors + Sector("c", "C")).revision(PlantId("p"), memberships))
+        assertEquals(revision, actor.copy(sectors = listOf(Sector("a", "A"))).revision(PlantId("p"), memberships))
+        assertNotEquals(revision, actor.copy(personal = listOf(on("stock.open"))).revision(PlantId("p"), memberships))
+        assertNotEquals(revision, actor.revision(PlantId("p"), listOf("equipe", "b", 1, "board.report")))
     }
 }

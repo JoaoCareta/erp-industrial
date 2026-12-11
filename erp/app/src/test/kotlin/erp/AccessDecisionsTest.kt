@@ -164,5 +164,15 @@ class AccessDecisionsTest @Autowired constructor(
         val moved = revision()
         assertNotEquals(inherited, moved)
         assertEquals(moved, revision())
+        // Varredura V01: um setor sem uso entra e sai sem mudar a autoridade; a lista nova chega no contexto.
+        db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,'team.open','allow')", plant, member)
+        val reading = revision()
+        assertNotEquals(moved, reading)
+        db.update("insert into sector(plant_id,id,name) values(?,'costura','Costura')", plant)
+        assertEquals(reading, revision())
+        assertTrue("costura" in contexts.context(jwt).units.single().sectors.map { it.id })
+        db.update("delete from sector where plant_id=? and id='costura'", plant)
+        assertEquals(reading, revision())
+        assertFalse("costura" in contexts.context(jwt).units.single().sectors.map { it.id })
     }
 }
