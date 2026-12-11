@@ -699,13 +699,25 @@ test("conferências do intermediário mostram data, conferente e quantidades, se
             actor: "Ana",
             receivedAt: "2026-11-27T12:30:00Z",
           },
+          {
+            id: "one",
+            quantity: 1,
+            effective: 1,
+            revision: 0,
+            lost: 1,
+            actor: "Bia",
+            receivedAt: "2026-11-27T13:30:00Z",
+          },
         ]
       : { received: 58, lost: 2, stock: 58, remaining: 40 },
   );
   const output = { materialId: "mdf", materialCode: "MDF", materialName: "Placa", unitId: "un", unitCode: "PL" };
   show(<IntermediateReceipt orderId="os" output={output} canReceive={false} refresh={() => {}} />, m.fn);
-  const line = (await screen.findByText(/58 aprovadas/)).closest("li");
-  expect(line?.textContent).toBe("27/11/2026, 09:30 · Ana · 58 aprovadas · 2 perdas");
+  // Revalidação RCN03: a quantidade com a unidade do intermediário e o singular com 1.
+  const line = (await screen.findByText(/58 PL aprovadas/)).closest("li");
+  expect(line?.textContent).toBe("27/11/2026, 09:30 · Ana · 58 PL aprovadas · 2 perdidas");
+  const one = (await screen.findByText(/1 PL aprovada /)).closest("li");
+  expect(one?.textContent).toBe("27/11/2026, 10:30 · Bia · 1 PL aprovada · 1 perdida");
   expect(screen.queryByText(/c3f2a/)).toBeNull();
 });
 test("lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva", async () => {
