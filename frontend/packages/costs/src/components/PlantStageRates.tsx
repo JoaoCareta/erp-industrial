@@ -99,18 +99,21 @@ export function PlantStageRates({ revision, onSaved }: Readonly<{ revision: numb
         }}
       >
         {!names.length && <p>Nenhuma ficha publicada tem etapa.</p>}
-        {names.map((name, i) => (
-          <label key={name}>
-            {name} (R$/hora)
-            <AmountInput
-              key={rates[name]}
-              name={"r" + i}
-              aria-invalid={refusedStage(outcome, name)}
-              defaultValue={rates[name] ? moneyText(rates[name]) : ""}
-            />
-          </label>
-        ))}
-        <button type="submit">Salvar R$/hora das etapas</button>
+        {/* O botão ao lado do último campo, com o topo no topo do campo e não no do rótulo (U1, 11/12/2026). */}
+        <div className="row pricing-fields">
+          {names.map((name, i) => (
+            <label key={name}>
+              {name} (R$/hora)
+              <AmountInput
+                key={rates[name]}
+                name={"r" + i}
+                aria-invalid={refusedStage(outcome, name)}
+                defaultValue={rates[name] ? moneyText(rates[name]) : ""}
+              />
+            </label>
+          ))}
+          <button type="submit">Salvar R$/hora das etapas</button>
+        </div>
         <RatesLine outcome={outcome} />
       </form>
     </details>

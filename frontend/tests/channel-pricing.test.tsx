@@ -572,6 +572,20 @@ test("a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o
 });
 
 /** O R$/hora salvo na ficha do produto vale para a fábrica: a lista de etapas mostra o novo valor sem sair da tela. */
+/**
+ * Pedido do usuário (U1, 11/12/2026): o botão fica ao lado do último campo, na linha `row pricing-fields` (alinhada pelo pé,
+ * o topo do botão no topo do campo, não no do rótulo), e a confirmação ou a recusa ficam abaixo, fora da linha.
+ */
+test("Salvar R$/hora das etapas fica na linha dos campos, ao lado do último", async () => {
+  fixture();
+  await openProduct();
+  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
+  const save = within(form).getByRole("button", { name: "Salvar R$/hora das etapas" });
+  const row = checkNotNull(save.closest(".row.pricing-fields"), "linha dos campos");
+  const labels = within(form).getAllByLabelText(/\(R\$\/hora\)$/);
+  expect(labels.every((input) => row.contains(input))).toBe(true);
+  expect(checkNotNull(labels.at(-1), "último campo").closest("label")?.nextElementSibling).toBe(save);
+});
 test("o R$/hora salvo no custo do produto aparece na hora em R$/hora das etapas", async () => {
   fixture();
   await openProduct();
