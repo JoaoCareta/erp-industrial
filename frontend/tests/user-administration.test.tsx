@@ -745,6 +745,21 @@ test("o setor recusado fica no campo e o reenvio leva a mesma chave", async () =
   expect(keys[2]).not.toBe(keys[0]);
 });
 
+/** Revalidação R3AN03: durante o envio do setor novo o campo fica travado, e o nome digitado não se perde na resposta. */
+test("o campo do setor novo fica travado enquanto o cadastro não responde", async () => {
+  let answer: (value: unknown) => void = () => {};
+  const api = server((path, method) => (method === "POST" ? new Promise((resolve) => (answer = resolve)) : directory));
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Montagem" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await waitFor(() => expect((screen.getByLabelText("Novo setor") as HTMLInputElement).disabled).toBe(true));
+  expect((screen.getByRole("button", { name: "Cadastrar setor" }) as HTMLButtonElement).disabled).toBe(true);
+  answer(directory.sectors[0]);
+  await screen.findByText("Alterações confirmadas.");
+  expect((screen.getByLabelText("Novo setor") as HTMLInputElement).disabled).toBe(false);
+});
+
 test("o setor cadastra os parâmetros do cartão da etapa e a marca de corte a laser", async () => {
   const sectors = [
     { id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [{ kind: "info", name: "Cor" }] },

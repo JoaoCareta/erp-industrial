@@ -91,10 +91,23 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
         <form className="ua-new-sector" onSubmit={(e) => void create(e)}>
           <label>
             <span>Novo setor</span>
-            <input required pattern=".*\S.*" maxLength={128} value={name} onChange={(e) => setName(e.target.value)} />
+            {/* Revalidação R3AN03: travado durante o envio, como os outros comandos; o nome não muda até a resposta. */}
+            <input
+              required
+              pattern=".*\S.*"
+              maxLength={128}
+              value={name}
+              disabled={admin.busy}
+              onChange={(e) => setName(e.target.value)}
+            />
           </label>
           <label className="ua-sector-office">
-            <input type="checkbox" checked={office} onChange={(e) => setOffice(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={office}
+              disabled={admin.busy}
+              onChange={(e) => setOffice(e.target.checked)}
+            />
             <span>Não é uma etapa da produção</span>
           </label>
           <button type="submit" className="ua-primary" disabled={admin.busy}>
