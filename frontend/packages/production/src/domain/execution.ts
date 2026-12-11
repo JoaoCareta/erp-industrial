@@ -89,11 +89,8 @@ export type Execution = {
   reports: StageReport[];
 };
 
-/** Dígitos do número da OS, com zeros à esquerda. */
-const ORDER_DIGITS = 4;
-
-/** `OS-0007`: o número sequencial da OS na unidade. */
-export const orderNumber = (number: number) => "OS-" + String(number).padStart(ORDER_DIGITS, "0");
+/** `OS-0007`: o número sequencial da OS na unidade, com a regra única do `@erp/shared`. */
+export { orderNumber } from "@erp/shared/format/order";
 
 /** Peças no lote: por kit vezes kits, em inteiro exato. */
 export const piecesInLot = (perKit: number | string, kits: number) => BigInt(perKit) * BigInt(kits);
