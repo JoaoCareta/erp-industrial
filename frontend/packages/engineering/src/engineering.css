@@ -253,3 +253,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Prévia de materiais: o arquivo que não dá para ler avisa dentro da caixa, com a cor de erro dos Cadastros. */
+.material-preview [role="alert"] {
+  border-inline-start: 3px solid #ffb7af;
+  padding-inline-start: 0.75rem;
+  color: #ffc2b7;
+}

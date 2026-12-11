@@ -1,4 +1,6 @@
 const HEADER = ["código", "descrição", "unidade"];
+/** A linha quebrada fica marcada na prévia; as outras continuam conferidas. */
+const COLUMNS_REFUSAL = "Esperadas três colunas (código,descrição,unidade)";
 
 export type Reference = { id: string; value: { code: string; name: string; active: boolean; unitId?: string } };
 type RecordLine = { line: number; fields: string[] };
@@ -68,8 +70,7 @@ const byCode = (references: Reference[]) => new Map(references.map((r) => [codeK
 
 function occurrencesByCode(rows: RecordLine[]): Map<string, number[]> {
   const occurrences = new Map<string, number[]>();
-  for (const { fields, line } of rows) {
-    if (fields.length !== HEADER.length) throw new Error("Esperadas três colunas na linha " + line);
+  for (const { fields, line } of rows.filter((row) => row.fields.length === HEADER.length)) {
     const key = codeKey(fields[0]);
     occurrences.set(key, [...(occurrences.get(key) ?? []), line]);
   }
@@ -94,7 +95,9 @@ export function compareFile(text: string, materials: Reference[], units: Referen
   const occurrences = occurrencesByCode(rows);
   const materialByCode = byCode(materials);
   const unitByCode = byCode(units);
-  function classify([code, name, symbol]: string[]): string {
+  function classify(fields: string[]): string {
+    if (fields.length !== HEADER.length) return COLUMNS_REFUSAL;
+    const [code, name, symbol] = fields;
     if (!code)
       return materials.filter((m) => m.value.name === name).length > 1
         ? "Descrição ambígua. Informe o código"

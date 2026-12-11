@@ -108,9 +108,9 @@ describe("conferência do arquivo", () => {
     expect(() => compareFile("", materials, units)).toThrow(message);
     expect(() => compareFile("a,b,c\n", materials, units)).toThrow(message);
     expect(() => compareFile('"código,descrição",unidade\n', materials, units)).toThrow(message);
-    expect(() => compareFile(header + "A,b\n", materials, units)).toThrow(
-      new Error("Esperadas três colunas na linha 2"),
-    );
+    expect(compareFile(header + "A,b\n", materials, units)).toEqual([
+      { line: 2, fields: ["A", "b"], result: "Esperadas três colunas (código,descrição,unidade)" },
+    ]);
     expect(compareFile(header, materials, units)).toEqual([]);
   });
 });
