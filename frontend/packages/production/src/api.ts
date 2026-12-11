@@ -46,6 +46,8 @@ export const productionPaths = {
   materials: (id: string) => order(id) + "/materials",
   /** Economia, Excesso e Economia líquida da OS, por material e etapa (Economia). */
   consumption: (id: string) => order(id) + "/consumption",
+  /** O custo que o encerramento do intermediário calcula e o custo médio dos materiais (dia na fábrica, A2-24). */
+  closureCost: (id: string) => order(id) + "/closure-cost",
   /** O previsto exato de concluídas e perdidas na etapa, com o excedente, pela conta da baixa automática (Economia). */
   plannedMaterials: (
     id: string,

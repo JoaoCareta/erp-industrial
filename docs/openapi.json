@@ -3888,6 +3888,66 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/{id}/closure-cost": {
+      "get": {
+        "summary": "Custo que o encerramento do intermediário calcula, sem a perda do encerramento, e o custo médio de cada material da OS",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Material baixado ao custo gravado e minutos × R$/hora das etapas; só para quem vê o custo das OS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "total",
+                    "unitCosts"
+                  ],
+                  "properties": {
+                    "total": {
+                      "type": "string"
+                    },
+                    "unitCosts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica ou sem o custo das OS"
+          },
+          "404": {
+            "description": "OS ausente ou que não abastece um intermediário"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/{id}/closure": {
       "put": {
         "summary": "Encerrar a OS, baixar a perda conferida de cada material e liberar a reserva restante",

@@ -24,8 +24,10 @@ import erp.production.application.RecountRequest
 import erp.production.application.RecountService
 import erp.production.application.ReportReversals
 import erp.production.application.StageReportEntry
+import erp.production.domain.ClosureEstimate
 import erp.production.domain.RecountState
 import erp.shared.kernel.Caps
+import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
@@ -48,6 +50,11 @@ data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity:
 
 /** O encerramento com a perda de cada material conferido, `{materialId, quantity}` (Economia). */
 data class CloseOrder(val reason: String, val totalCost: String? = null, val materials: List<JsonNode> = emptyList())
+
+/** O custo calculado do encerramento e o custo médio de cada material, em texto decimal como o dinheiro do contrato. */
+data class ClosureCostView(val total: Money, val unitCosts: Map<UUID, String>) {
+    constructor(estimate: ClosureEstimate) : this(estimate.total, estimate.unitCosts.mapValues { it.value.toString() })
+}
 
 /** O apontamento que o estorno desfaz. */
 data class ReportReversal(val reportId: UUID)
@@ -133,6 +140,16 @@ class ProductionOrderController(
             reading,
             lifecycle.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost, reading, losses),
         )
+    }
+
+    /** O custo que o encerramento do intermediário calcula, para quem vê o custo das OS conferir e ajustar (dia na fábrica, A2-24). */
+    @ScopedProjection
+    @GetMapping("/{id}/closure-cost")
+    fun closureCost(@PathVariable plant: String, @PathVariable id: UUID): ClosureCostView {
+        val actor = currentActor()
+        val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
+        authorizer.require(actor, Permission.ORDERS_CLOSE, PlantId(plant))
+        return ClosureCostView(lifecycle.closureCost(PlantId(plant), id, reading))
     }
 
     @ScopedProjection

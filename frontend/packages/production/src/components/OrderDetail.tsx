@@ -53,7 +53,10 @@ type Loaded = {
 /** A conferência do encerramento, quando o consumo e as reservas da OS já chegaram (Economia). */
 type Sections = { closure: ClosureRow[] | null };
 
-/** Custeio do intermediário e encerramento. Sem leitura de custos, a OS de intermediário não é encerrada aqui. */
+/**
+ * Custeio do intermediário e encerramento. Quem encerra sem ver custos encerra também o intermediário, e o ERP grava o custo
+ * que calcula (dia na fábrica, A2-23).
+ */
 function CostAndClosure({
   order,
   reload,
@@ -74,12 +77,13 @@ function CostAndClosure({
           revision={lines}
         />
       )}
-      <EntryArea open={canClose && order.status === "released" && (!output || canCost) && !!closure}>
+      <EntryArea open={canClose && order.status === "released" && !!closure}>
         {closure && (
           <ClosureReview
             key={closure.map((row) => row.materialId + row.leftover).join()}
             order={order}
             defaults={closure}
+            costs={canCost}
             done={reload}
           />
         )}

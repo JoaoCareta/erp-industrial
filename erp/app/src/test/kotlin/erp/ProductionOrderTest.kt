@@ -697,9 +697,11 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
         val physical = get(stock(plates))
         val closure = mapOf("reason" to "Lote encerrado", "totalCost" to "300.00")
+        // Sem material nem R$/hora o custo calculado é zero, e o intermediário já consumido pede o apurado (dia na fábrica, A2-23).
         put("$path/closure", mapOf("reason" to "Sem custo final"), 400)
         put("$path/closure", closure)
         put("$path/closure", closure)
+        // A repetição com outro valor é recusada, mesmo com a OS já encerrada.
         put("$path/closure", closure + ("totalCost" to "299.00"), 409)
         assertEquals(physical, get(stock(plates)))
         val valued = get(costs)

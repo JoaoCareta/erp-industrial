@@ -188,6 +188,7 @@ async function costedOrder(
     (path, init) => {
       const body = init.body && JSON.parse(String(init.body));
       if (path === base) return page([order]);
+      if (path.endsWith("/closure-cost")) return { total: "280.00", unitCosts: { mdf: "5" } };
       if (path.endsWith("/estimate")) {
         expect(body).toEqual({ unitCost: "4", source: "Ensaio de corte" });
         estimated = true;
@@ -922,16 +923,66 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
   );
 });
 
-test("a OS de intermediário continua pedindo o custo total", async () => {
+/**
+ * Dia na fábrica, A2-23 e A2-24: o encerramento do intermediário traz o custo que o ERP calcula (R$ 280,00) e a perda digitada
+ * entra nele pelo custo médio (2 PL a R$ 5,00); sem alteração, a tela não manda o valor e o servidor grava a conta exata dele.
+ */
+test("o encerramento do intermediário traz o custo calculado com a perda, e sem alteração o servidor grava o calculado", async () => {
   await costedOrder(
     { estimated: true, checked: true },
-    { reason: "Fim do lote", totalCost: "290", materials: [{ materialId: "mdf", quantity: "2" }] },
+    { reason: "Fim do lote", materials: [{ materialId: "mdf", quantity: "2" }] },
   );
-  await enter("Motivo do encerramento", "Fim do lote");
-  await enter("Custo total apurado (R$)", "290");
+  const cost = await screen.findByLabelText<HTMLInputElement>("Custo total apurado (R$)");
+  await waitFor(() => expect(cost.value).toBe("280,00"));
   await enter("Perda de Placa de MDF", "2");
+  expect(cost.value).toBe("290,00");
+  await enter("Motivo do encerramento", "Fim do lote");
   await click("Confirmar encerramento");
   await screen.findByRole("heading", { name: "OS encerrada" });
+});
+
+test("quem vê custos ajusta o custo calculado do intermediário", async () => {
+  await costedOrder(
+    { estimated: true, checked: true },
+    { reason: "Fim do lote", totalCost: "295", materials: [{ materialId: "mdf", quantity: "2" }] },
+  );
+  await enter("Motivo do encerramento", "Fim do lote");
+  await enter("Custo total apurado (R$)", "295");
+  await enter("Perda de Placa de MDF", "2");
+  expect(screen.getByLabelText<HTMLInputElement>("Custo total apurado (R$)").value).toBe("295");
+  await click("Confirmar encerramento");
+  await screen.findByRole("heading", { name: "OS encerrada" });
+});
+
+/** Dia na fábrica, A2-23: o PCP, com "Encerrar OS" e sem custos, encerra a OS de intermediário sem ver nem informar o custo. */
+test("o PCP sem custos encerra a OS de intermediário e o ERP grava o custo calculado", async () => {
+  economy = costed;
+  const order = {
+    ...released,
+    output: { materialId: "pl", materialCode: "PL-B", materialName: "Placa branca", unitId: "pl", unitCode: "PL" },
+  };
+  const bodies: unknown[] = [];
+  const asked: string[] = [];
+  portal(
+    (path, init) => {
+      asked.push(path);
+      if (path === base) return page([order]);
+      if (path.endsWith("/closure")) bodies.push(JSON.parse(String(init.body)));
+      if (path.includes("/finished-receipts")) return { received: 0, lost: 0, stock: 0, remaining: 0 };
+      if (path.endsWith("/receipt-lines")) return [];
+      return order;
+    },
+    [...grants, "production.receive", "production.close"],
+  );
+  await open();
+  await click(/Carrinho de madeira/);
+  fireEvent.click(await screen.findByText("Encerrar OS"));
+  expect(screen.getByText("O ERP calcula e grava o custo apurado desta OS ao encerrar.")).toBeTruthy();
+  expect(screen.queryByLabelText("Custo total apurado (R$)")).toBeNull();
+  await enter("Motivo do encerramento", "Fim do lote");
+  await click("Confirmar encerramento");
+  await waitFor(() => expect(bodies).toEqual([{ reason: "Fim do lote" }]));
+  expect(asked.some((path) => path.endsWith("/closure-cost"))).toBe(false);
 });
 
 /** Estoque de peças: a OS que recebeu peças do estoque mostra quantas e, para quem vê custos, o valor delas. */

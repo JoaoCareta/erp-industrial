@@ -120,6 +120,9 @@ data class ProductionOrder(
 
     val producesIntermediate get() = output != null
 
+    /** O encerramento que vai acontecer agora grava o custo final: o intermediário ainda liberado, não a repetição. */
+    val closesWithCost get() = producesIntermediate && status == OrderStatus.RELEASED
+
     /**
      * OS de subproduto: produz o próprio subproduto, numa peça sem cadastro. O produto com saída também é de intermediário,
      * mas a peça dele é cadastrada e o excedente dela segue a rota do kit.
@@ -185,13 +188,14 @@ data class ProductionOrder(
     }
 
     /**
-     * O custo final que o intermediário grava ao encerrar, em reais até [Caps.DOCUMENT]; nulo para os demais produtos. Só
-     * quem vê o custo das OS ([reading]) o informa.
+     * O custo final informado ao encerrar o intermediário, em reais até [Caps.DOCUMENT]; nulo para os demais produtos e sem o
+     * valor, quando o ERP grava o que calcula ([ClosureCost], dia na fábrica, A2-23). Só quem vê o custo das OS ([reading]) o
+     * informa.
      */
     fun finalCost(reading: RecordScope, totalCost: String?): Money? {
-        if (!producesIntermediate) return null
+        if (!producesIntermediate || totalCost == null) return null
         if (!reading.allowsField(Permission.ORDERS_COSTS)) forbidden()
-        val text = ensureNotNull(totalCost?.takeIf { isMoneyText(it, Caps.DOCUMENT) }) {
+        val text = ensureNotNull(totalCost.takeIf { isMoneyText(it, Caps.DOCUMENT) }) {
             "Informe o custo total apurado da OS em reais, até ${Caps.text(Caps.DOCUMENT)}"
         }
         return Money.of(text.toBigDecimal())
