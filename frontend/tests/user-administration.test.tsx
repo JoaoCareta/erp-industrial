@@ -189,6 +189,26 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
     ).toBe(true),
   );
 });
+/** Varredura V02: a busca de integrante que o servidor recusa mostra o motivo junto do campo, e a equipe fica de pé. */
+test("a busca de integrante recusada mostra o motivo e mantém a equipe", async () => {
+  const reason = "Busque com até 100 caracteres";
+  const api = server((path) => {
+    if (path.startsWith("user-administration/people?q=")) throw new ApiError(400, reason);
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
+  await screen.findByLabelText("Maria");
+  fireEvent.change(screen.getByLabelText("Buscar integrante"), { target: { value: "m".repeat(101) } });
+  expect(await screen.findByText(reason)).toBeDefined();
+  expect(screen.getByRole("alert").textContent).toBe(reason);
+  expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
+  expect(screen.queryByText("Lista de pessoas indisponível.")).toBeNull();
+  expect(screen.getByRole("button", { name: "Salvar equipe" })).toBeDefined();
+  expect((screen.getByLabelText("Buscar integrante") as HTMLInputElement).value).toHaveLength(101);
+});
+
 test("edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente", async () => {
   const api = server();
   renderWithPlant(<UserAdministration />, { api: api });

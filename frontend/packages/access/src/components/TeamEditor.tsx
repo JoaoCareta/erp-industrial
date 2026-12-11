@@ -56,7 +56,10 @@ function MemberPicker({
           ))}
         </div>
       )}
-      {Array.isArray(people.items) && !people.items.length && <p>Nenhuma pessoa encontrada.</p>}
+      {/* A busca recusada mostra só o motivo, no people.nav, e não uma lista vazia. */}
+      {Array.isArray(people.items) && !people.items.length && people.refusal === null && (
+        <p>Nenhuma pessoa encontrada.</p>
+      )}
       {people.nav}
     </fieldset>
   );

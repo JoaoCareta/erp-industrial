@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import { PeriodEvents } from "../packages/dashboard/src/components/PeriodEvents";
+import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
 
@@ -259,5 +260,32 @@ test("os movimentos de um kit e de uma peça falam no singular", () => {
     expect(screen.getByText(row)).toBeTruthy();
   }
   expect(screen.queryByText(/1 kits|1 peças/)).toBeNull();
+  view.unmount();
+});
+
+/** Varredura V02: o período que o servidor recusa mostra o motivo junto das datas, e o painel fica de pé. */
+test("o período recusado mostra o motivo do servidor junto das datas", async () => {
+  const reason = "Informe um período entre 2000 e 2100";
+  const api = vi.fn(async (path: string) => {
+    if (path === "dashboard/changes") return new Promise(() => {});
+    if (path.includes("from=1999-01-01")) throw new ApiError(400, reason);
+    if (path.startsWith("dashboard/current/")) return { asOf: "2026-11-28T15:00:00Z", rows: [] };
+    if (path.startsWith("dashboard/management/")) return { total: "0", entries: [] };
+    return [];
+  });
+  const view = renderWithPlant(<ShiftDashboard />, { api, actions: ["sales.read", "dashboard.management"] });
+  const start = screen.getByLabelText("Início do período") as HTMLInputElement;
+  fireEvent.change(screen.getByLabelText("Fim do período"), { target: { value: "1999-06-01" } });
+  await act(async () => {
+    fireEvent.change(start, { target: { value: "1999-01-01" } });
+  });
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", reason);
+  expect(screen.queryByText("Falha ao atualizar os movimentos do período.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Movimentos do período" })).toBeTruthy();
+  await act(async () => {
+    fireEvent.change(start, { target: { value: "1999-05-01" } });
+  });
+  expect(start.value).toBe("1999-05-01");
   view.unmount();
 });

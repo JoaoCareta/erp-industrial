@@ -22,6 +22,9 @@ function PeriodResult({ value, reload }: Readonly<{ value: ShiftEvent[] | "error
   return <PeriodEvents events={value} />;
 }
 
+/** O que falta nas datas antes de consultar. */
+const periodProblem = (ordered: boolean) => (ordered ? "O período máximo é de 1 ano." : "Confira as datas do período.");
+
 /**
  * Painel do turno: situação atual e movimentos do período no calendário da fábrica. Revalida a cada
  * avanço da revisão da fábrica, no foco, ao voltar à aba e a cada 30 s com a aba visível.
@@ -39,6 +42,8 @@ export function ShiftDashboard() {
   const valid = ordered && withinYear(from, until);
   const query = new URLSearchParams({ from, until }).toString();
   const result = useRead<ShiftEvent[]>(api, valid ? "dashboard?" + query : null, refresh);
+  // O período que o servidor recusa (fora de 2000 a 2100) mostra o motivo junto das datas; o painel fica de pé.
+  const notice = valid ? result.refusal : periodProblem(ordered);
   return (
     <div className="shift-dashboard">
       <div className="shift-title">
@@ -69,8 +74,8 @@ export function ShiftDashboard() {
         </label>
         <span>Calendário da fábrica · {timeZone}</span>
       </div>
-      {!valid ? (
-        <p>{ordered ? "O período máximo é de 1 ano." : "Confira as datas do período."}</p>
+      {notice ? (
+        <p role={result.refusal ? "alert" : undefined}>{notice}</p>
       ) : (
         <>
           <PeriodResult value={result.value} reload={result.reload} />
