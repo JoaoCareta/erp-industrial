@@ -61,18 +61,21 @@ export function settingValue(channel: Channel, key: SingleSetting) {
   return key === "ref" || key === "fixedOverride" ? channel[key] : channel.rates[key];
 }
 
-/** Só os campos alterados, ou o motivo da recusa do primeiro valor inválido; texto vazio volta a ficar pendente. */
+/** A recusa no editor do canal: o campo, para marcá-lo (`rates` quando ela vale para as taxas juntas), e o motivo. */
+export type SettingRefusal = { refused: Setting; text: string };
+
+/** Só os campos alterados, ou a recusa do primeiro valor inválido; texto vazio volta a ficar pendente. */
 export function settingChanges(
   channel: Channel,
   keys: readonly SingleSetting[],
   read: (key: string) => string,
-): Partial<Record<SingleSetting, number | null>> | string {
+): Partial<Record<SingleSetting, number | null>> | SettingRefusal {
   const fields: Partial<Record<SingleSetting, number | null>> = {};
   for (const key of keys) {
     const raw = read(key);
     const value = asUnits(raw, isPercent(key) ? WHOLE_BPS : undefined);
-    if (raw !== "" && value === null) return limitRefusal(isPercent(key));
-    if (key === "ref" && value === 0) return REFERENCE_REFUSAL;
+    if (raw !== "" && value === null) return { refused: key, text: limitRefusal(isPercent(key)) };
+    if (key === "ref" && value === 0) return { refused: key, text: REFERENCE_REFUSAL };
     if (value !== settingValue(channel, key)) fields[key] = value;
   }
   return fields;

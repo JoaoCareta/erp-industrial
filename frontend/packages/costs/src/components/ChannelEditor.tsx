@@ -11,6 +11,7 @@ import {
   type Channel,
   type ChannelPatch,
   type Setting,
+  type SettingRefusal,
   type SingleSetting,
   type WriteChannel,
 } from "../domain/pricing";
@@ -37,11 +38,13 @@ function Field({
   field,
   first,
   busy,
+  invalid,
 }: Readonly<{
   channel: Channel;
   field: SingleSetting;
   first: boolean;
   busy: boolean;
+  invalid: boolean;
 }>) {
   const percentage = isPercent(field);
   const value = settingValue(channel, field);
@@ -53,6 +56,7 @@ function Field({
         name={field}
         defaultValue={value === null ? "" : moneyText(centsDecimal(value))}
         disabled={busy}
+        aria-invalid={invalid}
       />
     </label>
   );
@@ -62,21 +66,23 @@ function Field({
 export function ChannelEditor({ id, channel, setting, write, close }: Readonly<EditorProps>) {
   const productSetting = setting === "ref" || setting === "fixedOverride";
   const keys: readonly SingleSetting[] = setting === "rates" ? rateKeys : [setting];
-  const [error, setError] = useState("");
+  // A recusa do servidor marca o campo quando o editor tem um só; a das taxas juntas (a soma) não aponta nenhum.
+  const [error, setError] = useState<SettingRefusal | null>(null);
   const [busy, setBusy] = useState(false);
   async function save(form: HTMLFormElement) {
     const values = new FormData(form);
     const fields = settingChanges(channel, keys, (key) => moneyValue(formText(values, key)));
-    if (typeof fields === "string") return setError(fields);
+    if ("refused" in fields) return setError(fields);
     if (Object.keys(fields).length === 0) return close();
     setBusy(true);
-    setError("");
+    setError(null);
     try {
       await write(channel.id, (productSetting ? fields : { rates: fields }) as ChannelPatch, productSetting);
       close();
     } catch (failure) {
       const fallback = "Não foi possível salvar. Confira os valores e tente novamente.";
-      setError(failure instanceof ApiError ? refusalDetail(failure, fallback) : fallback);
+      const text = failure instanceof ApiError ? refusalDetail(failure, fallback) : fallback;
+      setError({ refused: keys.length === 1 ? keys[0] : setting, text });
     } finally {
       setBusy(false);
     }
@@ -99,11 +105,11 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
       </p>
       <div className="price-fields">
         {keys.map((key, i) => (
-          <Field key={key} channel={channel} field={key} first={i === 0} busy={busy} />
+          <Field key={key} channel={channel} field={key} first={i === 0} busy={busy} invalid={error?.refused === key} />
         ))}
       </div>
       <p className="price-note">{notes[setting] ?? rateNote}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{error.text}</p>}
       <div className="price-actions">
         <button type="submit" disabled={busy}>
           Salvar
