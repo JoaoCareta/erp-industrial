@@ -129,12 +129,13 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         material,
     )
 
-    override fun reserved(plant: PlantId, material: UUID): BigDecimal = db.one(
-        "select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?",
-        BigDecimal::class.java,
+    override fun reserved(plant: PlantId, material: UUID): Map<UUID, BigDecimal> = db.query(
+        """select order_id,sum(quantity-consumed-relinquished) held from stock_reservation
+            where plant_id=? and material_id=? group by order_id having held<>0""",
+        { row, _ -> row.getObject("order_id", UUID::class.java) to row.getBigDecimal("held") },
         plant.value,
         material,
-    )
+    ).toMap()
 
     override fun physical(plant: PlantId, material: UUID): BigDecimal = db.one(
         "select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?",

@@ -443,6 +443,25 @@ test("conflito descarta a tentativa recusada e consulta o saldo atualizado", asy
   await waitFor(() => expect(screen.getAllByText("100 PL")).toHaveLength(3));
 });
 
+test("o estorno recusado pela reserva mostra a frase do servidor, com ponto, sem outra frase colada", async () => {
+  const refusal = "Não dá para estornar 100 PL: 20 PL estão reservadas para a OS-0001 (disponível: 80 PL)";
+  portal((path, init) => {
+    if (path === "stock/materials") return [material];
+    if (init.method === "PUT") return Response.json({ error: refusal }, { status: 409 });
+    return balance;
+  });
+  await openStock();
+  const opening = checkNotNull(
+    (await screen.findByRole("cell", { name: "Inventário inicial" })).closest("tr"),
+    "linha da abertura",
+  );
+  fireEvent.click(within(opening).getByRole("button", { name: "Estornar" }));
+  click("Confirmar estorno");
+  // Dia na fábrica, A1-25: antes, "O estoque mudou ou o lançamento foi recusado. Saldo disponível insuficiente".
+  expect(await screen.findByText(refusal + ".")).toBeTruthy();
+  expect(screen.queryByText(/estoque mudou/)).toBeNull();
+});
+
 test("consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada", async () => {
   let release!: (value: unknown) => void;
   const previous = new Promise((resolve) => {

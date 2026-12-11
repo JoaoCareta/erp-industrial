@@ -1277,7 +1277,13 @@ class ProductionOrderTest @Autowired constructor(
         val order = "$base/${UUID.randomUUID()}"
         put(order, command(kits = 10))
         put("$order/release")
-        assertEquals("Saldo disponível insuficiente", put("$purchase/reversal", status = 409)["error"].stringValue())
+        // Dia na fábrica, A1-25: a recusa diz o que está reservado, para qual OS, e o disponível.
+        val code = get("/api/units/$plant/stock/materials/$material")["unitCode"].stringValue()
+        val number = "OS-" + get(order)["number"].longValue().toString().padStart(4, '0')
+        assertEquals(
+            "Não dá para estornar 10 $code: 3 $code estão reservadas para a $number (disponível: 7 $code)",
+            put("$purchase/reversal", status = 409)["error"].stringValue(),
+        )
         balances(material, "10", "3", "7")
         assertFalse(get(path)["items"].single()["reversed"].booleanValue())
     }

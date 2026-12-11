@@ -71,7 +71,8 @@ interface MaterialAccounts {
     /** O que cada OS devolveu ao livre de fato: o devolvido menos o poupado pelas peças ([Reservations.spare]), que nunca esteve nele. */
     fun releases(plant: PlantId, material: UUID): List<ReservationRelease>
 
-    fun reserved(plant: PlantId, material: UUID): BigDecimal
+    /** O que cada OS ainda prende do material (o reservado menos o baixado e o devolvido); a soma é o reservado da conta. */
+    fun reserved(plant: PlantId, material: UUID): Map<UUID, BigDecimal>
 
     fun physical(plant: PlantId, material: UUID): BigDecimal
 

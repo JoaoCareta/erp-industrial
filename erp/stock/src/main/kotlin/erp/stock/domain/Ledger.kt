@@ -5,6 +5,7 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.notFound
+import erp.shared.kernel.plain
 import erp.stock.api.MovementKind
 import java.math.BigDecimal
 import java.util.UUID
@@ -26,6 +27,9 @@ fun listedAccounts(active: Map<UUID, StockAccount>, historical: Map<UUID, StockA
 fun requireFreeKey(usedByOtherMaterial: Boolean) = ensureNoConflict(!usedByOtherMaterial) { "Chave já utilizada para outro material" }
 
 data class LedgerEntry(val requestId: UUID, val kind: MovementKind, val quantity: Quantity, val sourceId: UUID?)
+
+/** O que a OS de número [number] (nulo quando a Produção não o achou) prende do material. */
+data class Holding(val number: Long?, val quantity: Quantity)
 
 /** Lançamento pedido por uma pessoa. A chave da requisição torna a repetição idempotente. */
 sealed interface Posting {
@@ -54,6 +58,7 @@ sealed interface Posting {
  *
  * O extrato não vem inteiro, porque cresce com o tempo: [keyed] traz só os lançamentos das [Posting.keys] (a repetição, a
  * origem do estorno e o estorno já feito), e o saldo [physical] e o tamanho do extrato ([movements]) vêm somados do banco.
+ * [holders], lido só na recusa, diz para qual OS está o [reserved] (Dia na fábrica, A1-25).
  */
 class MaterialLedger(
     private val account: StockAccount,
@@ -61,6 +66,7 @@ class MaterialLedger(
     val physical: Quantity,
     private val movements: Long,
     private val reserved: Quantity,
+    private val holders: () -> List<Holding> = { emptyList() },
     private val unspentInternal: () -> Quantity,
 ) {
     val available: Quantity get() = available(physical, reserved)
@@ -76,13 +82,32 @@ class MaterialLedger(
             is Posting.Incoming -> incoming(posting, activeUnit)
         }
         if (posting is Posting.Reversal) {
-            ensureNoConflict(available + delta >= Quantity.ZERO) { "Saldo disponível insuficiente" }
+            ensureNoConflict(available + delta >= Quantity.ZERO) { reversalRefusal(-delta) }
             ensureNoConflict(physical + delta >= unspentInternal()) {
                 "O estorno atingiria unidades de produção interna vinculadas a outras entradas"
             }
         }
         return delta
     }
+
+    /**
+     * "Não dá para estornar 200 UN: 20 UN estão reservadas para a OS-0001 (disponível: 180 UN)"; sem reserva, o estorno passa
+     * do disponível que a baixa da produção deixou: "Não dá para estornar 200 UN: o disponível é 150 UN".
+     */
+    private fun reversalRefusal(asked: Quantity): String {
+        val refused = "Não dá para estornar ${shown(asked)}"
+        if (reserved <= Quantity.ZERO) return "$refused: o disponível é ${shown(available)}"
+        val held = if (reserved == Quantity.of(BigDecimal.ONE)) "está reservada" else "estão reservadas"
+        val orders = holders().filter { it.quantity > Quantity.ZERO }.mapNotNull { it.number?.let(::orderLabel) }
+        val target = when (orders.size) {
+            0 -> ""
+            1 -> " para a ${orders.single()}"
+            else -> " para as ${orders.joinToString(" e ")}"
+        }
+        return "$refused: ${shown(reserved)} $held$target (disponível: ${shown(available)})"
+    }
+
+    private fun shown(quantity: Quantity) = "${quantity.value.plain().replace('.', ',')} ${account.unitCode}"
 
     private fun matches(replay: LedgerEntry, posting: Posting) = when (posting) {
         is Posting.Reversal -> replay.kind == MovementKind.REVERSAL && replay.sourceId == posting.source
@@ -111,6 +136,11 @@ class MaterialLedger(
         fun available(physical: Quantity, reserved: Quantity) = physical - reserved
     }
 }
+
+/** O rótulo da OS, como a Produção mostra (`OrderLabel`): `OS-0007`. */
+private fun orderLabel(number: Long) = "OS-" + number.toString().padStart(ORDER_DIGITS, '0')
+
+private const val ORDER_DIGITS = 4
 
 /** Só entradas são estornáveis; consumo, reserva e o próprio estorno não. */
 private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)

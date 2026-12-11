@@ -28,6 +28,7 @@
     "./ui/EntryArea": "./src/ui/EntryArea.tsx",
     "./ui/EntryForm": "./src/ui/EntryForm.tsx",
     "./ui/EntryInput": "./src/ui/EntryInput.tsx",
+    "./ui/entryValues": "./src/ui/entryValues.ts",
     "./ui/IntegerInput": "./src/ui/IntegerInput.tsx",
     "./ui/ItemSearch": "./src/ui/ItemSearch.tsx",
     "./ui/ReadError": "./src/ui/ReadError.tsx",

@@ -48,7 +48,10 @@ class StockDomainTest {
             MaterialLedger(account, listOf(receipt), q(physical), movements, q("0")) { q("0") }
         }
         assertEquals(-q("10"), summed("10", 1).post(reversal, unit))
-        assertEquals("Saldo disponível insuficiente", assertThrows<DomainError.Conflict> { summed("4", 3).post(reversal, unit) }.message)
+        assertEquals(
+            "Não dá para estornar 10 PL: o disponível é 4 PL",
+            assertThrows<DomainError.Conflict> { summed("4", 3).post(reversal, unit) }.message,
+        )
         val opening = Posting.Incoming(id(), MovementKind.OPENING, q("1"), unit)
         assertEquals(q("1"), MaterialLedger(account, emptyList(), q("0"), 0, q("0")) { q("0") }.post(opening, unit))
         assertThrows<DomainError.Conflict> { MaterialLedger(account, emptyList(), q("0"), 2, q("0")) { q("0") }.post(opening, unit) }
@@ -237,7 +240,36 @@ class StockDomainTest {
         val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("2"), null)
         val reversal = Posting.Reversal(id(), receipt.requestId)
         val refused = MaterialLedger(account, listOf(receipt), q("-3"), 4, q("0")) { q("0") }
-        assertEquals("Saldo disponível insuficiente", assertThrows<DomainError.Conflict> { refused.post(reversal, unit) }.message)
+        assertEquals(
+            "Não dá para estornar 2 PL: o disponível é -3 PL",
+            assertThrows<DomainError.Conflict> { refused.post(reversal, unit) }.message,
+        )
+    }
+
+    /**
+     * Dia na fábrica, A1-25: o estorno recusado pela reserva diz quanto se pediu, quanto está reservado e para qual OS, e o
+     * disponível; a OS que a Produção não numerou fica fora da lista.
+     */
+    @Test fun aReversalRefusedByTheReserveSaysWhatIsHeldAndForWhichOrder() {
+        val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("200"), null)
+        val reversal = Posting.Reversal(id(), receipt.requestId)
+        val refusal = { reserved: String, holders: List<Holding> ->
+            val ledger = MaterialLedger(account, listOf(receipt), q("200"), 1, q(reserved), { holders }) { q("0") }
+            assertThrows<DomainError.Conflict> { ledger.post(reversal, unit) }.message
+        }
+        assertEquals(
+            "Não dá para estornar 200 PL: 20 PL estão reservadas para a OS-0001 (disponível: 180 PL)",
+            refusal("20", listOf(Holding(1, q("20")))),
+        )
+        assertEquals(
+            "Não dá para estornar 200 PL: 30,5 PL estão reservadas para as OS-0001 e OS-0012 (disponível: 169,5 PL)",
+            refusal("30.5", listOf(Holding(1, q("20")), Holding(12, q("10.5")), Holding(null, q("0")))),
+        )
+        assertEquals(
+            "Não dá para estornar 200 PL: 1 PL está reservada para a OS-0007 (disponível: 199 PL)",
+            refusal("1", listOf(Holding(7, q("1")), Holding(null, q("0")))),
+        )
+        assertEquals("Não dá para estornar 200 PL: 1 PL está reservada (disponível: 199 PL)", refusal("1", emptyList()))
     }
 
     /**
