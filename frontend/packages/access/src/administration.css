@@ -240,8 +240,9 @@
   .ua-directory {
     grid-template-columns: 1fr;
   }
+  /* Revalidação RAN04: coluna larga o bastante para o nome caber sem partir palavra ("Administrativo"). */
   .ua-person-list {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   }
   .ua-person-list h3 {
     grid-column: 1/-1;
@@ -387,7 +388,10 @@
   color: var(--muted);
 }
 
-/* Histórico de acessos: rola na horizontal no celular em vez de espremer as colunas. */
+/*
+ * Histórico de acessos: rola na horizontal dentro da própria caixa em vez de espremer as colunas. A célula não parte palavra
+ * (revalidação RAN04): a coluna fica com a largura da maior palavra e a caixa rola.
+ */
 .ua-history {
   display: block;
   overflow-x: auto;
@@ -396,6 +400,7 @@
 }
 .ua-history th,
 .ua-history td {
+  overflow-wrap: normal;
   padding: 6px 8px;
   border-bottom: 1px solid var(--edge);
   text-align: left;
