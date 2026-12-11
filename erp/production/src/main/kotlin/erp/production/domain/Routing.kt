@@ -82,16 +82,22 @@ object RoutingProgress {
             route(index, piece.steps, order.quantity.toLong() * piece.perKit - stock.values.sum(), stock)
         }
         if (order.productSteps.isEmpty()) return pieces
-        return pieces + listOf(route(order.pieces.size, order.productSteps, kits(order, pieces)))
+        // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam.
+        val kits = kits(order, pieces, order.separatedKits)
+        val separated = minOf(order.separatedKits, maxOf(0, order.quantity - kits))
+        return pieces + listOf(route(order.pieces.size, order.productSteps, kits, mapOf(0 to separated)))
     }
 
     /**
      * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
-     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro.
+     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro. Os [separated] kits
+     * separados levam primeiro as prontas da OS (A2-26), que deixam de fechar kits por aqui (A2-31).
      */
-    private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>): Long =
+    private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>, separated: Long = 0): Long =
         order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
-            .minOfOrNull { (index, it) -> (it.second.last().done + StockParts.ready(order, index)) / it.first.perKit }
+            .minOfOrNull { (index, it) ->
+                (it.second.last().done + maxOf(0, StockParts.ready(order, index) - separated * it.first.perKit)) / it.first.perKit
+            }
             ?: order.quantity.toLong()
 
     /**

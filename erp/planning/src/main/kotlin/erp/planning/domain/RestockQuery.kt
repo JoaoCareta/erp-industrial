@@ -47,7 +47,7 @@ class RestockQuery private constructor(
     companion object {
         /** [offset] em minutos, como o navegador informa. */
         fun of(from: LocalDate, until: LocalDate, basis: String, threshold: BigDecimal?, offset: Int?): RestockQuery {
-            ensure(from <= until) { REFUSAL }
+            ensure(from <= until) { "A data final vem antes da inicial" }
             val chosen = ensureNotNull(keyed<RestockBasis>(basis)) { REFUSAL }
             ensure(threshold == null || threshold.signum() >= 0) { REFUSAL }
             threshold?.requireTyped()

@@ -428,8 +428,15 @@ class MaterialUseFlowTest @Autowired constructor(
         return create(10).also { ok(put("$it/release")) }
     }
 
-    /** O Estoque entrega à OS [chalets] Chalés e [houses] Casinhas prontos (na etapa depois da última de cada roteiro). */
+    /**
+     * O Estoque entrega à OS [chalets] Chalés e [houses] Casinhas prontos (na etapa depois da última de cada roteiro), que ele
+     * tinha na pronta: a pronta dada à OS segue no físico, reservada para ela (A2-26).
+     */
     private fun receiveReady(order: String, chalets: Int, houses: Int) {
+        for ((part, quantity) in listOf(chalet to chalets, house to houses).filter { it.second > 0 }) {
+            val opening = mapOf("kind" to "opening", "quantity" to quantity, "reason" to "Contagem")
+            ok(put("$units/stock/parts/${part.id}/movements/${UUID.randomUUID()}", opening))
+        }
         val parts = listOf(StockPart(UUID.randomUUID(), 0, 2, chalets, null), StockPart(UUID.randomUUID(), 1, 1, houses, null))
         val id = UUID.fromString(order.substringAfterLast('/'))
         demand.receive(group, PlantId("eduk"), mapOf(id to parts.filter { it.quantity > 0 }), Actor("teste", "Estoque"))
@@ -513,5 +520,46 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("90", "0", "90"), balance(carton))
         refused(reversal(order, chalets), "As peças prontas do estoque já completaram kits com este apontamento")
         assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /**
+     * A2-31 (dia na fábrica): com roteiro do produto, os kits separados entram na Montagem (o Kanban os mostra "do estoque"), a
+     * conferência espera a Embalagem, e os apontamentos baixam a cola da Montagem e a caixa e o manual dos kits embalados. As
+     * peças separadas são as que sobraram do lote de outra OS; cancelar a separação depois que a Montagem as usou é recusado.
+     */
+    @Test fun separatedKitsGoThroughTheProductRouteAndTakeItsMaterials() {
+        db.update("insert into sector(plant_id,id,name) values('eduk','embalagem','Embalagem')")
+        val manual = item(Kind.MATERIAL, "Manual", box)
+        publishPart(chalet, 33, listOf("Corte Laser"))
+        publishPart(house, 49, listOf("Corte Laser"))
+        val gluing = mapOf("kind" to "material", "name" to "Cola", "materialId" to glue.id, "unitId" to gram.id, "quantity" to 0.5)
+        val kit = mapOf(
+            "pieces" to listOf(mapOf("partId" to chalet.id, "quantity" to 1), mapOf("partId" to house.id, "quantity" to 2)),
+            "materials" to listOf(carton, manual).map { mapOf("materialId" to it.id, "unitId" to box.id, "quantity" to 1) },
+            "productSteps" to listOf(mapOf("name" to "Montagem", "parameters" to listOf(gluing)), mapOf("name" to "Embalagem")),
+        )
+        val draft = ok(post("$units/products/${product.id}/drafts", kit))["id"].stringValue()
+        ok(post("$units/products/${product.id}/drafts/$draft/publication", mapOf("revision" to 1)))
+        stockOf(painted, plate, "10")
+        for ((material, unit) in listOf(glue to gram, carton to box, manual to box)) stockOf(material, unit, "100")
+        val first = create(2).also { ok(put("$it/release")) }
+        ok(report(first, 0, 0, 2))
+        ok(report(first, 1, 0, 4))
+        val order = create(10).also { ok(put("$it/release")) }
+        val separation = "$units/planning/orders/${order.substringAfterLast('/')}/separations/${UUID.randomUUID()}"
+        ok(put(separation, mapOf("quantity" to 2)))
+        val receipt = { kits: Int -> put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to kits)) }
+        val unfinished = "A conferência passa do que a última etapa do roteiro concluiu"
+        refused(receipt(1), unfinished)
+        val route = read("$order/execution")["pieces"].values().single { it.has("product") }["steps"]
+        assertEquals(listOf("Montagem", "2", "2"), listOf("name", "available", "fromStock").map { route[0][it].stringValue() })
+        ok(report(order, 2, 0, 2))
+        val busy = "A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
+        refused(put("$separation/cancellation"), busy)
+        refused(receipt(1), unfinished)
+        ok(report(order, 2, 1, 2))
+        assertEquals(mapOf("Cola" to "1", "Caixa" to "2", "Manual" to "2"), used(order).filterKeys { it != "Placa branca pintada" })
+        ok(receipt(2))
+        refused(receipt(1), unfinished)
     }
 }

@@ -1203,7 +1203,8 @@ class ProductionOrderTest @Autowired constructor(
         val material = plate()
         publish(material to "0.30")
         open(material)
-        val order = "$base/${UUID.randomUUID()}"
+        val id = UUID.randomUUID()
+        val order = "$base/$id"
         put(order, command())
         put("$order/release")
         put("$order/reports/${UUID.randomUUID()}", work(quantity = 1, material = material, used = "12"))
@@ -1225,12 +1226,22 @@ class ProductionOrderTest @Autowired constructor(
         )
         val adjustment = "$order/corrections/${UUID.randomUUID()}"
         val input = mapOf("receiptId" to original, "revision" to 0, "counted" to 28, "reason" to "Recontagem física")
-        assertEquals("pending", put(adjustment, input)["state"].stringValue())
+        val pending = put(adjustment, input)
+        assertEquals("pending", pending["state"].stringValue())
+        // A2-27: a divergência diz a OS, o produto e quantos kits ainda faltam no saldo, e a recusa de conciliar também.
+        assertEquals(listOf("1", "1"), listOf(pending["missing"].asText(), get(receipts)["missing"].asText()))
+        val listed = get("$base/corrections?order=$id&state=pending")["items"].single()
+        val named = listOf(listed["orderNumber"].asText(), listed["productName"].asText())
+        assertEquals(listOf(get(order)["number"].asText(), "Carrinho de madeira"), named)
         assertEquals(0, get(receipts)["stock"].intValue())
         put("$committedSale/dispatches/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "quantity" to 29), 409)
-        put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"), 409)
-        put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        assertEquals(
+            "Para conciliar, o saldo do produto precisa cobrir 2 kits e cobre 1: falta 1 kit",
+            put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"), 409)["error"].stringValue(),
+        )
+        assertEquals("0", put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))["missing"].asText())
         put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"))
+        assertTrue(get(receipts)["missing"].isNull)
         put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"))
         assertEquals(29, get(receipts)["received"].intValue())
         put("$order/closure", mapOf("reason" to "Lote encerrado"))
@@ -1673,6 +1684,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("0", stages.single { it["stage"].isNull }["quantity"].stringValue())
     }
 
+    /**
+     * A OS de 10 kits recebe da reserva automática 20 rodas e 10 telhados, reservados para ela (A2-26); o resto do inventário
+     * fica livre e é a capacidade dividida entre os dois produtos. A separação da OS usa primeiro as peças dela.
+     */
     @Test fun separationMovesSharedCapacityAndReceiptConsumesItOnce(events: ApplicationEvents) {
         val roof = item(Kind.PART, "Telhado")
         val other = item(Kind.PRODUCT, "Outra casa")
@@ -1683,7 +1698,7 @@ class ProductionOrderTest @Autowired constructor(
         }
         val planning = "/api/units/$plant/planning"
         fun opening(part: UUID, count: Int) = movePart(part, "opening", count, "Estoque conferido")
-        opening(wheel, 10)
+        opening(wheel, 30)
         val id = UUID.randomUUID()
         put("$base/$id", command(10))
         put("$base/$id/release")
@@ -1691,24 +1706,24 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(10, get(selections).single()["remaining"].intValue())
         val path = "$planning/orders/$id/separations/${UUID.randomUUID()}"
         put(path, mapOf("quantity" to 1), 409)
-        opening(roof, 10)
+        opening(roof, 20)
         val dashboard = "/api/units/$plant/dashboard/current/assembly"
         fun capacities() = get(dashboard)["rows"].toList().map { it["kits"].intValue() }
         assertEquals(listOf(5, 5), capacities())
         val confirmed = put(path, mapOf("quantity" to 1))
         assertEquals(confirmed, put(path, mapOf("quantity" to 1)))
         put(path, mapOf("quantity" to 2), 409)
-        assertEquals(listOf(4, 4), capacities())
+        assertEquals(listOf(5, 5), capacities())
         val receipt = UUID.randomUUID()
         put("$base/$id/finished-receipts/$receipt", mapOf("quantity" to 1))
         put("$base/$id/finished-receipts/$receipt", mapOf("quantity" to 1))
         val capacity = "$planning/products/$product/versions/1/capacity"
         val part = get(capacity)["parts"].first()
-        assertEquals(listOf(8, 0, 8), listOf("ready", "reserved", "free").map { part[it].intValue() })
+        assertEquals(listOf(28, 18, 10), listOf("ready", "reserved", "free").map { part[it].intValue() })
         assertEquals(1, get(selections).single()["separations"].single()["consumed"].intValue())
         val corrected = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 0, "reason" to "Conferência")
         put("$base/$id/corrections/${UUID.randomUUID()}", corrected)
-        assertEquals(2, get(capacity)["parts"].first()["reserved"].intValue())
+        assertEquals(20, get(capacity)["parts"].first()["reserved"].intValue())
         put("$path/cancellation")
         put("$path/cancellation")
         assertEquals(listOf(5, 5), capacities())
@@ -1737,7 +1752,12 @@ class ProductionOrderTest @Autowired constructor(
     fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
         publish()
         val planning = "/api/units/$plant/planning"
-        movePart(wheel, "opening", 4)
+        // As 4 rodas livres são do lote de outra OS: a reserva automática não as dá às duas que disputam (ADR 0017, A2-26).
+        val lot = "$base/${UUID.randomUUID()}"
+        put(lot, command(1))
+        put("$lot/release")
+        put("$lot/reports/${UUID.randomUUID()}", work(quantity = 4))
+        put("$lot/reports/${UUID.randomUUID()}", work(step = 1, quantity = 4))
         val orders = List(2) { UUID.randomUUID() }
         orders.forEach {
             put("$base/$it", command(1))
@@ -1826,16 +1846,18 @@ class ProductionOrderTest @Autowired constructor(
         val receipt = UUID.randomUUID()
         put("$order/finished-receipts/$receipt", mapOf("quantity" to 2))
         assertEquals(listOf(4, 4, 0), totals())
+        // A2-26: as 12 rodas do inventário foram dadas à OS liberada, e a separação dela as usa primeiro; o que a separação
+        // cancelada não montou volta a ficar reservado para a OS, não ao livre.
         assertEquals(1, put("$second/cancellation")["consumed"].intValue())
-        assertEquals(listOf(4, 0, 4), totals())
+        assertEquals(listOf(4, 4, 0), totals())
         put(
             "$order/corrections/${UUID.randomUUID()}",
             mapOf("receiptId" to receipt, "revision" to 0, "counted" to 0, "reason" to "Recontagem"),
         )
-        assertEquals(listOf(12, 4, 8), totals())
+        assertEquals(listOf(12, 12, 0), totals())
         put("$prefix/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
-        assertEquals(listOf(4, 0, 4), totals())
+        assertEquals(listOf(4, 4, 0), totals())
     }
 
     @Test fun capacityUsesFreePartsAndIgnoresReplayedAssembly() {
@@ -3374,7 +3396,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("0", get("$local&offset=0")["consumed"].stringValue())
         assertEquals("0", check(date.plusDays(1), date.plusDays(2))["consumed"].stringValue())
         assertEquals("0", check(date.minusDays(2), date.minusDays(1))["consumed"].stringValue())
-        check(date.plusDays(1), date, 400)
+        assertEquals("A data final vem antes da inicial", check(date.plusDays(1), date, 400)["error"].stringValue())
         // ADR 0016: o limite digitado no simulador tem no máximo duas casas.
         assertEquals("12", get("$local&threshold=12.5")["consumed"].stringValue())
         assertEquals("Informe no máximo 2 casas decimais", get("$local&threshold=12.125", 400)["error"].stringValue())

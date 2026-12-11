@@ -96,7 +96,7 @@ class PartStockRulesTest {
         assertEquals(
             """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":34,"adjusted":20,"assembled":15,"physical":39,""" +
                 """"reserved":11,"free":28,"usedIn":[{"productId":"${uses[0].productId}","productName":"Vila Natalina 1",""" +
-                """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"],"showsCosts":true}""",
+                """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"],"showsCosts":true,"offered":0}""",
             json.writeValueAsString(detail),
         )
         val empty = PartDetail.of(
@@ -110,6 +110,27 @@ class PartStockRulesTest {
         )
         val none = PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, emptyList(), history, null, emptyList(), emptyList(), true)
         assertEquals(none, empty)
+    }
+
+    /**
+     * A2-26 (dia na fábrica): as prontas que as OS abertas guardam ficam reservadas, no saldo e no detalhe; o detalhe diz quantas
+     * livres a reserva automática oferece: as que os movimentos de pronta trouxeram menos as já dadas, nunca as do lote de uma
+     * OS, e nunca menos de zero.
+     */
+    @Test fun heldPartsAreReservedAndTheDetailSaysWhatIsOffered() {
+        val held = OrderParts(completed = 30, held = 5)
+        val manual = listOf(PartMoveTotal(PartMoveKind.OPENING, null, 10, 0), PartMoveTotal(PartMoveKind.RESERVE, null, 0, 2))
+        val balances = PartBalances.all(mapOf(part to held), mapOf(part to PartBalance(10, 2)), emptyMap(), null)
+        assertEquals(mapOf(part to PartBalance(40, 7)), balances)
+        val entry = CatalogEntry(part, "CH-A", "Chalé A")
+        val sheets = PartSheets(emptyMap(), emptyMap())
+        fun detail(ready: PartStageTotal): List<Long> {
+            val staged = StagedStock(listOf(ready), emptyMap(), costs = false)
+            val shown = PartDetail.of(entry, held, manual, null, sheets, staged, Page(emptyList(), null))
+            return listOf(shown.physical, shown.reserved, shown.free, shown.offered)
+        }
+        assertEquals(listOf(40L, 7L, 33L, 5L), detail(PartStageTotal(part, null, 10, 2, 5)))
+        assertEquals(listOf(40L, 7L, 33L, 0L), detail(PartStageTotal(part, null, 2, 2, 5)))
     }
 
     /**
@@ -130,6 +151,21 @@ class PartStockRulesTest {
         assertEquals(entries.map { it.id }, numbered.history.items.take(entries.size).map { it.id })
         assertTrue(""""orderNumber":12""" in json.writeValueAsString(numbered.history.items[0]))
         assertFalse("orderNumber" in json.writeValueAsString(numbered.history.items[1]))
+    }
+
+    /** A2-28 (dia na fábrica): cada linha diz quando e quem lançou, e o estorno diz o que desfez; a pessoa só com `stock.data.people`. */
+    @Test fun theHistorySaysWhenWhoAndWhatAReversalUndid() {
+        val at = java.time.Instant.parse("2026-12-11T13:30:00Z")
+        val undo = PartEntry(id(), part, PartMoveKind.REVERSAL, 2, -2, 0, "Lançado a mais", id(), false, createdAt = at)
+        val history = Page(listOf(undo.copy(actorName = "Ana", originKind = PartMoveKind.GAIN)), null)
+        val sheets = PartSheets(emptyMap(), emptyMap())
+        val detail = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), null, emptyList(), null, sheets, noStages, history)
+        val shown = json.writeValueAsString(detail.people(true).history.items.single())
+        assertTrue(""""createdAt":"2026-12-11T13:30:00Z"""" in shown, shown)
+        assertTrue(""""actorName":"Ana"""" in shown && """"originKind":"gain"""" in shown, shown)
+        val hidden = detail.people(false).history.items.single()
+        assertEquals(listOf<Any?>(null, PartMoveKind.GAIN, at), listOf(hidden.actorName, hidden.originKind, hidden.createdAt))
+        assertFalse("actorName" in json.writeValueAsString(PartEntry(id(), part, PartMoveKind.GAIN, 1, 1, 0, "Achado", null, false)))
     }
 
     private fun sheet(product: UUID, name: String, version: Int, vararg lines: Pair<UUID?, Int>, output: PublishedOutput? = null) =

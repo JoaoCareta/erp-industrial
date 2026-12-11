@@ -15,6 +15,7 @@ import {
   type FinishedBalance,
   type ReceiptLine,
 } from "../api";
+import { lacking, pendingText } from "../domain/corrections";
 import { ProductionError } from "./common";
 
 /** Ajuste em kits e saldo projetado do produto depois da recontagem. */
@@ -29,7 +30,7 @@ export function recountPreview(receipts: ReceiptLine[], available: number, recei
     " " +
     pluralOf(Math.abs(delta), "kit", "kits") +
     ". " +
-    (projected < 0 ? "Faltam " + -projected + " para conciliar." : "Saldo projetado: " + projected + ".")
+    (projected < 0 ? lacking(-projected) + " para conciliar." : "Saldo projetado: " + projected + ".")
   );
 }
 
@@ -105,6 +106,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
             {a.prior} → {a.counted} · {a.reason} ·{" "}
             <time dateTime={a.createdAt}>{formatDateTime(a.createdAt, timeZone)}</time> · {a.actor}
             {a.state === "pending" ? <strong> Divergência aberta</strong> : " · Aplicada"}
+            {a.state === "pending" && <p>{pendingText(a)}</p>}
             <EntryArea open={a.state === "pending"}>
               <EntryForm
                 command={"production.resolve:" + orderId + ":" + a.id}

@@ -260,6 +260,18 @@ interface ProductionOrders {
 
     /** Os kits conferidos de cada OS pedida numa leitura só; a OS sem conferência fica com zero. */
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
+
+    /** As prontas do estoque que a OS aberta [id] recebeu e ainda guarda, por peça cadastrada (A2-26): a separação dela as usa. */
+    fun heldParts(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long>
+}
+
+/** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */
+interface SeparationRoute {
+    /** Os [kits] separados cabem na 1ª etapa do produto, no que falta ao lote da OS; sem roteiro do produto, sempre. */
+    fun requireSeparable(plant: PlantId, id: UUID, kits: Int)
+
+    /** A 1ª etapa do produto ainda tem parados os kits que a [separation] não entregou; sem roteiro do produto, sempre. */
+    fun requireCancellable(plant: PlantId, id: UUID, separation: UUID)
 }
 
 /** Conferência de kits acabados, compartilhada com as entregas de terceiros. */

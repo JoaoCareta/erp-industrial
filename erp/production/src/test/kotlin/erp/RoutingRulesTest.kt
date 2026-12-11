@@ -359,9 +359,9 @@ class RoutingRulesTest {
      */
     @Test fun reversalCountsOnlyWhatTheOrderOwnConferenceTookFromTheRoute() {
         val painting = reports[1]
-        val returned = { finished: Long -> ReceiptPolicy.unchecked(2, 2, emptyList(), finished) }
+        val returned = { finished: Long -> ReceiptPolicy.unchecked(order, 2, 2, emptyList(), finished) }
         assertTrue(RoutingProgress.acceptsReversal(order, reports, emptyMap(), UUID.randomUUID(), painting.requestId, returned))
-        val checked = { finished: Long -> ReceiptPolicy.unchecked(2, 0, emptyList(), finished) }
+        val checked = { finished: Long -> ReceiptPolicy.unchecked(order, 2, 0, emptyList(), finished) }
         assertEquals(
             "As peças deste apontamento já seguiram no roteiro",
             refusal { RoutingProgress.acceptsReversal(order, reports, emptyMap(), UUID.randomUUID(), painting.requestId, checked) },

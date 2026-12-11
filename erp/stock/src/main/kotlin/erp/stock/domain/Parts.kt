@@ -32,8 +32,9 @@ object PartBalances {
     }
 
     /**
-     * O saldo ([of]) de cada peça que aparece em alguma das leituras; com [parts], só o delas. As montadas pela conferência das
-     * OS ([OrderParts.assembled]) saem como as das separações.
+     * O saldo ([of]) de cada peça que aparece em alguma das leituras; com [parts], só o delas. As montadas pelos kits das OS
+     * ([OrderParts.assembled]) saem como as das separações, e as prontas que as OS abertas guardam ([OrderParts.held]) ficam
+     * reservadas como as delas (A2-26).
      */
     fun all(
         completed: Map<UUID, OrderParts>,
@@ -43,7 +44,7 @@ object PartBalances {
     ): Map<UUID, PartBalance> = (completed.keys + manual.keys + separations.keys).filter { parts == null || it in parts }
         .associateWith {
             val used = (separations[it]?.used ?: 0) + (completed[it]?.assembled ?: 0)
-            of(completed[it]?.completed, manual[it], used, separations[it]?.reserved)
+            of(completed[it]?.completed, manual[it], used, (separations[it]?.reserved ?: 0) + (completed[it]?.held ?: 0))
         }
 }
 
@@ -122,6 +123,11 @@ data class PartDetail(
     val stageNames: List<String>,
     /** A conta vê custos do estoque (`stock.data.costs`): a tela mostra o custo médio e pede o custo do inventário. */
     val showsCosts: Boolean,
+    /**
+     * As livres que a reserva automática oferece às OS ([PartStages.offerable]): as concluídas no lote de uma OS ficam de fora
+     * (ADR 0017), e a tela diz por quê (A2-26).
+     */
+    val offered: Long = 0,
 ) {
     /** As OS dos movimentos de sistema desta página do histórico. */
     fun orderIds(): Set<UUID> = history.items.mapNotNullTo(mutableSetOf()) { it.orderId }
@@ -129,6 +135,9 @@ data class PartDetail(
     /** O histórico com o número de cada OS ([numbers]: OS → número); a OS fora do mapa fica sem número. */
     fun numbered(numbers: Map<UUID, Long>) =
         copy(history = history.map { page -> page.map { it.copy(orderNumber = it.orderId?.let(numbers::get)) } })
+
+    /** Quem lançou cada movimento só aparece para quem vê `stock.data.people` ([shown]). */
+    fun people(shown: Boolean) = if (shown) this else copy(history = history.map { page -> page.map { it.copy(actorName = null) } })
 
     companion object {
         private val ASSEMBLING = setOf(PartMoveKind.ASSEMBLY, PartMoveKind.ASSEMBLE_RESERVED)
@@ -139,9 +148,9 @@ data class PartDetail(
         /**
          * As peças das OS ([orders]), lançamentos manuais ([manual]) e separações ([effect]), como em [PartBalances.all].
          * Produzidas = concluídas nas OS + o excedente que os apontamentos mandaram ao estoque, líquido dos estornos dele.
-         * Montadas = usadas pelas separações + as que a conferência das OS montou + o que os lançamentos de montagem tiraram,
+         * Montadas = usadas pelas separações + as que os kits das OS levaram + o que os lançamentos de montagem tiraram,
          * líquido dos estornos deles; os demais lançamentos são inventário e ajustes. Assim, físico = produzidas + ajustes -
-         * montadas, tudo da pronta. O custo do histórico só aparece para quem vê custos ([StagedStock.costs]).
+         * montadas, tudo da pronta. Reservadas = as manuais, as das separações em aberto e as prontas que as OS abertas guardam. O custo do histórico só aparece para quem vê custos ([StagedStock.costs]).
          */
         fun of(
             part: CatalogEntry,
@@ -154,20 +163,21 @@ data class PartDetail(
         ): PartDetail {
             val moved = PartBalance(manual.sumOf { it.physical }, manual.sumOf { it.reserved })
             val used = (effect?.used ?: 0) + (orders?.assembled ?: 0)
-            val balance = PartBalances.of(orders?.completed, moved, used, effect?.reserved)
+            val balance = PartBalances.of(orders?.completed, moved, used, (effect?.reserved ?: 0) + (orders?.held ?: 0))
             val (assembly, others) = manual.partition { (it.reverses ?: it.kind) in ASSEMBLING }
             val (excess, adjustments) = others.partition { (it.reverses ?: it.kind) in PRODUCED }
             val produced = (orders?.completed ?: 0) + excess.sumOf { it.physical }
             val adjusted = adjustments.sumOf { it.physical }
             val assembled = used - assembly.sumOf { it.physical }
             val ready = staged.totals.find { it.partId == part.id && it.stage == null }
+            val offered = PartStages.offerable(null, balance.free, (ready?.physical ?: 0) - (ready?.allocated ?: 0))
             val shown = history.map { page ->
                 page.map { it.copy(unitCost = it.unitCost?.takeIf { staged.costs }, reversible = it.reversibleWith(ready)) }
             }
             return PartDetail(
                 part.id, part.code, part.name, produced, adjusted, assembled, balance.physical, balance.reserved,
                 balance.free, sheets.uses[part.id].orEmpty(), shown, staged.average(part.id, null), staged.rows(part.id),
-                sheets.stages[part.id].orEmpty(), staged.costs,
+                sheets.stages[part.id].orEmpty(), staged.costs, maxOf(0, offered),
             )
         }
     }
@@ -194,9 +204,22 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
     /** Devolução da OS no encerramento. */
     GIVE_BACK("giveBack", 1, 0),
 
-    /** Peças que o terceiro devolveu de um lote por peça, prontas e ao preço do serviço (Dia na fábrica, A1-41). */
+    /** PeÃ§as que o terceiro devolveu de um lote por peÃ§a, prontas e ao preÃ§o do serviÃ§o (Dia na fÃ¡brica, A1-41). */
     PARTNER("partner", 1, 0),
+
+    /**
+     * Sobra do lote no encerramento da OS (A2-26 (2), decisÃ£o de 11/12/2026): as concluÃ­das que os kits dela nÃ£o levaram e as
+     * prontas que ela guardava. Sem efeito fÃ­sico (jÃ¡ estÃ£o na pronta): volta ao oferecÃ­vel da reserva automÃ¡tica ([given]).
+     */
+    LEFTOVER("leftover", 0, 0),
     ;
+
+    /** Quanto o movimento de [quantity] peças tira do oferecível da pronta: a reserva automática tira, a sobra da OS devolve. */
+    fun given(quantity: Int): Long = when (this) {
+        ALLOCATE -> quantity.toLong()
+        LEFTOVER -> -quantity.toLong()
+        else -> 0
+    }
 
     /** Os de sistema nascem só dos serviços, nunca da rota manual, e se desfazem pela OS. */
     val manual get() = this !in SYSTEM
@@ -207,7 +230,7 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
     override fun toString() = key
 
     companion object {
-        private val SYSTEM = setOf(EXCESS, ALLOCATE, GIVE_BACK, PARTNER)
+        private val SYSTEM = setOf(EXCESS, ALLOCATE, GIVE_BACK, PARTNER, LEFTOVER)
         private val STAGED = setOf(OPENING, GAIN, LOSS, REVERSAL)
 
         /** O tipo de um lançamento manual: os de sistema também são recusados. */
@@ -249,6 +272,9 @@ data class PartMove(
 
 private const val MOVE_CONFLICT = "Confira o saldo, a origem e os dados do movimento"
 
+/** A recusa do estorno que levaria peças da pronta já dadas a uma OS pela reserva automática ([takesGivenParts]). */
+internal const val GIVEN_PARTS = "As peças deste lançamento já foram reservadas para uma OS"
+
 /** Número com a palavra no singular ou no plural: "1 pedida", "0 pedidas". */
 private fun counted(count: Long, one: String, many: String) = "$count ${if (count == 1L) one else many}"
 
@@ -278,12 +304,13 @@ class PartLedger(private val events: List<PartEvent>) {
             val asked = counted(-reserved.toLong(), "pedida", "pedidas")
             "Reserva manual insuficiente: ${counted(manual, "reservada", "reservadas")}, $asked"
         }
+        // Antes do livre: a pronta dada a uma OS aberta já saiu dele (A2-26), e a recusa diz o motivo de verdade.
+        requireNotGiven(move, source, part, physical)
         val taken = reserved - physical
         ensureNoConflict(current.free - taken >= 0) {
             val asked = counted(taken.toLong(), "pedida", "pedidas")
             "Saldo livre insuficiente: ${counted(current.free, "livre", "livres")}, $asked"
         }
-        requireNotGiven(move, source, part, physical)
         // Na pronta, perdas e montagens podem levar peças do lote, que não estão nos movimentos: o peso nunca fica negativo.
         val moved = maxOf(0L, part.sumOf { it.physical.toLong() })
         val average = PartCost.after(moved, part.lastOrNull()?.average, physical, move.unitCost, source)
@@ -296,11 +323,9 @@ class PartLedger(private val events: List<PartEvent>) {
     /** O estorno ([source]) que tira [physical] da pronta não leva peças já dadas às OS ([takesGivenParts]). */
     private fun requireNotGiven(move: PartMove, source: PartEvent?, part: List<PartEvent>, physical: Int) {
         if (source == null) return
-        val given = part.filter { it.kind == PartMoveKind.ALLOCATE }.sumOf { it.quantity.toLong() }
+        val given = part.sumOf { it.kind.given(it.quantity) }
         // Sem reserva automática vale só o livre: perdas e montagens do lote podem deixar a soma dos movimentos negativa.
-        ensureNoConflict(!takesGivenParts(move.stage, physical, given, part.sumOf { it.physical.toLong() })) {
-            "As peças deste lançamento já foram reservadas para uma OS"
-        }
+        ensureNoConflict(!takesGivenParts(move.stage, physical, given, part.sumOf { it.physical.toLong() })) { GIVEN_PARTS }
     }
 
     private fun effect(move: PartMove, part: List<PartEvent>, source: PartEvent?): Pair<Int, Int> = when {

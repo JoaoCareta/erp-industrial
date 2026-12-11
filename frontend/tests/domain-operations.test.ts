@@ -37,6 +37,7 @@ import {
   stockStageLabel,
 } from "../packages/stock/src/domain/partStages";
 import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
+import { lacking, pendingText, receiptNote } from "../packages/production/src/domain/corrections";
 import {
   canReverse as canReverseStock,
   movementTitles,
@@ -100,7 +101,8 @@ describe("movimentos de peças", () => {
       excess: "Excedente da OS",
       allocate: "Reserva automática para OS",
       giveBack: "Devolução da OS",
-      partner: "Devolução do terceiro",
+      partner: "DevoluÃ§Ã£o do terceiro",
+      leftover: "Sobra da OS",
     });
     expect(manualMoves).toEqual([
       { value: "opening", label: "Inventário inicial" },
@@ -126,10 +128,19 @@ describe("movimentos de peças", () => {
     expect(moveTitle({ kind: "allocate", orderNumber: 12 })).toBe("Reserva automática para OS-0012");
     expect(moveTitle({ kind: "excess", orderNumber: 7 })).toBe("Excedente da OS-0007");
     expect(moveTitle({ kind: "giveBack", orderNumber: 10345 })).toBe("Devolução da OS-10345");
-    expect(moveTitle({ kind: "partner", orderNumber: 21 })).toBe("Devolução do terceiro · OS-0021");
+    expect(moveTitle({ kind: "partner", orderNumber: 21 })).toBe("DevoluÃ§Ã£o do terceiro Â· OS-0021");
+    expect(moveTitle({ kind: "leftover", orderNumber: 1 })).toBe("Sobra da OS-0001");
     expect(moveTitle({ kind: "reversal", orderNumber: 3 })).toBe("Estorno · OS-0003");
     expect(moveTitle({ kind: "allocate" })).toBe("Reserva automática para OS");
     expect(moveTitle({ kind: "opening", orderNumber: null })).toBe("Inventário inicial");
+  });
+
+  test("o estorno diz qual movimento desfez (A2-28)", () => {
+    expect(moveTitle({ kind: "reversal", originKind: "gain" })).toBe("Estorno de ajuste para mais");
+    expect(moveTitle({ kind: "reversal", originKind: "excess", orderNumber: 19 })).toBe(
+      "Estorno de excedente da OS-0019",
+    );
+    expect(moveTitle({ kind: "loss", originKind: "gain" })).toBe("Perda confirmada");
   });
 
   test("rótulo da peça mostra a etapa ou pronta", () => {
@@ -399,5 +410,23 @@ describe("plural", () => {
     expect(counted(1, "pessoa", "pessoas")).toBe("1 pessoa");
     expect(counted(0, "pessoa", "pessoas")).toBe("0 pessoas");
     expect(counted(2, "livre", "livres")).toBe("2 livres");
+  });
+});
+/** A2-27 (dia na fábrica): a divergência aberta diz o que ficou retido e o que falta, com o verbo no número certo. */
+describe("divergência aberta", () => {
+  test("diz o que falta, na prévia, na linha da correção e na conferência que entra", () => {
+    expect(lacking(1)).toBe("Falta 1 kit");
+    expect(lacking(3)).toBe("Faltam 3 kits");
+    expect(pendingText({ prior: 11, counted: 5, missing: 1 })).toBe(
+      "A conferência segue com 11 kits até conciliar, e a divergência retém 6 kits do saldo do produto. " +
+        "Falta 1 kit no saldo para conciliar.",
+    );
+    expect(pendingText({ prior: 11, counted: 5, missing: 0 })).toContain("O saldo já cobre a divergência: concilie.");
+    expect(receiptNote(null)).toBe("");
+    expect(receiptNote(undefined)).toBe("");
+    expect(receiptNote(0)).toBe(" A entrada cobre a divergência aberta desta OS: concilie em Corrigir conferência.");
+    expect(receiptNote(2)).toBe(
+      " A divergência aberta desta OS ainda retém os kits do produto. Faltam 2 kits para conciliar.",
+    );
   });
 });

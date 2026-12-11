@@ -54,14 +54,18 @@ class PlanningRulesTest {
         val other = id()
         val parts = listOf(KitPart(part, "Tampa", 2), KitPart(other, "Base", 1))
         val balances = mapOf(part to PartBalance(10, 4), other to PartBalance(3, 0))
-        AssemblyRules.requireFree(3, parts, balances)
-        assertEquals("Saldo livre insuficiente para Tampa", conflict { AssemblyRules.requireFree(4, parts, balances) }.message)
+        AssemblyRules.requireFree(3, parts, balances, emptyMap())
+        assertEquals("Saldo livre insuficiente para Tampa", conflict { AssemblyRules.requireFree(4, parts, balances, emptyMap()) }.message)
         assertEquals(
             "Saldo livre insuficiente para Eixo",
             conflict {
-                AssemblyRules.requireFree(1, listOf(KitPart(id(), "Eixo", 1)), balances)
+                AssemblyRules.requireFree(1, listOf(KitPart(id(), "Eixo", 1)), balances, emptyMap())
             }.message,
         )
+        // A2-26: as prontas que a própria OS guarda somam ao livre na separação dela.
+        AssemblyRules.requireFree(5, parts, balances, mapOf(part to 4L, other to 2L))
+        val short = conflict { AssemblyRules.requireFree(6, parts, balances, mapOf(part to 6L)) }
+        assertEquals("Saldo livre insuficiente para Base", short.message)
     }
 
     @Test fun theRestockQueryChecksTheRequestAndComparesTheChosenBalance() {
@@ -81,8 +85,10 @@ class PlanningRulesTest {
         )
         RestockQuery.of(day, day, "physical", BigDecimal.ZERO, 1080)
         RestockQuery.of(day, day, "physical", null, -1080)
+        // A2-32 (dia na fábrica): o período invertido diz o que está errado.
+        val inverted = invalid { RestockQuery.of(day, day.minusDays(1), "physical", null, null) }
+        assertEquals("A data final vem antes da inicial", inverted.message)
         val refusals = listOf(
-            { RestockQuery.of(day, day.minusDays(1), "physical", null, null) },
             { RestockQuery.of(day, day, "both", null, null) },
             { RestockQuery.of(day, day, "physical", BigDecimal("-0.01"), null) },
             { RestockQuery.of(day, day, "physical", null, 1081) },

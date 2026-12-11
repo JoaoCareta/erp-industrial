@@ -61,6 +61,7 @@ class OrderLifecycle(
     private val clock: Clock,
     private val stockParts: OrderStockParts,
     private val rates: StageHourlyRates,
+    private val lots: OrderService,
 ) {
     /**
      * A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. O bloqueio
@@ -113,10 +114,11 @@ class OrderLifecycle(
     }
 
     /**
-     * Encerra a OS: devolve ao estoque as peças do estoque que sobraram ([OrderStockParts.giveBack]), baixa a perda de cada
-     * material conferido ([losses], Economia) com o custo médio do momento, grava as perdas, devolve a reserva restante (a
-     * sobra) e cancela separações abertas. Intermediários registram o custo final: o informado ou, sem ele, o que o ERP calcula
-     * com a perda do encerramento ([ClosureCost], dia na fábrica, A2-23). A repetição (o mesmo motivo) não baixa de novo.
+     * Encerra a OS: devolve ao estoque as peÃ§as do estoque que sobraram e lanÃ§a a sobra do lote ([OrderStockParts.giveBack],
+     * A2-26 (2)), baixa a perda de cada material conferido ([losses], Economia) com o custo mÃ©dio do momento, grava as perdas,
+     * devolve a reserva restante (a sobra) e cancela separaÃ§Ãµes abertas. IntermediÃ¡rios registram o custo final: o informado
+     * ou, sem ele, o que o ERP calcula com a perda do encerramento ([ClosureCost], dia na fÃ¡brica, A2-23). A repetiÃ§Ã£o (o mesmo
+     * motivo) nÃ£o baixa de novo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(
@@ -133,7 +135,7 @@ class OrderLifecycle(
         val lost = priced(reading.group, plant, ClosureMaterials.of(order, losses))
         finalCost(plant, order, typed, lost)?.let { costs.finalize(plant, id, it) }
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
-        stockParts.giveBack(reading.group, plant, order, actor)
+        stockParts.giveBack(reading.group, plant, order, lots.leftovers(reading.group, plant, id), actor)
         writeOff(reading.group, plant, order, lost, actor)
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)

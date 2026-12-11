@@ -5,6 +5,7 @@ import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand"
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
 import { productionPaths, receiveKits, type FinishedBalance } from "../api";
+import { receiptNote } from "../domain/corrections";
 import { parseReceipt, type ReceiptIntent } from "../domain/intents";
 import { focusOnMount } from "@erp/shared/ui/forms";
 import { ProductionError } from "./common";
@@ -103,7 +104,7 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
       setAmount("");
       setEditing(false);
       onReceived?.();
-      setMessage("Entrada confirmada de " + kits(Number(intent.quantity)) + ".");
+      setMessage("Entrada confirmada de " + kits(Number(intent.quantity)) + "." + receiptNote(outcome.result.missing));
     } else if (outcome.status === "refused") {
       balance.refresh();
       setMessage("Entrada recusada. " + refusalDetail(outcome.error, "Confira o saldo e a permissão de conferência."));

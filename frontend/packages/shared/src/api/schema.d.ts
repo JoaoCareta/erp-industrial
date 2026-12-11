@@ -5126,6 +5126,11 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /**
+                             * Format: int64
+                             * @description Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
+                             */
+                            missing?: number | null;
                             /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
                             estimateMissing?: boolean;
                         };
@@ -5210,6 +5215,11 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /**
+                             * Format: int64
+                             * @description Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
+                             */
+                            missing?: number | null;
                             /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
                             estimateMissing?: boolean;
                         };
@@ -10335,6 +10345,15 @@ export interface components {
             orderNumber?: number;
             /** @description O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS */
             reversible: boolean;
+            /**
+             * Format: date-time
+             * @description Quando o movimento foi lançado, em UTC
+             */
+            createdAt?: string;
+            /** @description Quem lançou; ausente sem stock.data.people e no movimento de sistema sem conta */
+            actorName?: string;
+            /** @description No estorno, o tipo do movimento que ele desfaz; ausente nos demais */
+            originKind?: string;
         };
         /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
         PartEntryPage: {
@@ -11517,6 +11536,7 @@ export interface components {
             /** Format: date-time */
             receivedAt?: string | null;
         };
+        /** @description Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada) */
         Correction: {
             /** Format: uuid */
             id: string;
@@ -11536,6 +11556,11 @@ export interface components {
             actor: string;
             /** Format: date-time */
             createdAt: string;
+            /** Format: int64 */
+            orderNumber: number;
+            productName: string;
+            /** Format: int64 */
+            missing: number;
         };
         Recount: {
             /** Format: uuid */
@@ -11733,15 +11758,23 @@ export interface components {
             adjusted: number;
             /**
              * Format: int64
-             * @description Usadas na montagem: consumidas pelas separações, as que a conferência baixa dos kits montados pelo roteiro da própria OS e as baixas manuais de montagem, líquidas dos estornos delas
+             * @description Usadas na montagem: consumidas pelas separações, as dos kits que o roteiro da própria OS montou (conferidos ou, com roteiro do produto, embalados) e as baixas manuais de montagem, líquidas dos estornos delas
              */
             assembled: number;
             /** Format: int64 */
             physical: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e os kits delas ainda não levaram
+             */
             reserved: number;
             /** Format: int64 */
             free: number;
+            /**
+             * Format: int64
+             * @description Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS aberta ficam de fora até o encerramento dela, quando entram como sobra da OS
+             */
+            offered: number;
             /** @description Produtos cuja ficha vigente usa a peça */
             usedIn: components["schemas"]["PartUse"][];
             history: components["schemas"]["PartEntryPage"];

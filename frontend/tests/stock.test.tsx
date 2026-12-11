@@ -821,6 +821,7 @@ const chaleDetail = {
   ...unstaged,
   stageNames: [],
   showsCosts: false,
+  offered: 100,
 };
 
 type Sent = { path: string; method?: string; body?: unknown }[];
@@ -908,6 +909,30 @@ test("aba Peças filtra pelo produto e mostra em estoque, reservadas e livres", 
   expect(screen.queryByText("Estornar movimento")).toBeNull();
 });
 
+test("a peça com saldo negativo traz o aviso na lista e no detalhe", async () => {
+  const negative = { ...chale, physical: -1, reserved: 0, free: -1 };
+  const api = partsApi([], [{ ...partRows[0], ...negative }, partRows[1]], { ...chaleDetail, ...negative });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  const warning = "Saldo negativo em Chalé A Branca. Confira as conferências, as separações e as perdas.";
+  expect((await screen.findByRole("alert")).textContent).toBe(warning);
+  click("Ver Chalé A Branca");
+  await screen.findByText(/Produzidas nas OS 300/);
+  expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([warning, warning]);
+});
+
+test("as livres concluídas no lote de uma OS aberta dizem que entram na oferta quando ela for encerrada", async () => {
+  await openChale(partsApi([], partRows, { ...chaleDetail, offered: 30 }), ["stock.read"]);
+  expect(
+    screen.getByText(
+      "A reserva automática oferece às OS 30 de 100 livres: só as que vieram de inventário, ajuste, excedente ou sobra de OS encerrada e ainda não foram dadas a uma OS; as concluídas no lote de uma OS aberta ficam com ela e entram na oferta quando ela for encerrada. A separação do Planejamento usa todas as livres.",
+    ),
+  ).toBeTruthy();
+  cleanup();
+  await openChale(partsApi(), ["stock.read"]);
+  expect(screen.queryByText(/A reserva automática oferece/)).toBeNull();
+});
+
 test("administrador e responsável do estoque lançam peças; quem só consulta não lança", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent), ["stock.read", "admin.open"]);
@@ -969,12 +994,13 @@ test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
   await screen.findByRole("cell", { name: "Chalé A Branca · Corte" });
   expect(screen.getByRole("columnheader", { name: "Custo médio" })).toBeTruthy();
   expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "R$\u00a04,00", "Ver"]);
-  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$\u00a02,50", ""]);
+  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$\u00a02,50", "Ver"]);
   expect(cellsOf("Casinha Branca")).toEqual(["Casinha Branca", "250", "40", "210", "sem custo", "Ver"]);
   enter("Produto", "carro");
   expect(screen.queryByRole("cell", { name: "Chalé A Branca · Corte" })).toBeNull();
   enter("Produto", "");
-  click("Ver Chalé A Branca");
+  // A2-28: a sub-linha da etapa também tem "Ver", que abre o detalhe da peça com o saldo de cada etapa.
+  click("Ver Chalé A Branca · Corte");
   expect(await screen.findByText(/Corte: Em estoque 10 · Reservadas 0 · Livres 10/)).toBeTruthy();
 });
 
@@ -1037,6 +1063,32 @@ test("histórico da peça anda pelas páginas e volta à mais recente", async ()
   click("Mais recentes");
   expect(await screen.findByText(/Contagem de 05\/12/)).toBeTruthy();
   expect(screen.queryByText(/Contagem antiga/)).toBeNull();
+});
+
+test("histórico da peça diz quando, quem e o que o estorno desfez", async () => {
+  const undo = {
+    ...chaleLoss,
+    id: "7a1d1f0e-0000-4000-8000-000000000004",
+    kind: "reversal",
+    quantity: 3,
+    reason: "Lançado a mais",
+    origin: "7a1d1f0e-0000-4000-8000-000000000005",
+    originKind: "gain",
+    createdAt: "2026-12-11T13:30:00Z",
+    actorName: "Ana",
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [];
+    if (path === "stock/parts") return partRows;
+    if (path === "stock/parts/chale") return { ...chaleDetail, history: { items: [undo, chaleLoss], next: null } };
+    throw Error(path);
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  const line = await screen.findByText(/Lançado a mais/);
+  expect(line.textContent).toMatch(/^11\/12\/2026,? 10:30 · Ana · Estorno de ajuste para mais · 3 · Lançado a mais$/);
+  expect(screen.getByText(/Quebra no corte/).textContent).toBe("Perda confirmada · 5 · Quebra no corte");
 });
 
 test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {

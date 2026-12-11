@@ -1,6 +1,7 @@
 import React from "react";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { money } from "@erp/shared/format/money";
+import { negativePartsWarning } from "@erp/shared/domain/partBalance";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { PartStockRow } from "../api";
 import { STOCK_READ_ERROR } from "../domain/movements";
@@ -54,8 +55,14 @@ export function PartTable({ rows, retry, product, selected, select }: Readonly<P
   if (!rows.length) return <p>Nenhuma peça disponível para esta unidade.</p>;
   const shown = product ? rows.filter((row) => row.usedIn.some((use) => use.productId === product)) : rows;
   const costs = hasCosts(rows);
+  const warning = negativePartsWarning(rows);
   return (
     <div className="table-scroll">
+      {warning && (
+        <p className="field-refusal" role="alert">
+          {warning}
+        </p>
+      )}
       <table className="stock-parts">
         <thead>
           <tr>
@@ -91,7 +98,15 @@ export function PartTable({ rows, retry, product, selected, select }: Readonly<P
                   <td>{stage.reserved}</td>
                   <td>{stage.free}</td>
                   {costs && <td>{costText(stage.averageCost)}</td>}
-                  <td />
+                  <td>
+                    <button
+                      type="button"
+                      aria-label={"Ver " + partStageLabel(row.name, stage.stage)}
+                      onClick={() => select(row.partId)}
+                    >
+                      Ver
+                    </button>
+                  </td>
                 </tr>
               ))}
             </React.Fragment>

@@ -24,6 +24,7 @@ import erp.shared.kernel.Reason
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
 import erp.stock.api.FinishedStock
+import erp.stock.api.KitBalance
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -64,7 +65,7 @@ class ReceiptService(
         val received = receipts.received(plant, order.id)
         val returned = external.returnedKits(plant, order.id)
         val separations = assembly.forOrder(plant, order.id)
-        return { ReceiptPolicy.unchecked(received, returned, separations, it) }
+        return { ReceiptPolicy.unchecked(order, received, returned, separations, it) }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -117,6 +118,7 @@ class ReceiptService(
             external,
         ) {
             ReceiptPolicy.unchecked(
+                order,
                 current.received,
                 this.external.returnedKits(plant, order.id),
                 assembly.forOrder(plant, order.id),
@@ -150,6 +152,7 @@ data class ReceiptLine(
 /** O que a pessoa digitou numa recontagem: a conferência, a revisão que ela viu, o total contado e o motivo. */
 data class RecountRequest(val receiptId: UUID, val revision: Int, val counted: Int, val reason: Reason)
 
+/** Uma recontagem com a OS e o produto dela; [missing] são os kits que a divergência aberta ainda espera no saldo (A2-27). */
 data class Correction(
     val id: UUID,
     val orderId: UUID,
@@ -162,6 +165,9 @@ data class Correction(
     val resolution: String?,
     val actor: String,
     val createdAt: String,
+    val orderNumber: Long,
+    val productName: String,
+    val missing: Long,
 )
 
 /** Recontagens das conferências de kits acabados. Reduções sem saldo disponível ficam retidas até a resolução. */
@@ -176,14 +182,24 @@ class RecountService(
     private val events: ApplicationEventPublisher,
 ) {
     fun history(plant: PlantId, order: UUID?, state: RecountState?, cursor: String?): Page<Correction> =
-        recounts.page(plant, order, state, cursor).map { page -> page.map { it.view() } }
+        recounts.page(plant, order, state, cursor).map { page ->
+            val views = orders.views(plant, page.map { it.orderId }.toSet())
+            val stock = finished.balances(plant, views.values.map { it.productId }.toSet())
+            page.map { it.view(views.getValue(it.orderId), stock) }
+        }
+
+    /** Os kits que as divergências abertas da OS ainda esperam no saldo do produto, o maior; nulo sem divergência aberta. */
+    fun missing(plant: PlantId, id: UUID): Long? {
+        val unreserved by lazy { finished.balance(plant, orders.aggregate(plant, id).productId).unreserved }
+        return recounts.page(plant, id, RecountState.PENDING, null).items.maxOfOrNull { it.recount.missing(unreserved) }
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recount(plant: PlantId, id: UUID, key: UUID, request: RecountRequest, actor: Actor): Correction {
         val order = orders.aggregate(plant, id, lock = true)
         recounts.find(plant, id, key)?.let {
             it.recount.requireSameRequest(request.receiptId, request.revision, request.counted, request.reason.text)
-            return it.view()
+            return it.view(plant, order)
         }
         val lines = receipts.lines(plant, id)
         val line = line(lines, request.receiptId)
@@ -201,7 +217,7 @@ class RecountService(
         recounts.insert(plant, id, key, recount, actor)
         book(plant, order, recount)
         events.publishEvent(ReceiptRecounted(plant, id, request.receiptId, request.counted))
-        return recounts.find(plant, id, key)?.view() ?: recountConflict()
+        return recounts.find(plant, id, key)?.view(plant, order) ?: recountConflict()
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -210,12 +226,12 @@ class RecountService(
         val stored = stored(plant, id, key)
         if (stored.recount.state == RecountState.PENDING) finished.lock(plant, order.productId)
         val stock = finished.balance(plant, order.productId)
-        if (!stored.recount.resolves(reason.text, stock.unreserved)) return stored.view()
+        if (!stored.recount.resolves(reason.text, stock.unreserved)) return stored.view(plant, order)
         finished.settle(plant, order.productId, stored.recount.removed())
         revise(plant, order, stored.recount)
         recounts.resolve(plant, id, key, reason.text, actor)
         events.publishEvent(RecountResolved(plant, id))
-        return stored(plant, id, key).view()
+        return stored(plant, id, key).view(plant, order)
     }
 
     private fun stored(plant: PlantId, id: UUID, key: UUID) = recounts.find(plant, id, key) ?: missing()
@@ -235,9 +251,13 @@ class RecountService(
         receipts.revise(plant, order.id, recount.receiptId, recount.counted)
     }
 
-    private fun StoredRecount.view() = Correction(
+    private fun StoredRecount.view(plant: PlantId, order: ProductionOrder) =
+        view(order.view(), mapOf(order.productId to finished.balance(plant, order.productId)))
+
+    private fun StoredRecount.view(order: OrderView, stock: Map<UUID, KitBalance>) = Correction(
         id, orderId, recount.receiptId, recount.revision, recount.prior, recount.counted,
         recount.state, recount.reason, recount.resolution, actor, createdAt,
+        order.number, order.productName, recount.missing(stock[order.productId]?.unreserved ?: 0),
     )
 
     @Suppress("NOTHING_TO_INLINE")

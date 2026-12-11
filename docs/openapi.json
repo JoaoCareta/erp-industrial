@@ -3444,6 +3444,12 @@
                       "type": "integer",
                       "format": "int32"
                     },
+                    "missing": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
+                    },
                     "estimateMissing": {
                       "type": "boolean",
                       "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
@@ -3550,6 +3556,12 @@
                     "lost": {
                       "type": "integer",
                       "format": "int32"
+                    },
+                    "missing": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
                     },
                     "estimateMissing": {
                       "type": "boolean",
@@ -8171,7 +8183,10 @@
           "unitCost": {"type": "string", "description": "Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs"},
           "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"},
           "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS do movimento de sistema; ausente nos manuais"},
-          "reversible": {"type": "boolean", "description": "O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS"}
+          "reversible": {"type": "boolean", "description": "O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS"},
+          "createdAt": {"type": "string", "format": "date-time", "description": "Quando o movimento foi lançado, em UTC"},
+          "actorName": {"type": "string", "description": "Quem lançou; ausente sem stock.data.people e no movimento de sistema sem conta"},
+          "originKind": {"type": "string", "description": "No estorno, o tipo do movimento que ele desfaz; ausente nos demais"}
         },
         "required": [
           "id",
@@ -11221,6 +11236,7 @@
       },
       "Correction": {
         "type": "object",
+        "description": "Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada)",
         "properties": {
           "id": {
             "type": "string",
@@ -11262,6 +11278,18 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         },
         "required": [
@@ -11274,7 +11302,10 @@
           "state",
           "reason",
           "actor",
-          "createdAt"
+          "createdAt",
+          "orderNumber",
+          "productName",
+          "missing"
         ]
       },
       "Recount": {
@@ -11775,7 +11806,7 @@
           "assembled": {
             "type": "integer",
             "format": "int64",
-            "description": "Usadas na montagem: consumidas pelas separações, as que a conferência baixa dos kits montados pelo roteiro da própria OS e as baixas manuais de montagem, líquidas dos estornos delas"
+            "description": "Usadas na montagem: consumidas pelas separações, as dos kits que o roteiro da própria OS montou (conferidos ou, com roteiro do produto, embalados) e as baixas manuais de montagem, líquidas dos estornos delas"
           },
           "physical": {
             "type": "integer",
@@ -11783,11 +11814,17 @@
           },
           "reserved": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e os kits delas ainda não levaram"
           },
           "free": {
             "type": "integer",
             "format": "int64"
+          },
+          "offered": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS aberta ficam de fora até o encerramento dela, quando entram como sobra da OS"
           },
           "usedIn": {
             "type": "array",
@@ -11819,7 +11856,8 @@
           "averageCost",
           "stages",
           "stageNames",
-          "showsCosts"
+          "showsCosts",
+          "offered"
         ]
       },
       "PartCapacity": {

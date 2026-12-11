@@ -57,7 +57,7 @@ class PartStockController(
     @GetMapping("/{partId}")
     @RequiresAction(Permission.STOCK_OPEN)
     fun detail(access: PlantAccess, @PathVariable partId: UUID, @RequestParam(required = false) after: String?): PartDetail =
-        numbered.detail(access.group, access.plant, partId, after, costs(access))
+        numbered.detail(access.group, access.plant, partId, after, costs(access)).people(people(access))
 
     /** Lança quem tem `stock.write` ou é administrador (o administrador passa em toda ação, ADR 0017). */
     @ScopedProjection
@@ -69,10 +69,14 @@ class PartStockController(
         val costs = costs(access)
         val unitCost = PartCost.typed(kind, input.unitCost.optionalDecimalText(PartCost.INVALID_COST), costs)
         val move = PartMove(key, partId, kind, quantity, Reason.of(input.reason).text, input.origin, input.stage, unitCost)
-        return numbered.move(access.group, access.plant, partId, move, access.actor, costs)
+        return numbered.move(access.group, access.plant, partId, move, access.actor, costs).people(people(access))
     }
 
     /** O custo aparece, e é aceito no inventário inicial, só para quem vê os custos do estoque. */
     private fun costs(access: PlantAccess) =
         authorizer.scope(access.actor, Permission.STOCK_OPEN, access.plant).shows(Permission.STOCK_COSTS)
+
+    /** Quem lançou cada movimento do histórico aparece só para quem vê as pessoas do estoque. */
+    private fun people(access: PlantAccess) =
+        authorizer.scope(access.actor, Permission.STOCK_OPEN, access.plant).shows(Permission.STOCK_PEOPLE)
 }

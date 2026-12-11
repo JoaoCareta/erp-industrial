@@ -11,6 +11,7 @@ import erp.planning.domain.KitPart
 import erp.planning.domain.RestockQuery
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
+import erp.production.api.SeparationRoute
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -35,6 +36,7 @@ data class AssemblyOrder(val orderId: UUID, val orderNumber: Long, val remaining
 @Service
 class SeparationService(
     private val orders: ProductionOrders,
+    private val route: SeparationRoute,
     private val sheets: ProductionCatalog,
     private val partStock: PartStock,
     private val assembly: AssemblyStock,
@@ -60,10 +62,11 @@ class SeparationService(
         val selections = assembly.forOrder(plant, id)
         selections.firstOrNull { it.id == key }?.let { return AssemblyRules.replayed(it, kits) }
         AssemblyRules.requireSeparable(order, orders.receivedKits(plant, id), selections, kits)
+        route.requireSeparable(plant, id, kits)
         val parts = parts(group, order)
         assembly.lockParts(plant, parts.keys)
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
-        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys))
+        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), orders.heldParts(group, plant, id))
         return assembly.create(plant, id, key, kits, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
 
@@ -78,6 +81,7 @@ class SeparationService(
         orders.lock(plant, id)
         val row = assembly.forOrder(plant, id).find { it.id == key } ?: notFound("Separação ausente nesta OS")
         if (!row.cancelled) {
+            route.requireCancellable(plant, id, key)
             assembly.cancel(plant, id, key, actor)
             audit.record(actor, AuditedOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} kits")
             events.publishEvent(SeparationCancelled(plant, id))

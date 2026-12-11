@@ -289,14 +289,27 @@ test("a fila de divergências abre a OS correspondente", async () => {
   portal(
     (path) =>
       path === base + "/corrections?state=pending"
-        ? page([{ id: "question", orderId: draft.id, state: "pending", reason: "Conferir expedição" }])
+        ? page([
+            {
+              id: "question",
+              orderId: draft.id,
+              orderNumber: 19,
+              productName: product.name,
+              prior: 30,
+              counted: 28,
+              missing: 1,
+              state: "pending",
+              reason: "Conferir expedição",
+            },
+          ])
         : path === base
           ? page([draft])
           : draft,
     [...grants, "production.correct"],
   );
   await open();
-  await screen.findByText("Conferir expedição");
+  // A2-27: a fila diz a OS, o produto e a quantidade, não só o motivo.
+  await screen.findByText("OS-0019 · " + product.name + " · 30 → 28 kits · Conferir expedição");
   await click("Conferir divergência");
   expect(await screen.findByRole("heading", { name: product.name })).toBeTruthy();
 });
@@ -627,6 +640,11 @@ test("a correção da conferência e a fila de divergências só aparecem a quem
               {
                 id: "question",
                 orderId: released.id,
+                orderNumber: 19,
+                productName: product.name,
+                prior: 30,
+                counted: 28,
+                missing: 1,
                 state: "pending",
                 reason: "Conferir expedição",
                 createdAt: "2026-11-27T12:00:00Z",
@@ -648,12 +666,12 @@ test("a correção da conferência e a fila de divergências só aparecem a quem
   expect(screen.queryByText("Consultando conferências…") ?? screen.queryByText("Corrigir conferência")).toBeNull();
   await open();
   await screen.findByText("OS-0019");
-  expect(screen.queryByText("Conferir expedição")).toBeNull();
+  expect(screen.queryByText(/Conferir expedição/)).toBeNull();
   cleanup();
   sessionStorage.clear();
   portal(handler, [...sector, "orders.correct.unit"], true);
   await open();
-  expect(await screen.findByText("Conferir expedição")).toBeTruthy();
+  expect(await screen.findByText(/Conferir expedição/)).toBeTruthy();
   await click(/OS-0019/);
   expect(await screen.findByText("Corrigir conferência")).toBeTruthy();
 });
@@ -1160,6 +1178,28 @@ test("a recusa da conferência anterior some enquanto a nova entrada grava", asy
   expect(screen.queryByText(/Entrada recusada/)).toBeNull();
   await act(async () => answer(new Response(JSON.stringify({ received: 5, remaining: 95, stock: 5 }))));
   expect(await screen.findByText("Entrada confirmada de 5 kits.")).toBeTruthy();
+});
+/** A2-27 (dia na fábrica): a conferência que entra com divergência aberta na OS diz se a cobriu. */
+test("a conferência que cobre a divergência aberta diz isso", async () => {
+  portal(
+    (path, init) => {
+      if (path === base) return page([released]);
+      if (path === base + "/" + released.id) return released;
+      if (init.method === "PUT") return { received: 6, remaining: 94, stock: 0, missing: 0 };
+      return { received: 5, remaining: 95, stock: 0, missing: 1 };
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  await click("Conferir kits");
+  await enter("Kits conferidos", "1");
+  await click("Confirmar entrada");
+  expect(
+    await screen.findByText(
+      "Entrada confirmada de 1 kit. A entrada cobre a divergência aberta desta OS: concilie em Corrigir conferência.",
+    ),
+  ).toBeTruthy();
 });
 
 /** Varredura V15: o lote da Nova OS para no teto do servidor, o aviso fala em kits e a recusa da prévia fica junto do campo. */

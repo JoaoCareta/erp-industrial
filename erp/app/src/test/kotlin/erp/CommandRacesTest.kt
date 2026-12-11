@@ -615,7 +615,8 @@ class CommandRacesTest @Autowired constructor(
     }
 
     /**
-     * O lançamento de quem cuida do estoque e a separação travam a mesma conta da peça: só um leva a última peça livre.
+     * O lançamento de quem cuida do estoque e a separação travam a mesma conta da peça: só um leva a última peça livre. A OS de
+     * 2 kits guarda a pronta do inventário (A2-26) e corta a outra, que fica livre; a separação dos 2 kits precisa das duas.
      */
     @Test
     @Tag("concurrency")
@@ -629,11 +630,13 @@ class CommandRacesTest @Autowired constructor(
         val part = "$unitPath/stock/parts/$wheel"
         put("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 1, "reason" to "Última peça"))
         val id = UUID.randomUUID()
-        put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 1))
+        put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 2))
         put("$base/$id/release")
+        put("$base/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1))
+        assertEquals(1, get(part)["free"].intValue())
         val body = json.writeValueAsString(mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
         val assembly = Command(HttpMethod.PUT, "$part/movements/${UUID.randomUUID()}", body, stockKeeper)
-        val separation = putting("$unitPath/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        val separation = putting("$unitPath/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 2))
         assertEquals(listOf(200, 409), race(assembly, separation))
         assertEquals(0, get(part)["free"].intValue())
     }
