@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { toggledIds, type Directory } from "../domain/administration";
+import { toggledIds, type AccessModule, type Directory } from "../domain/administration";
 
 export type EditorProps<T> = {
   directory: Directory;
@@ -59,55 +59,54 @@ export function PersonField({
 }
 
 /**
- * Direitos de uma equipe ou de um perfil: checkboxes por módulo, com "Marcar todos" em cada um.
+ * Direitos de uma equipe ou de um perfil: checkboxes por módulo dos [modules] que se concedem ali, com "Marcar todos" em
+ * cada um.
  */
 export function RightsPicker({
-  directory,
+  modules,
   rights,
   change,
 }: Readonly<{
-  directory: Directory;
+  modules: AccessModule[];
   rights: string[];
   change: (rights: string[]) => void;
 }>) {
   return (
     <>
-      {directory.modules
-        .filter((module) => module.id !== "admin")
-        .map((module) => {
-          const keys = [...module.actions, ...module.fields].map((option) => option.key);
-          const all = keys.every((key) => rights.includes(key));
-          return (
-            <details key={module.id}>
-              <summary>
-                {module.name} · {keys.filter((key) => rights.includes(key)).length}/{keys.length}
-              </summary>
-              <label className="ua-check ua-all">
-                <input
-                  type="checkbox"
-                  checked={all}
-                  onChange={() =>
-                    change(all ? rights.filter((key) => !keys.includes(key)) : [...new Set([...rights, ...keys])])
-                  }
-                />
-                {all ? "Desmarcar todos" : "Marcar todos"} · {module.name}
-              </label>
-              <div className="ua-checks">
-                {[...module.actions, ...module.fields].map((option) => (
-                  <label key={option.key}>
-                    <input
-                      type="checkbox"
-                      aria-label={module.name + " · " + option.label}
-                      checked={rights.includes(option.key)}
-                      onChange={() => change(toggledIds(rights, option.key))}
-                    />
-                    {option.label}
-                  </label>
-                ))}
-              </div>
-            </details>
-          );
-        })}
+      {modules.map((module) => {
+        const keys = [...module.actions, ...module.fields].map((option) => option.key);
+        const all = keys.every((key) => rights.includes(key));
+        return (
+          <details key={module.id}>
+            <summary>
+              {module.name} · {keys.filter((key) => rights.includes(key)).length}/{keys.length}
+            </summary>
+            <label className="ua-check ua-all">
+              <input
+                type="checkbox"
+                checked={all}
+                onChange={() =>
+                  change(all ? rights.filter((key) => !keys.includes(key)) : [...new Set([...rights, ...keys])])
+                }
+              />
+              {all ? "Desmarcar todos" : "Marcar todos"} · {module.name}
+            </label>
+            <div className="ua-checks">
+              {[...module.actions, ...module.fields].map((option) => (
+                <label key={option.key}>
+                  <input
+                    type="checkbox"
+                    aria-label={module.name + " · " + option.label}
+                    checked={rights.includes(option.key)}
+                    onChange={() => change(toggledIds(rights, option.key))}
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </details>
+        );
+      })}
     </>
   );
 }

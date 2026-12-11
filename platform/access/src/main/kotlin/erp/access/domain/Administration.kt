@@ -122,14 +122,17 @@ data class ProfileInput(
         ensure(trimmedName.length in 1..RECORD_NAME_MAX && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
             "Nome, descrição ou alcance inválido"
         }
+        // Dia na fábrica, A1-11: o perfil sem acesso nenhum não serve a ninguém.
+        ensure(rights.isNotEmpty()) { "Marque ao menos um acesso" }
         rights.forEach(::validatePermissionKey)
+        if (scope == ProfileScope.SECTORS.key) validateSectorRights(rights)
     }
 
-    /** Dois perfis da fábrica não têm o mesmo nome, sem distinguir maiúsculas. */
-    fun requireFreeName(id: UUID, profiles: List<AdminProfile>) =
-        ensureNoConflict(profiles.none { it.id != id && it.name.equals(trimmedName, ignoreCase = true) }) {
-            "Já existe um perfil com esse nome"
-        }
+    /** Dois perfis da fábrica não têm o mesmo nome, sem contar caixa, acento nem espaço (dia na fábrica, A1-12). */
+    fun requireFreeName(id: UUID, profiles: List<AdminProfile>) {
+        val key = Text.key(trimmedName)
+        ensureNoConflict(profiles.none { it.id != id && Text.key(it.name) == key }) { "Já existe um perfil com esse nome" }
+    }
 }
 
 data class AdminProfile(
@@ -159,6 +162,7 @@ data class TeamInput(
     fun validate(sectors: Set<String>) {
         ensure(trimmedName.length in 1..RECORD_NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
         rights.forEach(::validatePermissionKey)
+        validateSectorRights(rights)
     }
 
     /** O nome é único no setor sem contar caixa, acento nem espaço nas pontas; a própria equipe não conflita com ela. */

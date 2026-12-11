@@ -155,8 +155,18 @@ class AdministrationRulesTest {
 
     @Test fun profilesNeedANameAKnownScopeAndValidRights() {
         ProfileInput(" Líder ", " ", ProfileScope.UNIT.key, setOf(key)).validate()
-        ProfileInput("L", "d".repeat(255), ProfileScope.SECTORS.key).validate()
+        ProfileInput("L", "d".repeat(255), ProfileScope.SECTORS.key, setOf("board.open")).validate()
         invalid { ProfileInput(" ", scope = "unit").validate() }
+        // Dia na fábrica, A1-11: perfil sem nenhum acesso não serve a ninguém.
+        val empty = assertThrows<DomainError.Invalid> { ProfileInput("Vazio", scope = "unit").validate() }
+        assertEquals("Marque ao menos um acesso", empty.message)
+        // Dia na fábrica, A1-09: num perfil por setor só entra o que vale num setor; na unidade inteira, tudo.
+        ProfileInput("Encarregado", scope = "sectors", rights = setOf("board.open", "board.reverse")).validate()
+        ProfileInput("Supervisor", scope = "unit", rights = setOf("orders.open", "orders.receive")).validate()
+        val unitOnly = assertThrows<DomainError.Invalid> {
+            ProfileInput("Encarregado", scope = "sectors", rights = setOf("orders.open", "orders.receive")).validate()
+        }
+        assertEquals("Conferir kits vale só em todos os setores da unidade", unitOnly.message)
         invalid { ProfileInput("N".repeat(129), scope = "unit").validate() }
         invalid { ProfileInput("Líder", "d".repeat(256), "unit").validate() }
         invalid { ProfileInput("Líder", scope = "planta").validate() }
@@ -180,6 +190,8 @@ class AdministrationRulesTest {
         invalid { TeamInput("T".repeat(129), "corte").validate(sectors) }
         invalid { TeamInput("Corte A", "solda").validate(sectors) }
         invalid { TeamInput("Corte A", "corte", setOf("admin.users")).validate(sectors) }
+        // Dia na fábrica, A1-09: a equipe vale no setor dela; o que só vale na unidade inteira não entra.
+        invalid { TeamInput("Corte A", "corte", setOf("orders.receive")).validate(sectors) }
 
         val member = UUID.randomUUID()
         val saved = AdminTeam(team, "Corte A", "corte", setOf(key), setOf(member), 1)
@@ -526,6 +538,10 @@ class AdministrationRulesTest {
         input.requireFreeName(uuid(2), emptyList())
         val taken = assertThrows<DomainError.Conflict> { input.requireFreeName(uuid(2), profiles) }
         assertEquals("Já existe um perfil com esse nome", taken.message)
+        // Dia na fábrica, A1-12: como setor e equipe, o nome não distingue acento nem espaço repetido.
+        for (same in listOf("Lider", " LÍDER ", "Líder")) {
+            assertThrows<DomainError.Conflict> { ProfileInput(same, scope = "unit").requireFreeName(uuid(2), profiles) }
+        }
     }
 
     @Test fun onlyTheOwnerResetsAnAdministratorsPasswordAndALoginIsUnique() {

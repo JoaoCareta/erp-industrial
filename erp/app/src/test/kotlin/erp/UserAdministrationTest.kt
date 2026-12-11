@@ -465,7 +465,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         mvc.post("$path/profiles") {
             with(principal(admin))
             contentType = APPLICATION_JSON
-            content = """{"name":"vendas","scope":"unit","rights":[]}"""
+            content = """{"name":"vendas","scope":"unit","rights":["sales.open"]}"""
         }.andExpect { status { isConflict() } }
         mvc.post("$path/profiles") {
             with(principal(admin))
@@ -508,7 +508,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         mvc.put("$path/profiles/${UUID.randomUUID()}") {
             with(principal(admin))
             contentType = APPLICATION_JSON
-            content = """{"name":"Outro","scope":"unit","rights":[],"revision":1}"""
+            content = """{"name":"Outro","scope":"unit","rights":["orders.open"],"revision":1}"""
         }.andExpect { status { isNotFound() } }
         // Excluir perfil ou equipe inexistente é 404, não exclusão silenciosa.
         for (kind in listOf("profiles", "teams")) {
@@ -1160,7 +1160,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         mvc.post("$path/profiles") {
             with(principal(admin))
             contentType = APPLICATION_JSON
-            content = """{"id":"$profile","name":"Alheio $profile","scope":"unit","rights":[]}"""
+            content = """{"id":"$profile","name":"Alheio $profile","scope":"unit","rights":["orders.open"]}"""
         }.andExpect {
             status { isConflict() }
             jsonPath("$.error") { value("O cadastro foi alterado. Atualize a ficha.") }

@@ -4,6 +4,8 @@ import { byName, useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRe
 import { useApi } from "@erp/shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import {
+  grantableModules,
+  offeredRights,
   profileName,
   toggledIds,
   type Directory,
@@ -79,7 +81,14 @@ export function TeamEditor({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    onSave({ name: formText(data, "name").trim(), sectorId: formText(data, "sector"), rights, memberIds: members });
+    // Dia na fábrica, A1-09: a equipe vale no setor dela; só vai ao servidor o que vale num setor.
+    const granted = offeredRights(grantableModules(directory, true), rights);
+    onSave({
+      name: formText(data, "name").trim(),
+      sectorId: formText(data, "sector"),
+      rights: granted,
+      memberIds: members,
+    });
   }
   return (
     <form className="ua-form" onSubmit={submit}>
@@ -116,9 +125,9 @@ export function TeamEditor({
           <h3>Acessos da equipe</h3>
           <p className="ua-hint">
             Para o que cada pessoa pode fazer, prefira os perfis; a equipe indica principalmente o setor em que ela
-            trabalha.
+            trabalha. Os acessos da equipe valem no setor dela: aparecem só os que valem num setor.
           </p>
-          <RightsPicker directory={directory} rights={rights} change={setRights} />
+          <RightsPicker modules={grantableModules(directory, true)} rights={rights} change={setRights} />
         </section>
       </fieldset>
       <EditorActions busy={busy} onCancel={onCancel} label="Salvar equipe" />

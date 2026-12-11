@@ -22,6 +22,16 @@ fun validateRules(rules: List<PersonRule>, sectors: Set<String>) {
     }
 }
 
+/**
+ * Dia na fábrica, A1-09: o perfil por setor e a equipe valem nos setores; a permissão que só vale na unidade inteira (criar,
+ * liberar, conferir, corrigir, encerrar OS e os módulos de registro) não mudaria nada e é recusada com o nome dela.
+ */
+fun validateSectorRights(rights: Collection<String>) {
+    for (key in rights) {
+        ensure(PermissionCatalog.bySector(key)) { PermissionCatalog.label(key) + " vale só em todos os setores da unidade" }
+    }
+}
+
 /** Mudanças de regra para auditoria: cada escopo alterado com a decisão anterior e a nova (`inherit` quando ausente). */
 fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<String, String>> {
     val previous = before.associate { (it.key to it.sectorId) to it.decision }

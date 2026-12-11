@@ -644,6 +644,90 @@ test("cria e edita perfis com alcance, descrição e acessos", async () => {
   expect(screen.getByLabelText<HTMLInputElement>("Kanban · Custos").checked).toBe(true);
 });
 
+/** Dia na fábrica: catálogo com ação e módulo que só valem na unidade inteira. */
+const wider = {
+  ...directory,
+  modules: [
+    ...directory.modules,
+    {
+      id: "orders",
+      name: "Ordens de produção",
+      bySector: true,
+      actions: [
+        { key: "orders.open", label: "Consultar", bySector: true },
+        { key: "orders.receive", label: "Conferir kits", bySector: false },
+      ],
+      fields: [],
+    },
+    {
+      id: "planning",
+      name: "Planejamento",
+      bySector: false,
+      actions: [{ key: "planning.open", label: "Consultar", bySector: false }],
+      fields: [],
+    },
+  ],
+};
+const posted = (api: ReturnType<typeof server>) => api.mock.calls.filter(([, m]) => m === "POST" || m === "PUT");
+
+/** Dia na fábrica, A1-09 e A1-11: o perfil por setor só oferece o que vale num setor e não grava sem acesso. */
+test("o perfil por setor oferece só o que vale num setor e pede ao menos um acesso", async () => {
+  const api = server(() => wider);
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
+  fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Supervisor" } });
+  fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
+  fireEvent.click(screen.getByLabelText("Ordens de produção · Conferir kits"));
+  fireEvent.click(screen.getByLabelText("Ordens de produção · Consultar"));
+  expect(screen.getByLabelText("Planejamento · Consultar")).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "sectors" } });
+  expect(screen.queryByLabelText("Ordens de produção · Conferir kits")).toBeNull();
+  expect(screen.queryByLabelText("Planejamento · Consultar")).toBeNull();
+  expect(
+    screen.getByText(/Criar, liberar, conferir, corrigir e encerrar OS pedem um perfil da unidade inteira/),
+  ).toBeDefined();
+  fireEvent.click(screen.getByLabelText("Ordens de produção · Consultar"));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Marque ao menos um acesso.");
+  expect(posted(api)).toEqual([]);
+  fireEvent.click(screen.getByLabelText("Ordens de produção · Consultar"));
+  expect(screen.queryByText("Marque ao menos um acesso.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
+  await waitFor(() =>
+    expect(posted(api)[0]?.[2]).toMatchObject({ name: "Supervisor", scope: "sectors", rights: ["orders.open"] }),
+  );
+});
+
+/** Dia na fábrica, A1-12: o nome de perfil recusado fica marcado até mudar. */
+test("o nome de perfil repetido fica marcado até mudar", async () => {
+  const api = server((path, method) => {
+    if (method === "POST") throw new ApiError(409, "Já existe um perfil com esse nome");
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
+  const name = screen.getByLabelText<HTMLInputElement>("Nome do perfil");
+  fireEvent.change(name, { target: { value: "Prodúção" } });
+  fireEvent.click(screen.getByLabelText("Kanban · Consultar"));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
+  await waitFor(() => expect(name.getAttribute("aria-invalid")).toBe("true"));
+  fireEvent.change(name, { target: { value: "Supervisão" } });
+  expect(name.getAttribute("aria-invalid")).toBeNull();
+});
+
+/** Dia na fábrica, A1-09: a equipe vale no setor dela e só oferece o que vale num setor. */
+test("a equipe oferece só os acessos que valem num setor", async () => {
+  const api = server(() => wider);
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
+  expect(screen.getByLabelText("Ordens de produção · Consultar")).toBeDefined();
+  expect(screen.queryByLabelText("Ordens de produção · Conferir kits")).toBeNull();
+  expect(screen.queryByLabelText("Planejamento · Consultar")).toBeNull();
+});
+
 test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", async () => {
   const profiles = [{ ...directory.profiles[0], members: 1 }];
   const api = server(() => ({ ...directory, profiles }));
@@ -660,6 +744,8 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
     expect.objectContaining({ name: "Produção", revision: 1 }),
   ]);
   fireEvent.click(await screen.findByRole("button", { name: "Excluir perfil" }));
+  // Dia na fábrica, A1-18: a confirmação diz quantos perdem os acessos.
+  expect(screen.getByText("1 pessoa usa este perfil e perderá os acessos dele.")).toBeDefined();
   expect(screen.getByText(/Quem usa este perfil perderá os acessos dele/)).toBeDefined();
   expect(screen.queryByText(/concedidos por esta equipe/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));

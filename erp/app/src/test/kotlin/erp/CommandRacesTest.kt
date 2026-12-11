@@ -739,7 +739,7 @@ class CommandRacesTest @Autowired constructor(
                 mapOf(
                     "name" to it,
                     "scope" to "unit",
-                    "rights" to emptyList<String>(),
+                    "rights" to listOf("orders.open"),
                     "revision" to 1,
                 ),
             )
