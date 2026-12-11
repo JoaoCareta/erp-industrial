@@ -30,7 +30,14 @@ export type Person = Named & {
 };
 /** Linha da lista paginada de pessoas; a ficha completa vem de `people/{id}`. */
 export type PersonEntry = Named & Pick<Person, "login" | "administrator" | "teamIds" | "profileId">;
-export type Team = Named & { sectorId: string; rights: string[]; revision: number; memberIds: string[] };
+/** `memberNames`: os nomes dos integrantes, que o cartão da equipe lista. */
+export type Team = Named & {
+  sectorId: string;
+  rights: string[];
+  revision: number;
+  memberIds: string[];
+  memberNames: string[];
+};
 /** `unit`: vale na unidade inteira; `sectors`: só nos setores das equipes da pessoa. */
 export type ProfileScope = "unit" | "sectors";
 export type Profile = Named & {

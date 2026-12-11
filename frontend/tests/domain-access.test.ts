@@ -37,6 +37,7 @@ const team = (id: string, sectorId: string, rights: string[]): Team => ({
   rights,
   revision: 1,
   memberIds: [],
+  memberNames: [],
 });
 const profile = (id: string, scope: Profile["scope"], rights: string[]): Profile => ({
   id,

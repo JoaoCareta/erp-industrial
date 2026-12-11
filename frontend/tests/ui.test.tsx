@@ -56,6 +56,20 @@ test("estação de turno identifica o portal e o módulo em uso", async () => {
   expect(menu.getByRole("button", { name: "Engenharia", current: "page" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Engenharia", level: 1 })).toBeTruthy();
 });
+/** Dia na fábrica A1-16: a tela proibida aberta pelo endereço troca o endereço pelo da tela aberta, sem entrada nova. */
+test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que abriu", async () => {
+  window.history.replaceState(null, "", "/?page=sales&saleId=v1");
+  const entries = window.history.length;
+  useFetch(() => []);
+  render(<Workspace token={async () => "jwt"} logout={() => {}} />);
+  const menu = within(await screen.findByRole("navigation", { name: "Menu principal" }));
+  expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
+  await waitFor(() => expect(window.location.search).toBe("?page=team"));
+  expect(window.history.length).toBe(entries);
+  await click("Engenharia");
+  expect(window.location.search).toBe("?page=engineering");
+  expect(window.history.length).toBe(entries + 1);
+});
 test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   const logout = vi.fn(),
     token = vi.fn(async () => "jwt");

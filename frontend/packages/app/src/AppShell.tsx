@@ -172,7 +172,7 @@ function statusText(message: string, context: Context | null): string {
 
 export function AppShell({ token, logout }: Readonly<{ token: () => Promise<string>; logout: () => void }>) {
   const { api, context, selected, choose, message } = useAccountContext(token);
-  const { route, navigate } = useRoute();
+  const { route, navigate, replace } = useRoute();
   const plant = context?.units.find((p) => p.id === selected);
   const picker = context && context.units.length > 1 && (
     <UnitPicker
@@ -191,6 +191,7 @@ export function AppShell({ token, logout }: Readonly<{ token: () => Promise<stri
         key={context.accountId + "/" + plant.id + "/" + accessRevision(plant)}
         session={{ plant, accountId: context.accountId, api, navigate }}
         route={route}
+        redirect={replace}
         controls={controls}
       />
     );

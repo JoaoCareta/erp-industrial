@@ -2,7 +2,8 @@ import { currency, percent } from "@erp/shared/format/money";
 
 /**
  * A alteração que o servidor grava em campos (`chave=valor;...`): o setor (`productionStep=true;...`), o canal de venda, a
- * condição do produto no canal e o preço base. Taxas em pontos-base e dinheiro em centavos; vazio é o valor apagado.
+ * condição do produto no canal, o preço base e a ficha da pessoa (`email= → julia@x`, só o que mudou: dia na fábrica,
+ * A1-20). Taxas em pontos-base e dinheiro em centavos; vazio é o valor apagado.
  */
 export const FIELDS = /^[A-Za-z]+=/;
 
@@ -21,11 +22,20 @@ const labels: Record<string, string> = {
   ref: "Preço de referência",
   fixedOverride: "Taxa fixa específica",
   price: "Preço base",
+  login: "Login",
+  email: "E-mail",
+  teams: "Equipes",
+  profile: "Perfil",
+  administrator: "Tipo de acesso",
 };
 const percentFields = new Set(["commission", "payment", "tax"]);
 const centFields = new Set(["fixed", "ref", "fixedOverride", "price"]);
 const INTEGER = /^-?\d+$/;
 const flags: Record<string, string> = { true: "sim", false: "não" };
+const accessTypes: Record<string, string> = { true: "Administrador", false: "Personalizado" };
+const CHANGE = / → /;
+/** O `%` e o `;` que o servidor codifica no texto da ficha, porque o `;` separa os campos. */
+const ENCODED = /%(25|3B)/g;
 const parameterKinds: Record<string, string> = {
   time: "Tempo",
   material: "Material",
@@ -33,17 +43,36 @@ const parameterKinds: Record<string, string> = {
   number: "Número",
 };
 
-/** `channel=Loja;commission=1234` vira `Canal: Loja · Comissão: 12,34%`. */
-export function historyFields(reason: string): string {
+/**
+ * `channel=Loja;commission=1234` vira `Canal: Loja · Comissão: 12,34%`; [named] dá o nome da equipe e do perfil citados
+ * pelo id na troca da ficha.
+ */
+export function historyFields(reason: string, named: (token: string) => string = (token) => token): string {
   return reason
     .split(";")
     .map((field) => {
       const cut = field.indexOf("=");
       if (cut < 0) return field;
       const key = field.slice(0, cut);
-      return (labels[key] ?? key) + ": " + fieldValue(key, field.slice(cut + 1));
+      const value = field.slice(cut + 1);
+      const shown = CHANGE.test(value) ? change(key, value, named) : fieldValue(key, value);
+      return (labels[key] ?? key) + ": " + shown;
     })
     .join(" · ");
+}
+
+/** A troca gravada na ficha da pessoa: `antes → depois`, com "(vazio)" no lado em branco. */
+function change(key: string, value: string, named: (token: string) => string): string {
+  return value
+    .split(CHANGE)
+    .map((side) => {
+      const text = side.replace(ENCODED, (code) => (code === "%25" ? "%" : ";"));
+      if (!text) return "(vazio)";
+      if (key === "administrator") return accessTypes[text] ?? text;
+      if (key === "teams" || key === "profile") return text.split(",").map(named).join(", ");
+      return text;
+    })
+    .join(" → ");
 }
 
 function fieldValue(key: string, value: string): string {

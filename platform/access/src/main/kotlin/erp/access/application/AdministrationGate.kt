@@ -70,7 +70,7 @@ class AdministrationGate(
     fun sectorIds(plant: PlantId) = policies.sectors(plant).map { it.id }.toSet()
 
     fun log(actor: Actor, action: AuditAction, plant: PlantId, id: UUID) =
-        audit.record(actor, action.key, "$plant/$id", AUDIT_ALLOWED, "Administração do ERP")
+        audit.record(actor, action.key, "$plant/$id", AUDIT_ALLOWED, ADMINISTRATION)
 
     /**
      * Fecha o comando: audita a ação principal e publica o fato. Fica por último, depois de toda gravação; uma repetição
@@ -82,10 +82,10 @@ class AdministrationGate(
         action: AuditAction,
         plant: PlantId,
         target: Any,
-        detail: String = "Administração do ERP",
+        detail: String = ADMINISTRATION,
         fact: Any = AdministrationChanged(plant),
     ) {
-        audit.record(actor, action.key, "$plant/$target", AUDIT_ALLOWED, detail)
+        audit.record(actor, action.key, "$plant/$target", AUDIT_ALLOWED, detail.ifEmpty { ADMINISTRATION })
         events.publishEvent(fact)
     }
 
@@ -108,3 +108,6 @@ class AdministrationGate(
         if (before != after) log(actor, if (after) AuditAction.ADMIN_GRANT else AuditAction.ADMIN_REVOKE, plant, id)
     }
 }
+
+/** O motivo da operação da administração que não diz o que mudou. */
+private const val ADMINISTRATION = "Administração do ERP"
