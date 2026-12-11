@@ -139,6 +139,7 @@ export function LotDetail({
               { name: "note", label: "Observação", maxLength: 500 },
             ]}
             submit={async (id, v) => {
+              confirmed("");
               await registerReturn(api, lot.id, id, v);
               confirmed("Retorno do lote " + lot.lotNumber + " registrado.");
             }}
@@ -164,6 +165,7 @@ export function LotDetail({
               { name: "note", label: "Motivo do complemento", maxLength: 500 },
             ]}
             submit={async (id, v) => {
+              confirmed("");
               await registerSupplement(api, lot.id, id, v);
               confirmed("Complemento do lote " + lot.lotNumber + " registrado.");
             }}

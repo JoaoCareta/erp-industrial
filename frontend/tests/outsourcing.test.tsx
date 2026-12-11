@@ -1,9 +1,29 @@
 import React from "react";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { OutsourcingPage } from "../packages/outsourcing/src";
 import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
+
+const lot = {
+  id: "lot",
+  number: 2,
+  lotNumber: 1,
+  piece: "Montagem",
+  partner: "Montadora",
+  date: "2026-12-02",
+  quantity: 3,
+  unitPrice: null,
+  contractUnit: "kit",
+  delivered: 1,
+  pending: 2,
+  withPartner: 1,
+  releaseOnCompletion: false,
+  releasedOn: null,
+  serviceOnReturned: null,
+  deliveries: [{ id: "d", date: "2026-12-03", returned: 1, lost: 1, note: "Quebra" }],
+  supplements: [{ id: "s", date: "2026-12-04", quantity: 1, note: "Reposição" }],
+};
 
 test("a busca recusada mostra o motivo do servidor junto do campo, e Terceiros fica de pé", async () => {
   const long = "x".repeat(101);
@@ -23,26 +43,38 @@ test("a busca recusada mostra o motivo do servidor junto do campo, e Terceiros f
   expect(screen.queryByText("Nenhum lote encontrado.")).toBeNull();
 });
 
+test("a remessa recusada depois de uma gravada tira a confirmação anterior: só fica a mensagem da última ação", async () => {
+  let sent = 0;
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") {
+      sent += 1;
+      if (sent > 1) throw new ApiError(409, "Confira a remessa, a data e a quantidade pendente");
+      return {};
+    }
+    if (path === "outsourcing/summary") return [];
+    if (path === "outsourcing/orders") return [{ id: "os", number: 10, productName: "Vila", pieces: [] }];
+    if (path.startsWith("outsourcing/")) return lot;
+    return path.startsWith("outsourcing") ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage />, { api, actions: ["outsourcing.write"] });
+  fireEvent.click(await screen.findByText("Nova remessa"));
+  const dispatch = () =>
+    act(async () => {
+      fireEvent.change(screen.getByLabelText("OS e serviço"), { target: { value: "os|kit" } });
+      fireEvent.change(screen.getByLabelText("Terceiro"), { target: { value: "Montadora" } });
+      fireEvent.change(screen.getByLabelText("Data de envio"), { target: { value: "2026-12-10" } });
+      fireEvent.change(screen.getByLabelText("Quantidade enviada"), { target: { value: "1" } });
+      fireEvent.change(screen.getByLabelText("Valor unitário do serviço"), { target: { value: "4,50" } });
+      fireEvent.click(screen.getByRole("button", { name: "Registrar remessa" }));
+    });
+  await dispatch();
+  expect(await screen.findByText("Remessa registrada.")).toBeTruthy();
+  await dispatch();
+  expect(await screen.findByText(/Confira a remessa, a data e a quantidade pendente/)).toBeTruthy();
+  expect(screen.queryByText("Remessa registrada.")).toBeNull();
+});
+
 test("o lote de 1 kit diz cada número no singular", async () => {
-  const lot = {
-    id: "lot",
-    number: 2,
-    lotNumber: 1,
-    piece: "Montagem",
-    partner: "Montadora",
-    date: "2026-12-02",
-    quantity: 3,
-    unitPrice: null,
-    contractUnit: "kit",
-    delivered: 1,
-    pending: 2,
-    withPartner: 1,
-    releaseOnCompletion: false,
-    releasedOn: null,
-    serviceOnReturned: null,
-    deliveries: [{ id: "d", date: "2026-12-03", returned: 1, lost: 1, note: "Quebra" }],
-    supplements: [{ id: "s", date: "2026-12-04", quantity: 1, note: "Reposição" }],
-  };
   const api = vi.fn(async (path: string) => {
     if (path === "outsourcing/summary")
       return [{ contractUnit: "kit", lots: 1, planned: 3, delivered: 1, pending: 2, lost: 1 }];
