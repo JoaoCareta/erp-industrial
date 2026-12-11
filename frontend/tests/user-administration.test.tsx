@@ -150,6 +150,24 @@ test("o login aceita até 64 caracteres, como a regra", async () => {
   expect(screen.getByLabelText<HTMLInputElement>("Login").maxLength).toBe(64);
 });
 
+/** Dia na fábrica A1-14: a ficha diz onde vale cada ação; a negação num setor aparece numa linha à parte. */
+test("o acesso efetivo mostra cada ação com os setores onde ela vale", async () => {
+  const effective = [
+    { moduleId: "board", access: "Consultar", scope: "Embalagem, Montagem" },
+    { moduleId: "board", access: "Apontar produção", scope: "Montagem" },
+  ];
+  renderWithPlant(<UserAdministration />, {
+    api: server(() => ({ ...directory, people: [{ ...directory.people[0], effective }] })),
+  });
+  const kanban = await screen.findByText("Kanban", { selector: ".ua-effective dt" });
+  const row = within(checkNotNull(kanban.parentElement, "linha do Kanban"));
+  expect(row.getAllByRole("definition").map((dd) => dd.textContent)).toEqual([
+    "ConsultarEmbalagem, Montagem",
+    "Apontar produçãoMontagem",
+  ]);
+  expect(screen.getAllByText("Kanban", { selector: ".ua-effective dt" })).toHaveLength(1);
+});
+
 test("indica o campo inválido e mantém o foco no aviso de uma edição recusada", async () => {
   const api = server((_path, method) => {
     if (method === "PUT") throw new ApiError(503);

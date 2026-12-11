@@ -181,6 +181,26 @@ class PermissionRulesTest {
     }
 
     /**
+     * Dia na fábrica A1-14: cada ação diz onde vale, e a negação num setor aparece. O Rafael (equipes A e B) teve o
+     * apontamento negado em A: a ficha diz "Consultar · A, B" e "Apontar produção · B", não as duas ações nos dois setores.
+     */
+    @Test fun summaryShowsWhereEachActionHoldsIncludingASectorDenial() {
+        val team = setOf("board.open" to "a", "board.open" to "b", "board.report" to "a", "board.report" to "b")
+        val denied = managed.copy(inherited = team, personal = listOf(PersonRule("board.report", "a", Decision.DENY)))
+        assertEquals(
+            listOf(
+                EffectiveModule("board", Shown.Granted(listOf("Consultar")), Shown.Reach(listOf("A", "B"))),
+                EffectiveModule("board", Shown.Granted(listOf("Apontar produção")), Shown.Reach(listOf("B"))),
+            ),
+            denied.summary().filter { it.moduleId == "board" },
+        )
+        assertEquals(
+            listOf(EffectiveModule("board", Shown.Granted(listOf("Consultar", "Apontar produção")), Shown.Reach(listOf("A", "B")))),
+            managed.copy(inherited = team).summary().filter { it.moduleId == "board" },
+        )
+    }
+
+    /**
      * Varredura V06: Planejamento, Terceiros, Estoque e os demais módulos de registro só abrem na unidade inteira (o menu
      * exige `<módulo>.unit`); concedidos só num setor, a ficha mostra "Sem acesso". Ordens, Kanban, Equipe e Painel abrem
      * por setor e mostram onde valem.
