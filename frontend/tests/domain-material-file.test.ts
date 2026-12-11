@@ -93,6 +93,16 @@ describe("conferência do arquivo", () => {
     ]);
   });
 
+  test("o código compara como o servidor, sem caixa nem acento: o já cadastrado com outra grafia não é material novo", () => {
+    expect(results("mdf,Chapa MDF,KG")).toEqual(["Código já cadastrado como MDF"]);
+    expect(results("Cóla,Cola,l")).toEqual(["Código já cadastrado como COLA"]);
+    expect(results("MDF,Chapa MDF,kg")).toEqual(["Confere"]);
+    expect(results(["MDF,Chapa MDF,KG", "mdf,Chapa MDF,KG"].join("\n"))).toEqual([
+      "Código repetido nas linhas 2, 3",
+      "Código repetido nas linhas 2, 3",
+    ]);
+  });
+
   test("cabeçalho e colunas obrigatórios", () => {
     const message = new Error("Use o cabeçalho código,descrição,unidade");
     expect(() => compareFile("", materials, units)).toThrow(message);
