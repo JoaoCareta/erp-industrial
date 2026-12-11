@@ -36,6 +36,7 @@ function CutFields({ piece, update, per }: Readonly<Pick<Props, "piece" | "updat
             <IntegerInput
               key={key}
               label={label}
+              min={1}
               value={piece[key]}
               onInteger={(value) => update({ ...piece, piecesPerCut: undefined, [key]: value })}
             />
