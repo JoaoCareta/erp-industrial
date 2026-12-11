@@ -518,7 +518,14 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(splitReport(cut, 100, 201, 0)).toBe("Excedente acima do lote da peça (100)");
     expect(splitReport(cut, 100, 199, 2)).toBe("Excedente acima do lote da peça (100)");
     expect(splitReport(cut, 100, 1, 199)).toEqual({ quantity: 1, lost: 99, excess: 0, excessLost: 100 });
-    expect(splitReport(cut, 100, 0, 0)).toMatch(/somando até 200 /);
+    // Varredura V11: o teto da primeira etapa separa o saldo da etapa do excedente que o lote da peça permite.
+    const ceiling = "somando até 100 (saldo da etapa), mais até 100 de excedente (o lote da peça).";
+    expect(splitReport(cut, 100, 0, 0)).toBe(
+      "Informe peças concluídas ou perdidas como quantidade inteira, " + ceiling,
+    );
+    expect(splitReport({ ...cut, available: "20" }, 20, -1, 0)).toMatch(
+      /somando até 20 \(saldo da etapa\), mais até 20 /,
+    );
   });
 
   const card = (available: string, excess: string, finished = false) => {
