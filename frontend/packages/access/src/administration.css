@@ -33,9 +33,11 @@
   gap: 1rem;
   align-items: start;
 }
+/* Revalidação RAN03: o nome longo sem espaço (pessoa, equipe) quebra dentro do cartão e do formulário, sem esticar a página. */
 .ua-card,
 .ua-form {
   min-width: 0;
+  overflow-wrap: anywhere;
   border: 1px solid var(--edge);
   border-radius: 0.65rem;
   background: var(--panel);
@@ -68,7 +70,6 @@
   background: transparent;
   border-color: transparent;
   color: var(--text);
-  overflow-wrap: anywhere;
 }
 .ua-person-list button[aria-pressed="true"] {
   background: var(--panel-inset);
@@ -109,7 +110,6 @@
   align-items: start;
   gap: 0.5rem;
   text-align: start;
-  overflow-wrap: anywhere;
 }
 .ua-effective dd svg {
   width: 1rem;
