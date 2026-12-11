@@ -14,6 +14,8 @@ export type PieceMove = {
   reversible: boolean;
   /** O número da OS do movimento de sistema; ausente nos manuais. */
   orderNumber?: number | null;
+  /** No estorno, o tipo do movimento que ele desfaz (A2-28). */
+  originKind?: string;
 };
 
 export const moveLabels: Record<string, string> = {
@@ -32,10 +34,16 @@ export const moveLabels: Record<string, string> = {
 
 /**
  * O rótulo do movimento com a OS que ele envolve: "Reserva automática para OS-0012", "Excedente da OS-0019"; o rótulo que não
- * termina na OS ganha o número depois ("Estorno · OS-0003"), e o movimento sem número fica só com o rótulo.
+ * termina na OS ganha o número depois ("Estorno · OS-0003"), e o movimento sem número fica só com o rótulo. O estorno diz o que
+ * desfez: "Estorno de ajuste para mais", "Estorno de excedente da OS-0019" (A2-28).
  */
-export function moveTitle({ kind, orderNumber: number }: Pick<PieceMove, "kind" | "orderNumber">): string {
-  const label = moveLabels[kind];
+export function moveTitle({
+  kind,
+  orderNumber: number,
+  originKind,
+}: Pick<PieceMove, "kind" | "orderNumber" | "originKind">): string {
+  const undone = kind === "reversal" && originKind ? moveLabels[originKind] : undefined;
+  const label = undone ? "Estorno de " + undone.charAt(0).toLowerCase() + undone.slice(1) : moveLabels[kind];
   if (number == null) return label;
   const order = orderNumber(number);
   return label.endsWith(" OS") ? label.slice(0, -"OS".length) + order : label + " · " + order;

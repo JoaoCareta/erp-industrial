@@ -136,6 +136,9 @@ data class PartDetail(
     fun numbered(numbers: Map<UUID, Long>) =
         copy(history = history.map { page -> page.map { it.copy(orderNumber = it.orderId?.let(numbers::get)) } })
 
+    /** Quem lançou cada movimento só aparece para quem vê `stock.data.people` ([shown]). */
+    fun people(shown: Boolean) = if (shown) this else copy(history = history.map { page -> page.map { it.copy(actorName = null) } })
+
     companion object {
         private val ASSEMBLING = setOf(PartMoveKind.ASSEMBLY, PartMoveKind.ASSEMBLE_RESERVED)
 

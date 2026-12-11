@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, usePlantSession } from "@erp/shared/session/PlantSession";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -79,6 +80,7 @@ function Totals({ part }: Readonly<{ part: PartDetail }>) {
 /** Origem do saldo, onde a peça é usada e o histórico paginado; lança e estorna quem lança no estoque ou é administrador. */
 export function PartStock({ partId, changed }: Readonly<{ partId: string; changed: () => void }>) {
   const canMove = canMovePart(usePlantSession().plant);
+  const timeZone = useTimeZone();
   const [cursors, setCursors] = useState<string[]>([]);
   const read = useRead<PartDetail>(useApi(), withCursor(stockPaths.part(partId), cursors.at(-1)));
   if (!read.value) return <StatusLine>Consultando saldo…</StatusLine>;
@@ -97,6 +99,12 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
       <ul>
         {part.history.items.map((entry) => (
           <li key={entry.id}>
+            {entry.createdAt && (
+              <>
+                <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt, timeZone)}</time> ·{" "}
+              </>
+            )}
+            {entry.actorName && entry.actorName + " · "}
             {moveTitle(entry)} · {entry.stage && entry.stage + " · "}
             {entry.quantity} · {entry.reason}
             {canMove && (

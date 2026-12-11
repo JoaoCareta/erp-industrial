@@ -906,12 +906,13 @@ test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
   await screen.findByRole("cell", { name: "Chalé A Branca · Corte" });
   expect(screen.getByRole("columnheader", { name: "Custo médio" })).toBeTruthy();
   expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "R$\u00a04,00", "Ver"]);
-  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$\u00a02,50", ""]);
+  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$\u00a02,50", "Ver"]);
   expect(cellsOf("Casinha Branca")).toEqual(["Casinha Branca", "250", "40", "210", "sem custo", "Ver"]);
   enter("Produto", "carro");
   expect(screen.queryByRole("cell", { name: "Chalé A Branca · Corte" })).toBeNull();
   enter("Produto", "");
-  click("Ver Chalé A Branca");
+  // A2-28: a sub-linha da etapa também tem "Ver", que abre o detalhe da peça com o saldo de cada etapa.
+  click("Ver Chalé A Branca · Corte");
   expect(await screen.findByText(/Corte: Em estoque 10 · Reservadas 0 · Livres 10/)).toBeTruthy();
 });
 
@@ -974,6 +975,32 @@ test("histórico da peça anda pelas páginas e volta à mais recente", async ()
   click("Mais recentes");
   expect(await screen.findByText(/Contagem de 05\/12/)).toBeTruthy();
   expect(screen.queryByText(/Contagem antiga/)).toBeNull();
+});
+
+test("histórico da peça diz quando, quem e o que o estorno desfez", async () => {
+  const undo = {
+    ...chaleLoss,
+    id: "7a1d1f0e-0000-4000-8000-000000000004",
+    kind: "reversal",
+    quantity: 3,
+    reason: "Lançado a mais",
+    origin: "7a1d1f0e-0000-4000-8000-000000000005",
+    originKind: "gain",
+    createdAt: "2026-12-11T13:30:00Z",
+    actorName: "Ana",
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [];
+    if (path === "stock/parts") return partRows;
+    if (path === "stock/parts/chale") return { ...chaleDetail, history: { items: [undo, chaleLoss], next: null } };
+    throw Error(path);
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  const line = await screen.findByText(/Lançado a mais/);
+  expect(line.textContent).toMatch(/^11\/12\/2026,? 10:30 · Ana · Estorno de ajuste para mais · 3 · Lançado a mais$/);
+  expect(screen.getByText(/Quebra no corte/).textContent).toBe("Perda confirmada · 5 · Quebra no corte");
 });
 
 test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {

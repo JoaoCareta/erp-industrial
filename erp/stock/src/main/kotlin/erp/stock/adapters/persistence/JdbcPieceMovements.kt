@@ -27,9 +27,10 @@ import java.util.UUID
 @Repository
 class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedParameterJdbcTemplate) : PieceMovements {
     private companion object {
-        /** SQL fixo: a peça e o cursor entram só como parâmetros. */
-        const val PAGE = """select m.*,exists(select 1 from piece_movement r where r.plant_id=m.plant_id and r.origin=m.id) reversed
-            from piece_movement m where m.plant_id=:plant and m.part_id=:part
+        /** SQL fixo: a peça e o cursor entram só como parâmetros; com quem lançou e o tipo do movimento que o estorno desfaz. */
+        const val PAGE = """select m.*,exists(select 1 from piece_movement r where r.plant_id=m.plant_id and r.origin=m.id) reversed,
+            (select o.kind from piece_movement o where o.plant_id=m.plant_id and o.id=m.origin) origin_kind
+            from piece_movement_author m where m.plant_id=:plant and m.part_id=:part
             and (:first or (m.created_at,m.id)<(:at,:id)) order by m.created_at desc,m.id desc limit :size"""
     }
 
@@ -92,8 +93,15 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
 
     private fun entry(row: ResultSet, n: Int) = with(event.mapRow(row, n)) {
         val cost = unitCost?.let { Money.of(it.amount) }
-        PartEntry(id, partId, kind, quantity, physical, reserved, reason, origin, row.getBoolean("reversed"), stage, cost, orderId)
+        PartEntry(
+            id, partId, kind, quantity, physical, reserved, reason, origin, row.getBoolean("reversed"), stage, cost, orderId,
+            createdAt = row.getObject("created_at", LocalDateTime::class.java).utc(),
+            actorName = row.getString("display_actor"),
+            originKind = row.originKind(),
+        )
     }
+
+    private fun ResultSet.originKind() = getString("origin_kind")?.let { stored<PartMoveKind>(it) }
 
     /** A fábrica e, com [parts], só as peças delas: `:allParts` sem filtro. */
     private fun partArgs(plant: PlantId, parts: Set<UUID>?) =

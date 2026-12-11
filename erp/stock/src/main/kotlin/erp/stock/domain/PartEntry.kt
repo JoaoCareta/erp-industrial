@@ -2,6 +2,7 @@ package erp.stock.domain
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Money
+import java.time.Instant
 import java.util.UUID
 
 /** Linha do histórico de peças: o servidor diz se o movimento já foi estornado, sem a tela precisar do histórico inteiro. */
@@ -22,6 +23,12 @@ data class PartEntry(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderNumber: Long? = null,
     /** O estorno ainda cabe ([reversibleWith]): a tela só oferece "Estornar movimento" com ele. */
     val reversible: Boolean = false,
+    /** Quando foi lançado, em UTC (A2-28). */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val createdAt: Instant? = null,
+    /** Quem lançou, só para quem vê `stock.data.people` ([PartDetail.people]); o movimento de sistema sem conta fica sem nome. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val actorName: String? = null,
+    /** No estorno, o tipo do movimento que ele desfaz (A2-28). */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val originKind: PartMoveKind? = null,
 ) {
     /**
      * Manual, não estorno nem estornado e, na pronta, sem levar peças que a reserva automática já deu a uma OS: [ready] é o total

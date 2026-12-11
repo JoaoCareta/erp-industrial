@@ -260,6 +260,24 @@ class PartStockTest @Autowired constructor(
         move(chalet, "reversal", 2, origin = reserve, status = 409)
     }
 
+    /** A2-28 (dia na fábrica): cada linha diz quando e quem lançou, e o estorno diz o que desfez; a pessoa só com `stock.data.people`. */
+    @Test fun historySaysWhenWhoAndWhatAReversalUndid() {
+        val gain = UUID.randomUUID()
+        move(chalet, "gain", 3, gain)
+        val (undo, done) = put(
+            "$parts/$chalet/movements/${UUID.randomUUID()}",
+            mapOf("kind" to "reversal", "quantity" to 3, "reason" to "Lançado a mais", "origin" to gain),
+            actor = person("stock.open", "stock.write", "stock.data.people"),
+        )["history"]["items"].toList()
+        assertEquals(listOf("gain", null), listOf(undo["originKind"]?.stringValue(), done["originKind"]?.stringValue()))
+        assertEquals(listOf("Pessoa", "Direção de teste"), listOf(undo, done).map { it["actorName"].stringValue() })
+        val at = java.time.Instant.parse(undo["createdAt"].stringValue())
+        assertTrue(java.time.Duration.between(at, java.time.Instant.now()).abs() < java.time.Duration.ofMinutes(5), at.toString())
+        val hidden = get("$parts/$chalet", actor = person("stock.open"))["history"]["items"].toList()
+        assertEquals(listOf(false, false), hidden.map { it.has("actorName") })
+        assertEquals(listOf(true, true), hidden.map { it.has("createdAt") })
+    }
+
     @Test fun replayingAMoveAnswersTheSameAndPublishesOnce(events: ApplicationEvents) {
         val key = UUID.randomUUID()
         val first = move(chalet, "opening", 5, key)

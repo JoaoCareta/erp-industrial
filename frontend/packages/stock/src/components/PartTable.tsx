@@ -98,7 +98,15 @@ export function PartTable({ rows, retry, product, selected, select }: Readonly<P
                   <td>{stage.reserved}</td>
                   <td>{stage.free}</td>
                   {costs && <td>{costText(stage.averageCost)}</td>}
-                  <td />
+                  <td>
+                    <button
+                      type="button"
+                      aria-label={"Ver " + partStageLabel(row.name, stage.stage)}
+                      onClick={() => select(row.partId)}
+                    >
+                      Ver
+                    </button>
+                  </td>
                 </tr>
               ))}
             </React.Fragment>

@@ -73,7 +73,8 @@ class TableOwnershipTest {
             "sales" to setOf("product_sale", "sale_dispatch", "sale_return_event", "sales_management_posting", "sales_shift_event"),
             "stock" to setOf(
                 "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "finished_stock",
-                "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "piece_movement", "stock_account",
+                "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "piece_movement",
+                "piece_movement_author", "stock_account",
                 "stock_movement", "stock_reservation", "stock_reversal",
             ),
         )
@@ -157,7 +158,8 @@ class TableOwnershipTest {
         val grows = setOf(
             "access_audit", "operational_decision", "removed_record", "internal_order_cost", "management_posting", "shift_event",
             "draft", "publication", "external_lot_balance", "external_return", "external_shipment", "external_supplement",
-            "outsourcing_management_posting", "piece_movement", "finished_kit_receipt", "finished_kit_receipt_author", "kit_correction",
+            "outsourcing_management_posting", "piece_movement", "piece_movement_author", "finished_kit_receipt",
+            "finished_kit_receipt_author", "kit_correction",
             "kit_correction_author", "order_label", "production_order", "production_shift_event", "production_stage_name",
             "production_stage_report", "stage_report_author", "production_report_material", "production_report_reversal",
             "production_closure_material",

@@ -10074,6 +10074,15 @@ export interface components {
             orderNumber?: number;
             /** @description O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS */
             reversible: boolean;
+            /**
+             * Format: date-time
+             * @description Quando o movimento foi lançado, em UTC
+             */
+            createdAt?: string;
+            /** @description Quem lançou; ausente sem stock.data.people e no movimento de sistema sem conta */
+            actorName?: string;
+            /** @description No estorno, o tipo do movimento que ele desfaz; ausente nos demais */
+            originKind?: string;
         };
         /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
         PartEntryPage: {

@@ -153,6 +153,21 @@ class PartStockRulesTest {
         assertFalse("orderNumber" in json.writeValueAsString(numbered.history.items[1]))
     }
 
+    /** A2-28 (dia na fábrica): cada linha diz quando e quem lançou, e o estorno diz o que desfez; a pessoa só com `stock.data.people`. */
+    @Test fun theHistorySaysWhenWhoAndWhatAReversalUndid() {
+        val at = java.time.Instant.parse("2026-12-11T13:30:00Z")
+        val undo = PartEntry(id(), part, PartMoveKind.REVERSAL, 2, -2, 0, "Lançado a mais", id(), false, createdAt = at)
+        val history = Page(listOf(undo.copy(actorName = "Ana", originKind = PartMoveKind.GAIN)), null)
+        val sheets = PartSheets(emptyMap(), emptyMap())
+        val detail = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), null, emptyList(), null, sheets, noStages, history)
+        val shown = json.writeValueAsString(detail.people(true).history.items.single())
+        assertTrue(""""createdAt":"2026-12-11T13:30:00Z"""" in shown, shown)
+        assertTrue(""""actorName":"Ana"""" in shown && """"originKind":"gain"""" in shown, shown)
+        val hidden = detail.people(false).history.items.single()
+        assertEquals(listOf<Any?>(null, PartMoveKind.GAIN, at), listOf(hidden.actorName, hidden.originKind, hidden.createdAt))
+        assertFalse("actorName" in json.writeValueAsString(PartEntry(id(), part, PartMoveKind.GAIN, 1, 1, 0, "Achado", null, false)))
+    }
+
     private fun sheet(product: UUID, name: String, version: Int, vararg lines: Pair<UUID?, Int>, output: PublishedOutput? = null) =
         ProductionSheet(
             PublishedProduct(product, name, name, version, output?.unitCode),

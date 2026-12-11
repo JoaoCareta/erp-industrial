@@ -7913,7 +7913,10 @@
           "unitCost": {"type": "string", "description": "Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs"},
           "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"},
           "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS do movimento de sistema; ausente nos manuais"},
-          "reversible": {"type": "boolean", "description": "O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS"}
+          "reversible": {"type": "boolean", "description": "O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS"},
+          "createdAt": {"type": "string", "format": "date-time", "description": "Quando o movimento foi lançado, em UTC"},
+          "actorName": {"type": "string", "description": "Quem lançou; ausente sem stock.data.people e no movimento de sistema sem conta"},
+          "originKind": {"type": "string", "description": "No estorno, o tipo do movimento que ele desfaz; ausente nos demais"}
         },
         "required": [
           "id",

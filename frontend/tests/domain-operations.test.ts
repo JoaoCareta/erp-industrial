@@ -130,6 +130,14 @@ describe("movimentos de peças", () => {
     expect(moveTitle({ kind: "opening", orderNumber: null })).toBe("Inventário inicial");
   });
 
+  test("o estorno diz qual movimento desfez (A2-28)", () => {
+    expect(moveTitle({ kind: "reversal", originKind: "gain" })).toBe("Estorno de ajuste para mais");
+    expect(moveTitle({ kind: "reversal", originKind: "excess", orderNumber: 19 })).toBe(
+      "Estorno de excedente da OS-0019",
+    );
+    expect(moveTitle({ kind: "loss", originKind: "gain" })).toBe("Perda confirmada");
+  });
+
   test("rótulo da peça mostra a etapa ou pronta", () => {
     expect(stockStageLabel(null)).toBe("pronta");
     expect(stockStageLabel(undefined)).toBe("pronta");
