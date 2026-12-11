@@ -30,7 +30,10 @@ type Handler = (path: string, init: RequestInit) => unknown;
 const covered = [
   { materialId: "mdf", name: "Placa de MDF", unitCode: "PL", required: "30", available: "100", shortage: "0" },
 ];
-/** Necessário, disponível e falta que o servidor devolve para a OS e para a prévia da criação (composição, 5.4). */
+/**
+ * Necessário, disponível e falta que o servidor devolve para a OS e para a prévia da criação (composição, 5.4); uma função
+ * devolve a resposta inteira, como a recusa.
+ */
 let availability: unknown = covered;
 const noEconomy = { saving: null, excess: null, net: null, materials: [] };
 /** Economia, Excesso e Economia líquida que o servidor devolve para a OS (Economia). */
@@ -65,7 +68,7 @@ function portal(handler: Handler, actions = grants, managed = false) {
       if (url.endsWith("/team")) return new Response("[]");
       if (url.endsWith("/consumption")) return new Response(JSON.stringify(economy));
       if (/production-orders\/(materials\?|[^/]+\/materials$)/.test(url))
-        return new Response(JSON.stringify(availability));
+        return typeof availability === "function" ? availability() : new Response(JSON.stringify(availability));
       if (url.endsWith("/execution")) return new Response(JSON.stringify(progress));
       const result =
         url === "/api/me/context"
@@ -987,4 +990,20 @@ test("a recusa da conferência anterior some enquanto a nova entrada grava", asy
   expect(screen.queryByText(/Entrada recusada/)).toBeNull();
   await act(async () => answer(new Response(JSON.stringify({ received: 5, remaining: 95, stock: 5 }))));
   expect(await screen.findByText("Entrada confirmada de 5 kits.")).toBeTruthy();
+});
+
+/** Varredura V15: o lote da Nova OS para no teto do servidor, o aviso fala em kits e a recusa da prévia fica junto do campo. */
+test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto do campo", async () => {
+  const reads: string[] = [];
+  availability = () => new Response(JSON.stringify({ error: "Ficha publicada ausente" }), { status: 404 });
+  portal((path) => {
+    reads.push(path);
+    return path === base ? page([]) : path === catalog ? [product] : draft;
+  });
+  await newOrder();
+  expect((await screen.findByRole("alert")).textContent).toBe("Ficha publicada ausente");
+  expect(screen.getByLabelText("Quantidade de kits").getAttribute("max")).toBe("1000000");
+  await enter("Quantidade de kits", "1000001");
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
+  expect(screen.getByRole("button", { name: "Criar OS" })).toBeTruthy();
 });

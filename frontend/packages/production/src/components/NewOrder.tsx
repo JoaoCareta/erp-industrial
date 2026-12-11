@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { refusalDetail } from "@erp/shared/api/http";
-import { INT_MAX } from "@erp/shared/commands/intent";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
@@ -10,6 +9,7 @@ import { createOrder, productionPaths } from "../api";
 import { parseCreate, type CreateIntent } from "../domain/intents";
 import {
   initialChoice,
+  LOT_MAX,
   lotUnit,
   publishedChoices,
   type CreateOrder,
@@ -65,18 +65,25 @@ export function NewOrder({ start }: Readonly<{ start?: OrderStart }>) {
   );
 }
 
-/** O mesmo aviso de falta da OS, antes de criá-la: a versão e o lote escolhidos contra o saldo livre de hoje. */
+/**
+ * O mesmo aviso de falta da OS, antes de criá-la: a versão e o lote escolhidos contra o saldo livre de hoje. O lote fora de 1
+ * a [LOT_MAX] e a recusa do servidor aparecem junto do campo, no lugar do aviso.
+ */
 function ShortagePreview({
   productId,
   version,
   quantity,
-}: Readonly<{ productId: string; version: number; quantity: string }>) {
+  unit,
+}: Readonly<{ productId: string; version: number; quantity: string; unit: string }>) {
   const lot = Number(quantity);
-  const valid = Number.isInteger(lot) && lot >= 1 && lot <= INT_MAX;
+  const valid = Number.isInteger(lot) && lot >= 1 && lot <= LOT_MAX;
   const preview = useRead<MaterialAvailability[]>(
     useApi(),
     valid ? productionPaths.preview(productId, version, quantity) : null,
   );
+  if (quantity && !valid)
+    return <p role="alert">{"Informe de 1 a " + integerFormat.format(LOT_MAX) + " " + unit + " na OS."}</p>;
+  if (preview.refusal) return <p role="alert">{preview.refusal}</p>;
   return <ShortageAlert rows={preview.value} />;
 }
 
@@ -158,14 +165,21 @@ function OrderForm({
             type="number"
             inputMode="numeric"
             min="1"
-            max={INT_MAX}
+            max={LOT_MAX}
             step="1"
             required
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
           />
         </label>
-        {selected && <ShortagePreview productId={productId} version={selected.version} quantity={quantity} />}
+        {selected && (
+          <ShortagePreview
+            productId={productId}
+            version={selected.version}
+            quantity={quantity}
+            unit={outputUnit ?? "kits"}
+          />
+        )}
         <button type="submit" disabled={!version}>
           Criar OS
         </button>

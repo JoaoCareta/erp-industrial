@@ -22,6 +22,8 @@ export type PublishedProduct = {
   outputUnitCode?: string | null;
 };
 export type CreateOrder = { productId: string; version: number; quantity: number };
+/** O maior lote de uma OS, o `Caps.KITS` do back: o campo da Nova OS para nele. */
+export const LOT_MAX = 1_000_000;
 export type OrderStatus = "draft" | "released" | "closed";
 export type OrderMaterial = { materialId: string; name: string; unitCode: string; perKit: string; required: string };
 export type MaterialShortage = { materialId: string; name: string; unitCode: string; quantity: string };
