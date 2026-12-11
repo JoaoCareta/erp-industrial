@@ -688,6 +688,17 @@ test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal 
     expect(name().getAttribute("aria-invalid")).toBe("true");
   }
 });
+test("corrigido o preço base, a recusa e a marca do campo saem antes de salvar de novo", async () => {
+  fixture();
+  await openProduct();
+  const base = () => screen.getByLabelText("Preço base por kit (R$)");
+  fireEvent.change(base(), { target: { value: "0" } });
+  click("Salvar preço base");
+  await screen.findByText("Informe um preço maior que zero.");
+  fireEvent.change(base(), { target: { value: "49,90" } });
+  expect(screen.queryByText("Informe um preço maior que zero.")).toBeNull();
+  expect(base().getAttribute("aria-invalid")).toBe("false");
+});
 test("o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado", async () => {
   const { api } = fixture();
   await openProduct();

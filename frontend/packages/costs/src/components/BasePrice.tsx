@@ -42,6 +42,8 @@ export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
     <form
       key={String(saved)}
       className="base-price"
+      // Mudar o valor começa outra ação: a recusa e a marca do campo saem, como no editor do canal.
+      onChange={() => setStatus(null)}
       onSubmit={(e) => {
         e.preventDefault();
         void save(e.currentTarget);
