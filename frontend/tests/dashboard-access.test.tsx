@@ -101,6 +101,31 @@ test("painel acompanha concessões de módulo, setor e valores financeiros", asy
   expect(screen.queryByText(/Compras líquidas/)).toBeNull();
 });
 
+test("sem nenhum movimento liberado, o painel avisa no lugar das datas e não consulta os movimentos", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path.startsWith("dashboard/current/")) return { asOf: "2026-11-28T18:00:00Z", rows: [] };
+    if (path === "dashboard/changes") return new Promise(() => {});
+    return [];
+  });
+  const actions: Action[] = ["dashboard.unit", "purchases.unit", "purchases.write.unit", "planning.unit", "stock.unit"];
+  render(
+    <PlantSessionContext.Provider
+      value={{
+        plant: { id: "f", name: "Fábrica", groupName: "Grupo", actions, sectors: [], managed: true },
+        accountId: "carla",
+        api: api as unknown as ApiClient,
+        navigate: vi.fn(),
+      }}
+    >
+      <ShiftDashboard />
+    </PlantSessionContext.Provider>,
+  );
+  // Dia na fábrica, A1-44: antes, só as datas e o fuso, sem nada embaixo.
+  expect(await screen.findByText(/^Nenhum movimento do período está liberado para o seu perfil\./)).toBeTruthy();
+  expect(screen.queryByLabelText("Início do período")).toBeNull();
+  expect(api.mock.calls.some(([path]) => path.startsWith("dashboard?"))).toBe(false);
+});
+
 test("trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos", async () => {
   let manager = true;
   const token = vi.fn(async () => "mesma-sessao");

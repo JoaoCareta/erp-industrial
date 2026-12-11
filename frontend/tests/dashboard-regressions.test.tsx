@@ -115,7 +115,8 @@ test("o painel usa o dia da fábrica e descarta valores e movimentos de um perí
 
 test("preenchimento automático aplica as duas datas e mantém o período ao atualizar", async () => {
   const api = vi.fn<(path: string) => Promise<unknown[]>>(async () => []);
-  renderWithPlant(<ShiftDashboard />, { api, actions: [] });
+  // Com algum movimento liberado: sem nenhum, o período nem mostra as datas (Dia na fábrica, A1-44).
+  renderWithPlant(<ShiftDashboard />, { api, actions: ["purchases.read"] });
   for (const [label, value] of [
     ["Início do período", "2026-01-01"],
     ["Fim do período", "2026-01-31"],

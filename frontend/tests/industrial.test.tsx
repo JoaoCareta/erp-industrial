@@ -816,7 +816,9 @@ test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Painel",
       Painel: <ShiftDashboard />,
       Correções: <KitRecount orderId="os" refresh={() => {}} />,
     };
-    show(components[name], fn, name === "Planejamento" ? ["stock.read"] : []);
+    // O Painel sem nenhum movimento liberado não consulta o período (Dia na fábrica, A1-44): a compra liberada consulta.
+    const actions: Record<string, Action[]> = { Planejamento: ["stock.read"], Painel: ["purchases.read"] };
+    show(components[name], fn, actions[name] ?? []);
     const retry = (await screen.findAllByRole("button", { name: "Tentar novamente" }))[0];
     const calls = fn.mock.calls.length;
     fireEvent.click(retry);

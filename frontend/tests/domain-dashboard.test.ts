@@ -89,6 +89,27 @@ describe("acesso ao painel", () => {
     expect(readable(bare.canRead)).toEqual([]);
     expect(shown(bare.showKind)).toEqual([]);
   });
+
+  test("sem nenhum movimento liberado, o período avisa em vez de ficar vazio; a compra diz o campo que falta", () => {
+    // Dia na fábrica, A1-44: a Compras tem o painel e Compras, mas não o campo de preços do Painel.
+    const buyer: Action[] = ["dashboard.unit", "purchases.unit", "planning.unit", "stock.unit"];
+    expect(dashboardAccess({ actions: buyer, managed: true }).periodNotice).toBe(
+      "Nenhum movimento do período está liberado para o seu perfil. " +
+        'As compras aparecem com "Preços e valores comerciais" do Painel do turno liberado no perfil.',
+    );
+    expect(dashboardAccess({ actions: ["dashboard.unit", "stock.unit"], managed: true }).periodNotice).toBe(
+      "Nenhum movimento do período está liberado para o seu perfil.",
+    );
+    expect(dashboardAccess({ actions: ["stock.read"] }).periodNotice).toBe(
+      "Nenhum movimento do período está liberado para o seu perfil.",
+    );
+    expect(dashboardAccess({ actions: [...buyer, "dashboard.data.prices"], managed: true }).periodNotice).toBeNull();
+    expect(dashboardAccess({ actions: ["dashboard.unit", "orders.unit"], managed: true }).periodNotice).toBeNull();
+    expect(dashboardAccess({ actions: ["purchases.read"] }).periodNotice).toBeNull();
+    expect(
+      dashboardAccess({ actions: ["dashboard.management", "outsourcing.read"], managed: false }).periodNotice,
+    ).toBeNull();
+  });
 });
 
 describe("indicadores", () => {
