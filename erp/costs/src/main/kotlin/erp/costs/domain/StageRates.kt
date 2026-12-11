@@ -22,4 +22,9 @@ object StageRates {
             stage to moneyText(rate, Caps.UNIT_PRICE) { "Informe o $REAL_SYMBOL/hora de $stage com até duas casas decimais" }.amount
         }
     }
+
+    /** O que o histórico de acessos registra: cada etapa alterada com a taxa (`Corte: 10.50`); a vírgula fica com a tela. */
+    fun audited(changed: Map<String, BigDecimal>) = changed.entries.joinToString(" · ") { (stage, rate) ->
+        "$stage: ${rate.toPlainString()}"
+    }
 }

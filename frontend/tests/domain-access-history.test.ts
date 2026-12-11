@@ -130,3 +130,25 @@ test("o histórico nomeia o perfil e o setor já excluídos pelo que o servidor 
   expect(historyTarget("eduk/ra-setor-lista-2", names)).toBe("RA Setor Lista 2");
   expect(historyTarget("eduk/corte", names)).toBe("Corte");
 });
+
+/** Revalidação da V12: canal, condição do produto, preço base, R$/hora e estornos chegam legíveis, com R$ e % da tela. */
+test("o histórico mostra as alterações de Custos em campos e os estornos pelo nome", () => {
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  expect(historyReason("channel=Loja;active=true;commission=1234;payment=355;tax=", names)).toBe(
+    "Canal: Loja · Habilitado: sim · Comissão: 12,34% · Meio de pagamento: 3,55% · Imposto: em branco",
+  );
+  expect(historyReason("channel=Loja;name=Loja Centro;fixed=355", names)).toBe(
+    "Canal: Loja · Nome: Loja Centro · Taxa fixa: R$ 3,55",
+  );
+  expect(historyReason("product=Kit Vila;channel=Shopee;ref=2990;fixedOverride=", names)).toBe(
+    "Produto: Kit Vila · Canal: Shopee · Preço de referência: R$ 29,90 · Taxa fixa específica: em branco",
+  );
+  expect(historyReason("product=Kit Vila;price=2990", names)).toBe("Produto: Kit Vila · Preço base: R$ 29,90");
+  expect(historyReason("B-Secagem: 30.00 · Corte: 10.50", names)).toBe("B-Secagem: 30,00 · Corte: 10,50");
+  expect(historyReason("Estorno do movimento de Placa de MDF: -10.000000", names)).toBe(
+    "Estorno do movimento de Placa de MDF: -10",
+  );
+  expect(historyReason("Estorno do apontamento de 4 em Corte na OS 12", names)).toBe(
+    "Estorno do apontamento de 4 em Corte na OS-0012",
+  );
+});

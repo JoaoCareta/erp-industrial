@@ -273,6 +273,23 @@ class SalesChannelSettingsTest @Autowired constructor(
         // Gravar e apagar publicam o fato; repetir o mesmo preço ou recusar não publica (C9).
         val changed = BasePriceChanged(PlantId(plant), p)
         assertEquals(listOf(changed, changed), events.stream(BasePriceChanged::class.java).toList())
+        // Revalidação da V12: o histórico grava canal, produto e valores em campos, com o nome; a tela põe R$ e %.
+        assertEquals(
+            "channel=Mercado Livre;active=true;commission=1500;fixed=400",
+            db.queryForObject(
+                "select reason from access_audit where action='costs.channel.change' and target=? order by id desc limit 1",
+                String::class.java,
+                "$plant/ml",
+            ),
+        )
+        assertEquals(
+            listOf("product=Relógio;channel=Mercado Livre;ref=5300;fixedOverride=250", "product=Relógio;price=3590", "product=Relógio;price="),
+            db.queryForList(
+                "select reason from access_audit where action in ('costs.listing.change','costs.base-price.change') and target like ? order by id",
+                String::class.java,
+                "$plant/$p%",
+            ),
+        )
     }
 
     @Test fun salesTermsBasePriceAndStageRatesHideWhatThePersonCannotSee() {

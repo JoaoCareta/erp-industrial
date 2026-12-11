@@ -120,7 +120,7 @@ class CostingService(
         val changed = StageRates.validate(input).filter { (stage, rate) -> stored[stage] != rate }
         if (changed.isEmpty()) return
         rates.store(plant, changed)
-        audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, changed.toString())
+        audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, StageRates.audited(changed))
         events.publishEvent(StageRatesChanged(plant, changed.keys))
     }
 }

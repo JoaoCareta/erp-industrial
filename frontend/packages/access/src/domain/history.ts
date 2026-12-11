@@ -2,6 +2,7 @@ import { formatDate } from "@erp/shared/format/dates";
 import { orderNumber } from "@erp/shared/format/order";
 import { actionLabel } from "./actionLabels";
 import type { AccessModule } from "./administration";
+import { FIELDS, historyFields } from "./historyFields";
 
 /**
  * Rótulos do histórico de acessos (`access_audit.action`); o que não estiver aqui usa o nome da permissão no catálogo
@@ -84,17 +85,6 @@ const words: Record<string, string> = {
   true: "sim",
   false: "não",
 };
-const sectorFields: Record<string, string> = {
-  productionStep: "Etapa da produção",
-  cutting: "Corte a laser",
-  parameters: "Parâmetros",
-};
-const parameterKinds: Record<string, string> = {
-  time: "Tempo",
-  material: "Material",
-  info: "Informativo",
-  number: "Número",
-};
 /** O cadastro excluído (`catalog/material/{id}`) pelo tipo; o código e o nome vêm no motivo. */
 const catalogKinds: Record<string, string> = {
   category: "Família do material",
@@ -154,38 +144,13 @@ export function historyTarget(target: string, names: HistoryNames): string {
 }
 
 /**
- * O motivo como a tela mostra: a troca (`allow → deny`, `- → {perfil}`) em palavras e nomes, a alteração do setor em
- * campos, os ids citados pelo nome, os números com vírgula, a data em dd/mm/aaaa e a OS pelo número.
+ * O motivo como a tela mostra: a troca (`allow → deny`, `- → {perfil}`) em palavras e nomes, a alteração do setor, do canal e
+ * do preço em campos ([historyFields]), os ids citados pelo nome, os números com vírgula, a data em dd/mm/aaaa e a OS pelo número.
  */
 export function historyReason(reason: string, names: HistoryNames): string {
-  if (reason.startsWith("productionStep=")) return sectorChange(reason);
+  if (FIELDS.test(reason)) return historyFields(reason);
   return reason
     .split(ARROW)
     .map((side) => phrase(side, names))
     .join(" → ");
-}
-
-/** `productionStep=true;cutting=false;parameters=Tempo:time`, como o setor alterado grava. */
-function sectorChange(reason: string): string {
-  return reason
-    .split(";")
-    .map((field) => {
-      const [key, value = ""] = field.split("=");
-      return (
-        (sectorFields[key] ?? key) + ": " + (key === "parameters" ? parameterList(value) : (words[value] ?? value))
-      );
-    })
-    .join(" · ");
-}
-
-function parameterList(list: string): string {
-  if (!list) return "nenhum";
-  return list
-    .split(",")
-    .map((parameter) => {
-      const cut = parameter.lastIndexOf(":");
-      const kind = parameter.slice(cut + 1);
-      return `${parameter.slice(0, cut)} (${parameterKinds[kind] ?? kind})`;
-    })
-    .join(", ");
 }

@@ -75,6 +75,22 @@ class CostRulesTest {
 
     private fun reais(text: String) = Money.of(text.toBigDecimal())
 
+    /** Revalidação da V12: o histórico grava a alteração do canal e do preço em campos, sem o objeto do Kotlin; a tela põe R$ e %. */
+    @Test fun channelAndPriceChangesAreAuditedAsFields() {
+        val rates = RatesChange(commission = Replacement(1234), payment = Replacement(355), tax = Replacement(null))
+        assertEquals(
+            "channel=Loja;active=true;commission=1234;payment=355;tax=",
+            ChannelChange(active = true, rates = rates).audited("Loja"),
+        )
+        assertEquals("channel=Loja;name=Loja Centro", ChannelChange(name = "Loja Centro").audited("Loja"))
+        assertEquals(
+            "product=Kit Vila;channel=Shopee;ref=2990;fixedOverride=",
+            ListingChange(Replacement(2990), Replacement(null)).audited("Kit Vila", "Shopee"),
+        )
+        assertEquals("product=Kit Vila;price=2990", SalesChannels.auditedBasePrice("Kit Vila", 2990))
+        assertEquals("product=Kit Vila;price=", SalesChannels.auditedBasePrice("Kit Vila", null))
+    }
+
     /** O excedente do subproduto aprovado na conferência é unidade boa: o mesmo total da OS se divide por mais unidades. */
     @Test fun approvedExcessLowersTheFinalUnitCost() {
         val basis = InternalCost(BigDecimal("1.00"), "Ficha", Money.of(BigDecimal("105")))

@@ -95,9 +95,32 @@ data class RatesChange(
     val tax: Replacement<Long?>? = null,
 )
 
-data class ChannelChange(val name: String? = null, val active: Boolean? = null, val rates: RatesChange? = null)
+data class ChannelChange(val name: String? = null, val active: Boolean? = null, val rates: RatesChange? = null) {
+    /** O que o histórico de acessos registra: o canal pelo nome e os campos enviados ([auditedFields]). */
+    fun audited(channel: String) = auditedFields(
+        "channel" to channel,
+        "name" to name,
+        "active" to active,
+        "commission" to rates?.commission,
+        "fixed" to rates?.fixed,
+        "payment" to rates?.payment,
+        "tax" to rates?.tax,
+    )
+}
 
-data class ListingChange(val ref: Replacement<Long?>? = null, val fixedOverride: Replacement<Long?>? = null)
+data class ListingChange(val ref: Replacement<Long?>? = null, val fixedOverride: Replacement<Long?>? = null) {
+    /** O que o histórico de acessos registra: o produto e o canal pelo nome e os campos enviados ([auditedFields]). */
+    fun audited(product: String, channel: String) =
+        auditedFields("product" to product, "channel" to channel, "ref" to ref, "fixedOverride" to fixedOverride)
+}
+
+/**
+ * Alteração para o histórico de acessos: `chave=valor;...`, só os campos enviados, com o valor gravado (pontos-base,
+ * centavos) e vazio no que foi apagado. O rótulo, o `%` e o `R$` ficam com a tela.
+ */
+private fun auditedFields(vararg fields: Pair<String, Any?>) = fields.filter { it.second != null }.joinToString(";") { (key, value) ->
+    "$key=${if (value is Replacement<*>) value.value ?: "" else value}"
+}
 
 /* Inline como o `notFound` do kernel: o desvio que termina na recusa fica no método de quem chama. */
 @Suppress("NOTHING_TO_INLINE")
@@ -157,6 +180,9 @@ object SalesChannels {
         ensure(active) { "Canal de venda desabilitado" }
         return name
     }
+
+    /** O preço base para o histórico de acessos, em campos como [ChannelChange.audited]; vazio quando apagado. */
+    fun auditedBasePrice(product: String, cents: Long?) = auditedFields("product" to product, "price" to Replacement(cents))
 
     /** Preço base positivo, em centavos, até o teto; nulo apaga. */
     fun requireBasePrice(cents: Long?) =

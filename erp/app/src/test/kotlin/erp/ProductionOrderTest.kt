@@ -1215,6 +1215,15 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
         assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
+        // Revalidação da V12: o estorno do movimento cita o material e a quantidade, sem o id do movimento.
+        assertEquals(
+            listOf("Estorno do movimento de Placa de MDF: -10.000000"),
+            db.queryForList(
+                "select reason from access_audit where action='stock.reverse' and target like ?",
+                String::class.java,
+                "$plant/$material/%",
+            ),
+        )
     }
 
     /**
@@ -3442,7 +3451,9 @@ class ProductionOrderTest @Autowired constructor(
             String::class.java,
             "$plant/$id",
         )
-        assertEquals(listOf("Estorno do apontamento $report"), audited)
+        // Revalidação da V12: o motivo cita a etapa, a quantidade e a OS pelo número, sem o id do apontamento.
+        val number = db.queryForObject("select plant_number from production_order where id=?", Long::class.java, id)
+        assertEquals(listOf("Estorno do apontamento de 4 em Corte na OS $number"), audited)
         assertEquals(1, events.stream(StageReportReversed::class.java).filter { it.reportId == report }.count())
         val twice = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report), 409)
         assertEquals("Apontamento já estornado", twice["error"].stringValue())

@@ -35,4 +35,10 @@ class StageRatesTest {
         val cents = assertThrows<DomainError.Invalid> { StageRates.validate(mapOf("Corte" to "0.001")) }
         assertEquals("Informe o R$/hora de Corte com até duas casas decimais", cents.message)
     }
+
+    /** Revalidação da V12: o histórico grava cada etapa com a taxa, sem o mapa do Kotlin; a tela põe a vírgula. */
+    @Test fun changedRatesAreAuditedByStage() {
+        val rates = StageRates.validate(mapOf("B-Secagem" to "30", "Corte" to "10.5"))
+        assertEquals("B-Secagem: 30.00 · Corte: 10.50", StageRates.audited(rates))
+    }
 }

@@ -116,7 +116,8 @@ class MaterialLedgerService(
                 actor,
                 AuditedOperation.STOCK_REVERSAL,
                 "$plant/$material/${posting.source}",
-                "Estorno do movimento ${posting.source}",
+                // O histórico de acessos não lê o Estoque: o motivo leva o material e a quantidade, não o id do movimento.
+                "Estorno do movimento de ${account.name}: ${delta.value.toPlainString()}",
             )
         }
         coverage.cover(plant, listOf(material))
