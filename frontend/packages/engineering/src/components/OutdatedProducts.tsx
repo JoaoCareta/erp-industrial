@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { outdatedProductsPath, republishProduct, type OutdatedProduct } from "../api";
@@ -12,11 +13,14 @@ export function OutdatedProducts({ part, run }: Readonly<{ part: string; run: Ru
   const api = useApi();
   const canPublish = usePermission("engineering.publish");
   const read = useRead<OutdatedProduct[]>(api, outdatedProductsPath(part));
+  // A confirmação da última republicação fica mesmo quando a lista se esvazia.
+  const [done, setDone] = useState("");
   const products = read.value === "error" ? null : read.value;
-  if (!products?.length) return null;
+  if (!products?.length) return done ? <StatusLine>{done}</StatusLine> : null;
   const republish = (product: OutdatedProduct) =>
     void run(async () => {
-      await republishProduct(api, product);
+      const version = await republishProduct(api, product);
+      setDone(product.name + " V" + version + " publicado.");
       read.refresh();
     });
   return (
@@ -37,6 +41,7 @@ export function OutdatedProducts({ part, run }: Readonly<{ part: string; run: Ru
           </li>
         ))}
       </ul>
+      {done && <StatusLine>{done}</StatusLine>}
     </section>
   );
 }

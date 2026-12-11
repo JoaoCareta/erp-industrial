@@ -70,6 +70,7 @@ function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: Editabl
         submit={state.submit}
         cancel={() => state.setSheet(null)}
         onCatalog={onCatalog}
+        saved={state.saved}
       />
       {draft && (
         <KitPreview product={product} draft={draft}>
@@ -109,6 +110,7 @@ function ProductSheet({ state, all, run, onCatalog }: SheetProps & Readonly<{ ru
           </button>
         ))}
       </div>
+      {!sheet && state.saved && <StatusLine>{state.saved}</StatusLine>}
       {view && !sheet && <PublishedSheet key={view.version} view={view} />}
       {canEdit && <StartEditing state={state} convert={() => setConversion("open")} />}
       {conversion === "done" && (

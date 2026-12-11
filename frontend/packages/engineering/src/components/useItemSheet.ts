@@ -4,7 +4,7 @@ import { itemSheetApi, type DraftRef, type SheetOwner } from "../api";
 import type { RouteSector } from "../domain/sheet";
 import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
-import type { Run } from "./useRun";
+import { DRAFT_SAVED, sheetPublished, type Run } from "./useRun";
 
 /**
  * Como a ficha de um tipo de cadastro vai e volta do editor ([E]): o publicado ([S]) vira editor, a primeira ficha começa
@@ -34,6 +34,12 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   const [draft, setDraft] = useState<Draft<E> | null>(null);
   const [versions, setVersions] = useState<number[] | null>(null);
   const [view, setView] = useState<V | null>(null);
+  // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
+  const [saved, setSaved] = useState("");
+  const change = (next: E | null) => {
+    setSaved("");
+    setSheet(next);
+  };
   const resumable = draft && draft.baseVersion === view?.version ? draft : null;
   const latest = versions?.length ? Math.max(...versions) : undefined;
 
@@ -54,7 +60,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   };
   const choose = (id: string) => {
     setItem(id);
-    setSheet(null);
+    change(null);
     setDraft(null);
     setView(null);
     setVersions(null);
@@ -71,20 +77,21 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
       const clean = draft?.saved === sheet && !draft.rounded ? draft : null;
       const next = clean ?? (await sheets.saveDraft(item, draft, model.request(sheet)));
       setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
-      if (!publish) return;
-      await sheets.publishDraft(item, next);
+      if (!publish) return setSaved(DRAFT_SAVED);
+      const version = await sheets.publishDraft(item, next);
       setDraft(null);
       setSheet(null);
+      setSaved(sheetPublished(version));
       await showLatest(item);
     });
   const consult = (version: number) =>
     run(async () => {
       setView(await sheets.version<V>(item, version));
-      setSheet(null);
+      change(null);
     });
   const edit = () => {
     setDraft(resumable);
-    setSheet(resumable?.saved ?? (view ? model.edit(view.sheet, sectors) : model.first()));
+    change(resumable?.saved ?? (view ? model.edit(view.sheet, sectors) : model.first()));
   };
   let editLabel = "Criar composição";
   if (resumable) editLabel = "Retomar rascunho";
@@ -96,7 +103,8 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
     versions,
     view,
     latest,
-    setSheet,
+    saved,
+    setSheet: change,
     choose,
     submit,
     consult,

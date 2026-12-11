@@ -94,7 +94,8 @@ async function openPart(versions: number[], actions: Action[], costs: Record<str
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (method && method !== "GET") {
       write(path, method, data === undefined ? undefined : JSON.parse(toJson(data)));
-      return { id: "d1", revision: 1 };
+      // A publicação e a republicação devolvem o número da versão publicada.
+      return path.endsWith("publication") ? 4 : { id: "d1", revision: 1 };
     }
     return reads[path] ?? [];
   });
@@ -199,6 +200,7 @@ test("a peça republicada lista os produtos que usam a ficha anterior e publica 
     fireEvent.click(within(village).getByRole("button", { name: "Publicar nova versão" }));
   });
   expect(write).toHaveBeenCalledWith("products/vila/versions/3/republication", "POST", undefined);
+  expect(within(block).getByText("Vila Natalina 2 V4 publicado.")).toBeTruthy();
   // Publicar relê a lista; a conta não é exata, porque a tela pode reler mais de uma vez.
   const reads = () => api.mock.calls.filter(([path]) => path === "parts/chale/outdated-products").length;
   await waitFor(() => expect(reads()).toBeGreaterThanOrEqual(2));

@@ -1,6 +1,7 @@
 import React from "react";
 import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { Item } from "../domain/catalog";
 import { SheetForm } from "./SheetForm";
 import type { ItemSheet } from "./useItemSheet";
@@ -23,7 +24,27 @@ type Body<E, S, V extends { version: number; sheet: S }> = Pick<
   "per" | "state" | "published" | "fields"
 >;
 
-/** Versões, consulta, custo calculado e edição da ficha do cadastro escolhido; a versão mais recente mostra o custo. */
+/** Fora da edição: a confirmação da publicação e a versão consultada; a mais recente mostra o custo. */
+function ItemPublished<E, S, V extends { version: number; sheet: S }>(
+  props: Readonly<Pick<Body<E, S, V>, "per" | "state" | "published">>,
+) {
+  const { per, state, published } = props;
+  const { item, sheet, view } = state;
+  if (sheet) return null;
+  return (
+    <>
+      {state.saved && <StatusLine>{state.saved}</StatusLine>}
+      {view && (
+        <React.Fragment key={view.version}>
+          {published}
+          {view.version === state.latest && <UnitCost itemId={item} per={per} />}
+        </React.Fragment>
+      )}
+    </>
+  );
+}
+
+/** Versões, consulta, custo calculado e edição da ficha do cadastro escolhido. */
 function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Readonly<Body<E, S, V>>) {
   const { per, state, published, fields } = props;
   const canEdit = usePermission("engineering.edit");
@@ -38,19 +59,19 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
           </button>
         ))}
       </div>
-      {view && !sheet && (
-        <React.Fragment key={view.version}>
-          {published}
-          {view.version === state.latest && <UnitCost itemId={item} per={per} />}
-        </React.Fragment>
-      )}
+      <ItemPublished per={per} state={state} published={published} />
       {canEdit && state.canStartEditing && (
         <button type="button" onClick={state.edit}>
           {state.editLabel}
         </button>
       )}
       {canEdit && sheet && (
-        <SheetForm canPublish={canPublish} submit={state.submit} cancel={() => state.setSheet(null)}>
+        <SheetForm
+          canPublish={canPublish}
+          submit={state.submit}
+          cancel={() => state.setSheet(null)}
+          saved={state.saved}
+        >
           {fields}
         </SheetForm>
       )}

@@ -56,7 +56,8 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
     api: async <T,>(path: string, method?: string, data?: unknown) => {
       if (method && method !== "GET") {
         write(path, method, JSON.parse(toJson(data)));
-        return { id: "draft", revision: 1 } as T;
+        // A publicação devolve o número da versão publicada.
+        return (path.endsWith("/publication") ? 2 : { id: "draft", revision: 1 }) as T;
       }
       return (reads[path] ?? []) as T;
     },
@@ -619,4 +620,21 @@ test("a quantidade por kit da peça tem o teto do servidor: acima de 100.000 fic
     "POST",
     expect.objectContaining({ pieces: [{ partId: "casa", quantity: 100000, steps: [] }] }),
   );
+});
+
+test("salvar o rascunho e publicar a ficha confirmam na tela, e a confirmação some ao voltar a editar", async () => {
+  await openProduct();
+  change("Quantidade por kit", "3");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(screen.getByText("Rascunho salvo.")).toBeTruthy();
+  change("Quantidade por kit", "4");
+  expect(screen.queryByText("Rascunho salvo.")).toBeNull();
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  expect(screen.getByText("Ficha publicada: V2.")).toBeTruthy();
+  fireEvent.click(button("Editar composição"));
+  expect(screen.queryByText("Ficha publicada: V2.")).toBeNull();
 });

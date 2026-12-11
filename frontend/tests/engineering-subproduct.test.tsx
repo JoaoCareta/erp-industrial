@@ -89,7 +89,8 @@ async function openSubproduct(
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (method && method !== "GET") {
       write(path, method, JSON.parse(toJson(data)));
-      return { id: "d1", revision: 1 };
+      // A publicação devolve o número da versão publicada.
+      return path.endsWith("/publication") ? 1 : { id: "d1", revision: 1 };
     }
     return reads[path] ?? [];
   });
@@ -124,9 +125,11 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem m
     steps: [{ name: "Pintura", sectorId: "pintura", parameters: [time] }],
   };
   expect(write).toHaveBeenCalledWith("subproducts/pintada/drafts", "POST", body);
+  expect(screen.getByText("Rascunho salvo.")).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
+  expect(screen.getByText("Ficha publicada: V1.")).toBeTruthy();
   expect(write).toHaveBeenLastCalledWith("subproducts/pintada/drafts/d1/publication", "POST", { revision: 1 });
   expect(write).toHaveBeenCalledTimes(2);
 });

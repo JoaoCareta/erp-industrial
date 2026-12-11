@@ -65,8 +65,9 @@ export const openDraft = (api: ApiClient, product: string) =>
 export const removeDraft = (api: ApiClient, product: string, draft: DraftRef) =>
   api(urlPath("products", product, "drafts", draft.id) + "?revision=" + draft.revision, "DELETE");
 
+/** Publica o rascunho e devolve o número da versão publicada. */
 export const publishDraft = (api: ApiClient, product: string, draft: DraftRef) =>
-  api(urlPath("products", product, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });
+  api<number>(urlPath("products", product, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });
 
 /** Produto cuja última versão ([version]) congela uma ficha anterior da peça ([partVersion]) (composição, 4.5). */
 export type OutdatedProduct = { productId: string; code: string; name: string; version: number; partVersion: number };
@@ -99,6 +100,7 @@ export const itemSheetApi = (api: ApiClient, owner: SheetOwner) => ({
     draft
       ? api<DraftRef>(urlPath(owner, id, "drafts", draft.id), "PUT", { revision: draft.revision, sheet })
       : api<DraftRef>(urlPath(owner, id, "drafts"), "POST", sheet),
+  /** Publica o rascunho e devolve o número da versão publicada. */
   publishDraft: (id: string, draft: DraftRef) =>
-    api(urlPath(owner, id, "drafts", draft.id, "publication"), "POST", { revision: draft.revision }),
+    api<number>(urlPath(owner, id, "drafts", draft.id, "publication"), "POST", { revision: draft.revision }),
 });
