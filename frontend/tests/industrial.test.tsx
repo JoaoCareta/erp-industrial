@@ -592,7 +592,7 @@ test("correção identifica a conferência por data, conferente e quantidade e e
     p.endsWith("receipt-lines")
       ? [{ id: "rec", quantity: 30, effective: 30, revision: 0, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" }]
       : p.endsWith("finished-receipts")
-        ? { stock: 1 }
+        ? { received: 30, remaining: 70, stock: 1 }
         : page([
             {
               id: "a",
@@ -633,6 +633,36 @@ test("correção identifica a conferência por data, conferente e quantidade e e
   await field("Movimento que regularizou o saldo", "Entrada extra");
   await send("Conciliar divergência");
   await sent(m.fn, "a/resolution", { reason: "Entrada extra" });
+});
+/** Varredura V10: a correção que o servidor recusaria avisa antes de confirmar e não envia nada. */
+test("corrigir conferência avisa o total acima do lote e a recontagem igual antes de confirmar", async () => {
+  const lines = [
+    { id: "five", quantity: 5, effective: 5, revision: 0, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" },
+    { id: "three", quantity: 3, effective: 3, revision: 0, actor: "Ana", receivedAt: "2026-11-27T13:30:00Z" },
+  ];
+  const m = mock((p) =>
+    p.endsWith("receipt-lines")
+      ? lines
+      : p.endsWith("finished-receipts")
+        ? { received: 8, remaining: 2, stock: 8 }
+        : page([]),
+  );
+  show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
+  await field("Conferência original", "five|0");
+  await field("Quantidade recontada", "8");
+  await field("Motivo da correção", "Recontagem");
+  expect(
+    await screen.findByText("A correção passa do lote da OS: as conferências somariam 11 de no máximo 10 kits."),
+  ).toBeTruthy();
+  await send("Confirmar correção");
+  await field("Quantidade recontada", "5");
+  expect(await screen.findByText("A quantidade recontada é igual à vigente desta conferência.")).toBeTruthy();
+  await send("Confirmar correção");
+  expect(m.fn).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+  await field("Quantidade recontada", "7");
+  expect(await screen.findByText("Ajuste de 2 kits. Saldo projetado: 10.")).toBeTruthy();
+  await send("Confirmar correção");
+  await sent(m.fn, "os/corrections/", { receiptId: "five", revision: 0, counted: 7, reason: "Recontagem" });
 });
 test("conferências do intermediário mostram data, conferente e quantidades, sem o código interno", async () => {
   const m = mock((p) =>

@@ -32,6 +32,20 @@ export function recountPreview(receipts: ReceiptLine[], available: number, recei
   );
 }
 
+/**
+ * A correção que o servidor recusaria, dita antes de confirmar: a recontagem igual à vigente ou as conferências acima do
+ * [lot] da OS. Os kits com terceiros, que também saem do lote, só o servidor conhece.
+ */
+export function recountRefusal(receipts: ReceiptLine[], lot: number, receipt: string, counted: string): string {
+  const line = receipts.find((r) => receipt === r.id + "|" + r.revision);
+  if (!line || !counted) return "";
+  const delta = Number(counted) - line.effective;
+  if (delta === 0) return "A quantidade recontada é igual à vigente desta conferência.";
+  const total = receipts.reduce((sum, r) => sum + r.effective, 0) + delta;
+  if (total <= lot) return "";
+  return "A correção passa do lote da OS: as conferências somariam " + total + " de no máximo " + lot + " kits.";
+}
+
 /** Recontagem de uma conferência de kits. Saldo insuficiente abre divergência para conciliar. */
 export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; refresh: () => void }>) {
   const api = useApi();
@@ -50,6 +64,8 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
   if (!lines.value || !history.items || !balance.value) return <p>Consultando conferências…</p>;
   const receipts = lines.value;
   const available = balance.value.stock;
+  const lot = balance.value.received + balance.value.remaining;
+  const refusal = (v: Record<string, string>) => recountRefusal(receipts, lot, v.receipt, v.counted);
   return (
     <details className="no-print">
       <summary>Corrigir conferência</summary>
@@ -68,7 +84,8 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
           { name: "counted", label: "Quantidade recontada", kind: "integer", min: "0" },
           { name: "reason", label: "Motivo da correção", maxLength: 500 },
         ]}
-        preview={(v) => recountPreview(receipts, available, v.receipt, v.counted)}
+        preview={(v) => refusal(v) || recountPreview(receipts, available, v.receipt, v.counted)}
+        capture={(v) => (refusal(v) ? null : v)}
         submit={(key, v) => {
           const [receiptId, revision] = String(v.receipt).split("|");
           return recount(api, orderId, key, {
