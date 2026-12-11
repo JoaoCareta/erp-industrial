@@ -5,7 +5,6 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import { draftPreviewPath, type DraftRef } from "../api";
 
 type Preview = components["schemas"]["KitPreview"];
 
@@ -63,20 +62,20 @@ function Calculated({ preview }: Readonly<{ preview: Preview }>) {
   );
 }
 
-type Props = { product: string; draft: DraftRef; children?: React.ReactNode };
+/** [path]: o calculado do rascunho salvo, relido a cada [revision], ou o da versão publicada. */
+type Props = { path: string; revision?: number; children?: React.ReactNode };
 
 /**
- * O calculado do kit do rascunho salvo (composição, 4.8): os materiais com as seis casas que a OS reservaria e os minutos
- * por etapa, das peças pela ficha publicada delas e dos itens diretos. Só leitura; relê a cada revisão gravada. O custo do
- * kit ([children]) só aparece com todas as peças publicadas: com alguma pendente o servidor o recusa, e a falta já está
- * citada no calculado.
+ * O calculado do kit (composição, 4.8) do rascunho salvo ou da versão publicada: os materiais com as seis casas que a OS
+ * reservaria e os minutos por etapa, das peças pela ficha publicada delas e dos itens diretos. Só leitura. O custo do kit
+ * ([children]) só aparece com todas as peças publicadas: com alguma pendente o servidor o recusa, e a falta já está citada
+ * no calculado.
  */
-export function KitPreview({ product, draft, children }: Readonly<Props>) {
+export function KitPreview({ path, revision, children }: Readonly<Props>) {
   const api = useApi();
-  const result = useRead<Preview>(api, draftPreviewPath(product, draft.id), draft.revision);
+  const result = useRead<Preview>(api, path, revision);
   const value = result.value;
-  if (value === "error")
-    return <ReadError retry={result.reload} message="Não foi possível calcular o kit do rascunho." />;
+  if (value === "error") return <ReadError retry={result.reload} message="Não foi possível calcular o kit." />;
   if (value === null) return <StatusLine>Calculando o kit…</StatusLine>;
   return (
     <>

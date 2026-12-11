@@ -125,11 +125,7 @@ class SheetService(
     fun preview(group: GroupId, product: UUID, id: UUID): KitPreview {
         val draft = saved(group, product, id)
         val (kit, pending) = draft.previewing(published(group, draft))
-        val materials = kit.kitMaterials().map { line ->
-            val (material, unit) = line.names
-            PreviewMaterial(material.id, material.value.code, material.value.name, unit.value.code, Quantity.of(line.ledger()))
-        }
-        return KitPreview(materials, kit.stageMinutes().mapValues { Quantity.of(it.value) }, pending)
+        return kit.kitPreview(pending)
     }
 
     fun versions(group: GroupId, product: UUID) = sheets.versions(group, product)
@@ -139,6 +135,18 @@ class SheetService(
 
     fun publishedVersion(scope: RecordScope, product: UUID, version: Int): PublishedVersion =
         accounts.published(scope, version(scope.group, product, version))
+}
+
+/**
+ * O calculado do kit da cópia: os materiais com as seis casas que a OS reservaria e os minutos por etapa; [pending] são as
+ * peças fora da conta. Na versão publicada, o mesmo que o rascunho mostrava, com as fichas das peças dela e nenhuma pendente.
+ */
+fun PublicationSnapshot.kitPreview(pending: List<String> = emptyList()): KitPreview {
+    val materials = kitMaterials().map { line ->
+        val (material, unit) = line.names
+        PreviewMaterial(material.id, material.value.code, material.value.name, unit.value.code, Quantity.of(line.ledger()))
+    }
+    return KitPreview(materials, stageMinutes().mapValues { Quantity.of(it.value) }, pending)
 }
 
 /** Material do kit na prévia do rascunho, com a quantidade por kit que a OS reservaria (seis casas). */

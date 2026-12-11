@@ -49,6 +49,7 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
       materials: [{ material, unit }],
     },
     "products/kit/drafts/draft/preview": { materials: [], stageMinutes: {}, pending: [] },
+    "products/kit/versions/1/preview": { materials: [], stageMinutes: {}, pending: [] },
     ...more,
   };
   renderWithPlant(<EngineeringPage />, {
@@ -637,4 +638,21 @@ test("salvar o rascunho e publicar a ficha confirmam na tela, e a confirmação 
   expect(screen.getByText("Ficha publicada: V2.")).toBeTruthy();
   fireEvent.click(button("Editar composição"));
   expect(screen.queryByText("Ficha publicada: V2.")).toBeNull();
+});
+
+test("a versão publicada mostra os materiais do kit que vêm das fichas das peças e o custo do kit", async () => {
+  const cost = { version: 1, inputs: [], stages: [], materials: "3.00", labor: "0.00", total: "3.00", missing: [] };
+  const plate = { materialId: "pbp", code: "PBP", name: "Placa branca pintada", unitCode: "PL", perKit: "0.75" };
+  await openProduct(true, [], {
+    "products/kit/versions/1/preview": { materials: [plate], stageMinutes: { "Corte Laser": "0.3" }, pending: [] },
+    "costs/items/kit?method=average": { cost },
+  });
+  fireEvent.click(button("Cancelar edição"));
+  const materials = within(await screen.findByRole("region", { name: "Materiais do kit (calculado)" }));
+  expect(materials.getAllByRole("row").map((row) => row.textContent)).toEqual([
+    "MaterialPor kit",
+    "PBP · Placa branca pintada0,75 PL",
+  ]);
+  const kit = within(await screen.findByRole("region", { name: "Custo do kit" }));
+  expect(kit.getByText("Total por kit").nextSibling?.textContent).toBe("R$ 3,00");
 });

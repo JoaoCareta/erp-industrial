@@ -28,6 +28,7 @@ async function openProduct(draft: unknown, actions: Action[] = ["engineering.edi
     "products/kit/versions": [1],
     "products/kit/versions/1": { version: 1, product, sheet: published, parts: [], materials: [{ material, unit }] },
     "products/kit/drafts/d1/preview": { materials: [], stageMinutes: {}, pending: [] },
+    "products/kit/versions/1/preview": { materials: [], stageMinutes: {}, pending: [] },
   };
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (method === "DELETE") open = null;

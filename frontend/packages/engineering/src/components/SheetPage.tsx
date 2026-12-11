@@ -3,7 +3,8 @@ import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { Catalog, Item, Kind } from "../domain/catalog";
-import type { EditableSheet } from "../domain/sheet";
+import type { EditableSheet, Snapshot } from "../domain/sheet";
+import { draftPreviewPath, versionPreviewPath } from "../api";
 import { ConversionPanel } from "./ConversionPanel";
 import { DiscardDraft } from "./DiscardDraft";
 import { KitPreview } from "./KitPreview";
@@ -56,6 +57,21 @@ function StartEditing({ state, convert }: Readonly<{ state: State; convert: () =
   );
 }
 
+/**
+ * A versão consultada, com o calculado do kit que vem das fichas das peças congeladas nela; a mais recente mostra também o
+ * custo do kit, como a peça e o subproduto publicados.
+ */
+function PublishedKit({ product, view, latest }: Readonly<{ product: string; view: Snapshot; latest: number }>) {
+  return (
+    <React.Fragment key={view.version}>
+      <PublishedSheet view={view} />
+      <KitPreview path={versionPreviewPath(product, view.version)}>
+        {view.version === latest && <UnitCost itemId={product} per="kit" />}
+      </KitPreview>
+    </React.Fragment>
+  );
+}
+
 /** A composição em edição e, depois de salvo o rascunho, o calculado do kit e o custo do kit (composição, 4.8). */
 function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: EditableSheet }) {
   const canPublish = usePermission("engineering.publish");
@@ -73,7 +89,7 @@ function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: Editabl
         saved={state.saved}
       />
       {draft && (
-        <KitPreview product={product} draft={draft}>
+        <KitPreview path={draftPreviewPath(product, draft.id)} revision={draft.revision}>
           <UnitCost itemId={product} draft={draft.id} revision={draft.revision} per="kit" />
         </KitPreview>
       )}
@@ -111,7 +127,7 @@ function ProductSheet({ state, all, run, onCatalog }: SheetProps & Readonly<{ ru
         ))}
       </div>
       {!sheet && state.saved && <StatusLine>{state.saved}</StatusLine>}
-      {view && !sheet && <PublishedSheet key={view.version} view={view} />}
+      {view && !sheet && <PublishedKit product={state.product} view={view} latest={Math.max(...(versions ?? []))} />}
       {canEdit && <StartEditing state={state} convert={() => setConversion("open")} />}
       {conversion === "done" && (
         <StatusLine>Rascunhos criados: publique a ficha de cada peça e depois a do produto.</StatusLine>
