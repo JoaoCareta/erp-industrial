@@ -231,3 +231,33 @@ test("os movimentos mostram a data no formato do Brasil e a compra em reais", ()
   expect(within(purchases).queryByText(/2026-12-10|3\.00 R\$/)).toBeNull();
   view.unmount();
 });
+
+/** Varredura V17: o movimento de uma unidade fala no singular, inclusive o estorno de uma. */
+test("os movimentos de um kit e de uma peça falam no singular", () => {
+  const view = renderWithPlant(
+    <PeriodEvents
+      events={[
+        periodEvent("finished", "1", "kits"),
+        periodEvent("finished", "-1", "kits"),
+        periodEvent("finished", "1200", "kits"),
+        periodEvent("stage", "1", "peças"),
+        periodEvent("stage", "2", "peças"),
+        periodEvent("order", "1", "OS"),
+      ]}
+    />,
+    { api: vi.fn(), actions: ["production.read"] },
+  );
+  for (const text of [
+    "Casinha · 1 kit",
+    "Casinha · -1 kit",
+    "Casinha · 1.200 kits",
+    "Casinha · 1 peça",
+    "Casinha · 2 peças",
+  ]) {
+    const row = (_: string, node: Element | null) =>
+      node?.tagName === "LI" && node.textContent?.endsWith(text + "Abrir OS");
+    expect(screen.getByText(row)).toBeTruthy();
+  }
+  expect(screen.queryByText(/1 kits|1 peças/)).toBeNull();
+  view.unmount();
+});
