@@ -61,3 +61,25 @@ test("o resultado da reposição mostra as quantidades com vírgula e a unidade 
     await screen.findByText("Consumo no período: 0,39 C-L · Físico: 1,61 C-L · Disponível: 1,57 C-L · Repor"),
   ).toBeTruthy();
 });
+
+test("Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits", async () => {
+  const api = planning((path) => {
+    if (path.endsWith("/capacity"))
+      return {
+        kits: 5,
+        parts: [{ partId: "c", name: "Casinha", perKit: 2, ready: 10, reserved: 0, free: 10, kits: 5 }],
+      };
+    if (path.endsWith("/orders")) return [{ orderId: "os", orderNumber: 13, remaining: 10, separations: [] }];
+    return [];
+  });
+  renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 1 }} />, { api });
+  await field("OS da montagem", "os");
+  const kits = screen.getByLabelText<HTMLInputElement>("Kits para simular");
+  expect(kits.max).toBe("1000000");
+  await field("Kits para simular", "1000001");
+  expect(kits.validity.rangeOverflow).toBe(true);
+  expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 kits.");
+  await field("Kits para simular", "1000000");
+  expect(kits.validity.valid).toBe(true);
+  expect(screen.queryByRole("alert")).toBeNull();
+});

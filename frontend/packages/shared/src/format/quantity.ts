@@ -51,6 +51,12 @@ export function entryCovering(shortage: string, available = "0"): number {
   return Number((needed + LEDGER_UNIT - 1n) / LEDGER_UNIT);
 }
 
+/** O teto de kits de um lançamento, como o `Caps.KITS` do back. */
+export const KITS_MAX = 1_000_000;
+
+/** A faixa de kits de um lançamento, para o aviso do campo. */
+export const KITS_RANGE = "Informe de 1 a " + displayInteger(KITS_MAX) + " kits.";
+
 /** `1 kit`, `2 kits`. */
 export function kits(count: number): string {
   return count + (count === 1 ? " kit" : " kits");
