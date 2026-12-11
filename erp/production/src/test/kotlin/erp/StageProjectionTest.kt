@@ -81,7 +81,7 @@ class StageProjectionTest {
     }
 
     @Test fun removesUnknownAndAmbiguousStepsAndOrphanReports() {
-        val scoped = StageProjection(labels, false, { it == "paint" }, { _, _ -> true }) { false }
+        val scoped = StageProjection(labels, false, { it == "paint" }, { _, _ -> true }, mayReport = { false })
         val unknown = work.copy(pieces = listOf(piece.copy(steps = listOf(paint.copy(name = "Sem setor correspondente")))))
         assertNull(scoped.execution(unknown))
         val empty = work.copy(pieces = emptyList())
