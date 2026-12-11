@@ -313,14 +313,14 @@ test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o cu
   expect(kit.getByRole("heading", { name: "Custo do kit" })).toBeTruthy();
   expect(kit.getAllByRole("row").map((row) => row.textContent)).toEqual([
     "ItemPor kitCusto unitárioValor",
-    "Chalé A Branca1R$ 1,34R$ 1,34",
-    "Caixa1 CXR$ 2,00R$ 2,00",
-    "Corte Laser0,1 minR$ 60,00/hR$ 0,10",
+    "Chalé A Branca1R$\u00a01,34R$\u00a01,34",
+    "Caixa1 CXR$\u00a02,00R$\u00a02,00",
+    "Corte Laser0,1 minR$\u00a060,00/hR$\u00a00,10",
   ]);
   const sums = ["Materiais", "Mão de obra", "Total por kit"].map(
     (name) => kit.getByText(name).nextSibling?.textContent,
   );
-  expect(sums).toEqual(["R$ 3,34", "R$ 0,10", "R$ 3,44"]);
+  expect(sums).toEqual(["R$\u00a03,34", "R$\u00a00,10", "R$\u00a03,44"]);
 });
 
 /**

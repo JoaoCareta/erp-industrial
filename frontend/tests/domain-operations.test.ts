@@ -262,7 +262,7 @@ describe("remessas", () => {
   });
 
   test("texto do pagamento", () => {
-    expect(paymentText(lot({ releasedOn: "2026-12-01", quantity: 4 }))).toBe("R$ 10,00 liberados em 01/12/2026");
+    expect(paymentText(lot({ releasedOn: "2026-12-01", quantity: 4 }))).toBe("R$\u00a010,00 liberados em 01/12/2026");
     expect(paymentText(lot({ releasedOn: "2026-12-01", unitPrice: null, releaseOnCompletion: true }))).toBe(
       "Serviço liberado em 01/12/2026",
     );
@@ -270,7 +270,7 @@ describe("remessas", () => {
       "A liberação aguarda a conclusão do lote.",
     );
     expect(paymentText(lot({}))).toBeNull();
-    expect(paymentText(lot({ serviceOnReturned: "1234.5" }))).toBe("Serviço sobre peças devolvidas · R$ 1.234,50");
+    expect(paymentText(lot({ serviceOnReturned: "1234.5" }))).toBe("Serviço sobre peças devolvidas · R$\u00a01.234,50");
   });
 });
 

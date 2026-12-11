@@ -72,6 +72,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 | `Money` e `Quantity` trafegam como texto decimal (`"10.00"`, `"0.5"`). | — | `ValueJsonTest#valuesTravelAsDecimalText()` |
 | Enums trafegam pelo `toString` (chave `Keyed`), na leitura e na escrita. | — | `DomainJsonContractTest#domainJsonMatchesTheRecordedContract()` |
 | `Shown` é escrito em português: `Reais` → `R$ 1.234,50` (pt-BR, `#,##0.00`), `Percent` → `12,5%`, `Plain` → o texto, `Label` → o rótulo do campo (`Comissão · Loja`). | — | `ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands()`; `ValueJsonTest#fieldLabelsAreWrittenHere()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
+| Na tela, `money()` e `currency()` escrevem o real como `R$ 1.234,50` com espaço que não quebra (U+00A0) entre o símbolo e o valor: numa tela estreita o `R$` não fica no fim de uma linha e o valor no começo da outra (validação de 11/12). | — | `shared.test.tsx › dinheiro preserva centavos além do inteiro seguro`; `domain-costs.test.ts › valores em reais e percentuais` |
 | Limites de leitura (auditoria 2.13): documento 4 MiB, texto 1 MiB, número 40 dígitos, aninhamento 64, nome 256. | 400 "Dados inválidos" | `ValueJsonTest#jsonReadingHasLimits()` |
 | Corpo recusado não é lido além de 1 MB (`server.tomcat.max-swallow-size`, auditoria 4.5). O teste fixa a configuração: o MockMvc não passa pelo Tomcat. | — | `PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders()` |
 

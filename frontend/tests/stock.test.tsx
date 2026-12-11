@@ -669,7 +669,7 @@ test("o preço em uso de Compras aparece só para leitura a quem vê os custos d
   };
   open();
   await screen.findByText("Preço em uso: R$ 35,90 por PL · digitado em 07/12/2026. O preço muda em Compras.");
-  expect(balances().slice(3)).toEqual(["Preço por PL R$ 35,90", "Preço total R$ 3.590,00"]);
+  expect(balances().slice(3)).toEqual(["Preço por PL R$\u00a035,90", "Preço total R$\u00a03.590,00"]);
   expect(screen.queryByLabelText(/Preço por unidade|Custo unitário/)).toBeNull();
   expect(screen.queryByRole("button", { name: /Salvar (custo|preço)/ })).toBeNull();
 });
@@ -880,8 +880,8 @@ test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
   fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
   await screen.findByRole("cell", { name: "Chalé A Branca · Corte" });
   expect(screen.getByRole("columnheader", { name: "Custo médio" })).toBeTruthy();
-  expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "R$ 4,00", "Ver"]);
-  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$ 2,50", ""]);
+  expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "R$\u00a04,00", "Ver"]);
+  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$\u00a02,50", ""]);
   expect(cellsOf("Casinha Branca")).toEqual(["Casinha Branca", "250", "40", "210", "sem custo", "Ver"]);
   enter("Produto", "carro");
   expect(screen.queryByRole("cell", { name: "Chalé A Branca · Corte" })).toBeNull();

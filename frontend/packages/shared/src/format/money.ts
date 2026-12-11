@@ -46,13 +46,16 @@ export const priceOf = (unitPrice: string, units: number) => minorUnits(unitPric
 export const netOf = (cents: number | bigint, fees: readonly bigint[]) =>
   fees.reduce((rest, fee) => rest - fee, BigInt(cents));
 
+/** O símbolo do real, com espaço que não quebra: o "R$" não fica no fim de uma linha e o valor no começo da outra. */
+const CURRENCY = "R$\u00a0";
+
 /** `R$ 1.234,50`. */
 export function money(value: string): string {
-  return "R$ " + formatCents(minorUnits(value));
+  return CURRENCY + formatCents(minorUnits(value));
 }
 
 /** Centavos como a tela os mostra: `R$ 1.234,50`. */
-export const currency = (cents: number | bigint) => "R$ " + formatCents(BigInt(cents));
+export const currency = (cents: number | bigint) => CURRENCY + formatCents(BigInt(cents));
 
 /** Pontos-base como a tela os mostra: `15,50%`. */
 export const percent = (bps: number | bigint) => formatCents(BigInt(bps)) + "%";

@@ -91,7 +91,7 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   await expect(page.getByRole("heading", { name: "OS encerrada" })).toBeVisible();
   await expect(page.getByText("R$ 250,00", { exact: true })).toBeVisible();
   await page.getByText("Custos dos consumos vinculados").click();
-  await expect(page.getByText(/R\$ 50,00 · Ajuste R\$ 10,00/)).toBeVisible();
+  await expect(page.getByText(/R\$\s50,00 · Ajuste R\$\s10,00/)).toBeVisible();
   await page.setViewportSize({ width: 320, height: 740 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const replay = await page.request.put(path + "/closure", {

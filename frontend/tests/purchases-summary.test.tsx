@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { MaterialPrice } from "../packages/purchasing/src/components/MaterialPrice";
@@ -71,6 +71,50 @@ test("mudar um desses campos tira o que o sistema pôs e filtra só pelo que foi
   // Apagar o que digitou não traz de volta o que o sistema pôs: a pessoa continua no comando dos filtros.
   await field("Pesquisar fornecedor", "");
   expect(input("Pesquisar fornecedor").value).toBe("");
+});
+
+test("digitar no fim do fornecedor posto pelo sistema filtra só pelo que foi digitado; apagar o fim limpa o campo", async () => {
+  const fn = api();
+  renderWithPlant(<PurchasesPage />, { api: fn });
+  await field("Material", "mdf");
+  await screen.findByLabelText("Preço em uso (R$ por PL)");
+  // O clique no fim do campo e a digitação de " Beta" chegam como o nome do sistema seguido do que foi digitado.
+  await field("Pesquisar fornecedor", "Tintas Silva Beta");
+  expect(input("Pesquisar fornecedor").value).toBe("Beta");
+  await waitFor(() => expect(histories(fn)).toContain("purchases?materialId=mdf&supplier=Beta"));
+  cleanup();
+  renderWithPlant(<PurchasesPage />, { api: fn });
+  await field("Material", "mdf");
+  await screen.findByLabelText("Preço em uso (R$ por PL)");
+  await field("Pesquisar fornecedor", "Tintas Silv");
+  expect(input("Pesquisar fornecedor").value).toBe("");
+  expect(input("Data inicial").value).toBe("");
+  expect(screen.queryByText(SHOWN)).toBeNull();
+});
+
+test("mudar um filtro não tira o resumo nem o preço da tela enquanto o resumo novo é lido", async () => {
+  let answer: (value: unknown) => void = () => {};
+  const fn = vi.fn(async (path: string) => {
+    if (path === "purchases/materials") return [material];
+    if (path === "purchases/summary?materialId=mdf&supplier=")
+      return { quantity: "10", amount: "240", last: "14", average: "12.5", priceInUse: bought };
+    if (path.startsWith("purchases/summary")) return new Promise((resolve) => (answer = resolve));
+    return { items: [], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api: fn, actions: ["purchases.write"] });
+  await field("Material", "mdf");
+  await screen.findByLabelText("Preço em uso (R$ por PL)");
+  await field("Data final", "2026-12-31");
+  await waitFor(() =>
+    expect(fn.mock.calls.map(([path]) => path)).toContain(
+      "purchases/summary?materialId=mdf&supplier=&until=2026-12-31",
+    ),
+  );
+  expect(input("Preço em uso (R$ por PL)").value).toBe("14,00");
+  expect(screen.getByText(/Quantidade: 10 PL/)).toBeTruthy();
+  expect(screen.getByText("Alterar preço")).toBeTruthy();
+  await act(async () => answer({ quantity: "4", amount: "56", last: "14", average: "14", priceInUse: bought }));
+  expect(screen.getByText(/Quantidade: 4 PL/)).toBeTruthy();
 });
 
 test("sem preço em uso nenhum campo é preenchido e o preço em uso não aparece", async () => {

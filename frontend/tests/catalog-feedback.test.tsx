@@ -426,7 +426,7 @@ test("o preço acima do teto para antes de salvar o cadastro, com o campo marcad
   const price = () => screen.getByLabelText("Preço por unidade (R$ por UN)");
   type("Preço por unidade (R$ por UN)", "99999999999999");
   await submit();
-  expect(screen.getByRole("alert").textContent).toBe("Informe o preço por unidade de até R$ 1.000.000.000,00.");
+  expect(screen.getByRole("alert").textContent).toBe("Informe o preço por unidade de até R$\u00a01.000.000.000,00.");
   expect(price().getAttribute("aria-invalid")).toBe("true");
   expect(paths).toEqual([]);
   type("Preço por unidade (R$ por UN)", "1000000000");

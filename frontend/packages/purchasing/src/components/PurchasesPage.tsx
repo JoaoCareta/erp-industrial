@@ -86,6 +86,19 @@ function Summary({ summary, material, unit, revision }: Readonly<SummaryProps>) 
   );
 }
 
+/**
+ * O resumo do filtro e, enquanto o do filtro novo é lido, o último lido do mesmo material: o resumo, o preço em uso e o
+ * Alterar preço não piscam a cada filtro (validação de 11/12/2026). Outro material começa sem resumo.
+ */
+function useSteadySummary(path: string | null, revision: number, material: string) {
+  const summary = useRead<PurchaseSummary>(useApi(), path, revision);
+  const [last, setLast] = useState<{ material: string; value: PurchaseSummary } | null>(null);
+  const fresh = loaded(summary.value);
+  if (fresh && fresh !== last?.value) setLast({ material, value: fresh });
+  const kept = last?.material === material ? last.value : null;
+  return { ...summary, value: summary.value ?? kept };
+}
+
 /** O resumo só é lido com um material escolhido e a lista aceita: a recusa da lista já mostra o motivo. */
 const summaryPathOf = (filter: PurchaseFilter, refused: boolean) =>
   filter.material && !refused ? purchasePaths.summary(filter) : null;
@@ -106,7 +119,7 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
   // A lista recusada já mostra o motivo; o resumo, com o mesmo filtro, só é lido com ele aceito.
   const refused = history.refusal !== null;
   const summaryPath = summaryPathOf({ ...filter, supplier }, refused);
-  const summary = useRead<PurchaseSummary>(api, summaryPath, revision);
+  const summary = useSteadySummary(summaryPath, revision, filter.material);
   const reload = () => {
     history.refresh();
     setRevision((n) => n + 1);

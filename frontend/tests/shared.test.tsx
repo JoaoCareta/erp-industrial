@@ -85,9 +85,9 @@ describe("decimal", () => {
 describe("preço em uso", () => {
   test("mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado", () => {
     const price = { unitPrice: "1234.5", source: "purchase", date: "2026-12-05" } as const;
-    expect(priceInUseText(price, "PL")).toBe("R$ 1.234,50 por PL · compra de 05/12/2026");
+    expect(priceInUseText(price, "PL")).toBe("R$\u00a01.234,50 por PL · compra de 05/12/2026");
     expect(priceInUseText({ ...price, source: "typed", date: "2026-12-07" }, "KG")).toBe(
-      "R$ 1.234,50 por KG · digitado em 07/12/2026",
+      "R$\u00a01.234,50 por KG · digitado em 07/12/2026",
     );
   });
   test("o subproduto com ficha publicada não tem preço em Compras: o custo é calculado pela ficha", () => {
@@ -131,9 +131,9 @@ describe("datas no fuso da fábrica", () => {
 });
 
 test("dinheiro preserva centavos além do inteiro seguro", () => {
-  expect(money("12.5")).toBe("R$ 12,50");
-  expect(money("-0.05")).toBe("R$ -0,05");
-  expect(money("90071992547409.99")).toBe("R$ 90.071.992.547.409,99");
+  expect(money("12.5")).toBe("R$\u00a012,50");
+  expect(money("-0.05")).toBe("R$\u00a0-0,05");
+  expect(money("90071992547409.99")).toBe("R$\u00a090.071.992.547.409,99");
 });
 
 /** A entrada que cobre a falta soma antes o negativo do livre, em milionésimos, e arredonda para cima. */

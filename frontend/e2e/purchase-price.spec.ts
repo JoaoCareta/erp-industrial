@@ -39,7 +39,7 @@ test("o preço digitado em Compras vale até uma compra no mesmo dia ou depois",
   await field.fill("35,90");
   await save.click();
   await expect(page.getByText("Preço salvo.", { exact: true })).toBeVisible();
-  const typed = page.getByText(/^Preço em uso: R\$ 35,90 por PL · digitado em \d{2}\/\d{2}\/\d{4}$/);
+  const typed = page.getByText(/^Preço em uso: R\$\s35,90 por PL · digitado em \d{2}\/\d{2}\/\d{4}$/);
   await expect(typed).toBeVisible();
 
   // Uma compra no dia em que o preço foi digitado vence o digitado.

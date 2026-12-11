@@ -147,7 +147,7 @@ test("o preço em uso de Compras aparece no Estoque só para leitura", async ({ 
   await page.getByRole("button", { name: "Estoque", exact: true }).click();
   await page.getByRole("combobox", { name: "Material", exact: true }).selectOption(materialId);
   await expect(
-    page.getByText(/^Preço em uso: R\$ 35,90 por PL · digitado em \d{2}\/\d{2}\/\d{4}\. O preço muda em Compras\.$/),
+    page.getByText(/^Preço em uso: R\$\s35,90 por PL · digitado em \d{2}\/\d{2}\/\d{4}\. O preço muda em Compras\.$/),
   ).toBeVisible();
   // O custo do inventário inicial saiu do Estoque: nada de campo de preço aqui.
   await page.getByLabel("Quantidade inicial", { exact: true }).fill("10");

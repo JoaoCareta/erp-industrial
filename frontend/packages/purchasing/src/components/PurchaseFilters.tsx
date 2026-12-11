@@ -12,6 +12,15 @@ type Props = {
   set: (filter: PurchaseFilter) => void;
 };
 
+/**
+ * O que a pessoa digitou no fornecedor que o sistema pôs ([system]): o nome do sistema sai e fica só o digitado depois dele;
+ * apagar o fim do nome limpa o campo; o texto trocado de outro jeito (tudo selecionado, por exemplo) vale como está.
+ */
+export function typedOver(value: string, system: string): string {
+  if (value.startsWith(system)) return value.slice(system.length).trimStart();
+  return system.startsWith(value) ? "" : value;
+}
+
 export const PRICE_SHOWN =
   "Fornecedor, data e preço do preço em uso; a lista mostra todas as compras até você mudar um desses campos.";
 
@@ -51,7 +60,9 @@ export function Filters({ filter, materials, price, unit, set }: Readonly<Props>
         Pesquisar fornecedor{" "}
         <input
           value={shown ? (shown.supplier ?? "") : filter.supplier}
-          onChange={(e) => type({ ...filter, supplier: e.target.value })}
+          onChange={(e) =>
+            type({ ...filter, supplier: shown ? typedOver(e.target.value, shown.supplier ?? "") : e.target.value })
+          }
         />
       </label>
       <label>
