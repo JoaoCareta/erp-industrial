@@ -567,3 +567,24 @@ test("código ou descrição só com espaços, ou longos demais, dizem o que est
   await submit();
   expect(api.mock.calls.filter(([, method]) => method === "POST")).toHaveLength(1);
 });
+
+test("Cadastros no topo da Engenharia abre o cadastro de materiais, e salvar produtos em sequência mantém o painel", async () => {
+  const api = catalogApi((path, body) => ({ id: body.code, kind: "product", value: body }));
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
+  expect((screen.getByLabelText("Tipo") as HTMLSelectElement).value).toBe("material");
+  type("Tipo", "product");
+  for (const [code, name] of [
+    ["P2", "Kit novo"],
+    ["P3", "Kit seguinte"],
+  ]) {
+    type("Código", code);
+    type("Descrição", name);
+    await submit();
+    const panel = within(document.querySelector(".catalog-panel") as HTMLElement);
+    expect(panel.getByRole("status").textContent).toBe("Cadastro salvo: " + code + " · " + name);
+    expect((screen.getByLabelText("Tipo") as HTMLSelectElement).value).toBe("product");
+  }
+  expect(api.mock.calls.filter(([, method]) => method === "POST")).toHaveLength(2);
+});

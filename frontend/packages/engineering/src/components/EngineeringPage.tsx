@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import { useApi } from "@erp/shared/session/PlantSession";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { loadCatalog, loadSectorSteps, materialCatalogs, removeItem, saveItem } from "../api";
 import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
 import type { RouteSector } from "../domain/sheet";
@@ -20,8 +20,10 @@ export function EngineeringPage() {
   const api = useApi();
   const { notice, run, notify } = useRun();
   const [all, setAll] = useState<Catalog>(emptyCatalog);
-  // A chave remonta o painel a cada abertura, com o tipo pedido e campos limpos.
-  const [catalog, setCatalog] = useState<{ kind: Kind; key: number } | null>(null);
+  const canEdit = usePermission("engineering.edit");
+  // A chave remonta o painel a cada abertura, com o tipo pedido e campos limpos. [sequence]: aberto por "Cadastros", para
+  // cadastrar um item atrás do outro; o produto salvo ali não fecha o painel.
+  const [catalog, setCatalog] = useState<{ kind: Kind; key: number; sequence?: boolean } | null>(null);
   const [createdProduct, setCreatedProduct] = useState("");
   const [sheetOf, setSheetOf] = useState<SheetOf>("product");
   const [sectorSteps, setSectorSteps] = useState<RouteSector[]>([]);
@@ -47,7 +49,7 @@ export function EngineeringPage() {
   const save = async (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => {
     const saved = await saveItem(api, kind, id, value);
     await run(reload);
-    if (kind === "product" && !id) {
+    if (kind === "product" && !id && !catalog?.sequence) {
       setCreatedProduct(saved.id);
       setSheetOf("product");
       setCatalog(null);
@@ -59,7 +61,7 @@ export function EngineeringPage() {
     await removeItem(api, kind, id);
     await run(reload);
   };
-  const openCatalog = (kind: Kind) => setCatalog({ kind, key: Date.now() });
+  const openCatalog = (kind: Kind, sequence = false) => setCatalog({ kind, key: Date.now(), sequence });
   const panel = catalog && (
     <CatalogPanel
       key={catalog.key}
@@ -75,6 +77,11 @@ export function EngineeringPage() {
       <TypedSteps.Provider value={typed}>
         <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
         <fieldset className="engineering-workspace" disabled={notice === LOADING}>
+          {canEdit && (
+            <button type="button" onClick={() => openCatalog("material", true)}>
+              Cadastros
+            </button>
+          )}
           <MaterialPreview run={run} catalogs={() => materialCatalogs(api)} />
           <label>
             Ficha de{" "}
