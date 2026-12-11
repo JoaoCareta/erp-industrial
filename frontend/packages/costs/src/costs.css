@@ -220,14 +220,10 @@
     gap: 0.5rem;
   }
 }
-/* A recusa com o visual de erro dos Cadastros: vermelha, com a borda à esquerda; o campo recusado ganha a mesma borda. */
+/* A recusa com o visual de erro dos Cadastros: vermelha, com a borda à esquerda; a borda do campo recusado vem do base.css. */
 .cost-columns [role="alert"],
 .price-editor [role="alert"] {
   padding-inline-start: 0.9rem;
   border-inline-start: 3px solid #ffb7af;
   color: #ffc2b7;
-}
-.cost-columns input[aria-invalid="true"],
-.price-editor input[aria-invalid="true"] {
-  border-color: #ffb7af;
 }

@@ -793,3 +793,16 @@ th {
   text-align: left;
   overflow-wrap: normal;
 }
+/* O campo que a tela recusa (aria-invalid="true") tem a borda de erro dos Cadastros em qualquer tela; o válido, nunca. */
+:is(input, select, textarea)[aria-invalid="true"] {
+  border-color: #ffb7af;
+}
+/* O aviso do número inteiro recusado (IntegerInput): o visual de erro dos Cadastros, numa linha só. */
+.field-refusal {
+  display: block;
+  flex-basis: 100%;
+  margin-block: 0.35rem;
+  padding-inline-start: 0.6rem;
+  border-inline-start: 3px solid #ffb7af;
+  color: #ffc2b7;
+}

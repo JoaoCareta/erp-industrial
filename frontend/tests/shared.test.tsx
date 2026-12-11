@@ -276,3 +276,16 @@ describe("formatos e chaves", () => {
     expect(keyed(["Corte", "Dobra", "Corte"], (s) => s).map((k) => k.key)).toEqual(["Corte", "Dobra", "Corte\n2"]);
   });
 });
+
+/** Revalidação: o campo que a tela recusa (`aria-invalid="true"`) tem a borda de erro em todas as telas, numa regra só. */
+test("o campo recusado tem a borda de erro do base.css, sem regra repetida nos contextos", () => {
+  const css = (file: string) => readFileSync(resolve(__dirname, "../packages", file), "utf8").replace(/\s+/g, " ");
+  expect(css("shared/src/ui/base.css")).toContain(
+    ':is(input, select, textarea)[aria-invalid="true"] { border-color: #ffb7af; }',
+  );
+  expect(css("shared/src/ui/base.css")).toContain(".field-refusal {");
+  for (const file of ["costs/src/costs.css", "engineering/src/engineering.css"]) {
+    expect(css(file)).not.toContain("aria-invalid");
+    expect(css(file)).not.toContain(".field-refusal");
+  }
+});
