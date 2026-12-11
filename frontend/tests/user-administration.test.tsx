@@ -726,13 +726,17 @@ test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina pa
   };
   const login = { ...denied, id: 88, action: "context.read", occurrences: 1, lastAt: null };
   const catalog = { ...denied, id: 87, action: "board.open", occurrences: 1, lastAt: null };
+  // Varredura V12: o alvo e o motivo mostram nomes, e não ids.
+  const person = "1433ce95-2b48-43dd-849f-b083b9b135ef";
+  const renamed = { ...entry, id: 86, action: "access.profile", target: `eduk/${person}`, reason: "- → pr1", ip: null };
   const api = server((path) => {
-    if (path === "user-administration/history") return { entries: [entry, denied, login, catalog], next: 89 };
+    if (path === "user-administration/history")
+      return { entries: [entry, denied, login, catalog, renamed], next: 89, names: { [person]: "Bia" } };
     if (path === "user-administration/history?before=89")
-      return { entries: [{ ...entry, id: 10, action: "custom.key" }], next: null };
+      return { entries: [{ ...entry, id: 10, action: "custom.key" }], next: null, names: {} };
     return directory;
   });
-  renderWithPlant(<UserAdministration />, { api });
+  renderWithPlant(<UserAdministration />, { api, plantId: "eduk" });
   fireEvent.click(await screen.findByRole("button", { name: "Histórico de acessos" }));
   expect(await screen.findByText("Tornou administrador")).toBeTruthy();
   expect(screen.getByText("Negado (12 vezes)")).toBeTruthy();
@@ -740,6 +744,9 @@ test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina pa
   expect(screen.getByText("Kanban · Consultar")).toBeTruthy();
   expect(screen.getAllByText("Conta desconhecida")).toHaveLength(3);
   expect(screen.getByText("203.0.113.7")).toBeTruthy();
+  expect(screen.getByText("Bia")).toBeTruthy();
+  expect(screen.getByText("sem perfil → Produção")).toBeTruthy();
+  expect(screen.queryByText(person)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Mais antigos" }));
   expect(await screen.findByText("custom.key")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();

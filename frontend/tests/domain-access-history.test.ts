@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import type { AccessModule } from "../packages/access/src/domain/administration";
-import { historyLabel, historyResult } from "../packages/access/src/domain/history";
+import {
+  historyLabel,
+  historyReason,
+  historyResult,
+  historyTarget,
+  type HistoryNames,
+} from "../packages/access/src/domain/history";
 
 /** Chaves que o servidor grava em `access_audit.action`: as enums do Acesso com chave pontuada. */
 function auditedActions() {
@@ -45,4 +51,48 @@ test("resultado do histórico soma as negativas repetidas", () => {
   expect(historyResult("allowed", 3)).toBe("Permitido");
   expect(historyResult("denied", 1)).toBe("Negado");
   expect(historyResult("denied", 12)).toBe("Negado (12 vezes)");
+});
+
+/** Varredura V12: o alvo e o motivo do histórico mostram nomes, palavras em português e números com vírgula. */
+test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
+  const person = "1433ce95-2b48-43dd-849f-b083b9b135ef";
+  const profile = "50103867-f029-11f1-8000-000000000001";
+  const known: HistoryNames = {
+    plant: "eduk",
+    people: { [person]: "Maria" },
+    teams: [{ id: "t1", name: "Pintura das placas" }],
+    profiles: [{ id: profile, name: "Produção" }],
+    sectors: [{ id: "b-setor-limpeza", name: "B Setor Limpeza" }],
+    modules: [
+      {
+        id: "stock",
+        name: "Estoque",
+        actions: [{ key: "stock.open", label: "Consultar" }],
+        fields: [],
+      },
+    ],
+  };
+  expect(historyTarget(`eduk/${person}`, known)).toBe("Maria");
+  expect(historyTarget("eduk/b-setor-limpeza", known)).toBe("B Setor Limpeza");
+  expect(historyTarget(`eduk/${person}/stock.open/*`, known)).toBe("Maria · Estoque · Consultar · toda a unidade");
+  expect(historyTarget(`eduk/${person}/stock.open/b-setor-limpeza`, known)).toBe(
+    "Maria · Estoque · Consultar · B Setor Limpeza",
+  );
+  expect(historyTarget("eduk/t1", known)).toBe("Pintura das placas");
+  expect(historyTarget("login-ana", known)).toBe("login-ana");
+  expect(historyTarget("eduk/00000000-0000-0000-0000-00000000dead", known)).toBe(
+    "00000000-0000-0000-0000-00000000dead",
+  );
+  expect(historyReason("productionStep=true;cutting=false;parameters=Tempo:time,Filme:material", known)).toBe(
+    "Etapa da produção: sim · Corte a laser: não · Parâmetros: Tempo (Tempo), Filme (Material)",
+  );
+  expect(historyReason("productionStep=false;cutting=true;parameters=", known)).toBe(
+    "Etapa da produção: não · Corte a laser: sim · Parâmetros: nenhum",
+  );
+  expect(historyReason(`- → ${profile}`, known)).toBe("sem perfil → Produção");
+  expect(historyReason("allow → inherit", known)).toBe("permitido → herdado");
+  expect(historyReason("sem preço -> 2.00", known)).toBe("sem preço → 2,00");
+  expect(historyReason("-1234.5 -> 10", known)).toBe("-1234,5 → 10");
+  expect(historyReason("Novo turno", known)).toBe("Novo turno");
+  expect(historyReason("OS 12: retrabalho", known)).toBe("OS 12: retrabalho");
 });

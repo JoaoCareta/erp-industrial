@@ -1,15 +1,16 @@
 import React, { useState } from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
 import { administrationPaths, type AuditPage } from "../api";
-import type { AccessModule } from "../domain/administration";
-import { historyLabel, historyResult } from "../domain/history";
+import type { Directory } from "../domain/administration";
+import { historyLabel, historyReason, historyResult, historyTarget, type HistoryNames } from "../domain/history";
 
 /** Histórico de acessos e operações da unidade, 50 linhas por página, da mais recente para a mais antiga. */
-export function AccessHistory({ back, modules }: Readonly<{ back: () => void; modules: AccessModule[] }>) {
+export function AccessHistory({ back, directory }: Readonly<{ back: () => void; directory: Directory }>) {
   const api = useApi();
   const zone = useTimeZone();
+  const plant = usePlantSession().plant.id;
   const [cursors, setCursors] = useState<number[]>([]);
   const { value, reload } = useRead<AuditPage>(api, administrationPaths.history(cursors.at(-1)));
   return (
@@ -23,7 +24,12 @@ export function AccessHistory({ back, modules }: Readonly<{ back: () => void; mo
           <button onClick={back}>Voltar</button>
         </div>
       </div>
-      <HistoryTable page={value} reload={reload} zone={zone} modules={modules} />
+      <HistoryTable
+        page={value}
+        reload={reload}
+        zone={zone}
+        names={value && value !== "error" ? { ...directory, plant, people: value.names } : null}
+      />
       <div className="ua-tools">
         {cursors.length > 0 && <button onClick={() => setCursors(cursors.slice(0, -1))}>Mais recentes</button>}
         {value && value !== "error" && value.next !== null && (
@@ -38,15 +44,15 @@ function HistoryTable({
   page,
   reload,
   zone,
-  modules,
-}: Readonly<{ page: AuditPage | "error" | null; reload: () => void; zone: string; modules: AccessModule[] }>) {
+  names,
+}: Readonly<{ page: AuditPage | "error" | null; reload: () => void; zone: string; names: HistoryNames | null }>) {
   if (page === "error")
     return (
       <p role="alert">
         Histórico indisponível. <button onClick={reload}>Tentar novamente</button>
       </p>
     );
-  if (!page) return <output>Consultando o histórico…</output>;
+  if (!page || !names) return <output>Consultando o histórico…</output>;
   if (page.entries.length === 0) return <p>Nenhum registro.</p>;
   return (
     <table className="ua-history">
@@ -69,12 +75,12 @@ function HistoryTable({
               {entry.lastAt && <small> até {formatDateTime(entry.lastAt, zone, true)}</small>}
             </td>
             <td>{entry.actorName ?? "Conta desconhecida"}</td>
-            <td>{historyLabel(entry.action, modules)}</td>
+            <td>{historyLabel(entry.action, names.modules)}</td>
             <td>
-              <small>{entry.target}</small>
+              <small>{historyTarget(entry.target, names)}</small>
             </td>
             <td>{historyResult(entry.result, entry.occurrences)}</td>
-            <td>{entry.reason}</td>
+            <td>{historyReason(entry.reason, names)}</td>
             <td>{entry.ip ?? "—"}</td>
           </tr>
         ))}

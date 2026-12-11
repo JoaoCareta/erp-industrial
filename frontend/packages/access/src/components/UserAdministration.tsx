@@ -100,8 +100,7 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
 }
 
 function overviewScreen({ directory, admin, person, version }: Versioned & { person?: Person }) {
-  if (admin.screen === "history")
-    return <AccessHistory back={() => admin.open("people")} modules={directory.modules} />;
+  if (admin.screen === "history") return <AccessHistory back={() => admin.open("people")} directory={directory} />;
   if (admin.screen === "teams") return <TeamsOverview directory={directory} admin={admin} />;
   if (admin.screen === "profiles") return <ProfilesOverview directory={directory} admin={admin} />;
   return <PeopleOverview directory={directory} admin={admin} person={person} version={version} />;

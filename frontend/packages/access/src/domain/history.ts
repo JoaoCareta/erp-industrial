@@ -58,3 +58,91 @@ export function historyResult(result: string, occurrences: number): string {
   if (result !== "denied") return "Permitido";
   return occurrences > 1 ? `Negado (${occurrences} vezes)` : "Negado";
 }
+
+/** O que troca ids por nomes no histórico: a unidade, as pessoas citadas (o servidor manda) e o diretório. */
+export type HistoryNames = {
+  plant: string;
+  people: Record<string, string>;
+  teams: { id: string; name: string }[];
+  profiles: { id: string; name: string }[];
+  sectors: { id: string; name: string }[];
+  modules: AccessModule[];
+};
+
+/** Palavras que o servidor grava no alvo e nas trocas do motivo, como a tela as mostra. */
+const words: Record<string, string> = {
+  "*": "toda a unidade",
+  "-": "sem perfil",
+  allow: "permitido",
+  deny: "negado",
+  inherit: "herdado",
+  true: "sim",
+  false: "não",
+};
+const sectorFields: Record<string, string> = {
+  productionStep: "Etapa da produção",
+  cutting: "Corte a laser",
+  parameters: "Parâmetros",
+};
+const parameterKinds: Record<string, string> = {
+  time: "Tempo",
+  material: "Material",
+  info: "Informativo",
+  number: "Número",
+};
+/** O ponto decimal entre dois dígitos: `2.00` vira `2,00`. */
+const DECIMAL_POINT = /(?<=\d)\.(?=\d)/g;
+const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const ARROW = / (?:→|->) /;
+
+const comma = (text: string) => text.replace(DECIMAL_POINT, ",");
+
+function named(token: string, names: HistoryNames): string {
+  const record = [...names.teams, ...names.profiles, ...names.sectors].find((r) => r.id === token);
+  return names.people[token] ?? record?.name ?? catalogLabel(token, names.modules) ?? words[token] ?? token;
+}
+
+/** O alvo sem a unidade e com nomes no lugar dos ids: `Maria · Estoque · Consultar · toda a unidade`. */
+export function historyTarget(target: string, names: HistoryNames): string {
+  const parts = target.split("/");
+  return (parts[0] === names.plant ? parts.slice(1) : parts).map((part) => named(part, names)).join(" · ");
+}
+
+/**
+ * O motivo como a tela mostra: a troca (`allow → deny`, `- → {perfil}`) em palavras e nomes, a alteração do setor em
+ * campos, os ids citados pelo nome e os números com vírgula; o texto livre fica como veio.
+ */
+export function historyReason(reason: string, names: HistoryNames): string {
+  if (reason.startsWith("productionStep=")) return sectorChange(reason);
+  const [before, after, ...rest] = reason.split(ARROW);
+  if (after !== undefined && !rest.length && !(before + after).includes(" "))
+    return named(comma(before), names) + " → " + named(comma(after), names);
+  return comma(reason)
+    .replaceAll("->", "→")
+    .replace(ID, (id) => named(id, names));
+}
+
+/** `productionStep=true;cutting=false;parameters=Tempo:time`, como o setor alterado grava. */
+function sectorChange(reason: string): string {
+  return reason
+    .split(";")
+    .map((field) => {
+      const [key, value = ""] = field.split("=");
+      return (
+        (sectorFields[key] ?? key) + ": " + (key === "parameters" ? parameterList(value) : (words[value] ?? value))
+      );
+    })
+    .join(" · ");
+}
+
+function parameterList(list: string): string {
+  if (!list) return "nenhum";
+  return list
+    .split(",")
+    .map((parameter) => {
+      const cut = parameter.lastIndexOf(":");
+      const kind = parameter.slice(cut + 1);
+      return `${parameter.slice(0, cut)} (${parameterKinds[kind] ?? kind})`;
+    })
+    .join(", ");
+}

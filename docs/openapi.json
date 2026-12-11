@@ -8033,9 +8033,10 @@
         "type": "object",
         "properties": {
           "entries": {"type": "array", "items": {"$ref": "#/components/schemas/AuditEntry"}},
-          "next": {"type": "integer", "format": "int64", "nullable": true, "description": "Pede a página seguinte; nulo na última"}
+          "next": {"type": "integer", "format": "int64", "nullable": true, "description": "Pede a página seguinte; nulo na última"},
+          "names": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Nome de cada pessoa que o alvo ou o motivo citam pelo id"}
         },
-        "required": ["entries", "next"]
+        "required": ["entries", "next", "names"]
       },
       "AuditEntry": {
         "type": "object",

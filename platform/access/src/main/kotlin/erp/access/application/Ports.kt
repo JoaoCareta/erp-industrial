@@ -89,6 +89,9 @@ interface AccountRepository {
 
     fun person(plant: PlantId, account: UUID): PersonRecord?
 
+    /** O nome de cada conta do grupo entre os [ids], inclusive a removida; o id que não é de conta fica de fora. */
+    fun names(group: GroupId, ids: Set<UUID>): Map<UUID, String>
+
     fun accountExists(account: UUID): Boolean
 
     fun loginTaken(issuer: String, login: String, account: UUID): Boolean

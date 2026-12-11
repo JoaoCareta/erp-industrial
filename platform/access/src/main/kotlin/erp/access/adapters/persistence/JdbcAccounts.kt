@@ -10,6 +10,7 @@ import erp.access.domain.ProfileInput
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Search
@@ -21,6 +22,15 @@ import java.util.UUID
 
 @Repository
 class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
+    override fun names(group: GroupId, ids: Set<UUID>): Map<UUID, String> = ids.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            "select id,name from account where group_id=? and id in (${chunk.joinToString(",") { "?" }})",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getString(2) },
+            group.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
+
     override fun lockGroup(plant: PlantId): GroupId? = db.queryForList(
         "select id from business_group where id=(select group_id from plant where id=?) for update",
         String::class.java,

@@ -10109,6 +10109,10 @@ export interface components {
              * @description Pede a página seguinte; nulo na última
              */
             next: number | null;
+            /** @description Nome de cada pessoa que o alvo ou o motivo citam pelo id */
+            names: {
+                [key: string]: string;
+            };
         };
         AuditEntry: {
             /** Format: int64 */

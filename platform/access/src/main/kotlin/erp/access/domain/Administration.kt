@@ -236,8 +236,17 @@ data class AuditEntry(
     val lastAt: java.time.Instant?,
 )
 
-/** Página do histórico, da mais recente para a mais antiga; [next] pede a seguinte. */
-data class AuditPage(val entries: List<AuditEntry>, val next: Long?)
+/**
+ * Página do histórico, da mais recente para a mais antiga; [next] pede a seguinte. [names] dá o nome das pessoas que o alvo
+ * ou o motivo citam pelo id, inclusive as removidas, para a tela mostrar o nome (varredura V12).
+ */
+data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<UUID, String> = emptyMap())
+
+private val CITED_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+/** Os ids citados no alvo e no motivo das [entries]. */
+fun citedIds(entries: List<AuditEntry>): Set<UUID> =
+    entries.flatMap { entry -> CITED_ID.findAll(entry.target + " " + entry.reason).map { UUID.fromString(it.value) } }.toSet()
 
 /** Nome, login e revisão de uma conta na fábrica. */
 data class PersonRecord(val name: String, val login: String, val revision: Int, val email: String = "")

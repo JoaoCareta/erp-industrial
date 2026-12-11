@@ -25,6 +25,7 @@ import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
 import erp.access.domain.changed
+import erp.access.domain.citedIds
 import erp.access.domain.identityInUse
 import erp.access.domain.identityRefused
 import erp.access.domain.replayedCreation
@@ -365,9 +366,17 @@ class AdministrationRulesTest {
         )
         assertEquals(
             """{"entries":[{"id":7,"at":"2026-12-03T11:30:00Z","actorName":"Ana","action":"account.create","target":"bia",""" +
-                """"result":"allowed","reason":"Novo turno","ip":"10.0.0.1","occurrences":2,"lastAt":"2026-12-03T11:31:00Z"}],"next":6}""",
-            json.writeValueAsString(AuditPage(listOf(entry), 6)),
+                """"result":"allowed","reason":"Novo turno","ip":"10.0.0.1","occurrences":2,"lastAt":"2026-12-03T11:31:00Z"}],"next":6,""" +
+                """"names":{"00000000-0000-0000-0000-000000000005":"Bia"}}""",
+            json.writeValueAsString(AuditPage(listOf(entry), 6, mapOf(uuid(5) to "Bia"))),
         )
+        // Varredura V12: a página leva o nome de quem o alvo ou o motivo citam pelo id, para a tela não mostrar o id.
+        val cited = listOf(
+            entry.copy(target = "eduk/${uuid(5)}/stock.open/*", reason = "allow → deny"),
+            entry.copy(target = "eduk/corte", reason = "- → ${uuid(6)}"),
+        )
+        assertEquals(setOf(uuid(5), uuid(6)), citedIds(cited))
+        assertEquals(emptySet<UUID>(), citedIds(listOf(entry)))
         assertEquals("account.create", AuditAction.ACCOUNT_CREATE.toString())
     }
 

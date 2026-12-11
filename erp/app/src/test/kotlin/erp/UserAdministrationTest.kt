@@ -83,6 +83,13 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.entries[1].target") { value("eduk/$mark/50") }
         }.andReturn().response.contentAsString
         assertFalse("birigui/$mark" in first || "login-other-$mark" in first)
+        // Varredura V12: o nome de quem o alvo cita pelo id vem junto, para a tela mostrar o nome.
+        val (cited, name) = db.queryForMap("select id,name from account where subject=?", leader).let { it["id"].toString() to it["name"] }
+        audit("mundo-eduk", "eduk", "eduk/$cited")
+        mvc.get("$path/history") { with(principal(admin)) }.andExpect {
+            jsonPath("$.entries[0].target") { value("eduk/$cited") }
+            jsonPath("$.names['$cited']") { value(name) }
+        }
         val next = com.jayway.jsonpath.JsonPath.read<Number>(first, "$.next").toLong()
         mvc.get("$path/history?before=$next") { with(principal(admin)) }.andExpect {
             status { isOk() }
