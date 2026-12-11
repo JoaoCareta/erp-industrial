@@ -293,4 +293,25 @@ class SubproductOrderFlowTest @Autowired constructor(
         assertEquals(0, read(receipts)["remaining"].intValue())
         assertEquals("6", read("$units/stock/materials/${painted.id}")["physical"].stringValue())
     }
+
+    /**
+     * Dia na fábrica, A2-20: antes da estimativa de custo, a conferência avisa que ela falta (`estimateMissing`), para quem
+     * confere saber antes da recusa; registrada, o aviso sai. A placa perdida na pintura não fica como "restante a conferir":
+     * 4 placas, 1 perdida no roteiro, 2 aprovadas e 1 com avaria fecham a conta, e conferir mais uma é recusado.
+     */
+    @Test fun theCheckWarnsOfTheMissingEstimateAndTheRouteLossIsNotLeftToCheck() {
+        publishSubproduct()
+        val id = createSubproductOrder(4)
+        stockOf(raw, plate, "4")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$id/release"))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1)))
+        val receipts = "$orders/$id/finished-receipts"
+        assertEquals(listOf(true, 3), read(receipts).let { listOf(it["estimateMissing"].booleanValue(), it["remaining"].intValue()) })
+        ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "10", "source" to "Ensaio")))
+        assertEquals(false, read(receipts)["estimateMissing"].booleanValue())
+        ok(put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 2, "lost" to 1)))
+        assertEquals(listOf(2, 1, 0), read(receipts).let { b -> listOf("received", "lost", "remaining").map { b[it].intValue() } })
+        assertEquals(409, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1, "lost" to 0)).status)
+    }
 }

@@ -58,8 +58,15 @@ data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
  * O saldo da conferência como a tela sempre o recebeu: o estoque vai como número JSON, com a escala que o razão devolve,
  * e não como o texto da `Quantity`.
  */
-data class FinishedTotals(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int) {
-    constructor(balance: FinishedBalance) : this(balance.received, balance.remaining, balance.stock.value, balance.lost)
+data class FinishedTotals(
+    val received: Int,
+    val remaining: Int,
+    val stock: BigDecimal,
+    val lost: Int,
+    val estimateMissing: Boolean = false,
+) {
+    constructor(balance: FinishedBalance) :
+        this(balance.received, balance.remaining, balance.stock.value, balance.lost, balance.estimateMissing)
 }
 
 data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: JsonNode, val reason: String)

@@ -32,13 +32,18 @@ class IntermediateReceipts(
     private val costs: InternalCostGate,
     private val events: ApplicationEventPublisher,
 ) {
-    /** O que falta conferir é o lote mais o excedente pronto do subproduto ([RoutingProgress.readyExcess]), como na [receive]. */
+    /**
+     * O que falta conferir é o que o roteiro ainda entrega do lote ([RoutingProgress.attainable]: a perdida no roteiro não fica
+     * para conferir, dia na fábrica, A2-20) mais o excedente pronto do subproduto ([RoutingProgress.readyExcess]), como na
+     * [receive]. Com a OS aberta, diz também se falta a estimativa de custo que a conferência exige.
+     */
     fun balance(plant: PlantId, order: ProductionOrder, output: OrderOutput, reports: List<StageReport>): FinishedBalance {
         val entries = internal.receipts(plant, order.id)
         val received = entries.sumOf { it.quantity }
         val lost = entries.sumOf { it.lost }
-        val ordered = order.quantity + RoutingProgress.readyExcess(order, reports).toInt()
-        return FinishedBalance.of(ordered, received, internal.available(plant, output.materialId), lost)
+        val ordered = (RoutingProgress.attainable(order, reports) + RoutingProgress.readyExcess(order, reports)).toInt()
+        val missing = order.closedAt == null && !costs.hasEstimate(plant, order.id)
+        return FinishedBalance.of(ordered, received, internal.available(plant, output.materialId), lost).copy(estimateMissing = missing)
     }
 
     /** Uma repetição idempotente ou uma conferência recusada pela [ReceiptPolicy] não grava nem publica. */

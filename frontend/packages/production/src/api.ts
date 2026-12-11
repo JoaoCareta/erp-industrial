@@ -7,7 +7,14 @@ const orders = "production-orders";
 const order = (id: string) => urlPath(orders, id);
 
 export type FinishedBalance = { received: number; remaining: number; stock: number };
-export type InternalBalance = { received: number; remaining: number; lost: number; stock: number };
+/** [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência exige (dia na fábrica, A2-20). */
+export type InternalBalance = {
+  received: number;
+  remaining: number;
+  lost: number;
+  stock: number;
+  estimateMissing?: boolean;
+};
 export type ReceiptLine = {
   id: string;
   quantity: number;

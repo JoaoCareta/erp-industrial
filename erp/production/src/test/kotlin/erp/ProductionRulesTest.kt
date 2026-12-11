@@ -61,8 +61,8 @@ class ProductionRulesTest {
 
     @Test fun theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits() {
         val ten = Quantity.of(BigDecimal.TEN)
-        assertEquals(FinishedBalance(6, 3, ten, 1), FinishedBalance.of(10, 6, ten, 1))
-        assertEquals(FinishedBalance(6, 4, Quantity.of(BigDecimal.ONE)), FinishedBalance.of(10, 6, Quantity.of(BigDecimal.ONE)))
+        assertEquals(FinishedBalance(6, 3, ten, 1, false), FinishedBalance.of(10, 6, ten, 1))
+        assertEquals(FinishedBalance(6, 4, Quantity.of(BigDecimal.ONE), 0, false), FinishedBalance.of(10, 6, Quantity.of(BigDecimal.ONE)))
         assertEquals(7L, released.receivable(withPartners = 3))
     }
 

@@ -233,11 +233,12 @@ data class StageTotal(
     val quantity get() = cards.fold(Quantity.ZERO) { sum, card -> sum + card.quantity }
 }
 
-data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int = 0) {
+/** O saldo da conferência; [estimateMissing]: falta a estimativa que a conferência do intermediário exige (A2-20). */
+data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int, val estimateMissing: Boolean) {
     companion object {
         /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido; o excedente conferido não deixa negativo. */
         fun of(ordered: Int, received: Int, stock: Quantity, lost: Int = 0) =
-            FinishedBalance(received, (ordered - received - lost).coerceAtLeast(0), stock, lost)
+            FinishedBalance(received, (ordered - received - lost).coerceAtLeast(0), stock, lost, false)
     }
 }
 
@@ -354,6 +355,9 @@ fun interface StageHourlyRates {
 /** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */
 interface InternalCostGate {
     fun requireEstimate(plant: PlantId, order: UUID)
+
+    /** A OS já tem a estimativa que a conferência exige (dia na fábrica, A2-20: a tela avisa antes de recusar). */
+    fun hasEstimate(plant: PlantId, order: UUID): Boolean
 
     fun finalize(plant: PlantId, order: UUID, total: Money)
 }

@@ -3443,6 +3443,10 @@
                     "lost": {
                       "type": "integer",
                       "format": "int32"
+                    },
+                    "estimateMissing": {
+                      "type": "boolean",
+                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
                     }
                   }
                 }
@@ -3546,6 +3550,10 @@
                     "lost": {
                       "type": "integer",
                       "format": "int32"
+                    },
+                    "estimateMissing": {
+                      "type": "boolean",
+                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
                     }
                   }
                 }

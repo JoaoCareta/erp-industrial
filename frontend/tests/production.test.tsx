@@ -234,6 +234,47 @@ test("registra a estimativa do custeio, confere 58 placas e registra a avaria", 
   });
 });
 
+/**
+ * Dia na fábrica, A2-20: quem confere sem ver custos sabe antes que falta a estimativa e quem a registra, em vez de só ter a
+ * recusa depois. Registrada a estimativa, o aviso some; quem vê custos tem o próprio bloco do custeio, sem o aviso.
+ */
+test("a conferência do intermediário avisa antes que falta a estimativa de custo e quem a registra", async () => {
+  const warning =
+    "Falta a estimativa de custo desta OS, e sem ela a conferência é recusada. Quem a registra é Custos, no Custeio da produção interna.";
+  let missing = true;
+  const order = {
+    ...released,
+    output: { materialId: "mdf", materialCode: "PL-MDF", materialName: "Placa", unitId: "pl", unitCode: "PL" },
+  };
+  const balance = () => ({ received: 0, lost: 0, stock: 0, remaining: 100, estimateMissing: missing });
+  const valuation = { estimateSource: null, estimatedUnitCost: null, provisionalValue: "0.00", received: 0, lost: 0 };
+  const reply = (path: string) => {
+    if (path === base) return page([order]);
+    if (path.startsWith("costs/internal-orders/")) return { ...valuation, adjustment: "0.00", consumptions: [] };
+    if (path.includes("/finished-receipts")) return balance();
+    if (path.endsWith("/receipt-lines")) return [];
+    return order;
+  };
+  portal(reply, [...grants, "production.receive"]);
+  await open();
+  await click(/Carrinho de madeira/);
+  expect(await screen.findByText(warning)).toBeTruthy();
+  cleanup();
+  missing = false;
+  portal(reply, [...grants, "production.receive"]);
+  await open();
+  await click(/Carrinho de madeira/);
+  await screen.findByLabelText("Unidades aprovadas");
+  expect(screen.queryByText(warning)).toBeNull();
+  cleanup();
+  missing = true;
+  portal(reply, [...grants, "production.receive", "costs.read"]);
+  await open();
+  await click(/Carrinho de madeira/);
+  await screen.findByLabelText("Unidades aprovadas");
+  expect(screen.queryByText(warning)).toBeNull();
+});
+
 test("consulta a diferença do custeio no encerramento da produção conferida", async () => {
   await costedOrder({ estimated: true, checked: true });
   await enter("Motivo do encerramento", "Fim do lote");

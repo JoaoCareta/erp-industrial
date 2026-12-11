@@ -5126,6 +5126,8 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
+                            estimateMissing?: boolean;
                         };
                     };
                 };
@@ -5208,6 +5210,8 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
+                            estimateMissing?: boolean;
                         };
                     };
                 };

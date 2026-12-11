@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { IntermediateCost } from "@erp/costs";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, useAllowed, usePermission } from "@erp/shared/session/PlantSession";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
@@ -10,12 +10,10 @@ import { lotUnit, statusLabels, type ClosureRow, type ConsumptionSummary, type O
 import { ClosureReview, closureRows } from "./ClosureReview";
 import { BackToOrders, Unopened } from "./common";
 import { ConsumptionBadge } from "./ConsumptionBadge";
-import { FinishedKitReceipt } from "./FinishedKitReceipt";
-import { IntermediateReceipt } from "./IntermediateReceipt";
-import { KitRecount } from "./KitRecount";
 import { OrderConsumption, ORDER_PANEL, OrderTabs, type OrderTab } from "./OrderConsumption";
 import { OrderMaterials } from "./OrderMaterials";
 import { OrderPieces } from "./OrderPieces";
+import { Receipts, useCostsShown } from "./OrderReceipts";
 import { OrderRelease } from "./OrderRelease";
 import { StageHistory } from "./StageHistory";
 
@@ -55,8 +53,6 @@ type Loaded = {
 /** A conferência do encerramento, quando o consumo e as reservas da OS já chegaram (Economia). */
 type Sections = { closure: ClosureRow[] | null };
 
-type Revisions = { lines: number; refreshLines: () => void; refreshReceipts: () => void; receipts: number };
-
 /** Custeio do intermediário e encerramento. Sem leitura de custos, a OS de intermediário não é encerrada aqui. */
 function CostAndClosure({
   order,
@@ -65,8 +61,7 @@ function CostAndClosure({
   closure,
 }: Pick<Loaded, "order" | "reload"> & Sections & { lines: number }) {
   const canClose = usePermission("production.close");
-  const costsGranted = useAllowed("orders.data.costs", "costs.read");
-  const canCost = order.canSeeInternalCosts ?? costsGranted;
+  const canCost = useCostsShown(order);
   const output = order.output;
   return (
     <>
@@ -89,29 +84,6 @@ function CostAndClosure({
           />
         )}
       </EntryArea>
-    </>
-  );
-}
-
-/** Recontagem e conferência de kits, ou conferência do intermediário produzido. */
-function Receipts({ order, revisions: r }: Readonly<{ order: Order; revisions: Revisions }>) {
-  const canReceive = usePermission("production.receive") && order.status === "released";
-  const canCorrect = useAllowed("orders.correct.unit", "production.correct");
-  if (order.status === "draft") return null;
-  if (order.output)
-    return (
-      <IntermediateReceipt orderId={order.id} output={order.output} canReceive={canReceive} refresh={r.refreshLines} />
-    );
-  return (
-    <>
-      {canCorrect && <KitRecount key={"recount-" + r.lines} orderId={order.id} refresh={r.refreshReceipts} />}
-      <FinishedKitReceipt
-        key={"receipts-" + r.receipts}
-        orderId={order.id}
-        closed={order.status === "closed"}
-        canReceive={canReceive}
-        onReceived={r.refreshLines}
-      />
     </>
   );
 }
