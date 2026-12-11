@@ -189,6 +189,52 @@ test("incluir outro material da OS só aparece para quem vê a OS inteira", asyn
   expect(screen.queryByRole("combobox", { name: "Incluir material da OS" })).toBeNull();
 });
 
+/**
+ * Dia na fábrica, A2-16: o consumo real acima do dobro do previsto pede confirmação antes de gravar, sem bloquear. 60 peças
+ * preveem 12 PL: 24 (o dobro) vai direto; 25 pergunta, nada sai até confirmar, e mudar um campo desfaz a pergunta.
+ */
+test("o consumo real acima do dobro do previsto pede confirmação antes de gravar", async () => {
+  const sent: unknown[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent.push(sentConsumption(body));
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await change(plateField, "25");
+  await click("Registrar apontamento");
+  const question = "25 PL de Placa branca é mais que o dobro do previsto, 12 PL. Confirma?";
+  expect((await screen.findByRole("alert")).textContent).toBe(question);
+  expect(sent).toEqual([]);
+  await change(plateField, "26");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("button", { name: "Registrar apontamento" })).toBeTruthy();
+  await click("Registrar apontamento");
+  await click("Confirmar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual([[{ materialId: "branca", quantity: "26" }]]);
+});
+
+test("o consumo real no dobro do previsto vai sem pergunta", async () => {
+  const sent: unknown[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent.push(sentConsumption(body));
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await change(plateField, "24");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual([[{ materialId: "branca", quantity: "24" }]]);
+});
+
 /** O previsto que o operador não alterou não vai: o servidor baixa o seu previsto exato, sem excesso nem economia. */
 test("apontar sem mexer envia lista vazia", async () => {
   let sent: unknown;
@@ -226,7 +272,10 @@ test("o previsto exato do servidor substitui o estimado", async () => {
   expect(asked).toEqual(["production-orders/vila/planned-materials?pieceIndex=0&stepIndex=0&quantity=50&lost=10"]);
 });
 
-/** A reserva não limita o apontamento: o que passa dela sai do livre ou deixa o estoque negativo, com alerta no painel. */
+/**
+ * A reserva não limita o apontamento: o que passa dela sai do livre ou deixa o estoque negativo, com alerta no painel. 45 é
+ * mais que o dobro das 12 previstas: a tela pergunta antes (A2-16), e confirmado vai.
+ */
 test("consumo acima do reservado é enviado e confirmado como qualquer apontamento", async () => {
   let sent: unknown;
   portal((path, method, body) => {
@@ -240,6 +289,7 @@ test("consumo acima do reservado é enviado e confirmado como qualquer apontamen
   await change("Peças concluídas", "60");
   await change(plateField, "45");
   await click("Registrar apontamento");
+  await click("Confirmar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   expect(sent).toEqual([{ materialId: "branca", quantity: "45" }]);
 });
@@ -427,6 +477,7 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   expect(put).toBe(0);
   await change(plateField, "1,25");
   await click("Registrar apontamento");
+  await click("Confirmar apontamento");
   const refusal = (await screen.findByRole("alert")).textContent;
   expect(refusal).toMatch(/recusado/i);
   expect(refusal).not.toMatch(/reserva/);

@@ -499,7 +499,8 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const balance = async () => (await page.request.get(white.path, { headers })).json();
   const reserved = (await balance()).reserved;
-  const cut = async (real: string) => {
+  /** [question]: o real acima do dobro do previsto pede confirmação antes de gravar (dia na fábrica, A2-16). */
+  const cut = async (real: string, question?: string) => {
     await page
       .getByRole("region", { name: "Corte Laser", exact: true })
       .getByRole("button", { name: number + " · Casinha Branca · Corte Laser", exact: true })
@@ -510,12 +511,16 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
     await expect(page.getByLabel("Consumo real de " + plate, { exact: true })).toHaveValue(/^2([.,]0+)?$/);
     await page.getByLabel("Consumo real de " + plate, { exact: true }).fill(real);
     await button("Registrar apontamento").click();
+    if (question) {
+      await expect(page.getByText(question, { exact: true })).toBeVisible();
+      await button("Confirmar apontamento").click();
+    }
     await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
   };
 
   await test.step("o real de 102 placas passa da reserva e do livre e deixa o estoque negativo", async () => {
     await button("Kanban").click();
-    await cut("102");
+    await cut("102", "102 PL de " + plate + " é mais que o dobro do previsto, 2 PL. Confirma?");
     expect(await balance()).toMatchObject({ physical: "-2", reserved: "0", available: "-2" });
   });
 
