@@ -98,7 +98,11 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
               maxLength={128}
               value={name}
               disabled={admin.busy}
-              onChange={(e) => setName(e.target.value)}
+              aria-invalid={admin.refusedName === "sectors" || undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                admin.edited("sectors");
+              }}
             />
           </label>
           <label className="ua-sector-office">

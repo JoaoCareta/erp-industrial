@@ -110,6 +110,7 @@ export function PeopleDirectory({ people, refused, nav, search, setSearch, selec
         <input
           type="search"
           aria-label="Buscar pessoa"
+          aria-invalid={refused || undefined}
           placeholder="Buscar por nome ou login"
           value={search}
           onChange={(e) => setSearch(e.target.value)}

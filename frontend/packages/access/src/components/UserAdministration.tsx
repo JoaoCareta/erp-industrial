@@ -64,12 +64,14 @@ function personScreen({ directory, admin, person }: ScreenProps & { person?: Per
 function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
   const { screen, busy, open, submit } = admin;
   const cancel = () => open("teams");
+  const naming = { refused: admin.refusedName === "teams", edited: () => admin.edited("teams") };
   if (screen === "newTeam")
     return (
       <TeamEditor
         key="newTeam"
         directory={directory}
         busy={busy}
+        naming={naming}
         onCancel={cancel}
         onSave={(data) => void submit({ kind: "teams", mode: "create", data })}
       />
@@ -82,6 +84,7 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
         directory={directory}
         team={team}
         busy={busy}
+        naming={naming}
         onCancel={cancel}
         onSave={(data) => void submit({ kind: "teams", mode: "edit", item: team, data })}
       />

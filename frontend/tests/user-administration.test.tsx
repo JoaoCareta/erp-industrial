@@ -209,6 +209,8 @@ test("a busca de integrante recusada mostra o motivo e mantém a equipe", async 
   expect(screen.queryByText("Lista de pessoas indisponível.")).toBeNull();
   expect(screen.getByRole("button", { name: "Salvar equipe" })).toBeDefined();
   expect((screen.getByLabelText("Buscar integrante") as HTMLInputElement).value).toHaveLength(101);
+  // Revalidação R3AN02: o campo da busca recusada fica marcado.
+  expect(screen.getByLabelText("Buscar integrante").getAttribute("aria-invalid")).toBe("true");
 });
 
 /** Varredura V02: a busca de pessoa que o servidor recusa mostra só o motivo, sem dizer que ninguém foi encontrado. */
@@ -223,6 +225,7 @@ test("a busca de pessoa recusada mostra o motivo e não a lista vazia", async ()
   expect(await screen.findByText(reason)).toBeDefined();
   expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
   expect((screen.getByLabelText("Buscar pessoa") as HTMLInputElement).value).toHaveLength(101);
+  expect(screen.getByLabelText("Buscar pessoa").getAttribute("aria-invalid")).toBe("true");
 });
 
 test("edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente", async () => {
@@ -758,6 +761,35 @@ test("o campo do setor novo fica travado enquanto o cadastro não responde", asy
   answer(directory.sectors[0]);
   await screen.findByText("Alterações confirmadas.");
   expect((screen.getByLabelText("Novo setor") as HTMLInputElement).disabled).toBe(false);
+});
+
+/** Revalidação R3AN02: o nome recusado por duplicado fica marcado, e a recusa sai quando o nome muda. */
+test("o nome de setor ou de equipe recusado fica marcado até mudar", async () => {
+  const api = server((path, method) => {
+    if (method === "POST" && path.endsWith("sectors")) throw new ApiError(409, "Já existe um setor com esse nome");
+    if (method === "PUT") throw new ApiError(409, "Já existe uma equipe com esse nome nesse setor");
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  const sector = screen.getByLabelText("Novo setor");
+  fireEvent.change(sector, { target: { value: "Pintura" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await screen.findByText("Já existe um setor com esse nome");
+  expect(sector.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.change(sector, { target: { value: "Pintura 2" } });
+  expect(sector.getAttribute("aria-invalid")).toBeNull();
+  expect(screen.queryByText("Já existe um setor com esse nome")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
+  await screen.findByLabelText("Maria");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
+  await screen.findByText("Já existe uma equipe com esse nome nesse setor");
+  const team = screen.getByLabelText("Nome da equipe");
+  expect(team.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.change(team, { target: { value: "Outra equipe" } });
+  expect(team.getAttribute("aria-invalid")).toBeNull();
+  expect(screen.queryByText("Já existe uma equipe com esse nome nesse setor")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Recarregar cadastros" })).toBeNull();
 });
 
 test("o setor cadastra os parâmetros do cartão da etapa e a marca de corte a laser", async () => {

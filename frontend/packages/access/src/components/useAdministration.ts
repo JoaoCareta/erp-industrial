@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { ApiClient } from "@erp/shared/api/http";
+import { ApiError, type ApiClient } from "@erp/shared/api/http";
 import { saveDirectoryEntry } from "../api";
 import {
   administrationError,
@@ -26,6 +26,12 @@ export type DirectoryCommand = {
 
 type Entry = { id: string; body?: object; revision?: number };
 
+/** [kind] quando o servidor recusou o nome (duplicado ou inválido), e não a ficha desatualizada ou outro dado. */
+function nameRefusal(error: unknown, kind: DirectoryKind) {
+  const named = error instanceof ApiError && error.refused && /\bnome\b/i.test(error.serverMessage ?? "");
+  return named ? kind : null;
+}
+
 /** New entries use the client id; edits and deletions send the revision the screen showed. */
 function commandEntry({ mode, item, data }: DirectoryCommand, createId: string): Entry | undefined {
   if (mode === "create") return { id: createId, body: { ...data } };
@@ -42,6 +48,8 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fault, setFault] = useState(false);
+  // Cadastro cujo nome o servidor recusou (duplicado ou inválido): o campo fica marcado até o nome mudar (revalidação R3AN02).
+  const [refusedName, setRefusedName] = useState<DirectoryKind | null>(null);
   // Chave de reenvio da criação: a mesma até o servidor confirmar, para o reenvio devolver o que ela gravou.
   const createId = useRef(crypto.randomUUID());
   const pending = useRef(false);
@@ -67,6 +75,7 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setBusy(true);
     setFault(false);
     setMessage("");
+    setRefusedName(null);
     try {
       const saved = await saveDirectoryEntry(api, { kind, mode, id, body, revision });
       if (mode === "create") createId.current = crypto.randomUUID();
@@ -80,11 +89,19 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     } catch (error) {
       setFault(true);
       setMessage(administrationError(error, kind, mode === "delete" ? mode : undefined));
+      setRefusedName(nameRefusal(error, kind));
       return false;
     } finally {
       pending.current = false;
       setBusy(false);
     }
+  }
+  /** O nome recusado de [kind] mudou: a marca do campo e a recusa saem. */
+  function edited(kind: DirectoryKind) {
+    if (refusedName !== kind) return;
+    setRefusedName(null);
+    setFault(false);
+    setMessage("");
   }
   return {
     screen,
@@ -97,6 +114,8 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     busy,
     message,
     fault,
+    refusedName,
+    edited,
     open,
     select,
     submit,
