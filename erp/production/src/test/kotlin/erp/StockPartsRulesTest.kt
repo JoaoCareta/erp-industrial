@@ -129,7 +129,8 @@ class StockPartsRulesTest {
         assertEquals(19L, routed(received = 0, packed = 19))
         assertEquals(19L, routed(received = 8, packed = 19))
         val separated = listOf(Separation(UUID.randomUUID(), 6, 5, false))
-        assertEquals(19L, routed(received = 0, packed = 19, returned = 2, separations = separated))
+        // A2-31: os 6 kits separados passam pelo roteiro do produto; dos 19 embalados, só 13 levam peças da OS.
+        assertEquals(13L, routed(received = 0, packed = 19, returned = 2, separations = separated))
         assertEquals(10L, routed(received = 17, packed = 3, returned = 2, separations = separated))
         assertEquals(3L, routed(received = 10, packed = 0, returned = 2, separations = separated))
         assertEquals(0L, routed(received = 4, packed = 0, returned = 2, separations = separated))

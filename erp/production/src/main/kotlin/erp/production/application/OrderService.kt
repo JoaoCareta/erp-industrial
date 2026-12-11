@@ -10,9 +10,11 @@ import erp.production.api.OrderPiece
 import erp.production.api.OrderView
 import erp.production.api.PieceInput
 import erp.production.api.ProductionOrders
+import erp.production.api.SeparationRoute
 import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
+import erp.production.domain.SeparatedKits
 import erp.production.domain.StepTotal
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -163,4 +165,19 @@ class OrderWaitingList(private val orders: OrderRepository, private val reports:
 @Service
 class StockOrderNumbers(private val orders: OrderRepository) : OrderNumbers {
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
+}
+
+/** A separação do Planejamento na OS com roteiro do produto ([SeparatedKits], A2-31), sobre os apontamentos da OS. */
+@Service
+class SeparatedKitRoute(private val orders: OrderRepository, private val reports: StageReports, private val assembly: AssemblyStock) :
+    SeparationRoute {
+    override fun requireSeparable(plant: PlantId, id: UUID, kits: Int) =
+        SeparatedKits.requireSeparable(orders.required(plant, id), reports.forOrder(plant, id), assembly.forOrder(plant, id), kits)
+
+    override fun requireCancellable(plant: PlantId, id: UUID, separation: UUID) = SeparatedKits.requireCancellable(
+        orders.required(plant, id),
+        reports.forOrder(plant, id),
+        assembly.forOrder(plant, id),
+        separation,
+    )
 }

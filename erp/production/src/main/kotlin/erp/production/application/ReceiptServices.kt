@@ -65,7 +65,7 @@ class ReceiptService(
         val received = receipts.received(plant, order.id)
         val returned = external.returnedKits(plant, order.id)
         val separations = assembly.forOrder(plant, order.id)
-        return { ReceiptPolicy.unchecked(received, returned, separations, it) }
+        return { ReceiptPolicy.unchecked(order, received, returned, separations, it) }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -118,6 +118,7 @@ class ReceiptService(
             external,
         ) {
             ReceiptPolicy.unchecked(
+                order,
                 current.received,
                 this.external.returnedKits(plant, order.id),
                 assembly.forOrder(plant, order.id),

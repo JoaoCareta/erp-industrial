@@ -12,6 +12,7 @@ import erp.production.domain.RoutingProgress
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.stock.api.AssemblyStock
 import erp.stock.api.PartStockEntries
 import erp.stock.api.StockReservations
 import erp.stock.api.StockedParts
@@ -32,6 +33,7 @@ class ReportReversals(
     private val reports: StageReports,
     private val reservations: StockReservations,
     private val guard: ReversalGuard,
+    private val assembly: AssemblyStock,
     private val audit: OperationAudit,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
@@ -43,7 +45,7 @@ class ReportReversals(
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun reverse(group: GroupId, plant: PlantId, id: UUID, request: UUID, report: UUID, actor: Actor, actorName: String): Execution {
-        val order = repository.required(plant, id, lock = true)
+        val order = assembly.separated(plant, repository.required(plant, id, lock = true))
         val recorded = reports.forOrder(plant, id)
         val parts = guard.accepts(group, plant, order, recorded, reports.reversals(plant, id), request, report)
             ?: return reservations.progress(plant, order, recorded)

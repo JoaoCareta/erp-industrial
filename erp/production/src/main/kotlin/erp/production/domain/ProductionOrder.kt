@@ -108,6 +108,11 @@ data class ProductionOrder(
     val productSteps: List<RouteStep> = emptyList(),
     /** As peças do estoque que a OS recebeu ([StockParts]): cortam menos e entram na etapa seguinte à delas. */
     val stockParts: List<StockPart> = emptyList(),
+    /**
+     * Kits das separações do Planejamento ([SeparatedKits.of]), que entram na 1ª etapa do roteiro do produto (A2-31). Não fica
+     * gravado na OS: quem lê o roteiro o traz do Estoque ([withSeparations]).
+     */
+    val separatedKits: Long = 0,
 ) {
     val status: OrderStatus
         get() = when {
@@ -123,6 +128,9 @@ data class ProductionOrder(
      * mas a peça dele é cadastrada e o excedente dela segue a rota do kit.
      */
     val producesSubproduct get() = output?.materialId == productId
+
+    /** A OS com os kits das [separations] dela ([separatedKits]). */
+    fun withSeparations(separations: List<Separation>) = copy(separatedKits = SeparatedKits.of(separations))
 
     /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)

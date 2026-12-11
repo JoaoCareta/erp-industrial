@@ -22,6 +22,7 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.ReportMaterial
 import erp.production.domain.RoutingProgress
+import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.production.domain.recountConflict
@@ -31,6 +32,7 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.stock.api.Separation
+import erp.stock.api.StockPart
 import erp.stock.api.WaitingReservation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -371,8 +373,44 @@ class ProductionRulesTest {
     @Test fun uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally() {
         // Separação cancelada conta só o que chegou a montar: 6 + (5 + 3) - (10 - 4) = 8.
         val separations = listOf(Separation(id(), 5, 2, cancelled = false), Separation(id(), 4, 3, cancelled = true))
-        assertEquals(8L, ReceiptPolicy.unchecked(received = 10, returned = 4, separations, finished = 6))
-        assertEquals(6L, ReceiptPolicy.unchecked(received = 0, returned = 0, emptyList(), finished = 6))
+        assertEquals(8L, ReceiptPolicy.unchecked(released, received = 10, returned = 4, separations, finished = 6))
+        assertEquals(6L, ReceiptPolicy.unchecked(released, received = 0, returned = 0, emptyList(), finished = 6))
+    }
+
+    /**
+     * A2-31 (dia na fábrica): com roteiro do produto, os kits separados entram na 1ª etapa dele e a conferência só aceita os que a
+     * última etapa terminou; a separação só cabe no que falta ao lote e só se cancela enquanto a 1ª etapa não usou os kits dela.
+     * Sem roteiro do produto, a separação continua contando como kit montado.
+     */
+    @Test fun separatedKitsGoThroughTheProductRoute() {
+        val routed = released.copy(quantity = 5, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        fun report(piece: Int, step: Int, quantity: Int) = StageReport(id(), piece, step, quantity, emptyList(), null, now)
+        val two = Separation(id(), 2, 0, cancelled = false)
+        val first = RoutingProgress.balances(routed.withSeparations(listOf(two)), emptyList())[1][0]
+        assertEquals(listOf(2L, 2L), listOf(first.available, first.fromStock))
+        // A separação leva primeiro as prontas que a OS recebeu do estoque (A2-26): elas não fecham kits de novo.
+        val given = routed.copy(stockParts = listOf(StockPart(id(), 0, 1, 4, null)))
+        val moved = RoutingProgress.balances(given.withSeparations(listOf(two)), emptyList())[1][0]
+        assertEquals(listOf(2L, 2L), listOf(moved.available, moved.fromStock))
+        assertEquals(2L, RoutingProgress.balances(given, emptyList())[1][0].available)
+        assertEquals(0L, ReceiptPolicy.unchecked(routed, received = 0, returned = 0, listOf(two), finished = 0))
+        assertEquals(2L, ReceiptPolicy.unchecked(released, received = 0, returned = 0, listOf(two), finished = 0))
+        // Os embalados que vieram da separação levam as peças dela, não as da OS.
+        assertEquals(0L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), packed = 2))
+        assertEquals(1L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), packed = 3))
+        // As casinhas cortadas já fecham 4 dos 5 kits (2 por kit): cabe separar só 1.
+        val cut = listOf(report(0, 0, 8))
+        SeparatedKits.requireSeparable(routed, cut, emptyList(), 1)
+        val full = conflict { SeparatedKits.requireSeparable(routed, cut, emptyList(), 2) }
+        assertEquals("A etapa Montagem só recebe mais 1 kit nesta OS", full.message)
+        SeparatedKits.requireSeparable(released, cut, emptyList(), 2)
+        val whole = conflict { SeparatedKits.requireSeparable(routed, cut + report(0, 0, 2), emptyList(), 1) }
+        assertEquals("A etapa Montagem já tem os kits do lote inteiro desta OS", whole.message)
+        SeparatedKits.requireCancellable(routed, emptyList(), listOf(two), two.id)
+        val assembled = listOf(report(1, 0, 2))
+        val used = conflict { SeparatedKits.requireCancellable(routed, assembled, listOf(two), two.id) }
+        assertEquals("A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar", used.message)
+        SeparatedKits.requireCancellable(routed, cut + assembled, listOf(two), two.id)
     }
 
     @Test fun recountIsAppliedOrHeldByTheAvailableBalance() {

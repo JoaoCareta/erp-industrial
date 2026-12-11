@@ -208,7 +208,7 @@ class PartStockTest @Autowired constructor(
     /**
      * A2-30 (dia na fábrica): o kit que a Embalagem terminou leva as peças, conferido ou não. A conferência corrigida para menos
      * devolve o kit a "por conferir": as peças não voltam ao livre nem à capacidade, a separação de outra OS não as toma, a da
-     * própria OS não as devolve, e conferir de novo não deixa o saldo negativo.
+     * própria OS não cabe no roteiro do produto (A2-31), e conferir de novo não deixa o saldo negativo.
      */
     @Test fun finishedKitsKeepTheirPartsWhenTheConferenceIsCorrectedDown() {
         val steps = listOf(RouteStep("Montagem"), RouteStep("Embalagem"))
@@ -238,10 +238,11 @@ class PartStockTest @Autowired constructor(
         put("$separations/$second/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         put("$orders/$second/closure", mapOf("reason" to "Sem peças"))
         move(chalet, "gain", 4)
-        put("$separations/$first/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
-        assertEquals(listOf(20L, 4L, 0L, 0L), stock())
+        put("$separations/$first/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
+        val gained = listOf(20L, 4L, 4L, 1L)
+        assertEquals(gained, stock())
         put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 3))
-        assertEquals(listOf(24L, 0L, 0L, 0L), stock())
+        assertEquals(gained, stock())
     }
 
     @Test fun historyIsPagedAndMarksReversals() {

@@ -269,6 +269,15 @@ interface ProductionOrders {
     fun heldParts(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long>
 }
 
+/** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */
+interface SeparationRoute {
+    /** Os [kits] separados cabem na 1ª etapa do produto, no que falta ao lote da OS; sem roteiro do produto, sempre. */
+    fun requireSeparable(plant: PlantId, id: UUID, kits: Int)
+
+    /** A 1ª etapa do produto ainda tem parados os kits que a [separation] não entregou; sem roteiro do produto, sempre. */
+    fun requireCancellable(plant: PlantId, id: UUID, separation: UUID)
+}
+
 /** Conferência de kits acabados, compartilhada com as entregas de terceiros. */
 interface KitReceiving {
     fun balance(plant: PlantId, order: OrderView): FinishedBalance
