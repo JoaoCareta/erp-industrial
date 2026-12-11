@@ -6,6 +6,7 @@ import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.access.api.auditSegment
 import erp.costs.api.ActiveSalesChannel
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
@@ -149,7 +150,7 @@ class SalesService(
         // Corrigir para o mesmo valor não muda o saldo: sem auditoria e sem fato.
         if (before != kits.toLong()) {
             // O histórico de acessos não lê o catálogo: o alvo leva o nome do produto; o id fica para a consulta.
-            audit.record(actor, Correction.KIT_OPENING, "$plant/$product/$name/$before->$kits", reason)
+            audit.record(actor, Correction.KIT_OPENING, "$plant/$product/${auditSegment(name)}/$before->$kits", reason)
             events.publishEvent(KitStockCorrected(plant, product, before, kits.toLong()))
         }
         return stock.balance(plant, product)

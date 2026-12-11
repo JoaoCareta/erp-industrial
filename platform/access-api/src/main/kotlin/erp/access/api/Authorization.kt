@@ -114,6 +114,12 @@ fun interface CorrectionAudit {
     fun record(actor: Actor, correction: Correction, target: String, reason: Reason)
 }
 
+/**
+ * Trecho de texto livre (o nome de um produto) num alvo de auditoria. O "/" separa os trechos do alvo: o "/" e o "%" do nome
+ * vão codificados ("%2F", "%25"), e o Histórico de acessos os devolve, com o nome inteiro (revalidação R2AN01).
+ */
+fun auditSegment(text: String): String = text.replace("%", "%25").replace("/", "%2F")
+
 /** Operação de negócio sensível, gravada na auditoria do Acesso com quem fez, onde e o quê (auditoria P4.4). */
 enum class AuditedOperation(override val key: String) : Keyed {
     ORDER_RELEASE("production.release"),

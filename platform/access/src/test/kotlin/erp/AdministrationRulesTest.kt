@@ -1,6 +1,7 @@
 package erp
 
 import erp.access.api.PlantSector
+import erp.access.api.auditSegment
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
@@ -387,6 +388,13 @@ class AdministrationRulesTest {
         )
         assertEquals(setOf("acabamento", "pintura"), citedSectors(sectors))
         assertEquals("account.create", AuditAction.ACCOUNT_CREATE.toString())
+    }
+
+    /** Revalidação R2AN01: o nome num trecho do alvo não leva "/" cru, que o Histórico lê como separador. */
+    @Test fun aNameInAnAuditTargetKeepsItsSlashEncoded() {
+        assertEquals("R2A Kit 1%2F2", auditSegment("R2A Kit 1/2"))
+        assertEquals("Kit 10%25 %252F", auditSegment("Kit 10% %2F"))
+        assertEquals("Kit", auditSegment("Kit"))
     }
 
     @Test fun sectorCodeComesFromTheNameWithoutAccentsOrSpaces() {

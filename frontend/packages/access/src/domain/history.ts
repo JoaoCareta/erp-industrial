@@ -136,7 +136,8 @@ function phrase(text: string, names: HistoryNames): string {
  * sabe nomear (material, produto, OS) sai do alvo: o motivo da operação traz o nome; sem nada a mostrar, fica "—".
  */
 export function historyTarget(target: string, names: HistoryNames): string {
-  const parts = target.split("/");
+  // O servidor codifica o "/" e o "%" do nome num trecho do alvo (`auditSegment`): o nome sai inteiro (revalidação R2AN01).
+  const parts = target.split("/").map((part) => part.replace(/%(25|2F)/g, (code) => (code === "%25" ? "%" : "/")));
   const own = parts[0] === names.plant ? parts.slice(1) : parts;
   if (own[0] === "catalog") return catalogKinds[own[1]] ?? own[1];
   const shownParts = own.map((part) => phrase(part, names)).filter((part) => !ONLY_ID.test(part));
