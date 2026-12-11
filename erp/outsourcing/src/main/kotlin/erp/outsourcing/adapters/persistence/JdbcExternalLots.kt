@@ -10,11 +10,11 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
-import erp.production.api.OrderLabel
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
+import erp.shared.kernel.OrderLabel
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Search

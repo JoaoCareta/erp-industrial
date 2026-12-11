@@ -131,13 +131,6 @@ data class StageReport(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
 )
 
-/** Rótulo da OS na tela e na busca: `OS-0007`, com ao menos [DIGITS] dígitos. */
-object OrderLabel {
-    const val DIGITS = 4
-
-    fun of(number: Long) = "OS-" + number.toString().padStart(DIGITS, '0')
-}
-
 /** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
 data class PreviewField(val label: Shown.Label, val value: Shown)
 

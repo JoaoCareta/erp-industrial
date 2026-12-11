@@ -1,5 +1,6 @@
 package erp.stock.domain
 
+import erp.shared.kernel.OrderLabel
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
@@ -104,7 +105,7 @@ class MaterialLedger(
         val refused = "Não dá para estornar ${shown(asked)}"
         if (reserved <= Quantity.ZERO) return "$refused: o disponível é ${shown(available)}"
         val held = if (reserved == Quantity.of(BigDecimal.ONE)) "está reservada" else "estão reservadas"
-        val orders = holders().filter { it.quantity > Quantity.ZERO }.mapNotNull { it.number?.let(::orderLabel) }
+        val orders = holders().filter { it.quantity > Quantity.ZERO }.mapNotNull { it.number?.let(OrderLabel::of) }
         val target = when (orders.size) {
             0 -> ""
             1 -> " para a ${orders.single()}"
@@ -142,11 +143,6 @@ class MaterialLedger(
         fun available(physical: Quantity, reserved: Quantity) = physical - reserved
     }
 }
-
-/** O rótulo da OS, como a Produção mostra (`OrderLabel`): `OS-0007`. */
-private fun orderLabel(number: Long) = "OS-" + number.toString().padStart(ORDER_DIGITS, '0')
-
-private const val ORDER_DIGITS = 4
 
 /** Só entradas são estornáveis; consumo, reserva e o próprio estorno não. */
 private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
