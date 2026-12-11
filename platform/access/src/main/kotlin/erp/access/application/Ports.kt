@@ -20,6 +20,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import java.util.UUID
 
 interface TenantRepository {
@@ -90,7 +91,7 @@ interface AccountRepository {
     fun person(plant: PlantId, account: UUID): PersonRecord?
 
     /** O nome de cada conta do grupo entre os [ids], inclusive a removida; o id que não é de conta fica de fora. */
-    fun names(group: GroupId, ids: Set<UUID>): Map<UUID, String>
+    fun names(group: GroupId, ids: Set<UUID>): Map<UUID, Shown.Account>
 
     fun accountExists(account: UUID): Boolean
 

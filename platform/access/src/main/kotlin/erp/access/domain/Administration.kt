@@ -6,6 +6,7 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Login
 import erp.shared.kernel.SectorParameter
+import erp.shared.kernel.Shown
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -219,7 +220,8 @@ data class DirectoryView(
 data class AuditEntry(
     val id: Long,
     val at: java.time.Instant,
-    val actorName: String?,
+    /** Quem fez, com "(Removido)" quando a conta já foi removida (dia na fábrica, A1-20). */
+    val actorName: Shown.Account?,
     val action: String,
     val target: String,
     val result: String,
@@ -234,7 +236,7 @@ data class AuditEntry(
  * ou o motivo citam pelo id, inclusive as removidas, e o dos perfis, equipes e setores já excluídos, que a tela não acha mais
  * no diretório (varredura V12).
  */
-data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<String, String> = emptyMap())
+data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<String, Shown> = emptyMap())
 
 private val CITED_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 

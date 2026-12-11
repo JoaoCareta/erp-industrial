@@ -14,6 +14,7 @@ import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Search
+import erp.shared.kernel.Shown
 import erp.shared.kernel.pageCursor
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -22,10 +23,10 @@ import java.util.UUID
 
 @Repository
 class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
-    override fun names(group: GroupId, ids: Set<UUID>): Map<UUID, String> = ids.chunked(IN_CHUNK).flatMap { chunk ->
+    override fun names(group: GroupId, ids: Set<UUID>): Map<UUID, Shown.Account> = ids.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
-            "select id,name from account where group_id=? and id in (${chunk.joinToString(",") { "?" }})",
-            { row, _ -> row.getObject(1, UUID::class.java) to row.getString(2) },
+            "select id,name,removed_at is not null from account where group_id=? and id in (${chunk.joinToString(",") { "?" }})",
+            { row, _ -> row.getObject(1, UUID::class.java) to Shown.Account(row.getString(2), row.getBoolean(3)) },
             group.value,
             *chunk.toTypedArray(),
         )

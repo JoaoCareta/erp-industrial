@@ -158,7 +158,7 @@ export function historyTarget(target: string, names: HistoryNames): string {
  * do preço em campos ([historyFields]), os ids citados pelo nome, os números com vírgula, a data em dd/mm/aaaa e a OS pelo número.
  */
 export function historyReason(reason: string, names: HistoryNames): string {
-  if (FIELDS.test(reason)) return historyFields(reason);
+  if (FIELDS.test(reason)) return historyFields(reason, (token) => named(token, names));
   return reason
     .split(ARROW)
     .map((side) => phrase(side, names))

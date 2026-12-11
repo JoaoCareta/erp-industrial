@@ -30,6 +30,7 @@ import erp.access.domain.citedIds
 import erp.access.domain.citedSectors
 import erp.access.domain.identityInUse
 import erp.access.domain.identityRefused
+import erp.access.domain.personChanges
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireFreeLogin
 import erp.access.domain.requireRevision
@@ -359,11 +360,27 @@ class AdministrationRulesTest {
         )
     }
 
+    /** Dia na fábrica A1-20: "Alterou usuário" grava o que mudou na ficha, com o `%` e o `;` do texto codificados. */
+    @Test fun anEditRecordsWhatChangedInThePersonRecord() {
+        val prior = AdminPerson(uuid(1), "Júlia", "julia", false, 2, setOf(uuid(2)), emptyList(), emptyList())
+        val promoted =
+            PersonInput("Júlia", "julia.costa", true, setOf(uuid(3), uuid(2)), profileId = uuid(4), email = "julia.costa@x.example")
+        assertEquals(
+            "login=julia → julia.costa;email= → julia.costa@x.example;teams=${uuid(2)} → ${uuid(2)},${uuid(3)};" +
+                "profile=- → ${uuid(4)};administrator=false → true",
+            personChanges(prior, promoted),
+        )
+        val renamed = PersonInput(" Júlia ; Costa 100% ", teamIds = emptySet(), email = "")
+        assertEquals("name=Júlia → Júlia %3B Costa 100%25;teams=${uuid(2)} → ", personChanges(prior, renamed))
+        // Login e e-mail em branco ou nulos numa edição mantêm os atuais: só as regras mudaram, e a ficha não.
+        assertEquals("", personChanges(prior, PersonInput("Júlia", "", teamIds = setOf(uuid(2)))))
+    }
+
     @Test fun auditHistoryTravelsWithEveryColumnAndTheNextCursor() {
         val entry = AuditEntry(
             7,
             Instant.parse("2026-12-03T11:30:00Z"),
-            "Ana",
+            Shown.Account("Ana", removed = true),
             AuditAction.ACCOUNT_CREATE.key,
             "bia",
             "allowed",
@@ -373,10 +390,17 @@ class AdministrationRulesTest {
             Instant.parse("2026-12-03T11:31:00Z"),
         )
         assertEquals(
-            """{"entries":[{"id":7,"at":"2026-12-03T11:30:00Z","actorName":"Ana","action":"account.create","target":"bia",""" +
-                """"result":"allowed","reason":"Novo turno","ip":"10.0.0.1","occurrences":2,"lastAt":"2026-12-03T11:31:00Z"}],"next":6,""" +
-                """"names":{"00000000-0000-0000-0000-000000000005":"Bia"}}""",
-            json.writeValueAsString(AuditPage(listOf(entry), 6, mapOf(uuid(5).toString() to "Bia"))),
+            """{"entries":[{"id":7,"at":"2026-12-03T11:30:00Z","actorName":"Ana (Removido)","action":"account.create",""" +
+                """"target":"bia","result":"allowed","reason":"Novo turno","ip":"10.0.0.1","occurrences":2,""" +
+                """"lastAt":"2026-12-03T11:31:00Z"}],"next":6,"names":{"00000000-0000-0000-0000-000000000005":"Bia (Removido)",""" +
+                """"00000000-0000-0000-0000-000000000006":"Perfil antigo"}}""",
+            json.writeValueAsString(
+                AuditPage(
+                    listOf(entry),
+                    6,
+                    mapOf(uuid(5).toString() to Shown.Account("Bia", removed = true), uuid(6).toString() to Shown.Plain("Perfil antigo")),
+                ),
+            ),
         )
         // Varredura V12: a página leva o nome de quem o alvo ou o motivo citam pelo id, para a tela não mostrar o id.
         val cited = listOf(

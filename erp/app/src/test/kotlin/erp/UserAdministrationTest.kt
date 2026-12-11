@@ -223,6 +223,13 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
             .andExpect { status { isOk() } }
         mvc.get(path) { with(principal(id.toString())) }.andExpect { status { isOk() } }
+        // Dia na fábrica A1-20: o que a Maria fez como administradora fica no histórico com o nome dela, marcado depois da remoção.
+        mvc.post("$path/sectors") {
+            with(principal(id.toString()))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Setor da Maria"}"""
+        }.andExpect { status { is2xxSuccessful() } }
+        mvc.delete("$path/sectors/setor-da-maria") { with(principal(id.toString())) }.andExpect { status { isNoContent() } }
         mvc.put("$path/people/$id") {
             with(principal(admin))
             contentType = APPLICATION_JSON
@@ -258,6 +265,14 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         assertNotNull(db.queryForObject(archived, String::class.java, "$.login", "account", id))
         assertEquals("eduk", db.queryForObject(archived, String::class.java, "$.policies[0].plant", "account", id))
         assertEquals(id.toString(), db.queryForObject(archived, String::class.java, "$.members[0]", "team", team))
+        // Dia na fábrica A1-20: a pessoa removida sai com "(Removido)" em Quem e no Alvo; "Alterou usuário" diz o que mudou.
+        mvc.get("$path/history") { with(principal(admin)) }.andExpect {
+            jsonPath("$.names['$id']") { value("Maria (Removido)") }
+            jsonPath("$.entries[?(@.action=='sector.create')].actorName") { value(org.hamcrest.Matchers.hasItem("Maria (Removido)")) }
+            jsonPath("$.entries[?(@.action=='account.update')].reason") {
+                value(org.hamcrest.Matchers.contains("administrator=true → false", "administrator=false → true"))
+            }
+        }
     }
 
     @Test fun sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem(events: ApplicationEvents) {

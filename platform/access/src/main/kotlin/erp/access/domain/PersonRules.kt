@@ -4,7 +4,7 @@ import erp.shared.kernel.ensure
 
 /*
  * Regras pessoais de acesso: a chave aceita, a regra por setor só para o que vale no setor, a materialização do alcance
- * legado e as mudanças que vão para a auditoria.
+ * legado e as mudanças que vão para a auditoria, das regras e da ficha.
  */
 
 /** As permissões `admin.*` só vêm do perfil Administrador, nunca de regra ou equipe. */
@@ -39,3 +39,20 @@ fun legacyRules(administrator: Boolean, old: Set<Pair<String, String?>>): List<P
         old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
     }
 }
+
+/**
+ * O que a edição muda na ficha, para "Alterou usuário" no histórico (dia na fábrica, A1-20): `chave=antes → depois;...`,
+ * só o que mudou, na ordem nome, login, e-mail, equipes, perfil e administrador. O `%` e o `;` do texto vêm codificados,
+ * como o `/` do alvo; equipes e perfil vão pelo id (`-` sem perfil), e a tela põe os nomes. Login em branco e e-mail nulo
+ * mantêm os atuais. Vazio quando a ficha não mudou (só as regras, que têm linhas próprias).
+ */
+fun personChanges(prior: AdminPerson, input: PersonInput): String = listOf(
+    Triple("name", prior.name, input.trimmedName),
+    Triple("login", prior.login, input.trimmedLogin.ifEmpty { prior.login }),
+    Triple("email", prior.email, input.trimmedEmail ?: prior.email),
+    Triple("teams", prior.teamIds.sorted().joinToString(","), input.teamIds.sorted().joinToString(",")),
+    Triple("profile", prior.profileId?.toString() ?: "-", input.profileId?.toString() ?: "-"),
+    Triple("administrator", prior.administrator.toString(), input.administrator.toString()),
+).filter { it.second != it.third }.joinToString(";") { (key, before, after) -> "$key=${fieldText(before)} → ${fieldText(after)}" }
+
+private fun fieldText(text: String) = text.replace("%", "%25").replace(";", "%3B")

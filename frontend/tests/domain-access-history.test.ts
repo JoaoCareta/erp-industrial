@@ -148,6 +148,33 @@ test("o histórico nomeia o perfil e o setor já excluídos pelo que o servidor 
   expect(historyTarget("eduk/corte", names)).toBe("Corte");
 });
 
+/** Dia na fábrica A1-20: "Alterou usuário" diz o que mudou na ficha, com as equipes e o perfil pelo nome. */
+test("o histórico diz o que mudou na ficha da pessoa", () => {
+  const profile = "50103867-f029-11f1-8000-000000000001";
+  const names: HistoryNames = {
+    plant: "eduk",
+    cited: {},
+    teams: [
+      { id: "t1", name: "Pintura" },
+      { id: "t2", name: "Corte" },
+    ],
+    profiles: [{ id: profile, name: "Produção" }],
+    sectors: [],
+    modules: [],
+  };
+  expect(historyReason("login=julia → julia.costa;email= → julia.costa@x.example", names)).toBe(
+    "Login: julia → julia.costa · E-mail: (vazio) → julia.costa@x.example",
+  );
+  expect(historyReason(`teams=t1 → t1,t2;profile=- → ${profile};administrator=false → true`, names)).toBe(
+    "Equipes: Pintura → Pintura, Corte · Perfil: sem perfil → Produção · Tipo de acesso: Personalizado → Administrador",
+  );
+  expect(historyReason("teams=t2 → ;administrator=true → false", names)).toBe(
+    "Equipes: Corte → (vazio) · Tipo de acesso: Administrador → Personalizado",
+  );
+  // O servidor codifica o "%" e o ";" do texto, que separa os campos; a tela os devolve.
+  expect(historyReason("name=Ana %3B Bia 100%25 → Ana", names)).toBe("Nome: Ana ; Bia 100% → Ana");
+});
+
 /** Revalidação da V12: canal, condição do produto, preço base, R$/hora e estornos chegam legíveis, com R$ e % da tela. */
 test("o histórico mostra as alterações de Custos em campos e os estornos pelo nome", () => {
   const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };

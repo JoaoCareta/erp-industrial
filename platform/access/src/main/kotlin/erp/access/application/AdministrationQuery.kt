@@ -12,6 +12,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Search
+import erp.shared.kernel.Shown
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -60,7 +61,8 @@ class AdministrationQuery(
         val next = if (rows.size > HISTORY_PAGE) rows[HISTORY_PAGE - 1].id else null
         val ids = citedIds(entries)
         val people = accounts.names(group, ids).mapKeys { it.key.toString() }
-        return AuditPage(entries, next, audit.removedNames(plant, ids, citedSectors(entries)) + people)
+        val removed = audit.removedNames(plant, ids, citedSectors(entries)).mapValues { Shown.Plain(it.value) }
+        return AuditPage(entries, next, removed + people)
     }
 }
 
