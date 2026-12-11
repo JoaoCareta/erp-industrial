@@ -129,6 +129,8 @@ test.each([
 
 const sentConsumption = (body?: string) => JSON.parse(checkNotNull(body, "corpo do apontamento")).consumption;
 const plateField = "Consumo real de Placa branca";
+/** A recusa das 601 peças no corte de 300 (o lote da peça), antes de enviar (dia na fábrica, A2-17). */
+const overLot = "Você informou 601 peças, mas só há 300 nesta etapa (e até mais 300 de excedente, o lote da peça).";
 
 /** Economia: a tela preenche o previsto do servidor pelas peças apontadas; o operador corrige e envia o real. */
 test("o apontamento já traz os materiais da etapa com o previsto e envia o real corrigido", async () => {
@@ -461,7 +463,7 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   );
   await change("Peças concluídas", "601");
   fireEvent.submit(form);
-  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  expect((await screen.findByRole("alert")).textContent).toBe(overLot);
   await change("Peças concluídas", "1");
   await change(plateField, "");
   fireEvent.submit(form);
@@ -964,9 +966,9 @@ test("o aviso do excedente acima do lote some ao corrigir a quantidade", async (
   await click(cut);
   await change("Peças concluídas", "601");
   await click("Registrar apontamento");
-  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  expect((await screen.findByRole("alert")).textContent).toBe(overLot);
   await change("Peças concluídas", "301");
-  expect(screen.queryByText("Excedente acima do lote da peça (300)")).toBeNull();
+  expect(screen.queryByText(overLot)).toBeNull();
 });
 
 /**
@@ -991,7 +993,7 @@ test("a recusa do apontamento marca só o campo recusado até o valor mudar", as
     fields.filter((label) => screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid") === "true");
   await change("Peças concluídas", "601");
   await click("Registrar apontamento");
-  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  expect((await screen.findByRole("alert")).textContent).toBe(overLot);
   expect(marked()).toEqual(["Peças concluídas"]);
   await change("Peças concluídas", "301");
   expect(marked()).toEqual([]);

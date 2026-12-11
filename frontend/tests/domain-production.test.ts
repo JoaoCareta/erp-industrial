@@ -546,8 +546,17 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(splitReport(cut, 100, 98, 4)).toEqual({ quantity: 98, lost: 2, excess: 0, excessLost: 2 });
     expect(splitReport(cut, 100, 200, 0)).toEqual({ quantity: 100, lost: 0, excess: 100, excessLost: 0 });
     expect(splitReport(cut, 100, 199, 1)).toEqual({ quantity: 100, lost: 0, excess: 99, excessLost: 1 });
-    expect(splitReport(cut, 100, 201, 0)).toBe("Excedente acima do lote da peça (100)");
-    expect(splitReport(cut, 100, 199, 2)).toBe("Excedente acima do lote da peça (100)");
+    // Dia na fábrica, A2-17: a recusa diz quantas a pessoa informou e quantas a etapa tem, antes do excedente.
+    const over = (n: string) =>
+      "Você informou " + n + " peças, mas só há 100 nesta etapa (e até mais 100 de excedente, o lote da peça).";
+    expect(splitReport(cut, 100, 201, 0)).toBe(over("201"));
+    expect(splitReport(cut, 100, 199, 2)).toBe(over("201"));
+    expect(splitReport({ ...cut, available: "16" }, 16, 40, 0)).toBe(
+      "Você informou 40 peças, mas só há 16 nesta etapa (e até mais 16 de excedente, o lote da peça).",
+    );
+    expect(splitReport({ ...cut, available: "1000" }, 1000, 2001, 0)).toMatch(
+      /^Você informou 2\.001 peças, mas só há 1\.000 /,
+    );
     expect(splitReport(cut, 100, 1, 199)).toEqual({ quantity: 1, lost: 99, excess: 0, excessLost: 100 });
     // Varredura V11: o teto da primeira etapa separa o saldo da etapa do excedente que o lote da peça permite.
     const ceiling = "somando até 100 (saldo da etapa), mais até 100 de excedente (o lote da peça).";

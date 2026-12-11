@@ -9,6 +9,8 @@ export type ReportCounts = { quantity: number; lost: number; excess: number; exc
 
 type ExcessOf = Partial<Pick<StageReport, "excess" | "excessLost" | "excessTo">>;
 
+const amount = (value: string | number) => integerFormat.format(BigInt(value));
+
 /** Concluídas e perdidas inteiras, não negativas e somando ao menos uma peça. */
 const countable = (quantity: number, lost: number) =>
   [quantity, lost].every((n) => Number.isInteger(n) && n >= 0) && quantity + lost >= 1;
@@ -48,9 +50,9 @@ export function splitReport(
     excessLost: lost - lotLost,
   };
   if (counts.excess + counts.excessLost <= extra) return counts;
-  return lot === null
-    ? `Excedente acima do disponível nesta etapa (${extra})`
-    : `Excedente acima do lote da peça (${lot})`;
+  if (lot === null) return `Excedente acima do disponível nesta etapa (${extra})`;
+  // Dia na fábrica, A2-17: na primeira etapa, a recusa diz antes quantas a pessoa informou e quantas a etapa tem.
+  return `Você informou ${amount(total)} peças, mas só há ${amount(available)} nesta etapa (e até mais ${amount(lot)} de excedente, o lote da peça).`;
 }
 
 /**
@@ -62,8 +64,6 @@ export function excessRoute(piece: PieceProgress, step: StepProgress): { last: b
   const next = last ? undefined : piece.steps.find((s) => s.stepIndex === step.stepIndex + 1);
   return { last, next: next?.name ?? null };
 }
-
-const amount = (value: string | number) => integerFormat.format(BigInt(value));
 
 /** `100` ou `100 + 5 excedente`: o lote disponível no cartão e o excedente além dele; o concluído só conta o lote. */
 export function cardAmount({ step, finished }: Card): string {
