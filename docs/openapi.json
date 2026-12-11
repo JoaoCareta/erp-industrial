@@ -10333,6 +10333,10 @@
             "maximum": 1000000000000,
             "exclusiveMaximum": true,
             "description": "Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela"
+          },
+          "step": {
+            "type": "string",
+            "description": "Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira"
           }
         },
         "required": [

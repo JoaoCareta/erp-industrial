@@ -319,6 +319,27 @@ class SubproductOrderFlowTest @Autowired constructor(
         assertEquals(409, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1, "lost" to 0)).status)
     }
 
+    /**
+     * Dia na fábrica, A2-25: cada matéria-prima sai na etapa marcada nela, como o insumo da peça: com 2 placas cortadas, o
+     * corte pede só a placa crua e a pintura, só a tinta.
+     */
+    @Test fun eachStepOfTheSubproductOrderAsksOnlyForItsOwnMaterial() {
+        val route = listOf(RouteStep("Corte"), RouteStep("Pintura"))
+        val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15").copy(step = "Pintura")), route)
+        val path = "$units/subproducts/${painted.id}"
+        ok(post("$path/drafts/${ok(post("$path/drafts", sheet))["id"].stringValue()}/publication", mapOf("revision" to 1)))
+        val id = createSubproductOrder(4)
+        stockOf(raw, plate, "4")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$id/release"))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 2)))
+        val steps = read("$orders/$id/execution")["pieces"].single()["steps"].values()
+        assertEquals(
+            listOf(listOf("Placa crua"), listOf("Tinta branca")),
+            steps.map { step -> step["planned"].values().map { it["name"].stringValue() } },
+        )
+    }
+
     /** Uma conta da fábrica com só as [keys] na unidade inteira, sem administrar. */
     private fun person(name: String, vararg keys: String) = UUID.randomUUID().let { id ->
         val issuer = System.getenv("OIDC_ISSUER")

@@ -134,6 +134,28 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem m
   expect(write).toHaveBeenCalledTimes(2);
 });
 
+/**
+ * Dia na fábrica, A2-25: cada matéria-prima diz a etapa que a consome ("Consumido em"), como o insumo da peça; sem escolha,
+ * a primeira, e o pedido só leva a etapa escolhida. O apontamento de cada etapa pede então só o material dela.
+ */
+test("a matéria-prima do subproduto escolhe a etapa em que é consumida", async () => {
+  const sanding = { id: "lixamento", name: "Lixamento", cutting: false, parameters: [{ kind: "time", name: "Tempo" }] };
+  const { write } = await openSubproduct([], ["engineering.edit"], {
+    "route-steps": [sanding, { id: "pintura", name: "Pintura", cutting: false, parameters: paintFields }],
+  });
+  change("Matéria-prima do subproduto", "a");
+  fireEvent.click(button("TB · Tinta branca"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Lixamento" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
+  expect(screen.getByLabelText<HTMLSelectElement>("Consumido em").value).toBe("Lixamento");
+  change("Consumido em", "Pintura");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const [, , body] = write.mock.calls[0] as [string, string, { materials: unknown[] }];
+  expect(body.materials).toEqual([{ materialId: "tinta", unitId: "l", perUnit: 1, step: "Pintura" }]);
+});
+
 test("a versão publicada mostra a composição e o custo por unidade a quem vê custos", async () => {
   const { api } = await openSubproduct(
     [1],
@@ -145,8 +167,9 @@ test("a versão publicada mostra a composição e o custo por unidade a quem vê
     true,
   );
   const published = screen.getByRole("article");
-  expect(within(published).getByText("Placa crua · 1 PL")).toBeTruthy();
-  expect(within(published).getByText("Tinta branca · 0,15 L")).toBeTruthy();
+  // Dia na fábrica, A2-25: sem etapa marcada, a matéria-prima é consumida na primeira.
+  expect(within(published).getByText("Placa crua · 1 PL · Consumido em pintura")).toBeTruthy();
+  expect(within(published).getByText("Tinta branca · 0,15 L · Consumido em pintura")).toBeTruthy();
   expect(within(published).getByText("pintura · 10 min")).toBeTruthy();
   const block = await screen.findByRole("region", { name: "Custo por unidade" });
   expect(within(block).getByText("Custo indeterminado: falta o preço de Tinta branca.")).toBeTruthy();

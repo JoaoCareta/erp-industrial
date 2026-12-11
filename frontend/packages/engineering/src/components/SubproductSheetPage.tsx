@@ -5,6 +5,7 @@ import { itemsOf, type Catalog, type Kind } from "../domain/catalog";
 import {
   editSubproduct,
   firstSubproduct,
+  materialStep,
   toSubproductSheet,
   type EditableSubproduct,
   type PublishedSubproduct,
@@ -27,6 +28,7 @@ const model: SheetModel<EditableSubproduct, PublishedSubproduct> = {
 
 function PublishedSubproduct({ view }: Readonly<{ view: SubproductSnapshot }>) {
   const { sheet, materials } = view;
+  const steps = normalizeSteps(sheet.steps, sheet.stageMinutes, []);
   return (
     <article className="published-sheet">
       <h3>
@@ -36,10 +38,11 @@ function PublishedSubproduct({ view }: Readonly<{ view: SubproductSnapshot }>) {
         {sheet.materials.map((m, i) => (
           <li key={m.materialId}>
             {materials[i].material.value.name} ·{" "}
-            {displayQuantity(decimalFromNumber(m.perUnit), materials[i].unit.value.code)}
+            {displayQuantity(decimalFromNumber(m.perUnit), materials[i].unit.value.code)} · Consumido em{" "}
+            {materialStep(m.step, steps)}
           </li>
         ))}
-        {normalizeSteps(sheet.steps, sheet.stageMinutes, []).map((step) => (
+        {steps.map((step) => (
           <li key={step.name}>
             {step.name} · {displayQuantity(decimalFromNumber(stepMinutes(step)), "min")}
           </li>

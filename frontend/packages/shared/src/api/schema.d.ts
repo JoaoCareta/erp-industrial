@@ -11131,6 +11131,8 @@ export interface components {
             unitId: string;
             /** @description Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela */
             perUnit: number;
+            /** @description Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira */
+            step?: string;
         };
         SubproductSheet: {
             /** @description Só matérias-primas, sem repetição; nenhum subproduto entra */
