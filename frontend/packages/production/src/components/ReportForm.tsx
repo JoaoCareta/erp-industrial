@@ -1,6 +1,13 @@
 import React, { useState } from "react";
 import { parseDecimal, typedDecimal } from "@erp/shared/domain/decimal";
-import { excessRoute, refusedCounts, splitReport, type CountField, type ReportCounts } from "../domain/excess";
+import {
+  countLabels,
+  excessRoute,
+  refusedCounts,
+  splitReport,
+  type CountField,
+  type ReportCounts,
+} from "../domain/excess";
 import {
   overrunQuestion,
   prefilledConsumption,
@@ -65,7 +72,8 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
   const [asked, setAsked] = useState("");
   const [choice, setChoice] = useState<ExcessTo | null>(null);
   const lot = lotAt(piece, step);
-  const split = splitReport(step, lot, Number(pieces || 0), Number(losses || 0));
+  const split = splitReport({ ...step, kits: !!piece.product }, lot, Number(pieces || 0), Number(losses || 0));
+  const labels = countLabels(piece);
   const counts = typeof split === "string" ? null : split;
   const route = excessRoute(piece, step);
   const estimate = prefilledConsumption(step, counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : 0);
@@ -112,7 +120,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
       }}
     >
       <label>
-        Peças concluídas{" "}
+        {labels.done}{" "}
         <input
           type="number"
           min="0"
@@ -123,7 +131,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
         />
       </label>
       <label>
-        Peças perdidas{" "}
+        {labels.lost}{" "}
         <input
           type="number"
           min="0"

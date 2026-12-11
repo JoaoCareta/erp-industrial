@@ -390,7 +390,8 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await expect(page.getByText("Kits no lote", { exact: true })).toBeVisible();
   await expect(page.getByText("Álcool isopropílico", { exact: true })).toBeVisible();
   await expect(page.getByText("15 min previstos (1,5 min por kit)", { exact: true })).toBeVisible();
-  await page.getByLabel("Peças concluídas", { exact: true }).fill("10");
+  // Dia na fábrica, A2-22: o roteiro do produto conta kits.
+  await page.getByLabel("Kits concluídos", { exact: true }).fill("10");
   await button("Registrar apontamento").click();
   await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
   await button("Voltar ao Kanban").click();

@@ -1,5 +1,5 @@
 import React from "react";
-import { pendingCounts } from "../domain/excess";
+import { reportCounts } from "../domain/excess";
 import { consumptionLabel, type Execution, type ReportData, type StepProgress } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
@@ -38,7 +38,7 @@ export function ReportArea({ work, target, step, command, send, resume }: Readon
   if (pending && sameStep(pending, target))
     return (
       <div className="work-pending">
-        <strong>{pendingCounts(pending.data)}</strong>
+        <strong>{reportCounts(work, pending.data)}</strong>
         {used && <span>{used}</span>}
         <button className="order-action" disabled={busy} onClick={() => send(pending)}>
           {busy ? "Enviando…" : "Reenviar apontamento"}

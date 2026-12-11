@@ -18,7 +18,7 @@ import {
   excessNote,
   excessRoute,
   fromStockNote,
-  lostNote,
+  lostAmount,
   pendingCounts,
   splitReport,
 } from "../packages/production/src/domain/excess";
@@ -622,17 +622,36 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(excessNote({ excess: 5, excessTo: "stock" })).toBe(" + 5 excedente · estoque");
     expect(excessNote({ excess: 5 })).toBe(" + 5 excedente · estoque");
     expect(excessNote({ excessLost: 2 })).toBe("");
-    expect(lostNote({ excessLost: 2 })).toBe(" + 2 excedente");
-    expect(lostNote({})).toBe("");
+    expect(lostAmount({ excessLost: 2 })).toBe("2 excedente");
+    expect(lostAmount({ lost: 1, excessLost: 2 })).toBe("1 + 2 excedente");
+    expect(lostAmount({ lost: 3 })).toBe("3");
+    expect(lostAmount({})).toBe("0");
     const pending = { pieceIndex: 0, stepIndex: 1, consumption: [] };
     expect(pendingCounts({ ...pending, quantity: 1000 })).toBe("1.000 peças");
     expect(pendingCounts({ ...pending, quantity: 0, lost: 4 })).toBe("0 peças · 4 perdidas");
+    // Dia na fábrica, A2-22: sem perdida do lote, o "0 +" sobra; a perda é só do excedente.
     expect(pendingCounts({ ...pending, quantity: 100, excess: 5, excessTo: "next", excessLost: 1 })).toBe(
-      "100 peças + 5 excedente · segue · 0 + 1 excedente perdidas",
+      "100 peças + 5 excedente · segue · 1 excedente perdida",
+    );
+    expect(pendingCounts({ ...pending, quantity: 20, excess: 2, excessTo: "next", excessLost: 2 })).toBe(
+      "20 peças + 2 excedente · segue · 2 excedente perdidas",
     );
     expect(pendingCounts({ ...pending, quantity: 1, lost: 1 })).toBe("1 peça · 1 perdida");
     expect(pendingCounts({ ...pending, quantity: 1, lost: 1, excessLost: 1 })).toBe(
       "1 peça · 1 + 1 excedente perdidas",
+    );
+  });
+
+  /** Dia na fábrica, A2-22: o apontamento do roteiro do produto conta kits, não peças. */
+  test("o apontamento do roteiro do produto diz kits", () => {
+    const pending = { pieceIndex: 1, stepIndex: 0, consumption: [] };
+    expect(pendingCounts({ ...pending, quantity: 10 }, true)).toBe("10 kits");
+    expect(pendingCounts({ ...pending, quantity: 1 }, true)).toBe("1 kit");
+    expect(pendingCounts({ ...pending, quantity: 9, lost: 1 }, true)).toBe("9 kits · 1 perdido");
+    expect(pendingCounts({ ...pending, quantity: 8, lost: 2 }, true)).toBe("8 kits · 2 perdidos");
+    const product = { stepIndex: 0, name: "Montagem", available: "10", completed: "0", kits: true };
+    expect(splitReport(product, null, 0, 0)).toBe(
+      "Informe kits concluídos ou perdidos como quantidade inteira, somando até 10 (saldo da etapa).",
     );
   });
 

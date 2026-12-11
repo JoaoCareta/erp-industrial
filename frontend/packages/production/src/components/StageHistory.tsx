@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import { pendingCounts } from "../domain/excess";
+import { reportCounts } from "../domain/excess";
 import { consumptionLabel, type Execution, type StageReport } from "../domain/execution";
 import type { WorkTarget } from "../domain/kanban";
 import { ReportReversal } from "./ReportReversal";
@@ -57,7 +57,7 @@ export function StageHistory({ work, target, reversed, notice, started, locked =
         <div className="work-event" key={r.requestId}>
           <time dateTime={r.occurredAt}>{formatDateTime(r.occurredAt, timeZone)}</time>
           {!target && <span>{stageName(work, r)}</span>}
-          <strong>{pendingCounts(r)}</strong>
+          <strong>{reportCounts(work, r)}</strong>
           {r.actor && <span>{r.actor}</span>}
           {r.consumption.length > 0 && (
             <small>{r.consumption.map((used) => consumptionLabel(work.materials, used)).join(", ")}</small>

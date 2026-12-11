@@ -453,6 +453,27 @@ test("a etapa do produto na visão do setor diz o tempo previsto e o por kit, e 
   expect(within(totals).queryByText(/min por peça/)).toBeNull();
 });
 
+/** Dia na fábrica, A2-22: o roteiro do produto conta kits no formulário e nos apontamentos da etapa. */
+test("a etapa do produto pede e mostra kits, não peças", async () => {
+  const kit = {
+    pieceIndex: 1,
+    name: "Casinha Branca",
+    total: "20",
+    product: true,
+    steps: [{ stepIndex: 0, name: "Montagem", available: "10", completed: "10", parameters: [] }],
+  };
+  const done = { ...report, requestId: "kits", pieceIndex: 1, quantity: 9, lost: 1, consumption: [] };
+  const work = { ...initial, quantity: 20, pieces: [initial.pieces[0], kit], reports: [done] };
+  portal((path) => (path === board ? [work] : work));
+  await click("Kanban");
+  await click("OS-0001 · Casinha Branca · Montagem (produto)");
+  expect(await screen.findByLabelText("Kits concluídos")).toBeTruthy();
+  expect(screen.getByLabelText("Kits perdidos")).toBeTruthy();
+  expect(screen.queryByLabelText("Peças concluídas")).toBeNull();
+  const history = screen.getByRole("region", { name: "Apontamentos da etapa" });
+  expect(within(history).getByText("9 kits · 1 perdido")).toBeTruthy();
+});
+
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {
   let reads = 0;
   portal(() => (++reads === 1 ? new Response("", { status: 503 }) : []));
@@ -920,9 +941,7 @@ test("o histórico de apontamentos mostra o excedente e o destino dele", async (
   );
   await click("Kanban");
   fireEvent.click(await screen.findByText("Histórico de apontamentos"));
-  expect(
-    await screen.findByRole("row", { name: /Corte Laser 100 \+ 5 excedente · segue 0 \+ 1 excedente/ }),
-  ).toBeTruthy();
+  expect(await screen.findByRole("row", { name: /Corte Laser 100 \+ 5 excedente · segue 1 excedente/ })).toBeTruthy();
 });
 
 /** Revisão da Task 9 (I2): quem estorna vê o excedente do apontamento, e a confirmação conta as peças dele. */
@@ -933,7 +952,7 @@ test("o histórico da etapa mostra o excedente do apontamento que se estorna", a
   await click("Kanban");
   await click(cut);
   const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
-  expect(within(history).getByText("0 peças + 3 excedente · segue · 0 + 1 excedente perdidas")).toBeTruthy();
+  expect(within(history).getByText("0 peças + 3 excedente · segue · 1 excedente perdida")).toBeTruthy();
   await click("Estornar");
   expect(screen.getByText(/O estorno devolve 4 peças à etapa e o consumo ao estoque/)).toBeTruthy();
 });
