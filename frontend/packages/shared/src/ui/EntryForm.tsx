@@ -99,12 +99,22 @@ type Props = {
    * motivo junto dos campos (a perda com casas a mais, a falta de canal ativo), e o formulário não soma a recusa do servidor.
    */
   capture?: (values: Raw) => Raw | null;
+  /**
+   * Os valores que a tela já recusa junto dos campos (como na prévia): o botão fica desabilitado enquanto isso valer. O
+   * reenvio de um comando pendente nunca fica barrado.
+   */
+  blocked?: (values: Raw) => boolean;
   /** Identifica o rascunho que preencheu o formulário: `onDraftConfirmed` só roda para um comando nascido dele. */
   draftKey?: string;
   onDraftConfirmed?: () => void;
   submit: (id: string, values: EntryValues) => Promise<unknown>;
   done: () => void;
 };
+
+/** O botão desabilitado enquanto grava e, fora de um reenvio, enquanto a tela recusa os valores ([Props.blocked]). */
+function disabled({ blocked }: Props, values: Raw, command: { pending: Intent | null; busy: boolean }): boolean {
+  return command.busy || (!command.pending && !!blocked?.(values));
+}
 
 function createIntent({ capture, draftKey }: Props, values: Raw): Intent | null {
   if (!capture) return { id: crypto.randomUUID(), values, draftKey };
@@ -196,7 +206,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
         </fieldset>
       )}
       {hint && <output>{hint}</output>}
-      <button type="submit" disabled={busy}>
+      <button type="submit" disabled={disabled(props, values, command)}>
         {pending ? "Reenviar " + label.toLowerCase() : label}
       </button>
       {message && <StatusLine>{message}</StatusLine>}

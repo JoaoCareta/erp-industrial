@@ -86,6 +86,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
         ]}
         preview={(v) => refusal(v) || recountPreview(receipts, available, v.receipt, v.counted)}
         capture={(v) => (refusal(v) ? null : v)}
+        blocked={(v) => !!refusal(v)}
         submit={(key, v) => {
           const [receiptId, revision] = String(v.receipt).split("|");
           return recount(api, orderId, key, {

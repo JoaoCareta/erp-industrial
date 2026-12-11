@@ -650,13 +650,18 @@ test("corrigir conferência avisa o total acima do lote e a recontagem igual ant
   expect(
     await screen.findByText("A correção passa do lote da OS: as conferências somariam 11 de no máximo 10 kits."),
   ).toBeTruthy();
+  // Revalidação V10: enquanto o aviso vale, "Confirmar correção" fica desabilitado, como nos formulários que barram antes.
+  const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar correção" });
+  expect(confirm.disabled).toBe(true);
   await send("Confirmar correção");
   await field("Quantidade recontada", "5");
   expect(await screen.findByText("A quantidade recontada é igual à vigente desta conferência.")).toBeTruthy();
+  expect(confirm.disabled).toBe(true);
   await send("Confirmar correção");
   expect(m.fn).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
   await field("Quantidade recontada", "7");
   expect(await screen.findByText("Ajuste de 2 kits. Saldo projetado: 10.")).toBeTruthy();
+  expect(confirm.disabled).toBe(false);
   await send("Confirmar correção");
   await sent(m.fn, "os/corrections/", { receiptId: "five", revision: 0, counted: 7, reason: "Recontagem" });
 });
