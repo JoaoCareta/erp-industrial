@@ -50,6 +50,10 @@ internal fun ProductionSheet.draftOrder(quantity: Int) = ProductionOrder(
     orderPieces(), orderMaterials(quantity), output = orderOutput(), productSteps = productSteps,
 )
 
+/** As [completed] e as [assembled] de cada peça, juntas; a que falta num dos mapas conta zero. */
+private fun orderParts(completed: Map<UUID, Long>, assembled: Map<UUID, Long>): Map<UUID, OrderParts> =
+    (completed.keys + assembled.keys).associateWith { OrderParts(completed[it] ?: 0, assembled[it] ?: 0) }
+
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
 @Service
 class OrderService(
@@ -94,10 +98,10 @@ class OrderService(
     override fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int> =
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
-    /** Uma peça de montagem entra na última etapa. A OS de intermediário abastece exclusivamente o material na conferência. */
     /**
      * As peças das OS de kits ([OrderParts]): as concluídas ([ProductionOrder.completedParts]) e as que a conferência montou
-     * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS conferida ([ReceiptPolicy.routed]).
+     * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS conferida ([ReceiptPolicy.routed]). Uma peça de
+     * montagem entra na última etapa; a OS de intermediário abastece só o material na conferência.
      */
     override fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts> {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }
@@ -106,12 +110,11 @@ class OrderService(
         val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
             .associateBy { SheetVersion(it.product.productId, it.product.version) }
         val partsOf = { order: ProductionOrder -> legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId } }
-        val returned = external.returnedKits(plant, received.keys)
-        val separations = assembly.forOrders(plant, received.keys)
-        val kits = received.mapValues { (id, kits) -> ReceiptPolicy.routed(kits, returned[id] ?: 0, separations[id].orEmpty()) }
-        val completed = ProductionOrder.completedParts(reported, progress, partsOf)
-        val assembled = ProductionOrder.assembledParts(reported, progress, kits, partsOf)
-        return (completed.keys + assembled.keys).associateWith { OrderParts(completed[it] ?: 0, assembled[it] ?: 0) }
+        val kits = ReceiptPolicy.routed(received, external.returnedKits(plant, received.keys), assembly.forOrders(plant, received.keys))
+        return orderParts(
+            ProductionOrder.completedParts(reported, progress, partsOf),
+            ProductionOrder.assembledParts(reported, progress, kits, partsOf),
+        )
     }
 }
 

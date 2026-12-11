@@ -36,6 +36,10 @@ object ReceiptPolicy {
     fun routed(received: Int, returned: Long, separations: List<Separation>): Long =
         maxOf(0, received - returned - separations.sumOf { it.consumed.toLong() })
 
+    /** [routed] de cada OS conferida ([received]), com as devoluções ([returned]) e as [separations] dela. */
+    fun routed(received: Map<UUID, Int>, returned: Map<UUID, Long>, separations: Map<UUID, List<Separation>>): Map<UUID, Long> =
+        received.mapValues { (id, kits) -> routed(kits, returned[id] ?: 0, separations[id].orEmpty()) }
+
     /** Intermediário: o que o roteiro terminou ([finished]) além do que as conferências [entries] aprovaram e perderam. */
     fun unchecked(entries: List<IntermediateCheck>, finished: Long): Long = finished - entries.sumOf { it.quantity.toLong() + it.lost }
 
@@ -160,8 +164,10 @@ data class KitRecount(
 /** Conferência de intermediário já registrada: aprovadas e perdidas. */
 data class IntermediateCheck(val id: UUID, val quantity: Int, val lost: Int)
 
-/** Conferência de kits com a quantidade vigente após as recontagens. */
-/** Uma conferência de kits na revisão atual; [actor] e [receivedAt] dizem quem conferiu e quando, para a correção. */
+/**
+ * Conferência de kits com a quantidade vigente após as recontagens; [actor] e [receivedAt] dizem quem conferiu e quando, para a
+ * correção.
+ */
 data class ReceiptRevision(
     val id: UUID,
     val quantity: Int,
