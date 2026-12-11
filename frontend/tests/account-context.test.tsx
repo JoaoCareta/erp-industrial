@@ -74,3 +74,41 @@ test.each([
   cleanup();
   vi.unstubAllGlobals();
 });
+
+/**
+ * Dia na fábrica, A2-18: sem rede, a releitura do contexto falha com "Failed to fetch". A unidade continua na tela (o que
+ * a pessoa escolheu ou digitou fica) e, quando a rede volta, nada remonta. Sem contexto nenhum, o aviso é em português.
+ */
+test("sem rede, a releitura do contexto mantém a unidade na tela e o primeiro acesso avisa em português", async () => {
+  let online = true;
+  const corte = { id: "corte", name: "Corte" };
+  const pintura = { id: "pintura", name: "Pintura" };
+  const unit = { ...plant, actions: ["team.read"], sectors: [corte, pintura] };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (!online) throw new TypeError("Failed to fetch");
+      return path === "/api/me/context" ? Response.json({ accountId: "a", units: [unit] }) : Response.json([]);
+    }),
+  );
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  fireEvent.change(await screen.findByLabelText("Setor"), { target: { value: "pintura" } });
+  online = false;
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(screen.queryByText("Failed to fetch")).toBeNull();
+  expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe("pintura");
+  online = true;
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe("pintura");
+  cleanup();
+  online = false;
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  expect(
+    await screen.findByRole("heading", {
+      name: "Sem conexão com o servidor. A tela volta sozinha quando a rede voltar.",
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByText("Failed to fetch")).toBeNull();
+  cleanup();
+  vi.unstubAllGlobals();
+});
