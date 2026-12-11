@@ -1,6 +1,7 @@
 import React from "react";
 import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
+import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import {
@@ -28,17 +29,13 @@ type Props = {
 function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace">>) {
   if (isPiece(item))
     return (
-      <label>
-        Quantidade por kit{" "}
-        <input
-          type="number"
-          min={1}
-          step={1}
-          required
-          value={item.quantity}
-          onChange={(e) => replace({ ...item, quantity: Number(e.target.value) })}
-        />
-      </label>
+      <IntegerInput
+        label="Quantidade por kit"
+        min={1}
+        required
+        value={item.quantity || undefined}
+        onInteger={(quantity) => replace({ ...item, quantity: quantity ?? 0 })}
+      />
     );
   return (
     <label>

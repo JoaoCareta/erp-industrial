@@ -548,3 +548,35 @@ test("o setor gravado fora da lista aparece no cartão como está no estado", as
   fireEvent.change(sector, { target: { value: "pintura" } });
   expect(card("Solda").queryByRole("option", { name: "antigo (fora da lista)" })).toBeNull();
 });
+
+test("a quantidade por kit da peça é inteira: esvazia, não põe zero à esquerda e nunca troca o que se digitou", async () => {
+  const write = await openProduct(true, [{ partId: "casa", quantity: 2, steps: [] }]);
+  const quantity = () => piece().getByLabelText<HTMLInputElement>("Quantidade por kit");
+  const type = (value: string) => fireEvent.change(quantity(), { target: { value } });
+  type("");
+  expect(quantity().value).toBe("");
+  type("3");
+  expect(quantity().value).toBe("3");
+  for (const typed of ["12.345", "1.5", "2,5", "0"]) {
+    type(typed);
+    expect(quantity().value).toBe(typed);
+    expect(quantity().getAttribute("aria-invalid")).toBe("true");
+    expect(piece().getByRole("alert").textContent).toBe("Informe um número inteiro a partir de 1.");
+  }
+  // O que passa do navegador para na tela: nada vai ao servidor com um número diferente do digitado.
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).not.toHaveBeenCalled();
+  type("12");
+  expect(quantity().getAttribute("aria-invalid")).toBe("false");
+  expect(piece().queryByRole("alert")).toBeNull();
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith(
+    "products/kit/drafts",
+    "POST",
+    expect.objectContaining({ pieces: [{ partId: "casa", quantity: 12, steps: [] }] }),
+  );
+});

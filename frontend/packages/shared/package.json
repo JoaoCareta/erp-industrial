@@ -27,6 +27,7 @@
     "./ui/DecimalForm": "./src/ui/DecimalForm.tsx",
     "./ui/EntryForm": "./src/ui/EntryForm.tsx",
     "./ui/EntryInput": "./src/ui/EntryInput.tsx",
+    "./ui/IntegerInput": "./src/ui/IntegerInput.tsx",
     "./ui/ItemSearch": "./src/ui/ItemSearch.tsx",
     "./ui/ReadError": "./src/ui/ReadError.tsx",
     "./ui/StatusLine": "./src/ui/StatusLine.tsx",

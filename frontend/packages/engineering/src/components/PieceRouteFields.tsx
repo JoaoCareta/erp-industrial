@@ -1,5 +1,6 @@
 import React from "react";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
+import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import type { Catalog, Kind } from "../domain/catalog";
 import { cutCapacity, cuttingMinutesPerKit, cuttingStep } from "../domain/cutting";
 import type { Piece } from "../domain/sheet";
@@ -30,28 +31,21 @@ function CutFields({ piece, update, per }: Readonly<Pick<Props, "piece" | "updat
     <div className="step-cut">
       <span className="step-group-title">Cálculo do corte a laser</span>
       <div className="row pricing-fields">
-        {cutFields.map(([key, label]) => (
-          <label key={key}>
-            {label}
-            {key === "piecesPerPlate" ? (
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={piece[key] ?? ""}
-                onChange={(e) =>
-                  update({
-                    ...piece,
-                    piecesPerCut: undefined,
-                    [key]: e.target.value ? Number(e.target.value) : undefined,
-                  })
-                }
-              />
-            ) : (
+        {cutFields.map(([key, label]) =>
+          key === "piecesPerPlate" ? (
+            <IntegerInput
+              key={key}
+              label={label}
+              value={piece[key]}
+              onInteger={(value) => update({ ...piece, piecesPerCut: undefined, [key]: value })}
+            />
+          ) : (
+            <label key={key}>
+              {label}
               <NumberInput value={piece[key]} onNumber={(value) => update({ ...piece, [key]: value })} />
-            )}
-          </label>
-        ))}
+            </label>
+          ),
+        )}
       </div>
       <p>
         Peças por corte (duas placas): {cutCapacity(piece) ?? "—"}. Tempo calculado do corte:{" "}

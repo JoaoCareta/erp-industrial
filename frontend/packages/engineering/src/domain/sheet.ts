@@ -183,6 +183,8 @@ export function toSheet(editor: EditableSheet): SheetRequest {
   requireTypedRoute({ steps: editor.productSteps });
   for (const { item } of editor.lines) {
     if (isPiece(item)) {
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1)
+        throw new Error("Informe a quantidade por kit da peça em número inteiro a partir de 1.");
       requireTypedRoute(item);
       sheet.pieces.push(item);
       continue;
