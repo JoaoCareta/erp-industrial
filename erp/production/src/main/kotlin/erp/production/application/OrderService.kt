@@ -3,6 +3,7 @@ package erp.production.application
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.SheetVersion
+import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -11,10 +12,13 @@ import erp.production.api.PieceInput
 import erp.production.api.ProductionOrders
 import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
+import erp.production.domain.ReceiptPolicy
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.stock.api.AssemblyStock
 import erp.stock.api.CompletedParts
 import erp.stock.api.OrderNumbers
+import erp.stock.api.OrderParts
 import erp.stock.api.StockReservations
 import erp.stock.api.WaitingOrders
 import erp.stock.api.WaitingReservation
@@ -46,6 +50,10 @@ internal fun ProductionSheet.draftOrder(quantity: Int) = ProductionOrder(
     orderPieces(), orderMaterials(quantity), output = orderOutput(), productSteps = productSteps,
 )
 
+/** As [completed] e as [assembled] de cada peça, juntas; a que falta num dos mapas conta zero. */
+private fun orderParts(completed: Map<UUID, Long>, assembled: Map<UUID, Long>): Map<UUID, OrderParts> =
+    (completed.keys + assembled.keys).associateWith { OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0)) }
+
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
 @Service
 class OrderService(
@@ -54,6 +62,8 @@ class OrderService(
     private val receipts: KitReceiptRepository,
     private val catalog: ProductionCatalog,
     private val reservations: StockReservations,
+    private val external: ExternalKitBacklog,
+    private val assembly: AssemblyStock,
 ) : ProductionOrders,
     CompletedParts {
     fun aggregate(plant: PlantId, id: UUID, lock: Boolean = false): ProductionOrder = orders.required(plant, id, lock)
@@ -88,15 +98,23 @@ class OrderService(
     override fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int> =
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
-    /** Uma peça de montagem entra na última etapa. A OS de intermediário abastece exclusivamente o material na conferência. */
-    override fun completed(group: GroupId, plant: PlantId): Map<UUID, Long> {
+    /**
+     * As peças das OS de kits ([OrderParts]): as concluídas ([ProductionOrder.completedParts]) e as que a conferência montou
+     * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS conferida ([ReceiptPolicy.routed]). Uma peça de
+     * montagem entra na última etapa; a OS de intermediário abastece só o material na conferência.
+     */
+    override fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts> {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }
-        val reported = orders.assemblyOrders(plant, progress.keys)
+        val received = receipts.received(plant)
+        val reported = orders.assemblyOrders(plant, progress.keys + received.keys)
         val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
             .associateBy { SheetVersion(it.product.productId, it.product.version) }
-        return ProductionOrder.completedParts(reported, progress) { order ->
-            legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId }
-        }
+        val partsOf = { order: ProductionOrder -> legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId } }
+        val kits = ReceiptPolicy.routed(received, external.returnedKits(plant, received.keys), assembly.forOrders(plant, received.keys))
+        return orderParts(
+            ProductionOrder.completedParts(reported, progress, partsOf),
+            ProductionOrder.assembledParts(reported, progress, kits, partsOf),
+        )
     }
 }
 

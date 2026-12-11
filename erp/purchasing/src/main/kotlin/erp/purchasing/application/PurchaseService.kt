@@ -25,7 +25,6 @@ import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
 import erp.stock.api.PriceInUse
-import erp.stock.api.StockMaterial
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -91,8 +90,6 @@ class PurchaseService(
         val reversed = stock.reversedMovements(plant, page.map { it.movementId })
         return page.map { it.copy(reversed = it.movementId in reversed) }
     }
-
-    fun materials(group: GroupId, plant: PlantId): List<StockMaterial> = stock.list(group, plant)
 
     /** Mostra preços a quem vê o campo de preços de Compras; conta sem política gerenciada vê todos os campos. */
     fun showsPrices(scope: RecordScope) = scope.shows(Permission.PURCHASES_PRICES)

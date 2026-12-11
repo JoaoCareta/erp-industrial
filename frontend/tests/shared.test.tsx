@@ -18,7 +18,7 @@ import {
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money } from "../packages/shared/src/format/money";
-import { displayQuantity } from "../packages/shared/src/format/quantity";
+import { displayQuantity, entryCovering } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
 import type { Route } from "../packages/shared/src/navigation/routes";
 import { keyed } from "../packages/shared/src/ui/keyed";
@@ -110,6 +110,15 @@ test("dinheiro preserva centavos além do inteiro seguro", () => {
   expect(money("12.5")).toBe("R$ 12,50");
   expect(money("-0.05")).toBe("R$ -0,05");
   expect(money("90071992547409.99")).toBe("R$ 90.071.992.547.409,99");
+});
+
+/** A entrada que cobre a falta soma antes o negativo do livre, em milionésimos, e arredonda para cima. */
+test("a entrada que cobre a falta soma o estoque negativo", () => {
+  expect(entryCovering("2", "-2")).toBe(4);
+  expect(entryCovering("3.5", "6")).toBe(4);
+  expect(entryCovering("0.7", "-0.3")).toBe(1);
+  expect(entryCovering("10")).toBe(10);
+  expect(entryCovering("0.000001", "-1.999999")).toBe(2);
 });
 
 describe("rotas na URL", () => {

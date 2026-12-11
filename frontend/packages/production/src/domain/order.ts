@@ -1,6 +1,6 @@
 import type { components } from "@erp/shared/api/schema";
 import { decimalRefusal, parseDecimal } from "@erp/shared/domain/decimal";
-import { displayQuantity } from "@erp/shared/format/quantity";
+import { displayQuantity, entryCovering } from "@erp/shared/format/quantity";
 import type { Consumption, MaterialUse } from "./execution";
 
 /** A etapa gravada antes do setor e dos parâmetros era só o nome, em texto. */
@@ -25,7 +25,14 @@ export type CreateOrder = { productId: string; version: number; quantity: number
 export type OrderStatus = "draft" | "released" | "closed";
 export type OrderMaterial = { materialId: string; name: string; unitCode: string; perKit: string; required: string };
 export type MaterialShortage = { materialId: string; name: string; unitCode: string; quantity: string };
-export type MaterialAvailability = Omit<OrderMaterial, "perKit"> & { available: string; shortage: string };
+/** O material diante do livre; [spared] é o que as peças livres do estoque que a OS receberia na liberação poupam. */
+export type MaterialAvailability = Omit<OrderMaterial, "perKit"> & {
+  available: string;
+  shortage: string;
+  spared?: string;
+};
+/** A falta com o disponível do material (só a da OS em rascunho o traz): o negativo, que a entrada cobre antes da OS. */
+export type DraftShortage = MaterialShortage & { available?: string };
 export type Order = CreateOrder & {
   /** Visão do setor: só o roteiro autorizado, sem materiais, conferência, custos nem encerramento. */
   partial?: boolean;
@@ -57,7 +64,7 @@ export const statusLabels: Record<OrderStatus, string> = {
 };
 
 /** Os materiais que o disponível não cobre, com a quantidade que falta. */
-export const missing = (rows: MaterialAvailability[]): MaterialShortage[] =>
+export const missing = (rows: MaterialAvailability[]): DraftShortage[] =>
   rows.filter((m) => Number(m.shortage) > 0).map((m) => ({ ...m, quantity: m.shortage }));
 
 /** "4 PL de Placa branca pintada, 100 CX de Caixa". */
@@ -95,10 +102,16 @@ export function initialChoice(published: PublishedProduct[], start?: OrderStart)
 }
 
 /** Composição, 6.3: a falta de um subproduto com ficha publicada vira a OS dele, pela quantidade que falta inteira para cima. */
-export function subproductOrders(items: MaterialShortage[], published: PublishedProduct[]) {
+export function subproductOrders(items: DraftShortage[], published: PublishedProduct[]) {
   const producible = new Set(published.filter((p) => p.outputUnitCode).map((p) => p.productId));
-  return items.filter((m) => producible.has(m.materialId)).map((m) => ({ ...m, lot: Math.ceil(Number(m.quantity)) }));
+  return items
+    .filter((m) => producible.has(m.materialId))
+    .map((m) => ({ ...m, lot: entryCovering(m.quantity, m.available) }));
 }
+
+/** O material está com o estoque negativo, que a entrada cobre antes de chegar à OS (só a OS em rascunho traz o disponível). */
+export const isNegative = (m: DraftShortage): m is DraftShortage & { available: string } =>
+  (m.available ?? "").startsWith("-");
 
 /** Título da etapa de liberação conforme o estado da OS e o início da execução. */
 export function releaseHeading(order: Order, started: boolean): string {

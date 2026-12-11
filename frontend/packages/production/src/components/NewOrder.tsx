@@ -10,6 +10,7 @@ import { createOrder, productionPaths } from "../api";
 import { parseCreate, type CreateIntent } from "../domain/intents";
 import {
   initialChoice,
+  lotUnit,
   publishedChoices,
   type CreateOrder,
   type MaterialAvailability,
@@ -48,7 +49,7 @@ export function NewOrder({ start }: Readonly<{ start?: OrderStart }>) {
           <h2>{pending.productName}</h2>
           <p>
             Ficha técnica v{pending.data.version} · {integerFormat.format(pending.data.quantity)}{" "}
-            {pending.unit ?? "kits"}
+            {pending.unit ?? lotUnit({ quantity: pending.data.quantity })}
           </p>
           <button className="order-action" type="button" disabled={busy} onClick={() => void send(pending)}>
             {busy ? "Criando OS…" : "Reenviar criação"}

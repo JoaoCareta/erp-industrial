@@ -13,6 +13,7 @@ import erp.outsourcing.domain.Supplement
 import erp.production.api.OrderLabel
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -146,6 +147,16 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         plant.value,
         order,
     )
+
+    override fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = orders.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select kit_order_id,sum(returned) from external_return where plant_id=?
+                and kit_order_id in (${chunk.joinToString(",") { "?" }}) and kit_receipt_id is not null group by kit_order_id""",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getLong(2) },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
 
     override fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long = db.one(
         "select coalesce(sum($PENDING),0) from external_shipment s where s.plant_id=? and s.order_id=? and s.piece_index=?",

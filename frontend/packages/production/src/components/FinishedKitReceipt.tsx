@@ -1,3 +1,4 @@
+import { kits } from "@erp/shared/format/quantity";
 import React, { useState } from "react";
 import { refusalDetail } from "@erp/shared/api/http";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
@@ -25,7 +26,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
         </div>
         <div>
           <dt>Saldo do produto na fábrica</dt>
-          <dd>{totals.stock} kits</dd>
+          <dd>{kits(totals.stock)}</dd>
         </div>
       </dl>
     </>
@@ -101,7 +102,7 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
       setAmount("");
       setEditing(false);
       onReceived?.();
-      setMessage("Entrada confirmada de " + intent.quantity + " kits.");
+      setMessage("Entrada confirmada de " + kits(Number(intent.quantity)) + ".");
     } else if (outcome.status === "refused") {
       balance.refresh();
       setMessage("Entrada recusada. " + refusalDetail(outcome.error, "Confira o saldo e a permissão de conferência."));

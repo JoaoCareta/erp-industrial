@@ -50,7 +50,7 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
                 row.getString("resolution"),
             ),
             row.getString("display_actor"),
-            row.getString("created_at"),
+            row.getObject("created_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC).toString(),
         )
     }
 

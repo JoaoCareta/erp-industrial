@@ -1,3 +1,4 @@
+import { pluralOf } from "@erp/shared/domain/plural";
 import { INT_MAX } from "@erp/shared/commands/intent";
 import { integerFormat } from "@erp/shared/format/quantity";
 import type { PieceProgress, ReportData, StageReport, StepProgress } from "./execution";
@@ -66,6 +67,14 @@ export function cardAmount({ step, finished }: Card): string {
   return amount(step.available) + (excess === "0" ? "" : " + " + amount(excess) + " excedente");
 }
 
+/** `1 disponível`, `100 + 5 excedente disponíveis`, `1 concluída`: o [cardAmount] com a palavra no número certo. */
+export function cardCount(card: Card): string {
+  const { step, finished } = card;
+  if (finished) return cardAmount(card) + " " + pluralOf(Number(step.completed), "concluída", "concluídas");
+  const one = step.available === "1" && (step.excess ?? "0") === "0";
+  return cardAmount(card) + (one ? " disponível" : " disponíveis");
+}
+
 /** `5 do estoque`: as peças que a OS recebeu do estoque nesta etapa, já contadas no disponível. */
 export const fromStockNote = (step: StepProgress) =>
   !step.fromStock || step.fromStock === "0" ? "" : amount(step.fromStock) + " do estoque";
@@ -79,8 +88,9 @@ export function excessNote({ excess, excessTo }: ExcessOf) {
 /** ` + 1 excedente`: o excedente perdido, ao lado das perdidas do lote. */
 export const lostNote = ({ excessLost }: ExcessOf) => (excessLost ? " + " + amount(excessLost) + " excedente" : "");
 
-/** `100 peças + 5 excedente · segue · 2 + 1 excedente perdidas`: o apontamento, pendente ou gravado. */
+/** `100 peças + 5 excedente · segue · 2 + 1 excedente perdidas` (`1 peça`, `1 perdida`): o apontamento, pendente ou gravado. */
 export function pendingCounts(data: ReportData): string {
-  const lost = data.lost || data.excessLost ? " · " + amount(data.lost ?? 0) + lostNote(data) + " perdidas" : "";
-  return amount(data.quantity) + " peças" + excessNote(data) + lost;
+  const lostWord = data.lost === 1 && !data.excessLost ? " perdida" : " perdidas";
+  const lost = data.lost || data.excessLost ? " · " + amount(data.lost ?? 0) + lostNote(data) + lostWord : "";
+  return amount(data.quantity) + " " + pluralOf(Number(data.quantity), "peça", "peças") + excessNote(data) + lost;
 }

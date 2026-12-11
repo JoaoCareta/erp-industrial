@@ -1,3 +1,4 @@
+import { counted } from "@erp/shared/domain/plural";
 import type { components } from "@erp/shared/api/schema";
 import { decimalFromNumber } from "@erp/shared/domain/decimal";
 import { displayQuantity } from "@erp/shared/format/quantity";
@@ -53,7 +54,7 @@ export function routeText(sheet: ProposedSheet): string {
   });
   const cut = [
     sheet.thicknessMm && displayQuantity(decimalFromNumber(sheet.thicknessMm), "mm"),
-    sheet.piecesPerPlate && sheet.piecesPerPlate + " peças por placa",
+    sheet.piecesPerPlate && counted(sheet.piecesPerPlate, "peça", "peças") + " por placa",
     sheet.minutesPerCut && minutes(sheet.minutesPerCut) + " por corte",
   ];
   return [steps.join(" → "), ...cut].filter(Boolean).join(" · ");

@@ -227,17 +227,28 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(1, history().count { it["kind"].stringValue() == "excess" })
     }
 
-    /** Na última etapa o excedente entra pronto, uma vez: 100 do lote (concluídas) + 5 do movimento, a R$ 4,50. */
+    /**
+     * Na última etapa o excedente entra pronto, uma vez: 100 do lote (concluídas) + 5 do movimento, a R$ 4,50, todas produzidas
+     * nas OS. A conferência baixa as peças dos kits que o roteiro da OS montou ("Usadas na montagem"): depois dos 100 kits, só o
+     * excedente fica livre para montar (defeito do manual: as 100 do lote contavam de novo na capacidade).
+     */
     @Test fun excessAtTheLastStepEntersAsReadyOnce() {
         val order = releasedOrder()
         report(order, 0, "next")
         report(order, 1)
         val ready = row()
         assertEquals(listOf(105L, "4.50"), listOf(ready["physical"].longValue(), ready["averageCost"].stringValue()))
-        assertEquals(100L, read("$parts/${part.id}")["produced"].longValue())
+        assertEquals(105L, read("$parts/${part.id}")["produced"].longValue())
         assertEquals(null, cut())
-        val capacity = read("$units/planning/products/${product.id}/versions/1/capacity")["parts"].single()
-        assertEquals(105L, capacity["ready"].longValue())
+        val capacity = "$units/planning/products/${product.id}/versions/1/capacity"
+        assertEquals(105L, read(capacity)["parts"].single()["ready"].longValue())
+        val fields = listOf("produced", "adjusted", "assembled", "physical", "free")
+        fun detail() = read("$parts/${part.id}").let { detail -> fields.map { detail[it].longValue() } }
+        send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 40))
+        assertEquals(listOf(105L, 0L, 40L, 65L, 65L), detail())
+        send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 60))
+        assertEquals(listOf(105L, 0L, 100L, 5L, 5L), detail())
+        assertEquals(5L, read(capacity)["parts"].single()["ready"].longValue())
     }
 
     /** A tinta reservada são 200 L; o corte do excedente leva 210 L: o apontamento passa e o estoque fica negativo com alerta. */
@@ -565,9 +576,9 @@ class ExcessStockFlowTest @Autowired constructor(
 
     /**
      * A prévia da liberação faz a conta da liberação, sem reservar nada: com 100 L de tinta e 4 A·Corte livres, a Nova OS e a
-     * OS em rascunho mostram a falta dos 92 L que as 96 cortadas pedem, não a dos 100 da OS inteira (a OS-0029 do manual), e o
-     * necessário continua o da OS inteira. A liberação dá a mesma falta; liberada, a OS não recebe peças de novo, e o aviso dela
-     * volta ao necessário inteiro diante do livre.
+     * OS em rascunho mostram a falta dos 92 L que as 96 cortadas pedem, não a dos 100 da OS inteira (a OS-0029 do manual); o
+     * necessário continua o da OS inteira, ao lado dos 8 L que as 4 peças poupam. A liberação dá a mesma falta; liberada, a OS
+     * não recebe peças de novo, e o aviso dela volta ao necessário inteiro diante do livre, sem poupado.
      */
     @Test fun releasePreviewCountsTheStockPartsTheOrderWouldReceive() {
         published(paintStock = "100")
@@ -575,13 +586,14 @@ class ExcessStockFlowTest @Autowired constructor(
         val before = read("$units/production-orders/materials?productId=${product.id}&version=1&quantity=100").single()
         val order = "$units/production-orders/${UUID.randomUUID()}"
         send(order, mapOf("productId" to product.id, "version" to 1, "quantity" to 100))
-        assertEquals(listOf("200", "100", "92"), listOf("required", "available", "shortage").map { before[it].stringValue() })
+        val shown = listOf("required", "spared", "available", "shortage")
+        assertEquals(listOf("200", "8", "100", "92"), shown.map { before[it].stringValue() })
         assertEquals(before, read("$order/materials").single())
         assertEquals(emptyList<Any>(), allocated())
         send("$order/release", mapOf("withShortage" to true))
         assertEquals("92", read(order)["shortages"].single()["quantity"].stringValue())
         val after = read("$order/materials").single()
-        assertEquals(listOf("200", "0", "200"), listOf("required", "available", "shortage").map { after[it].stringValue() })
+        assertEquals(listOf("200", "0", "0", "200"), shown.map { after[it].stringValue() })
     }
 
     /** A OS-1 concluiu as 100 A do lote (pronta 100, sem movimento): liberar a OS-2 não toma nenhuma. */

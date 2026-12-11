@@ -385,7 +385,7 @@ test("a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o
 test("o R$/hora salvo no custo do produto aparece na hora em R$/hora das etapas", async () => {
   fixture();
   await openProduct();
-  const form = screen.getByRole("form", { name: "R$/hora das etapas" });
+  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
   expect(within(form).getByLabelText<HTMLInputElement>("Corte (R$/hora)").value).toBe("");
   fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "12,5" } });
   fireEvent.click(button("Salvar R$/hora"));
@@ -403,7 +403,7 @@ test("o R$/hora salvo em R$/hora das etapas aparece na hora no custo do produto 
   fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
   fireEvent.click(button("Calcular custo"));
   await screen.findByText("R$ 6,16");
-  const form = screen.getByRole("form", { name: "R$/hora das etapas" });
+  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
   fireEvent.change(within(form).getByLabelText("Corte (R$/hora)"), { target: { value: "20" } });
   fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
   await within(form).findByText("R$/hora das etapas salvo para a fábrica.");
@@ -418,7 +418,7 @@ test("o R$/hora salvo em R$/hora das etapas aparece na hora no custo do produto 
 test("salvar o R$/hora no custo do produto não desfaz o salvo em R$/hora das etapas", async () => {
   const { api } = fixture();
   await openProduct();
-  const form = screen.getByRole("form", { name: "R$/hora das etapas" });
+  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
   fireEvent.change(within(form).getByLabelText("Corte (R$/hora)"), { target: { value: "20" } });
   fireEvent.change(within(form).getByLabelText("Pintura (R$/hora)"), { target: { value: "30" } });
   fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));

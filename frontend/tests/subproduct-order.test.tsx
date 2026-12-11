@@ -51,13 +51,17 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-function portal(shown: object, actions = ["production.read", "production.create", "production.release"]) {
+function portal(
+  shown: object,
+  actions = ["production.read", "production.create", "production.release"],
+  rows: object[] = availability,
+) {
   const units = [{ id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [], actions, managed: false }];
   const replies: Record<string, unknown> = {
     "production-orders": { items: [shown], next: null },
     "production-orders/products": [kit, painted(1), painted(2)],
     "production-orders/kits": shown,
-    "production-orders/kits/materials": availability,
+    "production-orders/kits/materials": rows,
     "production-orders/kits/execution": { reports: [], materials: [] },
     "production-orders/kits/consumption": { saving: null, excess: null, net: null, materials: [] },
     "production-orders/kits/finished-receipts": { received: 0, remaining: 100, stock: 0 },
@@ -89,6 +93,22 @@ test("a OS liberada com falta da placa pintada cria a OS de subproduto com a fal
   expect(screen.getByRole("combobox", { name: "Versão da ficha" })).toHaveProperty("value", "2");
   expect(screen.getByLabelText("Quantidade a produzir (PL)")).toHaveProperty("value", "4");
   expect(window.location.search).toBe("?page=newOrder&productId=pintada&quantity=4");
+});
+
+/**
+ * Com o estoque da placa em -2 PL, a entrada cobre primeiro o negativo: a falta continua a da OS (10 PL, nunca acima do
+ * necessário), o aviso diz que o estoque está negativo e o atalho pede 12 PL. A OS liberada não traz o disponível.
+ */
+test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de subproduto", async () => {
+  const negative = [{ ...availability[0], available: "-2", shortage: "10" }];
+  portal({ ...order, status: "draft", releasedAt: null, shortages: undefined }, undefined, negative);
+  const materials = await openOrder();
+  const notice = await within(materials).findByRole("region", { name: "Faltam materiais" });
+  expect(within(notice).getByText("10 PL de Placa branca pintada")).toBeTruthy();
+  expect(
+    within(notice).getByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
+  ).toBeTruthy();
+  expect(await within(materials).findByRole("button", { name: "Criar OS de subproduto (12 PL)" })).toBeTruthy();
 });
 
 test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece", async () => {

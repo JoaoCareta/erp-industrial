@@ -486,6 +486,23 @@ test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async
   expect(screen.getByText("Liberada")).toBeTruthy();
 });
 
+/** Defeito 13 do manual: com 1 kit no estoque, o saldo do produto na conferência fica no singular. */
+test("o saldo de 1 kit na conferência fica no singular", async () => {
+  portal(
+    (path) => {
+      if (path === base) return page([released]);
+      if (path === base + "/" + released.id) return released;
+      return { received: 1, remaining: 99, stock: 1 };
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
+  expect(await within(panel).findByText("1 kit")).toBeTruthy();
+  expect(within(panel).queryByText("1 kits")).toBeNull();
+});
+
 test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async () => {
   let reads = 0;
   portal(
@@ -541,7 +558,15 @@ test("a correção da conferência e a fila de divergências só aparecem a quem
       : path.endsWith("/receipt-lines")
         ? []
         : path.includes("/corrections?")
-          ? page([{ id: "question", orderId: released.id, state: "pending", reason: "Conferir expedição" }])
+          ? page([
+              {
+                id: "question",
+                orderId: released.id,
+                state: "pending",
+                reason: "Conferir expedição",
+                createdAt: "2026-11-27T12:00:00Z",
+              },
+            ])
           : released;
   const sector = [
     "orders.open",
@@ -585,7 +610,7 @@ test("lista de OS anda pelas páginas pelo cursor do servidor e volta às mais r
 
 const short = [
   { materialId: "mdf", name: "Placa de MDF", unitCode: "PL", required: "30", available: "6", shortage: "24" },
-  { materialId: "box", name: "Caixa", unitCode: "CX", required: "100", available: "100", shortage: "0" },
+  { materialId: "box", name: "Caixa", unitCode: "CX", required: "100", available: "100", shortage: "0", spared: "0" },
 ];
 
 test("a OS sem saldo mostra o necessário, o disponível e a falta, também antes de criar", async () => {
@@ -611,6 +636,22 @@ test("a OS sem saldo mostra o necessário, o disponível e a falta, também ante
   expect(within(materials).getByText("6 PL")).toBeTruthy();
   expect(within(materials).getByText("24 PL")).toBeTruthy();
   expect(reads).not.toContain(base + "/materials?productId=toy&version=1&quantity=0");
+});
+
+/**
+ * As peças livres do estoque que a OS receberia na liberação poupam 4 PL: o Necessário continua o da OS inteira (30 PL), o
+ * poupado aparece ao lado dele e a conta fecha na tela, 30 - 4 - 6 = 20 de falta. O material sem poupado não ganha a linha.
+ */
+test("a OS em rascunho mostra o poupado pelas peças do estoque ao lado do necessário", async () => {
+  availability = [{ ...short[0], spared: "4.000000", shortage: "20" }, short[1]];
+  portal((path) => (path === base ? page([draft]) : draft));
+  await open();
+  await click(/OS-0019/);
+  const materials = await screen.findByRole("region", { name: "Materiais da ordem" });
+  expect(await within(materials).findByText("Poupado pelas peças do estoque")).toBeTruthy();
+  expect(within(materials).getAllByText("Poupado pelas peças do estoque")).toHaveLength(1);
+  expect(within(materials).getByText("4 PL")).toBeTruthy();
+  expect(within(materials).getByText("20 PL")).toBeTruthy();
 });
 
 test("a liberação recusada por falta oferece liberar mesmo assim e a OS mostra a falta", async () => {

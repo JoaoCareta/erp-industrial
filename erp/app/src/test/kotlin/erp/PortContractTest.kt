@@ -31,6 +31,7 @@ import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import erp.stock.api.NegativeStock
 import erp.stock.api.OrderNumbers
+import erp.stock.api.OrderParts
 import erp.stock.api.PartDemand
 import erp.stock.api.PartStock
 import erp.stock.api.PartStockEntries
@@ -224,7 +225,7 @@ class PortContractTest @Autowired constructor(
     /** Sem OS concluída nem lançamento, a peça fica fora dos mapas e conta com saldo zero; sem cadastro, o catálogo vem vazio. */
     @Test fun partsAreEmptyForANewPlant() {
         val group = GroupId("mundo-eduk")
-        assertEquals(emptyMap<UUID, Long>(), completed.completed(group, plant))
+        assertEquals(emptyMap<UUID, OrderParts>(), completed.completed(group, plant))
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant))
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant, setOf(UUID.randomUUID())))
         assertEquals(emptyList<Any>(), partCatalog.parts(group, setOf(UUID.randomUUID())))

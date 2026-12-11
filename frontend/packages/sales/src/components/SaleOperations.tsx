@@ -1,3 +1,4 @@
+import { kits } from "@erp/shared/format/quantity";
 import React, { useState } from "react";
 import { formatDate } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -117,7 +118,7 @@ export function SaleOperations({
             <select value={dispatch.id} onChange={(e) => setActive(e.target.value)}>
               {shipments.value.map((d) => (
                 <option value={d.id} key={d.id}>
-                  {formatDate(d.date)} · {d.quantity} kits · {d.id}
+                  {formatDate(d.date)} · {kits(d.quantity)} · {d.id}
                 </option>
               ))}
             </select>

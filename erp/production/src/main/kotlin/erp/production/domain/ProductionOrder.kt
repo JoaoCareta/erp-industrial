@@ -29,7 +29,11 @@ import java.util.UUID
 /** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
 
-/** Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). */
+/**
+ * Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). Na prévia da
+ * liberação, [spared] é o que as peças livres do estoque que a OS receberia poupam: a falta é o necessário menos o poupado e
+ * o disponível.
+ */
 data class MaterialAvailability(
     val materialId: UUID,
     val name: String,
@@ -37,6 +41,7 @@ data class MaterialAvailability(
     val required: Quantity,
     val available: Quantity,
     val shortage: Quantity,
+    val spared: Quantity = Quantity.ZERO,
 )
 
 /**
@@ -218,6 +223,25 @@ data class ProductionOrder(
         ): Map<UUID, Long> = orders.flatMap { order ->
             progress[order.id].orEmpty().filter { it.step == order.pieces.getOrNull(it.piece)?.steps?.lastIndex }
                 .map { order.partOf(it.piece) { legacy(order) } to it.amount }
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
+
+        /**
+         * Peças que a conferência montou em kits, somadas entre as [orders] por peça cadastrada: em cada OS, os kits do roteiro
+         * dela ([kits], de [ReceiptPolicy.routed]) × as peças por kit, até o que a peça tem na OS, o concluído na última etapa
+         * ([progress]) mais as prontas do estoque, que seguem no saldo pronto até aqui. O resto, como o excedente, fica livre.
+         */
+        fun assembledParts(
+            orders: List<ProductionOrder>,
+            progress: Map<UUID, List<StepTotal>>,
+            kits: Map<UUID, Long>,
+            legacy: (ProductionOrder) -> List<UUID?>,
+        ): Map<UUID, Long> = orders.filter { (kits[it.id] ?: 0) > 0 }.flatMap { order ->
+            val routed = kits.getValue(order.id)
+            val reported = progress[order.id].orEmpty()
+            order.pieces.withIndex().filter { (_, piece) -> piece.steps.isNotEmpty() && piece.perKit > 0 }.map { (index, piece) ->
+                val done = reported.filter { it.piece == index && it.step == piece.steps.lastIndex }.sumOf { it.amount }
+                order.partOf(index) { legacy(order) } to minOf(routed * piece.perKit, done + StockParts.ready(order, index))
+            }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
         /** O lote de uma OS, de 1 a [Caps.KITS] como na criação: a prévia da falta recusa o lote que a criação recusaria. */

@@ -6381,7 +6381,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Materiais para compras */
+        /** Materiais para compras. Compras registra só matéria-prima: o subproduto vem com canReceive falso, e a compra dele é recusada (400). */
         get: {
             parameters: {
                 query?: never;
@@ -10465,8 +10465,10 @@ export interface components {
             required: string;
             /** @description Saldo livre na fábrica (físico menos reservado); zero sem conta. */
             available: string;
-            /** @description O que o disponível não cobre; zero quando cobre. */
+            /** @description O que o disponível não cobre do necessário menos o poupado; zero quando cobre. */
             shortage: string;
+            /** @description O que as peças livres do estoque que a OS receberia na liberação poupam deste material; zero sem peças e na OS já liberada. */
+            spared: string;
         };
         OrderMaterial: {
             /** Format: uuid */
@@ -11203,6 +11205,7 @@ export interface components {
             reason: string;
             resolution?: string | null;
             actor: string;
+            /** Format: date-time */
             createdAt: string;
         };
         Recount: {
@@ -11387,17 +11390,17 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description Concluídas na última etapa do roteiro
+             * @description Produzidas nas OS: concluídas na última etapa do roteiro mais o excedente que os apontamentos mandaram ao estoque, líquido dos estornos dele
              */
             produced: number;
             /**
              * Format: int64
-             * @description Inventário e ajustes: efeito físico dos lançamentos manuais que não são de montagem (inventário inicial, perda confirmada e os estornos deles)
+             * @description Inventário e ajustes: efeito físico dos lançamentos que não são de montagem nem excedente (inventário inicial, perda confirmada e os estornos deles)
              */
             adjusted: number;
             /**
              * Format: int64
-             * @description Usadas na montagem: consumidas pelas separações mais as baixas manuais de montagem, líquidas dos estornos delas
+             * @description Usadas na montagem: consumidas pelas separações, as que a conferência baixa dos kits montados pelo roteiro da própria OS e as baixas manuais de montagem, líquidas dos estornos delas
              */
             assembled: number;
             /** Format: int64 */

@@ -1,3 +1,5 @@
+import { pluralOf } from "@erp/shared/domain/plural";
+import { kits } from "@erp/shared/format/quantity";
 import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { usePagedRead } from "@erp/shared/reads/usePagedRead";
@@ -23,7 +25,9 @@ export function recountPreview(receipts: ReceiptLine[], available: number, recei
   return (
     "Ajuste de " +
     delta +
-    " kits. " +
+    " " +
+    pluralOf(Math.abs(delta), "kit", "kits") +
+    ". " +
     (projected < 0 ? "Faltam " + -projected + " para conciliar." : "Saldo projetado: " + projected + ".")
   );
 }
@@ -58,9 +62,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
             label: "Conferência original",
             options: receipts.map((l) => ({
               value: l.id + "|" + l.revision,
-              label: [formatDateTime(l.receivedAt, timeZone), l.actor, l.effective + " kits"]
-                .filter(Boolean)
-                .join(" · "),
+              label: [formatDateTime(l.receivedAt, timeZone), l.actor, kits(l.effective)].filter(Boolean).join(" · "),
             })),
           },
           { name: "counted", label: "Quantidade recontada", kind: "integer", min: "0" },
@@ -81,7 +83,8 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
       <ul>
         {history.items.map((a) => (
           <li key={a.id}>
-            {a.prior} → {a.counted} · {a.reason} · {a.createdAt} · {a.actor}
+            {a.prior} → {a.counted} · {a.reason} ·{" "}
+            <time dateTime={a.createdAt}>{formatDateTime(a.createdAt, timeZone)}</time> · {a.actor}
             {a.state === "pending" ? (
               <>
                 <strong> Divergência aberta</strong>

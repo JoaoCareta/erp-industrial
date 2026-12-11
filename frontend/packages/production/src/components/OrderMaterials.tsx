@@ -7,10 +7,11 @@ import { useApi, useNavigate, usePermission } from "@erp/shared/session/PlantSes
 import { productionPaths } from "../api";
 import {
   missing,
+  isNegative,
   shortageText,
   subproductOrders,
   type MaterialAvailability,
-  type MaterialShortage,
+  type DraftShortage,
   type Order,
   type PublishedProduct,
 } from "../domain/order";
@@ -22,7 +23,7 @@ type Progress = { value: Execution | "error" | null; reload: () => void };
 type Availability = MaterialAvailability[] | "error" | null;
 
 /** Composição, 6.3: na falta de um subproduto com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
-function SubproductOrders({ items }: Readonly<{ items: MaterialShortage[] }>) {
+function SubproductOrders({ items }: Readonly<{ items: DraftShortage[] }>) {
   const navigate = useNavigate();
   const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
   const lines = Array.isArray(catalog.value) ? subproductOrders(items, catalog.value) : [];
@@ -41,14 +42,24 @@ function SubproductOrders({ items }: Readonly<{ items: MaterialShortage[] }>) {
   );
 }
 
-/** Aviso de falta (composição, 5.5): os materiais que o saldo livre da fábrica não cobre; na OS, com o atalho do 6.3. */
-function ShortageNotice({ items, actions }: Readonly<{ items: MaterialShortage[]; actions: boolean }>) {
+/**
+ * Aviso de falta (composição, 5.5): os materiais que o saldo livre da fábrica não cobre; na OS, com o atalho do 6.3. Antes da
+ * liberação, o material com estoque negativo tem o aviso de que a entrada cobre primeiro o negativo, e o atalho soma essa parte.
+ */
+function ShortageNotice({ items, actions }: Readonly<{ items: DraftShortage[]; actions: boolean }>) {
   const canCreate = usePermission("production.create");
   if (!items.length) return null;
+  const negative = items.filter(isNegative);
   return (
     <section aria-label="Faltam materiais" className="order-shortage">
       <h3>Faltam materiais</h3>
       <p>{shortageText(items)}</p>
+      {negative.map((m) => (
+        <p key={m.materialId}>
+          {"Estoque negativo de " + m.name + " (" + displayQuantity(m.available, m.unitCode) + "): "}a entrada cobre
+          primeiro o negativo, antes de chegar à OS.
+        </p>
+      ))}
       {actions && canCreate && <SubproductOrders items={items} />}
     </section>
   );
@@ -84,6 +95,12 @@ function PlannedMaterial({
         </div>
         {known && (
           <>
+            {known.spared && /[1-9]/.test(known.spared) && (
+              <div>
+                <dt>Poupado pelas peças do estoque</dt>
+                <dd>{displayQuantity(known.spared, m.unitCode)}</dd>
+              </div>
+            )}
             <div>
               <dt>Disponível</dt>
               <dd>{displayQuantity(known.available, m.unitCode)}</dd>

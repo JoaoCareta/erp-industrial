@@ -4484,7 +4484,7 @@
     },
     "/api/units/{plant}/purchases/materials": {
       "get": {
-        "summary": "Materiais para compras",
+        "summary": "Materiais para compras. Compras registra só matéria-prima: o subproduto vem com canReceive falso, e a compra dele é recusada (400).",
         "parameters": [
           {
             "name": "plant",
@@ -8831,7 +8831,8 @@
           "unitCode",
           "required",
           "available",
-          "shortage"
+          "shortage",
+          "spared"
         ],
         "properties": {
           "materialId": {
@@ -8854,7 +8855,11 @@
           },
           "shortage": {
             "type": "string",
-            "description": "O que o disponível não cobre; zero quando cobre."
+            "description": "O que o disponível não cobre do necessário menos o poupado; zero quando cobre."
+          },
+          "spared": {
+            "type": "string",
+            "description": "O que as peças livres do estoque que a OS receberia na liberação poupam deste material; zero sem peças e na OS já liberada."
           }
         }
       },
@@ -10910,7 +10915,8 @@
             "type": "string"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -11408,17 +11414,17 @@
           "produced": {
             "type": "integer",
             "format": "int64",
-            "description": "Concluídas na última etapa do roteiro"
+            "description": "Produzidas nas OS: concluídas na última etapa do roteiro mais o excedente que os apontamentos mandaram ao estoque, líquido dos estornos dele"
           },
           "adjusted": {
             "type": "integer",
             "format": "int64",
-            "description": "Inventário e ajustes: efeito físico dos lançamentos manuais que não são de montagem (inventário inicial, perda confirmada e os estornos deles)"
+            "description": "Inventário e ajustes: efeito físico dos lançamentos que não são de montagem nem excedente (inventário inicial, perda confirmada e os estornos deles)"
           },
           "assembled": {
             "type": "integer",
             "format": "int64",
-            "description": "Usadas na montagem: consumidas pelas separações mais as baixas manuais de montagem, líquidas dos estornos delas"
+            "description": "Usadas na montagem: consumidas pelas separações, as que a conferência baixa dos kits montados pelo roteiro da própria OS e as baixas manuais de montagem, líquidas dos estornos delas"
           },
           "physical": {
             "type": "integer",

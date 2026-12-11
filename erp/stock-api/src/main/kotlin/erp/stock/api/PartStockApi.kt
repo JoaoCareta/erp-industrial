@@ -12,10 +12,16 @@ data class PartBalance(val physical: Long = 0, val reserved: Long = 0) {
     val free: Long get() = physical - reserved
 }
 
-/** Implementado pela Produção: peças que passaram pela última etapa do roteiro, por peça cadastrada. */
+/** Implementado pela Produção: por peça cadastrada, as que as OS concluíram e as que a conferência delas já montou em kits. */
 fun interface CompletedParts {
-    fun completed(group: GroupId, plant: PlantId): Map<UUID, Long>
+    fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts>
 }
+
+/**
+ * As peças de uma peça cadastrada nas OS: as [completed] na última etapa do roteiro e as [assembled] nos kits que a conferência
+ * recebeu do roteiro da própria OS, que saem do estoque de peças.
+ */
+data class OrderParts(val completed: Long = 0, val assembled: Long = 0)
 
 /**
  * Implementado pela Produção (ADR 0002): o número de cada OS da fábrica entre [ids], para o extrato do material e o histórico

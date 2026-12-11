@@ -2,7 +2,7 @@ import React from "react";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
-import { cardAmount, fromStockNote } from "../domain/excess";
+import { cardCount, fromStockNote } from "../domain/excess";
 import { orderNumber, stepPercent, type Execution } from "../domain/execution";
 import { finishedLabel, laneKey, lanesFor, stageLabel, type Card, type Lane, type WorkTarget } from "../domain/kanban";
 import { ProductionError } from "./common";
@@ -44,9 +44,7 @@ function WorkCard({
           {field.label} · {field.value}
         </span>
       ))}
-      <span className="card-quantity">
-        {cardAmount(card)} {finished ? "concluídas" : "disponíveis"}
-      </span>
+      <span className="card-quantity">{cardCount(card)}</span>
       {stock && !finished && <span className="card-stock">{stock}</span>}
       <span className="card-progress">
         <progress aria-label="Progresso desta etapa" max={100} value={percent} />
