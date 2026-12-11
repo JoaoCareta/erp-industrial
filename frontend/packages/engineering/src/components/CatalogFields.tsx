@@ -95,7 +95,7 @@ export function NewUnitDialog({
 }>) {
   const ref = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState<ItemValue>({ ...blankValue(), dimension: dimensions[0] });
-  const { feedback, saving, send } = useSaveFeedback();
+  const { feedback, saving, send, clear } = useSaveFeedback();
   // O modo estrito roda o efeito duas vezes; abrir uma janela já aberta é erro.
   useEffect(() => {
     if (!ref.current?.open) ref.current?.showModal();
@@ -103,6 +103,7 @@ export function NewUnitDialog({
   return (
     <dialog ref={ref} className="unit-dialog" aria-labelledby="unit-dialog-title" onClose={close}>
       <form
+        onChange={clear}
         onSubmit={(e) => {
           e.preventDefault();
           // No React o envio sobe pelo portal até o formulário do material, que gravaria e limparia os campos.
@@ -152,7 +153,8 @@ export function SaveFeedback({ feedback }: Readonly<{ feedback: Feedback }>) {
 
 /**
  * Envia o cadastro e guarda o resultado para o painel: a confirmação limpa o formulário (`done`); na falha
- * os campos ficam como estão, para corrigir e reenviar.
+ * os campos ficam como estão, para corrigir e reenviar. `clear` tira a mensagem quando um campo muda: ela fala sempre do que
+ * está na tela.
  */
 export function useSaveFeedback() {
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -171,7 +173,7 @@ export function useSaveFeedback() {
       )
       .finally(() => setSaving(false));
   };
-  return { feedback, saving, send };
+  return { feedback, saving, send, clear: () => setFeedback(null) };
 }
 
 export function CatalogEntry({ item, selected, open }: Readonly<{ item: Item; selected: boolean; open: () => void }>) {

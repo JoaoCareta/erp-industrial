@@ -57,7 +57,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
   const [photo, setPhoto] = useState<PhotoChange>();
   // A chave remonta o campo de foto, descartando leitura e erro do arquivo anterior.
   const [photoEditor, setPhotoEditor] = useState(0);
-  const { feedback, saving, send } = useSaveFeedback();
+  const { feedback, saving, send, clear } = useSaveFeedback();
   const stored = storedKind(kind);
   const editing = all[stored].find((i) => i.id === id);
   const unitCode = all.unit.find((u) => u.id === value.unitId)?.value.code;
@@ -87,6 +87,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
       <h2>Cadastros</h2>
       <button onClick={close}>Fechar cadastros</button>
       <form
+        onChange={clear}
         onSubmit={(e) => {
           e.preventDefault();
           const classified = withClassification(kind, value);

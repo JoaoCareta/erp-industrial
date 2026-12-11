@@ -65,6 +65,22 @@ test("mostra o erro do servidor no painel e mantém o que foi digitado", async (
   expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Quilo");
 });
 
+test("a recusa acompanha o valor do campo: trocar o código tira a mensagem antiga, e só uma mensagem fica", async () => {
+  const api = catalogApi(() => {
+    throw new Error("Código já cadastrado.");
+  });
+  await openCatalog(api);
+  await submit();
+  const panel = () => within(document.querySelector(".catalog-panel") as HTMLElement);
+  expect(panel().getByRole("alert").textContent).toBe("Código já cadastrado.");
+  // Só espaços: o navegador barra e nada é enviado; a recusa antiga não fica junto do balão.
+  type("Código", "   ");
+  expect(panel().queryByText("Código já cadastrado.")).toBeNull();
+  type("Código", "KG-2");
+  expect(panel().queryByRole("alert")).toBeNull();
+  expect(api.mock.calls.filter(([, method]) => method === "POST" || method === "PUT")).toHaveLength(1);
+});
+
 test("avisa na página o produto novo depois de fechar o painel", async () => {
   const api = catalogApi((path, body) => ({ id: "p2", kind: "product", value: body }));
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
