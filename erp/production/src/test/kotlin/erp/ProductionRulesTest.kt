@@ -11,6 +11,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.StageReport
+import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitRecount
@@ -28,8 +29,11 @@ import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
+import erp.shared.kernel.UnitCost
 import erp.stock.api.Separation
 import erp.stock.api.WaitingReservation
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -61,8 +65,8 @@ class ProductionRulesTest {
 
     @Test fun theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits() {
         val ten = Quantity.of(BigDecimal.TEN)
-        assertEquals(FinishedBalance(6, 3, ten, 1), FinishedBalance.of(10, 6, ten, 1))
-        assertEquals(FinishedBalance(6, 4, Quantity.of(BigDecimal.ONE)), FinishedBalance.of(10, 6, Quantity.of(BigDecimal.ONE)))
+        assertEquals(FinishedBalance(6, 3, ten, 1, false), FinishedBalance.of(10, 6, ten, 1))
+        assertEquals(FinishedBalance(6, 4, Quantity.of(BigDecimal.ONE), 0, false), FinishedBalance.of(10, 6, Quantity.of(BigDecimal.ONE)))
         assertEquals(7L, released.receivable(withPartners = 3))
     }
 
@@ -105,15 +109,56 @@ class ProductionRulesTest {
         val sees = reading(costs = true)
         assertEquals(Money.of("12.30".toBigDecimal()), intermediate.finalCost(sees, "12.3"))
         assertEquals("100000000000.00", intermediate.finalCost(sees, "100000000000").toString())
-        for (bad in listOf(null, "1.234", "100000000000.01")) {
+        for (bad in listOf("1.234", "100000000000.01")) {
             assertEquals(
                 "Informe o custo total apurado da OS em reais, até R$ 100 bilhões",
                 assertThrows<DomainError.Invalid> { intermediate.finalCost(sees, bad) }.message,
             )
         }
-        assertThrows<DomainError.Forbidden> { intermediate.finalCost(reading(costs = false), null) }
+        // Dia na fábrica, A2-23: sem o valor, o ERP calcula ([ClosureCost]); quem não vê custos encerra sem informá-lo.
+        assertNull(intermediate.finalCost(sees, null))
+        assertNull(intermediate.finalCost(reading(costs = false), null))
+        assertThrows<DomainError.Forbidden> { intermediate.finalCost(reading(costs = false), "12.3") }
         assertNull(released.finalCost(reading(costs = false), "12.3"))
         assertNull(released.finalCost(sees, null))
+    }
+
+    /**
+     * Dia na fábrica, A2-23 e A2-24: o custo apurado do intermediário é o material baixado nos apontamentos vivos pelo custo
+     * gravado, a perda do encerramento e, por etapa, o que ela trabalhou (boas e perdidas) × os minutos por unidade × o
+     * R$/hora. As contas do testador: OS-0002, 16 PL × R$ 41,20 + 0,0592 GL × R$ 117,10 + 40 min a R$ 38,55/h ≈ R$ 691,83;
+     * OS-0003, 6 PL × R$ 69,50 + 0,03 GL × R$ 98,40 + 3,5 FL × R$ 1,20 (0,5 de perda no encerramento) + 9 min a R$ 32,00/h + 12
+     * min a R$ 38,55/h ≈ R$ 436,66.
+     */
+    @Test fun theIntermediateCostIsTheMaterialTheLossAndTheMinutesOfTheRoute() {
+        val (plate, paint, sandpaper) = Triple(id(), id(), id())
+        fun step(name: String, minutes: String) =
+            RouteStep(name, parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = minutes.toBigDecimal())))
+        fun line(material: UUID, actual: String, cost: String) =
+            ReportMaterial(material, q(actual), q(actual), UnitCost.of(cost.toBigDecimal()))
+        fun work(step: Int, quantity: Int, lost: Int = 0, reversed: Boolean = false) =
+            StageReport(id(), 0, step, quantity, emptyList(), null, now, lost = lost, reversed = reversed)
+        val rates = mapOf("Lixamento" to Money.of("32".toBigDecimal()), "Pintura" to Money.of("38.55".toBigDecimal()))
+        val second = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = listOf(step("Pintura", "2.5")))
+        val (undone, six, ten) = Triple(work(0, 8, reversed = true), work(0, 6), work(0, 9, lost = 1))
+        val painted = mapOf(
+            undone.requestId to listOf(line(plate, "8", "41.20")),
+            six.requestId to listOf(line(plate, "6", "41.20")),
+            ten.requestId to listOf(line(plate, "10", "41.20"), line(paint, "0.0592", "117.10")),
+        )
+        assertEquals("691.83", ClosureCost.of(second, listOf(undone, six, ten), painted, emptyList(), rates).toString())
+        val third = intermediate.copy(
+            quantity = 6,
+            pieces = emptyList(),
+            productSteps = listOf(step("Lixamento", "1.5"), step("Pintura", "2")),
+        )
+        val (sanded, varnished) = work(0, 6) to work(1, 6)
+        val used = mapOf(
+            sanded.requestId to listOf(line(plate, "6", "69.50"), line(sandpaper, "3", "1.20")),
+            varnished.requestId to listOf(line(paint, "0.03", "98.40")),
+        )
+        val loss = listOf(line(sandpaper, "0.5", "1.20"))
+        assertEquals("436.66", ClosureCost.of(third, listOf(sanded, varnished), used, loss, rates).toString())
     }
 
     /**

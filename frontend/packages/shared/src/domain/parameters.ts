@@ -11,3 +11,19 @@ export const parameterKinds: Record<ParameterKind, string> = {
   time: "Tempo",
   material: "Material",
 };
+
+/**
+ * O nome do parâmetro de Tempo sem a unidade que o cadastro do setor escreveu no fim ("Tempo (min por peça)" e
+ * "Secagem (minutos)" viram "Tempo" e "Secagem"): a tela acrescenta a unidade certa uma vez só, por peça, por unidade ou por
+ * kit, conforme a ficha. Outro parêntese ("Secagem (forno)") fica.
+ */
+export function timeName(name: string): string {
+  const trimmed = name.trimEnd();
+  const open = trimmed.lastIndexOf("(");
+  if (open <= 0 || !trimmed.endsWith(")")) return name;
+  const unit = trimmed
+    .slice(open + 1, -1)
+    .trim()
+    .toLowerCase();
+  return unit.startsWith("min") ? trimmed.slice(0, open).trimEnd() : name;
+}

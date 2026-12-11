@@ -4,7 +4,7 @@ import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { itemsOf, type Catalog, type Kind } from "../domain/catalog";
-import { blankSubproductLine, type EditableSubproduct, type SubproductLine } from "../domain/subproduct";
+import { blankSubproductLine, materialStep, type EditableSubproduct, type SubproductLine } from "../domain/subproduct";
 import "../engineering.css";
 import { RouteEditor } from "./RouteEditor";
 
@@ -16,13 +16,17 @@ type Props = {
 };
 type LineProps = Pick<Props, "all" | "onCatalog"> & {
   line: SubproductLine;
+  steps: EditableSubproduct["steps"];
   legend: string;
   replace: (line: SubproductLine) => void;
   remove: () => void;
 };
 
-/** Uma matéria-prima do subproduto: só matéria-prima entra, nunca outro subproduto. */
-function MaterialFields({ line, legend, all, replace, remove, onCatalog }: Readonly<LineProps>) {
+/**
+ * Uma matéria-prima do subproduto: só matéria-prima entra, nunca outro subproduto. Com o roteiro, ela diz a etapa que a
+ * consome (dia na fábrica, A2-25).
+ */
+function MaterialFields({ line, steps, legend, all, replace, remove, onCatalog }: Readonly<LineProps>) {
   return (
     <fieldset>
       <legend>{legend}</legend>
@@ -45,6 +49,18 @@ function MaterialFields({ line, legend, all, replace, remove, onCatalog }: Reado
         />
       </label>
       <span className="sheet-line-unit">{all.unit.find((u) => u.id === line.unitId)?.value.code}</span>
+      {steps.length > 0 && (
+        <label>
+          Consumido em{" "}
+          <select value={materialStep(line.step, steps)} onChange={(e) => replace({ ...line, step: e.target.value })}>
+            {steps.map(({ name }) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <button type="button" className="sheet-line-remove" onClick={remove}>
         Remover matéria-prima
       </button>
@@ -64,6 +80,7 @@ export function SubproductEditor({ sheet, all, change, onCatalog }: Readonly<Pro
         <MaterialFields
           key={line.key}
           line={line}
+          steps={sheet.steps}
           legend={"Matéria-prima " + (index + 1)}
           all={all}
           replace={replace}

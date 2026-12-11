@@ -74,6 +74,18 @@ data class Authority(
 
     private fun everywhere(key: String) = permitted(key, null) && sectors.all { permitted(key, it.id) }
 
+    /**
+     * A chave vale no [sector] pela concessão do próprio setor: a regra pessoal dele ou, sem regra pessoal da fábrica inteira,
+     * a equipe ou o perfil do setor; na conta legada, a ação antiga no setor. O administrador vale na fábrica inteira.
+     */
+    private fun bySector(key: String, sector: String): Boolean {
+        if (administrator) return false
+        if (!managed) return PermissionCatalog.legacy(key) to sector in old
+        val local = personal.find { it.key == key && it.sectorId == sector }
+        return local?.let { it.decision == Decision.ALLOW }
+            ?: (personal.none { it.key == key && it.sectorId == null } && key to sector in inherited)
+    }
+
     fun scope(permission: Permission): RecordScope = scope(permission.key)
 
     /** Escopo de uma chave vinda do banco ou de uma rota antiga; o código usa a versão tipada. */
@@ -82,7 +94,7 @@ data class Authority(
         val known = key in PermissionCatalog.keys
         val everywhere = known && everywhere(key)
         val allowed = if (known) sectors.filter { permitted(key, it.id) }.map { it.id }.toSet() else emptySet()
-        return RecordScope(group, everywhere, allowed, !managed) { field, sector ->
+        return RecordScope(group, everywhere, allowed, !managed, { field, sector -> bySector(field, sector) }) { field, sector ->
             field in PermissionCatalog.keys && field.startsWith(key.substringBefore('.') + ".data.") &&
                 (if (sector == null) everywhere(field) else permitted(field, sector))
         }

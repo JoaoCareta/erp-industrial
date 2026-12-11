@@ -68,7 +68,6 @@ type SheetRequest = {
   productSteps: RouteStep[];
 };
 
-export const standardSteps = ["corte", "lixamento", "pintura", "montagem"];
 /** Limite de caracteres do nome da etapa e do parâmetro, o mesmo do servidor. */
 export const STEP_NAME_MAX = 80;
 /** Limite do servidor para o parâmetro Informativo de uma etapa (`SheetLimits.INFO`). */
@@ -81,7 +80,7 @@ export const cleanText = (text: string) => text.normalize("NFKC").replaceAll(/\s
 
 /**
  * Etapas oferecidas no roteiro, na ordem das listas: o servidor casa etapa e setor sem diferenciar maiúsculas, então
- * "Pintura" do setor e "pintura" padrão são a mesma escolha e fica a primeira grafia.
+ * "Pintura" do setor e "pintura" digitada são a mesma escolha e fica a primeira grafia.
  */
 export function stepChoices(...lists: string[][]): string[] {
   const seen = new Set<string>();

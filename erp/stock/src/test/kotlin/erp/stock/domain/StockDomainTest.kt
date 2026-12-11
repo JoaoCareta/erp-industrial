@@ -180,9 +180,20 @@ class StockDomainTest {
         assertEquals("Faltam 0,000001 PL de Placa branca pintada para reservar", refused(line(second, "3.000001")))
         assertEquals("Falta 1 PL de Placa branca pintada para reservar", refused(line(first, "6"), line(first, "5")))
         assertEquals(
-            "Faltam 2 PL de Caixa e 4 PL de Placa branca pintada para reservar",
+            "Faltam 4 PL de Placa branca pintada e 2 PL de Caixa para reservar",
             refused(line(second, "7"), line(first, "12", name = "Caixa")),
         )
+    }
+
+    /**
+     * Dia na fábrica, A2-12: a recusa lista o que falta como a faixa "Faltam materiais", na ordem da OS e uma vez por material
+     * (as linhas do mesmo material somadas), separado por vírgula e o último por "e"; nunca "a e b e c".
+     */
+    @Test fun theRefusalListsTheShortagesOncePerMaterialInTheOrderOfTheOrder() {
+        val (first, second, third) = listOf(id(), id(), id()).sorted()
+        val lines = listOf(line(third, "16", name = "Lixa"), line(first, "6"), line(third, "4", name = "Lixa"))
+        val refusal = assertThrows<DomainError.Conflict> { reservable(lines + line(second, "20", name = "Manual"), emptyMap()) }.message
+        assertEquals("Faltam 20 PL de Lixa, 6 PL de Placa branca pintada e 20 PL de Manual para reservar", refusal)
     }
 
     /**

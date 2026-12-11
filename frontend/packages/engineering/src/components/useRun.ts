@@ -4,6 +4,11 @@ export type Run = (action: () => Promise<void>) => Promise<void>;
 
 export const LOADING = "Carregando…";
 
+/** A confirmação de salvar o rascunho de uma ficha, ao lado dos botões dela. */
+export const DRAFT_SAVED = "Rascunho salvo.";
+/** A confirmação de publicar a ficha, acima da versão publicada. */
+export const sheetPublished = (version: number) => "Ficha publicada: V" + version + ".";
+
 /**
  * Executa uma ação da engenharia mostrando "Carregando…" e, na falha, a mensagem recebida.
  * `notify` mostra um aviso no mesmo lugar, como a confirmação de um produto cadastrado.

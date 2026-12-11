@@ -81,6 +81,8 @@ async function openVillage(
     "products/vila/versions/1": version(1, oldFormat),
     "products/vila/versions/2": version(2, latest),
     "products/vila/conversion": conversion,
+    "products/vila/versions/1/preview": { materials: [], stageMinutes: {}, pending: [] },
+    "products/vila/versions/2/preview": { materials: [], stageMinutes: {}, pending: [] },
   };
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (method && method !== "GET") {

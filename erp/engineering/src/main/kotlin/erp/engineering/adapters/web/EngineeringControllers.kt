@@ -16,6 +16,7 @@ import erp.engineering.application.PublishedVersion
 import erp.engineering.application.RouteSteps
 import erp.engineering.application.SheetService
 import erp.engineering.application.SubproductSheetService
+import erp.engineering.application.kitPreview
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
@@ -164,6 +165,12 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     @GetMapping("/versions")
     @RequiresAction(Permission.ENGINEERING_OPEN)
     fun versions(access: PlantAccess, @PathVariable product: UUID): List<Int> = sheets.versions(access.group, product)
+
+    @ScopedProjection
+    @GetMapping("/versions/{version}/preview")
+    @RequiresAction(Permission.ENGINEERING_OPEN)
+    fun versionPreview(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): KitPreview =
+        sheets.version(access.group, product, version).snapshot.kitPreview()
 
     @ScopedProjection
     @GetMapping("/versions/{version}")

@@ -39,6 +39,28 @@ export const bpsDecimal = (...bps: readonly number[]) => centsDecimal(bps.reduce
 /** A soma, em centavos, de valores em reais vindos da API. */
 export const totalCents = (values: readonly string[]) => values.reduce((sum, value) => sum + minorUnits(value), 0n);
 
+/** Casas com que [lineCents] lê quantidade e custo: as 4 do custo unitário e da ficha cabem, com folga. */
+const LINE_PLACES = 6;
+const LINE_SCALE = BigInt("1" + "0".repeat(LINE_PLACES));
+/** O decimal canônico em milionésimos, sem ponto flutuante. */
+const lineUnits = (value: string) => {
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole) * LINE_SCALE + BigInt(fraction.padEnd(LINE_PLACES, "0").slice(0, LINE_PLACES));
+};
+
+/** `quantidade × custo unitário` em centavos, a metade para cima: o valor de uma linha de material. */
+export const lineCents = (quantity: string, unitCost: string) =>
+  rounded(lineUnits(quantity) * lineUnits(unitCost), (LINE_SCALE * LINE_SCALE) / 100n);
+
+/**
+ * O [total] em reais mais o valor de cada linha ([lineCents]), como o decimal da API, sem separador de milhar: o custo do
+ * encerramento do intermediário com a perda digitada (dia na fábrica, A2-24).
+ */
+export function plusLines(total: string, lines: readonly { quantity: string; unitCost: string }[]): string {
+  const units = lines.reduce((sum, line) => sum + lineCents(line.quantity, line.unitCost), minorUnits(total));
+  return String(units / 100n) + "." + String(units % 100n).padStart(CENT_DIGITS, "0");
+}
+
 /** O valor de [units] unidades a [unitPrice] cada, em centavos. */
 export const priceOf = (unitPrice: string, units: number) => minorUnits(unitPrice) * BigInt(units);
 

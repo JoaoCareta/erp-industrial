@@ -49,6 +49,7 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
       materials: [{ material, unit }],
     },
     "products/kit/drafts/draft/preview": { materials: [], stageMinutes: {}, pending: [] },
+    "products/kit/versions/1/preview": { materials: [], stageMinutes: {}, pending: [] },
     ...more,
   };
   renderWithPlant(<EngineeringPage />, {
@@ -56,7 +57,8 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
     api: async <T,>(path: string, method?: string, data?: unknown) => {
       if (method && method !== "GET") {
         write(path, method, JSON.parse(toJson(data)));
-        return { id: "draft", revision: 1 } as T;
+        // A publicação devolve o número da versão publicada.
+        return (path.endsWith("/publication") ? 2 : { id: "draft", revision: 1 }) as T;
       }
       return (reads[path] ?? []) as T;
     },
@@ -200,7 +202,8 @@ test("o roteiro da linha antiga oferece os setores-etapa e as digitadas; Excluir
   const write = await openProduct(true, routed.slice(0, 1));
   const choices = () =>
     [...piece().getAllByRole("checkbox")].map((box) => checkNotNull(box.closest("label"), "rótulo").textContent);
-  expect(choices()).toEqual(["corte", "lixamento", "pintura", "montagem", "Estampa"]);
+  // Só os setores-etapa, com o nome do setor: as etapas padrão em minúsculas saíram da escolha.
+  expect(choices()).toEqual(["Pintura", "Estampa"]);
   const newStep = () => piece().getByLabelText("Nova etapa");
   fireEvent.change(newStep(), { target: { value: "  Serigrafia   manual " } });
   fireEvent.keyDown(newStep(), { key: "Enter" });
@@ -217,10 +220,10 @@ test("o roteiro da linha antiga oferece os setores-etapa e as digitadas; Excluir
   fireEvent.click(card("Serigrafia manual").getByRole("button", { name: "Excluir etapa" }));
   expect(stepNames()).toEqual(["corte", "Estampa"]);
   expect(screen.queryByText("Serigrafia manual")).toBeNull();
-  fireEvent.click(piece().getByRole("checkbox", { name: "pintura" }));
-  expect(stepNames()).toEqual(["corte", "pintura", "Estampa"]);
+  fireEvent.click(piece().getByRole("checkbox", { name: "Pintura" }));
+  expect(stepNames()).toEqual(["corte", "Pintura", "Estampa"]);
   fireEvent.click(piece().getByRole("checkbox", { name: "Estampa" }));
-  expect(stepNames()).toEqual(["corte", "pintura"]);
+  expect(stepNames()).toEqual(["corte", "Pintura"]);
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -244,7 +247,7 @@ test("a peça nova leva só a peça e a quantidade por kit; a linha antiga sem e
   fireEvent.change(added.getByLabelText("Quantidade por kit"), { target: { value: "3" } });
   const old = within(screen.getByRole("group", { name: "Peça 1" }));
   expect(old.getByText("Cálculo do corte a laser")).toBeTruthy();
-  fireEvent.click(old.getByRole("checkbox", { name: "corte" }));
+  fireEvent.click(card("corte").getByRole("button", { name: "Excluir etapa" }));
   expect(old.queryByLabelText("Nova etapa")).toBeNull();
   const direct = within(screen.getByRole("group", { name: "Item direto 1" }));
   expect(direct.getByLabelText<HTMLInputElement>("Item direto").value).toBe("MDF · Madeira");
@@ -339,24 +342,38 @@ test("com peça sem ficha publicada, o custo do kit fica fora da tela até publi
   expect(screen.queryByRole("region", { name: "Custo do kit" })).toBeNull();
 });
 
+test("os cartões do roteiro, empilhados, sobem e descem pelas setas ↑ e ↓, e a dica diz quais setas", async () => {
+  await openProduct(true, routed.slice(0, 1));
+  fireEvent.click(piece().getByRole("checkbox", { name: "Pintura" }));
+  const paint = button("Pintura");
+  expect(paint.title).toBe("Arraste ou use as setas ↑ e ↓ do teclado para mudar a ordem");
+  fireEvent.keyDown(paint, { key: "ArrowUp" });
+  expect(stepNames()).toEqual(["Pintura", "corte"]);
+  fireEvent.keyDown(paint, { key: "ArrowDown" });
+  expect(stepNames()).toEqual(["corte", "Pintura"]);
+  fireEvent.keyDown(paint, { key: "ArrowDown" });
+  fireEvent.keyDown(paint, { key: "Enter" });
+  expect(stepNames()).toEqual(["corte", "Pintura"]);
+});
+
 test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tempo calculado do corte", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
   const toggle = (step: string) => fireEvent.click(piece().getByRole("checkbox", { name: step }));
-  toggle("pintura");
-  toggle("montagem");
-  toggle("montagem");
-  const paint = button("pintura"),
+  toggle("Pintura");
+  toggle("Estampa");
+  toggle("Estampa");
+  const paint = button("Pintura"),
     cut = button("corte");
   fireEvent.dragStart(paint, { dataTransfer: { setData: vi.fn() } });
   fireEvent.dragOver(cut);
   fireEvent.drop(cut);
   fireEvent.dragEnd(paint);
-  expect(stepNames()).toEqual(["pintura", "corte"]);
+  expect(stepNames()).toEqual(["Pintura", "corte"]);
   fireEvent.keyDown(paint, { key: "ArrowRight" });
   fireEvent.keyDown(cut, { key: "ArrowLeft" });
-  expect(stepNames()).toEqual(["corte", "pintura"]);
+  expect(stepNames()).toEqual(["corte", "Pintura"]);
   for (const label of ["Espessura (mm)", "Peças por placa", "Minutos por corte"]) change(label, "2");
-  fireEvent.change(card("pintura").getByLabelText("Secagem (min por kit)"), { target: { value: "3" } });
+  fireEvent.change(card("Pintura").getByLabelText("Secagem (min por kit)"), { target: { value: "3" } });
   change("Espessura (mm)", "");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
@@ -366,7 +383,7 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tem
     pieces: [
       {
         ...oldLine,
-        steps: [corte, { name: "pintura", sectorId: "pintura", parameters: [secagem] }],
+        steps: [corte, { name: "Pintura", sectorId: "pintura", parameters: [secagem] }],
         piecesPerPlate: 2,
         minutesPerCut: 2,
       },
@@ -398,8 +415,8 @@ test("a etapa sem setor pede setor e a ficha só publica com setor", async () =>
 
 test("o cartão mostra os campos do setor da etapa e envia só os preenchidos no rascunho", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
-  fireEvent.click(piece().getByRole("checkbox", { name: "pintura" }));
-  const paint = () => card("pintura");
+  fireEvent.click(piece().getByRole("checkbox", { name: "Pintura" }));
+  const paint = () => card("Pintura");
   expect(paint().getByText("Parâmetros de Pintura")).toBeTruthy();
   expect(paint().queryByRole("button", { name: "Incluir parâmetro" })).toBeNull();
   fireEvent.change(paint().getByLabelText("Secagem (min por kit)"), { target: { value: "2.5" } });
@@ -433,7 +450,7 @@ test("o cartão mostra os campos do setor da etapa e envia só os preenchidos no
         steps: [
           corte,
           {
-            name: "pintura",
+            name: "Pintura",
             sectorId: "pintura",
             parameters: [
               { kind: "time", name: "Secagem", minutes: 2.5 },
@@ -604,4 +621,38 @@ test("a quantidade por kit da peça tem o teto do servidor: acima de 100.000 fic
     "POST",
     expect.objectContaining({ pieces: [{ partId: "casa", quantity: 100000, steps: [] }] }),
   );
+});
+
+test("salvar o rascunho e publicar a ficha confirmam na tela, e a confirmação some ao voltar a editar", async () => {
+  await openProduct();
+  change("Quantidade por kit", "3");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(screen.getByText("Rascunho salvo.")).toBeTruthy();
+  change("Quantidade por kit", "4");
+  expect(screen.queryByText("Rascunho salvo.")).toBeNull();
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  expect(screen.getByText("Ficha publicada: V2.")).toBeTruthy();
+  fireEvent.click(button("Editar composição"));
+  expect(screen.queryByText("Ficha publicada: V2.")).toBeNull();
+});
+
+test("a versão publicada mostra os materiais do kit que vêm das fichas das peças e o custo do kit", async () => {
+  const cost = { version: 1, inputs: [], stages: [], materials: "3.00", labor: "0.00", total: "3.00", missing: [] };
+  const plate = { materialId: "pbp", code: "PBP", name: "Placa branca pintada", unitCode: "PL", perKit: "0.75" };
+  await openProduct(true, [], {
+    "products/kit/versions/1/preview": { materials: [plate], stageMinutes: { "Corte Laser": "0.3" }, pending: [] },
+    "costs/items/kit?method=average": { cost },
+  });
+  fireEvent.click(button("Cancelar edição"));
+  const materials = within(await screen.findByRole("region", { name: "Materiais do kit (calculado)" }));
+  expect(materials.getAllByRole("row").map((row) => row.textContent)).toEqual([
+    "MaterialPor kit",
+    "PBP · Placa branca pintada0,75 PL",
+  ]);
+  const kit = within(await screen.findByRole("region", { name: "Custo do kit" }));
+  expect(kit.getByText("Total por kit").nextSibling?.textContent).toBe("R$ 3,00");
 });

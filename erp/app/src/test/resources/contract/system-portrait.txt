@@ -45,8 +45,10 @@ route|GET /api/units/{plant}/planning/weekly|erp.planning.adapters.web.PlanningC
 route|GET /api/units/{plant}/production-orders/corrections|erp.production.adapters.web.ReceiptController#history|auth=RequiresAction:orders.open|unit=orders
 route|GET /api/units/{plant}/production-orders/kanban|erp.production.adapters.web.ExecutionController#board|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders/materials|erp.production.adapters.web.OrderMaterialsController#preview|auth=RequiresAction:orders.open|unit=orders
+route|GET /api/units/{plant}/production-orders/open|erp.production.adapters.web.OrderMaterialsController#open|auth=RequiresAction:orders.open|unit=orders
 route|GET /api/units/{plant}/production-orders/products|erp.production.adapters.web.ProductionOrderController#products|auth=RequiresAction:orders.open|unit=orders
 route|GET /api/units/{plant}/production-orders/reports|erp.production.adapters.web.ExecutionController#history|auth=RequiresAction:admin.open|unit=orders
+route|GET /api/units/{plant}/production-orders/{id}/closure-cost|erp.production.adapters.web.ProductionOrderController#closureCost|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders/{id}/consumption|erp.production.adapters.web.OrderConsumptionController#consumption|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders/{id}/execution|erp.production.adapters.web.ExecutionController#detail|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders/{id}/finished-receipts|erp.production.adapters.web.ReceiptController#balance|auth=RequiresAction:orders.open|unit=orders
@@ -58,6 +60,7 @@ route|GET /api/units/{plant}/production-orders|erp.production.adapters.web.Produ
 route|GET /api/units/{plant}/products/{product}/conversion|erp.engineering.adapters.web.CompositionController#proposal|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|GET /api/units/{plant}/products/{product}/drafts/{id}/preview|erp.engineering.adapters.web.SheetController#preview|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|GET /api/units/{plant}/products/{product}/draft|erp.engineering.adapters.web.SheetController#openDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|GET /api/units/{plant}/products/{product}/versions/{version}/preview|erp.engineering.adapters.web.SheetController#versionPreview|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/products/{product}/versions/{version}|erp.engineering.adapters.web.SheetController#version|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/products/{product}/versions|erp.engineering.adapters.web.SheetController#versions|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/purchases/materials|erp.purchasing.adapters.web.PurchaseController#materials|auth=RequiresAction:purchases.open|unit=purchases
@@ -768,6 +771,7 @@ class|erp.engineering.application.RepublicationService
 class|erp.engineering.application.RouteSteps
 class|erp.engineering.application.SheetRepository
 class|erp.engineering.application.SheetService
+class|erp.engineering.application.SheetServiceKt
 class|erp.engineering.application.StoredPhoto
 class|erp.engineering.application.StoredPublication
 class|erp.engineering.application.SubproductSheetRepository
@@ -897,6 +901,7 @@ class|erp.production.adapters.persistence.StoredStockPart
 class|erp.production.adapters.web.BoardPreviewController
 class|erp.production.adapters.web.CheckedKits
 class|erp.production.adapters.web.CloseOrder
+class|erp.production.adapters.web.ClosureCostView
 class|erp.production.adapters.web.CreateOrder
 class|erp.production.adapters.web.ExecutionController
 class|erp.production.adapters.web.FinishedTotals
@@ -995,12 +1000,15 @@ class|erp.production.application.StageReports$DefaultImpls
 class|erp.production.application.StockOrderNumbers
 class|erp.production.application.StockPartOrders
 class|erp.production.application.StoredRecount
+class|erp.production.domain.ClosureCost
+class|erp.production.domain.ClosureEstimate
 class|erp.production.domain.ClosureMaterials
 class|erp.production.domain.ConsumptionSummary
 class|erp.production.domain.Economy
 class|erp.production.domain.Economy$Line
 class|erp.production.domain.Economy$of$lambda$4$0$$inlined$compareBy$1
 class|erp.production.domain.Economy$of$lambda$4$0$$inlined$thenBy$1
+class|erp.production.domain.EconomyKt
 class|erp.production.domain.ExcessCost
 class|erp.production.domain.ExcessCostKt
 class|erp.production.domain.ExcessLabor
@@ -1014,6 +1022,7 @@ class|erp.production.domain.MaterialNeed$Companion
 class|erp.production.domain.MaterialUsage
 class|erp.production.domain.MaterialUse
 class|erp.production.domain.MaterialUse$Pieces
+class|erp.production.domain.OpenOrder
 class|erp.production.domain.PartNeeds
 class|erp.production.domain.PlannedMaterials
 class|erp.production.domain.ProductionOrder
@@ -1327,8 +1336,10 @@ class|erp.stock.domain.ReportDebit
 class|erp.stock.domain.ReservableAccount
 class|erp.stock.domain.ReservableAccountKt
 class|erp.stock.domain.ReservableAccountKt$consumable$$inlined$sortedBy$1
+class|erp.stock.domain.ReservableAccountKt$consumable$debits$2$1
 class|erp.stock.domain.ReservableAccountKt$reservable$$inlined$sortedBy$1
 class|erp.stock.domain.ReservableAccountKt$reservable$reserved$2$1
+class|erp.stock.domain.ReservableAccountKt$reservable$reserved$2$2
 class|erp.stock.domain.ShortageCover
 class|erp.stock.domain.StagedStock
 class|erp.stock.domain.StagedStock$rows$$inlined$compareBy$1

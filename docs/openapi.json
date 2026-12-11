@@ -2341,6 +2341,59 @@
         }
       }
     },
+    "/api/units/{plant}/products/{product}/versions/{version}/preview": {
+      "get": {
+        "summary": "Calcular o kit da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Os materiais e os minutos do kit da versão, como o rascunho os mostrava; pending sempre vazio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KitPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Versão publicada ausente"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/products/{product}/versions/{version}": {
       "get": {
         "summary": "Consultar composição e roteiro históricos",
@@ -3390,6 +3443,10 @@
                     "lost": {
                       "type": "integer",
                       "format": "int32"
+                    },
+                    "estimateMissing": {
+                      "type": "boolean",
+                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
                     }
                   }
                 }
@@ -3493,6 +3550,10 @@
                     "lost": {
                       "type": "integer",
                       "format": "int32"
+                    },
+                    "estimateMissing": {
+                      "type": "boolean",
+                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
                     }
                   }
                 }
@@ -3827,6 +3888,66 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/{id}/closure-cost": {
+      "get": {
+        "summary": "Custo que o encerramento do intermediário calcula, sem a perda do encerramento, e o custo médio de cada material da OS",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Material baixado ao custo gravado e minutos × R$/hora das etapas; só para quem vê o custo das OS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "total",
+                    "unitCosts"
+                  ],
+                  "properties": {
+                    "total": {
+                      "type": "string"
+                    },
+                    "unitCosts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica ou sem o custo das OS"
+          },
+          "404": {
+            "description": "OS ausente ou que não abastece um intermediário"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/{id}/closure": {
       "put": {
         "summary": "Encerrar a OS, baixar a perda conferida de cada material e liberar a reserva restante",
@@ -4148,6 +4269,51 @@
           },
           "404": {
             "description": "OS ausente nesta unidade, ou leitura só de alguns setores"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/production-orders/open": {
+      "get": {
+        "summary": "As OS abertas (em rascunho ou liberadas) de um subproduto, da mais nova para a mais antiga: a faixa \"Faltam materiais\" avisa delas antes de oferecer outra OS de subproduto. Exige orders.open na unidade inteira.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenOrder"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida na fábrica inteira"
           }
         }
       }
@@ -8995,6 +9161,37 @@
           }
         }
       },
+      "OpenOrder": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "quantity",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "O lote da OS, na unidade do subproduto."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "released"
+            ]
+          }
+        }
+      },
       "OrderMaterial": {
         "type": "object",
         "required": [
@@ -10255,6 +10452,10 @@
             "maximum": 1000000000000,
             "exclusiveMaximum": true,
             "description": "Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela"
+          },
+          "step": {
+            "type": "string",
+            "description": "Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira"
           }
         },
         "required": [

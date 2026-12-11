@@ -3901,6 +3901,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/products/{product}/versions/{version}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calcular o kit da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Os materiais e os minutos do kit da versão, como o rascunho os mostrava; pending sempre vazio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KitPreview"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Versão publicada ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/products/{product}/versions/{version}": {
         parameters: {
             query?: never;
@@ -5065,6 +5126,8 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
+                            estimateMissing?: boolean;
                         };
                     };
                 };
@@ -5147,6 +5210,8 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
+                            estimateMissing?: boolean;
                         };
                     };
                 };
@@ -5627,6 +5692,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/{id}/closure-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Custo que o encerramento do intermediário calcula, sem a perda do encerramento, e o custo médio de cada material da OS */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Material baixado ao custo gravado e minutos × R$/hora das etapas; só para quem vê o custo das OS */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total: string;
+                            unitCosts: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica ou sem o custo das OS */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente ou que não abastece um intermediário */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/closure": {
         parameters: {
             query?: never;
@@ -5907,6 +6037,60 @@ export interface paths {
                 };
                 /** @description OS ausente nesta unidade, ou leitura só de alguns setores */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/production-orders/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** As OS abertas (em rascunho ou liberadas) de um subproduto, da mais nova para a mais antiga: a faixa "Faltam materiais" avisa delas antes de oferecer outra OS de subproduto. Exige orders.open na unidade inteira. */
+        get: {
+            parameters: {
+                query: {
+                    productId: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OpenOrder"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida na fábrica inteira */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10578,6 +10762,19 @@ export interface components {
             /** @description O que as peças livres do estoque que a OS receberia na liberação poupam deste material; zero sem peças e na OS já liberada. */
             spared: string;
         };
+        OpenOrder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            /**
+             * Format: int32
+             * @description O lote da OS, na unidade do subproduto.
+             */
+            quantity: number;
+            /** @enum {string} */
+            status: "draft" | "released";
+        };
         OrderMaterial: {
             /** Format: uuid */
             materialId: string;
@@ -11043,6 +11240,8 @@ export interface components {
             unitId: string;
             /** @description Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela */
             perUnit: number;
+            /** @description Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira */
+            step?: string;
         };
         SubproductSheet: {
             /** @description Só matérias-primas, sem repetição; nenhum subproduto entra */

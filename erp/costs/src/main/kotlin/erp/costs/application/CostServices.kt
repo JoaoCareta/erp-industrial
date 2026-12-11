@@ -145,6 +145,8 @@ class InternalCostLedger(private val costs: InternalCostRepository, private val 
         InternalCost.beforeReceipt(costs.find(plant, order))
     }
 
+    override fun hasEstimate(plant: PlantId, order: UUID): Boolean = costs.find(plant, order) != null
+
     /** O custo real integral vem da conferência de Custos; a unidade usa somente o volume aproveitável. */
     override fun finalize(plant: PlantId, order: UUID, total: Money) {
         val current = InternalCost.beforeClosing(costs.find(plant, order))

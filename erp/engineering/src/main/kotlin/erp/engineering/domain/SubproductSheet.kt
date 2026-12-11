@@ -15,8 +15,11 @@ import erp.shared.kernel.notFound
 import java.math.BigDecimal
 import java.util.UUID
 
-/** Matéria-prima consumida por unidade do subproduto, na unidade de referência do cadastro dela. */
-data class SubproductMaterial(val materialId: UUID, val unitId: UUID, val perUnit: BigDecimal)
+/**
+ * Matéria-prima consumida por unidade do subproduto, na unidade de referência do cadastro dela. [step] é a etapa em que ela é
+ * consumida ("Consumido em", dia na fábrica, A2-25); sem ela, a primeira.
+ */
+data class SubproductMaterial(val materialId: UUID, val unitId: UUID, val perUnit: BigDecimal, val step: String? = null)
 
 /**
  * Ficha do subproduto: as matérias-primas por unidade e as etapas que a fábrica faz para produzi-lo, com os minutos por
@@ -44,6 +47,11 @@ data class SubproductSheet(
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }
         requireRoute("Subproduto", steps, stageMinutes)
         requireNoStepMaterial("Subproduto", steps, "use a matéria-prima da ficha")
+        materials.forEachIndexed { index, line ->
+            ensure(line.step == null || steps.any { it.name == line.step }) {
+                "Matéria-prima ${index + 1}: em Consumido em, escolha uma etapa do roteiro"
+            }
+        }
     }
 }
 
@@ -57,8 +65,8 @@ fun Item?.asSubproduct(): Item =
 data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, val materials: List<MaterialNames>) {
     /**
      * Composição, 6.1: a ficha como a OS de subproduto a lê, na [version] publicada, sem produto de mentira. Uma peça só, com o
-     * nome do subproduto, 1 por unidade e as etapas dele, sem peça cadastrada, com as matérias-primas baixadas na primeira etapa
-     * (7.1); as matérias-primas e os minutos por unidade; e o próprio subproduto como saída, na unidade dele ([unitCode], a de
+     * nome do subproduto, 1 por unidade e as etapas dele, sem peça cadastrada, com cada matéria-prima baixada na etapa marcada
+     * nela ou, sem marca, na primeira (7.1; dia na fábrica, A2-25); as matérias-primas e os minutos por unidade; e o próprio subproduto como saída, na unidade dele ([unitCode], a de
      * agora: a unidade de um material com estoque não muda).
      */
     fun production(version: Int, unitCode: String): ProductionSheet {
@@ -75,7 +83,8 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
         )
     }
 
-    private fun inputs() = sheet.materials.map { PublishedInput(it.materialId, sheet.steps.first().name, Quantity.of(it.perUnit)) }
+    private fun inputs() =
+        sheet.materials.map { PublishedInput(it.materialId, it.step ?: sheet.steps.first().name, Quantity.of(it.perUnit)) }
 
     companion object {
         /**

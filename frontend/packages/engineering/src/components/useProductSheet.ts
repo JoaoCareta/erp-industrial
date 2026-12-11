@@ -12,7 +12,7 @@ import {
 import { editPublishedSheet, firstSheet, requireSectors, type EditableSheet, type Snapshot } from "../domain/sheet";
 import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
-import type { Run } from "./useRun";
+import { DRAFT_SAVED, sheetPublished, type Run } from "./useRun";
 
 /** [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). */
 type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number; rounded?: boolean };
@@ -31,6 +31,12 @@ export function useProductSheet(initialProduct: string, run: Run) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [versions, setVersions] = useState<number[] | null>(initialProduct ? [] : null);
   const [view, setView] = useState<Snapshot | null>(null);
+  // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
+  const [saved, setSaved] = useState("");
+  const change = (next: EditableSheet | null) => {
+    setSaved("");
+    setSheet(next);
+  };
   const resumable = draft && draft.baseVersion === view?.version ? draft : null;
 
   const showLatest = async (id: string) => {
@@ -62,7 +68,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
   };
   const choose = (id: string) => {
     setProduct(id);
-    setSheet(null);
+    change(null);
     setDraft(null);
     setView(null);
     setVersions(null);
@@ -84,20 +90,21 @@ export function useProductSheet(initialProduct: string, run: Run) {
       if (!sheet) return;
       if (publish) requireSectors(sheet);
       const next = await persist(sheet);
-      if (!publish) return;
-      await publishDraft(api, product, next);
+      if (!publish) return setSaved(DRAFT_SAVED);
+      const version = await publishDraft(api, product, next);
       setDraft(null);
       setSheet(null);
+      setSaved(sheetPublished(version));
       await showLatest(product);
     });
   const consult = (version: number) =>
     run(async () => {
       setView(await productVersion(api, product, version));
-      setSheet(null);
+      change(null);
     });
   const edit = () => {
     setDraft(resumable);
-    setSheet(resumable?.saved ?? (view ? editPublishedSheet(view.sheet, sectors) : firstSheet()));
+    change(resumable?.saved ?? (view ? editPublishedSheet(view.sheet, sectors) : firstSheet()));
   };
   let editLabel = "Criar composição";
   if (resumable) editLabel = "Retomar rascunho";
@@ -109,7 +116,8 @@ export function useProductSheet(initialProduct: string, run: Run) {
     sheet,
     versions,
     view,
-    setSheet,
+    saved,
+    setSheet: change,
     choose,
     submit,
     consult,

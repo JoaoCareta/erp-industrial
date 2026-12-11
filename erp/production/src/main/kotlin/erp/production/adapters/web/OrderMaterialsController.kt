@@ -8,6 +8,7 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.production.application.ReleasePreview
 import erp.production.domain.MaterialAvailability
+import erp.production.domain.OpenOrder
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
@@ -29,6 +30,11 @@ class OrderMaterialsController(private val orders: ReleasePreview) {
         @RequestParam version: Int,
         @RequestParam quantity: Int,
     ): List<MaterialAvailability> = orders.availability(access.group, access.plant, productId, version, quantity)
+
+    @ScopedProjection
+    @GetMapping("/open")
+    @RequiresAction(Permission.ORDERS_OPEN)
+    fun open(access: PlantAccess, @RequestParam productId: UUID): List<OpenOrder> = orders.open(access.plant, productId)
 
     @ScopedProjection
     @GetMapping("/{id}/materials")

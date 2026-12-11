@@ -92,6 +92,10 @@ object Text {
         return text
     }
 
+    /** A lista de uma mensagem como a frase a escreve: "a", "a e b", "a, b e c". */
+    fun series(items: List<String>): String =
+        if (items.size > 1) items.dropLast(1).joinToString(", ") + " e " + items.last() else items.joinToString()
+
     /** Chave de comparação sem caixa e sem acento, para unicidade de códigos e nomes. */
     fun key(text: String): String =
         Normalizer.normalize(clean(text), Normalizer.Form.NFD).replace(Regex("""\p{M}+"""), "").lowercase(Locale.ROOT)

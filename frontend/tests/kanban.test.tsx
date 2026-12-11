@@ -110,6 +110,13 @@ test("campos liberados da etapa aparecem no cartão e no detalhe do operador sem
   fireEvent.click(card);
   expect(await screen.findByText("Preço de referência · Loja", { exact: true })).toBeTruthy();
   expect(screen.getByText("R$ 55,90", { exact: true })).toBeTruthy();
+  // Dia na fábrica, A2-21: o preço e as comissões são da OS, num bloco próprio, e não entram na lista dos parâmetros da etapa.
+  const values = screen.getByRole("region", { name: "Valores da OS" });
+  expect(within(values).getByText("R$ 55,90", { exact: true })).toBeTruthy();
+  const stage = screen.getByRole("region", { name: "Etapa da peça" });
+  expect(
+    within(checkNotNull(stage.querySelector<HTMLElement>(".work-totals"), "totais")).queryByText("R$ 55,90"),
+  ).toBeNull();
   expect(screen.queryByRole("button", { name: "Abrir OS" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Registrar apontamento" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Materiais da ordem" })).toBeNull();
@@ -129,6 +136,8 @@ test.each([
 
 const sentConsumption = (body?: string) => JSON.parse(checkNotNull(body, "corpo do apontamento")).consumption;
 const plateField = "Consumo real de Placa branca";
+/** A recusa das 601 peças no corte de 300 (o lote da peça), antes de enviar (dia na fábrica, A2-17). */
+const overLot = "Você informou 601 peças, mas só há 300 nesta etapa (e até mais 300 de excedente, o lote da peça).";
 
 /** Economia: a tela preenche o previsto do servidor pelas peças apontadas; o operador corrige e envia o real. */
 test("o apontamento já traz os materiais da etapa com o previsto e envia o real corrigido", async () => {
@@ -189,6 +198,52 @@ test("incluir outro material da OS só aparece para quem vê a OS inteira", asyn
   expect(screen.queryByRole("combobox", { name: "Incluir material da OS" })).toBeNull();
 });
 
+/**
+ * Dia na fábrica, A2-16: o consumo real acima do dobro do previsto pede confirmação antes de gravar, sem bloquear. 60 peças
+ * preveem 12 PL: 24 (o dobro) vai direto; 25 pergunta, nada sai até confirmar, e mudar um campo desfaz a pergunta.
+ */
+test("o consumo real acima do dobro do previsto pede confirmação antes de gravar", async () => {
+  const sent: unknown[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent.push(sentConsumption(body));
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await change(plateField, "25");
+  await click("Registrar apontamento");
+  const question = "25 PL de Placa branca é mais que o dobro do previsto, 12 PL. Confirma?";
+  expect((await screen.findByRole("alert")).textContent).toBe(question);
+  expect(sent).toEqual([]);
+  await change(plateField, "26");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("button", { name: "Registrar apontamento" })).toBeTruthy();
+  await click("Registrar apontamento");
+  await click("Confirmar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual([[{ materialId: "branca", quantity: "26" }]]);
+});
+
+test("o consumo real no dobro do previsto vai sem pergunta", async () => {
+  const sent: unknown[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent.push(sentConsumption(body));
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await change(plateField, "24");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual([[{ materialId: "branca", quantity: "24" }]]);
+});
+
 /** O previsto que o operador não alterou não vai: o servidor baixa o seu previsto exato, sem excesso nem economia. */
 test("apontar sem mexer envia lista vazia", async () => {
   let sent: unknown;
@@ -226,7 +281,10 @@ test("o previsto exato do servidor substitui o estimado", async () => {
   expect(asked).toEqual(["production-orders/vila/planned-materials?pieceIndex=0&stepIndex=0&quantity=50&lost=10"]);
 });
 
-/** A reserva não limita o apontamento: o que passa dela sai do livre ou deixa o estoque negativo, com alerta no painel. */
+/**
+ * A reserva não limita o apontamento: o que passa dela sai do livre ou deixa o estoque negativo, com alerta no painel. 45 é
+ * mais que o dobro das 12 previstas: a tela pergunta antes (A2-16), e confirmado vai.
+ */
 test("consumo acima do reservado é enviado e confirmado como qualquer apontamento", async () => {
   let sent: unknown;
   portal((path, method, body) => {
@@ -240,6 +298,7 @@ test("consumo acima do reservado é enviado e confirmado como qualquer apontamen
   await change("Peças concluídas", "60");
   await change(plateField, "45");
   await click("Registrar apontamento");
+  await click("Confirmar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   expect(sent).toEqual([{ materialId: "branca", quantity: "45" }]);
 });
@@ -365,11 +424,61 @@ test("o apontamento mostra tempo, material previsto, informativos e números da 
   const totals = (await screen.findByText("Tempo da etapa")).closest("dl");
   const read = (label: string) =>
     checkNotNull(within(checkNotNull(totals, "totais")).getByText(label).nextSibling, label);
-  expect(read("Tempo da etapa").textContent).toBe("15 min");
+  // Dia na fábrica, A2-19: o total do cartão diz que é o previsto e, ao lado, o tempo por peça.
+  expect(read("Tempo da etapa").textContent).toBe("15 min previstos (0,25 min por peça)");
   expect(read("Placa do corte").textContent).toBe("Placa branca · 6 PL");
   expect(read("Cor").textContent).toBe("Branca");
   expect(read("Demãos").textContent).toBe("2");
   expect(read("Furos").textContent).toBe("0");
+});
+
+/**
+ * Dia na fábrica, A2-19: o nome do parâmetro de tempo do setor traz "(min por peça)"; a tela tira o parêntese e diz o previsto
+ * do cartão e o por kit, sem contradizer o rótulo. Na visão do setor, sem os materiais da OS, a unidade do material vem do
+ * previsto da etapa: "Cola · 0,95 L", e não "0,95" solto.
+ */
+test("a etapa do produto na visão do setor diz o tempo previsto e o por kit, e o material com a unidade", async () => {
+  const parameters = [
+    { kind: "time", name: "Tempo (min por peça)", minutes: 12 },
+    { kind: "material", name: "Cola", materialId: "cola", quantity: 0.05 },
+  ];
+  const planned = [{ materialId: "cola", name: "Cola branca", unitCode: "L", quantity: "0.95" }];
+  const kit = {
+    pieceIndex: 1,
+    name: "Casinha Branca",
+    total: "20",
+    product: true,
+    steps: [{ stepIndex: 0, name: "Montagem", available: "19", completed: "0", parameters, planned }],
+  };
+  const work = { ...initial, quantity: 20, partial: true, materials: [], pieces: [kit] };
+  portal((path) => (path === board ? [work] : work), ["board.open", "board.report"], true);
+  await click("OS-0001 · Casinha Branca · Montagem (produto)");
+  const totals = checkNotNull((await screen.findByText("Tempo")).closest("dl"), "totais");
+  const read = (label: string) => checkNotNull(within(totals).getByText(label).nextSibling, label);
+  expect(read("Tempo").textContent).toBe("228 min previstos (12 min por kit)");
+  expect(read("Cola").textContent).toBe("Cola branca · 0,95 L");
+  expect(within(totals).queryByText(/min por peça/)).toBeNull();
+});
+
+/** Dia na fábrica, A2-22: o roteiro do produto conta kits no formulário e nos apontamentos da etapa. */
+test("a etapa do produto pede e mostra kits, não peças", async () => {
+  const kit = {
+    pieceIndex: 1,
+    name: "Casinha Branca",
+    total: "20",
+    product: true,
+    steps: [{ stepIndex: 0, name: "Montagem", available: "10", completed: "10", parameters: [] }],
+  };
+  const done = { ...report, requestId: "kits", pieceIndex: 1, quantity: 9, lost: 1, consumption: [] };
+  const work = { ...initial, quantity: 20, pieces: [initial.pieces[0], kit], reports: [done] };
+  portal((path) => (path === board ? [work] : work));
+  await click("Kanban");
+  await click("OS-0001 · Casinha Branca · Montagem (produto)");
+  expect(await screen.findByLabelText("Kits concluídos")).toBeTruthy();
+  expect(screen.getByLabelText("Kits perdidos")).toBeTruthy();
+  expect(screen.queryByLabelText("Peças concluídas")).toBeNull();
+  const history = screen.getByRole("region", { name: "Apontamentos da etapa" });
+  expect(within(history).getByText("9 kits · 1 perdido")).toBeTruthy();
 });
 
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {
@@ -411,7 +520,7 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   );
   await change("Peças concluídas", "601");
   fireEvent.submit(form);
-  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  expect((await screen.findByRole("alert")).textContent).toBe(overLot);
   await change("Peças concluídas", "1");
   await change(plateField, "");
   fireEvent.submit(form);
@@ -427,6 +536,7 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   expect(put).toBe(0);
   await change(plateField, "1,25");
   await click("Registrar apontamento");
+  await click("Confirmar apontamento");
   const refusal = (await screen.findByRole("alert")).textContent;
   expect(refusal).toMatch(/recusado/i);
   expect(refusal).not.toMatch(/reserva/);
@@ -858,9 +968,7 @@ test("o histórico de apontamentos mostra o excedente e o destino dele", async (
   );
   await click("Kanban");
   fireEvent.click(await screen.findByText("Histórico de apontamentos"));
-  expect(
-    await screen.findByRole("row", { name: /Corte Laser 100 \+ 5 excedente · segue 0 \+ 1 excedente/ }),
-  ).toBeTruthy();
+  expect(await screen.findByRole("row", { name: /Corte Laser 100 \+ 5 excedente · segue 1 excedente/ })).toBeTruthy();
 });
 
 /** Revisão da Task 9 (I2): quem estorna vê o excedente do apontamento, e a confirmação conta as peças dele. */
@@ -871,7 +979,7 @@ test("o histórico da etapa mostra o excedente do apontamento que se estorna", a
   await click("Kanban");
   await click(cut);
   const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
-  expect(within(history).getByText("0 peças + 3 excedente · segue · 0 + 1 excedente perdidas")).toBeTruthy();
+  expect(within(history).getByText("0 peças + 3 excedente · segue · 1 excedente perdida")).toBeTruthy();
   await click("Estornar");
   expect(screen.getByText(/O estorno devolve 4 peças à etapa e o consumo ao estoque/)).toBeTruthy();
 });
@@ -933,9 +1041,9 @@ test("o aviso do excedente acima do lote some ao corrigir a quantidade", async (
   await click(cut);
   await change("Peças concluídas", "601");
   await click("Registrar apontamento");
-  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  expect((await screen.findByRole("alert")).textContent).toBe(overLot);
   await change("Peças concluídas", "301");
-  expect(screen.queryByText("Excedente acima do lote da peça (300)")).toBeNull();
+  expect(screen.queryByText(overLot)).toBeNull();
 });
 
 /**
@@ -960,7 +1068,7 @@ test("a recusa do apontamento marca só o campo recusado até o valor mudar", as
     fields.filter((label) => screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid") === "true");
   await change("Peças concluídas", "601");
   await click("Registrar apontamento");
-  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  expect((await screen.findByRole("alert")).textContent).toBe(overLot);
   expect(marked()).toEqual(["Peças concluídas"]);
   await change("Peças concluídas", "301");
   expect(marked()).toEqual([]);

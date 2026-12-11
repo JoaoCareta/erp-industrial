@@ -7,7 +7,14 @@ const orders = "production-orders";
 const order = (id: string) => urlPath(orders, id);
 
 export type FinishedBalance = { received: number; remaining: number; stock: number };
-export type InternalBalance = { received: number; remaining: number; lost: number; stock: number };
+/** [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência exige (dia na fábrica, A2-20). */
+export type InternalBalance = {
+  received: number;
+  remaining: number;
+  lost: number;
+  stock: number;
+  estimateMissing?: boolean;
+};
 export type ReceiptLine = {
   id: string;
   quantity: number;
@@ -39,6 +46,8 @@ export const productionPaths = {
   materials: (id: string) => order(id) + "/materials",
   /** Economia, Excesso e Economia líquida da OS, por material e etapa (Economia). */
   consumption: (id: string) => order(id) + "/consumption",
+  /** O custo que o encerramento do intermediário calcula e o custo médio dos materiais (dia na fábrica, A2-24). */
+  closureCost: (id: string) => order(id) + "/closure-cost",
   /** O previsto exato de concluídas e perdidas na etapa, com o excedente, pela conta da baixa automática (Economia). */
   plannedMaterials: (
     id: string,
@@ -47,6 +56,8 @@ export const productionPaths = {
     order(id) +
     "/planned-materials?" +
     new URLSearchParams(Object.entries(at).map(([k, v]) => [k, String(v)])).toString(),
+  /** As OS abertas do subproduto, de que a faixa de falta avisa antes de oferecer outra (dia na fábrica, A2-14). */
+  open: (productId: string) => orders + "/open?" + new URLSearchParams({ productId }).toString(),
   /** O mesmo aviso antes de criar a OS, pela versão e pelo lote escolhidos. */
   preview: (productId: string, version: number, quantity: string) =>
     orders + "/materials?" + new URLSearchParams({ productId, version: String(version), quantity }).toString(),

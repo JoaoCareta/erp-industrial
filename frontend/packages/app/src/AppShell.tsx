@@ -1,5 +1,5 @@
 import React, { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { createHttpClient } from "@erp/shared/api/http";
+import { ApiError, createHttpClient, Status } from "@erp/shared/api/http";
 import type { Plant } from "@erp/shared/session/PlantSession";
 import { forgetPlant, rememberPlant, rememberedPlant } from "./plantPreference";
 import { PlantWorkspace, StationHeader } from "./PlantWorkspace";
@@ -9,6 +9,13 @@ import { useRoute } from "./navigation";
 const CONTEXT_CHECK_MS = 10_000;
 
 type Context = { accountId: string; units: Plant[] };
+
+/** O primeiro acesso sem rede (ou com o servidor fora do ar); a conferência seguinte tenta de novo sozinha. */
+const OFFLINE = "Sem conexão com o servidor. A tela volta sozinha quando a rede voltar.";
+
+/** Falha de rede, ou do servidor fora do ar: passageira, não diz nada sobre o acesso da pessoa (só 401 e 403 dizem). */
+const transient = (error: unknown) =>
+  !(error instanceof ApiError) || (error.status !== Status.UNAUTHORIZED && error.status !== Status.FORBIDDEN);
 
 /**
  * Contexto da pessoa: unidades, permissões e unidade escolhida. 401 e 403 fazem o contexto ser relido, e a
@@ -47,8 +54,10 @@ function useAccountContext(token: () => Promise<string>) {
         setMessage("");
       } catch (error) {
         if (request.aborted) return;
-        setContext(null);
-        setMessage((error as Error).message);
+        // Dia na fábrica, A2-18: sem rede, a unidade já aberta continua na tela, com o que a pessoa escolheu ou digitou.
+        const passing = transient(error);
+        setContext((current) => (passing ? current : null));
+        setMessage(passing ? OFFLINE : (error as Error).message);
       } finally {
         pending = false;
       }

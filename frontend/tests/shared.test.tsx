@@ -18,6 +18,7 @@ import {
   typedDecimal,
   typedNumber,
 } from "../packages/shared/src/domain/decimal";
+import { timeName } from "../packages/shared/src/domain/parameters";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money, moneyText } from "../packages/shared/src/format/money";
@@ -336,4 +337,11 @@ test("toda tabela rola na própria caixa e a célula não parte palavra", () => 
     .filter((file) => flat(file).includes("<table"));
   expect(tables.length).toBeGreaterThan(10);
   expect(tables.filter((file) => !boxes.test(flat(file)))).toEqual([]);
+});
+
+test("o nome do Tempo perde a unidade escrita no cadastro do setor, e só ela", () => {
+  expect(timeName("Tempo (min por peça)")).toBe("Tempo");
+  expect(timeName("Secagem (minutos) ")).toBe("Secagem");
+  expect(timeName("Secagem (forno)")).toBe("Secagem (forno)");
+  expect(timeName("(min)")).toBe("(min)");
 });

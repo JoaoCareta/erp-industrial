@@ -23,8 +23,10 @@ import erp.production.application.ReceiptService
 import erp.production.application.RecountRequest
 import erp.production.application.RecountService
 import erp.production.application.StageReportEntry
+import erp.production.domain.ClosureEstimate
 import erp.production.domain.RecountState
 import erp.shared.kernel.Caps
+import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
@@ -48,6 +50,11 @@ data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity:
 /** O encerramento com a perda de cada material conferido, `{materialId, quantity}` (Economia). */
 data class CloseOrder(val reason: String, val totalCost: String? = null, val materials: List<JsonNode> = emptyList())
 
+/** O custo calculado do encerramento e o custo médio de cada material, em texto decimal como o dinheiro do contrato. */
+data class ClosureCostView(val total: Money, val unitCosts: Map<UUID, String>) {
+    constructor(estimate: ClosureEstimate) : this(estimate.total, estimate.unitCosts.mapValues { it.value.toString() })
+}
+
 /** O apontamento que o estorno desfaz. */
 data class ReportReversal(val reportId: UUID)
 
@@ -57,8 +64,15 @@ data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
  * O saldo da conferência como a tela sempre o recebeu: o estoque vai como número JSON, com a escala que o razão devolve,
  * e não como o texto da `Quantity`.
  */
-data class FinishedTotals(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int) {
-    constructor(balance: FinishedBalance) : this(balance.received, balance.remaining, balance.stock.value, balance.lost)
+data class FinishedTotals(
+    val received: Int,
+    val remaining: Int,
+    val stock: BigDecimal,
+    val lost: Int,
+    val estimateMissing: Boolean = false,
+) {
+    constructor(balance: FinishedBalance) :
+        this(balance.received, balance.remaining, balance.stock.value, balance.lost, balance.estimateMissing)
 }
 
 data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: JsonNode, val reason: String)
@@ -125,6 +139,16 @@ class ProductionOrderController(
             reading,
             lifecycle.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost, reading, losses),
         )
+    }
+
+    /** O custo que o encerramento do intermediário calcula, para quem vê o custo das OS conferir e ajustar (dia na fábrica, A2-24). */
+    @ScopedProjection
+    @GetMapping("/{id}/closure-cost")
+    fun closureCost(@PathVariable plant: String, @PathVariable id: UUID): ClosureCostView {
+        val actor = currentActor()
+        val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
+        authorizer.require(actor, Permission.ORDERS_CLOSE, PlantId(plant))
+        return ClosureCostView(lifecycle.closureCost(PlantId(plant), id, reading))
     }
 
     @ScopedProjection

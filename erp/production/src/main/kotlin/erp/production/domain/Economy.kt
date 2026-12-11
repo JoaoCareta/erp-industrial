@@ -3,6 +3,8 @@ package erp.production.domain
 import erp.production.api.StageReport
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.UnitCost
+import erp.shared.kernel.minutes
 import erp.stock.api.StockPart
 import java.math.BigDecimal
 import java.math.MathContext
@@ -134,5 +136,39 @@ object Economy {
         val saving = differences.fold(BigDecimal.ZERO) { sum, difference -> sum - difference.min(BigDecimal.ZERO) }
         val excess = differences.fold(BigDecimal.ZERO) { sum, difference -> sum + difference.max(BigDecimal.ZERO) }
         return ConsumptionSummary(Money.of(saving), Money.of(excess), Money.of(saving - excess), materials, stock)
+    }
+}
+
+private val MINUTES_PER_HOUR = 60.toBigDecimal()
+
+/** O custo calculado do intermediário sem a perda do encerramento e o custo médio de cada material da OS (dia na fábrica, A2-24). */
+data class ClosureEstimate(val total: Money, val unitCosts: Map<UUID, UnitCost>)
+
+/**
+ * O custo apurado do intermediário ao encerrar (dia na fábrica, A2-23 e A2-24): o material baixado nos apontamentos vivos pelo
+ * custo médio gravado em cada linha, a perda do encerramento ([losses], já com o custo médio do momento) e, por apontamento,
+ * o que a etapa trabalhou (boas, perdidas e excedente) × os minutos por unidade dela × o R$/hora ([rates]). A linha sem custo e
+ * a etapa sem R$/hora ficam fora, como na [Economy]. Na linha de peça, os minutos da etapa são do kit e se dividem pelas peças
+ * por kit, como no [ExcessCost] sem a ficha da peça.
+ */
+object ClosureCost {
+    fun of(
+        order: ProductionOrder,
+        reports: List<StageReport>,
+        rows: Map<UUID, List<ReportMaterial>>,
+        losses: List<ReportMaterial>,
+        rates: Map<String, Money>,
+    ): Money {
+        val live = reports.filterNot { it.reversed }
+        val materials = (live.flatMap { rows[it.requestId].orEmpty() } + losses)
+            .sumOf { line -> line.unitCost?.let { line.actual.value * it.amount } ?: BigDecimal.ZERO }
+        val labor = live.sumOf { report ->
+            val step = order.route(report.pieceIndex)?.getOrNull(report.stepIndex)
+            val rate = step?.let { rates[it.name] } ?: return@sumOf BigDecimal.ZERO
+            val perKit = order.pieces.getOrNull(report.pieceIndex)?.perKit ?: 1
+            val worked = (report.quantity + report.lost + report.excess + report.excessLost).toBigDecimal()
+            (worked * step.minutes() * rate.amount).divide(MINUTES_PER_HOUR * perKit.toBigDecimal(), MathContext.DECIMAL128)
+        }
+        return Money.of(materials + labor)
     }
 }

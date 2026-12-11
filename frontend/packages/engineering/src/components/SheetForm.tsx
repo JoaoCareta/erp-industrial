@@ -1,14 +1,17 @@
 import React from "react";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Props = {
   canPublish: boolean;
   submit: (publish: boolean) => void;
   cancel: () => void;
+  /** A confirmação do último envio ("Rascunho salvo."), logo abaixo dos botões. */
+  saved?: string;
   children: React.ReactNode;
 };
 
 /** Formulário de uma ficha em edição: os campos dela e os botões de salvar o rascunho, publicar e cancelar. */
-export function SheetForm({ canPublish, submit, cancel, children }: Readonly<Props>) {
+export function SheetForm({ canPublish, submit, cancel, saved, children }: Readonly<Props>) {
   return (
     <form
       className="sheet-editor"
@@ -31,6 +34,7 @@ export function SheetForm({ canPublish, submit, cancel, children }: Readonly<Pro
           Cancelar edição
         </button>
       </div>
+      {saved && <StatusLine>{saved}</StatusLine>}
     </form>
   );
 }

@@ -514,3 +514,77 @@ test("quem não altera preços nem lê o preço em uso no cadastro", async () =>
   expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
   expect(api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("purchases/"))).toEqual([]);
 });
+
+test("o item inativo aparece marcado como inativo em Itens cadastrados", async () => {
+  const off = { id: "off", kind: "unit", value: { ...unit.value, code: "CX", name: "Caixa", active: false } };
+  const api = vi.fn(async (path: string) => (path === "catalog/unit" ? [unit, off] : []));
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "unit");
+  const inactive = screen.getByRole("button", { name: "CX · Caixa · inativo" });
+  expect(inactive.classList.contains("catalog-inactive")).toBe(true);
+  expect(screen.getByRole("button", { name: "UN · Unidade" }).classList.contains("catalog-inactive")).toBe(false);
+});
+
+test("a mensagem do item salvo some ao abrir outro item: o painel fala sempre do que está na tela", async () => {
+  const other = { id: "cx", kind: "unit", value: { ...unit.value, code: "CX", name: "Caixa" } };
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") return { id: "un", kind: "unit", value: body };
+    return path === "catalog/unit" ? [unit, other] : [];
+  });
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "unit");
+  fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
+  await submit("Salvar alterações");
+  const panel = within(document.querySelector(".catalog-panel") as HTMLElement);
+  expect(panel.getByText("Alterações salvas: UN · Unidade")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "CX · Caixa" }));
+  expect(panel.getByText(/Editando CX · Caixa/)).toBeTruthy();
+  expect(panel.queryByText("Alterações salvas: UN · Unidade")).toBeNull();
+});
+
+test("código ou descrição só com espaços, ou longos demais, dizem o que está errado e nada é enviado", async () => {
+  const api = catalogApi((path, body) => ({ id: "kg", kind: "unit", value: body }));
+  await openCatalog(api);
+  const code = screen.getByLabelText("Código") as HTMLInputElement;
+  const name = screen.getByLabelText("Descrição") as HTMLInputElement;
+  type("Código", "   ");
+  type("Descrição", "x".repeat(165));
+  expect(code.validationMessage).toBe("Informe código.");
+  expect(name.validationMessage).toBe("Informe descrição de até 160 caracteres (tem 165).");
+  // O colado longo não é cortado calado: o campo fica como foi digitado e marcado.
+  expect(name.value).toHaveLength(165);
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  await submit();
+  expect(api.mock.calls.filter(([, method]) => method === "POST")).toHaveLength(0);
+  type("Código", "KG");
+  type("Descrição", "Quilo");
+  expect(code.validationMessage).toBe("");
+  expect(name.getAttribute("aria-invalid")).toBe("false");
+  await submit();
+  expect(api.mock.calls.filter(([, method]) => method === "POST")).toHaveLength(1);
+});
+
+test("Cadastros no topo da Engenharia abre o cadastro de materiais, e salvar produtos em sequência mantém o painel", async () => {
+  const api = catalogApi((path, body) => ({ id: body.code, kind: "product", value: body }));
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
+  expect((screen.getByLabelText("Tipo") as HTMLSelectElement).value).toBe("material");
+  type("Tipo", "product");
+  for (const [code, name] of [
+    ["P2", "Kit novo"],
+    ["P3", "Kit seguinte"],
+  ]) {
+    type("Código", code);
+    type("Descrição", name);
+    await submit();
+    const panel = within(document.querySelector(".catalog-panel") as HTMLElement);
+    expect(panel.getByRole("status").textContent).toBe("Cadastro salvo: " + code + " · " + name);
+    expect((screen.getByLabelText("Tipo") as HTMLSelectElement).value).toBe("product");
+  }
+  expect(api.mock.calls.filter(([, method]) => method === "POST")).toHaveLength(2);
+});

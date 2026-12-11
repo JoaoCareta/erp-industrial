@@ -1,6 +1,6 @@
 import React, { useContext, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Catalog, Kind } from "../domain/catalog";
-import { cleanText, normalizeSteps, standardSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
+import { cleanText, normalizeSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
 import { SectorSteps, TypedSteps } from "./SectorSteps";
 import { StepCard } from "./StepCard";
 import { StepUnit, type Per } from "./StepUnit";
@@ -19,14 +19,22 @@ type Props = {
   materials?: boolean;
 };
 
+/** Os cartões ficam empilhados: ↑ e ↓ movem a etapa; ← e → continuam valendo. */
+const arrowSteps = new Map([
+  ["ArrowUp", -1],
+  ["ArrowLeft", -1],
+  ["ArrowDown", 1],
+  ["ArrowRight", 1],
+]);
+
 const same = (a: string, b: string) => a.toLocaleLowerCase("pt-BR") === b.toLocaleLowerCase("pt-BR");
 
-/** Inclui a etapa respeitando a ordem da lista de escolhas; a digitada, fora da lista, vai para o fim. */
+/**
+ * Inclui a etapa respeitando a ordem da lista de escolhas, que já traz a nova no fim quando ela é digitada. A etapa gravada
+ * fora da lista (o "corte" de uma ficha antiga sem setor com esse nome) fica onde está: a nova entra depois dela.
+ */
 function insertStep(steps: RouteStep[], choices: string[], step: RouteStep): RouteStep[] {
-  const rank = (name: string) => {
-    const index = choices.findIndex((choice) => same(choice, name));
-    return index < 0 ? choices.length : index;
-  };
+  const rank = (name: string) => choices.findIndex((choice) => same(choice, name));
   const index = steps.findIndex((s) => rank(s.name) > rank(step.name));
   const next = [...steps];
   next.splice(index < 0 ? next.length : index, 0, step);
@@ -64,8 +72,9 @@ function NewStep({ add }: Readonly<{ add: (step: string) => void }>) {
 }
 
 /**
- * Roteiro em cartões, na ordem de execução. As escolhas são as etapas padrão, os setores-etapa da fábrica e as etapas
- * digitadas nos roteiros da página; a etapa digitada excluída pelo cartão sai também da lista.
+ * Roteiro em cartões, na ordem de execução. As escolhas são os setores-etapa da fábrica, com o nome do setor ("Pintura"),
+ * e as etapas digitadas nos roteiros da página; a etapa digitada excluída pelo cartão sai também da lista. A etapa
+ * gravada com outra grafia ("pintura" de uma ficha antiga) continua marcada no setor dela e com o nome gravado.
  */
 export function RouteEditor({
   title = "Etapas da peça",
@@ -80,7 +89,6 @@ export function RouteEditor({
   const sectors = useContext(SectorSteps);
   const typed = useContext(TypedSteps);
   const choices = stepChoices(
-    standardSteps,
     sectors.map((sector) => sector.name),
     typed.steps,
   );
@@ -122,9 +130,10 @@ export function RouteEditor({
       dragged.current = null;
     },
     onKeyDown: (event) => {
-      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      const step = arrowSteps.get(event.key);
+      if (step === undefined) return;
       event.preventDefault();
-      move(i, i + (event.key === "ArrowLeft" ? -1 : 1));
+      move(i, i + step);
     },
   });
   return (
@@ -144,7 +153,10 @@ export function RouteEditor({
           ))}
         </div>
         <NewStep add={add} />
-        <p>Escolha o setor de cada etapa: a equipe dele vê e aponta a etapa no painel. Arraste para alterar a ordem.</p>
+        <p>
+          Escolha o setor de cada etapa: a equipe dele vê e aponta a etapa no painel. Arraste o nome ou use as setas ↑ e
+          ↓ para alterar a ordem.
+        </p>
         <ol className="route-preview" aria-label="Prévia do roteiro">
           {steps.map((step, i) => (
             <StepCard

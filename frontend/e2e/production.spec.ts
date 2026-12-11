@@ -96,6 +96,9 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   ).toBeVisible();
   await expect(page.getByText("Roteiro exclusivo V2")).toHaveCount(0);
   await expect(page.locator(".print-materials")).toContainText("30 PL");
+  // Dia na fábrica, A2-13: folha branca, sem as caixas escuras do tema, e a etiqueta da situação legível.
+  await expect(page.locator(".order-lot")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator(".order-badge")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(button("Imprimir OS")).toBeHidden();
   const pdfPath = resolve("../reports/os-v1.pdf");
   await page.pdf({ format: "A4", scale: 1.15, path: pdfPath });
@@ -386,8 +389,9 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await card("Limpeza (produto)").click();
   await expect(page.getByText("Kits no lote", { exact: true })).toBeVisible();
   await expect(page.getByText("Álcool isopropílico", { exact: true })).toBeVisible();
-  await expect(page.getByText("15 min", { exact: true })).toBeVisible();
-  await page.getByLabel("Peças concluídas", { exact: true }).fill("10");
+  await expect(page.getByText("15 min previstos (1,5 min por kit)", { exact: true })).toBeVisible();
+  // Dia na fábrica, A2-22: o roteiro do produto conta kits.
+  await page.getByLabel("Kits concluídos", { exact: true }).fill("10");
   await button("Registrar apontamento").click();
   await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
   await button("Voltar ao Kanban").click();
@@ -496,7 +500,8 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const balance = async () => (await page.request.get(white.path, { headers })).json();
   const reserved = (await balance()).reserved;
-  const cut = async (real: string) => {
+  /** [question]: o real acima do dobro do previsto pede confirmação antes de gravar (dia na fábrica, A2-16). */
+  const cut = async (real: string, question?: string) => {
     await page
       .getByRole("region", { name: "Corte Laser", exact: true })
       .getByRole("button", { name: number + " · Casinha Branca · Corte Laser", exact: true })
@@ -507,12 +512,16 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
     await expect(page.getByLabel("Consumo real de " + plate, { exact: true })).toHaveValue(/^2([.,]0+)?$/);
     await page.getByLabel("Consumo real de " + plate, { exact: true }).fill(real);
     await button("Registrar apontamento").click();
+    if (question) {
+      await expect(page.getByText(question, { exact: true })).toBeVisible();
+      await button("Confirmar apontamento").click();
+    }
     await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
   };
 
   await test.step("o real de 102 placas passa da reserva e do livre e deixa o estoque negativo", async () => {
     await button("Kanban").click();
-    await cut("102");
+    await cut("102", "102 PL de " + plate + " é mais que o dobro do previsto, 2 PL. Confirma?");
     expect(await balance()).toMatchObject({ physical: "-2", reserved: "0", available: "-2" });
   });
 

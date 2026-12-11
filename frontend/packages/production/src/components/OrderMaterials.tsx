@@ -7,14 +7,17 @@ import { useApi, useNavigate, usePermission } from "@erp/shared/session/PlantSes
 import { productionPaths } from "../api";
 import {
   closedMaterial,
+  cutRounding,
   missing,
   isNegative,
+  openOrderText,
   perUnit,
   shortageText,
   subproductOrders,
   type ConsumptionSummary,
   type MaterialAvailability,
   type DraftShortage,
+  type OpenOrder,
   type Order,
   type PublishedProduct,
 } from "../domain/order";
@@ -25,21 +28,45 @@ type Progress = { value: Execution | "error" | null; reload: () => void };
 
 type Availability = MaterialAvailability[] | "error" | null;
 
+type SubproductLine = ReturnType<typeof subproductOrders>[number];
+
+/**
+ * O atalho de um subproduto; com OS dele já aberta, a faixa avisa de cada uma, com o link, e o atalho vira "Criar outra"
+ * (dia na fábrica, A2-14). A falta não desconta o que elas vão produzir.
+ */
+function SubproductOrder({ line: m }: Readonly<{ line: SubproductLine }>) {
+  const navigate = useNavigate();
+  const open = useRead<OpenOrder[]>(useApi(), productionPaths.open(m.materialId));
+  if (open.value === null) return null;
+  const orders = Array.isArray(open.value) ? open.value : [];
+  return (
+    <li>
+      <span>{m.name}</span>{" "}
+      {orders.map((o) => (
+        <button key={o.id} type="button" className="order-open-link" onClick={() => navigate(routes.order(o.id))}>
+          {openOrderText(o, m.unitCode)}
+        </button>
+      ))}{" "}
+      <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, m.lot))}>
+        {(orders.length ? "Criar outra OS de subproduto (" : "Criar OS de subproduto (") +
+          integerFormat.format(m.lot) +
+          " " +
+          m.unitCode +
+          ")"}
+      </button>
+    </li>
+  );
+}
+
 /** Composição, 6.3: na falta de um subproduto com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
 function SubproductOrders({ items }: Readonly<{ items: DraftShortage[] }>) {
-  const navigate = useNavigate();
   const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
   const lines = Array.isArray(catalog.value) ? subproductOrders(items, catalog.value) : [];
   if (!lines.length) return null;
   return (
     <ul className="order-shortage-actions">
       {lines.map((m) => (
-        <li key={m.materialId}>
-          <span>{m.name}</span>{" "}
-          <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, m.lot))}>
-            {"Criar OS de subproduto (" + integerFormat.format(m.lot) + " " + m.unitCode + ")"}
-          </button>
-        </li>
+        <SubproductOrder key={m.materialId} line={m} />
       ))}
     </ul>
   );
@@ -76,15 +103,26 @@ export function ShortageAlert({ rows }: Readonly<{ rows: Availability }>) {
 function Planned({ order, rows }: Readonly<{ order: Order; rows: Availability }>) {
   return order.materials.map((m) => {
     const known = Array.isArray(rows) ? rows.find((r) => r.materialId === m.materialId) : undefined;
-    return <PlannedMaterial key={m.materialId} material={m} known={known} unit={perUnit(order)} />;
+    return (
+      <PlannedMaterial
+        key={m.materialId}
+        material={m}
+        known={known}
+        unit={perUnit(order)}
+        rounding={cutRounding(order, m)}
+      />
+    );
   });
 }
 
-function PlannedMaterial({
-  material: m,
-  known,
-  unit,
-}: Readonly<{ material: Order["materials"][number]; known?: MaterialAvailability; unit: string }>) {
+type PlannedProps = {
+  material: Order["materials"][number];
+  known?: MaterialAvailability;
+  unit: string;
+  rounding?: string;
+};
+
+function PlannedMaterial({ material: m, known, unit, rounding }: Readonly<PlannedProps>) {
   return (
     <div className="order-material">
       <h3>{m.name}</h3>
@@ -116,6 +154,7 @@ function PlannedMaterial({
           </>
         )}
       </dl>
+      {rounding && <p className="order-material-note">{rounding}</p>}
     </div>
   );
 }
@@ -127,15 +166,19 @@ function Reserved({ order, progress, summary }: Readonly<{ order: Order; progres
   if (progress.value === "error") return <ProductionError retry={progress.reload} />;
   if (!progress.value) return <StatusLine>Consultando reservas…</StatusLine>;
   const ended = order.status === "closed" && summary && summary !== "error" ? summary : null;
-  return progress.value.materials.map((m) => (
-    <MaterialTotals
-      key={m.materialId}
-      material={m}
-      perKit={order.materials.find((line) => line.materialId === m.materialId)?.perKit}
-      unit={perUnit(order)}
-      closed={ended ? closedMaterial(m, ended) : undefined}
-    />
-  ));
+  return progress.value.materials.map((m) => {
+    const line = order.materials.find((planned) => planned.materialId === m.materialId);
+    return (
+      <MaterialTotals
+        key={m.materialId}
+        material={m}
+        perKit={line?.perKit}
+        unit={perUnit(order)}
+        closed={ended ? closedMaterial(m, ended) : undefined}
+        rounding={line && cutRounding(order, line)}
+      />
+    );
+  });
 }
 
 /** Antes da liberação mostra o necessário; depois, a reserva e o consumo apontado e, encerrada, o devolvido. */
