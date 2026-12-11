@@ -206,6 +206,58 @@ class DirectoryIdentityTest {
         }
     }
 
+    /**
+     * Dia na fábrica A1-13: o 409 do diretório diz se é o login ou o e-mail que já é de outra conta. Na criação, a busca
+     * pelo login decide (nenhum igual: foi o e-mail); na edição, a mensagem do diretório, quando cita um só dos dois.
+     */
+    @Test fun aConflictSaysWhetherTheLoginOrTheEmailIsTaken() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val issuer = "https://test.invalid/realms/industrial"
+        var users = "[]"
+        var conflict = ""
+        server.createContext("/") { exchange ->
+            val (code, reply) = when {
+                exchange.requestURI.path.endsWith("/token") -> 200 to """{"access_token":"session"}"""
+                exchange.requestMethod == "GET" -> 200 to users
+                else -> 409 to conflict
+            }
+            val bytes = reply.toByteArray()
+            exchange.sendResponseHeaders(code, if (bytes.isEmpty()) -1L else bytes.size.toLong())
+            exchange.responseBody.use { if (bytes.isNotEmpty()) it.write(bytes) }
+        }
+        server.start()
+        val base = "http://127.0.0.1:${server.address.port}"
+        val settings = DirectorySettings(OwnInstallation(issuer), base, "client", "secret")
+        val directory = KeycloakDirectory(JsonMapper.builder().build(), settings, realmOf(issuer))
+
+        fun refusal(request: () -> Unit) = assertThrows<DomainError.Conflict> { request() }.message
+        try {
+            assertEquals(
+                "E-mail em uso",
+                refusal {
+                    directory.provision(issuer, UUID.randomUUID(), "carla", "Carla", "temporaria-4567", "c@x.example")
+                },
+            )
+            users = """[{"username":"admin","attributes":{}}]"""
+            assertEquals("Login em uso", refusal { directory.provision(issuer, UUID.randomUUID(), "admin", "Carla", "temporaria-4567") })
+            val replies = mapOf(
+                """{"errorMessage":"User exists with same email"}""" to "E-mail em uso",
+                """{"field":"email","errorMessage":"emailExistsMessage","params":["email","username@x.example"]}""" to "E-mail em uso",
+                """{"errorMessage":"User exists with same username"}""" to "Login em uso",
+                """{"errors":[{"field":"username","errorMessage":"usernameExistsMessage"}]}""" to "Login em uso",
+                """{"errorMessage":"User exists with same username or email"}""" to "Login ou e-mail em uso",
+                "<html>conflito</html>" to "Login ou e-mail em uso",
+                "" to "Login ou e-mail em uso",
+            )
+            for ((reply, message) in replies) {
+                conflict = reply
+                assertEquals(message, refusal { directory.update(issuer, "subject", "paulo", "Paulo", email = "c@x.example") }, reply)
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @Test fun directoryFailuresKeepTheirMeaningAndNeverAcceptAnUncorrelatedSubject() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val mapper = JsonMapper.builder().build()

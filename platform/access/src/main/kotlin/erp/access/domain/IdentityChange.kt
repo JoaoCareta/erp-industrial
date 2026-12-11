@@ -35,8 +35,14 @@ class IdentityChange(prior: AdminPerson, input: PersonInput) {
 
 fun requireFreeLogin(taken: Boolean) = ensureNoConflict(!taken) { "Login já cadastrado" }
 
-/** O diretório de identidades já tem o login ou o e-mail noutra conta, ou o login achado lá não é o desta conta. */
+/** O diretório de identidades já tem o login ou o e-mail noutra conta e não disse qual dos dois. */
 fun identityInUse(): Nothing = conflict("Login ou e-mail em uso")
+
+/** O login já é de outra conta do diretório de identidades, ou o achado lá não é o desta conta. */
+fun loginInUse(): Nothing = conflict("Login em uso")
+
+/** O e-mail já é de outra conta do diretório de identidades. */
+fun emailInUse(): Nothing = conflict("E-mail em uso")
 
 /** O diretório de identidades recusou o cadastro que passou pelas regras daqui. */
 fun identityRefused(): Nothing = throw DomainError.Invalid("Cadastro recusado pelo diretório")

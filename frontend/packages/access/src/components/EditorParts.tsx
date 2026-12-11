@@ -25,25 +25,36 @@ export function EditorActions({
   );
 }
 
-/** Native validation with an announced message once the browser rejects the value. */
+/** Campos que o servidor recusou e como avisar que um deles mudou (dia na fábrica, A1-13). */
+export type FieldRefusal = { fields: string[]; edited: (field: string) => void };
+
+/**
+ * Native validation with an announced message once the browser rejects the value. O campo que o servidor recusou também
+ * fica marcado, até mudar; o motivo está no aviso da tela.
+ */
 export function PersonField({
   label,
   help,
   error,
+  refusal,
   ...input
-}: Readonly<React.ComponentProps<"input"> & { label: string; help?: string; error: string }>) {
+}: Readonly<React.ComponentProps<"input"> & { label: string; help?: string; error: string; refusal: FieldRefusal }>) {
   const [invalid, setInvalid] = useState(false);
   const description = useId();
+  const name = input.name ?? "";
   return (
     <div>
       <label>
         {label}
         <input
           {...input}
-          aria-invalid={invalid || undefined}
+          aria-invalid={invalid || refusal.fields.includes(name) || undefined}
           aria-describedby={description}
           onInvalid={() => setInvalid(true)}
-          onInput={(e) => setInvalid(!e.currentTarget.validity.valid && invalid)}
+          onInput={(e) => {
+            setInvalid(!e.currentTarget.validity.valid && invalid);
+            refusal.edited(name);
+          }}
         />
       </label>
       <div id={description}>

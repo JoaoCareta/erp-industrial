@@ -168,6 +168,41 @@ test("o acesso efetivo mostra cada ação com os setores onde ela vale", async (
   expect(screen.getAllByText("Kanban", { selector: ".ua-effective dt" })).toHaveLength(1);
 });
 
+/**
+ * Dia na fábrica A1-13: a recusa do servidor marca o campo que ela cita e sai quando ele é corrigido; recarregar os
+ * cadastros não resolve uma recusa de validação, então o botão não aparece.
+ */
+test.each([
+  [400, "Nome inválido", ["Nome"]],
+  [409, "Login em uso", ["Login"]],
+  [409, "E-mail em uso", ["E-mail"]],
+  [409, "Login ou e-mail em uso", ["Login", "E-mail"]],
+  [400, "Use uma senha temporária diferente do login", ["Senha temporária"]],
+])(
+  "a recusa %i %s marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda",
+  async (status, refusal, marked) => {
+    const api = server((_path, method) => {
+      if (method === "PUT") throw new ApiError(status, refusal);
+      return directory;
+    });
+    renderWithPlant(<UserAdministration />, { api });
+    fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(refusal);
+    const fields = ["Nome", "Login", "E-mail", "Senha temporária"];
+    const invalid = fields.filter((label) =>
+      screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid"),
+    );
+    expect(invalid).toEqual(marked);
+    expect(screen.queryByRole("button", { name: "Recarregar cadastros" })).toBeNull();
+    fireEvent.input(screen.getByLabelText(marked[0], { exact: true }), { target: { value: "maria.souza@x.example" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      fields.filter((label) => screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid")),
+    ).toEqual([]);
+  },
+);
+
 test("indica o campo inválido e mantém o foco no aviso de uma edição recusada", async () => {
   const api = server((_path, method) => {
     if (method === "PUT") throw new ApiError(503);
@@ -519,8 +554,8 @@ test("preserva a edição do usuário e orienta como conferir a gravação após
 });
 
 test.each([
-  [400, "Confira os dados informados e tente novamente."],
   [403, "Acesso negado."],
+  [404, "O cadastro não existe mais. Recarregue os cadastros para ver a lista atual."],
   [500, "O servidor não confirmou a operação. Confira os dados antes de reenviar."],
   [503, "O servidor não confirmou a operação. Confira os dados antes de reenviar."],
 ])("informa recusa %s sem atualizar os dados localmente", async (status, message) => {
