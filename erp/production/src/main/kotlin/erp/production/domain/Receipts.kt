@@ -143,7 +143,10 @@ data class KitRecount(
     }
 
     companion object {
-        /** Abre a recontagem da conferência na revisão informada, sem ultrapassar o lote menos os kits com terceiros. */
+        /**
+         * Abre a recontagem da conferência na revisão informada, sem ultrapassar o lote menos os kits com terceiros
+         * ([capacity]); cada recusa diz o motivo.
+         */
         fun open(
             line: ReceiptRevision,
             revision: Int,
@@ -154,7 +157,11 @@ data class KitRecount(
             available: Long,
         ): KitRecount {
             val delta = counted - line.effective
-            ensureNoConflict(line.revision == revision && delta != 0 && receivedTotal + delta <= capacity) { RECOUNT_CONFLICT }
+            ensureNoConflict(line.revision == revision) { "Esta conferência já foi corrigida; consulte a revisão atual" }
+            ensureNoConflict(delta != 0) { "A quantidade recontada é igual à vigente desta conferência" }
+            ensureNoConflict(receivedTotal + delta <= capacity) {
+                "A correção passa do lote da OS: as conferências somariam ${receivedTotal + delta} de no máximo $capacity kits"
+            }
             val state = if (available + delta < 0) RecountState.PENDING else RecountState.APPLIED
             return KitRecount(line.id, revision, line.effective, counted, reason, state, null)
         }
