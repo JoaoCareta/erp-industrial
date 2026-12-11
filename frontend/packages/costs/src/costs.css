@@ -54,7 +54,8 @@
   gap: 1rem;
 }
 .cost-columns section,
-.cost-config {
+.cost-config,
+.quote-memory {
   overflow-wrap: anywhere;
 }
 .cost-columns h3 {

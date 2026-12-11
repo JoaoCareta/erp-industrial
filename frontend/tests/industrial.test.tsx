@@ -497,6 +497,8 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   );
   expect(screen.getByText(/Corte · 6 min × R\$ 60,00\/h ÷ 60 = R\$ 6,00/)).toBeTruthy();
   expect(screen.getByText(/Materiais: pendente · Mão de obra: R\$ 6,00/)).toBeTruthy();
+  // Revalidação R3AN04: a memória do custo quebra o nome longo sem espaço dentro da caixa (regra em costs.css).
+  expect(screen.getByText("Custo direto por kit").closest("section")?.className).toBe("quote-memory");
   await field("Custo dos materiais", "last");
   expect(screen.queryByText("Custo direto por kit")).toBeNull();
 });

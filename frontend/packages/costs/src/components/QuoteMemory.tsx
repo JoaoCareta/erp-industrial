@@ -17,7 +17,7 @@ export function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
   // Sem preço em uso (compra ou preço digitado) de algum material o servidor não fecha o total: mostra o que já se sabe e o que falta.
   const known = totalCents([quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")]);
   return (
-    <section>
+    <section className="quote-memory">
       <h2>Custo direto por kit</h2>
       <strong className="price-result">{currency(quote.direct === null ? known : minorUnits(quote.direct))}</strong>
       {unpriced.length > 0 && (

@@ -290,6 +290,12 @@ test("o campo recusado tem a borda de erro do base.css, sem regra repetida nos c
   }
 });
 
+/** Revalidação R3AN04: o nome longo sem espaço quebra na memória do custo, sem esticar a página no celular. */
+test("a memória do custo quebra o nome longo dentro da caixa", () => {
+  const css = readFileSync(resolve(__dirname, "../packages/costs/src/costs.css"), "utf8").replace(/\s+/g, " ");
+  expect(css).toContain(".cost-columns section, .cost-config, .quote-memory { overflow-wrap: anywhere; }");
+});
+
 /** Revalidação (item 7): nenhuma tabela parte palavra; toda tabela da tela rola na própria caixa, sem esticar a página. */
 test("toda tabela rola na própria caixa e a célula não parte palavra", () => {
   const packages = resolve(__dirname, "../packages");
