@@ -10,6 +10,7 @@ import { parseCreate, type CreateIntent } from "../domain/intents";
 import {
   initialChoice,
   LOT_MAX,
+  validLot,
   lotUnit,
   publishedChoices,
   type CreateOrder,
@@ -75,8 +76,7 @@ function ShortagePreview({
   quantity,
   unit,
 }: Readonly<{ productId: string; version: number; quantity: string; unit: string }>) {
-  const lot = Number(quantity);
-  const valid = Number.isInteger(lot) && lot >= 1 && lot <= LOT_MAX;
+  const valid = validLot(quantity);
   const preview = useRead<MaterialAvailability[]>(
     useApi(),
     valid ? productionPaths.preview(productId, version, quantity) : null,
@@ -122,7 +122,7 @@ function OrderForm({
         className="order-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (selected)
+          if (selected && validLot(quantity))
             save(
               { productId, version: selected.version, quantity: Number(quantity) },
               selected.name,

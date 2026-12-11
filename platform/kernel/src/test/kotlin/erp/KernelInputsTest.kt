@@ -90,6 +90,13 @@ class KernelInputsTest {
         }
     }
 
+    /** Dia na fábrica, A2-12: a lista de uma mensagem leva vírgulas e "e" só antes do último, como a faixa da tela. */
+    @Test fun aListInAMessageReadsLikeASentence() {
+        assertEquals("a", Text.series(listOf("a")))
+        assertEquals("a e b", Text.series(listOf("a", "b")))
+        assertEquals("a, b e c", Text.series(listOf("a", "b", "c")))
+    }
+
     @Test fun textDropsControlAndInvisibleCharactersAndLimitsLength() {
         assertEquals("CAT", Text.clean(" C\u0000A\u200BT "))
         assertEquals("Ficha 2", Text.clean("Ficha\u00A02"))

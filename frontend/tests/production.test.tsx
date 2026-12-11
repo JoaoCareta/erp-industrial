@@ -1040,6 +1040,42 @@ test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto d
   expect(screen.getByRole("button", { name: "Criar OS" })).toBeTruthy();
 });
 
+/**
+ * Dia na fábrica, A2-12: o campo numérico aceita "1e3", mas a OS conta kits inteiros: "1e3" e "2.5" têm o aviso dos outros
+ * valores inválidos, a prévia não vai ao servidor com eles e Criar OS não cria.
+ */
+test("a quantidade da Nova OS escrita com expoente ou decimal tem o aviso de kits e não vai ao servidor", async () => {
+  const reads: string[] = [];
+  const posts: string[] = [];
+  portal((path, init) => {
+    reads.push(path);
+    if (init.method === "PUT" || init.method === "POST") posts.push(path);
+    return path === base ? page([]) : path === catalog ? [product] : draft;
+  });
+  await newOrder();
+  for (const typed of ["1e3", "2.5"]) {
+    await enter("Quantidade de kits", typed);
+    expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
+    fireEvent.submit(checkNotNull(screen.getByRole("button", { name: "Criar OS" }).closest("form"), "formulário"));
+  }
+  expect(reads.some((path) => path.includes("quantity=1e3") || path.includes("quantity=2.5"))).toBe(false);
+  expect(posts).toEqual([]);
+});
+
+/** Dia na fábrica, A2-12: liberada com falta, o título do bloco não diz "Reserva confirmada" acima de "Liberada com falta". */
+test("a OS liberada com falta tem o título Reserva com falta, e não Reserva confirmada", async () => {
+  const withShortage = {
+    ...released,
+    shortages: [{ materialId: "mdf", name: "Placa de MDF", unitCode: "PL", quantity: "24" }],
+  };
+  portal((path) => (path === base ? page([withShortage]) : withShortage));
+  await open();
+  await click(/OS-0019/);
+  expect(await screen.findByRole("heading", { name: "Reserva com falta" })).toBeTruthy();
+  expect(screen.queryByText("Reserva confirmada")).toBeNull();
+  expect(screen.getByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
+});
+
 /** Varredura V02: a OS que o servidor recusa (id inexistente) mostra o motivo, com a tela de pé e o caminho de volta. */
 test("a OS recusada pelo servidor mostra o motivo e volta à lista", async () => {
   portal((path) =>

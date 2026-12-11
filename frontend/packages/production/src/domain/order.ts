@@ -24,6 +24,8 @@ export type PublishedProduct = {
 export type CreateOrder = { productId: string; version: number; quantity: number };
 /** O maior lote de uma OS, o `Caps.KITS` do back: o campo da Nova OS para nele. */
 export const LOT_MAX = 1_000_000;
+/** O lote digitado como a OS o aceita: inteiro de 1 a [LOT_MAX], só algarismos; "1e3" e "2.5", que o campo numérico aceita, não. */
+export const validLot = (text: string) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= LOT_MAX;
 export type OrderStatus = "draft" | "released" | "closed";
 export type OrderMaterial = { materialId: string; name: string; unitCode: string; perKit: string; required: string };
 export type MaterialShortage = { materialId: string; name: string; unitCode: string; quantity: string };
@@ -123,6 +125,7 @@ export const isNegative = (m: DraftShortage): m is DraftShortage & { available: 
 export function releaseHeading(order: Order, started: boolean): string {
   if (order.status === "closed") return "OS encerrada";
   if (started) return "Em andamento";
+  if (order.status === "released" && order.shortages?.length) return "Reserva com falta";
   if (order.status === "released") return order.materials.length ? "Reserva confirmada" : "OS liberada";
   return "Aguardando liberação";
 }
