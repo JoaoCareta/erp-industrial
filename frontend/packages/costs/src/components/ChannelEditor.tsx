@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { ApiError, refusalDetail } from "@erp/shared/api/http";
 import { centsDecimal, moneyText, moneyValue } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import {
@@ -66,15 +67,16 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
   async function save(form: HTMLFormElement) {
     const values = new FormData(form);
     const fields = settingChanges(channel, keys, (key) => moneyValue(formText(values, key)));
-    if (fields === null) return setError("Confira o valor e use até duas casas decimais.");
+    if (typeof fields === "string") return setError(fields);
     if (Object.keys(fields).length === 0) return close();
     setBusy(true);
     setError("");
     try {
       await write(channel.id, (productSetting ? fields : { rates: fields }) as ChannelPatch, productSetting);
       close();
-    } catch {
-      setError("Não foi possível salvar. Confira os valores e tente novamente.");
+    } catch (failure) {
+      const fallback = "Não foi possível salvar. Confira os valores e tente novamente.";
+      setError(failure instanceof ApiError ? refusalDetail(failure, fallback) : fallback);
     } finally {
       setBusy(false);
     }

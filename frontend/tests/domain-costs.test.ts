@@ -169,14 +169,18 @@ describe("settingChanges", () => {
     expect(settingChanges(channel, ["commission"], reader({}))).toStrictEqual({ commission: null });
   });
 
-  test("percentual acima de 100% ou texto inválido anula tudo", () => {
+  test("percentual acima de 100% ou valor acima do teto anula tudo, com o motivo de cada um", () => {
     expect(settingChanges(channel, ["tax"], reader({ tax: "100" }))).toStrictEqual({ tax: 10000 });
-    expect(settingChanges(channel, ["tax"], reader({ tax: "100.01" }))).toBeNull();
-    expect(settingChanges(channel, ["fixed"], reader({ fixed: "abc" }))).toBeNull();
+    expect(settingChanges(channel, ["tax"], reader({ tax: "100.01" }))).toBe("Informe um percentual de até 100%.");
+    expect(settingChanges(channel, ["fixed"], reader({ fixed: "abc" }))).toBe(
+      "Informe um valor de até R$ 1.000.000.000,00.",
+    );
   });
 
   test("referência zero é inválida", () => {
-    expect(settingChanges(channel, ["ref"], reader({ ref: "0" }))).toBeNull();
+    expect(settingChanges(channel, ["ref"], reader({ ref: "0" }))).toBe(
+      "Informe um preço de referência maior que zero.",
+    );
     expect(settingChanges(channel, ["ref"], reader({ ref: "0.01" }))).toStrictEqual({ ref: 1 });
   });
 });

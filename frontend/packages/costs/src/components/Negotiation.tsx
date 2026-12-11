@@ -3,7 +3,7 @@ import { centsDecimal, currency, moneyDraft, moneyText, percent, percentageOf } 
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { saleOutcome, simulate, type SaleOutcome } from "../api";
-import { asUnits, negotiate, switchMode, type Channel, type Offer, type Target } from "../domain/pricing";
+import { asUnits, limitRefusal, negotiate, switchMode, type Channel, type Offer, type Target } from "../domain/pricing";
 import { useEditorSlots, type EditorSlots } from "./ChannelEditor";
 import type { PricingProps } from "./ChannelPricing";
 import { PriceSummary } from "./PriceSummary";
@@ -110,7 +110,7 @@ function Difference({ difference, reference }: Readonly<{ difference: number | n
 function Hints({ deal, offer, costed, error }: Readonly<{ deal: Deal; offer: Offer; costed: boolean; error: string }>) {
   return (
     <>
-      {deal.input && deal.driver === null && <p role="alert">Informe um valor válido com até duas casas decimais.</p>}
+      {deal.input && deal.driver === null && <p role="alert">{limitRefusal(offer.mode !== "price")}</p>}
       {offer.mode === "margin" && (!costed || !deal.complete) && (
         <p>Calcule o custo do produto e preencha as taxas do canal para sugerir um preço.</p>
       )}

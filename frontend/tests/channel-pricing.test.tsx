@@ -4,7 +4,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { useUnsavedEdits } from "../packages/app/src/ReloadGuard";
 import { PriceSimulation } from "../packages/costs/src";
 import { actualRate, asUnits, type Channel, type RateKey } from "../packages/costs/src/domain/pricing";
-import { percentageOf, portion } from "../packages/shared/src/format/money";
+import { ApiError } from "../packages/shared/src/api/http";
+import { WHOLE_BPS, percentageOf, portion } from "../packages/shared/src/format/money";
 import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
 
@@ -97,6 +98,9 @@ function fixture(
         row = { ...structuredClone(unconfigured), id };
         rows.push(row);
       }
+      const { commission, payment, tax } = { ...row.rates, ...body.rates };
+      if ((commission ?? 0) + (payment ?? 0) + (tax ?? 0) > WHOLE_BPS)
+        throw new ApiError(400, "Comissão, pagamento e imposto somam no máximo 100%");
       Object.assign(row, { ...body, rates: { ...row.rates, ...body.rates } });
       return structuredClone(path.startsWith("costs/channels/") ? { ...row, ref: null, fixedOverride: null } : row);
     }
@@ -166,7 +170,7 @@ test("configura taxas por unidade, habilita canais e inclui um novo com um ident
   expect(document.activeElement).toBe(within(form).getByLabelText("Comissão (%)"));
   change("Comissão (%)", "101");
   fireEvent.submit(form);
-  expect(await screen.findByText("Confira o valor e use até duas casas decimais.")).toBeTruthy();
+  expect(await screen.findByText("Informe um percentual de até 100%.")).toBeTruthy();
   change("Comissão (%)", "16");
   change("Taxa fixa (R$)", "4");
   change("Meio de pagamento (%)", "0");
@@ -241,6 +245,41 @@ test("referência e taxa fixa específica pertencem ao produto; taxa em branco v
   expect(screen.queryByRole("form", { name: "Editar Imposto" })).toBeNull();
   click("Cancelar");
   expect(document.activeElement).toBe(button("Editar Comissão"));
+});
+test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, referência zero, teto e a soma do servidor", async () => {
+  fixture();
+  click("Configurar canais");
+  fireEvent.click(await screen.findByRole("button", { name: "Taxas de Shopee" }));
+  const form = screen.getByRole("form", { name: "Editar Taxas e imposto" });
+  change("Comissão (%)", "60");
+  change("Meio de pagamento (%)", "30");
+  change("Imposto (%)", "10,01");
+  fireEvent.submit(form);
+  expect((await within(form).findByRole("alert")).textContent).toBe(
+    "Comissão, pagamento e imposto somam no máximo 100%",
+  );
+  change("Comissão (%)", "101");
+  fireEvent.submit(form);
+  expect((await within(form).findByRole("alert")).textContent).toBe("Informe um percentual de até 100%.");
+  change("Comissão (%)", "1");
+  change("Taxa fixa (R$)", "1000000000,01");
+  fireEvent.submit(form);
+  expect((await within(form).findByRole("alert")).textContent).toBe("Informe um valor de até R$ 1.000.000.000,00.");
+  click("Voltar à ficha");
+  await openProduct();
+  await chooseChannel("shopee");
+  click("Editar Preço de referência");
+  const ref = screen.getByRole("form", { name: "Editar Preço de referência" });
+  change("Preço de referência (R$)", "0");
+  fireEvent.submit(ref);
+  expect((await within(ref).findByRole("alert")).textContent).toBe("Informe um preço de referência maior que zero.");
+  click("Cancelar");
+  change("Ajustar por", "discount");
+  change("Desconto (%)", "150");
+  expect(screen.getByRole("alert").textContent).toBe("Informe um percentual de até 100%.");
+  change("Ajustar por", "price");
+  change("Preço final (R$)", "1000000000,01");
+  expect(screen.getByRole("alert").textContent).toBe("Informe um valor de até R$ 1.000.000.000,00.");
 });
 test("cadastro com resposta perdida pode ser reenviado usando o mesmo ID", async () => {
   const { api } = fixture();
