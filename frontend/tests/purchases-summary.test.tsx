@@ -2,6 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
+import { MaterialPrice } from "../packages/purchasing/src/components/MaterialPrice";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(cleanup);
@@ -90,8 +91,13 @@ test("o subproduto com ficha publicada tem o custo calculado: Compras não mostr
 });
 
 test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar", async () => {
+  // O servidor devolve o preço em uso depois de gravar: a compra do dia, a mesma que o resumo relê.
+  const sameDay = { unitPrice: "13.00", source: "purchase", date: "2026-12-07" };
   renderWithPlant(<PurchasesPage />, {
-    api: api(undefined, () => ({ unitPrice: "13.00", source: "purchase", date: "2026-12-07" })),
+    api: api(
+      () => sameDay,
+      () => sameDay,
+    ),
     actions: ["purchases.write"],
   });
   await field("Material", "mdf");
@@ -99,6 +105,21 @@ test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez 
   await field("Preço por unidade (R$ por PL)", "11");
   fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
   expect(await screen.findByText("Preço salvo, mas a compra de 07/12/2026 continua valendo.")).toBeTruthy();
+});
+
+test("o aviso de que a compra continua valendo some quando o preço em uso muda, como depois do estorno dela", async () => {
+  const sameDay = { unitPrice: "13.00", source: "purchase", date: "2026-12-07" } as const;
+  const price = (current: React.ComponentProps<typeof MaterialPrice>["price"]) => (
+    <MaterialPrice materialId="mdf" unit="PL" price={current} saved={() => {}} />
+  );
+  const view = renderWithPlant(price(sameDay), { api: api(undefined, () => sameDay), actions: ["purchases.write"] });
+  fireEvent.click(screen.getByText("Alterar preço"));
+  await field("Preço por unidade (R$ por PL)", "32");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
+  expect(await screen.findByText("Preço salvo, mas a compra de 07/12/2026 continua valendo.")).toBeTruthy();
+  view.rerender(price({ unitPrice: "32.00", source: "typed", date: "2026-12-11" }));
+  expect(screen.getByText("Preço em uso: R$ 32,00 por PL · digitado em 11/12/2026")).toBeTruthy();
+  expect(screen.queryByText(/continua valendo/)).toBeNull();
 });
 
 test("Alterar preço mostra a recusa do servidor", async () => {

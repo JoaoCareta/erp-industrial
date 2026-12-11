@@ -1,5 +1,11 @@
 import React, { useState } from "react";
-import { isCalculated, priceInUseText, priceSavedText, type PriceInUse } from "@erp/shared/domain/priceInUse";
+import {
+  isCalculated,
+  priceInUseText,
+  priceSavedText,
+  type PriceInUse,
+  type SavedPrice,
+} from "@erp/shared/domain/priceInUse";
 import { moneyValue } from "@erp/shared/format/money";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -7,7 +13,8 @@ import { formText } from "@erp/shared/ui/forms";
 import { saveMaterialPrice } from "../api";
 
 type Props = { materialId: string; unit: string; price: PriceInUse | null; saved: () => void };
-type Status = { ok: boolean; text: string } | null;
+/** A confirmação guarda o preço que o servidor devolveu ([about]): ela só vale enquanto ele é o preço em uso. */
+type Status = { ok: false; text: string } | { ok: true; text: string; about: SavedPrice } | null;
 
 /**
  * Preço em uso da matéria-prima, com a origem. Quem registra compras e vê os preços digita outro: ele vale até uma compra
@@ -25,7 +32,8 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
     setBusy(true);
     setStatus(null);
     try {
-      setStatus({ ok: true, text: priceSavedText(await saveMaterialPrice(api, materialId, text)) });
+      const about = await saveMaterialPrice(api, materialId, text);
+      setStatus({ ok: true, text: priceSavedText(about), about });
       saved();
     } catch (error) {
       setStatus({ ok: false, text: (error as Error).message || "Não foi possível salvar o preço." });
@@ -58,7 +66,11 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
           </form>
         </details>
       )}
-      {status && (status.ok ? <output>{status.text}</output> : <p role="alert">{status.text}</p>)}
+      {/* Mudou o preço em uso (a compra estornada, outra compra), a confirmação fica velha e sai. */}
+      {status?.ok === false && <p role="alert">{status.text}</p>}
+      {status?.ok && priceInUseText(status.about, unit) === priceInUseText(price, unit) && (
+        <output>{status.text}</output>
+      )}
     </>
   );
 }
