@@ -27,7 +27,6 @@ import {
   moveLabels,
   movesAt,
   moveTitle,
-  type PieceMove,
 } from "../packages/stock/src/domain/partMovements";
 import {
   freeAt,
@@ -157,15 +156,9 @@ describe("movimentos de peças", () => {
     ]);
   });
 
-  test("movimentos de sistema não são estornados pela tela", () => {
-    const entry = (kind: string) => ({ kind, reversed: false });
-    expect(["excess", "allocate", "giveBack", "gain", "opening"].map((kind) => canReverse(entry(kind)))).toEqual([
-      false,
-      false,
-      false,
-      true,
-      true,
-    ]);
+  // Revalidação R3C: o servidor decide se o lançamento ainda se estorna (sistema, estorno, já estornado ou já dado a uma OS).
+  test("o estorno de peças aparece só quando o servidor diz que o lançamento ainda se estorna", () => {
+    expect([true, false].map((reversible) => canReverse({ reversible }))).toEqual([true, false]);
   });
 
   test("lança peças quem tem stock.write ou é administrador", () => {
@@ -175,22 +168,6 @@ describe("movimentos de peças", () => {
     expect(canMovePart({ actions: ["stock.unit", "stock.write.unit"], managed: true })).toBe(true);
     expect(canMovePart({ actions: ["stock.unit", "stock.write"], managed: true })).toBe(false);
     expect(canMovePart({ actions: ["stock.unit", "admin.open"], managed: true })).toBe(true);
-  });
-
-  test("estorno uma única vez e nunca de estorno", () => {
-    const move = (id: string, kind: string, reversed: boolean): PieceMove => ({
-      id,
-      partId: "p",
-      kind,
-      quantity: 1,
-      reason: "",
-      origin: null,
-      reversed,
-    });
-    // O servidor marca o movimento já estornado; um estorno nunca é estornado.
-    expect(
-      [move("m1", "reserve", true), move("m2", "loss", false), move("r1", "reversal", false)].map(canReverse),
-    ).toEqual([false, true, false]);
   });
 
   test("lugar atual das peças", () => {

@@ -158,7 +158,10 @@ data class PartDetail(
             val produced = (orders?.completed ?: 0) + excess.sumOf { it.physical }
             val adjusted = adjustments.sumOf { it.physical }
             val assembled = used - assembly.sumOf { it.physical }
-            val shown = history.map { page -> page.map { it.copy(unitCost = it.unitCost?.takeIf { staged.costs }) } }
+            val ready = staged.totals.find { it.partId == part.id && it.stage == null }
+            val shown = history.map { page ->
+                page.map { it.copy(unitCost = it.unitCost?.takeIf { staged.costs }, reversible = it.reversibleWith(ready)) }
+            }
             return PartDetail(
                 part.id, part.code, part.name, produced, adjusted, assembled, balance.physical, balance.reserved,
                 balance.free, sheets.uses[part.id].orEmpty(), shown, staged.average(part.id, null), staged.rows(part.id),
@@ -239,7 +242,26 @@ data class PartEntry(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderId: UUID? = null,
     /** O número da OS do movimento de sistema, para a tela dizer qual OS recebeu ou mandou as peças ([PartDetail.numbered]). */
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderNumber: Long? = null,
-)
+    /** O estorno ainda cabe ([reversibleWith]): a tela só oferece "Estornar movimento" com ele. */
+    val reversible: Boolean = false,
+) {
+    /**
+     * Manual, não estorno nem estornado e, na pronta, sem levar peças que a reserva automática já deu a uma OS: [ready] é o total
+     * da pronta da peça ([takesGivenParts], a mesma regra do [PartLedger]).
+     */
+    fun reversibleWith(ready: PartStageTotal?): Boolean {
+        val given = takesGivenParts(stage, -physical, ready?.allocated ?: 0, ready?.physical ?: 0)
+        return kind.manual && kind != PartMoveKind.REVERSAL && !reversed && !given
+    }
+}
+
+/**
+ * Na pronta, a reserva automática não tira o físico: o livre ainda conta as peças dadas às OS ([given]). O estorno que tira
+ * [physical] da pronta leva só o que os movimentos de pronta ([moved]) trouxeram menos o já dado; além disso, leva peças já
+ * reservadas para uma OS. Fora da pronta ([stage]) e sem reserva automática vale só o livre.
+ */
+fun takesGivenParts(stage: String?, physical: Int, given: Long, moved: Long): Boolean =
+    stage == null && given != 0L && physical < 0 && given - physical > moved
 
 /** Soma dos lançamentos manuais de uma peça de um [kind]; no estorno, [reverses] é o tipo da origem. */
 data class PartMoveTotal(val kind: PartMoveKind, val reverses: PartMoveKind?, val physical: Long, val reserved: Long)
@@ -303,16 +325,12 @@ class PartLedger(private val events: List<PartEvent>) {
         ) to true
     }
 
-    /**
-     * Na pronta, a reserva automática não tira o físico: o livre ainda conta as peças dadas às OS. O estorno ([source]) que tira
-     * [physical] da pronta leva só o que os movimentos de pronta ([part]) trouxeram menos o já dado.
-     */
+    /** O estorno ([source]) que tira [physical] da pronta não leva peças já dadas às OS ([takesGivenParts]). */
     private fun requireNotGiven(move: PartMove, source: PartEvent?, part: List<PartEvent>, physical: Int) {
-        if (source == null || move.stage != null) return
+        if (source == null) return
         val given = part.filter { it.kind == PartMoveKind.ALLOCATE }.sumOf { it.quantity.toLong() }
         // Sem reserva automática vale só o livre: perdas e montagens do lote podem deixar a soma dos movimentos negativa.
-        if (given == 0L) return
-        ensureNoConflict(physical >= 0 || given - physical <= part.sumOf { it.physical.toLong() }) {
+        ensureNoConflict(!takesGivenParts(move.stage, physical, given, part.sumOf { it.physical.toLong() })) {
             "As peças deste lançamento já foram reservadas para uma OS"
         }
     }

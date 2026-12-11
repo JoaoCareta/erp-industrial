@@ -699,6 +699,7 @@ const chaleEntry = {
   reserved: 0,
   reason: "Contagem de 05/12",
   reversed: false,
+  reversible: true,
 };
 const chaleLoss = {
   ...chaleEntry,
@@ -763,6 +764,8 @@ const corteExcess = {
   stage: "Corte",
   orderId: "7a1d1f0e-0000-4000-8000-000000000019",
   orderNumber: 19,
+  // O de sistema se desfaz pela OS: o servidor diz que a tela não o estorna.
+  reversible: false,
 };
 const stagedDetail = {
   ...chaleDetail,
@@ -957,7 +960,7 @@ test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {
 test("o estorno de peças confirma depois que o formulário sai da linha", async () => {
   let loss = chaleLoss;
   const api = vi.fn(async (path: string, method?: string) => {
-    if (method === "PUT") loss = { ...chaleLoss, reversed: true };
+    if (method === "PUT") loss = { ...chaleLoss, reversed: true, reversible: false };
     if (path === "stock/materials") return [];
     if (path === "stock/parts") return partRows;
     return { ...chaleDetail, history: { items: [chaleEntry, loss], next: null } };
@@ -971,4 +974,14 @@ test("o estorno de peças confirma depois que o formulário sai da linha", async
   await act(async () => fireEvent.click(line.getByRole("button", { name: "Confirmar estorno" })));
   await waitFor(() => expect(line.queryByText("Estornar movimento")).toBeNull());
   expect(line.getByText("Registro confirmado.")).toBeTruthy();
+});
+
+/** Revalidação R3C: o ajuste já dado a uma OS não se estorna, e a linha não oferece o "Estornar movimento". */
+test("o lançamento de peças que o servidor diz não se estornar fica sem Estornar movimento", async () => {
+  const given = { ...chaleEntry, id: "7a1d1f0e-0000-4000-8000-000000000005", kind: "gain", reason: "Ajuste dado" };
+  const detail = { ...chaleDetail, history: { items: [chaleEntry, { ...given, reversible: false }], next: null } };
+  await openChale(partsApi([], partRows, detail), ["stock.read", "stock.write"]);
+  const line = within(checkNotNull(screen.getByText(/Ajuste dado/).closest("li"), "linha do ajuste"));
+  expect(line.queryByText("Estornar movimento")).toBeNull();
+  expect(screen.getAllByText("Estornar movimento")).toHaveLength(1);
 });

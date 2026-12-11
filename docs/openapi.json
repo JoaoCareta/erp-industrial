@@ -7900,7 +7900,8 @@
           "stage": {"type": "string", "description": "Etapa do movimento; ausente na peça pronta"},
           "unitCost": {"type": "string", "description": "Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs"},
           "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"},
-          "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS do movimento de sistema; ausente nos manuais"}
+          "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS do movimento de sistema; ausente nos manuais"},
+          "reversible": {"type": "boolean", "description": "O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS"}
         },
         "required": [
           "id",
@@ -7910,7 +7911,8 @@
           "physical",
           "reserved",
           "reason",
-          "reversed"
+          "reversed",
+          "reversible"
         ]
       },
       "PartEntryPage": {

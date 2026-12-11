@@ -10,6 +10,8 @@ export type PieceMove = {
   origin: string | null;
   /** O servidor diz se já existe estorno deste movimento. */
   reversed: boolean;
+  /** O servidor diz se o estorno ainda cabe: manual, não estorno nem estornado e sem levar peças já reservadas para uma OS. */
+  reversible: boolean;
   /** O número da OS do movimento de sistema; ausente nos manuais. */
   orderNumber?: number | null;
 };
@@ -54,10 +56,11 @@ const staged = new Set(["opening", "gain", "loss"]);
 export const movesAt = (stage: string | null) =>
   stage === null ? manualMoves : manualMoves.filter((move) => staged.has(move.value));
 
-/** Só um movimento manual é estornado pela tela, uma única vez; estornos não são estornados. */
-export function canReverse(move: Pick<PieceMove, "kind" | "reversed">): boolean {
-  return !notChosen.has(move.kind) && !move.reversed;
-}
+/**
+ * A tela oferece "Estornar movimento" só quando o servidor diz que o estorno cabe (Revalidação R3C): ele decide pela mesma regra
+ * do lançamento, inclusive a peça pronta já reservada para uma OS, que a tela não vê numa página do histórico.
+ */
+export const canReverse = (move: Pick<PieceMove, "reversible">): boolean => move.reversible;
 
 /** Lança e estorna peças quem lança no estoque ou é administrador (ADR 0017). */
 export const canMovePart = ({ actions, managed }: { actions: readonly string[]; managed?: boolean }) =>

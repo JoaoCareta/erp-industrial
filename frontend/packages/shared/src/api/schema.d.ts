@@ -10062,6 +10062,8 @@ export interface components {
              * @description Número da OS do movimento de sistema; ausente nos manuais
              */
             orderNumber?: number;
+            /** @description O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS */
+            reversible: boolean;
         };
         /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
         PartEntryPage: {
