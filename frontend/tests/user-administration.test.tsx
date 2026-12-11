@@ -506,6 +506,7 @@ test("o perfil escolhido já marca os acessos dele, e a ficha envia o perfil", a
   const api = server();
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
   const costs = screen.getByLabelText<HTMLInputElement>("Kanban · Custos");
   expect(costs.checked).toBe(false);
   fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: "pr1" } });
@@ -515,6 +516,28 @@ test("o perfil escolhido já marca os acessos dele, e a ficha envia o perfil", a
   fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "PUT")?.[2]).toMatchObject({ profileId: "pr1", rules: [] }),
+  );
+});
+
+/** Revalidação RAN01: o que a equipe e o perfil dão só no setor não vem marcado na unidade inteira, e marcar concede nela. */
+test("na unidade inteira vem marcado só o que vale nela, e marcar grava a regra pessoal da unidade", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: "pr1" } });
+  const view = screen.getByLabelText<HTMLInputElement>("Kanban · Consultar");
+  const costs = screen.getByLabelText<HTMLInputElement>("Kanban · Custos");
+  expect([view.checked, costs.checked]).toEqual([false, false]);
+  expect(screen.getByText("Kanban · 0 de 2 marcadas")).toBeDefined();
+  fireEvent.click(view);
+  expect(view.checked).toBe(true);
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
+  expect([view.checked, costs.checked]).toEqual([true, true]);
+  fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "PUT")?.[2]).toMatchObject({
+      rules: [{ key: "board.open", sectorId: null, decision: "allow" }],
+    }),
   );
 });
 

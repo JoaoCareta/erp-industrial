@@ -121,12 +121,19 @@ describe("regras de acesso", () => {
     expect(inherited(dir, { teamIds: [], profileId: "sec" }, "k", null)).toBe(false);
     expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", "s2")).toBe(true);
     expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", "s1")).toBe(false);
-    expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", null)).toBe(true);
+    // Revalidação RAN01: na unidade inteira só vale o perfil da unidade; a equipe e o perfil por setor valem no setor.
+    expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", null)).toBe(false);
+    expect(inherited(dir, { teamIds: ["t1"], profileId: "unit" }, "k", null)).toBe(true);
     expect(inherited(dir, { teamIds: ["t1"], profileId: "unit" }, "z", null)).toBe(false);
-    expect(inherited(dir, { teamIds: ["t1"] }, "x", null)).toBe(true);
+    expect(inherited(dir, { teamIds: ["t1"] }, "x", null)).toBe(false);
     expect(inherited(dir, { teamIds: ["t1"] }, "x", "s1")).toBe(true);
     expect(inherited(dir, { teamIds: ["t1"] }, "x", "s2")).toBe(false);
     expect(inherited(dir, { teamIds: ["t2"] }, "x", null)).toBe(false);
+    // Num setor, a regra pessoal da unidade vem antes do que a equipe e o perfil dão, como no servidor.
+    const unit = (decision: Rule["decision"]): Rule[] => [{ key: "x", sectorId: null, decision }];
+    expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "x", "s2")).toBe(true);
+    expect(inherited(dir, { teamIds: ["t1"], rules: unit("deny") }, "x", "s1")).toBe(false);
+    expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "x", null)).toBe(false);
   });
 });
 

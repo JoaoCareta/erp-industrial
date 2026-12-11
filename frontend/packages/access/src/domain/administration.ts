@@ -113,21 +113,23 @@ export function applyRule(rules: Rule[], key: string, sectorId: string | null, v
 }
 
 /**
- * Acesso vindo das equipes e do perfil marcados. No escopo de todos os setores basta uma equipe conceder; um perfil
- * setorial vale nos setores das equipes da pessoa, e um perfil da unidade vale em todos.
+ * O que vale no escopo sem a regra dele, como o servidor decide (revalidação RAN01). Na unidade inteira, só o perfil da
+ * unidade: a equipe e o perfil setorial valem nos setores, nunca na unidade inteira. Num setor, a regra pessoal da unidade
+ * vem antes; sem ela, o perfil da unidade, o perfil setorial nos setores das equipes da pessoa e a equipe do setor.
  */
 export function inherited(
   directory: Directory,
-  access: { teamIds: string[]; profileId?: string | null },
+  access: { teamIds: string[]; profileId?: string | null; rules?: Rule[] },
   key: string,
   sectorId: string | null,
 ): boolean {
-  const teams = directory.teams.filter(
-    (t) => access.teamIds.includes(t.id) && (sectorId === null || t.sectorId === sectorId),
-  );
   const profile = directory.profiles.find((p) => p.id === access.profileId);
-  const fromProfile = !!profile?.rights.includes(key) && (profile.scope === "unit" || teams.length > 0);
-  return fromProfile || teams.some((t) => t.rights.includes(key));
+  const unitWide = !!profile?.rights.includes(key) && profile.scope === "unit";
+  if (sectorId === null) return unitWide;
+  const unitRule = access.rules?.find((r) => r.key === key && r.sectorId === null);
+  if (unitRule) return unitRule.decision === "allow";
+  const teams = directory.teams.filter((t) => access.teamIds.includes(t.id) && t.sectorId === sectorId);
+  return unitWide || (teams.length > 0 && !!profile?.rights.includes(key)) || teams.some((t) => t.rights.includes(key));
 }
 
 /** Marcado quando a exceção da pessoa permite ou, sem exceção, quando a equipe concede. */

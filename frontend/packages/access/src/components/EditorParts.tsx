@@ -113,8 +113,9 @@ export function RightsPicker({
 }
 
 /**
- * Permissões por módulo em checkboxes. Já vêm marcadas as que as equipes e o perfil da pessoa concedem; marcar ou
- * desmarcar grava apenas a exceção em relação a eles, no escopo de todos os setores ou de um setor.
+ * Permissões por módulo em checkboxes. Já vêm marcadas as que as equipes e o perfil da pessoa concedem naquele escopo
+ * ([inherited]: na unidade inteira, só o perfil da unidade); marcar ou desmarcar grava apenas a exceção em relação a
+ * eles, no escopo de todos os setores ou de um setor.
  */
 export function Rules({
   directory,
@@ -131,7 +132,7 @@ export function Rules({
 }>) {
   const [sector, setSector] = useState("");
   const sectorId = sector || null;
-  const base = (key: string) => inherited(directory, { teamIds, profileId }, key, sectorId);
+  const base = (key: string) => inherited(directory, { teamIds, profileId, rules }, key, sectorId);
   const checked = (key: string) => isAllowed(rules, key, sectorId, base(key));
   const setAll = (keys: string[], value: boolean) =>
     change(keys.reduce((next, key) => setAllowed(next, { key, sectorId }, value, base(key)), rules));
@@ -152,8 +153,8 @@ export function Rules({
         </label>
       </div>
       <p className="ua-hint">
-        Vêm marcadas as permissões concedidas pelo perfil e pelas equipes selecionadas. Marque ou desmarque para ajustar
-        só este usuário.
+        Vêm marcadas as permissões que o perfil e as equipes selecionadas concedem nos registros escolhidos; em todos os
+        setores da unidade, só as do perfil da unidade inteira. Marque ou desmarque para ajustar só este usuário.
       </p>
       {directory.modules
         .filter((module) => module.id !== "admin")
