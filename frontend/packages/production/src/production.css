@@ -415,9 +415,19 @@ fieldset.order-confirm {
   display: none;
 }
 @media print {
+  /* A folha é branca: as cores do tema escuro viram as do papel, e o lote, as datas e os materiais saem sem caixa escura. */
   body:has(.order-detail) {
     background: white;
     color: black;
+    --canvas: white;
+    --bar: white;
+    --panel: white;
+    --panel-inset: white;
+    --field: white;
+    --edge: #777;
+    --text: #111;
+    --muted: #333;
+    --link: #111;
   }
   .order-detail .no-print,
   body:has(.order-detail) .station-header,
@@ -477,8 +487,12 @@ fieldset.order-confirm {
     color: #111;
   }
   .order-detail .order-number,
-  .order-detail .order-badge,
   .order-detail .order-subtitle {
+    color: #222;
+  }
+  .order-detail .order-badge {
+    border: 1px solid #777;
+    background: white;
     color: #222;
   }
 }

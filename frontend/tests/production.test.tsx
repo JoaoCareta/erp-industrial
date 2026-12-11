@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -103,6 +105,22 @@ test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais d
   expect(document.querySelector(".print-routing")?.textContent).not.toContain("Corte");
   expect(document.querySelector(".print-materials")).toBeNull();
   expect(screen.queryByText("Recebimento de kits")).toBeNull();
+});
+/**
+ * Dia na fábrica, A2-13: na impressão, a OS sai em folha branca. As cores do tema escuro viram as do papel na folha inteira
+ * (o lote, as datas e os materiais deixam de ser caixas azul-escuras) e a etiqueta da situação fica legível, com borda.
+ */
+test("a OS impressa troca as cores do tema escuro pelas do papel, com a etiqueta da situação legível", () => {
+  const css = readFileSync(resolve(__dirname, "../packages/production/src/production.css"), "utf8").replace(
+    /\s+/g,
+    " ",
+  );
+  const print = css.slice(css.indexOf("@media print {"));
+  const paper = print.indexOf("body:has(.order-detail) { background: white; color: black; --canvas: white;");
+  expect(paper).toBeGreaterThan(-1);
+  for (const variable of ["--panel: white;", "--panel-inset: white;", "--text: #111;", "--muted: #333;"])
+    expect(print.slice(paper, paper + 400)).toContain(variable);
+  expect(print).toContain("border: 1px solid #777; background: white; color: #222;");
 });
 test("a OS impressa lista o roteiro do produto depois das peças", async () => {
   const routed = {

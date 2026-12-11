@@ -96,6 +96,9 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   ).toBeVisible();
   await expect(page.getByText("Roteiro exclusivo V2")).toHaveCount(0);
   await expect(page.locator(".print-materials")).toContainText("30 PL");
+  // Dia na fábrica, A2-13: folha branca, sem as caixas escuras do tema, e a etiqueta da situação legível.
+  await expect(page.locator(".order-lot")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator(".order-badge")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(button("Imprimir OS")).toBeHidden();
   const pdfPath = resolve("../reports/os-v1.pdf");
   await page.pdf({ format: "A4", scale: 1.15, path: pdfPath });
