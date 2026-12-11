@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -914,4 +916,16 @@ test("o aviso do excedente acima do lote some ao corrigir a quantidade", async (
   expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
   await change("Peças concluídas", "301");
   expect(screen.queryByText("Excedente acima do lote da peça (300)")).toBeNull();
+});
+
+/**
+ * Revalidação RCN04: no cartão da etapa, o rótulo "Consumo real de {material}" não encosta em "Incluir material da OS". O
+ * formulário zera a margem dos rótulos; os do consumo real voltam a ter espaço entre si.
+ */
+test("os rótulos do consumo real têm espaço entre si no cartão da etapa", () => {
+  const css = readFileSync(resolve(__dirname, "../packages/production/src/kanban.css"), "utf8").replace(/\s+/g, " ");
+  const reset = css.indexOf(".report-form label { margin: 0; }");
+  const spaced = css.indexOf(".consumption-fields label { margin-inline-end: 1.5rem; }");
+  expect(reset).toBeGreaterThan(-1);
+  expect(spaced).toBeGreaterThan(reset);
 });
