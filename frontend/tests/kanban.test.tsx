@@ -621,7 +621,7 @@ test("Estornar pede confirmação, devolve as peças e marca o apontamento como 
   await click("Manter apontamento");
   expect(sent).toEqual([]);
   await click("Estornar");
-  expect(screen.getByText(/devolve as 60 peças à etapa e o consumo ao estoque/)).toBeTruthy();
+  expect(screen.getByText(/O estorno devolve 60 peças à etapa e o consumo ao estoque/)).toBeTruthy();
   await click("Estornar apontamento");
   expect(await screen.findByText("Apontamento estornado.")).toBeTruthy();
   expect(sent).toEqual([{ reportId: "saved" }]);
@@ -850,5 +850,5 @@ test("o histórico da etapa mostra o excedente do apontamento que se estorna", a
   const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
   expect(within(history).getByText("0 peças + 3 excedente · segue · 0 + 1 excedente perdidas")).toBeTruthy();
   await click("Estornar");
-  expect(screen.getByText(/devolve as 4 peças à etapa e o consumo ao estoque/)).toBeTruthy();
+  expect(screen.getByText(/O estorno devolve 4 peças à etapa e o consumo ao estoque/)).toBeTruthy();
 });

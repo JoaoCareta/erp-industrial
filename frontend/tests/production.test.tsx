@@ -918,13 +918,13 @@ test("a OS lista os apontamentos por peça e etapa e estorna o apontamento errad
   expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
 });
 
-/** O aviso do estorno concorda com a quantidade: "a 1 peça", e não "as 1 peças". */
+/** Varredura V17: o aviso do estorno concorda com a quantidade, "1 peça" sem artigo, como "60 peças". */
 test("o aviso do estorno de uma peça fica no singular", async () => {
   renderWithPlant(<ReportReversal orderId="o" report={{ ...cutReport, quantity: 1 }} done={() => undefined} />, {
     api: vi.fn(),
   });
   fireEvent.click(screen.getByRole("button", { name: "Estornar" }));
-  expect(await screen.findByText("O estorno devolve a 1 peça à etapa e o consumo ao estoque.")).toBeTruthy();
+  expect(await screen.findByText("O estorno devolve 1 peça à etapa e o consumo ao estoque.")).toBeTruthy();
 });
 
 test("sem orders.correct a OS lista os apontamentos sem Estornar", async () => {

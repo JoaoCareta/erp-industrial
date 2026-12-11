@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { pluralOf } from "@erp/shared/domain/plural";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
@@ -33,7 +34,7 @@ export function ReportReversal({ orderId, report, done }: Readonly<Props>) {
   }
   const extra = (report.excess ?? 0) + (report.excessLost ?? 0);
   const count = report.quantity + (report.lost ?? 0) + extra;
-  const pieces = count === 1 ? "a 1 peça" : "as " + integerFormat.format(count) + " peças";
+  const pieces = integerFormat.format(count) + " " + pluralOf(count, "peça", "peças");
   return (
     <>
       <button type="button" disabled={busy} onClick={() => setConfirming(true)}>
