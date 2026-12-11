@@ -1,0 +1,7 @@
+/* Varredura V21: o nome de setor ou de pessoa sem espaço quebra dentro do cartão, em vez de esticar a página no celular. */
+.team-sector h2 {
+  overflow-wrap: anywhere;
+}
+.team-roster li > div {
+  min-width: 0;
+}

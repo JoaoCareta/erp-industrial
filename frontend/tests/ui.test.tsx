@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import React from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -374,4 +376,15 @@ test("a nova OS pelo endereço só abre para quem cria OS", () => {
   expect(allowedRoute(route, unit(["orders.open", "production.read"], true))).toEqual({ page: "orders" });
   expect(allowedRoute(route, unit(["stock.unit"], true))).toEqual({ page: "stock" });
   expect(allowedRoute({ page: "orders" }, unit(["production.read"]))).toEqual({ page: "orders" });
+});
+/** Varredura V21: o nome de setor sem espaço quebra dentro do cartão e da linha; a página não rola para o lado no celular. */
+test("o nome longo de setor quebra na Equipe e nos Setores", () => {
+  const source = (file: string) => readFileSync(resolve(__dirname, "../packages/access/src", file), "utf8");
+  const css = (file: string) => source(file).replace(/\s+/g, " ");
+  expect(css("team.css")).toContain(".team-sector h2 { overflow-wrap: anywhere; }");
+  expect(css("team.css")).toContain(".team-roster li > div { min-width: 0; }");
+  expect(css("administration.css")).toContain(
+    ".ua-sectors > li > span:first-child { min-width: 0; overflow-wrap: anywhere; }",
+  );
+  expect(source("components/TeamRoster.tsx")).toContain('import "../team.css";');
 });

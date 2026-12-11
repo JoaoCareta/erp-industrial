@@ -277,6 +277,11 @@
   border: 1px solid var(--edge);
   border-radius: 6px;
 }
+/* Varredura V21: o nome longo sem espaço quebra na própria coluna, sem cobrir a caixa nem o "Parâmetros". */
+.ua-sectors > li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ua-sectors > li > button {
   width: 100%;
   min-height: 2.4rem;
