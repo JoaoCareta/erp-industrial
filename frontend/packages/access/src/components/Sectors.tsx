@@ -1,8 +1,57 @@
-import React, { useId, useState } from "react";
-import type { Directory } from "../domain/administration";
-import type { Administration } from "./useAdministration";
+import React, { useState } from "react";
 import { counted } from "@erp/shared/domain/plural";
+import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
+import type { Directory, DirectorySector } from "../domain/administration";
+import { NewSector } from "./NewSector";
 import { SectorParameters } from "./SectorParameters";
+import type { Administration } from "./useAdministration";
+
+/** O setor a excluir ([remove]) ou a tirar das etapas da produção (ou devolver a elas), à espera da confirmação. */
+type Asking = { sector: DirectorySector; remove: boolean };
+
+/** O que a confirmação diz: a exclusão, ou o efeito da marca no roteiro da Engenharia, nos dois sentidos. */
+function question({ sector, remove }: Asking) {
+  const { name } = sector;
+  if (remove)
+    return {
+      title: `Excluir o setor ${name}?`,
+      text: `${name} será excluído da unidade. Na Engenharia, a etapa que usa este setor passa a aparecer fora da lista.`,
+      confirm: "Excluir setor",
+      cancel: "Manter setor",
+    };
+  if (sector.productionStep)
+    return {
+      title: `Tirar ${name} das etapas da produção?`,
+      text: `${name} deixa de aparecer no Setor das etapas do roteiro da Engenharia. Os parâmetros dele ficam guardados e voltam se ele voltar a ser etapa.`,
+      confirm: "Tirar das etapas",
+      cancel: "Manter como etapa",
+    };
+  return {
+    title: `Voltar ${name} às etapas da produção?`,
+    text: `${name} volta ao Setor das etapas do roteiro da Engenharia, com os parâmetros que tinha.`,
+    confirm: "Voltar às etapas",
+    cancel: "Manter fora das etapas",
+  };
+}
+
+/** Grava a exclusão ou a marca só depois do "sim": um clique errado não tira uma etapa da fábrica. */
+function SectorConfirmation({
+  asking,
+  admin,
+  close,
+}: Readonly<{ asking: Asking; admin: Administration; close: () => void }>) {
+  const { title, text, confirm, cancel } = question(asking);
+  const item = { id: asking.sector.id };
+  const command = () =>
+    asking.remove
+      ? admin.submit({ kind: "sectors", mode: "delete", item })
+      : admin.submit({ kind: "sectors", mode: "edit", item, data: { productionStep: !asking.sector.productionStep } });
+  return (
+    <ConfirmDialog title={title} confirm={confirm} cancel={cancel} onConfirm={() => void command()} close={close}>
+      {text}
+    </ConfirmDialog>
+  );
+}
 
 /**
  * Setores da unidade, cadastrados na própria tela de equipes; só sai o setor que nenhuma equipe usa. O setor da produção
@@ -10,6 +59,7 @@ import { SectorParameters } from "./SectorParameters";
  */
 export function SectorManager({ directory, admin }: Readonly<{ directory: Directory; admin: Administration }>) {
   const [opened, setOpened] = useState("");
+  const [asking, setAsking] = useState<Asking | null>(null);
   const writable = directory.capabilities.includes("sectors.write");
   const teams = (sector: string) => directory.teams.filter((t) => t.sectorId === sector).length;
   return (
@@ -32,14 +82,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
                 aria-label={`${s.name} não é uma etapa da produção`}
                 checked={!s.productionStep}
                 disabled={!writable || admin.busy}
-                onChange={(e) =>
-                  void admin.submit({
-                    kind: "sectors",
-                    mode: "edit",
-                    item: { id: s.id },
-                    data: { productionStep: !e.target.checked },
-                  })
-                }
+                onChange={() => setAsking({ sector: s, remove: false })}
               />
               <span aria-hidden="true">Não é uma etapa da produção</span>
             </label>
@@ -61,7 +104,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
                 className="ua-danger"
                 disabled={admin.busy}
                 aria-label={`Excluir setor ${s.name}`}
-                onClick={() => void admin.submit({ kind: "sectors", mode: "delete", item: { id: s.id } })}
+                onClick={() => setAsking({ sector: s, remove: true })}
               >
                 Excluir
               </button>
@@ -76,69 +119,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
       </ul>
       {!directory.sectors.length && <p>Nenhum setor cadastrado. Cadastre o setor antes de criar a equipe.</p>}
       {writable && <NewSector admin={admin} />}
+      {asking && <SectorConfirmation asking={asking} admin={admin} close={() => setAsking(null)} />}
     </section>
-  );
-}
-
-/** O limite do servidor para o nome do setor. */
-const SECTOR_NAME_MAX = 128;
-
-/** O que impede o nome: longo demais (avisado ao digitar, sem cortar) ou, depois de tentar cadastrar, vazio. */
-function nameProblem(name: string, tried: boolean) {
-  const length = name.trim().length;
-  if (length > SECTOR_NAME_MAX) return `Use até ${SECTOR_NAME_MAX} caracteres no nome do setor (tem ${length}).`;
-  return tried && !length ? "Informe o nome do setor." : "";
-}
-
-/** Cadastro do setor: a recusa da tela ou do servidor marca o campo até o nome mudar. */
-function NewSector({ admin }: Readonly<{ admin: Administration }>) {
-  const [name, setName] = useState("");
-  const [office, setOffice] = useState(false);
-  const [tried, setTried] = useState(false);
-  const problem = nameProblem(name, tried);
-  const problemId = useId();
-  async function create(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setTried(true);
-    if (nameProblem(name, true)) return;
-    // A recusa mantém o nome para corrigir ou reenviar com a mesma chave.
-    if (
-      !(await admin.submit({ kind: "sectors", mode: "create", data: { name: name.trim(), productionStep: !office } }))
-    )
-      return;
-    setName("");
-    setOffice(false);
-    setTried(false);
-  }
-  return (
-    <form className="ua-new-sector" noValidate onSubmit={(e) => void create(e)}>
-      <label>
-        <span>Novo setor</span>
-        {/* Revalidação R3AN03: travado durante o envio, como os outros comandos; o nome não muda até a resposta. */}
-        <input
-          value={name}
-          disabled={admin.busy}
-          aria-invalid={admin.refusedName === "sectors" || !!problem || undefined}
-          aria-describedby={problem ? problemId : undefined}
-          onChange={(e) => {
-            setName(e.target.value);
-            setTried(false);
-            admin.edited("sectors");
-          }}
-        />
-      </label>
-      <label className="ua-sector-office">
-        <input type="checkbox" checked={office} disabled={admin.busy} onChange={(e) => setOffice(e.target.checked)} />
-        <span>Não é uma etapa da produção</span>
-      </label>
-      <button type="submit" className="ua-primary" disabled={admin.busy}>
-        Cadastrar setor
-      </button>
-      {problem && (
-        <span id={problemId} className="ua-field-error" role="alert">
-          {problem}
-        </span>
-      )}
-    </form>
   );
 }

@@ -703,6 +703,7 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
     false,
   );
   fireEvent.click(screen.getByRole("checkbox", { name: "Corte não é uma etapa da produção" }));
+  fireEvent.click(screen.getByRole("button", { name: "Tirar das etapas" }));
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "PUT")).toEqual([
       "user-administration/sectors/s2",
@@ -712,6 +713,7 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
   );
   await screen.findByRole("heading", { name: "Equipes da unidade" });
   fireEvent.click(screen.getByRole("button", { name: "Excluir setor Corte" }));
+  fireEvent.click(screen.getByRole("button", { name: "Excluir setor" }));
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "DELETE")).toEqual(["user-administration/sectors/s2", "DELETE"]),
   );
@@ -819,6 +821,42 @@ test("o setor sem nome ou com nome acima de 128 caracteres é recusado na tela, 
   fireEvent.click(create);
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "POST")?.[2]).toMatchObject({ name: long.slice(0, 128).trim() }),
+  );
+});
+
+/** Dia na fábrica A1-03 e A1-04: excluir o setor e tirá-lo das etapas (ou devolvê-lo) pedem confirmação com o efeito. */
+test("excluir o setor e mudar a marca de etapa da produção só gravam depois de confirmar", async () => {
+  const sectors = [
+    { id: "emb", name: "Embalagem", productionStep: true, cutting: false, parameters: [] },
+    { id: "adm", name: "Escritório", productionStep: false, cutting: false, parameters: [] },
+  ];
+  const api = server(() => ({ ...directory, sectors }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  const step = screen.getByRole<HTMLInputElement>("checkbox", { name: "Embalagem não é uma etapa da produção" });
+  fireEvent.click(step);
+  let dialog = screen.getByRole("dialog", { name: "Tirar Embalagem das etapas da produção?" });
+  expect(dialog.textContent).toContain(
+    "Embalagem deixa de aparecer no Setor das etapas do roteiro da Engenharia. Os parâmetros dele ficam guardados",
+  );
+  expect(step.checked).toBe(false);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Manter como etapa" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Excluir setor Embalagem" }));
+  dialog = screen.getByRole("dialog", { name: "Excluir o setor Embalagem?" });
+  expect(dialog.textContent).toContain("Na Engenharia, a etapa que usa este setor passa a aparecer fora da lista.");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Manter setor" }));
+  expect(api.mock.calls.some(([, m]) => m === "PUT" || m === "DELETE")).toBe(false);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Escritório não é uma etapa da produção" }));
+  dialog = screen.getByRole("dialog", { name: "Voltar Escritório às etapas da produção?" });
+  expect(dialog.textContent).toContain("Escritório volta ao Setor das etapas do roteiro da Engenharia");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Voltar às etapas" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "PUT")).toEqual([
+      "user-administration/sectors/adm",
+      "PUT",
+      { productionStep: true },
+    ]),
   );
 });
 
@@ -999,6 +1037,7 @@ test("o setor ainda usado por regra pessoal ou função não sai, e a tela diz p
   renderWithPlant(<UserAdministration />, { api });
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
   fireEvent.click(screen.getByRole("button", { name: "Excluir setor Corte" }));
+  fireEvent.click(screen.getByRole("button", { name: "Excluir setor" }));
   expect((await screen.findByRole("alert")).textContent).toContain(
     "Setor em uso: ainda há regra pessoal ou função ligada a ele.",
   );
