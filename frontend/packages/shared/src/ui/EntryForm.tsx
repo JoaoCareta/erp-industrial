@@ -171,6 +171,8 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
       onChange={(e) => {
         clearDependents(e.currentTarget, shownFields, e.target);
         setValues(read(e.currentTarget, shownFields));
+        // Só a mensagem da última ação: mudar um campo começa outra, e a recusa anterior não fica ao lado da prévia nova.
+        setMessage("");
       }}
       onSubmit={(e) => {
         e.preventDefault();

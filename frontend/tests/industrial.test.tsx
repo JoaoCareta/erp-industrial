@@ -660,6 +660,27 @@ test("corrigir conferência avisa o total acima do lote e a recontagem igual ant
   await send("Confirmar correção");
   await sent(m.fn, "os/corrections/", { receiptId: "five", revision: 0, counted: 7, reason: "Recontagem" });
 });
+/** Revalidação V09: depois da recusa do servidor, a nova recontagem tira a recusa antiga; fica só a prévia nova. */
+test("corrigir conferência apaga a recusa anterior quando a recontagem muda", async () => {
+  const lines = [
+    { id: "five", quantity: 5, effective: 5, revision: 0, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" },
+  ];
+  const refusal = "Esta conferência já foi corrigida; consulte a revisão atual";
+  const fn = vi.fn(async (p: string, method?: string) => {
+    if (method === "PUT") throw new ApiError(409, refusal);
+    if (p.endsWith("receipt-lines")) return lines;
+    return p.endsWith("finished-receipts") ? { received: 5, remaining: 5, stock: 5 } : page([]);
+  });
+  show(<KitRecount orderId="os" refresh={() => {}} />, fn);
+  await field("Conferência original", "five|0");
+  await field("Quantidade recontada", "4");
+  await field("Motivo da correção", "Recontagem");
+  await send("Confirmar correção");
+  expect(await screen.findByText("Operação recusada. " + refusal)).toBeTruthy();
+  await field("Quantidade recontada", "3");
+  expect(await screen.findByText("Ajuste de -2 kits. Saldo projetado: 3.")).toBeTruthy();
+  expect(screen.queryByText(/Operação recusada/)).toBeNull();
+});
 test("conferências do intermediário mostram data, conferente e quantidades, sem o código interno", async () => {
   const m = mock((p) =>
     p.endsWith("receipt-lines")
