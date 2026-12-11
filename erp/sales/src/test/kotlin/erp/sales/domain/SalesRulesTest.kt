@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -81,6 +82,13 @@ class SalesRulesTest {
             json.writeValueAsString(ReturnRecord.inspection(day, 3, 1, " Avaria ")),
         )
         assertEquals("shipped" to "adjustment", SaleStatus.SHIPPED.toString() to ReturnKind.ADJUSTMENT.toString())
+        // Dia na fábrica, A1-40: a remessa leva o instante do registro; a gravada antes dele fica sem.
+        val at = Instant.parse("2026-11-20T17:56:00Z")
+        assertEquals(
+            """{"id":"$key","date":"2026-11-20","quantity":3,"adjusted":0,"inspected":0,"recordedAt":"2026-11-20T17:56:00Z"}""",
+            json.writeValueAsString(SaleDispatch(key, day, 3, 0, 0, at)),
+        )
+        assertNull(SaleDispatch(key, day, 3, 0, 0).recordedAt)
     }
 
     @Test fun aSaleAlwaysComesFromARegisteredChannel() {

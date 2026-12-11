@@ -2,14 +2,8 @@ import React from "react";
 import { formatDate } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { kits } from "@erp/shared/format/quantity";
-import type { Sale, SaleStatus } from "../api";
-
-export const statuses: Record<SaleStatus, string> = {
-  confirmed: "Confirmada",
-  shipped: "Expedida",
-  cancelled: "Cancelada",
-  legacy: "Venda histórica",
-};
+import type { Sale } from "../api";
+import { statuses } from "../domain/shipping";
 
 /** `10 × R$ 5,00 = R$ 50,00` com o preço à vista; sem ele, `1 kit` ou `10 kits`. */
 const amount = (s: Sale) =>

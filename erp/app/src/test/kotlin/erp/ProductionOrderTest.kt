@@ -58,6 +58,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
@@ -2545,6 +2546,10 @@ class ProductionOrderTest @Autowired constructor(
         put("$other/cancellation", mapOf("date" to "2026-11-25"))
         put("$other/cancellation", mapOf("date" to "2026-11-26"), 409)
         get("/api/units/$plant/dashboard/management/unknown?from=2026-11-24&until=2026-11-24", 400)
+        // Dia na fábrica, A1-40: cada remessa diz quando foi registrada, para separar duas do mesmo dia.
+        val shipments = get("$sale/dispatches").values()
+        assertEquals(listOf(2, 8), shipments.map { it["quantity"].asInt() })
+        assertTrue(shipments.all { Instant.parse(it["recordedAt"].asString()) <= Instant.now() })
         // Fatos só quando grava: recusas não publicam; estorno e inspeção publicam o mesmo fato.
         assertEquals(listOf(2, 8), events.stream(SaleDispatched::class.java).map { it.quantity }.toList())
         assertEquals(listOf(2, 1), events.stream(SaleReturned::class.java).map { it.quantity }.toList())

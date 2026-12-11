@@ -12280,6 +12280,12 @@
           "inspected": {
             "type": "integer",
             "format": "int32"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Quando a remessa foi registrada; nulo nas gravadas antes de 11/12/2026"
           }
         }
       },

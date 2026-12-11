@@ -11688,6 +11688,11 @@ export interface components {
             adjusted: number;
             /** Format: int32 */
             inspected: number;
+            /**
+             * Format: date-time
+             * @description Quando a remessa foi registrada; nulo nas gravadas antes de 11/12/2026
+             */
+            recordedAt?: string | null;
         };
         Supplement: {
             /** Format: uuid */

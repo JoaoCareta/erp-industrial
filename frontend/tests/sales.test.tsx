@@ -638,3 +638,38 @@ test("o cancelamento não aceita data anterior à da venda: diz a data e marca o
   expect(date.getAttribute("aria-invalid")).toBe("true");
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
+
+test("a venda expedida em parte diz quanto saiu, e cada remessa diz a hora do registro", async () => {
+  const sale = {
+    id: "sale",
+    date: "2026-12-09",
+    productId: "p",
+    channel: "Loja",
+    quantity: 10,
+    shipped: 6,
+    status: "confirmed",
+  };
+  const dispatches = [
+    { id: "old", date: "2026-12-09", quantity: 1, adjusted: 0, inspected: 0, recordedAt: null },
+    { id: "late", date: "2026-12-10", quantity: 2, adjusted: 0, inspected: 0, recordedAt: "2026-12-11T17:56:00Z" },
+    { id: "today", date: "2026-12-11", quantity: 3, adjusted: 0, inspected: 0, recordedAt: "2026-12-11T17:40:00Z" },
+  ];
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales") return { items: [sale], next: null };
+    if (path === "sales/sale") return sale;
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 4 } }];
+    return dispatches;
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api, timeZone: "America/Sao_Paulo" });
+  expect(await screen.findByRole("heading", { name: "Vila · Expedida em parte (6 de 10)" })).toBeTruthy();
+  // A remessa do dia mostra a hora; a lançada com data anterior diz quando foi registrada; a antiga, sem hora gravada, só a data.
+  expect(
+    within(await screen.findByRole("combobox", { name: "Expedição" }))
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual([
+    "09/12/2026 · 1 kit",
+    "10/12/2026 · 2 kits · registrada em 11/12/2026 14:56",
+    "11/12/2026 14:40 · 3 kits",
+  ]);
+});

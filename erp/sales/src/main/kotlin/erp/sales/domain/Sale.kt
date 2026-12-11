@@ -9,6 +9,7 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.notFound
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -124,7 +125,15 @@ data class Sale(
     }
 }
 
-data class SaleDispatch(val id: UUID, val date: LocalDate, val quantity: Int, val adjusted: Int, val inspected: Int)
+/** [recordedAt]: quando a remessa foi registrada, para separar duas do mesmo dia; nulo nas gravadas antes de existir. */
+data class SaleDispatch(
+    val id: UUID,
+    val date: LocalDate,
+    val quantity: Int,
+    val adjusted: Int,
+    val inspected: Int,
+    val recordedAt: Instant? = null,
+)
 
 enum class ReturnKind(override val key: String) : Keyed {
     ADJUSTMENT("adjustment"),

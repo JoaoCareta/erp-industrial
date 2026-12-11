@@ -320,8 +320,8 @@ erp.sales.domain.Sale
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","date":"2026-11-20","channel":"channel-a","quantity":7,"unitPrice":"7.25","status":"confirmed","shipped":7,"adjusted":7,"inspected":7,"channelId":"channelId-a","referencePrice":"7.25","total":"50.75"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","productId":"c9066187-9d09-399d-ab90-878af8d7670a","date":"2026-11-21","channel":"channel-b","quantity":3,"unitPrice":"3.50","status":"legacy","shipped":3,"adjusted":3,"inspected":3,"channelId":"channelId-b","referencePrice":"3.50","total":"10.50"}
 erp.sales.domain.SaleDispatch
-  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","quantity":7,"adjusted":7,"inspected":7}
-  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","quantity":3,"adjusted":3,"inspected":3}
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","quantity":7,"adjusted":7,"inspected":7,"recordedAt":"2026-11-20T11:30:00Z"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","quantity":3,"adjusted":3,"inspected":3,"recordedAt":"2026-11-21T11:30:00Z"}
 erp.shared.kernel.Actor
   {"issuer":"issuer-a","subject":"subject-a"}
   {"issuer":"issuer-b","subject":"subject-b"}

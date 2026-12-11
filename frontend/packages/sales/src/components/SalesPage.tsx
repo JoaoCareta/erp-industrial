@@ -11,7 +11,8 @@ import { registerOpening, salesPaths, type FinishedProduct, type Sale } from "..
 import { openingTaken } from "../domain/refusals";
 import { OpeningCorrection } from "./OpeningCorrection";
 import { RegisterSale, type DraftProps } from "./RegisterSale";
-import { SaleList, statuses } from "./SaleList";
+import { SaleList } from "./SaleList";
+import { saleStatus } from "../domain/shipping";
 import { SaleOperations } from "./SaleOperations";
 import { useSalesAccess } from "./useSalesAccess";
 import "../sales.css";
@@ -96,7 +97,7 @@ function SaleDetail({ sale, name }: Readonly<{ sale: Sale; name?: string }>) {
   return (
     <>
       <h2>
-        {name} · {statuses[sale.status]}
+        {name} · {saleStatus(sale)}
       </h2>
       <p>
         {sale.channel} · {formatDate(sale.date)} · {kits(sale.quantity)}

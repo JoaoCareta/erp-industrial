@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 @Repository
@@ -88,11 +89,12 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
     }
 
     override fun dispatches(plant: PlantId, id: UUID): List<SaleDispatch> = db.query(
-        """select d.id,d.event_date,d.quantity,
+        """select d.id,d.event_date,d.quantity,d.recorded_at,
         coalesce(sum(case when e.kind='adjustment' then e.quantity end),0) as adjusted,
         coalesce(sum(case when e.kind='inspection' then e.quantity end),0) as inspected
         from sale_dispatch d left join sale_return_event e on e.plant_id=d.plant_id and e.sale_id=d.sale_id and e.dispatch_id=d.id
-        where d.plant_id=? and d.sale_id=? group by d.id,d.event_date,d.quantity order by d.event_date,d.id""",
+        where d.plant_id=? and d.sale_id=? group by d.id,d.event_date,d.quantity,d.recorded_at
+        order by d.event_date,d.recorded_at,d.id""",
         { row, _ ->
             SaleDispatch(
                 row.getObject("id", UUID::class.java),
@@ -100,6 +102,7 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
                 row.getInt("quantity"),
                 row.getInt("adjusted"),
                 row.getInt("inspected"),
+                row.getObject("recorded_at", LocalDateTime::class.java)?.toInstant(ZoneOffset.UTC),
             )
         },
         plant.value,

@@ -37,7 +37,7 @@ export type Sale = {
 export type SalesChannel = { id: string; name: string };
 export type ProductChannelTerms = components["schemas"]["ProductChannelTerms"];
 export type SaleChannelTerms = components["schemas"]["SaleChannelTerms"];
-export type Dispatch = { id: string; date: string; quantity: number; adjusted: number; inspected: number };
+export type Dispatch = components["schemas"]["SaleDispatch"];
 
 const sale = (id: string) => urlPath("sales", id);
 const dispatch = (saleId: string, dispatchId: string) => sale(saleId) + "/" + urlPath("dispatches", dispatchId);
