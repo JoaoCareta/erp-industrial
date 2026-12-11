@@ -610,7 +610,7 @@ test("os setores da sessão mudam e Permissões relê o diretório mantendo o ra
   fireEvent.change(screen.getByLabelText("Nome da equipe"), { target: { value: "Rascunho" } });
   const reads = api.mock.calls.length;
   view.rerender(screenWith(sectors));
-  expect(api.mock.calls.length).toBe(reads);
+  expect(api.mock.calls).toHaveLength(reads);
   sectors = [...sectors, { id: "s2", name: "Montagem", productionStep: true, cutting: false, parameters: [] }];
   view.rerender(screenWith(sectors));
   await screen.findByRole("option", { name: "Montagem" });

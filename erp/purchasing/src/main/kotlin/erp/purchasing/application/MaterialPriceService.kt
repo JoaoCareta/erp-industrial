@@ -12,6 +12,7 @@ import erp.purchasing.domain.PurchaseMath
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.notFound
 import erp.stock.api.PriceInUse
 import erp.stock.api.PricesInUse
 import org.springframework.context.ApplicationEventPublisher
@@ -48,14 +49,14 @@ class MaterialPriceService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun setPrice(group: GroupId, plant: PlantId, material: UUID, text: String, actor: Actor): PriceInUse {
         plants.lock(plant)
+        // O histórico de acessos não lê o catálogo: o motivo leva o nome do material. Material fora do cadastro não ganha preço.
+        val name = catalog.find(group, material)?.name ?: notFound("Material ausente")
         val last = purchases.lastPurchase(group, plant, material)
         MaterialPrice.requireTypable(calculated(group, material))
         val zone = calendar.timeZone(plant)
         val current = prices.stored(plant, setOf(material))[material]
         MaterialPrice.change(current, text, last, zone)?.let { price ->
             prices.store(plant, material, price, actor)
-            // O histórico de acessos não lê o catálogo: o motivo leva o nome do material, e não só o id do alvo.
-            val name = catalog.find(group, material)?.name ?: material.toString()
             audit.record(actor, AuditedOperation.PURCHASE_PRICE_CHANGE, "$plant/$material", MaterialPrice.audited(name, current, price))
             events.publishEvent(MaterialPriceChanged(plant, material))
         }

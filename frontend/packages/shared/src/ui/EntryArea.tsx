@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useId, useState, type ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useId, useMemo, useState, type ReactNode } from "react";
 import { StatusLine } from "./StatusLine";
 
 const Reported = createContext<(message: string) => void>(() => undefined);
@@ -15,7 +15,7 @@ const Latest = createContext<Scope | null>(null);
  */
 export function LastAction({ children }: Readonly<{ children: ReactNode }>) {
   const [latest, setLatest] = useState("");
-  const scope = { claim: setLatest, shown: (id: string) => latest === "" || latest === id };
+  const scope = useMemo(() => ({ claim: setLatest, shown: (id: string) => latest === "" || latest === id }), [latest]);
   return <Latest.Provider value={scope}>{children}</Latest.Provider>;
 }
 
@@ -27,7 +27,7 @@ export function useLastAction() {
   const id = useId();
   const scope = useContext(Latest);
   const shown = scope?.shown(id) ?? true;
-  const take = () => scope?.claim(id);
+  const take = useCallback(() => scope?.claim(id), [scope, id]);
   const claim = (message: string) => {
     if (message) take();
   };
@@ -43,11 +43,14 @@ export function EntryArea({ open, children }: Readonly<{ open: boolean; children
   const [last, setLast] = useState({ open, message: "" });
   // Os formulários da área são uma ação só para [LastAction]: a área fechada mostra a mensagem enquanto ela for a última.
   const action = useLastAction();
+  const { take, shown } = action;
+  const scope = useMemo(() => ({ claim: take, shown: () => shown }), [take, shown]);
+  const report = useCallback((message: string) => setLast({ open, message }), [open]);
   if (last.open !== open) setLast({ open, message: open ? "" : last.message });
   if (open)
     return (
-      <Latest.Provider value={{ claim: action.take, shown: () => action.shown }}>
-        <Reported.Provider value={(message) => setLast({ open, message })}>{children}</Reported.Provider>
+      <Latest.Provider value={scope}>
+        <Reported.Provider value={report}>{children}</Reported.Provider>
       </Latest.Provider>
     );
   return last.message && action.shown ? <StatusLine>{last.message}</StatusLine> : null;

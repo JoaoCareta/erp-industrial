@@ -79,9 +79,9 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
     try {
       await write(channel.id, (productSetting ? fields : { rates: fields }) as ChannelPatch, productSetting);
       close();
-    } catch (failure) {
+    } catch (error_) {
       const fallback = "Não foi possível salvar. Confira os valores e tente novamente.";
-      const text = failure instanceof ApiError ? refusalDetail(failure, fallback) : fallback;
+      const text = error_ instanceof ApiError ? refusalDetail(error_, fallback) : fallback;
       setError({ refused: keys.length === 1 ? keys[0] : setting, text });
     } finally {
       setBusy(false);

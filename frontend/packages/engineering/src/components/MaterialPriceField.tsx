@@ -54,10 +54,10 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
     }
   };
   /** O teto do servidor, conferido antes de gravar o cadastro: acima dele nada é gravado e o campo fica marcado. */
-  const check = async () => {
-    if (!shown || price === "" || !aboveUnitPrice(moneyValue(price))) return;
+  const check = () => {
+    if (!shown || price === "" || !aboveUnitPrice(moneyValue(price))) return Promise.resolve();
     setRefused(true);
-    throw new Error("Informe o preço por unidade de até " + currency(UNIT_PRICE_CENTS) + ".");
+    return Promise.reject(new Error("Informe o preço por unidade de até " + currency(UNIT_PRICE_CENTS) + "."));
   };
   return { field, check, save, clear: () => typed("") };
 }

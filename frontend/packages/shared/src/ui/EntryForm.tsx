@@ -105,7 +105,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
-  const [message, show] = useState({ text: "", refusal: false });
+  const [message, setMessage] = useState({ text: "", refusal: false });
   /** O campo decimal recusado antes de enviar, marcado até a próxima mudança. */
   const [invalid, setInvalid] = useState("");
   const refuse = ({ name, text }: { name: string; text: string }) => {
@@ -116,11 +116,11 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const action = useLastAction();
   /** A mensagem também vai para a área em volta, que a mantém quando a última ação tira o formulário da tela. */
   const announce = (text: string, refusal: boolean) => {
-    show({ text, refusal });
+    setMessage({ text, refusal });
     report(text);
     action.claim(text);
   };
-  const setMessage = (text: string) => announce(text, false);
+  const inform = (text: string) => announce(text, false);
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
   const hint = preview?.(values, pending?.payload ?? pending?.values);
   const shownFields = fieldsShown(fields, pending, values);
@@ -129,11 +129,11 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     setValues({});
     if (props.draftKey !== undefined && intent.draftKey === props.draftKey) props.onDraftConfirmed?.();
     done();
-    setMessage("Registro confirmado.");
+    inform("Registro confirmado.");
   }
   async function send(form: HTMLFormElement) {
     const intent = pending ?? createIntent(props, read(form, shownFields));
-    if (intent === null) return setMessage("");
+    if (intent === null) return inform("");
     const base = intent.payload ?? intent.values;
     const refusal = decimalRefusal(fieldsAt(fields, base), base);
     if (refusal) return refuse(refusal);
@@ -141,14 +141,13 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     const converted = convertEntry(fieldsAt(fields, base), base);
     if (converted === null) return;
     // Só a mensagem da última ação: a recusa anterior some enquanto a nova tentativa grava.
-    setMessage("");
+    inform("");
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
     if (outcome.status === "confirmed") confirmed(form, intent);
     else if (outcome.status === "refused") {
       announce(refused + refusalDetail(outcome.error, refusedHint), true);
       done();
-    } else if (outcome.status === "unconfirmed")
-      setMessage("Resultado pendente. Reenvie para consultar a mesma operação.");
+    } else if (outcome.status === "unconfirmed") inform("Resultado pendente. Reenvie para consultar a mesma operação.");
   }
   return (
     <form
@@ -158,7 +157,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
         setValues(read(e.currentTarget, shownFields));
         setInvalid("");
         // Só a mensagem da última ação: mudar um campo começa outra, e a recusa anterior não fica ao lado da prévia nova.
-        setMessage("");
+        inform("");
       }}
       onSubmit={(e) => {
         e.preventDefault();
