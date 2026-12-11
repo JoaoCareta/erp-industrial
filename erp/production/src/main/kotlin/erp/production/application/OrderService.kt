@@ -52,7 +52,7 @@ internal fun ProductionSheet.draftOrder(quantity: Int) = ProductionOrder(
 
 /** As [completed] e as [assembled] de cada peça, juntas; a que falta num dos mapas conta zero. */
 private fun orderParts(completed: Map<UUID, Long>, assembled: Map<UUID, Long>): Map<UUID, OrderParts> =
-    (completed.keys + assembled.keys).associateWith { OrderParts(completed[it] ?: 0, assembled[it] ?: 0) }
+    (completed.keys + assembled.keys).associateWith { OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0)) }
 
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
 @Service

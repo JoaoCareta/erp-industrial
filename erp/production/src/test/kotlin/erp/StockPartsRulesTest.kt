@@ -83,6 +83,17 @@ class StockPartsRulesTest {
         assertEquals(mapOf(part to 95L), assembled(received, 100))
         assertEquals(emptyMap<UUID, Long>(), assembled(received, 0))
         assertEquals(mapOf(part to 60L), assembled(received.copy(pieces = listOf(panel.copy(perKit = 2))), 30))
+        // Sem apontamento, só as prontas do estoque; cada peça conta só os apontamentos dela, e a de zero por kit não entra.
+        assertEquals(
+            mapOf(part to 5L),
+            ProductionOrder.assembledParts(listOf(received), emptyMap(), mapOf(received.id to 40L)) {
+                emptyList()
+            },
+        )
+        val lid = UUID.randomUUID()
+        val pieces =
+            listOf(panel, panel.copy(name = "Tampa", partId = lid), panel.copy(name = "Reserva", perKit = 0, partId = UUID.randomUUID()))
+        assertEquals(mapOf(part to 40L, lid to 0L), assembled(received.copy(pieces = pieces), 40))
         val separated = listOf(Separation(UUID.randomUUID(), 6, 5, false))
         assertEquals(3L, ReceiptPolicy.routed(10, 2, separated))
         assertEquals(0L, ReceiptPolicy.routed(4, 2, separated))
