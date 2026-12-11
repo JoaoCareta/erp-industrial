@@ -283,7 +283,11 @@ class SalesChannelSettingsTest @Autowired constructor(
             ),
         )
         assertEquals(
-            listOf("product=Relógio;channel=Mercado Livre;ref=5300;fixedOverride=250", "product=Relógio;price=3590", "product=Relógio;price="),
+            listOf(
+                "product=Relógio;channel=Mercado Livre;ref=5300;fixedOverride=250",
+                "product=Relógio;price=3590",
+                "product=Relógio;price=",
+            ),
             db.queryForList(
                 "select reason from access_audit where action in ('costs.listing.change','costs.base-price.change') and target like ? order by id",
                 String::class.java,
