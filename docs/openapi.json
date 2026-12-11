@@ -9625,6 +9625,7 @@
             "nullable": true,
             "description": "Preço em uso da matéria-prima em Compras, só para leitura; nulo sem compra nem preço digitado ou para quem não vê stock.data.costs"
           },
+          "stockValue": {"type": "string", "pattern": "^-?\\d{1,13}\\.\\d{2}$", "nullable": true, "description": "Preço total: o físico ao preço em uso, em reais; nulo sem preço em uso, no custo calculado ou para quem não vê stock.data.costs"},
           "showsCosts": {"type": "boolean", "description": "A conta vê o preço em uso das matérias-primas (stock.data.costs); o preço muda em Compras"},
           "movements": {
             "type": "array",
@@ -11002,6 +11003,11 @@
             "type": "string",
             "description": "Omitido quando a pessoa não tem visibilidade de valores comerciais em Compras."
           },
+          "unitPrice": {
+            "type": "string",
+            "pattern": "^\\d{1,13}\\.\\d{2}$",
+            "description": "Preço por unidade da compra: o valor total pela quantidade, em reais. Omitido como o amount."
+          },
           "date": {
             "type": "string",
             "format": "date"
@@ -11074,7 +11080,8 @@
         "properties": {
           "unitPrice": {"type": "string", "pattern": "^\\d{1,13}\\.\\d{2}$", "nullable": true, "description": "Reais por unidade de referência do material; nulo no custo calculado"},
           "source": {"type": "string", "enum": ["purchase", "typed", "calculated"]},
-          "date": {"type": "string", "format": "date", "nullable": true, "description": "Nulo no custo calculado"}
+          "date": {"type": "string", "format": "date", "nullable": true, "description": "Nulo no custo calculado"},
+          "supplier": {"type": "string", "nullable": true, "description": "Fornecedor da compra que define o preço; nulo no preço digitado e no custo calculado"}
         }
       },
       "PurchaseSummary": {

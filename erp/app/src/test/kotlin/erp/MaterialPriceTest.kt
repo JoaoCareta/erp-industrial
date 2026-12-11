@@ -125,8 +125,11 @@ class MaterialPriceTest @Autowired constructor(
         put("$prices/$material", mapOf("unitPrice" to text), status, actor)
     private fun inUse(material: UUID, actor: RequestPostProcessor = admin) =
         get("$units/purchases/summary?materialId=$material", actor)["priceInUse"]
-    private fun shown(unitPrice: String, source: String, date: Any) =
-        json.readTree("""{"unitPrice":"$unitPrice","source":"$source","date":"$date"}""")
+    /** O preço em uso como a API o devolve; a compra traz o fornecedor dela, a Madeireira de [purchase]. */
+    private fun shown(unitPrice: String, source: String, date: Any): JsonNode {
+        val supplier = if (source == "purchase") "\"Madeireira\"" else "null"
+        return json.readTree("""{"unitPrice":"$unitPrice","source":"$source","date":"$date","supplier":$supplier}""")
+    }
     private fun audited(material: UUID): List<String?> = db.queryForList(
         "select reason from access_audit where action='purchasing.price.change' and target=? order by id",
         String::class.java,

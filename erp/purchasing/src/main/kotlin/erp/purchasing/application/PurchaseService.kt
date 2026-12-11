@@ -94,8 +94,8 @@ class PurchaseService(
     /** Mostra preços a quem vê o campo de preços de Compras; conta sem política gerenciada vê todos os campos. */
     fun showsPrices(scope: RecordScope) = scope.shows(Permission.PURCHASES_PRICES)
 
-    /** Membros que o histórico omite de cada compra: sem o campo de preços, o valor (`amount`). */
-    fun hiddenMembers(scope: RecordScope): List<String> = if (showsPrices(scope)) emptyList() else listOf("amount")
+    /** Membros que o histórico omite de cada compra: sem o campo de preços, o valor (`amount`) e o preço por unidade. */
+    fun hiddenMembers(scope: RecordScope): List<String> = if (showsPrices(scope)) emptyList() else listOf("amount", "unitPrice")
 
     fun summary(
         plant: PlantId,

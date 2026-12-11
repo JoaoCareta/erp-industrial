@@ -177,6 +177,9 @@ class Money private constructor(val amount: BigDecimal) : Comparable<Money> {
 
     operator fun times(units: Int) = Money(amount * units.toBigDecimal())
 
+    /** O valor de [quantity] unidades a este preço por unidade, arredondado meio para cima aos centavos. */
+    operator fun times(quantity: Quantity) = of(amount * quantity.value)
+
     /** Valor por unidade de [quantity], com [scale] casas, arredondado meio para cima. */
     fun per(quantity: Quantity, scale: Int = 2): BigDecimal = amount.divide(quantity.value, scale, RoundingMode.HALF_UP)
 

@@ -224,8 +224,10 @@ class UnitFieldProjectionTest @Autowired constructor(
         val purchase = row("purchases", receipt)
         assertEquals("5", purchase["quantity"].stringValue())
         assertFalse(purchase.has("amount"))
+        assertFalse(purchase.has("unitPrice"))
         allow("purchases.data.prices")
-        assertEquals("35.00", row("purchases", receipt)["amount"].stringValue())
+        val priced = row("purchases", receipt)
+        assertEquals(listOf("35.00", "7.00"), listOf("amount", "unitPrice").map { priced[it].stringValue() })
         allow("stock.open")
         val movement = read("stock/materials/$material")["movements"][0]
         assertEquals("5", movement["quantity"].stringValue())

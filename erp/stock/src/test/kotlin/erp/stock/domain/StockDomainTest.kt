@@ -1,9 +1,12 @@
 package erp.stock.domain
 
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.KitBalance
 import erp.stock.api.MovementKind
+import erp.stock.api.PriceInUse
+import erp.stock.api.PriceSource
 import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.util.UUID
 
 @Tag("unit")
@@ -256,5 +260,15 @@ class StockDomainTest {
         // "Liberar mesmo assim" não recusa: o material negativo só fica de fora da reserva.
         val negative = mapOf(material to ReservableAccount(unit, BigDecimal("-1")))
         assertEquals(emptyList<ReservationLine>(), reservable(listOf(line(material, "1")), negative, partial = true))
+    }
+
+    /** Preço total, 11/12/2026: o físico ao preço em uso, em centavos; sem preço ou com o custo calculado, nenhum valor. */
+    @Test fun theStockValueIsThePhysicalAtThePriceInUse() {
+        val typed = PriceInUse(Money.of(BigDecimal("117.10")), PriceSource.TYPED, LocalDate.parse("2026-12-10"))
+        assertEquals(Money.of(BigDecimal("351.30")), StockValue.of(q("3"), typed))
+        assertEquals(Money.of(BigDecimal("58.55")), StockValue.of(q("0.5"), typed))
+        assertEquals(Money.ZERO, StockValue.of(Quantity.ZERO, typed))
+        assertNull(StockValue.of(q("3"), PriceInUse.CALCULATED))
+        assertNull(StockValue.of(q("3"), null))
     }
 }

@@ -85,7 +85,12 @@ class PurchasingRulesTest {
             Purchase(key, key, key, Quantity.of("6.0".toBigDecimal()), Money.of("84".toBigDecimal()), day, "Madeireira", key, key, false)
         val row = """{"id":"$key","materialId":"$key","unitId":"$key","quantity":"6","amount":"84.00","date":"2026-11-02",""" +
             """"supplier":"Madeireira","movementId":"$key","reversalId":"$key","reversed":"""
-        assertEquals("[${row}false},${row}true}]", json.writeValueAsString(listOf(purchase, purchase.copy(reversed = true))))
+        // Preço em uso, 11/12: o preço por unidade (R$ 84 por 6) vai junto, e sai com o amount sem o campo de preços.
+        val unitPrice = ""","unitPrice":"14.00"}"""
+        assertEquals(
+            "[${row}false$unitPrice,${row}true$unitPrice]",
+            json.writeValueAsString(listOf(purchase, purchase.copy(reversed = true))),
+        )
     }
 
     private val zone = ZoneId.of("America/Sao_Paulo")
@@ -217,7 +222,7 @@ class PurchasingRulesTest {
     @Test fun thePriceInUseNamesItsSource() {
         val last = purchases.first()
         assertEquals(
-            PriceInUse(Money.of("14".toBigDecimal()), PriceSource.PURCHASE, LocalDate.parse("2026-12-05")),
+            PriceInUse(Money.of("14".toBigDecimal()), PriceSource.PURCHASE, LocalDate.parse("2026-12-05"), "Madeireira"),
             PurchaseMath.inUse(last, null, zone),
         )
         val newer = typed("12.5", "2026-12-07")
@@ -233,9 +238,20 @@ class PurchasingRulesTest {
         assertEquals(Money.of("3.33".toBigDecimal()), PurchaseMath.inUse(bought("2026-12-01", "3", "10"), null, zone)?.unitPrice)
         assertNull(PurchaseMath.inUse(null, null, zone))
         assertEquals(
-            """{"unitPrice":"12.50","source":"typed","date":"2026-12-07"}""",
+            """{"unitPrice":"12.50","source":"typed","date":"2026-12-07","supplier":null}""",
             json.writeValueAsString(PurchaseMath.inUse(null, newer, zone)),
         )
+        assertEquals(
+            """{"unitPrice":"14.00","source":"purchase","date":"2026-12-05","supplier":"Madeireira"}""",
+            json.writeValueAsString(PurchaseMath.inUse(last, null, zone)),
+        )
+    }
+
+    /** Preço em uso, 11/12: cada compra mostra o preço por unidade, o valor total pela quantidade, em centavos. */
+    @Test fun eachPurchaseKnowsItsUnitPrice() {
+        assertEquals(Money.of("14".toBigDecimal()), purchases.first().unitPrice)
+        assertEquals(Money.of("3.33".toBigDecimal()), bought("2026-12-01", "3", "10").unitPrice)
+        assertEquals(Money.of("6.67".toBigDecimal()), bought("2026-12-01", "3", "20").unitPrice)
     }
 
     /** Volta ao 10/10, 4.8: sem datas, o resumo vale o último ano até hoje; o período nunca passa de 1 ano. */
