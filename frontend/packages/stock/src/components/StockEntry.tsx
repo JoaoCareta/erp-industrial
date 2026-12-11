@@ -15,12 +15,25 @@ type Props = {
   formatDate: (instant: string) => string;
   send: (operation: Operation) => void;
   cancel: () => void;
+  /** A recusa na tela tira a mensagem do lançamento anterior. */
+  refused: () => void;
 };
 
-function ReceiptForms({ movementCount, unitCode, send }: Readonly<Pick<Props, "movementCount" | "unitCode" | "send">>) {
+function ReceiptForms({
+  movementCount,
+  unitCode,
+  send,
+  refused,
+}: Readonly<Pick<Props, "movementCount" | "unitCode" | "send" | "refused">>) {
   const receive = (kind: "opening" | "receipt") => (quantity: string) => send({ kind, quantity });
   const receipt = (
-    <DecimalForm label="Quantidade de entrada" unit={unitCode} action="Registrar entrada" submit={receive("receipt")} />
+    <DecimalForm
+      label="Quantidade de entrada"
+      unit={unitCode}
+      action="Registrar entrada"
+      submit={receive("receipt")}
+      refused={refused}
+    />
   );
   if (movementCount > 0)
     return (
@@ -37,6 +50,7 @@ function ReceiptForms({ movementCount, unitCode, send }: Readonly<Pick<Props, "m
         unit={unitCode}
         action="Registrar inventário"
         submit={receive("opening")}
+        refused={refused}
       />
       <details>
         <summary>Começar por uma entrada</summary>

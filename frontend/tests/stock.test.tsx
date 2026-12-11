@@ -336,7 +336,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
   for (const invalid of ["0", "1000000000000"]) {
     enter("Quantidade de entrada", invalid);
     click("Registrar entrada");
-    expect(screen.getByRole("alert").textContent).toContain("quantidade positiva");
+    expect(screen.getByRole("alert").textContent).toMatch(/quantidade positiva|a partir de 0,01/);
   }
   // ADR 0016: a quantidade digitada tem no máximo duas casas; o campo corta a 3ª enquanto se digita, sem sinal.
   for (const [typed, kept] of [
@@ -601,6 +601,25 @@ test("UI-EST abrir 100 placas atualiza os saldos e o extrato do material", async
   expect(screen.getByText("0 PL")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Registrar inventário" })).toBeNull();
   expect(put).toHaveBeenCalledTimes(1);
+});
+
+test("a entrada recusada na tela tira a confirmação anterior e diz o mínimo como Compras", async () => {
+  portal((path, init) => {
+    if (path === "stock/materials") return [material];
+    if (init.method === "PUT") return { ...balance, movementCount: 2 };
+    return balance;
+  });
+  await openStock();
+  await screen.findByLabelText("Quantidade de entrada");
+  enter("Quantidade de entrada", "5");
+  click("Registrar entrada");
+  expect(await screen.findByText("Movimento registrado.")).toBeTruthy();
+  // Dia na fábrica, A1-28: a recusa seguinte fica sozinha, com o texto do mínimo de Compras e o campo marcado.
+  enter("Quantidade de entrada", "0");
+  click("Registrar entrada");
+  expect(screen.getByRole("alert").textContent).toBe("Quantidade de entrada: informe um valor a partir de 0,01.");
+  expect(screen.getByLabelText("Quantidade de entrada").getAttribute("aria-invalid")).toBe("true");
+  expect(screen.queryByText("Movimento registrado.")).toBeNull();
 });
 
 test("extrato anda pelas páginas antigas e um lançamento volta para a mais recente", async () => {

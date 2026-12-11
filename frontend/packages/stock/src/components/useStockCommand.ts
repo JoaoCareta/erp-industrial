@@ -46,5 +46,15 @@ export function useStockCommand(materialId: string, unitId: string, balance: Bal
     if (outcome.status === "confirmed" || outcome.status === "refused") setSource(null);
     if (outcome.status !== "busy") setNotice(outcomeNotice(outcome));
   }
-  return { open: confirmed ? null : pending, pending, busy: command.busy, notice, source, confirm: setSource, send };
+  const clear = () => setNotice("");
+  return {
+    open: confirmed ? null : pending,
+    pending,
+    busy: command.busy,
+    notice,
+    source,
+    confirm: setSource,
+    send,
+    clear,
+  };
 }
