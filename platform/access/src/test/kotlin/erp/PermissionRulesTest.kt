@@ -105,7 +105,8 @@ class PermissionRulesTest {
         assertTrue("orders.correct.unit" in corrector.advertised())
         assertFalse("orders.correct.unit" in corrector.copy(unitWide = corrector.unitWide - "orders.data.people").advertised())
         val sectorOnly = corrector.copy(unitWide = corrector.unitWide - "orders.correct", personal = listOf(on("orders.correct", "a")))
-        assertTrue("orders.correct" in sectorOnly.advertised())
+        // Revalidação R3AN01: a correção só vale na unidade inteira; num setor ela não é anunciada.
+        assertFalse("orders.correct" in sectorOnly.advertised())
         assertFalse("orders.correct.unit" in sectorOnly.advertised())
     }
 
@@ -203,6 +204,26 @@ class PermissionRulesTest {
     /** Revalidação R2AN03: o catálogo diz à tela quais módulos abrem por setor, para que "Editar usuário" só os mostre num setor. */
     @Test fun theCatalogTellsWhichModulesOpenBySector() {
         assertEquals(listOf("orders", "board", "team", "dashboard"), PermissionCatalog.modules.filter { it.bySector }.map { it.id })
+    }
+
+    /**
+     * Revalidação R3AN01: num setor só valem a consulta e os campos dos módulos por setor e o apontamento do Kanban; criar,
+     * liberar, conferir, corrigir e encerrar OS e os campos do Painel exigem a unidade inteira.
+     */
+    @Test fun onlySomePermissionsHoldInASector() {
+        val bySector = PermissionCatalog.modules.flatMap { it.actions + it.fields }.filter { it.bySector }.map { it.key.key }
+        assertEquals(
+            listOf(
+                "orders.open", "orders.data.costs", "orders.data.people", "board.open", "board.report", "board.data.costs",
+                "board.data.prices", "board.data.margin", "board.data.people", "team.open", "team.data.people", "dashboard.open",
+            ),
+            bySector,
+        )
+        val actor = managed.copy(personal = listOf("orders.open", "orders.create", "orders.release", "orders.close").map { on(it, "a") })
+        val orders = actor.summary().single { it.moduleId == "orders" }
+        assertEquals(EffectiveModule("orders", Shown.Granted(listOf("Consultar")), Shown.Reach(listOf("A"))), orders)
+        val announced = actor.advertised().filter { it.startsWith("orders") || it.startsWith("production") }
+        assertEquals(listOf("orders.open", "production.read"), announced)
     }
 
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {

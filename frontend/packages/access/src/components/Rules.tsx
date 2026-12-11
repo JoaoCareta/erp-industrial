@@ -45,7 +45,8 @@ export function Rules({
         Vêm marcadas as permissões que o perfil e as equipes selecionadas concedem nos registros escolhidos; em todos os
         setores da unidade, só as do perfil da unidade inteira. Marque ou desmarque para ajustar só este usuário. Num
         setor aparecem só Ordens de produção, Kanban, Equipe e Painel do turno: os demais módulos valem só em todos os
-        setores da unidade.
+        setores da unidade. Também não aparecem as ações que só valem na unidade inteira, como Criar OS, Liberar OS e
+        Encerrar OS.
       </p>
       {scopedModules(directory, sectorId).map((module) => {
         const keys = [...module.actions, ...module.fields].map((option) => option.key);

@@ -3,7 +3,8 @@ package erp.access.domain
 import erp.access.api.Permission
 import erp.shared.kernel.Keyed
 
-data class PermissionOption(val key: Permission, val label: String)
+/** Permissão do catálogo. [bySector]: vale num setor; as demais só valem em todos os setores da unidade (revalidação R3AN01). */
+data class PermissionOption(val key: Permission, val label: String, val bySector: Boolean = key in SECTOR_KEYS)
 
 /**
  * Módulo do catálogo. [bySector]: abre por setor (o menu exige só a consulta); os demais só abrem na unidade inteira (o
@@ -19,6 +20,21 @@ data class PermissionModule(
 
 /** Consultas dos módulos que abrem por setor. */
 private val SECTOR_OPENS = setOf(Permission.ORDERS_OPEN, Permission.BOARD_OPEN, Permission.TEAM_OPEN, Permission.DASHBOARD_OPEN)
+
+/**
+ * O que vale num setor: a consulta dos módulos por setor, o apontamento do Kanban e os campos que seguem o setor da linha.
+ * Criar, liberar, conferir, corrigir e encerrar OS e os campos do Painel são verificados na unidade inteira.
+ */
+private val SECTOR_KEYS = SECTOR_OPENS + setOf(
+    Permission.ORDERS_COSTS,
+    Permission.ORDERS_PEOPLE,
+    Permission.BOARD_REPORT,
+    Permission.BOARD_COSTS,
+    Permission.BOARD_PRICES,
+    Permission.BOARD_MARGIN,
+    Permission.BOARD_PEOPLE,
+    Permission.TEAM_PEOPLE,
+)
 
 /**
  * Catálogo de permissões da administração de usuários. Cada módulo tem ações (`<módulo>.<ação>`) e campos protegidos
@@ -117,7 +133,14 @@ object PermissionCatalog {
         ),
     )
 
-    val keys = modules.flatMap { it.actions + it.fields }.map { it.key.key }.toSet()
+    private val options = modules.flatMap { it.actions + it.fields }.associateBy { it.key.key }
+
+    val keys = options.keys
+
+    /** A permissão [key] vale num setor; a que não vale tem nome para a recusa. */
+    fun bySector(key: String): Boolean = options[key]?.bySector == true
+
+    fun label(key: String): String = options[key]?.label ?: key
 
     /** Operações que a tela de administração oferece a quem a abre (todas exigem administrador na fábrica). */
     val capabilities = Capability.entries

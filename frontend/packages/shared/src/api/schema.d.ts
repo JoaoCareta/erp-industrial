@@ -9884,10 +9884,14 @@ export interface components {
             actions: {
                 key: components["schemas"]["PermissionKey"];
                 label: string;
+                /** @description A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada. */
+                bySector: boolean;
             }[];
             fields: {
                 key: components["schemas"]["PermissionKey"];
                 label: string;
+                /** @description A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada. */
+                bySector: boolean;
             }[];
             /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
             bySector: boolean;

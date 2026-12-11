@@ -13,7 +13,8 @@ export type Capability =
   | "sectors.write";
 export type Named = { id: string; name: string };
 export type Rule = { key: string; sectorId: string | null; decision: "allow" | "deny" };
-export type Permission = { key: string; label: string };
+/** `bySector`: a permissão vale num setor; as demais só em todos os setores da unidade. */
+export type Permission = { key: string; label: string; bySector: boolean };
 /** `bySector`: o módulo abre por setor (Ordens, Kanban, Equipe, Painel); os demais só na unidade inteira. */
 export type AccessModule = Named & { bySector: boolean; actions: Permission[]; fields: Permission[] };
 export type Person = Named & {
@@ -108,7 +109,11 @@ export function toggledIds(current: string[], id: string) {
 
 /** Módulos que se marcam em Permissões por módulo: num setor, só os que abrem por setor (revalidação R2AN03). */
 export function scopedModules(directory: Directory, sectorId: string | null): AccessModule[] {
-  return directory.modules.filter((m) => m.id !== "admin" && (sectorId === null || m.bySector));
+  const modules = directory.modules.filter((m) => m.id !== "admin" && (sectorId === null || m.bySector));
+  if (sectorId === null) return modules;
+  // Revalidação R3AN01: num setor, também só as ações e os campos que valem no setor.
+  const local = (options: Permission[]) => options.filter((option) => option.bySector);
+  return modules.map((m) => ({ ...m, actions: local(m.actions), fields: local(m.fields) }));
 }
 
 /** Replaces the rule for one permission within one sector scope; an empty decision inherits. */

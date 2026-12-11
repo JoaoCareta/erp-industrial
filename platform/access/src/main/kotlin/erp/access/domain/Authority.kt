@@ -96,7 +96,9 @@ data class Authority(
      * `orders.correct.unit` e `costs.simulate.unit` indicam comandos que devolvem registros completos e por isso passam pelo `UnitProjectionGuard`.
      */
     fun advertised(): List<String> {
-        val visible = PermissionCatalog.modules.flatMap { it.actions }.map { it.key.key }.filter { scope(it).granted }
+        // Revalidação R3AN01: a conta gerenciada só recebe num setor o que vale nele; o resto exige a unidade inteira.
+        val visible = PermissionCatalog.modules.flatMap { it.actions }.map { it.key.key }
+            .filter { scope(it).granted && (!managed || scope(it).unrestricted || PermissionCatalog.bySector(it)) }
         val result = visible.toMutableSet()
         for (key in visible) result.add(PermissionCatalog.legacy(key))
         if (scope(Permission.DASHBOARD_MANAGEMENT).granted) result.add(LEGACY_MANAGEMENT)
@@ -141,7 +143,7 @@ data class Authority(
         val scope = scope(module.id + ".open")
         val opens = scope.unrestricted || module.bySector
         val reach = if (scope.unrestricted) null else sectors.filter { opens && it.id in scope.sectors }.map { it.name }
-        val actions = module.actions.filter { opens && scope(it.key).granted }
+        val actions = module.actions.filter { opens && scope(it.key).granted && (scope(it.key).unrestricted || it.bySector) }
         EffectiveModule(module.id, Shown.Granted(actions.map { it.label }), Shown.Reach(reach))
     }
 

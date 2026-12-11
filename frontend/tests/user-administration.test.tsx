@@ -56,8 +56,8 @@ const directory = {
       id: "board",
       name: "Kanban",
       bySector: true,
-      actions: [{ key: "board.open", label: "Consultar" }],
-      fields: [{ key: "board.data.costs", label: "Custos" }],
+      actions: [{ key: "board.open", label: "Consultar", bySector: true }],
+      fields: [{ key: "board.data.costs", label: "Custos", bySector: true }],
     },
   ],
 };
@@ -545,7 +545,12 @@ test("na unidade inteira vem marcado só o que vale nela, e marcar grava a regra
 
 /** Revalidação R2AN03: num setor, o módulo que só abre na unidade inteira não aparece para marcar. */
 test("num setor o módulo que só abre na unidade inteira não aparece marcado", async () => {
-  const stock = { id: "stock", name: "Estoque", bySector: false, actions: [{ key: "stock.open", label: "Consultar" }] };
+  const stock = {
+    id: "stock",
+    name: "Estoque",
+    bySector: false,
+    actions: [{ key: "stock.open", label: "Consultar", bySector: false }],
+  };
   const profiles = [{ ...directory.profiles[0], rights: ["board.data.costs", "stock.open"] }];
   renderWithPlant(<UserAdministration />, {
     api: server(() => ({ ...directory, profiles, modules: [...directory.modules, { ...stock, fields: [] }] })),
@@ -558,6 +563,30 @@ test("num setor o módulo que só abre na unidade inteira não aparece marcado",
   expect(screen.queryByLabelText("Estoque · Consultar")).toBeNull();
   expect(screen.getByText("Kanban · 2 de 2 marcadas")).toBeDefined();
   expect(screen.getByText(/os demais módulos valem só em todos os setores da unidade/)).toBeDefined();
+});
+
+/** Revalidação R3AN01: Criar OS só vale na unidade inteira; num setor a caixa não aparece. */
+test("num setor a ação que só vale na unidade inteira não aparece", async () => {
+  const orders = {
+    id: "orders",
+    name: "Ordens de produção",
+    bySector: true,
+    actions: [
+      { key: "orders.open", label: "Consultar", bySector: true },
+      { key: "orders.create", label: "Criar OS", bySector: false },
+    ],
+    fields: [],
+  };
+  renderWithPlant(<UserAdministration />, {
+    api: server(() => ({ ...directory, modules: [...directory.modules, orders] })),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  expect(screen.getByLabelText("Ordens de produção · Criar OS")).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
+  expect(screen.getByLabelText("Ordens de produção · Consultar")).toBeDefined();
+  expect(screen.queryByLabelText("Ordens de produção · Criar OS")).toBeNull();
+  expect(screen.getByText("Ordens de produção · 0 de 1 marcadas")).toBeDefined();
+  expect(screen.getByText(/as ações que só valem na unidade inteira, como Criar OS/)).toBeDefined();
 });
 
 /** Revalidação RAN02: o setor que outra sessão cria chega a Permissões sem sair da tela e sem perder o rascunho. */

@@ -7673,16 +7673,24 @@
             "type": "array",
             "items": {
               "type": "object",
-              "properties": {"key": {"$ref": "#/components/schemas/PermissionKey"}, "label": {"type": "string"}},
-              "required": ["key", "label"]
+              "properties": {
+                "key": {"$ref": "#/components/schemas/PermissionKey"},
+                "label": {"type": "string"},
+                "bySector": {"type": "boolean", "description": "A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada."}
+              },
+              "required": ["key", "label", "bySector"]
             }
           },
           "fields": {
             "type": "array",
             "items": {
               "type": "object",
-              "properties": {"key": {"$ref": "#/components/schemas/PermissionKey"}, "label": {"type": "string"}},
-              "required": ["key", "label"]
+              "properties": {
+                "key": {"$ref": "#/components/schemas/PermissionKey"},
+                "label": {"type": "string"},
+                "bySector": {"type": "boolean", "description": "A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada."}
+              },
+              "required": ["key", "label", "bySector"]
             }
           },
           "bySector": {

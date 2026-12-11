@@ -144,6 +144,23 @@ describe("regras de acesso", () => {
     expect(scopedModules(dir, null).map((m) => m.id)).toEqual(["board", "stock"]);
     expect(scopedModules(dir, "s1").map((m) => m.id)).toEqual(["board"]);
   });
+
+  /** Revalidação R3AN01: num setor só aparecem as ações e os campos que valem no setor. */
+  test("num setor só aparecem as permissões que valem por setor", () => {
+    const option = (key: string, bySector: boolean) => ({ key, label: key, bySector });
+    const orders = {
+      id: "orders",
+      name: "Ordens",
+      bySector: true,
+      actions: [option("orders.open", true), option("orders.create", false)],
+      fields: [option("orders.data.costs", true), option("orders.data.extra", false)],
+    };
+    const dir = directory({ modules: [orders] });
+    expect(scopedModules(dir, null)).toEqual([orders]);
+    const [inSector] = scopedModules(dir, "s1");
+    expect(inSector.actions.map((a) => a.key)).toEqual(["orders.open"]);
+    expect(inSector.fields.map((f) => f.key)).toEqual(["orders.data.costs"]);
+  });
 });
 
 test("mensagens de erro da administração", () => {

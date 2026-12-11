@@ -284,6 +284,10 @@ fun validateRules(rules: List<PersonRule>, sectors: Set<String>) {
     for (rule in rules) {
         validatePermissionKey(rule.key)
         ensure(rule.sectorId == null || rule.sectorId in sectors) { "Setor inválido" }
+        // Revalidação R3AN01: a regra num setor de uma permissão que só vale na unidade inteira não mudaria nada.
+        ensure(rule.sectorId == null || PermissionCatalog.bySector(rule.key)) {
+            PermissionCatalog.label(rule.key) + " vale só em todos os setores da unidade"
+        }
     }
 }
 

@@ -38,8 +38,8 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
       id: "kanban",
       name: "Kanban",
       bySector: true,
-      actions: [{ key: "kanban.read", label: "Consultar" }],
-      fields: [{ key: "kanban.cost", label: "Custo" }],
+      actions: [{ key: "kanban.read", label: "Consultar", bySector: true }],
+      fields: [{ key: "kanban.cost", label: "Custo", bySector: true }],
     },
   ];
   expect(historyLabel("account.create", modules)).toBe("Cadastrou usuário");
@@ -76,7 +76,7 @@ test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
         id: "stock",
         name: "Estoque",
         bySector: false,
-        actions: [{ key: "stock.open", label: "Consultar" }],
+        actions: [{ key: "stock.open", label: "Consultar", bySector: false }],
         fields: [],
       },
     ],

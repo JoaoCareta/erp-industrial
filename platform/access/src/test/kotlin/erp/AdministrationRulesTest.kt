@@ -123,6 +123,11 @@ class AdministrationRulesTest {
         validateRules(listOf(PersonRule(key, null, Decision.ALLOW), PersonRule(key, "corte", Decision.DENY)), sectors)
         invalid { validateRules(listOf(PersonRule(key, "corte", Decision.ALLOW), PersonRule(key, "corte", Decision.DENY)), sectors) }
         invalid { validateRules(listOf(PersonRule("inexistente.open", null, Decision.ALLOW)), sectors) }
+        // Revalidação R3AN01: a ação que só vale na unidade inteira não tem regra por setor.
+        validateRules(listOf(PersonRule("orders.create", null, Decision.ALLOW)), sectors)
+        val inSector = listOf(PersonRule("orders.create", "corte", Decision.ALLOW))
+        val unitOnly = assertThrows<DomainError.Invalid> { validateRules(inSector, sectors) }
+        assertEquals("Criar OS vale só em todos os setores da unidade", unitOnly.message)
         invalid { validatePermissionKey("admin.users") }
         assertDoesNotThrow { validatePermissionKey(key) }
     }
@@ -298,8 +303,9 @@ class AdministrationRulesTest {
                     2,
                 )}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
                 """"parameters":[{"kind":"number","name":"Espessura"}]}],""" +
-                """"modules":[{"id":"planning","name":"Planejamento","actions":[{"key":"planning.open","label":"Consultar"},""" +
-                """{"key":"planning.write","label":"Separar peças para montagem"}],"fields":[],"bySector":false}],""" +
+                """"modules":[{"id":"planning","name":"Planejamento","actions":[""" +
+                """{"key":"planning.open","label":"Consultar","bySector":false},""" +
+                """{"key":"planning.write","label":"Separar peças para montagem","bySector":false}],"fields":[],"bySector":false}],""" +
                 """"profiles":[{"id":"${uuid(3)}","name":"Líder","description":"Turno","scope":"unit","rights":["planning.open"],""" +
                 """"revision":2,"members":5}]}""",
             json.writeValueAsString(view),
