@@ -451,3 +451,48 @@ test("a expedição de 1 kit diz cada número no singular", async () => {
   renderWithPlant(<SalesPage saleId="sale" />, { api });
   expect(await screen.findByText("1 expedido · 1 estornado · 1 inspecionado")).toBeTruthy();
 });
+
+test("a venda de R$ 0,00 só é enviada como venda grátis depois de confirmada; com total maior, sem janela", async () => {
+  const productId = crypto.randomUUID();
+  const puts: unknown[] = [];
+  const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
+    if (path === "sales/products") return [{ productId, name: "Vila", balance: { available: 30 } }];
+    if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    if (method === "PUT") {
+      puts.push(data);
+      return { ...(data as object), id: "v" + puts.length, total: "0.00" };
+    }
+    return { items: [], next: null };
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  await screen.findByRole("option", { name: "Vila" });
+  const fill = (price: string) => {
+    for (const [label, value] of [
+      ["Produto", productId],
+      ["Canal", "store"],
+      ["Quantidade", "1"],
+      ["Preço unitário (R$)", price],
+      ["Data", "2026-12-11"],
+    ]) {
+      fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+    }
+  };
+  const register = () => fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+  fill("0,00");
+  register();
+  const dialog = await screen.findByRole("dialog", { name: "Registrar venda grátis?" });
+  expect(dialog.textContent).toContain("O total desta venda é R$ 0,00.");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Voltar" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(puts).toEqual([]);
+  expect((screen.getByLabelText("Preço unitário (R$)") as HTMLInputElement).value).toBe("0,00");
+  register();
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Registrar venda grátis" }));
+  await waitFor(() => expect(puts).toHaveLength(1));
+  expect(puts[0]).toMatchObject({ unitPrice: "0.00", quantity: 1 });
+  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  fill("0,01");
+  register();
+  await waitFor(() => expect(puts).toHaveLength(2));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
