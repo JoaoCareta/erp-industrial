@@ -71,7 +71,8 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
 
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
   const select = (name: string) => page.getByRole("combobox", { name, exact: true });
-  const field = (name: string) => page.getByRole("spinbutton", { name, exact: true });
+  // Campo pelo rótulo: os decimais (AmountInput) e os inteiros (IntegerInput) são textbox, não spinbutton.
+  const field = (name: string) => page.getByLabel(name, { exact: true });
   await select("Ficha de").selectOption("part");
   await select("Peça").selectOption(chalet);
   const choose = async (index: number, code: string, name: string) => {
@@ -85,7 +86,7 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
   await page.getByRole("checkbox", { name: "Placa do corte", exact: true }).check();
   await page.getByRole("button", { name: "Adicionar insumo", exact: true }).click();
   await choose(1, "COLA", "Cola");
-  await field("Quantidade por peça").fill("0.01");
+  await field("Quantidade por peça").fill("0,01");
   for (const step of [cutting, assembly]) {
     await page.getByRole("textbox", { name: "Nova etapa", exact: true }).fill(step);
     await page.getByRole("button", { name: "Incluir etapa", exact: true }).click();
