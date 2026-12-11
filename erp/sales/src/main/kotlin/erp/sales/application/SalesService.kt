@@ -144,11 +144,12 @@ class SalesService(
     /** Corrige um inventário inicial digitado errado; a auditoria guarda o valor anterior e o motivo. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun correctOpening(group: GroupId, plant: PlantId, product: UUID, kits: Int, reason: Reason, actor: Actor): KitBalance {
-        catalog.product(group, product)
+        val name = catalog.product(group, product).name
         val before = stock.correctOpening(plant, product, kits)
         // Corrigir para o mesmo valor não muda o saldo: sem auditoria e sem fato.
         if (before != kits.toLong()) {
-            audit.record(actor, Correction.KIT_OPENING, "$plant/$product/$before->$kits", reason)
+            // O histórico de acessos não lê o catálogo: o alvo leva o nome do produto; o id fica para a consulta.
+            audit.record(actor, Correction.KIT_OPENING, "$plant/$product/$name/$before->$kits", reason)
             events.publishEvent(KitStockCorrected(plant, product, before, kits.toLong()))
         }
         return stock.balance(plant, product)

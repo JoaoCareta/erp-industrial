@@ -166,7 +166,8 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
             "select target,reason from access_audit where action='stock.opening.correct' and target like ?",
             "$plant/$product/%",
         )
-        assertEquals(listOf("$plant/$product/1000000->10" to "Digitei 1 milhão"), audit.map { it["target"] to it["reason"] })
+        // O histórico de acessos não lê o catálogo: o alvo leva o nome do produto, e o id fica para a consulta.
+        assertEquals(listOf("$plant/$product/Kit/1000000->10" to "Digitei 1 milhão"), audit.map { it["target"] to it["reason"] })
         // A correção tem fato próprio, com o saldo inicial antes e depois; a abertura publica só o lançamento original.
         val corrections = events.stream(KitStockCorrected::class.java).toList()
         assertEquals(listOf(KitStockCorrected(PlantId(plant), product, 1_000_000, 10)), corrections)

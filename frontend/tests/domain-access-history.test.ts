@@ -109,6 +109,7 @@ test("o histórico mostra quantidade, data, OS e cadastro como o resto da tela",
   expect(historyReason("OS 10", names)).toBe("OS-0010");
   expect(historyReason("OS 8: RC-Fim do lote de placas", names)).toBe("OS-0008: RC-Fim do lote de placas");
   expect(historyTarget(`eduk/${product}/5->6`, names)).toBe("5 → 6");
+  expect(historyTarget(`eduk/${product}/RB-Kit Teste/5->6`, names)).toBe("RB-Kit Teste · 5 → 6");
   expect(historyTarget(`eduk/${product}/1.500000->2.25`, names)).toBe("1,5 → 2,25");
   expect(historyTarget(`eduk/catalog/material/${product}`, names)).toBe("Material");
   expect(historyTarget(`eduk/catalog/part/${product}`, names)).toBe("Peça");
