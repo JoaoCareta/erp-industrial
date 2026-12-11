@@ -37,7 +37,15 @@ const directory = {
     },
   ],
   teams: [
-    { id: "t1", name: "Pintura das placas", sectorId: "s1", revision: 2, rights: ["board.open"], memberIds: ["p1"] },
+    {
+      id: "t1",
+      name: "Pintura das placas",
+      sectorId: "s1",
+      revision: 2,
+      rights: ["board.open"],
+      memberIds: ["p1"],
+      memberNames: ["Maria"],
+    },
   ],
   profiles: [
     {
@@ -236,6 +244,20 @@ test("a busca de pessoa recusada mostra o motivo e não a lista vazia", async ()
   expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
   expect((screen.getByLabelText("Buscar pessoa") as HTMLInputElement).value).toHaveLength(101);
   expect(screen.getByLabelText("Buscar pessoa").getAttribute("aria-invalid")).toBe("true");
+});
+
+/** Dia na fábrica A1-19: o cartão da equipe diz quem está nela, em ordem de nome, como a documentação promete. */
+test("o cartão da equipe lista os integrantes pelo nome", async () => {
+  const teams = [
+    { ...directory.teams[0], memberIds: ["p1", "p2"], memberNames: ["Paulo", "Ana Souza"] },
+    { id: "t2", name: "Corte", sectorId: "s1", revision: 1, rights: [], memberIds: [], memberNames: [] },
+  ];
+  renderWithPlant(<UserAdministration />, { api: server(() => ({ ...directory, teams })) });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  const card = (name: string) =>
+    within(checkNotNull(screen.getByRole("heading", { name }).closest("section"), "cartão da equipe " + name));
+  expect(card("Pintura das placas").getByText("2 pessoas: Ana Souza, Paulo")).toBeDefined();
+  expect(card("Corte").getByText("Sem integrantes")).toBeDefined();
 });
 
 test("edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente", async () => {

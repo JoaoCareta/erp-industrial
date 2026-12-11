@@ -178,6 +178,7 @@ data class JoiningMember(val managed: Boolean, val administrator: Boolean, val r
     val rules get() = legacyRules(administrator, old)
 }
 
+/** Equipe da fábrica; [memberNames] são os nomes dos integrantes, que o cartão da equipe lista. */
 data class AdminTeam(
     val id: UUID,
     val name: String,
@@ -185,6 +186,7 @@ data class AdminTeam(
     val rights: Set<String>,
     val memberIds: Set<UUID>,
     val revision: Int,
+    val memberNames: List<String> = emptyList(),
 ) {
     /** Uma criação repetida com a mesma ficha devolve a equipe já criada, desde que ela ainda não tenha sido editada. */
     fun replays(input: TeamInput) = revision == 1 && name == input.trimmedName && sectorId == input.sectorId &&

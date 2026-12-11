@@ -565,6 +565,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             .andExpect {
                 status { isOk() }
                 jsonPath("$.memberIds[0]") { value(leader) }
+                // Dia na fábrica A1-19: o cartão da equipe lista os integrantes pelo nome.
+                jsonPath("$.memberNames[0]") { value(db.queryForObject("select name from account where id=?", String::class.java, id)) }
             }
         mvc.post("$path/teams") {
             with(principal(admin))
@@ -603,6 +605,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             .andExpect {
                 status { isOk() }
                 jsonPath("$.memberIds") { isEmpty() }
+                jsonPath("$.memberNames") { isEmpty() }
                 jsonPath("$.revision") { value(2) }
             }
         mvc.get("$path/people/$id") { with(principal(admin)) }.andExpect { jsonPath("$.revision") { value(3) } }

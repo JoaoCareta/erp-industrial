@@ -130,10 +130,17 @@ private fun JdbcTemplate.teams(plant: PlantId, id: UUID?): List<AdminTeam> {
         *keys,
     ).groupBy({ it.first }, { it.second })
     val members = query(
-        """select t.id,m.account_id from access_team_member m join access_team t on t.id=m.team_id and t.plant_id=m.plant_id
-            where t.plant_id=?$only order by m.account_id""",
-        { row, _ -> row.getObject(1, UUID::class.java) to row.getObject(2, UUID::class.java) },
+        """select t.id,m.account_id,a.name from access_team_member m join access_team t on t.id=m.team_id and t.plant_id=m.plant_id
+            join account a on a.id=m.account_id where t.plant_id=?$only order by m.account_id""",
+        { row, _ -> row.getObject(1, UUID::class.java) to (row.getObject(2, UUID::class.java) to row.getString(3)) },
         *keys,
     ).groupBy({ it.first }, { it.second })
-    return teams.map { it.copy(rights = rights[it.id].orEmpty().toSet(), memberIds = members[it.id].orEmpty().toSet()) }
+    return teams.map { team ->
+        val joined = members[team.id].orEmpty()
+        team.copy(
+            rights = rights[team.id].orEmpty().toSet(),
+            memberIds = joined.map { it.first }.toSet(),
+            memberNames = joined.map { it.second },
+        )
+    }
 }

@@ -9968,6 +9968,8 @@ export interface components {
             revision: number;
             rights: string[];
             memberIds: string[];
+            /** @description Nomes dos integrantes, na ordem de memberIds. */
+            memberNames: string[];
         };
         CreateDirectoryTeam: {
             /** Format: uuid */

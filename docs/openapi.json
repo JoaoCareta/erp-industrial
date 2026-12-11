@@ -7775,9 +7775,10 @@
           "sectorId": {"type": "string"},
           "revision": {"type": "integer", "minimum": 0},
           "rights": {"type": "array", "items": {"type": "string"}},
-          "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}}
+          "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+          "memberNames": {"type": "array", "items": {"type": "string"}, "description": "Nomes dos integrantes, na ordem de memberIds."}
         },
-        "required": ["id", "name", "sectorId", "revision", "rights", "memberIds"]
+        "required": ["id", "name", "sectorId", "revision", "rights", "memberIds", "memberNames"]
       },
       "CreateDirectoryTeam": {
         "type": "object",

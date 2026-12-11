@@ -291,7 +291,7 @@ class AdministrationRulesTest {
     @Test fun directoryTravelsWithTeamsSectorsModulesAndProfiles() {
         val view = DirectoryView(
             listOf(Capability.PEOPLE_WRITE),
-            listOf(AdminTeam(uuid(1), "Corte A", "corte", setOf("planning.open"), setOf(uuid(2)), 3)),
+            listOf(AdminTeam(uuid(1), "Corte A", "corte", setOf("planning.open"), setOf(uuid(2)), 3, listOf("Ana"))),
             listOf(PlantSector("corte", "Corte", cutting = true, parameters = listOf(SectorParameter(ParameterKind.NUMBER, "Espessura")))),
             PermissionCatalog.modules.filter { it.id == "planning" },
             listOf(AdminProfile(uuid(3), "Líder", "Turno", "unit", setOf("planning.open"), 2, members = 5)),
@@ -301,7 +301,7 @@ class AdministrationRulesTest {
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
                 """"memberIds":["${uuid(
                     2,
-                )}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
+                )}"],"revision":3,"memberNames":["Ana"]}],"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
                 """"parameters":[{"kind":"number","name":"Espessura"}]}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[""" +
                 """{"key":"planning.open","label":"Consultar","bySector":false},""" +
