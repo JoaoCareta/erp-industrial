@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../packages/access/src/domain/actionLabels";
 import { fromSearch, toSearch } from "../packages/app/src/navigation";
@@ -20,6 +20,7 @@ import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/sr
 import { money } from "../packages/shared/src/format/money";
 import { displayQuantity, entryCovering } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
+import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
 import type { Route } from "../packages/shared/src/navigation/routes";
 import { keyed } from "../packages/shared/src/ui/keyed";
 
@@ -218,6 +219,28 @@ test("refresh mantém o valor na tela até a nova leitura; reload volta a consul
   await waitFor(() => expect(result.current.value).toBe("v2"));
   act(() => result.current.reload());
   expect(result.current.value).toBeNull();
+});
+
+test("a leitura recusada com o motivo do servidor guarda o motivo; a lista paginada fica de pé, vazia e com o aviso", async () => {
+  const refuse = (status: number, message?: string) => () => Promise.reject(new ApiError(status, message));
+  const filter = renderHook(() => useRead<string>(refuse(400, "Busque com até 100 caracteres."), "path"));
+  await waitFor(() => expect(filter.result.current.value).toBe("error"));
+  expect(filter.result.current.refusal).toBe("Busque com até 100 caracteres.");
+  for (const [status, message] of [
+    [500, "Falha"],
+    [403, "Acesso negado"],
+    [400, undefined],
+  ] as const) {
+    const other = renderHook(() => useRead<string>(refuse(status, message), "path"));
+    await waitFor(() => expect(other.result.current.value).toBe("error"));
+    expect(other.result.current.refusal).toBeNull();
+  }
+  const paged = renderHook(() => usePagedRead<string>(refuse(400, "Confira o período."), "list"));
+  await waitFor(() => expect(paged.result.current.items).toEqual([]));
+  const nav = render(<>{paged.result.current.nav}</>);
+  expect(nav.getByRole("alert").textContent).toBe("Confira o período.");
+  const failed = renderHook(() => usePagedRead<string>(refuse(503), "list"));
+  await waitFor(() => expect(failed.result.current.items).toBe("error"));
 });
 
 test("a mensagem do domínio vem só do corpo do contrato; o corpo padrão do servidor usa o texto da tela", async () => {

@@ -47,6 +47,14 @@ export function PageNav({
   );
 }
 
+const refusedPage: Page<never> = { items: [], next: null };
+
+/** Filtro recusado pelo servidor: a lista fica vazia com o motivo, e o resto da tela continua de pé. */
+function shownPage<T>(read: { value: Page<T> | "error" | null; refusal: string | null }, shown: Page<T> | null) {
+  if (read.refusal !== null) return refusedPage;
+  return read.value ?? shown;
+}
+
 const isPage = <T,>(value: Page<T> | "error" | null): value is Page<T> => value !== null && value !== "error";
 
 /** Lê uma lista paginada por cursor. A pilha de cursores permite voltar às páginas mais recentes. */
@@ -58,10 +66,13 @@ export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey 
   // Filtro ou página nova mantém a última página na tela até a resposta: o campo digitado não some.
   const [shown, setShown] = useState<Page<T> | null>(null);
   if (isPage(read.value) && read.value !== shown) setShown(read.value);
-  const value = read.value ?? (path === null ? null : shown);
+  const value = shownPage(read, path === null ? null : shown);
   const page = isPage(value) ? value : null;
   const nav = (
-    <PageNav cursors={cursors} next={page?.next ?? null} go={(c) => setState({ path, cursors: c })} labels={labels} />
+    <>
+      {read.refusal !== null && <p role="alert">{read.refusal}</p>}
+      <PageNav cursors={cursors} next={page?.next ?? null} go={(c) => setState({ path, cursors: c })} labels={labels} />
+    </>
   );
   return { ...read, items: page ? page.items : (value as null | "error"), nav };
 }
