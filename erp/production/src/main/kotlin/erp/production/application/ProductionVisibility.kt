@@ -120,7 +120,8 @@ class ProductionVisibility(
      */
     fun reverse(actor: Actor, plant: PlantId, id: UUID, request: UUID, report: UUID): Execution {
         val sector = sectors(plant).ofReport(orders.get(plant, id), stageReports.forOrder(plant, id), report)
-        val view = REVERSAL_VIEWS.firstOrNull { authorizer.availableScope(actor, it.open, plant).reaches(sector) } ?: unavailableOrder()
+        val board = authorizer.availableScope(actor, ProductionView.BOARD.open, plant)
+        val view = ProductionView.reversal(board, authorizer.availableScope(actor, ProductionView.ORDERS.open, plant), sector)
         val access = authorizer.require(actor, Permission.BOARD_REVERSE, plant, sector)
         val result = reversals.reverse(access.group, plant, id, request, report, access.actor, access.actorName)
         return execution(plant, viewing(actor, plant, view), view, result) ?: unavailableOrder()
@@ -194,9 +195,6 @@ class ProductionVisibility(
 
     private companion object {
         val FINANCIAL_FIELDS = listOf(ProtectedField.COSTS, ProtectedField.PRICES, ProtectedField.MARGIN)
-
-        /** As telas que mostram o estorno, na ordem em que a resposta é recortada. */
-        val REVERSAL_VIEWS = listOf(ProductionView.BOARD, ProductionView.ORDERS)
     }
 }
 

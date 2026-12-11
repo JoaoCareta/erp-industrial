@@ -10,6 +10,7 @@ import erp.production.api.StageSectors
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
+import erp.shared.kernel.notFound
 
 /**
  * Tela de produção: a chave da rota, as permissões de consultar e apontar e os campos protegidos que ela tem. O apontamento
@@ -68,6 +69,16 @@ enum class ProductionView(
 
     companion object {
         fun parse(text: String): ProductionView = ensureNotNull(keyed<ProductionView>(text)) { "Tela de produção desconhecida" }
+
+        /**
+         * Dia na fábrica, A2-15: a tela em que a pessoa vê a etapa do [sector] do estorno, o Kanban ([board]) antes de Ordens
+         * ([orders]); quem não a vê em nenhuma recebe a OS como inexistente.
+         */
+        fun reversal(board: RecordScope, orders: RecordScope, sector: String?): ProductionView = when {
+            board.reaches(sector) -> BOARD
+            orders.reaches(sector) -> ORDERS
+            else -> notFound("OS ausente nesta unidade")
+        }
     }
 }
 
