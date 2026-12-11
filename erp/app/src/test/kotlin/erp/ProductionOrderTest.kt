@@ -828,10 +828,12 @@ class ProductionOrderTest @Autowired constructor(
             "select target,reason from access_audit where action='costs.estimate.correct' and target like ?",
             "%/${first.substringAfterLast('/')}/%",
         )
+        // A1-46: o alvo diz a OS pelo número, antes da troca de valores.
+        val number = get(first)["number"].longValue()
         assertEquals(
-            listOf("0.03->0.05" to "Digitei 0,03"),
+            listOf("OS $number/0.03->0.05" to "Digitei 0,03"),
             audited.map {
-                it["target"].toString().substringAfterLast('/') to it["reason"]
+                it["target"].toString().split('/').takeLast(2).joinToString("/") to it["reason"]
             },
         )
         val unestimated = "$base/${UUID.randomUUID()}"

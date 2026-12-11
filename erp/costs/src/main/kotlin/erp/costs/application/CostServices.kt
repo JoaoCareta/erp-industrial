@@ -201,7 +201,10 @@ class InternalCostService(
         return value(plant, id)
     }
 
-    /** Corrige uma estimativa digitada errada enquanto a OS está aberta; a auditoria guarda o valor anterior e o motivo. */
+    /**
+     * Corrige uma estimativa digitada errada enquanto a OS está aberta; a auditoria guarda a OS pelo número, o valor anterior,
+     * o novo e o motivo (Dia na fábrica, A1-46).
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun correctEstimate(plant: PlantId, id: UUID, input: InternalEstimate, reason: Reason, actor: Actor): InternalValuation {
         val order = orders.lock(plant, id)
@@ -211,7 +214,8 @@ class InternalCostService(
         val (unitCost, source) = InternalCost.estimate(input)
         if (existing.hasEstimate(unitCost, source)) return value(plant, id)
         costs.correctEstimate(plant, id, unitCost, source)
-        audit.record(actor, Correction.INTERNAL_ESTIMATE, "$plant/$id/${existing.estimate.plain()}->${unitCost.plain()}", reason)
+        val change = "${existing.estimate.plain()}->${unitCost.plain()}"
+        audit.record(actor, Correction.INTERNAL_ESTIMATE, "$plant/$id/OS ${order.number}/$change", reason)
         events.publishEvent(InternalCostEstimated(plant, id))
         return value(plant, id)
     }

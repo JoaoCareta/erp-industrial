@@ -131,6 +131,21 @@ test("o histórico mostra quantidade, data, OS e cadastro como o resto da tela",
   expect(historyTarget(`eduk/catalog/part/${product}`, names)).toBe("Peça");
 });
 
+/** Dia na fábrica, A1-46: a correção da estimativa diz a OS e os valores em reais; a taxa do canal não vira "preço de referência". */
+test("a correção da estimativa diz a OS e os valores em reais, e a alteração no canal diz preço ou taxa", () => {
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  const order = "00000000-0000-0000-0000-00000000dead";
+  const estimate = "costs.estimate.correct";
+  expect(historyTarget(`eduk/${order}/OS 5/48.2->0`, names, estimate)).toBe("OS-0005 · R$ 48,20 → R$ 0,00");
+  // O registro antigo, sem a OS, também mostra os valores em reais.
+  expect(historyTarget(`eduk/${order}/0->42.35`, names, estimate)).toBe("R$ 0,00 → R$ 42,35");
+  expect(historyTarget(`eduk/${order}/5->6`, names)).toBe("5 → 6");
+  expect(historyLabel("costs.listing.change", [])).toBe("Alterou preço ou taxa do produto no canal");
+  expect(historyReason("product=Kit Casinha;channel=Marketplace;fixedOverride=300", names)).toBe(
+    "Produto: Kit Casinha · Canal: Marketplace · Taxa fixa específica: R$ 3,00",
+  );
+});
+
 /** Revalidação da V12: o perfil e o setor excluídos vêm nomeados pelo servidor; o que existe vale pelo diretório. */
 test("o histórico nomeia o perfil e o setor já excluídos pelo que o servidor manda", () => {
   const gone = "cf18840e-de1b-424e-976e-8ee66447bce8";

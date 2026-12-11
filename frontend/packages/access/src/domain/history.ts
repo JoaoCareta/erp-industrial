@@ -1,4 +1,5 @@
 import { formatDate } from "@erp/shared/format/dates";
+import { money } from "@erp/shared/format/money";
 import { orderNumber } from "@erp/shared/format/order";
 import { actionLabel, actionLabels } from "./actionLabels";
 import type { AccessModule } from "./administration";
@@ -39,7 +40,7 @@ const historyLabels: Record<string, string> = {
   "purchasing.price.change": "Alterou preço da matéria-prima",
   "sales.cancel": "Cancelou venda",
   "costs.channel.change": "Alterou canal de venda",
-  "costs.listing.change": "Alterou preço de referência",
+  "costs.listing.change": "Alterou preço ou taxa do produto no canal",
   "costs.stage-rate.change": "Alterou R$/hora das etapas",
   "costs.base-price.change": "Alterou preço base de venda",
   "engineering.catalog.remove": "Excluiu cadastro",
@@ -129,6 +130,9 @@ function shown(text: string): string {
     .replace(ONE_KIT, "1 kit");
 }
 
+/** `48.2->0` vira `R$ 48,20 → R$ 0,00`. */
+const moneyChange = (change: string) => change.split("->").map(money).join(" → ");
+
 function named(token: string, names: HistoryNames): string {
   const record = [...names.teams, ...names.profiles, ...names.sectors].find((r) => r.id === token);
   return record?.name ?? names.cited[token] ?? catalogLabel(token, names.modules) ?? words[token] ?? token;
@@ -140,16 +144,24 @@ function phrase(text: string, names: HistoryNames): string {
   return whole === text ? shown(text).replace(ID, (id) => named(id, names)) : whole;
 }
 
+/** Ações cujo alvo termina na troca de valores em reais (`48.2->0`): a tela mostra `R$ 48,20 → R$ 0,00` (A1-46). */
+const moneyTargets = new Set(["costs.estimate.correct"]);
+const MONEY_CHANGE = /^-?\d+(\.\d+)?->-?\d+(\.\d+)?$/;
+
 /**
  * O alvo sem a unidade e com nomes no lugar dos ids: `Maria · Estoque · Consultar · toda a unidade`. O id que o Acesso não
- * sabe nomear (material, produto, OS) sai do alvo: o motivo da operação traz o nome; sem nada a mostrar, fica "—".
+ * sabe nomear (material, produto, OS) sai do alvo: o motivo da operação traz o nome; sem nada a mostrar, fica "—". Na
+ * [action] com valores em reais, a troca sai em reais.
  */
-export function historyTarget(target: string, names: HistoryNames): string {
+export function historyTarget(target: string, names: HistoryNames, action = ""): string {
   // O servidor codifica o "/" e o "%" do nome num trecho do alvo (`auditSegment`): o nome sai inteiro (revalidação R2AN01).
   const parts = target.split("/").map((part) => part.replace(/%(25|2F)/g, (code) => (code === "%25" ? "%" : "/")));
   const own = parts[0] === names.plant ? parts.slice(1) : parts;
   if (own[0] === "catalog") return catalogKinds[own[1]] ?? own[1];
-  const shownParts = own.map((part) => phrase(part, names)).filter((part) => !ONLY_ID.test(part));
+  const money = moneyTargets.has(action);
+  const shownParts = own
+    .map((part) => (money && MONEY_CHANGE.test(part) ? moneyChange(part) : phrase(part, names)))
+    .filter((part) => !ONLY_ID.test(part));
   return shownParts.join(" · ") || "—";
 }
 
