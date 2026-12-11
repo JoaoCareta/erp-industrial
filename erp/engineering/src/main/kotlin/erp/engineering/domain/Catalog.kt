@@ -88,7 +88,7 @@ object CatalogRules {
     fun requireRemovable(item: Item, inSheets: Boolean) =
         ensureNoConflict(!inSheets) { "${item.value.code} está em uma ficha técnica. Desative o cadastro em vez de excluí-lo" }
 
-    /** Como [requireRemovable] para os demais registros (estoque, ordem, venda, preço, outro cadastro), que o banco barra. */
+    /** Como [requireRemovable] para os demais registros (estoque, compra, ordem, venda, outro cadastro), que o banco barra. */
     fun requireDeleted(item: Item, deleted: Boolean) =
         ensureNoConflict(deleted) { "${item.value.code} já foi usado em outros registros. Desative o cadastro em vez de excluí-lo" }
 
