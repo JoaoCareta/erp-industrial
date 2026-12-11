@@ -185,6 +185,10 @@
 .report-form label {
   margin: 0;
 }
+/* As opções do excedente ficam lado a lado dentro do formulário, que zera a margem dos rótulos. */
+.excess-choice label {
+  margin-inline-end: 1.25rem;
+}
 .report-form p {
   flex-basis: 100%;
 }

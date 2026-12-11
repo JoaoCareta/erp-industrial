@@ -83,7 +83,8 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
       <ul>
         {history.items.map((a) => (
           <li key={a.id}>
-            {a.prior} → {a.counted} · {a.reason} · {a.createdAt} · {a.actor}
+            {a.prior} → {a.counted} · {a.reason} ·{" "}
+            <time dateTime={a.createdAt}>{formatDateTime(a.createdAt, timeZone)}</time> · {a.actor}
             {a.state === "pending" ? (
               <>
                 <strong> Divergência aberta</strong>

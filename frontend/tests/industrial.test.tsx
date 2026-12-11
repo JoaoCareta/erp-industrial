@@ -601,7 +601,7 @@ test("correção identifica a conferência por data, conferente e quantidade e e
               counted: 28,
               state: "pending",
               reason: "Recontagem",
-              createdAt: "hoje",
+              createdAt: "2026-11-27T14:05:00.521272Z",
               actor: "Líder",
             },
             {
@@ -611,7 +611,7 @@ test("correção identifica a conferência por data, conferente e quantidade e e
               counted: 9,
               state: "applied",
               reason: "Outra",
-              createdAt: "hoje",
+              createdAt: "2026-11-27T15:10:00Z",
               actor: "Líder",
             },
           ]),
@@ -619,6 +619,9 @@ test("correção identifica a conferência por data, conferente e quantidade e e
   show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
   expect(await screen.findByRole("option", { name: "27/11/2026, 09:30 · Ana · 30 kits" })).toBeTruthy();
   expect(screen.queryByRole("option", { name: /rec/ })).toBeNull();
+  // A revisão mostra a data no fuso da fábrica, não o texto cru do servidor em UTC (validação dos defeitos do manual).
+  expect(await screen.findByText("27/11/2026, 11:05")).toBeTruthy();
+  expect(screen.getByText("27/11/2026, 12:10")).toBeTruthy();
   await field("Conferência original", "rec|0");
   await field("Quantidade recontada", "29");
   await screen.findByText(/Saldo projetado: 0/);
