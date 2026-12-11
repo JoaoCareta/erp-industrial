@@ -659,6 +659,36 @@ test("a OS em rascunho mostra o poupado pelas peças do estoque ao lado do neces
   expect(within(materials).getByText("20 PL")).toBeTruthy();
 });
 
+/**
+ * A placa do corte é reservada por corte inteiro, 2 placas por corte: 0,75 PL por kit × 20 kits dá 15, e a OS reserva 16. A
+ * linha do material diz por quê; a Caixa, que não é placa do corte, não ganha a nota mesmo com o necessário acima da conta.
+ */
+test("o necessário arredondado para cortes inteiros diz isso na linha do material, no rascunho e na OS liberada", async () => {
+  const plate = { materialId: "mdf", name: "Placa de MDF", unitCode: "PL", perKit: "0.75", required: "16" };
+  const box = { materialId: "cx", name: "Caixa", unitCode: "CX", perKit: "1", required: "21" };
+  const inputs = [{ materialId: "mdf", step: "Corte", piecesPerPlate: 16, platesPerCut: 2 }];
+  const cut = { ...draft, quantity: 20, materials: [plate, box], pieces: [{ ...draft.pieces[0], inputs }] };
+  availability = [
+    { ...covered[0], required: "16" },
+    { ...covered[0], materialId: "cx", name: "Caixa", unitCode: "CX", required: "21" },
+  ];
+  portal((path) => (path === base ? page([cut]) : cut));
+  await open();
+  await click(/OS-0019/);
+  const materials = await screen.findByRole("region", { name: "Materiais da ordem" });
+  const note = "Necessário arredondado para cortes inteiros, de 2 PL cada.";
+  expect(await within(materials).findByText(note)).toBeTruthy();
+  expect(within(materials).getAllByText(/arredondado para cortes inteiros/)).toHaveLength(1);
+  cleanup();
+  progress = { reports: [], materials: [{ ...idle.materials[0], initial: "16", remaining: "16" }] };
+  const live = { ...cut, status: "released", releasedAt: "2026-11-27T14:00:00Z", materials: [plate] };
+  portal((path) => (path === base ? page([live]) : live));
+  await open();
+  await click(/OS-0019/);
+  const reserved = await screen.findByRole("region", { name: "Materiais da ordem" });
+  expect(await within(reserved).findByText(note)).toBeTruthy();
+});
+
 test("a liberação recusada por falta oferece liberar mesmo assim e a OS mostra a falta", async () => {
   availability = short;
   const bodies: unknown[] = [];

@@ -521,3 +521,10 @@ fieldset.order-confirm {
     display: block;
   }
 }
+
+/* A nota da placa do corte reservada por corte inteiro, logo abaixo dos números do material. */
+.order-material-note {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.9em;
+}

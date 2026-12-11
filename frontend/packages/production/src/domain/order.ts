@@ -50,7 +50,8 @@ export type Order = CreateOrder & {
   createdAt: string;
   releasedAt: string | null;
   materials: OrderMaterial[];
-  pieces: { name: string; perKit: number; steps: OrderStep[] }[];
+  /** [inputs]: os insumos da ficha da peça; a placa do corte traz as placas por corte. */
+  pieces: { name: string; perKit: number; steps: OrderStep[]; inputs?: components["schemas"]["PieceInput"][] }[];
   /** Roteiro do produto, depois das peças; ausente quando a OS não tem. */
   productSteps?: OrderStep[];
   output?: OutputMaterial | null;
@@ -148,6 +149,18 @@ const scaled = (text: string) => {
   const units = BigInt(whole + fraction.padEnd(LEDGER_DIGITS, "0").slice(0, LEDGER_DIGITS));
   return text.startsWith("-") ? -units : units;
 };
+
+/**
+ * A nota da placa do corte reservada por corte inteiro (composição, 7.1): o "Necessário para a OS" passa de "por kit × kits"
+ * (0,75 × 20 = 15, reserva 16) e a tela diz por quê. Só a placa do corte arredonda; nos outros materiais, nada.
+ */
+export function cutRounding(order: Pick<Order, "pieces" | "quantity">, material: OrderMaterial): string | undefined {
+  const plate = order.pieces
+    .flatMap((piece) => piece.inputs ?? [])
+    .find((input) => input.materialId === material.materialId && input.platesPerCut);
+  if (!plate || scaled(material.required) <= scaled(material.perKit) * BigInt(order.quantity)) return undefined;
+  return "Necessário arredondado para cortes inteiros, de " + plate.platesPerCut + " " + material.unitCode + " cada.";
+}
 
 /** `real − previsto` de uma quantidade do servidor, em decimal exato, sem zeros à direita. */
 export function quantityDifference(actual: string, planned: string): string {

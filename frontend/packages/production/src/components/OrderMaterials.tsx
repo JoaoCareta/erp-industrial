@@ -7,6 +7,7 @@ import { useApi, useNavigate, usePermission } from "@erp/shared/session/PlantSes
 import { productionPaths } from "../api";
 import {
   closedMaterial,
+  cutRounding,
   missing,
   isNegative,
   perUnit,
@@ -76,15 +77,26 @@ export function ShortageAlert({ rows }: Readonly<{ rows: Availability }>) {
 function Planned({ order, rows }: Readonly<{ order: Order; rows: Availability }>) {
   return order.materials.map((m) => {
     const known = Array.isArray(rows) ? rows.find((r) => r.materialId === m.materialId) : undefined;
-    return <PlannedMaterial key={m.materialId} material={m} known={known} unit={perUnit(order)} />;
+    return (
+      <PlannedMaterial
+        key={m.materialId}
+        material={m}
+        known={known}
+        unit={perUnit(order)}
+        rounding={cutRounding(order, m)}
+      />
+    );
   });
 }
 
-function PlannedMaterial({
-  material: m,
-  known,
-  unit,
-}: Readonly<{ material: Order["materials"][number]; known?: MaterialAvailability; unit: string }>) {
+type PlannedProps = {
+  material: Order["materials"][number];
+  known?: MaterialAvailability;
+  unit: string;
+  rounding?: string;
+};
+
+function PlannedMaterial({ material: m, known, unit, rounding }: Readonly<PlannedProps>) {
   return (
     <div className="order-material">
       <h3>{m.name}</h3>
@@ -116,6 +128,7 @@ function PlannedMaterial({
           </>
         )}
       </dl>
+      {rounding && <p className="order-material-note">{rounding}</p>}
     </div>
   );
 }
@@ -127,15 +140,19 @@ function Reserved({ order, progress, summary }: Readonly<{ order: Order; progres
   if (progress.value === "error") return <ProductionError retry={progress.reload} />;
   if (!progress.value) return <StatusLine>Consultando reservas…</StatusLine>;
   const ended = order.status === "closed" && summary && summary !== "error" ? summary : null;
-  return progress.value.materials.map((m) => (
-    <MaterialTotals
-      key={m.materialId}
-      material={m}
-      perKit={order.materials.find((line) => line.materialId === m.materialId)?.perKit}
-      unit={perUnit(order)}
-      closed={ended ? closedMaterial(m, ended) : undefined}
-    />
-  ));
+  return progress.value.materials.map((m) => {
+    const line = order.materials.find((planned) => planned.materialId === m.materialId);
+    return (
+      <MaterialTotals
+        key={m.materialId}
+        material={m}
+        perKit={line?.perKit}
+        unit={perUnit(order)}
+        closed={ended ? closedMaterial(m, ended) : undefined}
+        rounding={line && cutRounding(order, line)}
+      />
+    );
+  });
 }
 
 /** Antes da liberação mostra o necessário; depois, a reserva e o consumo apontado e, encerrada, o devolvido. */
