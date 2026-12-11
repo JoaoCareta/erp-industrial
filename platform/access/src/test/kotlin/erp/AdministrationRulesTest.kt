@@ -31,6 +31,7 @@ import erp.access.domain.citedSectors
 import erp.access.domain.identityInUse
 import erp.access.domain.identityRefused
 import erp.access.domain.personChanges
+import erp.access.domain.profileRules
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireFreeLogin
 import erp.access.domain.requireRevision
@@ -197,6 +198,22 @@ class AdministrationRulesTest {
         val team = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("board.reverse")).validate(sectors) }
         assertEquals("Marque Consultar em Kanban para Estornar apontamento", team.message)
         TeamInput("Montagem", "corte", setOf("board.open", "board.reverse", "board.data.costs")).validate(sectors)
+    }
+
+    /** Dia na fábrica, R1-03: no histórico, a regra do perfil por setor vale nos setores das equipes, não na unidade inteira. */
+    @Test fun theHistoryRecordsTheScopeOfAProfileRule() {
+        val reverse = setOf("board.open", "board.reverse")
+        assertEquals(
+            listOf("board.open/@teams" to "inherit → allow", "board.reverse/@teams" to "inherit → allow"),
+            ruleChanges(emptyList(), profileRules(ProfileScope.SECTORS.key, reverse)),
+        )
+        assertEquals(
+            listOf("board.open/*" to "allow → inherit", "board.open/@teams" to "inherit → allow"),
+            ruleChanges(
+                AdminProfile(UUID.randomUUID(), "Turno", "", ProfileScope.UNIT.key, setOf("board.open"), 1).rules(),
+                profileRules(ProfileScope.SECTORS.key, setOf("board.open")),
+            ),
+        )
     }
 
     @Test fun teamsBelongToASectorOfThePlant() {
@@ -444,7 +461,9 @@ class AdministrationRulesTest {
             entry.copy(action = AuditAction.ACCESS_RULE.key, target = "eduk/${uuid(5)}/stock.open/*"),
             entry.copy(action = AuditAction.ACCOUNT_CREATE.key, target = "eduk/corte"),
         )
-        assertEquals(setOf("acabamento", "pintura"), citedSectors(sectors))
+        // Dia na fábrica, R1-03: os setores das equipes do perfil por setor não são um setor citado.
+        val teams = entry.copy(action = AuditAction.ACCESS_RULE.key, target = "eduk/${uuid(5)}/stock.open/@teams")
+        assertEquals(setOf("acabamento", "pintura"), citedSectors(sectors + teams))
         assertEquals("account.create", AuditAction.ACCOUNT_CREATE.toString())
     }
 

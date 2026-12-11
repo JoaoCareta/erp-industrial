@@ -2,9 +2,8 @@ package erp.access.application
 
 import erp.access.domain.AdminProfile
 import erp.access.domain.AuditAction
-import erp.access.domain.Decision
-import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
+import erp.access.domain.profileRules
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
 import erp.shared.kernel.Actor
@@ -51,8 +50,7 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
     }
 
     private fun saved(actor: Actor, plant: PlantId, id: UUID, input: ProfileInput, existing: AdminProfile?): AdminProfile {
-        val rights = { keys: Set<String> -> keys.map { PersonRule(it, null, Decision.ALLOW) } }
-        gate.logRules(actor, plant, id, rights(existing?.rights.orEmpty()), rights(input.rights))
+        gate.logRules(actor, plant, id, existing?.rules().orEmpty(), profileRules(input.scope, input.rights))
         gate.done(actor, if (existing == null) AuditAction.PROFILE_CREATE else AuditAction.PROFILE_UPDATE, plant, id)
         return profiles.profile(plant, id) ?: notFound(PROFILE_MISSING)
     }

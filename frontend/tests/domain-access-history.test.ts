@@ -84,6 +84,10 @@ test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
   expect(historyTarget(`eduk/${person}`, known)).toBe("Maria");
   expect(historyTarget("eduk/b-setor-limpeza", known)).toBe("B Setor Limpeza");
   expect(historyTarget(`eduk/${person}/stock.open/*`, known)).toBe("Maria · Estoque · Consultar · toda a unidade");
+  // Dia na fábrica, R1-03: a regra do perfil por setor vale nos setores das equipes da pessoa, não na unidade inteira.
+  expect(historyTarget(`eduk/${profile}/stock.open/@teams`, known)).toBe(
+    "Produção · Estoque · Consultar · só nos setores das equipes da pessoa",
+  );
   expect(historyTarget(`eduk/${person}/stock.open/b-setor-limpeza`, known)).toBe(
     "Maria · Estoque · Consultar · B Setor Limpeza",
   );

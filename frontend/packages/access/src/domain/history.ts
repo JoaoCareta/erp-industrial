@@ -84,6 +84,8 @@ export type HistoryNames = {
 /** Palavras que o servidor grava no alvo e nas trocas do motivo, como a tela as mostra. */
 const words: Record<string, string> = {
   "*": "toda a unidade",
+  // Dia na fábrica, R1-03: a regra do perfil por setor.
+  "@teams": "só nos setores das equipes da pessoa",
   "-": "sem perfil",
   allow: "permitido",
   deny: "negado",

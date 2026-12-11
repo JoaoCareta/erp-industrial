@@ -137,6 +137,13 @@ data class ProfileInput(
     }
 }
 
+/** O setor das regras de um perfil por setor no histórico: os setores das equipes da pessoa (dia na fábrica, R1-03). */
+const val TEAM_SECTORS = "@teams"
+
+/** Os direitos do perfil como regras, para o histórico: no alcance `sectors`, valem nos setores das equipes ([TEAM_SECTORS]). */
+fun profileRules(scope: String, rights: Set<String>) =
+    rights.map { PersonRule(it, TEAM_SECTORS.takeIf { scope == ProfileScope.SECTORS.key }, Decision.ALLOW) }
+
 data class AdminProfile(
     val id: UUID,
     val name: String,
@@ -149,6 +156,9 @@ data class AdminProfile(
 ) {
     fun replays(input: ProfileInput) = revision == 1 && name == input.trimmedName && description == input.trimmedDescription &&
         scope == input.scope && rights == input.rights
+
+    /** Os direitos como regras, para o histórico ([profileRules]). */
+    fun rules() = profileRules(scope, rights)
 }
 
 data class TeamInput(
@@ -253,7 +263,7 @@ fun citedIds(entries: List<AuditEntry>): Set<UUID> =
 /** Os setores citados pelo código: o alvo das ações de setor e o setor da regra de acesso (`{pessoa}/stock.open/pintura`). */
 fun citedSectors(entries: List<AuditEntry>): Set<String> = entries.mapNotNull { entry ->
     entry.target.substringAfterLast('/').takeIf {
-        entry.action.startsWith("sector.") || (entry.action == AuditAction.ACCESS_RULE.key && it != "*")
+        entry.action.startsWith("sector.") || (entry.action == AuditAction.ACCESS_RULE.key && it != "*" && it != TEAM_SECTORS)
     }
 }.toSet()
 
