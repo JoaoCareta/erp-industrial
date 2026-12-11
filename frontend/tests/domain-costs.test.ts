@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import {
   actualRate,
   asUnits,
+  channelNameKey,
+  costInputsRefusal,
   isPartial,
   isPercent,
   negotiate,
@@ -310,4 +312,24 @@ test("visão parcial quando algum campo financeiro está oculto", () => {
   expect(isPartial({ ...channel, visibleFields: { costs: false, prices: true, margin: true } })).toBe(true);
   expect(isPartial({ ...channel, visibleFields: { costs: true, prices: false, margin: true } })).toBe(true);
   expect(isPartial({ ...channel, visibleFields: { costs: true, prices: true, margin: false } })).toBe(true);
+});
+
+/** Dia na fábrica, A1-32: o custo por kit recusa antes de enviar o valor acima do teto, com o campo a marcar. */
+test("custo por kit: o R$/hora ou o serviço externo acima do teto é recusado com o campo; o vazio fica com o navegador", () => {
+  const over = "1000000000.01";
+  const inputs = (rate: string, external: string) => ({
+    method: "average",
+    external,
+    stages: [{ name: "Corte", rate }],
+  });
+  const refusal = { text: "Informe um valor de até R$ 1.000.000.000,00." };
+  expect(costInputsRefusal(inputs("10", "1000000000"))).toBeNull();
+  expect(costInputsRefusal(inputs("", ""))).toBeNull();
+  expect(costInputsRefusal(inputs(over, over))).toEqual({ field: "r0", ...refusal });
+  expect(costInputsRefusal(inputs("10", over))).toEqual({ field: "external", ...refusal });
+});
+/** Dia na fábrica, A1-31: a chave do nome do canal, como a do servidor. */
+test("o nome do canal compara sem caixa, acento nem espaço nas pontas", () => {
+  expect(channelNameKey(" Shópee ")).toBe(channelNameKey("SHOPEE"));
+  expect(channelNameKey("Feira")).not.toBe(channelNameKey("Fera"));
 });

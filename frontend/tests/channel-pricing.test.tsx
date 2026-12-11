@@ -146,6 +146,21 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
     referencePrice: "28.00",
   });
 });
+/** Dia na fábrica, A1-32: o serviço externo acima do teto diz o limite e marca o campo, como os outros valores em reais. */
+test("o serviço externo acima do teto diz o limite, marca o campo e não envia a simulação", async () => {
+  const { api } = fixture();
+  await openProduct();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
+  const external = () => screen.getByLabelText("Serviço externo por kit (R$)");
+  fireEvent.change(external(), { target: { value: "1000000000,01" } });
+  fireEvent.click(button("Calcular custo"));
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe um valor de até R$ 1.000.000.000,00.");
+  expect(external().getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith("costs/products/p/versions/1/simulation", "POST", expect.anything());
+  fireEvent.change(external(), { target: { value: "5" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(external().getAttribute("aria-invalid")).toBe("false");
+});
 
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });

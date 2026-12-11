@@ -6,7 +6,7 @@ import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, simulate, type CostedProduct, type Quote } from "../api";
 import { formText } from "@erp/shared/ui/forms";
-import type { CostInputs } from "../domain/pricing";
+import { costInputsRefusal, type CostInputs } from "../domain/pricing";
 import { changedRates, RatesLine, refusedStage, saveRates, type RatesOutcome } from "./PlantStageRates";
 import { QuoteMemory } from "./QuoteMemory";
 
@@ -137,7 +137,8 @@ export function CostForm({ product, quote, onCost, canManage, onRatesSaved, rate
   const api = useApi();
   const stages = useStages(product);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  /** A recusa do cálculo: o campo acima do teto, marcado e sem envio, ou a falha do servidor, sem campo. */
+  const [error, setError] = useState<{ field?: string; text: string } | null>(null);
   const revision = useRef(0);
   const discard = useCallback(() => {
     revision.current++;
@@ -152,14 +153,16 @@ export function CostForm({ product, quote, onCost, canManage, onRatesSaved, rate
   async function submit(form: HTMLFormElement) {
     const inputs = inputsOf(form, names);
     const current = revision.current;
-    setBusy(true);
-    setError(false);
+    const refusal = costInputsRefusal(inputs);
     onCost(null);
+    if (refusal) return setError(refusal);
+    setBusy(true);
+    setError(null);
     try {
       const value = await simulate(api, product.productId, String(product.version), inputs);
       if (current === revision.current) onCost({ inputs, quote: value });
     } catch {
-      setError(true);
+      setError({ text: "Não foi possível calcular o custo. Confira os valores e tente novamente." });
     } finally {
       setBusy(false);
     }
@@ -170,7 +173,7 @@ export function CostForm({ product, quote, onCost, canManage, onRatesSaved, rate
         onChange={() => {
           revision.current++;
           onCost(null);
-          setError(false);
+          setError(null);
           saved.clear();
         }}
         onSubmit={(e) => {
@@ -198,7 +201,7 @@ export function CostForm({ product, quote, onCost, canManage, onRatesSaved, rate
                   key={rates[name]}
                   name={"r" + i}
                   required
-                  aria-invalid={refusedStage(saved.outcome, name)}
+                  aria-invalid={refusedStage(saved.outcome, name) || error?.field === "r" + i}
                   defaultValue={rates[name] ? moneyText(rates[name]) : ""}
                 />
               </label>
@@ -207,14 +210,14 @@ export function CostForm({ product, quote, onCost, canManage, onRatesSaved, rate
           <div className="row pricing-fields">
             <label>
               Serviço externo por kit (R$)
-              <AmountInput name="external" defaultValue="0" required />
+              <AmountInput name="external" defaultValue="0" required aria-invalid={error?.field === "external"} />
             </label>
             <button type="submit">Calcular custo</button>
             <SaveRates shown={canManage} outcome={saved.outcome} />
           </div>
         </fieldset>
       </form>
-      {error && <p role="alert">Não foi possível calcular o custo. Confira os valores e tente novamente.</p>}
+      {error && <p role="alert">{error.text}</p>}
       {quote && <QuoteMemory quote={quote} />}
     </>
   );
