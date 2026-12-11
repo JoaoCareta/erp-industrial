@@ -414,3 +414,23 @@ test("o subproduto com ficha publicada não leva preço no cadastro: o aviso diz
   const reads = api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("subproducts/"));
   expect(new Set(reads)).toEqual(new Set(["subproducts/pintada/versions", "subproducts/solta/versions"]));
 });
+
+test("o preço acima do teto para antes de salvar o cadastro, com o campo marcado e o aviso do teto", async () => {
+  const paths: string[] = [];
+  const api = catalogApi((path, body) => {
+    paths.push(path);
+    return { id: "pinus", kind: "material", value: body };
+  });
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  type("Unidade de referência", "un");
+  const price = () => screen.getByLabelText("Preço por unidade (R$ por UN)");
+  type("Preço por unidade (R$ por UN)", "99999999999999");
+  await submit();
+  expect(screen.getByRole("alert").textContent).toBe("Informe o preço por unidade de até R$ 1.000.000.000,00.");
+  expect(price().getAttribute("aria-invalid")).toBe("true");
+  expect(paths).toEqual([]);
+  type("Preço por unidade (R$ por UN)", "1000000000");
+  expect(price().getAttribute("aria-invalid")).toBe("false");
+  await submit();
+  expect(paths).toEqual(["catalog/material", "purchases/prices/pinus"]);
+});

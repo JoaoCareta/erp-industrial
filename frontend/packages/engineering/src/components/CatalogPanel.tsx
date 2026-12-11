@@ -92,7 +92,8 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
           e.preventDefault();
           const classified = withClassification(kind, value);
           const done = (editing ? "Alterações salvas: " : "Cadastro salvo: ") + value.code + " · " + value.name;
-          const saved = save(stored, id, photo === undefined ? classified : { ...classified, photo });
+          const body = photo === undefined ? classified : { ...classified, photo };
+          const saved = price.check().then(() => save(stored, id, body));
           send(
             saved.then((item) => price.save(item, reset)),
             (note) => done + note,

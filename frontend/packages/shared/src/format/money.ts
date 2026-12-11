@@ -3,6 +3,8 @@ export const WHOLE_BPS = 10_000;
 const WHOLE = BigInt(WHOLE_BPS);
 /** O teto de um preço ou custo unitário, em centavos: o `Caps.UNIT_PRICE` do back, R$ 1 bilhão. */
 export const UNIT_PRICE_CENTS = 100_000_000_000;
+/** O valor em reais (texto canônico) acima do teto do preço unitário do back. */
+export const aboveUnitPrice = (value: string) => minorUnits(value) > BigInt(UNIT_PRICE_CENTS);
 /** Casas dos centavos. */
 export const CENT_DIGITS = 2;
 /** A metade do divisor, no arredondamento ao mais próximo. */
