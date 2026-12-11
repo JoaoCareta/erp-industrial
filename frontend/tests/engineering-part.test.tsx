@@ -242,7 +242,7 @@ test("peças por placa é inteira a partir de 1: o zero fica marcado e o rascunh
     change("Peças por placa", typed);
     expect(plates().value).toBe(typed);
     expect(plates().getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByRole("alert").textContent).toBe("Informe um número inteiro a partir de 1.");
+    expect(screen.getByRole("alert").textContent).toBe("Informe um número inteiro de 1 a 100.000.");
   }
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
@@ -254,4 +254,27 @@ test("peças por placa é inteira a partir de 1: o zero fica marcado e o rascunh
     fireEvent.click(button("Salvar rascunho"));
   });
   expect(write).toHaveBeenCalledWith("parts/chale/drafts", "POST", expect.objectContaining({ piecesPerPlate: 3 }));
+});
+
+test("peças por placa tem o teto do servidor: acima de 100.000 fica marcada e nada sai com número diferente do digitado", async () => {
+  const { write } = await openPart([], ["engineering.edit"]);
+  fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "placa" } });
+  fireEvent.click(button("PBP · Placa branca pintada"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
+  const plates = () => screen.getByLabelText<HTMLInputElement>("Peças por placa");
+  for (const typed of ["99999999999999999999", "100001"]) {
+    change("Peças por placa", typed);
+    expect(plates().value).toBe(typed);
+    expect(plates().getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toBe("Informe um número inteiro de 1 a 100.000.");
+    await act(async () => {
+      fireEvent.click(button("Salvar rascunho"));
+    });
+    expect(write).not.toHaveBeenCalled();
+  }
+  change("Peças por placa", "100000");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith("parts/chale/drafts", "POST", expect.objectContaining({ piecesPerPlate: 100000 }));
 });

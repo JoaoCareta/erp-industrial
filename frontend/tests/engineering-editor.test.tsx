@@ -561,7 +561,7 @@ test("a quantidade por kit da peça é inteira: esvazia, não põe zero à esque
     type(typed);
     expect(quantity().value).toBe(typed);
     expect(quantity().getAttribute("aria-invalid")).toBe("true");
-    expect(piece().getByRole("alert").textContent).toBe("Informe um número inteiro a partir de 1.");
+    expect(piece().getByRole("alert").textContent).toBe("Informe um número inteiro de 1 a 100.000.");
   }
   // O que passa do navegador para na tela: nada vai ao servidor com um número diferente do digitado.
   await act(async () => {
@@ -578,5 +578,30 @@ test("a quantidade por kit da peça é inteira: esvazia, não põe zero à esque
     "products/kit/drafts",
     "POST",
     expect.objectContaining({ pieces: [{ partId: "casa", quantity: 12, steps: [] }] }),
+  );
+});
+
+test("a quantidade por kit da peça tem o teto do servidor: acima de 100.000 fica marcada, com o teto no aviso, e nada sai", async () => {
+  const write = await openProduct(true, [{ partId: "casa", quantity: 2, steps: [] }]);
+  const quantity = () => piece().getByLabelText<HTMLInputElement>("Quantidade por kit");
+  for (const typed of ["99999999999999999999", "2147483648", "100001"]) {
+    fireEvent.change(quantity(), { target: { value: typed } });
+    expect(quantity().value).toBe(typed);
+    expect(quantity().getAttribute("aria-invalid")).toBe("true");
+    expect(piece().getByRole("alert").textContent).toBe("Informe um número inteiro de 1 a 100.000.");
+    await act(async () => {
+      fireEvent.click(button("Salvar rascunho"));
+    });
+    expect(write).not.toHaveBeenCalled();
+  }
+  fireEvent.change(quantity(), { target: { value: "100000" } });
+  expect(quantity().getAttribute("aria-invalid")).toBe("false");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith(
+    "products/kit/drafts",
+    "POST",
+    expect.objectContaining({ pieces: [{ partId: "casa", quantity: 100000, steps: [] }] }),
   );
 });

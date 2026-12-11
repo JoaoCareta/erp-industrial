@@ -10,6 +10,7 @@ import {
   isPiece,
   isRouted,
   lineRoute,
+  PIECES_PER_KIT_MAX,
   type MaterialLine,
   type Piece,
 } from "../domain/sheet";
@@ -32,6 +33,7 @@ function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace
       <IntegerInput
         label="Quantidade por kit"
         min={1}
+        max={PIECES_PER_KIT_MAX}
         required
         value={item.quantity || undefined}
         onInteger={(quantity) => replace({ ...item, quantity: quantity ?? 0 })}

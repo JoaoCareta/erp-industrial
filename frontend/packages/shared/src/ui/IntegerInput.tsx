@@ -1,27 +1,39 @@
 import React, { useId, useState } from "react";
+import { displayInteger } from "../format/quantity";
 
-type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange" | "min" | "pattern"> & {
+type Props = Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "type" | "value" | "onChange" | "min" | "max" | "pattern"
+> & {
   label: React.ReactNode;
   value: number | undefined;
-  /** O inteiro digitado; `undefined` com o campo vazio ou fora do formato. */
+  /** O inteiro digitado; `undefined` com o campo vazio ou fora da faixa. */
   onInteger: (value: number | undefined) => void;
-  min?: number;
+  /** A faixa que o servidor aceita para o campo. */
+  min: number;
+  max: number;
 };
 
 const DIGITS = /^\d+$/;
 
 /**
  * Campo de número inteiro (peças, kits): esvazia, tira o zero à esquerda e nunca troca o número digitado. Ponto, vírgula ou
- * valor abaixo de [min] ficam na tela como foram digitados, marcados com o aviso, e o formulário não envia.
+ * valor fora de [min]..[max] ficam na tela como foram digitados, marcados com o aviso da faixa, e o formulário não envia.
  */
-export function IntegerInput({ label, value, onInteger, min = 0, ...props }: Readonly<Props>) {
+export function IntegerInput({ label, value, onInteger, min, max, ...props }: Readonly<Props>) {
   const [draft, setDraft] = useState<string | null>(null);
   const hint = useId();
-  const parse = (text: string) => (DIGITS.test(text) && Number(text) >= min ? Number(text) : undefined);
+  const parse = (text: string) => {
+    const number = Number(text);
+    return DIGITS.test(text) && number >= min && number <= max ? number : undefined;
+  };
   // O rascunho fica enquanto é o próprio valor, ou enquanto ainda não é um número; um valor novo de fora o substitui.
   const typing = draft !== null && (parse(draft) === undefined || parse(draft) === value);
   const text = typing ? draft : (value?.toString() ?? "");
-  const refusal = text !== "" && parse(text) === undefined ? "Informe um número inteiro a partir de " + min + "." : "";
+  const refusal =
+    text !== "" && parse(text) === undefined
+      ? "Informe um número inteiro de " + displayInteger(min) + " a " + displayInteger(max) + "."
+      : "";
   // O aviso fica fora do rótulo, para não entrar no nome do campo.
   return (
     <>
