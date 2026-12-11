@@ -99,8 +99,18 @@ function Summary({ filter, unit, revision }: Readonly<{ filter: PurchaseFilter; 
           </>
         )}
       </p>
+      {/*
+       * O resumo não diz qual compra define o preço em uso, só o valor e o dia: toda compra registrada ou estornada (revision)
+       * recomeça o Alterar preço, e o aviso de que a compra continua valendo não sobrevive a outra compra do mesmo preço.
+       */}
       {s.amount != null && (
-        <MaterialPrice materialId={filter.material} unit={unit} price={s.priceInUse ?? null} saved={summary.refresh} />
+        <MaterialPrice
+          key={filter.material + ":" + revision}
+          materialId={filter.material}
+          unit={unit}
+          price={s.priceInUse ?? null}
+          saved={summary.refresh}
+        />
       )}
     </>
   );
