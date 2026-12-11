@@ -4,10 +4,10 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { costPaths, saveStageRates, simulate, type CostedProduct, type Quote } from "../api";
+import { costPaths, simulate, type CostedProduct, type Quote } from "../api";
 import { formText } from "@erp/shared/ui/forms";
 import type { CostInputs } from "../domain/pricing";
-import { changedRates } from "./PlantStageRates";
+import { changedRates, RatesLine, refusedStage, saveRates, type RatesOutcome } from "./PlantStageRates";
 import { QuoteMemory } from "./QuoteMemory";
 
 /** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
@@ -50,14 +50,6 @@ const SAVE_RATES = "rates";
 /** A mesma taxa salva: as duas ausentes, ou o mesmo número ("12.5" e "12.50"). */
 const sameRate = (a?: string, b?: string) => (a === undefined || b === undefined ? a === b : Number(a) === Number(b));
 
-type RatesOutcome = "saved" | "unchanged" | "failed" | null;
-
-const ratesOutcomes = {
-  saved: <output>R$/hora salvo para a fábrica.</output>,
-  unchanged: <output>Nenhum R$/hora alterado.</output>,
-  failed: <p role="alert">Não foi possível salvar o R$/hora. Confira os valores e tente novamente.</p>,
-};
-
 /**
  * Salvar R$/hora envia o formulário, como o Calcular custo: o que foi salvo não fica como informação não salva da tela. Só
  * para quem configura Custos e vê os custos.
@@ -69,7 +61,7 @@ function SaveRates({ shown, outcome }: Readonly<{ shown: boolean; outcome: Rates
       <button type="submit" value={SAVE_RATES}>
         Salvar R$/hora
       </button>
-      {outcome && ratesOutcomes[outcome]}
+      <RatesLine outcome={outcome} />
     </>
   );
 }
@@ -111,19 +103,16 @@ function useSavedRates({ product, revision, route, changed, saved }: SavedRates)
   async function save(form: HTMLFormElement, names: string[]) {
     const sent = changedRates(form, names, rates);
     setOutcome(null);
-    if (!Object.keys(sent).length) return setOutcome("unchanged");
-    try {
-      await saveStageRates(api, sent);
+    const outcome = await saveRates(api, sent, "R$/hora salvo para a fábrica.");
+    setOutcome(outcome);
+    if (outcome?.ok && Object.keys(sent).length) {
       // O salvo vale na hora, sem descartar o custo: os campos já mostram estas taxas.
       filled.current = { ...rates, ...sent };
       read.setValue(filled.current);
-      setOutcome("saved");
       saved?.();
-    } catch {
-      setOutcome("failed");
     }
   }
-  return { loading: keepsRates && read.value === null, rates, outcome, save };
+  return { loading: keepsRates && read.value === null, rates, outcome, save, clear: () => setOutcome(null) };
 }
 
 type Props = {
@@ -182,6 +171,7 @@ export function CostForm({ product, quote, onCost, canManage, onRatesSaved, rate
           revision.current++;
           onCost(null);
           setError(false);
+          saved.clear();
         }}
         onSubmit={(e) => {
           e.preventDefault();
@@ -208,6 +198,7 @@ export function CostForm({ product, quote, onCost, canManage, onRatesSaved, rate
                   key={rates[name]}
                   name={"r" + i}
                   required
+                  aria-invalid={refusedStage(saved.outcome, name)}
                   defaultValue={rates[name] ? moneyText(rates[name]) : ""}
                 />
               </label>

@@ -587,6 +587,38 @@ test("salvar o R$/hora conta como envio e a tela não fica com informação não
   expect(screen.queryByText("R$ 6,16")).toBeNull();
 });
 
+test("o R$/hora acima do teto para na tela com o campo marcado, e a recusa do servidor vem com o motivo dele", async () => {
+  const { api } = fixture();
+  await openProduct();
+  const puts = () => api.mock.calls.filter(([path, method]) => path === "costs/stage-rates" && method === "PUT");
+  const product = () => screen.getByLabelText("R$/hora em Corte");
+  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
+  const listed = () => within(form).getByLabelText("Corte (R$/hora)");
+  const cap = "Informe o R$/hora de Corte de até R$ 1.000.000.000,00.";
+  fireEvent.change(product(), { target: { value: "99999999999999" } });
+  fireEvent.click(button("Salvar R$/hora"));
+  expect(await screen.findByText(cap)).toBeTruthy();
+  expect(product().getAttribute("aria-invalid")).toBe("true");
+  fireEvent.change(listed(), { target: { value: "99999999999999" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  expect(await within(form).findByText(cap)).toBeTruthy();
+  expect(listed().getAttribute("aria-invalid")).toBe("true");
+  expect(puts()).toEqual([]);
+  // Corrigido o valor, a recusa e a marca saem antes de salvar de novo.
+  fireEvent.change(listed(), { target: { value: "20" } });
+  expect(within(form).queryByText(cap)).toBeNull();
+  expect(listed().getAttribute("aria-invalid")).toBe("false");
+  const answer = checkNotNull(api.getMockImplementation(), "a API do fixture");
+  const reason = "Informe o R$/hora de Corte com até duas casas decimais";
+  api.mockImplementation(async (path, method, body) => {
+    if (path === "costs/stage-rates" && method === "PUT") throw new ApiError(400, reason);
+    return answer(path, method, body);
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  expect(await within(form).findByText(reason)).toBeTruthy();
+  expect(listed().getAttribute("aria-invalid")).toBe("true");
+});
+
 test("quem só simula calcula o custo sem salvar o R$/hora da fábrica", async () => {
   const { api } = fixture(undefined, false);
   await openProduct();
