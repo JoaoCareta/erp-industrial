@@ -133,3 +133,48 @@ test("o retorno antes do envio ou acima do que está com o terceiro é recusado 
   expect(screen.getByLabelText("Devolvidas").getAttribute("aria-invalid")).toBe("true");
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
+
+test("cada registro deixa uma confirmação só: a remessa não repete a do formulário e o complemento tira a do retorno", async () => {
+  const open = {
+    ...lot,
+    contractUnit: "piece",
+    releaseOnCompletion: true,
+    withPartner: 2,
+    pending: 3,
+    supplements: [],
+  };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return {};
+    if (path === "outsourcing/summary") return [];
+    if (path === "outsourcing/orders") return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true }];
+    if (path.startsWith("outsourcing/")) return open;
+    return path === "outsourcing" ? { items: [open], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage lotId="lot" />, { api, actions: ["outsourcing.write"] });
+  const fill = (values: Record<string, string>) => {
+    for (const [label, value] of Object.entries(values))
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  };
+  fireEvent.click(await screen.findByText("Nova remessa"));
+  await act(async () => {
+    fill({ "OS e serviço": "os|kit", Terceiro: "Montadora", "Data de envio": "2026-12-10" });
+    fill({ "Quantidade enviada": "1", "Valor unitário do serviço": "4,50" });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar remessa" }));
+  });
+  expect(await screen.findAllByText("Remessa registrada.")).toHaveLength(1);
+  expect(screen.queryByText("Registro confirmado.")).toBeNull();
+  await act(async () => {
+    fill({ "Data do retorno": "2026-12-05", Devolvidas: "1", "Perda confirmada": "0", Observação: "Parcial" });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar retorno ou perda" }));
+  });
+  expect(await screen.findByText("Retorno do lote 1 registrado.")).toBeTruthy();
+  expect(screen.queryByText("Remessa registrada.")).toBeNull();
+  fireEvent.click(screen.getByText("Repor perdas do lote 1"));
+  await act(async () => {
+    fill({ "Data do complemento": "2026-12-06", "Quantidade de reposição": "1", "Motivo do complemento": "Reposição" });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar complemento" }));
+  });
+  expect(await screen.findByText("Complemento do lote 1 registrado.")).toBeTruthy();
+  expect(screen.queryByText("Retorno do lote 1 registrado.")).toBeNull();
+  expect(screen.queryByText("Registro confirmado.")).toBeNull();
+});

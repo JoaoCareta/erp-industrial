@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { LastAction } from "@erp/shared/ui/EntryArea";
 import { orderNumber } from "@erp/production";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -16,7 +17,6 @@ import {
 } from "../domain/lots";
 import { LotDetail, LotQuantities } from "./LotDetail";
 import "../lots.css";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 /** Totais de todos os lotes, somados pelo servidor: a lista ao lado mostra só uma página. */
 function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
@@ -117,16 +117,9 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const orders = useRead<SourceOrder[]>(api, canWrite ? outsourcingPaths.orders : null);
   const sourceOrders = Array.isArray(orders.value) ? orders.value : [];
   const { summary, shipments, rows, empty, query, search, select, lot, refresh } = useLots(lotId);
-  const [confirmation, setConfirmation] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-  /**
-   * Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. Cada tentativa começa com
-   * `confirmed("")`: a confirmação anterior some, e só fica a mensagem da última ação.
-   */
-  const confirmed = (message: string) => {
-    setConfirmation(message);
-    if (message) heading.current?.focus();
-  };
+  /** Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. */
+  const focus = () => heading.current?.focus();
   if (orders.value === "error" || shipments.items === "error" || summary.value === "error")
     return (
       <ReadError
@@ -138,30 +131,22 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
       />
     );
   if (!shipments.items || !summary.value) return <p>Consultando remessas…</p>;
+  // Só a confirmação da última ação fica, a do formulário que registrou (Dia na fábrica, A1-43).
   return (
-    <>
+    <LastAction>
       <Overview summary={summary.value} />
       <section className="lot-section">
         <h2 ref={heading} tabIndex={-1}>
           Detalhe do lote
         </h2>
-        {confirmation && <StatusLine>{confirmation}</StatusLine>}
         <label>
           Pesquisar OS, peça ou terceiro <input value={query} onChange={(e) => search(e.target.value)} />
         </label>
         <div className="lot-layout">
-          <LotNav
-            rows={rows}
-            opened={lot?.id}
-            open={(id) => {
-              select(id);
-              setConfirmation("");
-            }}
-            empty={empty}
-          >
+          <LotNav rows={rows} opened={lot?.id} open={select} empty={empty}>
             {shipments.nav}
           </LotNav>
-          {lot && <LotDetail key={lot.id} lot={lot} refresh={refresh} confirmed={confirmed} />}
+          {lot && <LotDetail key={lot.id} lot={lot} refresh={refresh} focus={focus} />}
         </div>
       </section>
       {canWrite && (
@@ -178,17 +163,17 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
               { name: "quantity", label: "Quantidade enviada", kind: "integer", min: "1" },
               { name: "unitPrice", label: "Valor unitário do serviço", kind: "money" },
             ]}
+            confirmation="Remessa registrada."
             submit={async (id, { piece, ...v }) => {
-              confirmed("");
               await dispatchLot(api, id, { ...v, ...serviceOf(String(piece)) });
               select(id);
               search("");
-              confirmed("Remessa registrada.");
+              focus();
             }}
             done={refresh}
           />
         </details>
       )}
-    </>
+    </LastAction>
   );
 }

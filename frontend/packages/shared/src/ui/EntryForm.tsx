@@ -75,6 +75,8 @@ type Props = {
    * mínima): o campo [EntryRefusal.name] fica marcado, o motivo aparece e nada é enviado.
    */
   check?: (values: Raw) => EntryRefusal | null;
+  /** A confirmação do registro, como "Remessa registrada."; sem ela, "Registro confirmado.". */
+  confirmation?: string;
   /** Identifica o rascunho que preencheu o formulário: `onDraftConfirmed` só roda para um comando nascido dele. */
   draftKey?: string;
   onDraftConfirmed?: () => void;
@@ -143,7 +145,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     setValues({});
     if (props.draftKey !== undefined && intent.draftKey === props.draftKey) props.onDraftConfirmed?.();
     done();
-    inform("Registro confirmado.");
+    inform(props.confirmation ?? "Registro confirmado.");
   }
   async function send(form: HTMLFormElement) {
     const intent = pending ?? createIntent(props, read(form, shownFields));
