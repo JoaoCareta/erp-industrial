@@ -186,3 +186,31 @@ test("o estorno de compra confirma mesmo depois de o formulário sair da tela", 
   expect(screen.queryByText("Estornar compra")).toBeNull();
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
 });
+
+test("só a confirmação da última ação fica na tela: a compra registrada e cada estorno tiram a anterior", async () => {
+  const rows = [
+    { ...purchase("c1", "Serraria"), reversed: false },
+    { ...purchase("c2", "Madeireira"), reversed: false },
+  ];
+  const api = vi.fn(async (path: string, method?: string) => {
+    const reversed = rows.find((row) => path === "purchases/" + row.id + "/reversal");
+    if (reversed) reversed.reversed = true;
+    if (method === "PUT") return {};
+    if (path === "purchases/materials") return [material];
+    return { items: rows.map((row) => ({ ...row })), next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "Serraria");
+  await field("Data da compra", "2026-11-27");
+  await field("Quantidade comprada", "10");
+  await field("Valor total (R$)", "140");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  expect(await screen.findAllByText("Registro confirmado.")).toHaveLength(1);
+  for (const reversals of [1, 2]) {
+    fireEvent.click(screen.getAllByText("Estornar compra")[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Confirmar estorno" })[0]);
+    await waitFor(() => expect(screen.getAllByText(/· Estornada/)).toHaveLength(reversals));
+    expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
+  }
+});

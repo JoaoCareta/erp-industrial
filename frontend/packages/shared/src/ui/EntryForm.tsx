@@ -3,7 +3,7 @@ import { refusalDetail } from "../api/http";
 import { isRecord } from "../commands/intent";
 import { useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { usePlantSession } from "../session/PlantSession";
-import { useAreaReport } from "./EntryArea";
+import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
 import { convertEntry, decimalRefusal, type EntryField, type EntryValues, type Raw } from "./entryValues";
 import { formText } from "./forms";
@@ -113,10 +113,12 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     setMessage(text);
   };
   const report = useAreaReport();
+  const action = useLastAction();
   /** A mensagem também vai para a área em volta, que a mantém quando a última ação tira o formulário da tela. */
   const setMessage = (text: string) => {
     show(text);
     report(text);
+    action.claim(text);
   };
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
   const hint = preview?.(values, pending?.payload ?? pending?.values);
@@ -187,7 +189,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
       <button type="submit" disabled={disabled(props, values, command)}>
         {pending ? "Reenviar " + label.toLowerCase() : label}
       </button>
-      {message && <StatusLine>{message}</StatusLine>}
+      {action.visible(message) && <StatusLine>{message}</StatusLine>}
     </form>
   );
 }

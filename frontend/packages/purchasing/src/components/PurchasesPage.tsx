@@ -4,6 +4,7 @@ import { displayQuantity } from "@erp/shared/format/quantity";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
+import { LastAction } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import {
@@ -143,8 +144,9 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
   if (!materials.value || !history.items) return <p>Consultando compras…</p>;
   const all = materials.value;
   const refused = history.refusal !== null;
+  // O registro e cada estorno do histórico são ações da mesma tela: só a confirmação da última fica (V09).
   return (
-    <>
+    <LastAction>
       {canWrite && <PurchaseForm materials={all} done={reload} />}
       <h2>Histórico de compras</h2>
       {selected && <button onClick={() => setSelected("")}>Ver todas as compras</button>}
@@ -159,6 +161,6 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
       )}
       <History purchases={history.items} refused={refused} selected={selected} materials={all} done={reload} />
       {history.nav}
-    </>
+    </LastAction>
   );
 }
