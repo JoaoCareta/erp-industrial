@@ -219,7 +219,7 @@ test("o rascunho da peça com mais de duas casas retomado e publicado grava ante
   await act(async () => {
     fireEvent.click(button("Retomar rascunho"));
   });
-  expect(screen.getByDisplayValue("0.13")).toBeTruthy();
+  expect(screen.getByDisplayValue("0,13")).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });

@@ -62,11 +62,9 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
   await field("Matéria-prima", "mdf|un");
   await field("Fornecedor", "Serraria");
   await field("Data da compra", "2026-11-27");
-  // ADR 0016: a quantidade digitada tem no máximo duas casas, com a recusa do servidor.
+  // ADR 0016: a quantidade digitada tem no máximo duas casas; a 3ª é cortada enquanto se digita, como no dinheiro.
   await field("Quantidade comprada", "10,125");
-  await field("Valor total (R$)", "140");
-  await send("Registrar compra");
-  expect(await screen.findByText("Informe no máximo 2 casas decimais")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Quantidade comprada").value).toBe("10,12");
   await field("Quantidade comprada", "10");
   // Ponto vira vírgula e o que passa de duas casas é cortado enquanto a pessoa digita.
   await field("Valor total (R$)", "140.567");
@@ -287,13 +285,11 @@ test("planejamento mostra o gargalo e simula reposição", async () => {
   expect(
     m.fn.mock.calls.some(([url]) => String(url).includes("basis=physical") && !String(url).includes("threshold=")),
   ).toBe(true);
-  // ADR 0016: o limite digitado tem no máximo duas casas; o navegador recusa o passo menor que 0,01.
-  const limit = screen.getByLabelText<HTMLInputElement>("Limite na unidade do material");
+  // ADR 0016: o limite digitado tem no máximo duas casas; a 3ª é cortada enquanto se digita e a consulta leva o ponto.
   await field("Limite na unidade do material", "25.125");
-  expect(limit.validity.stepMismatch).toBe(true);
-  await field("Limite na unidade do material", "25");
-  expect(limit.validity.valid).toBe(true);
+  expect(screen.getByLabelText<HTMLInputElement>("Limite na unidade do material").value).toBe("25,12");
   await send("Simular reposição");
+  await waitFor(() => expect(m.fn.mock.calls.some(([url]) => String(url).includes("threshold=25.12"))).toBe(true));
   await screen.findByText(/Consumo no período: 25/);
 });
 test("reposição recupera a consulta e mostra saldo acima do consumo", async () => {

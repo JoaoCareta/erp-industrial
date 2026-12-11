@@ -1,5 +1,5 @@
 import React from "react";
-import { TYPED_STEP } from "@erp/shared/domain/decimal";
+import { NumberInput } from "@erp/shared/ui/AmountInput";
 import type { Catalog, Kind } from "../domain/catalog";
 import { cutCapacity, cuttingMinutesPerKit, cuttingStep } from "../domain/cutting";
 import type { Piece } from "../domain/sheet";
@@ -33,19 +33,23 @@ function CutFields({ piece, update, per }: Readonly<Pick<Props, "piece" | "updat
         {cutFields.map(([key, label]) => (
           <label key={key}>
             {label}
-            <input
-              type="number"
-              min="0"
-              step={key === "piecesPerPlate" ? 1 : TYPED_STEP}
-              value={piece[key] ?? ""}
-              onChange={(e) =>
-                update({
-                  ...piece,
-                  ...(key === "piecesPerPlate" ? { piecesPerCut: undefined } : {}),
-                  [key]: e.target.value ? Number(e.target.value) : undefined,
-                })
-              }
-            />
+            {key === "piecesPerPlate" ? (
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={piece[key] ?? ""}
+                onChange={(e) =>
+                  update({
+                    ...piece,
+                    piecesPerCut: undefined,
+                    [key]: e.target.value ? Number(e.target.value) : undefined,
+                  })
+                }
+              />
+            ) : (
+              <NumberInput value={piece[key]} onNumber={(value) => update({ ...piece, [key]: value })} />
+            )}
           </label>
         ))}
       </div>

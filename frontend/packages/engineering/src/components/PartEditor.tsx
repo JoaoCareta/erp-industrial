@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
-import { TYPED_STEP } from "@erp/shared/domain/decimal";
+import { moneyText } from "@erp/shared/format/money";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import { consumedAt, inputsAt, withInput, withPartRoute, type EditablePart, type PartLine } from "../domain/part";
@@ -45,13 +46,10 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
       ) : (
         <label>
           Quantidade por peça{" "}
-          <input
-            type="number"
-            min={TYPED_STEP}
-            step={TYPED_STEP}
+          <AmountInput
             required
-            value={line.perPiece}
-            onChange={(e) => replace({ ...line, perPiece: e.target.value })}
+            value={moneyText(line.perPiece)}
+            onValue={(perPiece) => replace({ ...line, perPiece })}
           />
         </label>
       )}

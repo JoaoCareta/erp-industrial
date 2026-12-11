@@ -277,7 +277,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   expect(screen.getByText("product · V1")).toBeTruthy();
   await click("Editar composição");
   expect(perKit("Peça 1")).toBe("2");
-  expect(perKit("Item direto 1")).toBe("0.5");
+  expect(perKit("Item direto 1")).toBe("0,5");
   field("Item direto", "");
   await act(async () => {
     field("Produto pai", "second-product");

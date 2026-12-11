@@ -165,7 +165,7 @@ test("o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o
   });
   expect(screen.queryByRole("region", { name: "Custo por unidade" })).toBeNull();
   fireEvent.click(button("Editar composição"));
-  expect(screen.getByDisplayValue("0.15")).toBeTruthy();
+  expect(screen.getByDisplayValue("0,15")).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });

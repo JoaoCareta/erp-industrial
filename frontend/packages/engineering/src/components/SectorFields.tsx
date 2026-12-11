@@ -1,11 +1,11 @@
 import React, { useContext, type ReactNode } from "react";
-import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import type { SectorParameter } from "@erp/shared/domain/parameters";
+import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { keyed } from "@erp/shared/ui/keyed";
 import type { Catalog, Kind } from "../domain/catalog";
 import { fieldValue, withField, type FieldValue } from "../domain/sectorFields";
-import { cleanText, INFO_MAX, MINUTES_MAX, NUMBER_MAX, type RouteSector, type RouteStep } from "../domain/sheet";
+import { cleanText, INFO_MAX, type RouteSector, type RouteStep } from "../domain/sheet";
 import { PartInputs, StepUnit } from "./StepUnit";
 
 type Catalogs = { all: Catalog; onCatalog: (kind: Kind) => void };
@@ -17,8 +17,6 @@ type Props = Catalogs & {
   /** O bloco do corte, na etapa de corte. */
   children?: ReactNode;
 };
-
-const numberOrNone = (text: string) => (text ? Number(text) : undefined);
 
 /** Campo Tempo, Número ou Informativo do setor; vazio, o parâmetro não fica na etapa. */
 function SimpleField({ step, field, set }: Readonly<FieldProps>) {
@@ -40,14 +38,9 @@ function SimpleField({ step, field, set }: Readonly<FieldProps>) {
   return (
     <label>
       {time ? `${field.name} (min por ${per})` : field.name}{" "}
-      <input
-        type="number"
-        min={TYPED_STEP}
-        max={time ? MINUTES_MAX : NUMBER_MAX}
-        step={TYPED_STEP}
-        value={(time ? saved?.minutes : saved?.value) ?? ""}
-        onChange={(e) => {
-          const typed = numberOrNone(e.target.value);
+      <NumberInput
+        value={(time ? saved?.minutes : saved?.value) ?? undefined}
+        onNumber={(typed) => {
           if (typed === undefined) set(undefined);
           else set(time ? { minutes: typed } : { value: typed });
         }}
@@ -81,13 +74,7 @@ function MaterialField({ step, field, set, all, onCatalog }: Readonly<FieldProps
       />
       <label>
         Quantidade de {field.name} por {per}{" "}
-        <input
-          type="number"
-          min={TYPED_STEP}
-          step={TYPED_STEP}
-          value={saved?.quantity ?? ""}
-          onChange={(e) => keep({ ...value, quantity: numberOrNone(e.target.value) })}
-        />
+        <NumberInput value={saved?.quantity ?? undefined} onNumber={(quantity) => keep({ ...value, quantity })} />
       </label>
       <span className="unit">{all.unit.find((u) => u.id === saved?.unitId)?.value.code}</span>
     </div>

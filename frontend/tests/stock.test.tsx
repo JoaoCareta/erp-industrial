@@ -333,16 +333,20 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
   });
   await openStock();
   await screen.findByLabelText("Quantidade de entrada");
-  for (const invalid of ["0", "-1", "1000000000000", "abc"]) {
+  for (const invalid of ["0", "1000000000000"]) {
     enter("Quantidade de entrada", invalid);
     click("Registrar entrada");
     expect(screen.getByRole("alert").textContent).toContain("quantidade positiva");
   }
-  // ADR 0016: a quantidade digitada tem no máximo duas casas, com a recusa do servidor.
-  for (const extra of ["0,125", "0,1234567"]) {
-    enter("Quantidade de entrada", extra);
-    click("Registrar entrada");
-    expect(screen.getByRole("alert").textContent).toBe("Informe no máximo 2 casas decimais");
+  // ADR 0016: a quantidade digitada tem no máximo duas casas; o campo corta a 3ª enquanto se digita, sem sinal.
+  for (const [typed, kept] of [
+    ["0,125", "0,12"],
+    ["0.1234567", "0,12"],
+    ["-1", "1"],
+    ["abc", ""],
+  ]) {
+    enter("Quantidade de entrada", typed);
+    expect(screen.getByLabelText<HTMLInputElement>("Quantidade de entrada").value).toBe(kept);
   }
   enter("Quantidade de entrada", "0,12");
   click("Registrar entrada");
@@ -895,16 +899,18 @@ test("quem não vê custos não vê a coluna Custo médio nem o campo de custo",
   expect(screen.queryByLabelText("Custo unitário (R$)")).toBeNull();
 });
 
-test("custo com três casas é recusado antes de enviar", async () => {
+test("custo com três casas tem a 3ª cortada enquanto se digita", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
   enter("Operação", "opening");
   enter("Quantidade de peças", "10");
   enter("Custo unitário (R$)", "2,555");
+  expect(screen.getByLabelText<HTMLInputElement>("Custo unitário (R$)").value).toBe("2,55");
   enter("Motivo", "Contagem");
   await act(async () => click("Lançar movimento"));
-  expect(screen.getByText("Informe no máximo 2 casas decimais")).toBeTruthy();
-  expect(sent).toEqual([]);
+  expect(screen.queryByText("Informe no máximo 2 casas decimais")).toBeNull();
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(JSON.stringify(sent[0])).toContain('"unitCost":"2.55"');
 });
 
 test("histórico da peça anda pelas páginas e volta à mais recente", async () => {

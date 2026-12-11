@@ -40,18 +40,15 @@ function useBounds(field: EntryField): { min?: string; max?: string } {
   return { min: field.min ?? FIRST_DAY, max: field.max ?? today };
 }
 
-/** Inteiro usa o teclado numérico; decimal fica em texto para aceitar vírgula. */
-function inputType(kind: EntryField["kind"]): string {
-  if (kind === "integer") return "number";
-  if (kind === "decimal") return "text";
-  return kind ?? "text";
-}
+/** Inteiro usa o teclado numérico; os demais seguem o tipo do campo. */
+const inputType = (kind: EntryField["kind"]) => (kind === "integer" ? "number" : (kind ?? "text"));
 
 export function EntryInput({ field, stored, storedLabel }: Readonly<InputProps>) {
   const bounds = useBounds(field);
   if (field.options)
     return <EntrySelect field={field} stored={stored} storedLabel={storedLabel} options={field.options} />;
-  if (field.kind === "money")
+  // Dinheiro e quantidade cortam a 3ª casa enquanto se digita (ADR 0016).
+  if (field.kind === "money" || field.kind === "decimal")
     return (
       <label>
         {field.label}
@@ -70,7 +67,6 @@ export function EntryInput({ field, stored, storedLabel }: Readonly<InputProps>)
         required={!field.optional}
         name={field.name}
         type={type}
-        inputMode={field.kind === "decimal" ? "decimal" : undefined}
         step={field.kind === "integer" ? "1" : undefined}
         min={bounds.min}
         max={bounds.max}
