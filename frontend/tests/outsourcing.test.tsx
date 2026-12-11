@@ -51,5 +51,10 @@ test("o lote de 1 kit diz cada número no singular", async () => {
   const delivered = screen.getAllByText("Entregue").map((dt) => dt.nextElementSibling?.textContent);
   expect(delivered).toEqual(["1 kit", "1 kit"]);
   expect(screen.getByText("1 kit · 1 perda")).toBeTruthy();
-  expect(screen.getByText(/· Reposição$/).closest("li")?.querySelector("strong")?.textContent).toBe("1 kit");
+  expect(
+    screen
+      .getByText(/· Reposição$/)
+      .closest("li")
+      ?.querySelector("strong")?.textContent,
+  ).toBe("1 kit");
 });
