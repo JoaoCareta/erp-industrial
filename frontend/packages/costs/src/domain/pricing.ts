@@ -34,6 +34,9 @@ export type Offer = {
   input?: string;
   converted?: { reference: number; price: number };
 };
+/** A chave do nome do canal, como a do servidor (`Text.key`): sem caixa, sem acento e sem espaço nas pontas. */
+export const channelNameKey = (name: string) =>
+  name.normalize("NFKC").trim().normalize("NFD").replaceAll(/\p{M}+/gu, "").toLocaleLowerCase("pt-BR");
 /** Um item editável do canal: uma taxa, todas as taxas, a referência ou a taxa fixa do produto. */
 export type Setting = RateKey | "rates" | "ref" | "fixedOverride";
 export type SingleSetting = Exclude<Setting, "rates">;

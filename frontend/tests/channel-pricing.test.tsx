@@ -680,15 +680,29 @@ test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal 
   await screen.findByRole("button", { name: "Adicionar canal" });
   click("Adicionar canal");
   const name = () => screen.getByLabelText("Nome do canal");
+  // Dia na fábrica, A1-31: o nome igual só no acento ("Shópee") é o mesmo canal, como no servidor (`Text.key`).
   for (const [typed, text] of [
     ["   ", "Informe o nome do canal."],
     ["Shopee", "Já existe um canal com esse nome."],
+    ["Shópee", "Já existe um canal com esse nome."],
   ]) {
     change("Nome do canal", typed);
     click("Adicionar e habilitar");
     expect(screen.getByRole("alert").textContent).toBe(text);
     expect(name().getAttribute("aria-invalid")).toBe("true");
   }
+});
+test("o nome que o servidor recusa por repetido (outro canal gravado agora) diz o motivo e marca o campo", async () => {
+  const { api } = fixture();
+  await openProduct();
+  click("Configurar canais");
+  await screen.findByRole("button", { name: "Adicionar canal" });
+  click("Adicionar canal");
+  api.mockRejectedValueOnce(new ApiError(409, "Nome de canal já cadastrado"));
+  change("Nome do canal", "Feira");
+  click("Adicionar e habilitar");
+  expect((await screen.findByRole("alert")).textContent).toBe("Já existe um canal com esse nome.");
+  expect(screen.getByLabelText("Nome do canal").getAttribute("aria-invalid")).toBe("true");
 });
 test("corrigido o preço base, a recusa e a marca do campo saem antes de salvar de novo", async () => {
   fixture();
