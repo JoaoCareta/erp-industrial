@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { orderNumber } from "@erp/production";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
+import { pluralOf } from "@erp/shared/domain/plural";
 import { isCalculated, priceInUseText } from "@erp/shared/domain/priceInUse";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -28,7 +29,8 @@ function Releases({ balance }: Readonly<{ balance: Balance }>) {
       <ul>
         {balance.releases.map((r) => (
           <li key={r.orderId}>
-            {r.number == null ? "OS" : orderNumber(r.number)} · {display(r.quantity, balance.unitCode)} liberadas
+            {r.number == null ? "OS" : orderNumber(r.number)} · {display(r.quantity, balance.unitCode)}{" "}
+            {pluralOf(Number(r.quantity), "liberada", "liberadas")}
           </li>
         ))}
       </ul>

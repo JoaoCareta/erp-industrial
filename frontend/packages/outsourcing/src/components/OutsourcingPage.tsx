@@ -9,7 +9,6 @@ import { dispatchLot, outsourcingPaths } from "../api";
 import {
   serviceOf,
   serviceOptions,
-  unitLabels,
   unregisteredPieces,
   type LotSummary,
   type Shipment,
@@ -33,7 +32,7 @@ function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
               <dt>Lotes por {unit === "kit" ? "kit" : "peça"}</dt>
               <dd>{group.lots}</dd>
             </div>
-            <LotQuantities unit={unitLabels[unit]} {...group} />
+            <LotQuantities unit={unit} {...group} />
           </dl>
         );
       })}

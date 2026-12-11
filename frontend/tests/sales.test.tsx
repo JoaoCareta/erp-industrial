@@ -423,3 +423,23 @@ test("a busca recusada mostra o motivo do servidor junto do filtro, e o resto de
   expect(screen.getByRole("table", { name: "Estoque de acabados" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
 });
+
+test("a expedição de 1 kit diz cada número no singular", async () => {
+  const sale = {
+    id: "sale",
+    date: "2026-11-23",
+    productId: "p",
+    channel: "Loja",
+    quantity: 1,
+    shipped: 1,
+    status: "shipped",
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales") return { items: [sale], next: null };
+    if (path === "sales/sale") return sale;
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 0 } }];
+    return [{ id: "only", date: "2026-11-24", quantity: 1, adjusted: 1, inspected: 1 }];
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api });
+  expect(await screen.findByText("1 expedido · 1 estornado · 1 inspecionado")).toBeTruthy();
+});

@@ -6,7 +6,7 @@ import {
   paymentText,
   serviceOf,
   serviceOptions,
-  unitLabels,
+  unitOf,
   unregisteredPieces,
   type Shipment,
 } from "../packages/outsourcing/src/domain/lots";
@@ -251,7 +251,12 @@ describe("remessas", () => {
   });
 
   test("rótulos e serviços", () => {
-    expect(unitLabels).toEqual({ piece: "peças", kit: "kits" });
+    expect([unitOf("piece", 1), unitOf("piece", 0), unitOf("kit", 1), unitOf("kit", 2)]).toEqual([
+      "peça",
+      "peças",
+      "kit",
+      "kits",
+    ]);
     const pieces = [
       { name: "Lateral", registered: true },
       { name: "Fundo", registered: false },

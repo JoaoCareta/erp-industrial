@@ -1,3 +1,4 @@
+import { counted } from "@erp/shared/domain/plural";
 import { kits } from "@erp/shared/format/quantity";
 import React, { useState } from "react";
 import { formatDate } from "@erp/shared/format/dates";
@@ -24,7 +25,8 @@ function DispatchOperations({ sale, dispatch, done }: Readonly<{ sale: Sale; dis
   return (
     <>
       <p>
-        {dispatch.quantity} expedidos · {dispatch.adjusted} estornados · {dispatch.inspected} inspecionados
+        {counted(dispatch.quantity, "expedido", "expedidos")} · {counted(dispatch.adjusted, "estornado", "estornados")}{" "}
+        · {counted(dispatch.inspected, "inspecionado", "inspecionados")}
       </p>
       {canSell && dispatch.adjusted < dispatch.quantity && (
         <details>

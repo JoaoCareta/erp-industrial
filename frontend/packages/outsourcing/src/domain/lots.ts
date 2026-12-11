@@ -1,5 +1,6 @@
 import { formatDate } from "@erp/shared/format/dates";
 import { currency, money, priceOf } from "@erp/shared/format/money";
+import { pluralOf } from "@erp/shared/domain/plural";
 import { shareOf } from "@erp/shared/format/quantity";
 
 /** `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
@@ -31,7 +32,10 @@ export type Shipment = {
   supplements: { id: string; date: string; quantity: number; note: string }[];
 };
 
-export const unitLabels: Record<ContractUnit, string> = { piece: "peças", kit: "kits" };
+const unitWords: Record<ContractUnit, readonly [string, string]> = { piece: ["peça", "peças"], kit: ["kit", "kits"] };
+
+/** A unidade do contrato na concordância com [count]: `1 kit`, `2 peças`. */
+export const unitOf = (unit: ContractUnit, count: number) => pluralOf(count, ...unitWords[unit]);
 
 /**
  * Serviço da remessa: `orderId|kit` para montagem por kit ou `orderId|índice` para uma peça.
