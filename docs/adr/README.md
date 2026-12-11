@@ -21,6 +21,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0015](0015-composicao-em-camadas-e-custo-calculado.md) | A composição sobe em camadas; a versão do produto congela as fichas das peças; o custo é calculado com o preço do dia, e o preço em uso é o mais recente |
 | [0016](0016-campo-digitado-com-duas-casas.md) | Todo campo decimal digitado tem no máximo duas casas, na tela e na API; a conta interna e a versão publicada mantêm a precisão |
 | [0017](0017-etapa-e-reserva-automatica-no-estoque-de-pecas.md) | O saldo de peças guarda a etapa e o custo médio, a peça do estoque é reservada sozinha para a OS liberada há mais tempo, e quem tem `stock.write` lança peças |
+| [0018](0018-quantidade-da-ficha-com-quatro-casas.md) | A quantidade de matéria-prima digitada nas fichas tem quatro casas (0,0037 GL de tinta por placa); o resto do que se digita segue com duas |
 
 ## Formato
 

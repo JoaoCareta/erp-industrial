@@ -1,6 +1,6 @@
 # 0016: todo campo digitado tem no máximo duas casas
 
-Data: 09/12/2026. Situação: aceita.
+Data: 09/12/2026. Situação: aceita; revista pelo [0018](0018-quantidade-da-ficha-com-quatro-casas.md) na quantidade de matéria-prima das fichas, que passa a ter quatro casas.
 
 ## Contexto
 
