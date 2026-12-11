@@ -5,6 +5,8 @@ import { laserRows, totalMinutes, validLot, type LaserPiece, type LaserRow } fro
 const MINUTES_PER_HOUR = 60;
 
 const format = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
+/** O parâmetro da ficha com vírgula, ou o traço quando falta. */
+const shown = (value: number | null | undefined) => (value == null ? "—" : format.format(value));
 const columns = [
   "Peça",
   "Espessura (mm)",
@@ -22,10 +24,10 @@ function Row({ row: { piece, perCut, required, cuts, minutes } }: Readonly<{ row
   return (
     <tr>
       <th>{piece.name}</th>
-      <td>{piece.thicknessMm ?? "—"}</td>
+      <td>{shown(piece.thicknessMm)}</td>
       <td>{piece.piecesPerPlate ?? "—"}</td>
       <td>{perCut ?? "—"}</td>
-      <td>{piece.minutesPerCut ?? "—"}</td>
+      <td>{shown(piece.minutesPerCut)}</td>
       <td>{String(required)}</td>
       <td>{cuts?.toString() ?? "—"}</td>
       <td>{perKit}</td>

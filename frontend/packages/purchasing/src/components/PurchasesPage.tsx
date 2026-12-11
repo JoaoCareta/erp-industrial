@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { formatDate } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
+import { displayQuantity } from "@erp/shared/format/quantity";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
@@ -9,13 +9,13 @@ import { ReadError } from "@erp/shared/ui/ReadError";
 import {
   purchasePaths,
   registerPurchase,
-  reversePurchase,
   type Purchase,
   type PurchaseFilter,
   type PurchaseMaterial,
   type PurchaseSummary,
 } from "../api";
 import { MaterialPrice } from "./MaterialPrice";
+import { History } from "./PurchaseHistory";
 
 function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMaterial[]; done: () => void }>) {
   const api = useApi();
@@ -80,53 +80,6 @@ function Filters({
   );
 }
 
-function Row({ purchase: p, name, done }: Readonly<{ purchase: Purchase; name?: string; done: () => void }>) {
-  const api = useApi();
-  const canWrite = useAllowed("purchases.write.unit", "purchases.write");
-  return (
-    <li>
-      {formatDate(p.date)} · {p.supplier} · {name} · {p.quantity}
-      {p.amount != null && <> · {money(p.amount)}</>}
-      {p.reversed
-        ? " · Estornada"
-        : canWrite && (
-            <details>
-              <summary>Estornar compra</summary>
-              <EntryForm
-                label="Confirmar estorno"
-                command={"purchases.reverse:" + p.id}
-                fields={[]}
-                submit={() => reversePurchase(api, p.id)}
-                done={done}
-              />
-            </details>
-          )}
-    </li>
-  );
-}
-
-type HistoryProps = {
-  purchases: Purchase[];
-  refused: boolean;
-  selected: string;
-  materials: PurchaseMaterial[];
-  done: () => void;
-};
-
-/** As compras da página. A compra aberta por um link que não existe avisa; o motivo do filtro recusado fica no `nav`. */
-function History({ purchases, refused, selected, materials, done }: Readonly<HistoryProps>) {
-  return (
-    <>
-      <ul>
-        {purchases.map((p) => (
-          <Row key={p.id} purchase={p} name={materials.find((m) => m.id === p.materialId)?.name} done={done} />
-        ))}
-      </ul>
-      {selected && purchases.length === 0 && !refused && <p>Compra não encontrada.</p>}
-    </>
-  );
-}
-
 /** Resumo do material filtrado, com o preço em uso. Relido a cada mudança de filtro e a cada registro. */
 function Summary({ filter, unit, revision }: Readonly<{ filter: PurchaseFilter; unit: string; revision: number }>) {
   const api = useApi();
@@ -137,7 +90,7 @@ function Summary({ filter, unit, revision }: Readonly<{ filter: PurchaseFilter; 
   return (
     <>
       <p>
-        Quantidade: {s.quantity}
+        Quantidade: {displayQuantity(s.quantity, unit)}
         {s.amount != null && (
           <>
             {" "}

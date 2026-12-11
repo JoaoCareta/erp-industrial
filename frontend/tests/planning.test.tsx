@@ -51,3 +51,13 @@ test("a ficha aberta por um link que não existe mostra o motivo do servidor, e 
   expect(screen.getByRole("heading", { name: "Reposição de matéria-prima" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
 });
+
+test("o resultado da reposição mostra as quantidades com vírgula e a unidade do material", async () => {
+  const api = planning(() => ({ consumed: "0.39", physical: "1.61", available: "1.57", unit: "C-L", reorder: true }));
+  renderWithPlant(<PlanningPage />, { api, actions: ["stock.read"] });
+  await field("Material", "mdf");
+  submit("Simular reposição");
+  expect(
+    await screen.findByText("Consumo no período: 0,39 C-L · Físico: 1,61 C-L · Disponível: 1,57 C-L · Repor"),
+  ).toBeTruthy();
+});

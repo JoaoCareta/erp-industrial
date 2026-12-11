@@ -58,7 +58,7 @@ test("o resumo mostra o preço em uso com a origem; sem o campo de preços, não
   });
   renderWithPlant(<PurchasesPage />, { api: hidden });
   await field("Material", "mdf");
-  await screen.findByText("Quantidade: 10");
+  await screen.findByText("Quantidade: 10 PL");
   expect(screen.queryByText(/Preço em uso/)).toBeNull();
 });
 

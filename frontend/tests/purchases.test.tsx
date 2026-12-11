@@ -124,3 +124,15 @@ test("a compra aberta por um link que não existe avisa, e o resto de Compras fi
   expect(await screen.findByText(/Serraria/)).toBeTruthy();
   expect(screen.queryByText("Compra não encontrada.")).toBeNull();
 });
+
+test("as compras e o resumo mostram a quantidade com vírgula e a unidade do material", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "purchases/materials") return [material];
+    if (path.startsWith("purchases/summary")) return { quantity: "1234.5", amount: null, last: null, average: null };
+    return { items: [{ ...purchase("p1", "Serraria"), quantity: "10.5" }], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api });
+  expect(await screen.findByText(/Serraria · Placa · 10,5 PL/)).toBeTruthy();
+  await field("Material", "mdf");
+  expect(await screen.findByText("Quantidade: 1.234,5 PL")).toBeTruthy();
+});

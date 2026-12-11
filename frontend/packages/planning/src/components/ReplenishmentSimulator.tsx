@@ -1,16 +1,18 @@
 import React, { useState } from "react";
 import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import { currentWeek } from "@erp/shared/format/dates";
+import { displayQuantity } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths, type ReplenishmentResult } from "../api";
 
 function Result({ value }: Readonly<{ value: ReplenishmentResult }>) {
+  const shown = (quantity: string) => displayQuantity(quantity, value.unit);
   return (
     <p>
-      Consumo no período: {value.consumed} {value.unit} · Físico: {value.physical} · Disponível: {value.available} ·{" "}
-      {value.reorder ? "Repor" : "Acima do limite"}
+      Consumo no período: {shown(value.consumed)} · Físico: {shown(value.physical)} · Disponível:{" "}
+      {shown(value.available)} · {value.reorder ? "Repor" : "Acima do limite"}
     </p>
   );
 }
