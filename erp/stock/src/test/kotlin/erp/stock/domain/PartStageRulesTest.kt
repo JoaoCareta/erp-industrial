@@ -385,6 +385,12 @@ class PartStageRulesTest {
         conflict("O excedente deste apontamento já saiu do estoque") {
             PartStages.requireReversible(emptyMap(), excess("Lixa"), mapOf(part to PartBalance(50)), cut)
         }
+        // A2-26: o excedente pronto dado a uma OS aberta já saiu do livre; a recusa diz que ele foi reservado, não que seguiu.
+        val given = listOf(PartStageTotal(part, null, 5, 0, 5))
+        conflict("As peças deste lançamento já foram reservadas para uma OS") {
+            PartStages.requireReversible(mapOf(part to 100L), excess(null), mapOf(part to PartBalance(105, 5)), given)
+        }
+        PartStages.requireReversible(emptyMap(), excess("Dobra"), emptyMap(), cut + given)
     }
     private fun need(quantity: Int, vararg targets: StageTarget) = StockNeed(UUID.randomUUID(), 0, part, quantity, targets.toList())
 

@@ -733,6 +733,7 @@ const chaleDetail = {
   ...unstaged,
   stageNames: [],
   showsCosts: false,
+  offered: 100,
 };
 
 type Sent = { path: string; method?: string; body?: unknown }[];
@@ -830,6 +831,18 @@ test("a peça com saldo negativo traz o aviso na lista e no detalhe", async () =
   click("Ver Chalé A Branca");
   await screen.findByText(/Produzidas nas OS 300/);
   expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([warning, warning]);
+});
+
+test("as livres concluídas no lote de uma OS dizem por que a reserva automática não as oferece", async () => {
+  await openChale(partsApi([], partRows, { ...chaleDetail, offered: 30 }), ["stock.read"]);
+  expect(
+    screen.getByText(
+      "A reserva automática oferece às OS 30 de 100 livres: só as que vieram de inventário, ajuste ou excedente e nunca foram dadas a uma OS; as concluídas no lote de uma OS ficam de fora. A separação do Planejamento usa todas as livres.",
+    ),
+  ).toBeTruthy();
+  cleanup();
+  await openChale(partsApi(), ["stock.read"]);
+  expect(screen.queryByText(/A reserva automática oferece/)).toBeNull();
 });
 
 test("administrador e responsável do estoque lançam peças; quem só consulta não lança", async () => {

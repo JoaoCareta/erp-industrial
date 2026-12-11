@@ -11425,15 +11425,23 @@ export interface components {
             adjusted: number;
             /**
              * Format: int64
-             * @description Usadas na montagem: consumidas pelas separações, as que a conferência baixa dos kits montados pelo roteiro da própria OS e as baixas manuais de montagem, líquidas dos estornos delas
+             * @description Usadas na montagem: consumidas pelas separações, as dos kits que o roteiro da própria OS montou (conferidos ou, com roteiro do produto, embalados) e as baixas manuais de montagem, líquidas dos estornos delas
              */
             assembled: number;
             /** Format: int64 */
             physical: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e os kits delas ainda não levaram
+             */
             reserved: number;
             /** Format: int64 */
             free: number;
+            /**
+             * Format: int64
+             * @description Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS ficam de fora
+             */
+            offered: number;
             /** @description Produtos cuja ficha vigente usa a peça */
             usedIn: components["schemas"]["PartUse"][];
             history: components["schemas"]["PartEntryPage"];

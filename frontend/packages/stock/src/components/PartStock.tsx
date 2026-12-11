@@ -11,6 +11,7 @@ import { negativePartsWarning } from "@erp/shared/domain/partBalance";
 import { relationLabels } from "../domain/categories";
 import { STOCK_READ_ERROR } from "../domain/movements";
 import { canMovePart, canReverse, moveTitle } from "../domain/partMovements";
+import { offeredText } from "../domain/partStages";
 import { PartMovementForm } from "./PartMovementForm";
 
 function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: PartEntry; done: () => void }>) {
@@ -37,6 +38,7 @@ function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: 
 function Totals({ part }: Readonly<{ part: PartDetail }>) {
   const [title, emptyMessage] = relationLabels.part;
   const warning = negativePartsWarning([part]);
+  const offered = offeredText(part.free, part.offered);
   return (
     <>
       {warning && (
@@ -50,6 +52,7 @@ function Totals({ part }: Readonly<{ part: PartDetail }>) {
       <p>
         Em estoque {part.physical} · Reservadas {part.reserved} · Livres {part.free}
       </p>
+      {offered && <p>{offered}</p>}
       {part.stages.map((row) => (
         <p key={row.stage}>
           {row.stage}: Em estoque {row.physical} · Reservadas {row.reserved} · Livres {row.free}

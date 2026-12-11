@@ -63,7 +63,7 @@ class SeparationService(
         val parts = parts(group, order)
         assembly.lockParts(plant, parts.keys)
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
-        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys))
+        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), orders.heldParts(group, plant, id))
         return assembly.create(plant, id, key, kits, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
 

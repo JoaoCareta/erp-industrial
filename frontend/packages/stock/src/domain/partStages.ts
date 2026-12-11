@@ -1,3 +1,5 @@
+import { counted } from "@erp/shared/domain/plural";
+
 /** Valor da opção "Pronta" no campo Etapa: nenhuma etapa tem nome em branco, porque o servidor apara os nomes. */
 export const READY = " ";
 
@@ -23,4 +25,20 @@ export function freeAt(
 ): number {
   if (stage === null) return part.free;
   return part.stages.find((row) => row.stage === stage)?.free ?? 0;
+}
+
+/**
+ * Por que parte das livres não vai para as OS (A2-26): a reserva automática só oferece as que vieram de lançamentos e
+ * excedentes e nunca foram dadas a uma OS (ADR 0017); a separação do Planejamento usa todas. Vazio quando todas vão.
+ */
+export function offeredText(free: number, offered: number): string {
+  if (offered >= free) return "";
+  return (
+    "A reserva automática oferece às OS " +
+    offered +
+    " de " +
+    counted(free, "livre", "livres") +
+    ": só as que vieram de inventário, ajuste ou excedente e nunca foram dadas a uma OS; as concluídas no lote de uma OS " +
+    "ficam de fora. A separação do Planejamento usa todas as livres."
+  );
 }

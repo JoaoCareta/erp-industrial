@@ -236,6 +236,7 @@ class PartStockTest @Autowired constructor(
         assertEquals(packed, stock())
         val separations = "/api/units/$plant/planning/orders"
         put("$separations/$second/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
+        put("$orders/$second/closure", mapOf("reason" to "Sem peças"))
         move(chalet, "gain", 4)
         put("$separations/$first/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         assertEquals(listOf(20L, 4L, 0L, 0L), stock())

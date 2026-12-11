@@ -70,6 +70,28 @@ class StockPartsRulesTest {
     }
 
     /**
+     * A2-26 (dia na fábrica): as prontas que a OS aberta recebeu do estoque ficam com ela até os kits do roteiro as levarem,
+     * depois do concluído na última etapa, ou a separação dela usá-las primeiro; a peça parada numa etapa não conta, e a OS
+     * encerrada não guarda nada.
+     */
+    @Test fun anOpenOrderHoldsTheReadyPartsItsKitsHaveNotTaken() {
+        val received = order.copy(stockParts = listOf(stock(3, 5), stock(1, 4)))
+        val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
+        fun held(on: ProductionOrder, kits: Long, separated: List<Separation> = emptyList()) =
+            ProductionOrder.heldParts(listOf(on), progress, mapOf(on.id to kits), mapOf(on.id to separated)) { emptyList() }[on.id]
+        assertEquals(mapOf(part to 5L), held(received, 0))
+        assertEquals(mapOf(part to 5L), held(received, 95))
+        assertEquals(mapOf(part to 3L), held(received, 97))
+        assertEquals(mapOf(part to 0L), held(received, 100))
+        // A separação aberta de 2 kits e a cancelada que já montou 1 usam 3 das 5; a cancelada sem montar devolve as dela.
+        val separated = listOf(Separation(UUID.randomUUID(), 2, 0, false), Separation(UUID.randomUUID(), 4, 1, true))
+        assertEquals(mapOf(part to 2L), held(received, 0, separated))
+        assertEquals(mapOf(part to 0L), held(received, 0, separated + Separation(UUID.randomUUID(), 9, 0, false)))
+        assertEquals(emptyMap<UUID, Long>(), held(order, 0))
+        assertNull(held(received.copy(closedAt = now), 0))
+    }
+
+    /**
      * Defeito do manual: a conferência baixa as peças dos kits que o roteiro da OS montou, até o que a peça tem na OS (o concluído
      * na última etapa mais as prontas do estoque, que seguem no saldo pronto); o resto fica livre. A peça sem roteiro não entra.
      */

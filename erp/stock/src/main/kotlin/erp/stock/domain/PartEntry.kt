@@ -34,9 +34,10 @@ data class PartEntry(
 }
 
 /**
- * Na pronta, a reserva automática não tira o físico: o livre ainda conta as peças dadas às OS ([given]). O estorno que tira
- * [physical] da pronta leva só o que os movimentos de pronta ([moved]) trouxeram menos o já dado; além disso, leva peças já
- * reservadas para uma OS. Fora da pronta ([stage]) e sem reserva automática vale só o livre.
+ * Na pronta, a reserva automática não tira o físico: ele ainda conta as peças dadas às OS ([given]), reservadas enquanto a OS
+ * está aberta (A2-26) e livres depois do encerramento. O estorno que tira [physical] da pronta leva só o que os movimentos de
+ * pronta ([moved]) trouxeram menos o já dado; além disso, leva peças já reservadas para uma OS. Fora da pronta ([stage]) e sem
+ * reserva automática vale só o livre.
  */
 fun takesGivenParts(stage: String?, physical: Int, given: Long, moved: Long): Boolean =
     stage == null && given != 0L && physical < 0 && given - physical > moved

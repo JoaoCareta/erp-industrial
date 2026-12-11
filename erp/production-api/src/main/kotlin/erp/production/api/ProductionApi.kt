@@ -264,6 +264,9 @@ interface ProductionOrders {
 
     /** Os kits conferidos de cada OS pedida numa leitura só; a OS sem conferência fica com zero. */
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
+
+    /** As prontas do estoque que a OS aberta [id] recebeu e ainda guarda, por peça cadastrada (A2-26): a separação dela as usa. */
+    fun heldParts(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long>
 }
 
 /** Conferência de kits acabados, compartilhada com as entregas de terceiros. */

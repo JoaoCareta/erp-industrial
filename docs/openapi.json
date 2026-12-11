@@ -11455,7 +11455,7 @@
           "assembled": {
             "type": "integer",
             "format": "int64",
-            "description": "Usadas na montagem: consumidas pelas separações, as que a conferência baixa dos kits montados pelo roteiro da própria OS e as baixas manuais de montagem, líquidas dos estornos delas"
+            "description": "Usadas na montagem: consumidas pelas separações, as dos kits que o roteiro da própria OS montou (conferidos ou, com roteiro do produto, embalados) e as baixas manuais de montagem, líquidas dos estornos delas"
           },
           "physical": {
             "type": "integer",
@@ -11463,11 +11463,17 @@
           },
           "reserved": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e os kits delas ainda não levaram"
           },
           "free": {
             "type": "integer",
             "format": "int64"
+          },
+          "offered": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS ficam de fora"
           },
           "usedIn": {
             "type": "array",
@@ -11499,7 +11505,8 @@
           "averageCost",
           "stages",
           "stageNames",
-          "showsCosts"
+          "showsCosts",
+          "offered"
         ]
       },
       "PartCapacity": {

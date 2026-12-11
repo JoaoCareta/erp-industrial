@@ -543,7 +543,7 @@ class ExcessStockFlowTest @Autowired constructor(
 
     /**
      * Com 3 A prontas (inventário) e 4 em A·Corte, a OS liberada recebe as 3 prontas e as 4 na Pintura, e reserva só a tinta
-     * das 93 que corta: 186 L. As prontas continuam no saldo pronto, mas não são oferecidas de novo.
+     * das 93 que corta: 186 L. As prontas continuam no físico pronto, reservadas para a OS (A2-26), e não são oferecidas de novo.
      */
     @Test fun releaseTakesFreeStockMostAdvancedFirst() {
         published(paintStock = "1000")
@@ -554,7 +554,8 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(7, read("$order/consumption")["stockParts"]["quantity"].intValue())
         assertEquals("186", paint()["reserved"].stringValue())
         assertEquals(setOf(key(order) to 3, key(order) to 4), allocated().toSet())
-        assertEquals(listOf(3L, 0L), listOf(row()["free"].longValue(), checkNotNull(cut())["free"].longValue()))
+        assertEquals(listOf(3L, 3L, 0L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
+        assertEquals(0L, checkNotNull(cut())["free"].longValue())
         assertEquals(listOf("0", "0"), fromStock(anotherOrder()))
     }
 
@@ -620,8 +621,8 @@ class ExcessStockFlowTest @Autowired constructor(
     }
 
     /**
-     * Revisão final C1: as 5 A prontas do inventário vão para a OS liberada, que corta 5 a menos e as conta nos kits; o livre
-     * pronto ainda as conta (a reserva da pronta não tira o físico), mas o estorno do inventário é recusado.
+     * Revisão final C1: as 5 A prontas do inventário vão para a OS liberada, que corta 5 a menos e as conta nos kits; o físico
+     * pronto ainda as conta, reservadas para ela (A2-26), e o estorno do inventário é recusado.
      */
     @Test fun readyOpeningGivenToAnOrderIsNotReversed() {
         published(paintStock = "1000")
@@ -633,7 +634,29 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(false, history().single { it["id"].stringValue() == opening.toString() }["reversible"].booleanValue())
         val refusal = send("$parts/${part.id}/movements/${UUID.randomUUID()}", reversalOf(opening), 409)
         assertEquals("As peças deste lançamento já foram reservadas para uma OS", refusal["error"].stringValue())
-        assertEquals(5L, row()["physical"].longValue())
+        assertEquals(listOf(5L, 5L, 0L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
+    }
+
+    /**
+     * A2-26 (dia na fábrica): as 5 A prontas que a OS recebeu do estoque ficam reservadas para ela, no Estoque e na capacidade
+     * do Planejamento, até os kits dela as levarem (depois das 95 que ela pintou); o encerramento devolve ao livre as que
+     * sobraram, que a reserva automática não oferece de novo: já foram dadas a uma OS (ADR 0017), e o detalhe diz isso.
+     */
+    @Test fun readyPartsGivenToAnOrderStayReservedUntilItsKitsTakeThem() {
+        published(paintStock = "1000")
+        move("opening", quantity = 5)
+        val order = anotherOrder()
+        val capacity = "$units/planning/products/${product.id}/versions/1/capacity"
+        fun balance() = listOf("physical", "reserved", "free").map { row()[it].longValue() } + read(capacity)["kits"].longValue()
+        assertEquals(listOf(5L, 5L, 0L, 0L), balance())
+        cut(order, 95)
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 95))
+        assertEquals(listOf(100L, 5L, 95L, 95L), balance())
+        send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 97))
+        assertEquals(listOf(3L, 3L, 0L, 0L), balance())
+        send("$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(3L, 0L, 3L, 3L), balance())
+        assertEquals(0L, read("$parts/${part.id}")["offered"].longValue())
     }
 
     /** Revisão final C1: o excedente pronto da última etapa da OS-1 vai para a OS-2; o estorno do apontamento é recusado. */

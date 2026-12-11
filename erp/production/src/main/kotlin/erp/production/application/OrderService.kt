@@ -13,12 +13,14 @@ import erp.production.api.ProductionOrders
 import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
+import erp.production.domain.StepTotal
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.CompletedParts
 import erp.stock.api.OrderNumbers
 import erp.stock.api.OrderParts
+import erp.stock.api.Separation
 import erp.stock.api.StockReservations
 import erp.stock.api.WaitingOrders
 import erp.stock.api.WaitingReservation
@@ -50,9 +52,24 @@ internal fun ProductionSheet.draftOrder(quantity: Int) = ProductionOrder(
     orderPieces(), orderMaterials(quantity), output = orderOutput(), productSteps = productSteps,
 )
 
-/** As [completed] e as [assembled] de cada peça, juntas; a que falta num dos mapas conta zero. */
-private fun orderParts(completed: Map<UUID, Long>, assembled: Map<UUID, Long>): Map<UUID, OrderParts> =
-    (completed.keys + assembled.keys).associateWith { OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0)) }
+/** As [completed], as [assembled] e as [held] (por OS) de cada peça, juntas; a que falta num dos mapas conta zero. */
+private fun orderParts(completed: Map<UUID, Long>, assembled: Map<UUID, Long>, held: Map<UUID, Map<UUID, Long>>): Map<UUID, OrderParts> {
+    val holding = held.values.flatMap { it.entries }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.sum() }
+    return (completed.keys + assembled.keys + holding.keys).associateWith {
+        OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0), holding.getOrDefault(it, 0))
+    }
+}
+
+/** As OS de kits com o que as peças delas leem: o avanço, os kits do roteiro, as separações e a peça de cada linha. */
+private class Lots(
+    val orders: List<ProductionOrder>,
+    val progress: Map<UUID, List<StepTotal>>,
+    val kits: Map<UUID, Long>,
+    val separations: Map<UUID, List<Separation>>,
+    val partsOf: (ProductionOrder) -> List<UUID?>,
+) {
+    fun held() = ProductionOrder.heldParts(orders, progress, kits, separations, partsOf)
+}
 
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
 @Service
@@ -101,22 +118,32 @@ class OrderService(
     /**
      * As peças das OS de kits ([OrderParts]): as concluídas ([ProductionOrder.completedParts]) e as que os kits montaram
      * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS, conferidos ou, com roteiro do produto, embalados
-     * ([ReceiptPolicy.routed]). Uma peça de montagem entra na última etapa; a OS de intermediário abastece só o material na
-     * conferência.
+     * ([ReceiptPolicy.routed]), e as prontas do estoque que as OS abertas guardam ([ProductionOrder.heldParts]). Uma peça de
+     * montagem entra na última etapa; a OS de intermediário abastece só o material na conferência.
      */
     override fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts> {
+        val lots = lots(group, plant)
+        return orderParts(
+            ProductionOrder.completedParts(lots.orders, lots.progress, lots.partsOf),
+            ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.partsOf),
+            lots.held(),
+        )
+    }
+
+    override fun heldParts(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).held()[id].orEmpty()
+
+    private fun lots(group: GroupId, plant: PlantId): Lots {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }
         val received = receipts.received(plant)
-        val reported = orders.assemblyOrders(plant, progress.keys + received.keys)
+        val holding = orders.released(plant).filter { it.stockParts.isNotEmpty() }.map { it.id }
+        val reported = orders.assemblyOrders(plant, progress.keys + received.keys + holding)
         val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
             .associateBy { SheetVersion(it.product.productId, it.product.version) }
         val partsOf = { order: ProductionOrder -> legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId } }
         val ids = reported.map { it.id }
-        val kits = ReceiptPolicy.routed(reported, received, external.returnedKits(plant, ids), assembly.forOrders(plant, ids), progress)
-        return orderParts(
-            ProductionOrder.completedParts(reported, progress, partsOf),
-            ProductionOrder.assembledParts(reported, progress, kits, partsOf),
-        )
+        val separations = assembly.forOrders(plant, ids)
+        val kits = ReceiptPolicy.routed(reported, received, external.returnedKits(plant, ids), separations, progress)
+        return Lots(reported, progress, kits, separations, partsOf)
     }
 }
 

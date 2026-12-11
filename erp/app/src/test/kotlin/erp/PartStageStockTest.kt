@@ -167,6 +167,8 @@ class PartStageStockTest @Autowired constructor(
         val order = UUID.randomUUID()
         put("/api/units/$plant/production-orders/$order", mapOf("productId" to village, "version" to 1, "quantity" to 2))
         put("/api/units/$plant/production-orders/$order/release")
+        // A2-26: as 2 prontas que a OS recebeu na liberação ficam reservadas para ela, e a separação dela as usa primeiro.
+        assertEquals(listOf(5L, 2L, 3L), counts(row()))
         put("/api/units/$plant/planning/orders/$order/separations/${UUID.randomUUID()}", mapOf("quantity" to 2))
         assertEquals(listOf(5L, 2L, 3L), counts(row()))
     }

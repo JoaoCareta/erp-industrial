@@ -96,7 +96,7 @@ class PartStockRulesTest {
         assertEquals(
             """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":34,"adjusted":20,"assembled":15,"physical":39,""" +
                 """"reserved":11,"free":28,"usedIn":[{"productId":"${uses[0].productId}","productName":"Vila Natalina 1",""" +
-                """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"],"showsCosts":true}""",
+                """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"],"showsCosts":true,"offered":0}""",
             json.writeValueAsString(detail),
         )
         val empty = PartDetail.of(
@@ -110,6 +110,27 @@ class PartStockRulesTest {
         )
         val none = PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, emptyList(), history, null, emptyList(), emptyList(), true)
         assertEquals(none, empty)
+    }
+
+    /**
+     * A2-26 (dia na fábrica): as prontas que as OS abertas guardam ficam reservadas, no saldo e no detalhe; o detalhe diz quantas
+     * livres a reserva automática oferece: as que os movimentos de pronta trouxeram menos as já dadas, nunca as do lote de uma
+     * OS, e nunca menos de zero.
+     */
+    @Test fun heldPartsAreReservedAndTheDetailSaysWhatIsOffered() {
+        val held = OrderParts(completed = 30, held = 5)
+        val manual = listOf(PartMoveTotal(PartMoveKind.OPENING, null, 10, 0), PartMoveTotal(PartMoveKind.RESERVE, null, 0, 2))
+        val balances = PartBalances.all(mapOf(part to held), mapOf(part to PartBalance(10, 2)), emptyMap(), null)
+        assertEquals(mapOf(part to PartBalance(40, 7)), balances)
+        val entry = CatalogEntry(part, "CH-A", "Chalé A")
+        val sheets = PartSheets(emptyMap(), emptyMap())
+        fun detail(ready: PartStageTotal): List<Long> {
+            val staged = StagedStock(listOf(ready), emptyMap(), costs = false)
+            val shown = PartDetail.of(entry, held, manual, null, sheets, staged, Page(emptyList(), null))
+            return listOf(shown.physical, shown.reserved, shown.free, shown.offered)
+        }
+        assertEquals(listOf(40L, 7L, 33L, 5L), detail(PartStageTotal(part, null, 10, 2, 5)))
+        assertEquals(listOf(40L, 7L, 33L, 0L), detail(PartStageTotal(part, null, 2, 2, 5)))
     }
 
     /**

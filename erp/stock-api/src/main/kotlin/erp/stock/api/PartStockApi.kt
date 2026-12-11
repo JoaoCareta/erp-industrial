@@ -19,9 +19,10 @@ fun interface CompletedParts {
 
 /**
  * As peças de uma peça cadastrada nas OS: as [completed] na última etapa do roteiro e as [assembled] nos kits do roteiro da
- * própria OS, conferidos ou, com roteiro do produto, embalados, que saem do estoque de peças.
+ * própria OS, conferidos ou, com roteiro do produto, embalados, que saem do estoque de peças; e as [held], prontas do estoque
+ * que as OS abertas receberam e os kits delas ainda não levaram, reservadas para elas.
  */
-data class OrderParts(val completed: Long = 0, val assembled: Long = 0)
+data class OrderParts(val completed: Long = 0, val assembled: Long = 0, val held: Long = 0)
 
 /**
  * Implementado pela Produção (ADR 0002): o número de cada OS da fábrica entre [ids], para o extrato do material e o histórico
