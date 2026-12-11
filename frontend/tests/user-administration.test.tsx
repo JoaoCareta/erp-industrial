@@ -1,11 +1,12 @@
 import React from "react";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { UserAdministration } from "../packages/access/src";
 import { PeopleOverview } from "../packages/access/src/components/PeopleDirectory";
 import type { Administration } from "../packages/access/src/components/useAdministration";
 import type { Directory } from "../packages/access/src/domain/administration";
-import { ApiError } from "../packages/shared/src/api/http";
+import { ApiError, type ApiClient } from "../packages/shared/src/api/http";
+import { PlantSessionContext, type Sector } from "../packages/shared/src/session/PlantSession";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
 
@@ -539,6 +540,31 @@ test("na unidade inteira vem marcado só o que vale nela, e marcar grava a regra
       rules: [{ key: "board.open", sectorId: null, decision: "allow" }],
     }),
   );
+});
+
+/** Revalidação RAN02: o setor que outra sessão cria chega a Permissões sem sair da tela e sem perder o rascunho. */
+test("os setores da sessão mudam e Permissões relê o diretório mantendo o rascunho", async () => {
+  let sectors = directory.sectors;
+  const api = server(() => ({ ...directory, sectors }));
+  const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", actions: [] };
+  const screenWith = (list: Sector[]) => (
+    <PlantSessionContext.Provider
+      value={{ plant: { ...plant, sectors: list }, accountId: "a", api: api as ApiClient, navigate: vi.fn() }}
+    >
+      <UserAdministration />
+    </PlantSessionContext.Provider>
+  );
+  const view = render(screenWith(sectors));
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
+  fireEvent.change(screen.getByLabelText("Nome da equipe"), { target: { value: "Rascunho" } });
+  const reads = api.mock.calls.length;
+  view.rerender(screenWith(sectors));
+  expect(api.mock.calls.length).toBe(reads);
+  sectors = [...sectors, { id: "s2", name: "Montagem", productionStep: true, cutting: false, parameters: [] }];
+  view.rerender(screenWith(sectors));
+  await screen.findByRole("option", { name: "Montagem" });
+  expect(screen.getByLabelText<HTMLInputElement>("Nome da equipe").value).toBe("Rascunho");
 });
 
 test("cria e edita perfis com alcance, descrição e acessos", async () => {

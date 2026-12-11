@@ -154,7 +154,7 @@ function decisionOf(allowed: boolean) {
 
 /**
  * Mensagem de um comando recusado: o motivo do domínio quando o servidor o manda (perfil ou equipe com o mesmo nome, login
- * ou e-mail em uso, e-mail ou senha recusados); o texto da tela só quando ele não vem.
+ * ou e-mail em uso, e-mail ou senha recusados, setor já excluído por outra sessão); o texto da tela só quando ele não vem.
  */
 export function administrationError(error: unknown, kind: DirectoryKind, mode?: "delete") {
   const status = error instanceof ApiError ? error.status : undefined;
@@ -173,5 +173,6 @@ function refusalText(status: number | undefined, kind: DirectoryKind, mode?: "de
   if (status === Status.CONFLICT)
     return "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.";
   if (status === Status.BAD_REQUEST) return "Confira os dados informados e tente novamente.";
+  if (status === Status.NOT_FOUND) return "O cadastro não existe mais. Recarregue os cadastros para ver a lista atual.";
   return undefined;
 }

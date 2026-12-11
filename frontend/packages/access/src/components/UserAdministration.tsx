@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
-import { useApi } from "@erp/shared/session/PlantSession";
+import { useApi, usePlantSession } from "@erp/shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import { AccessHistory } from "./AccessHistory";
 import type { Directory, Person, Team } from "../domain/administration";
@@ -133,6 +133,7 @@ function AdministrationScreen({ directory, admin, version }: Readonly<Versioned>
 export function UserAdministration() {
   const api = useApi();
   const { value, reload, refresh } = useRead<Directory>(api, administrationPaths.directory);
+  useSectorsRefresh(refresh);
   // Cada comando confirmado relê o diretório, a lista de pessoas e a ficha aberta.
   const [version, setVersion] = useState(0);
   const admin = useAdministration(api, () => {
@@ -178,4 +179,20 @@ export function UserAdministration() {
       {fault && feedback}
     </div>
   );
+}
+
+/**
+ * Os setores da sessão mudam quando outra sessão cria ou exclui um (V01: a tela não remonta): relê o diretório mantendo o
+ * que está na tela, então listas e o select "Setor" acompanham sem perder o rascunho (revalidação RAN02).
+ */
+function useSectorsRefresh(refresh: () => void) {
+  const sectors = usePlantSession()
+    .plant.sectors.map((s) => s.id + ":" + s.name)
+    .join("|");
+  const seen = useRef(sectors);
+  useEffect(() => {
+    if (seen.current === sectors) return;
+    seen.current = sectors;
+    refresh();
+  }, [sectors, refresh]);
 }

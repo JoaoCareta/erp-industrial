@@ -158,6 +158,10 @@ test("mensagens de erro da administração", () => {
   expect(administrationError(status(403), "teams")).toBe("Acesso negado.");
   expect(administrationError(status(500), "people")).toBe(fallback);
   expect(administrationError(new Error("rede"), "people")).toBe(fallback);
+  // Revalidação RAN02: o cadastro que outra sessão já excluiu não cai na mensagem genérica.
+  expect(administrationError(status(404), "teams")).toBe(
+    "O cadastro não existe mais. Recarregue os cadastros para ver a lista atual.",
+  );
 });
 
 /** Varredura V05: a recusa do servidor diz o motivo; o texto da tela fica só quando ele não vem. */
@@ -169,6 +173,7 @@ test.each([
   [400, "sectors", "Use letras ou números no nome do setor"],
   [409, "teams", "Já existe uma equipe com esse nome nesse setor"],
   [409, "sectors", "Setor em uso por equipes ou regras pessoais"],
+  [404, "sectors", "Setor não encontrado"],
 ] as const)("a recusa %i em %s mostra o motivo do servidor: %s", (code, kind, reason) => {
   expect(
     administrationError(new ApiError(code, reason), kind, kind === "sectors" && code === 409 ? "delete" : undefined),
