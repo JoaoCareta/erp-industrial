@@ -389,7 +389,7 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await card("Limpeza (produto)").click();
   await expect(page.getByText("Kits no lote", { exact: true })).toBeVisible();
   await expect(page.getByText("Álcool isopropílico", { exact: true })).toBeVisible();
-  await expect(page.getByText("15 min", { exact: true })).toBeVisible();
+  await expect(page.getByText("15 min previstos (1,5 min por kit)", { exact: true })).toBeVisible();
   await page.getByLabel("Peças concluídas", { exact: true }).fill("10");
   await button("Registrar apontamento").click();
   await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();

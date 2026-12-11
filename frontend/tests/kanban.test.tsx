@@ -417,11 +417,40 @@ test("o apontamento mostra tempo, material previsto, informativos e números da 
   const totals = (await screen.findByText("Tempo da etapa")).closest("dl");
   const read = (label: string) =>
     checkNotNull(within(checkNotNull(totals, "totais")).getByText(label).nextSibling, label);
-  expect(read("Tempo da etapa").textContent).toBe("15 min");
+  // Dia na fábrica, A2-19: o total do cartão diz que é o previsto e, ao lado, o tempo por peça.
+  expect(read("Tempo da etapa").textContent).toBe("15 min previstos (0,25 min por peça)");
   expect(read("Placa do corte").textContent).toBe("Placa branca · 6 PL");
   expect(read("Cor").textContent).toBe("Branca");
   expect(read("Demãos").textContent).toBe("2");
   expect(read("Furos").textContent).toBe("0");
+});
+
+/**
+ * Dia na fábrica, A2-19: o nome do parâmetro de tempo do setor traz "(min por peça)"; a tela tira o parêntese e diz o previsto
+ * do cartão e o por kit, sem contradizer o rótulo. Na visão do setor, sem os materiais da OS, a unidade do material vem do
+ * previsto da etapa: "Cola · 0,95 L", e não "0,95" solto.
+ */
+test("a etapa do produto na visão do setor diz o tempo previsto e o por kit, e o material com a unidade", async () => {
+  const parameters = [
+    { kind: "time", name: "Tempo (min por peça)", minutes: 12 },
+    { kind: "material", name: "Cola", materialId: "cola", quantity: 0.05 },
+  ];
+  const planned = [{ materialId: "cola", name: "Cola branca", unitCode: "L", quantity: "0.95" }];
+  const kit = {
+    pieceIndex: 1,
+    name: "Casinha Branca",
+    total: "20",
+    product: true,
+    steps: [{ stepIndex: 0, name: "Montagem", available: "19", completed: "0", parameters, planned }],
+  };
+  const work = { ...initial, quantity: 20, partial: true, materials: [], pieces: [kit] };
+  portal((path) => (path === board ? [work] : work), ["board.open", "board.report"], true);
+  await click("OS-0001 · Casinha Branca · Montagem (produto)");
+  const totals = checkNotNull((await screen.findByText("Tempo")).closest("dl"), "totais");
+  const read = (label: string) => checkNotNull(within(totals).getByText(label).nextSibling, label);
+  expect(read("Tempo").textContent).toBe("228 min previstos (12 min por kit)");
+  expect(read("Cola").textContent).toBe("Cola branca · 0,95 L");
+  expect(within(totals).queryByText(/min por peça/)).toBeNull();
 });
 
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {

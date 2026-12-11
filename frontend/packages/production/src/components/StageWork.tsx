@@ -22,6 +22,8 @@ type StepProps = Omit<Props, "back"> & {
   work: Execution;
   step: StepProgress;
   perKit: number;
+  /** O cartão anda em kits (o roteiro do produto), não em peças. */
+  product: boolean;
   feedback: Feedback;
   setFeedback: (feedback: Feedback) => void;
   update: (work: Execution) => void;
@@ -38,6 +40,7 @@ function StepSection({
   work,
   step,
   perKit,
+  product,
   target,
   canReport,
   command,
@@ -86,8 +89,10 @@ function StepSection({
         <StepParametersView
           parameters={step.parameters ?? []}
           materials={work.materials}
+          planned={step.planned}
           cardQuantity={Number(target.finished ? step.completed : step.available)}
           perKit={perKit}
+          product={product}
         />
         <div>
           <dt>Apontadas nesta etapa</dt>
@@ -150,6 +155,7 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
           work={work}
           step={step}
           perKit={perKitOf(piece, work.quantity)}
+          product={!!piece.product}
           update={read.setValue}
           reload={read.refresh}
         />
