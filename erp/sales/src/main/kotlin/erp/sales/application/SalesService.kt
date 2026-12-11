@@ -15,11 +15,16 @@ import erp.sales.api.KitStockOpened
 import erp.sales.api.SaleCancelled
 import erp.sales.api.SaleConfirmed
 import erp.sales.api.SaleDispatched
+import erp.sales.api.SaleInspectionReversed
 import erp.sales.api.SaleReturned
+import erp.sales.domain.Inspection
+import erp.sales.domain.InspectionReversal
 import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
+import erp.sales.domain.StoredReversal
+import erp.sales.domain.inspection
 import erp.sales.domain.requireSameDispatch
 import erp.sales.domain.shipment
 import erp.shared.kernel.Actor
@@ -65,6 +70,19 @@ interface SaleRepository {
     fun returnEvent(plant: PlantId, sale: UUID, dispatch: UUID, kind: ReturnKind, id: UUID): ReturnRecord?
 
     fun insertReturn(plant: PlantId, sale: UUID, dispatch: UUID, id: UUID, record: ReturnRecord, actor: Actor)
+
+    fun reversal(plant: PlantId, sale: UUID, dispatch: UUID, inspection: UUID): StoredReversal?
+
+    /** Falso, sem gravar, quando o inspecionado da venda não cobre a inspeção. */
+    fun insertReversal(
+        plant: PlantId,
+        sale: UUID,
+        dispatch: UUID,
+        inspection: Inspection,
+        key: UUID,
+        reversal: InspectionReversal,
+        actor: Actor,
+    ): Boolean
 }
 
 /** Taxas do canal para o produto: percentuais em pontos-base e taxa fixa em centavos; nulo é taxa não configurada. */
@@ -214,6 +232,31 @@ class SalesService(
         sales.insertReturn(plant, id, dispatch, event, record, actor)
         if (record.kind == ReturnKind.INSPECTION) stock.inspectReturn(plant, sale.productId, record.good)
         events.publishEvent(SaleReturned(plant, id, record.quantity))
+        return sale(plant, id)
+    }
+
+    /**
+     * Estorna a inspeção lançada errada (Dia na fábrica, A1-36): os kits aproveitáveis dela saem do estoque de acabados e a
+     * remessa volta a aceitar inspeção. A trava da venda serializa os estornos; a da conta de acabados, o disponível lido.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun reverseInspection(
+        plant: PlantId,
+        id: UUID,
+        dispatch: UUID,
+        inspection: UUID,
+        event: UUID,
+        reversal: InspectionReversal,
+        actor: Actor,
+    ): Sale {
+        val sale = sale(plant, id, lock = true)
+        val inspected = sales.dispatches(plant, id).shipment(dispatch).inspections.inspection(inspection)
+        stock.lock(plant, sale.productId)
+        val available = stock.balance(plant, sale.productId).available
+        if (!reversal.reverses(inspected, event, sales.reversal(plant, id, dispatch, inspection), available)) return sale
+        InspectionReversal.recorded(sales.insertReversal(plant, id, dispatch, inspected, event, reversal, actor))
+        if (inspected.good > 0) stock.reverseInspection(plant, sale.productId, inspected.good)
+        events.publishEvent(SaleInspectionReversed(plant, id, inspected.good + inspected.damaged))
         return sale(plant, id)
     }
 

@@ -6,6 +6,7 @@ import {
   notBefore,
   openingTaken,
   someReturned,
+  withinAdjusted,
 } from "../packages/sales/src/domain/refusals";
 
 /** Dia na fábrica, A1-37: as recusas que Vendas dá antes de enviar, com o número e o campo. */
@@ -56,4 +57,18 @@ test("a inspeção pede ao menos um kit, e a primeira recusa da lista vale", () 
   expect(firstOf(date, someReturned)({ date: "2026-11-23", good: "0", damaged: "0" })?.name).toBe("date");
   expect(firstOf(date, someReturned)({ date: "2026-11-24", good: "0", damaged: "0" })?.name).toBe("good");
   expect(firstOf(date, someReturned)({ date: "2026-11-24", good: "1", damaged: "0" })).toBeNull();
+});
+
+/** Dia na fábrica, A1-36: a inspeção física cabe só nos kits estornados que ainda não foram inspecionados. */
+test("a inspeção cabe nos kits estornados ainda não inspecionados, contando os avariados", () => {
+  expect(withinAdjusted(3, 2)({ good: "1", damaged: "1" })).toEqual({
+    name: "good",
+    text: "A inspeção cabe até 1 kit: 3 estornados nesta expedição, 2 já inspecionados.",
+  });
+  expect(withinAdjusted(3, 2)({ good: "0", damaged: "1" })).toBeNull();
+  expect(withinAdjusted(1, 1)({ good: "1", damaged: "0" })?.text).toBe(
+    "A inspeção cabe até 0 kits: 1 estornado nesta expedição, 1 já inspecionado.",
+  );
+  // As inspeções antigas podem passar dos estornados: o que cabe nunca fica negativo.
+  expect(withinAdjusted(1, 3)({ good: "1", damaged: "0" })?.text).toMatch(/^A inspeção cabe até 0 kits/);
 });

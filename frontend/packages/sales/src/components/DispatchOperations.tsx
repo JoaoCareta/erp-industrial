@@ -1,0 +1,94 @@
+import React from "react";
+import { counted } from "@erp/shared/domain/plural";
+import { kits } from "@erp/shared/format/quantity";
+import { useApi } from "@erp/shared/session/PlantSession";
+import { EntryArea } from "@erp/shared/ui/EntryArea";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { adjust, inspect, type Dispatch, type Sale } from "../api";
+import { atMost, firstOf, notBefore, someReturned, withinAdjusted } from "../domain/refusals";
+import { count, date, reason } from "./fields";
+import { InspectionList } from "./InspectionList";
+import { useSalesAccess } from "./useSalesAccess";
+
+/** "O estorno cabe até 3 kits: 5 expedidos, 2 já estornados." */
+const adjustmentLimit = (dispatch: Dispatch) => (n: number) =>
+  "O estorno cabe até " +
+  kits(n) +
+  ": " +
+  counted(dispatch.quantity, "expedido", "expedidos") +
+  ", " +
+  counted(dispatch.adjusted, "já estornado", "já estornados") +
+  ".";
+
+/**
+ * Estorno comercial e inspeção física de uma remessa. A inspeção cabe só nos kits estornados ainda não inspecionados; sem
+ * estorno, a tela diz o que fazer antes (Dia na fábrica, A1-36). A inspeção lançada errada é estornada na lista abaixo.
+ */
+export function DispatchOperations({
+  sale,
+  dispatch,
+  done,
+}: Readonly<{ sale: Sale; dispatch: Dispatch; done: () => void }>) {
+  const api = useApi();
+  const { canSell, canOpen: canInspect } = useSalesAccess();
+  const ref = { saleId: sale.id, dispatchId: dispatch.id };
+  const adjustable = dispatch.quantity - dispatch.adjusted;
+  return (
+    <>
+      <p>
+        {counted(dispatch.quantity, "expedido", "expedidos")} · {counted(dispatch.adjusted, "estornado", "estornados")}{" "}
+        · {counted(dispatch.inspected, "inspecionado", "inspecionados")}
+      </p>
+      {canSell && (
+        <EntryArea key={"adjust:" + dispatch.id} open={adjustable > 0}>
+          <details>
+            <summary>Estorno comercial</summary>
+            <EntryForm
+              command={"sales.adjust:" + sale.id + ":" + dispatch.id}
+              label="Reconhecer estorno"
+              fields={[
+                date("Data do estorno", dispatch.date),
+                count("quantity", "Kits estornados", "1", adjustable),
+                reason("Motivo do estorno"),
+              ]}
+              check={firstOf(
+                notBefore("date", "do estorno", dispatch.date, "da expedição"),
+                atMost("quantity", adjustable, adjustmentLimit(dispatch)),
+              )}
+              submit={(id, v) => adjust(api, ref, id, v)}
+              done={done}
+            />
+          </details>
+        </EntryArea>
+      )}
+      {canInspect && dispatch.adjusted === 0 && (
+        <p>Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física.</p>
+      )}
+      {canInspect && (
+        <EntryArea key={"inspect:" + dispatch.id} open={dispatch.inspected < dispatch.adjusted}>
+          <details>
+            <summary>Inspeção física da devolução</summary>
+            <EntryForm
+              command={"sales.inspect:" + sale.id + ":" + dispatch.id}
+              label="Registrar inspeção"
+              fields={[
+                date("Data da inspeção", dispatch.date),
+                count("good", "Aproveitáveis"),
+                count("damaged", "Avariados"),
+                reason("Motivo da inspeção"),
+              ]}
+              check={firstOf(
+                notBefore("date", "da inspeção", dispatch.date, "da expedição"),
+                someReturned,
+                withinAdjusted(dispatch.adjusted, dispatch.inspected),
+              )}
+              submit={(id, v) => inspect(api, ref, id, v)}
+              done={done}
+            />
+          </details>
+        </EntryArea>
+      )}
+      {canInspect && <InspectionList sale={sale} dispatch={dispatch} done={done} />}
+    </>
+  );
+}

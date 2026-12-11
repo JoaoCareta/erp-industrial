@@ -2,10 +2,13 @@ package erp.sales.adapters.persistence
 
 import erp.sales.application.SaleRepository
 import erp.sales.application.SaleSearch
+import erp.sales.domain.Inspection
+import erp.sales.domain.InspectionReversal
 import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
+import erp.sales.domain.StoredReversal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.Money
@@ -88,26 +91,96 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         )
     }
 
-    override fun dispatches(plant: PlantId, id: UUID): List<SaleDispatch> = db.query(
-        """select d.id,d.event_date,d.quantity,d.recorded_at,
-        coalesce(sum(case when e.kind='adjustment' then e.quantity end),0) as adjusted,
-        coalesce(sum(case when e.kind='inspection' then e.quantity end),0) as inspected
-        from sale_dispatch d left join sale_return_event e on e.plant_id=d.plant_id and e.sale_id=d.sale_id and e.dispatch_id=d.id
-        where d.plant_id=? and d.sale_id=? group by d.id,d.event_date,d.quantity,d.recorded_at
-        order by d.event_date,d.recorded_at,d.id""",
+    /** As remessas com os totais; a inspeção estornada sai do inspecionado e segue na lista com a data do estorno. */
+    override fun dispatches(plant: PlantId, id: UUID): List<SaleDispatch> {
+        val inspections = inspections(plant, id)
+        return db.query(
+            """select d.id,d.event_date,d.quantity,d.recorded_at,
+            coalesce(sum(case when e.kind='adjustment' then e.quantity end),0) as adjusted,
+            coalesce(sum(case when e.kind='inspection' and r.inspection_id is null then e.quantity end),0) as inspected
+            from sale_dispatch d left join sale_return_event e on e.plant_id=d.plant_id and e.sale_id=d.sale_id and e.dispatch_id=d.id
+            left join sale_inspection_reversal r on r.plant_id=e.plant_id and r.sale_id=e.sale_id and r.dispatch_id=e.dispatch_id
+                and r.inspection_kind=e.kind and r.inspection_id=e.id
+            where d.plant_id=? and d.sale_id=? group by d.id,d.event_date,d.quantity,d.recorded_at
+            order by d.event_date,d.recorded_at,d.id""",
+            { row, _ ->
+                val dispatch = row.getObject("id", UUID::class.java)
+                SaleDispatch(
+                    dispatch,
+                    row.getObject("event_date", LocalDate::class.java),
+                    row.getInt("quantity"),
+                    row.getInt("adjusted"),
+                    row.getInt("inspected"),
+                    row.getObject("recorded_at", LocalDateTime::class.java)?.toInstant(ZoneOffset.UTC),
+                    inspections[dispatch].orEmpty(),
+                )
+            },
+            plant.value,
+            id,
+        )
+    }
+
+    private fun inspections(plant: PlantId, sale: UUID): Map<UUID, List<Inspection>> = db.query(
+        """select e.dispatch_id,e.id,e.event_date,e.quantity,e.damaged,e.reason,r.event_date as reversed_on
+        from sale_return_event e left join sale_inspection_reversal r on r.plant_id=e.plant_id and r.sale_id=e.sale_id
+            and r.dispatch_id=e.dispatch_id and r.inspection_kind=e.kind and r.inspection_id=e.id
+        where e.plant_id=? and e.sale_id=? and e.kind='inspection' order by e.event_date,e.id""",
         { row, _ ->
-            SaleDispatch(
+            row.getObject("dispatch_id", UUID::class.java) to Inspection(
                 row.getObject("id", UUID::class.java),
                 row.getObject("event_date", LocalDate::class.java),
-                row.getInt("quantity"),
-                row.getInt("adjusted"),
-                row.getInt("inspected"),
-                row.getObject("recorded_at", LocalDateTime::class.java)?.toInstant(ZoneOffset.UTC),
+                row.getInt("quantity") - row.getInt("damaged"),
+                row.getInt("damaged"),
+                row.getString("reason"),
+                row.getObject("reversed_on", LocalDate::class.java),
             )
         },
         plant.value,
-        id,
-    )
+        sale,
+    ).groupBy({ it.first }, { it.second })
+
+    override fun reversal(plant: PlantId, sale: UUID, dispatch: UUID, inspection: UUID): StoredReversal? = db.query(
+        """select request_id,event_date,reason from sale_inspection_reversal
+        where plant_id=? and sale_id=? and dispatch_id=? and inspection_id=?""",
+        { row, _ ->
+            StoredReversal(
+                row.getObject("request_id", UUID::class.java),
+                InspectionReversal(row.getObject("event_date", LocalDate::class.java), row.getString("reason")),
+            )
+        },
+        plant.value,
+        sale,
+        dispatch,
+        inspection,
+    ).singleOrNull()
+
+    /** Tira a inspeção do inspecionado da venda e grava o estorno; falso, sem gravar, se o inspecionado não a cobre. */
+    override fun insertReversal(
+        plant: PlantId,
+        sale: UUID,
+        dispatch: UUID,
+        inspection: Inspection,
+        key: UUID,
+        reversal: InspectionReversal,
+        actor: Actor,
+    ): Boolean {
+        val quantity = inspection.good + inspection.damaged
+        val debited = db.update(
+            "update product_sale set inspected=inspected-? where plant_id=? and request_id=? and inspected>=?",
+            quantity,
+            plant.value,
+            sale,
+            quantity,
+        ) == 1
+        if (debited) {
+            db.update(
+                """insert into sale_inspection_reversal(plant_id,sale_id,dispatch_id,inspection_id,request_id,event_date,reason,
+                actor_subject,actor_issuer) values(?,?,?,?,?,?,?,?,?)""",
+                plant.value, sale, dispatch, inspection.id, key, reversal.date, reversal.reason, actor.subject, actor.issuer,
+            )
+        }
+        return debited
+    }
 
     override fun insertDispatch(plant: PlantId, sale: UUID, id: UUID, on: LocalDate, kits: Int, actor: Actor) {
         db.update(

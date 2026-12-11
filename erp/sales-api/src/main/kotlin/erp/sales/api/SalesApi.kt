@@ -21,3 +21,6 @@ data class SaleCancelled(override val plant: PlantId, val saleId: UUID) : PlantE
 
 /** Kits de uma venda despachada voltaram. */
 data class SaleReturned(override val plant: PlantId, val saleId: UUID, val quantity: Int) : PlantEvent
+
+/** Uma inspeção da devolução foi estornada: os [quantity] kits dela deixam de contar como inspecionados. */
+data class SaleInspectionReversed(override val plant: PlantId, val saleId: UUID, val quantity: Int) : PlantEvent

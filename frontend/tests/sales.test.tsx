@@ -258,10 +258,10 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
     adjusted: 0,
     inspected: 0,
   };
-  const shipping = { id: "ship", date: "2026-11-24", quantity: 10, adjusted: 0, inspected: 0 };
+  const shipping = { id: "ship", date: "2026-11-24", quantity: 10, adjusted: 0, inspected: 0, inspections: [] };
   const api = vi.fn(async (path: string, method?: string) => {
     if (method === "PUT") {
-      if (path.includes("adjustments")) shipping.adjusted = 2;
+      if (path.includes("adjustments")) shipping.adjusted = 10;
       else if (path.includes("inspections")) shipping.inspected = 10;
       else {
         row.shipped = 10;
@@ -287,11 +287,12 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
   // Revalidação R2CN01: a venda toda expedida tira o formulário, e a confirmação fica no lugar dele.
   await waitFor(() => expect(screen.queryByLabelText("Kits a expedir")).toBeNull());
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+  // Dia na fábrica, A1-36: a inspeção física cabe nos kits estornados.
   await enter(
-    { "Data do estorno": "2026-11-26", "Kits estornados": "2", "Motivo do estorno": "Ajuste" },
+    { "Data do estorno": "2026-11-26", "Kits estornados": "10", "Motivo do estorno": "Ajuste" },
     "Reconhecer estorno",
   );
-  await screen.findByText(/2 estornados/);
+  await screen.findByText(/10 estornados/);
   await enter(
     { "Data da inspeção": "2026-11-27", Aproveitáveis: "8", Avariados: "2", "Motivo da inspeção": "Devolução" },
     "Registrar inspeção",
@@ -672,4 +673,81 @@ test("a venda expedida em parte diz quanto saiu, e cada remessa diz a hora do re
     "10/12/2026 · 2 kits · registrada em 11/12/2026 14:56",
     "11/12/2026 14:40 · 3 kits",
   ]);
+});
+
+test("a inspeção cabe só nos kits estornados, e a lançada errada é estornada", async () => {
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-11-23",
+    quantity: 8,
+    unitPrice: "40.00",
+    total: "320.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 5,
+    adjusted: 3,
+    inspected: 2,
+  };
+  const untouched = { id: "none", date: "2026-11-24", quantity: 2, adjusted: 0, inspected: 0, inspections: [] };
+  const returned = {
+    id: "ship",
+    date: "2026-11-24",
+    quantity: 3,
+    adjusted: 3,
+    inspected: 2,
+    inspections: [
+      { id: "wrong", date: "2026-11-25", good: 2, damaged: 0, reason: "Teste sem estorno", reversedOn: null },
+      { id: "old", date: "2026-11-25", good: 1, damaged: 0, reason: "Antiga", reversedOn: "2026-11-26" },
+    ],
+  };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return row;
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 2 } }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
+    return path.endsWith("/dispatches") ? [untouched, returned] : [];
+  });
+  renderWithPlant(<SalesPage saleId="sale" dispatchId="none" />, { api, actions: shipper });
+  expect(
+    await screen.findByText(
+      "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("Inspeção física da devolução")).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "Expedição" }), { target: { value: "ship" } });
+  const form = (button: string) =>
+    checkNotNull(screen.getByRole("button", { name: button, hidden: true }).closest("form"), button);
+  for (const [label, value] of Object.entries({
+    "Data da inspeção": "2026-11-26",
+    Aproveitáveis: "2",
+    Avariados: "0",
+    "Motivo da inspeção": "Retorno",
+  }))
+    fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.submit(form("Registrar inspeção"));
+  expect(
+    await within(form("Registrar inspeção")).findByText(
+      "A inspeção cabe até 1 kit: 3 estornados nesta expedição, 2 já inspecionados.",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Aproveitáveis").getAttribute("aria-invalid")).toBe("true");
+  // As inspeções da remessa aparecem com o que voltou; a estornada diz quando, e só a outra pode ser estornada.
+  expect(screen.getByText("25/11/2026 · 2 aproveitáveis · 0 avariados · Teste sem estorno")).toBeTruthy();
+  expect(screen.getByText("25/11/2026 · 1 aproveitável · 0 avariados · Antiga · estornada em 26/11/2026")).toBeTruthy();
+  expect(screen.getAllByText("Estornar inspeção", { selector: "summary" })).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText("Data do estorno da inspeção", { exact: true }), {
+    target: { value: "2026-11-26" },
+  });
+  fireEvent.change(screen.getByLabelText("Motivo do estorno da inspeção", { exact: true }), {
+    target: { value: "Os kits não voltaram" },
+  });
+  fireEvent.submit(form("Estornar inspeção"));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      expect.stringMatching(/^sales\/sale\/dispatches\/ship\/inspections\/wrong\/reversals\/[\w-]+$/),
+      "PUT",
+      { date: "2026-11-26", reason: "Os kits não voltaram" },
+    ),
+  );
 });

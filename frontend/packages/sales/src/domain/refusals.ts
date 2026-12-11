@@ -1,3 +1,4 @@
+import { counted } from "@erp/shared/domain/plural";
 import { formatDate } from "@erp/shared/format/dates";
 import { kits } from "@erp/shared/format/quantity";
 import type { EntryRefusal } from "@erp/shared/ui/EntryForm";
@@ -48,6 +49,29 @@ export const openingTaken =
             "O inventário inicial deste produto já foi registrado (" +
             kits(opening) +
             "); a correção é com a administração.",
+        }
+      : null;
+  };
+
+/**
+ * A inspeção física cabe só nos kits estornados da remessa que ainda não foram inspecionados ([adjusted] − [inspected]),
+ * contando aproveitáveis e avariados (Dia na fábrica, A1-36). O servidor recusa o mesmo.
+ */
+export const withinAdjusted =
+  (adjusted: number, inspected: number): Check =>
+  (values) => {
+    const room = Math.max(adjusted - inspected, 0);
+    return Number(values.good) + Number(values.damaged) > room
+      ? {
+          name: "good",
+          text:
+            "A inspeção cabe até " +
+            kits(room) +
+            ": " +
+            counted(adjusted, "estornado", "estornados") +
+            " nesta expedição, " +
+            counted(inspected, "já inspecionado", "já inspecionados") +
+            ".",
         }
       : null;
   };

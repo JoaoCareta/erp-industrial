@@ -6802,6 +6802,107 @@
         }
       }
     },
+    "/api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}": {
+      "put": {
+        "summary": "Estornar a inspeção física lançada errada com sales.read e stock.write",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dispatch",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "inspection",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "reason"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/units/{plant}/outsourcing/{key}/supplements/{event}": {
       "put": {
         "summary": "Registrar complemento físico de um lote de montagem",
@@ -12258,7 +12359,8 @@
           "date",
           "quantity",
           "adjusted",
-          "inspected"
+          "inspected",
+          "inspections"
         ],
         "properties": {
           "id": {
@@ -12279,13 +12381,58 @@
           },
           "inspected": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "Kits inspecionados, sem as inspeções estornadas"
+          },
+          "inspections": {
+            "type": "array",
+            "description": "Inspeções da remessa; a estornada traz reversedOn",
+            "items": {
+              "$ref": "#/components/schemas/SaleInspection"
+            }
           },
           "recordedAt": {
             "type": "string",
             "format": "date-time",
             "nullable": true,
             "description": "Quando a remessa foi registrada; nulo nas gravadas antes de 11/12/2026"
+          }
+        }
+      },
+      "SaleInspection": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "good",
+          "damaged",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "good": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "damaged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reversedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Data do estorno da inspeção"
           }
         }
       },

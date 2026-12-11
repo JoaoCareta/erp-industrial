@@ -313,6 +313,12 @@ erp.purchasing.domain.PurchaseOrder
 erp.purchasing.domain.PurchaseSummary
   {"quantity":"7.25","amount":"7.25","average":"7.25","last":"7.25","priceInUse":{"unitPrice":"7.25","source":"purchase","date":"2026-11-20","supplier":"supplier-a"}}
   {"quantity":"3.5","amount":"3.50","average":"3.50","last":"3.50","priceInUse":{"unitPrice":"3.50","source":"calculated","date":"2026-11-21","supplier":"supplier-b"}}
+erp.sales.domain.Inspection
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","good":7,"damaged":7,"reason":"reason-a","reversedOn":"2026-11-20"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","good":3,"damaged":3,"reason":"reason-b","reversedOn":"2026-11-21"}
+erp.sales.domain.InspectionReversal
+  {"date":"2026-11-20","reason":"reason-a"}
+  {"date":"2026-11-21","reason":"reason-b"}
 erp.sales.domain.ReturnRecord
   {"kind":"adjustment","date":"2026-11-20","quantity":7,"damaged":7,"reason":"reason-a","good":0}
   {"kind":"inspection","date":"2026-11-21","quantity":3,"damaged":3,"reason":"reason-b","good":0}
@@ -320,8 +326,11 @@ erp.sales.domain.Sale
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","date":"2026-11-20","channel":"channel-a","quantity":7,"unitPrice":"7.25","status":"confirmed","shipped":7,"adjusted":7,"inspected":7,"channelId":"channelId-a","referencePrice":"7.25","total":"50.75"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","productId":"c9066187-9d09-399d-ab90-878af8d7670a","date":"2026-11-21","channel":"channel-b","quantity":3,"unitPrice":"3.50","status":"legacy","shipped":3,"adjusted":3,"inspected":3,"channelId":"channelId-b","referencePrice":"3.50","total":"10.50"}
 erp.sales.domain.SaleDispatch
-  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","quantity":7,"adjusted":7,"inspected":7,"recordedAt":"2026-11-20T11:30:00Z"}
-  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","quantity":3,"adjusted":3,"inspected":3,"recordedAt":"2026-11-21T11:30:00Z"}
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","quantity":7,"adjusted":7,"inspected":7,"recordedAt":"2026-11-20T11:30:00Z","inspections":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","good":7,"damaged":7,"reason":"reason-a","reversedOn":"2026-11-20"}]}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","quantity":3,"adjusted":3,"inspected":3,"recordedAt":"2026-11-21T11:30:00Z","inspections":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","good":3,"damaged":3,"reason":"reason-b","reversedOn":"2026-11-21"}]}
+erp.sales.domain.StoredReversal
+  {"key":"6b512b9d-8f9d-323b-b98e-852222ba13e4","reversal":{"date":"2026-11-20","reason":"reason-a"}}
+  {"key":"324cb0df-3a4d-3fdf-b0b9-43b708c83314","reversal":{"date":"2026-11-21","reason":"reason-b"}}
 erp.shared.kernel.Actor
   {"issuer":"issuer-a","subject":"subject-a"}
   {"issuer":"issuer-b","subject":"subject-b"}

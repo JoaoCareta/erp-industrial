@@ -9177,6 +9177,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Estornar a inspeção física lançada errada com sales.read e stock.write */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    dispatch: string;
+                    inspection: string;
+                    event: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        date: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Sale"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Origem ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Saldo, estado ou chave incompatível */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/outsourcing/{key}/supplements/{event}": {
         parameters: {
             query?: never;
@@ -11686,13 +11771,34 @@ export interface components {
             quantity: number;
             /** Format: int32 */
             adjusted: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Kits inspecionados, sem as inspeções estornadas
+             */
             inspected: number;
+            /** @description Inspeções da remessa; a estornada traz reversedOn */
+            inspections: components["schemas"]["SaleInspection"][];
             /**
              * Format: date-time
              * @description Quando a remessa foi registrada; nulo nas gravadas antes de 11/12/2026
              */
             recordedAt?: string | null;
+        };
+        SaleInspection: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            good: number;
+            /** Format: int32 */
+            damaged: number;
+            reason: string;
+            /**
+             * Format: date
+             * @description Data do estorno da inspeção
+             */
+            reversedOn?: string | null;
         };
         Supplement: {
             /** Format: uuid */

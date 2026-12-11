@@ -164,8 +164,6 @@ interface InternalLots {
 }
 
 interface FinishedAccounts {
-    fun balance(plant: PlantId, product: UUID): KitBalance?
-
     /** As contas de acabados que existem entre [products]. */
     fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance>
 
@@ -195,6 +193,9 @@ interface FinishedAccounts {
 
     /** Falso quando os kits vendidos são menos que [good]: nada é gravado. */
     fun inspectReturn(plant: PlantId, product: UUID, good: Int): Boolean
+
+    /** Falso quando o disponível ou os kits devolvidos são menos que [good]: nada é gravado. */
+    fun reverseInspection(plant: PlantId, product: UUID, good: Int): Boolean
 
     /** Falso quando o inventário inicial já foi registrado. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean

@@ -288,6 +288,9 @@ interface FinishedStock {
 
     fun inspectReturn(plant: PlantId, product: UUID, good: Int)
 
+    /** Tira os [good] kits que uma inspeção estornada tinha devolvido; recusa se o disponível não cobrir. */
+    fun reverseInspection(plant: PlantId, product: UUID, good: Int)
+
     /** Devolve falso quando a mesma requisição já tinha aberto o estoque com a mesma quantidade. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
 

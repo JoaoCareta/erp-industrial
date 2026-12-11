@@ -13,6 +13,7 @@ import erp.costs.api.SalesChannelDirectory
 import erp.sales.application.ProductBalance
 import erp.sales.application.ProductChannelTerms
 import erp.sales.application.SalesService
+import erp.sales.domain.InspectionReversal
 import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
@@ -56,6 +57,8 @@ data class CancellationInput(val date: LocalDate)
 data class AdjustmentInput(val date: LocalDate, val quantity: JsonNode, val reason: String)
 
 data class InspectionInput(val date: LocalDate, val good: JsonNode, val damaged: JsonNode, val reason: String)
+
+data class InspectionReversalInput(val date: LocalDate, val reason: String)
 
 private fun JsonNode.kits(minimum: Int) = integerAtLeast(minimum, "Informe de $minimum a ${Caps.KITS} kits", Caps.KITS)
 
@@ -166,5 +169,20 @@ class SalesController(private val sales: SalesService, private val authorizer: A
     ): Sale {
         val record = ReturnRecord.inspection(access.day(input.date), input.good.kits(0), input.damaged.kits(0), input.reason)
         return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
+    }
+
+    /** O estorno da inspeção tira kits do estoque e por isso exige, como ela, escrita no Estoque (Dia na fábrica, A1-36). */
+    @PutMapping("/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}")
+    @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE)
+    fun reverseInspection(
+        access: PlantAccess,
+        @PathVariable id: UUID,
+        @PathVariable dispatch: UUID,
+        @PathVariable inspection: UUID,
+        @PathVariable event: UUID,
+        @RequestBody input: InspectionReversalInput,
+    ): Sale {
+        val reversal = InspectionReversal.of(access.day(input.date), input.reason)
+        return sales.reverseInspection(access.plant, id, dispatch, inspection, event, reversal, access.actor)
     }
 }

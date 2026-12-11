@@ -17,13 +17,6 @@ import java.util.UUID
 
 @Repository
 class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
-    override fun balance(plant: PlantId, product: UUID): KitBalance? = db.query(
-        "select opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned from finished_stock where plant_id=? and product_id=?",
-        { row, _ -> KitBalance(row.getLong(1), row.getLong(2), row.getLong(3), row.getLong(4), row.getLong(5), row.getLong(6)) },
-        plant.value,
-        product,
-    ).singleOrNull()
-
     override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> = products.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
             """select product_id,opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned from finished_stock
@@ -117,6 +110,18 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         good,
         plant.value,
         product,
+        good,
+    ) == 1
+
+    /** Desfaz a [inspectReturn]: os kits voltam a contar como vendidos, desde que ainda estejam no disponível. */
+    override fun reverseInspection(plant: PlantId, product: UUID, good: Int) = db.update(
+        """update finished_stock set sold=sold+?,sale_returned=sale_returned-? where plant_id=? and product_id=?
+            and sale_returned>=? and opening+produced-sold-sale_reserved-disputed>=?""",
+        good,
+        good,
+        plant.value,
+        product,
+        good,
         good,
     ) == 1
 

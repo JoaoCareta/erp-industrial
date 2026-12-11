@@ -23,8 +23,11 @@ enum class SaleStatus(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-/** `1 kit`, `6 kits`: a quantidade nas recusas de Vendas. */
-internal fun kits(count: Int) = "$count " + if (count == 1) "kit" else "kits"
+/** `1 estornado`, `2 estornados`: a quantidade nas recusas de Vendas, no singular com 1. */
+internal fun counted(count: Number, one: String, many: String) = "$count " + if (count.toLong() == 1L) one else many
+
+/** `1 kit`, `6 kits`. */
+internal fun kits(count: Number) = counted(count, "kit", "kits")
 
 /**
  * Venda de kits acabados. A confirmação reserva o saldo de acabados até a expedição ou o cancelamento.
@@ -60,7 +63,8 @@ data class Sale(
         ensureNoConflict(status == SaleStatus.CONFIRMED) { "Só a venda confirmada pode ser expedida" }
         ensureNoConflict(on >= date) { "A data da expedição não pode ser anterior à data da venda" }
         ensureNoConflict(count <= quantity - shipped) {
-            "A expedição cabe até ${kits(quantity - shipped)}: $quantity vendidos, $shipped já expedidos"
+            "A expedição cabe até ${kits(quantity - shipped)}: ${counted(quantity, "vendido", "vendidos")}, " +
+                counted(shipped, "já expedido", "já expedidos")
         }
     }
 
@@ -125,7 +129,10 @@ data class Sale(
     }
 }
 
-/** [recordedAt]: quando a remessa foi registrada, para separar duas do mesmo dia; nulo nas gravadas antes de existir. */
+/**
+ * [recordedAt]: quando a remessa foi registrada, para separar duas do mesmo dia; nulo nas gravadas antes de existir.
+ * [inspected] não conta as inspeções estornadas, que seguem em [inspections] com a data do estorno.
+ */
 data class SaleDispatch(
     val id: UUID,
     val date: LocalDate,
@@ -133,6 +140,7 @@ data class SaleDispatch(
     val adjusted: Int,
     val inspected: Int,
     val recordedAt: Instant? = null,
+    val inspections: List<Inspection> = emptyList(),
 )
 
 enum class ReturnKind(override val key: String) : Keyed {
@@ -158,18 +166,27 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
             return false
         }
         ensureNoConflict(date >= shipment.date) { "A data não pode ser anterior à data da expedição" }
-        if (kind == ReturnKind.INSPECTION) {
-            ensureNoConflict(quantity <= shipment.quantity - shipment.inspected) {
-                "A inspeção cabe até ${kits(shipment.quantity - shipment.inspected)}: ${shipment.quantity} expedidos, " +
-                    "${shipment.inspected} já inspecionados"
-            }
-        } else {
-            ensureNoConflict(quantity <= shipment.quantity - shipment.adjusted) {
-                "O estorno cabe até ${kits(shipment.quantity - shipment.adjusted)}: ${shipment.quantity} expedidos, " +
-                    "${shipment.adjusted} já estornados"
-            }
-        }
+        if (kind == ReturnKind.INSPECTION) requireInspectable(shipment) else requireAdjustable(shipment)
         return true
+    }
+
+    /** Dia na fábrica, A1-36: a inspeção física cabe só nos kits estornados da remessa que ainda não foram inspecionados. */
+    private fun requireInspectable(shipment: SaleDispatch) {
+        ensureNoConflict(shipment.adjusted > 0) {
+            "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física"
+        }
+        // As inspeções gravadas antes desta regra podem passar dos estornados: o que cabe nunca fica negativo.
+        val room = (shipment.adjusted - shipment.inspected).coerceAtLeast(0)
+        ensureNoConflict(quantity <= room) {
+            "A inspeção cabe até ${kits(room)}: " +
+                "${counted(shipment.adjusted, "estornado", "estornados")} nesta expedição, " +
+                counted(shipment.inspected, "já inspecionado", "já inspecionados")
+        }
+    }
+
+    private fun requireAdjustable(shipment: SaleDispatch) = ensureNoConflict(quantity <= shipment.quantity - shipment.adjusted) {
+        "O estorno cabe até ${kits(shipment.quantity - shipment.adjusted)}: ${counted(shipment.quantity, "expedido", "expedidos")}, " +
+            counted(shipment.adjusted, "já estornado", "já estornados")
     }
 
     companion object {
