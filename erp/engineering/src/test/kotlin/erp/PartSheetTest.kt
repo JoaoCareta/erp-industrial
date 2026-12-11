@@ -53,13 +53,12 @@ class PartSheetTest {
 
     private fun problem(sheet: PartSheet) = assertThrows<DomainError.Invalid> { sheet.validate() }.message
 
-    /** ADR 0016: a quantidade por peça, o tempo e o corte digitados têm no máximo duas casas; a ficha antiga segue válida. */
+    /** ADR 0016: o tempo e o corte digitados têm no máximo duas casas; a ficha antiga segue válida. */
     @Test fun whatIsTypedInThePartSheetTakesAtMostTwoPlaces() {
         assertSame(sheet, sheet.typed())
         val tooPrecise = "0.125".toBigDecimal()
         val time = StepParameter(ParameterKind.TIME, "Secagem", minutes = tooPrecise)
         for (bad in listOf(
-            sheet.copy(inputs = listOf(board, drop.copy(perPiece = tooPrecise))),
             sheet.copy(stageMinutes = mapOf("Limpeza" to tooPrecise)),
             sheet.copy(thicknessMm = tooPrecise),
             sheet.copy(minutesPerCut = tooPrecise),
@@ -68,6 +67,15 @@ class PartSheetTest {
             bad.validate()
             assertEquals("Informe no máximo 2 casas decimais", assertThrows<DomainError.Invalid> { bad.typed() }.message)
         }
+    }
+
+    /** ADR 0018: a quantidade por peça aceita quatro casas (0,0037 GL de tinta por peça); a quinta tem a recusa própria. */
+    @Test fun theQuantityPerPieceTakesFourPlaces() {
+        val painted = sheet.copy(inputs = listOf(board, drop.copy(perPiece = "0.0037".toBigDecimal())))
+        assertSame(painted, painted.typed())
+        val tooPrecise = sheet.copy(inputs = listOf(board, drop.copy(perPiece = "0.00375".toBigDecimal())))
+        tooPrecise.validate()
+        assertEquals("Informe no máximo 4 casas decimais", assertThrows<DomainError.Invalid> { tooPrecise.typed() }.message)
     }
 
     @Test fun thePlateIsCountedByThePiecesPerPlate() {
@@ -118,7 +126,7 @@ class PartSheetTest {
         for (value in listOf("0.000001", "999999999999.999999")) {
             sheet.copy(inputs = listOf(board, drop.copy(perPiece = value.toBigDecimal()))).validate()
         }
-        val quantity = "Insumo 2: informe uma quantidade por peça positiva com até 12 inteiros e duas casas decimais"
+        val quantity = "Insumo 2: informe uma quantidade por peça positiva com até 12 inteiros e quatro casas decimais"
         for (value in listOf("0", "-1", "0.0000001", "1000000000000")) {
             assertEquals(quantity, problem(sheet.copy(inputs = listOf(board, drop.copy(perPiece = value.toBigDecimal())))))
         }

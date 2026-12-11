@@ -1,6 +1,7 @@
 package erp.engineering.domain
 
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Limits
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.ensure
@@ -43,11 +44,12 @@ data class ConversionProposal(val version: Int, val parts: List<PartProposal>, v
 object Conversion {
     /**
      * A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha, sem insumos, e os minutos por kit ÷ a
-     * quantidade, com a precisão cheia arredondada só no fim, nas duas casas do campo digitado (ADR 0016: 0,25 ÷ 3 dá 0,08). A
-     * ficha antiga que só guarda as peças por corte leva o corte por peça para os minutos da etapa de corte, porque a ficha da
-     * peça conta o corte pelas peças por placa. Cada etapa mantém o setor e os parâmetros, com o tempo por peça; o material da
-     * etapa (por kit) vira insumo da peça "Consumido em" a etapa, por peça, porque a ficha da peça não tem material na etapa
-     * (D1). O mesmo material em duas etapas fica num insumo só, na primeira.
+     * quantidade, com a precisão cheia arredondada só no fim, nas duas casas do campo digitado (ADR 0016). A ficha antiga que
+     * só guarda as peças por corte leva o corte por peça para os minutos da etapa de corte, porque a ficha da peça conta o corte
+     * pelas peças por placa. Cada etapa mantém o setor e os parâmetros, com o tempo por peça; o material da etapa (por kit) vira
+     * insumo da peça "Consumido em" a etapa, por peça, nas quatro casas da quantidade de material (ADR 0018: 0,25 ÷ 3 dá
+     * 0,0833), porque a ficha da peça não tem material na etapa (D1). O mesmo material em duas etapas fica num insumo só, na
+     * primeira.
      */
     fun partSheet(line: PieceLine): PartSheet {
         val quantity = line.quantity.toBigDecimal()
@@ -82,15 +84,17 @@ object Conversion {
             .mapNotNull { (material, uses) ->
                 val (step, first) = uses.first()
                 val perKit = uses.fold(BigDecimal.ZERO) { sum, (_, use) -> sum + (use.quantity ?: BigDecimal.ZERO) }
-                material?.let { id -> first.unitId?.let { unit -> PartInput(id, unit, perPiece(perKit, quantity), step) } }
+                material?.let { id ->
+                    first.unitId?.let { unit -> PartInput(id, unit, perPiece(perKit, quantity, Limits.SHEET_QUANTITY_SCALE), step) }
+                }
             }
 
     /** Os materiais das etapas das linhas com roteiro, que saem do produto com a conversão. */
     private fun Sheet.routedStepMaterials(): Set<UUID> =
         pieces.filter(PieceLine::routed).flatMap { line -> line.steps.flatMap { it.materials() } }.mapNotNull { it.materialId }.toSet()
 
-    private fun perPiece(perKit: BigDecimal, quantity: BigDecimal): BigDecimal =
-        perKit.divide(quantity, MathContext.DECIMAL128).roundedTyped()
+    private fun perPiece(perKit: BigDecimal, quantity: BigDecimal, scale: Int = Limits.TYPED_SCALE): BigDecimal =
+        perKit.divide(quantity, MathContext.DECIMAL128).roundedTyped(scale)
 
     /**
      * A proposta: cada peça com roteiro na linha de [published], com os roteiros diferentes dela na última versão de outros

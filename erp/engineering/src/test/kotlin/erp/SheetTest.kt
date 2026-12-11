@@ -33,39 +33,65 @@ class SheetTest {
         }
     }
 
+    private val paint =
+        StepParameter(
+            ParameterKind.MATERIAL,
+            "Tinta",
+            materialId = UUID.randomUUID(),
+            unitId = UUID.randomUUID(),
+            quantity = "0.0037".toBigDecimal(),
+        )
+    private val time = StepParameter(ParameterKind.TIME, "Secagem", minutes = "1.25".toBigDecimal())
+    private val typedLine =
+        wheel.copy(
+            steps = listOf(RouteStep("corte"), RouteStep("pintura", parameters = listOf(time, paint))),
+            thicknessMm = "2.5".toBigDecimal(),
+            piecesPerPlate = 33,
+            minutesPerCut = "6.6".toBigDecimal(),
+        )
+    private val typedSheet =
+        Sheet(
+            listOf(typedLine),
+            listOf(MaterialLine(UUID.randomUUID(), UUID.randomUUID(), "0.0037".toBigDecimal())),
+            productSteps = typedLine.steps,
+        )
+
     /**
-     * ADR 0016: o que a pessoa digita na ficha tem no máximo duas casas (quantidade do item direto, tempo e material da etapa,
-     * espessura, minutos por corte e o tempo antigo); a ficha salva antes, com seis casas, segue válida para publicar.
+     * ADR 0016: o que a pessoa digita na ficha tem no máximo duas casas (tempo e número da etapa, espessura, minutos por corte e o
+     * tempo antigo); a ficha salva antes, com seis casas, segue válida para publicar. A quantidade de material tem quatro (ADR 0018).
      */
     @Test fun whatIsTypedInTheSheetTakesAtMostTwoPlaces() {
-        val time = StepParameter(ParameterKind.TIME, "Secagem", minutes = "1.25".toBigDecimal())
-        val paint =
-            StepParameter(
-                ParameterKind.MATERIAL,
-                "Tinta",
-                materialId = UUID.randomUUID(),
-                unitId = UUID.randomUUID(),
-                quantity = "0.15".toBigDecimal(),
-            )
-        val steps = listOf(RouteStep("corte"), RouteStep("pintura", parameters = listOf(time, paint)))
-        val line = wheel.copy(steps = steps, thicknessMm = "2.5".toBigDecimal(), piecesPerPlate = 33, minutesPerCut = "6.6".toBigDecimal())
-        val typed =
-            Sheet(listOf(line), listOf(MaterialLine(UUID.randomUUID(), UUID.randomUUID(), "0.25".toBigDecimal())), productSteps = steps)
-        assertEquals(typed, typed.typed())
+        assertEquals(typedSheet, typedSheet.typed())
         val tooPrecise = "0.125".toBigDecimal()
+        val line = typedLine
         for (bad in listOf(
-            typed.copy(materials = typed.materials.map { it.copy(quantity = tooPrecise) }),
-            typed.copy(pieces = listOf(line.copy(thicknessMm = tooPrecise))),
-            typed.copy(pieces = listOf(line.copy(minutesPerCut = tooPrecise))),
-            typed.copy(pieces = listOf(line.copy(stageMinutes = mapOf("pintura" to tooPrecise)))),
-            typed.copy(
+            typedSheet.copy(pieces = listOf(line.copy(thicknessMm = tooPrecise))),
+            typedSheet.copy(pieces = listOf(line.copy(minutesPerCut = tooPrecise))),
+            typedSheet.copy(pieces = listOf(line.copy(stageMinutes = mapOf("pintura" to tooPrecise)))),
+            typedSheet.copy(
                 pieces = listOf(line.copy(steps = listOf(RouteStep("corte", parameters = listOf(time.copy(minutes = tooPrecise)))))),
             ),
-            typed.copy(productSteps = listOf(RouteStep("embalagem", parameters = listOf(paint.copy(quantity = tooPrecise))))),
-            typed.copy(productSteps = listOf(RouteStep("embalagem", parameters = listOf(coats(tooPrecise.toPlainString()))))),
+            typedSheet.copy(productSteps = listOf(RouteStep("embalagem", parameters = listOf(coats(tooPrecise.toPlainString()))))),
         )) {
             bad.validate()
             assertEquals("Informe no máximo 2 casas decimais", assertThrows(DomainError.Invalid::class.java) { bad.typed() }.message)
+        }
+    }
+
+    /**
+     * ADR 0018: a quantidade do item direto e a do material da etapa, na peça e no produto, aceitam quatro casas (1 GL de tinta
+     * para 270 placas, 0,0037 GL por placa); a quinta tem a recusa própria.
+     */
+    @Test fun theMaterialOfTheSheetTakesFourPlaces() {
+        val tooPrecise = "0.00375".toBigDecimal()
+        val painted = listOf(RouteStep("embalagem", parameters = listOf(paint.copy(quantity = tooPrecise))))
+        for (bad in listOf(
+            typedSheet.copy(materials = typedSheet.materials.map { it.copy(quantity = tooPrecise) }),
+            typedSheet.copy(productSteps = painted),
+            typedSheet.copy(pieces = listOf(typedLine.copy(steps = listOf(RouteStep("corte")) + painted))),
+        )) {
+            bad.validate()
+            assertEquals("Informe no máximo 4 casas decimais", assertThrows(DomainError.Invalid::class.java) { bad.typed() }.message)
         }
     }
 
@@ -135,7 +161,7 @@ class SheetTest {
         assertEquals("Peça 1: parâmetros de corte devem ser positivos", problem(Sheet(listOf(cut), emptyList())))
         val materials = listOf("1", "0").map { MaterialLine(UUID.randomUUID(), UUID.randomUUID(), it.toBigDecimal()) }
         assertEquals(
-            "Material 2: informe uma quantidade positiva com até 12 inteiros e duas casas decimais",
+            "Material 2: informe uma quantidade positiva com até 12 inteiros e quatro casas decimais",
             problem(Sheet(listOf(wheel), materials)),
         )
         assertEquals("Inclua uma peça", problem(Sheet(emptyList(), emptyList())))
@@ -352,7 +378,7 @@ class SheetTest {
                 listOf(wheel.copy(steps = listOf(step(consumes(paint, "999999999999"), consumes(UUID.randomUUID(), "1"))))),
                 listOf(MaterialLine(paint, UUID.nameUUIDFromBytes("un".toByteArray()), "1".toBigDecimal())),
             )
-        assertEquals("Material 1: informe uma quantidade positiva com até 12 inteiros e duas casas decimais", problem(summed))
+        assertEquals("Material 1: informe uma quantidade positiva com até 12 inteiros e quatro casas decimais", problem(summed))
     }
 
     @Test fun productStepsFollowTheSameNameRules() {

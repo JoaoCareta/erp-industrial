@@ -39,7 +39,7 @@ class ConversionStepsTest {
     private val uses =
         StepParameter(ParameterKind.MATERIAL, "Tinta", materialId = paint.id, unitId = liter.id, quantity = "1.5".toBigDecimal())
 
-    /** 3 Chalés por kit; a Pintura leva 3 min e 1,5 L de tinta por kit. */
+    /** 3 Chalés por kit; a Pintura leva 3 min e 1,5 L de tinta por kit: 0,5 L por peça, nas quatro casas do material (ADR 0018). */
     private val line = PieceLine(
         chalet.id,
         3,
@@ -51,7 +51,7 @@ class ConversionStepsTest {
         val sheet = Conversion.partSheet(line)
         val painting = RouteStep("Pintura", "pintura", listOf(time("1.00"), color))
         assertEquals(listOf(RouteStep("Montagem", "montagem"), painting), sheet.steps)
-        assertEquals(listOf(PartInput(paint.id, liter.id, "0.50".toBigDecimal(), "Pintura")), sheet.inputs)
+        assertEquals(listOf(PartInput(paint.id, liter.id, "0.5000".toBigDecimal(), "Pintura")), sheet.inputs)
         sheet.validate()
     }
 

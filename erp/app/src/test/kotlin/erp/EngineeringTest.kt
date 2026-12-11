@@ -376,8 +376,9 @@ class EngineeringTest @Autowired constructor(
     }
 
     /**
-     * ADR 0016: a ficha que a pessoa envia tem no máximo duas casas em cada decimal, no rascunho novo e na edição; a ficha que o
-     * sistema grava (a republicação, a conversão) segue com a precisão que já tinha.
+     * ADR 0016: a ficha que a pessoa envia tem no máximo duas casas em cada decimal, no rascunho novo e na edição, e a quantidade
+     * de material, quatro (ADR 0018: 0,0037 GL de tinta); a ficha que o sistema grava (a republicação, a conversão) segue com a
+     * precisão que já tinha.
      */
     @Test fun aDraftTakesAtMostTwoDecimalPlaces() {
         val category = item(Kind.CATEGORY)
@@ -396,14 +397,14 @@ class EngineeringTest @Autowired constructor(
             request.contentType = MediaType.APPLICATION_JSON
             request.content = json.writeValueAsString(body)
         }
-        fun refused(result: ResultActionsDsl) = result.andExpect {
+        fun refused(result: ResultActionsDsl, message: String = "Informe no máximo 2 casas decimais") = result.andExpect {
             status { isBadRequest() }
-            jsonPath("$.error") { value("Informe no máximo 2 casas decimais") }
+            jsonPath("$.error") { value(message) }
         }
-        refused(mvc.post(path) { send(this, sheet("0.125")) })
-        val draft: Draft = json.readValue(post("products/${product.id}/drafts", sheet("0.13")))
-        refused(mvc.put("$path/${draft.id}") { send(this, EditRequest(1, sheet("0.13", "1.125"))) })
-        sheets.create(GroupId("mundo-eduk"), product.id, sheet("0.125"))
+        refused(mvc.post(path) { send(this, sheet("0.00375")) }, "Informe no máximo 4 casas decimais")
+        val draft: Draft = json.readValue(post("products/${product.id}/drafts", sheet("0.0037")))
+        refused(mvc.put("$path/${draft.id}") { send(this, EditRequest(1, sheet("0.0037", "1.125"))) })
+        sheets.create(GroupId("mundo-eduk"), product.id, sheet("0.00375"))
     }
 
     @Test fun rejectsInvalidCatalogsAndDrafts() {

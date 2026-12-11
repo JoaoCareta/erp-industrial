@@ -84,7 +84,8 @@ class ConversionTest {
     /**
      * A linha vira a ficha da peça: o mesmo roteiro e o mesmo corte, e os minutos por kit ÷ a quantidade, com a precisão cheia
      * arredondada só no fim, nas duas casas do campo digitado (ADR 0016). O corte por peça fica igual ao da linha: 6,6 ÷ 66 =
-     * 0,1 min. O material da etapa também: 0,25 por kit de 3 peças dá 0,08 por peça.
+     * 0,1 min. O material da etapa também, nas quatro casas da quantidade de material (ADR 0018): 0,25 por kit de 3 peças dá
+     * 0,0833 por peça.
      */
     @Test fun aRoutedLineBecomesAPartSheetWithTheMinutesPerPiece() {
         val sheet = Conversion.partSheet(routed)
@@ -95,7 +96,7 @@ class ConversionTest {
         assertEquals(mapOf("Montagem" to "0.40".toBigDecimal()), Conversion.partSheet(single).stageMinutes)
         val glue = StepParameter(ParameterKind.MATERIAL, "Cola", materialId = board.id, unitId = plate.id, quantity = "0.25".toBigDecimal())
         val glued = routed.copy(steps = listOf(RouteStep("Corte Laser"), RouteStep("Montagem", parameters = listOf(glue))))
-        assertEquals(listOf(PartInput(board.id, plate.id, "0.08".toBigDecimal(), "Montagem")), Conversion.partSheet(glued).inputs)
+        assertEquals(listOf(PartInput(board.id, plate.id, "0.0833".toBigDecimal(), "Montagem")), Conversion.partSheet(glued).inputs)
     }
 
     /**
