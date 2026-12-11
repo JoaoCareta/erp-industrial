@@ -130,18 +130,22 @@ function ExecutionSections({ order, reload, closure }: Readonly<Pick<Loaded, "or
   );
 }
 
-/** Os apontamentos de todas as etapas da OS liberada, com o estorno para quem corrige a OS e o aviso de que ele valeu. */
+/**
+ * Os apontamentos de todas as etapas da OS liberada, com o estorno para quem corrige a OS e o aviso de que ele valeu; na OS
+ * encerrada ([closed]), sem estorno.
+ */
 function OrderReports({
   progress,
   reversed,
-}: Readonly<{ progress: Execution | "error" | null; reversed: () => void }>) {
+  closed,
+}: Readonly<{ progress: Execution | "error" | null; reversed: () => void; closed: boolean }>) {
   const [notice, setNotice] = useState("");
   if (!progress || progress === "error") return null;
   const done = () => {
     setNotice("Apontamento estornado.");
     reversed();
   };
-  return <StageHistory work={progress} reversed={done} notice={notice} started={() => setNotice("")} />;
+  return <StageHistory work={progress} reversed={done} notice={notice} started={() => setNotice("")} locked={closed} />;
 }
 
 function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
@@ -183,12 +187,12 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
         <OrderRelease key={"stage-" + order.status} order={order} started={started} update={update} />
         {!order.partial && (
           <>
-            <OrderMaterials key={"materials-" + order.status} order={order} progress={progress} />
+            <OrderMaterials key={"materials-" + order.status} order={order} progress={progress} summary={summary} />
             <ExecutionSections order={order} reload={closed} closure={closureRows(summary, progress.value)} />
           </>
         )}
         <OrderPieces order={order} />
-        <OrderReports progress={progress.value} reversed={reversed} />
+        <OrderReports progress={progress.value} reversed={reversed} closed={order.status === "closed"} />
       </div>
     </div>
   );
@@ -198,8 +202,8 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
 export function OrderDetail({ orderId }: Readonly<{ orderId: string }>) {
   const api = useApi();
   const result = useRead<Order>(api, productionPaths.order(orderId));
-  const released = result.value && result.value !== "error" && result.value.status === "released";
-  const progress = useRead<Execution>(api, released ? productionPaths.execution(orderId) : null);
+  const opened = result.value && result.value !== "error" && result.value.status !== "draft";
+  const progress = useRead<Execution>(api, opened ? productionPaths.execution(orderId) : null);
   const order = result.value;
   if (!order || order === "error")
     return (

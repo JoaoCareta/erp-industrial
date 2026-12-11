@@ -10,8 +10,16 @@ import { ReportReversal } from "./ReportReversal";
 /**
  * Sem [target], a OS inteira: cada apontamento diz a peça (ou o produto) e a etapa. [notice] é o retorno do último estorno,
  * para a tela que não tem outro lugar de aviso; [started] avisa a tela que um estorno começou, para ela apagar o aviso anterior.
+ * [locked] (a OS encerrada) mostra os apontamentos sem o estorno.
  */
-type Props = { work: Execution; target?: WorkTarget; reversed: () => void; notice?: string; started: () => void };
+type Props = {
+  work: Execution;
+  target?: WorkTarget;
+  reversed: () => void;
+  notice?: string;
+  started: () => void;
+  locked?: boolean;
+};
 
 /** A peça e a etapa do apontamento, pelos índices do roteiro da OS. */
 function stageName(work: Execution, report: StageReport) {
@@ -23,7 +31,7 @@ function stageName(work: Execution, report: StageReport) {
  * Os apontamentos da etapa, ou de toda a OS, do mais recente; quem corrige a OS estorna o apontamento errado, e o estornado
  * fica marcado.
  */
-export function StageHistory({ work, target, reversed, notice, started }: Readonly<Props>) {
+export function StageHistory({ work, target, reversed, notice, started, locked = false }: Readonly<Props>) {
   const timeZone = useTimeZone();
   // A recusa da última tentativa, só sobre o andamento em que ela aconteceu: um estorno ou apontamento que vale troca o
   // andamento, e a recusa antiga some (só a mensagem da última ação fica).
@@ -55,7 +63,7 @@ export function StageHistory({ work, target, reversed, notice, started }: Readon
             <small>{r.consumption.map((used) => consumptionLabel(work.materials, used)).join(", ")}</small>
           )}
           {r.reversed && <em>Estornado</em>}
-          {!r.reversed && opensOrders && corrects && (
+          {!r.reversed && !locked && opensOrders && corrects && (
             <ReportReversal
               orderId={work.orderId}
               report={r}

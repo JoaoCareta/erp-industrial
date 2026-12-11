@@ -35,15 +35,37 @@ export function BackToOrders({ disabled = false }: Readonly<{ disabled?: boolean
   );
 }
 
+/** O fim do material na OS encerrada ([closedMaterial]): a perda do encerramento e o que voltou ao estoque. */
+type ClosedTotals = { loss: string; returned: string };
+
+function Closed({ closed, unitCode }: Readonly<{ closed: ClosedTotals; unitCode: string }>) {
+  return (
+    <>
+      {/[1-9]/.test(closed.loss) && (
+        <div>
+          <dt>Perda no encerramento</dt>
+          <dd>{displayQuantity(closed.loss, unitCode)}</dd>
+        </div>
+      )}
+      <div>
+        <dt>Devolvido ao estoque</dt>
+        <dd>{displayQuantity(closed.returned, unitCode)}</dd>
+      </div>
+    </>
+  );
+}
+
 /**
  * Reserva inicial, consumo apontado e reserva restante de um material da OS e, na OS liberada com falta, a falta que resta;
- * [unit] é a do "por" ([perUnit]).
+ * na OS encerrada ([closed]), a perda do encerramento e o devolvido no lugar da reserva restante. [unit] é a do "por"
+ * ([perUnit]).
  */
 export function MaterialTotals({
   material,
   perKit,
   unit = "kit",
-}: Readonly<{ material: MaterialUse; perKit?: string; unit?: string }>) {
+  closed,
+}: Readonly<{ material: MaterialUse; perKit?: string; unit?: string; closed?: ClosedTotals }>) {
   const { name, unitCode, initial, consumed, remaining, automatic = "0", adjusted = consumed, shortage } = material;
   return (
     <div className="order-material">
@@ -55,7 +77,7 @@ export function MaterialTotals({
             <dd>{displayQuantity(perKit, unitCode)}</dd>
           </div>
         )}
-        {(consumed !== "0" || !perKit) && (
+        {(consumed !== "0" || !perKit || closed) && (
           <>
             <div>
               <dt>Reserva inicial</dt>
@@ -79,10 +101,14 @@ export function MaterialTotals({
             </div>
           </>
         )}
-        <div>
-          <dt>Reserva restante</dt>
-          <dd>{displayQuantity(remaining, unitCode)}</dd>
-        </div>
+        {closed ? (
+          <Closed closed={closed} unitCode={unitCode} />
+        ) : (
+          <div>
+            <dt>Reserva restante</dt>
+            <dd>{displayQuantity(remaining, unitCode)}</dd>
+          </div>
+        )}
         {shortage && (
           <div>
             <dt>Falta</dt>

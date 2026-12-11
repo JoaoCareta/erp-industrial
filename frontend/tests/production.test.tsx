@@ -1022,3 +1022,65 @@ test("a OS recusada pelo servidor mostra o motivo e volta à lista", async () =>
   await click("Voltar para ordens");
   expect(await screen.findByRole("button", { name: /OS-0019/ })).toBeTruthy();
 });
+
+/**
+ * Varredura V04: a OS encerrada mostra o que aconteceu com cada material, e não o planejado: o reservado, o consumo
+ * apontado, a perda do encerramento e o que voltou ao estoque (30 - 24 - 2 = 4). O apontamento não ganha "Estornar".
+ */
+test("a OS encerrada mostra o reservado, o consumido, a perda e o devolvido", async () => {
+  const closed = { ...released, status: "closed", closureReason: "Fim do turno", closedAt: "2026-11-28T10:00:00Z" };
+  const cut = {
+    requestId: "cut",
+    pieceIndex: 0,
+    stepIndex: 0,
+    quantity: 400,
+    consumption: [],
+    occurredAt: closed.releasedAt,
+  };
+  progress = {
+    ...idle,
+    pieces: [],
+    reports: [cut],
+    materials: [{ ...idle.materials[0], consumed: "24", remaining: "0" }],
+  };
+  const line = (stage: string, actual: string, at: number | null) => ({
+    pieceIndex: at,
+    stepIndex: at,
+    stage,
+    planned: actual,
+    actual,
+    amount: null,
+    uncosted: false,
+  });
+  const steps = [line("Corte", "24", 0), line("Encerramento", "2", null)];
+  economy = {
+    ...noEconomy,
+    materials: [
+      {
+        materialId: "mdf",
+        name: "Placa de MDF",
+        unitCode: "PL",
+        planned: "24",
+        actual: "26",
+        amount: null,
+        uncosted: false,
+        steps,
+      },
+    ],
+  };
+  portal((path) => (path === base ? page([closed]) : closed), [...grants, "production.correct"]);
+  await open();
+  await click(/OS-0019/);
+  const materials = await screen.findByRole("region", { name: "Materiais da ordem" });
+  const value = (term: string) => within(materials).queryByText(term)?.nextElementSibling?.textContent;
+  await within(materials).findByText("Devolvido ao estoque");
+  expect(["Reserva inicial", "Consumo apontado", "Perda no encerramento", "Devolvido ao estoque"].map(value)).toEqual([
+    "30 PL",
+    "24 PL",
+    "2 PL",
+    "4 PL",
+  ]);
+  expect(within(materials).queryByText("Necessário para a OS")).toBeNull();
+  expect(within(materials).queryByText("Reserva restante")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
+});
