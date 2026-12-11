@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePlantSession } from "@erp/shared/session/PlantSession";
+import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
@@ -88,11 +89,13 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
           <li key={entry.id}>
             {moveTitle(entry)} · {entry.stage && entry.stage + " · "}
             {entry.quantity} · {entry.reason}
-            {canMove && canReverse(entry) && (
-              <details>
-                <summary>Estornar movimento</summary>
-                <ReverseForm partId={partId} entry={entry} done={done} />
-              </details>
+            {canMove && (
+              <EntryArea open={canReverse(entry)}>
+                <details>
+                  <summary>Estornar movimento</summary>
+                  <ReverseForm partId={partId} entry={entry} done={done} />
+                </details>
+              </EntryArea>
             )}
           </li>
         ))}

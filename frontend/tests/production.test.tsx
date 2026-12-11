@@ -552,6 +552,8 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   expect(await screen.findByText("Encerrada", { exact: true })).toBeTruthy();
   expect(await screen.findByText("Fim do turno")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Confirmar encerramento" })).toBeNull();
+  // Revalidação R2CN01: a OS encerrada tira o "Encerrar OS", e a confirmação fica no lugar.
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
 });
 
 test("a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira", async () => {

@@ -94,3 +94,21 @@ test("o consumo vinculado mostra a OS pelo número, nunca pelo identificador int
   expect(screen.getByText("OS-0001 · 2 PL · R$ 50,00 · Ajuste R$ 10,00")).toBeTruthy();
   expect(document.body.textContent).not.toContain("a8608dad");
 });
+
+/** Revalidação R2CN01: "Registrar estimativa" mostra a confirmação depois que os valores tomam o lugar do formulário. */
+test("a estimativa registrada confirma mesmo depois que o formulário sai da tela", async () => {
+  let cost: object = { ...valuation, estimateSource: null, estimatedUnitCost: null };
+  const api = vi.fn(async (_path: string, method?: string) => {
+    if (method === "PUT") cost = valuation;
+    return cost;
+  });
+  renderWithPlant(<IntermediateCost orderId="os" unitCode="PL" canEstimate revision={0} />, {
+    api,
+    actions: ["orders.close"],
+  });
+  fireEvent.change(await screen.findByLabelText("Custo provisório por unidade (R$)"), { target: { value: "0,03" } });
+  fireEvent.change(screen.getByLabelText("Origem da estimativa"), { target: { value: "Ensaio" } });
+  fireEvent.submit(screen.getByRole("button", { name: "Registrar estimativa" }).closest("form") as HTMLFormElement);
+  await waitFor(() => expect(screen.queryByLabelText("Custo provisório por unidade (R$)")).toBeNull());
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+});

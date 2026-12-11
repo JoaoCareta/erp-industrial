@@ -3,6 +3,7 @@ import { IntermediateCost } from "@erp/costs";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useAllowed, usePermission } from "@erp/shared/session/PlantSession";
+import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
 import { lotUnit, statusLabels, type ClosureRow, type ConsumptionSummary, type Order } from "../domain/order";
@@ -78,14 +79,16 @@ function CostAndClosure({
           revision={lines}
         />
       )}
-      {canClose && order.status === "released" && (!output || canCost) && closure && (
-        <ClosureReview
-          key={closure.map((row) => row.materialId + row.leftover).join()}
-          order={order}
-          defaults={closure}
-          done={reload}
-        />
-      )}
+      <EntryArea open={canClose && order.status === "released" && (!output || canCost) && !!closure}>
+        {closure && (
+          <ClosureReview
+            key={closure.map((row) => row.materialId + row.leftover).join()}
+            order={order}
+            defaults={closure}
+            done={reload}
+          />
+        )}
+      </EntryArea>
     </>
   );
 }

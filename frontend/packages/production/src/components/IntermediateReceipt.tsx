@@ -4,6 +4,7 @@ import { pluralOf } from "@erp/shared/domain/plural";
 import { displayQuantity, integerFormat } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { productionPaths, receiveIntermediate, type InternalBalance, type ReceiptLine } from "../api";
 import type { OutputMaterial } from "../domain/order";
@@ -68,32 +69,34 @@ export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Re
       {ready?.b && ready.l ? (
         <>
           <Totals balance={ready.b} unit={output.unitCode} />
-          {canReceive && ready.b.remaining > 0 && (
-            <EntryForm
-              command={"production.internal:" + orderId}
-              label="Confirmar conferência"
-              fields={[
-                {
-                  name: "quantity",
-                  label: "Unidades aprovadas",
-                  kind: "integer",
-                  min: "0",
-                  max: String(ready.b.remaining),
-                },
-                {
-                  name: "lost",
-                  label: "Unidades com avaria",
-                  kind: "integer",
-                  min: "0",
-                  max: String(ready.b.remaining),
-                  defaultValue: "0",
-                },
-              ]}
-              submit={(key, v) =>
-                receiveIntermediate(api, orderId, key, { quantity: Number(v.quantity), lost: Number(v.lost) })
-              }
-              done={reload}
-            />
+          {canReceive && (
+            <EntryArea open={ready.b.remaining > 0}>
+              <EntryForm
+                command={"production.internal:" + orderId}
+                label="Confirmar conferência"
+                fields={[
+                  {
+                    name: "quantity",
+                    label: "Unidades aprovadas",
+                    kind: "integer",
+                    min: "0",
+                    max: String(ready.b.remaining),
+                  },
+                  {
+                    name: "lost",
+                    label: "Unidades com avaria",
+                    kind: "integer",
+                    min: "0",
+                    max: String(ready.b.remaining),
+                    defaultValue: "0",
+                  },
+                ]}
+                submit={(key, v) =>
+                  receiveIntermediate(api, orderId, key, { quantity: Number(v.quantity), lost: Number(v.lost) })
+                }
+                done={reload}
+              />
+            </EntryArea>
           )}
           {ready.l.length > 0 && (
             <details>

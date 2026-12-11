@@ -927,3 +927,40 @@ test("terceiros somam as perdas do lote e mostram datas no formato brasileiro", 
   expect(losses).toContain("4 peças");
   expect(screen.getByLabelText("Perda confirmada", { exact: true })).toBeTruthy();
 });
+
+/** Revalidação R2CN01: a conferência que zera "Restantes a conferir" tira o formulário, e a confirmação fica. */
+test("a última conferência do intermediário confirma mesmo sem restante a conferir", async () => {
+  let balance = { received: 1, lost: 0, stock: 1, remaining: 1 };
+  const fn = vi.fn(async (p: string, method?: string) => {
+    if (method === "PUT") balance = { received: 1, lost: 1, stock: 1, remaining: 0 };
+    return p.endsWith("receipt-lines") ? [] : balance;
+  });
+  const output = { materialId: "cpl", materialCode: "C-PL", materialName: "Placa", unitId: "un", unitCode: "C-PL" };
+  show(<IntermediateReceipt orderId="os" output={output} canReceive refresh={() => {}} />, fn);
+  await field("Unidades aprovadas", "0");
+  await field("Unidades com avaria", "1");
+  await send("Confirmar conferência");
+  await waitFor(() => expect(screen.queryByLabelText("Unidades aprovadas")).toBeNull());
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+});
+
+/** Revalidação R2CN01: a divergência conciliada vira "Aplicada", e a confirmação da conciliação fica. */
+test("a divergência conciliada confirma depois que o formulário sai da tela", async () => {
+  const lines = [
+    { id: "rec", quantity: 30, effective: 28, revision: 1, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" },
+  ];
+  const open = { id: "a", orderId: "os", prior: 30, counted: 28, reason: "Recontagem", actor: "Líder" };
+  let state = "pending";
+  const fn = vi.fn(async (p: string, method?: string) => {
+    if (method === "PUT") state = "applied";
+    if (p.endsWith("receipt-lines")) return lines;
+    if (p.endsWith("finished-receipts")) return { received: 28, remaining: 72, stock: 0 };
+    return page([{ ...open, state, createdAt: "2026-11-27T14:05:00Z" }]);
+  });
+  show(<KitRecount orderId="os" refresh={() => {}} />, fn);
+  await field("Movimento que regularizou o saldo", "Entrada extra");
+  await send("Conciliar divergência");
+  expect(await screen.findByText(/· Aplicada/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Conciliar divergência", hidden: true })).toBeNull();
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+});

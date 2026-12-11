@@ -5,6 +5,7 @@ import { formatDateTime } from "@erp/shared/format/dates";
 import { usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import {
   productionPaths,
@@ -103,20 +104,16 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
           <li key={a.id}>
             {a.prior} → {a.counted} · {a.reason} ·{" "}
             <time dateTime={a.createdAt}>{formatDateTime(a.createdAt, timeZone)}</time> · {a.actor}
-            {a.state === "pending" ? (
-              <>
-                <strong> Divergência aberta</strong>
-                <EntryForm
-                  command={"production.resolve:" + orderId + ":" + a.id}
-                  label="Conciliar divergência"
-                  fields={[{ name: "reason", label: "Movimento que regularizou o saldo", maxLength: 500 }]}
-                  submit={(_, body) => resolveCorrection(api, orderId, a.id, body)}
-                  done={reload}
-                />
-              </>
-            ) : (
-              " · Aplicada"
-            )}
+            {a.state === "pending" ? <strong> Divergência aberta</strong> : " · Aplicada"}
+            <EntryArea open={a.state === "pending"}>
+              <EntryForm
+                command={"production.resolve:" + orderId + ":" + a.id}
+                label="Conciliar divergência"
+                fields={[{ name: "reason", label: "Movimento que regularizou o saldo", maxLength: 500 }]}
+                submit={(_, body) => resolveCorrection(api, orderId, a.id, body)}
+                done={reload}
+              />
+            </EntryArea>
           </li>
         ))}
       </ul>

@@ -284,6 +284,9 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
     );
   }
   await enter({ "Data da expedição": "2026-11-24", "Kits a expedir": "10" }, "Registrar expedição");
+  // Revalidação R2CN01: a venda toda expedida tira o formulário, e a confirmação fica no lugar dele.
+  await waitFor(() => expect(screen.queryByLabelText("Kits a expedir")).toBeNull());
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
   await enter(
     { "Data do estorno": "2026-11-26", "Kits estornados": "2", "Motivo do estorno": "Ajuste" },
     "Reconhecer estorno",
@@ -301,6 +304,8 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
       reason: "Devolução",
     }),
   );
+  await waitFor(() => expect(screen.queryByLabelText("Aproveitáveis")).toBeNull());
+  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(3);
 });
 
 test("cancela uma reserva, recupera a leitura de expedições e explica o histórico legado", async () => {
@@ -351,6 +356,9 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
     ),
   );
   expect(await screen.findByRole("heading", { name: /Cancelada/ })).toBeTruthy();
+  // Revalidação R2CN01: o cancelamento tira o formulário e o "Cancelar venda", e a confirmação fica.
+  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  expect(screen.queryByText("Cancelar venda antes da expedição")).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: /Balcão antigo/ }));
   expect(await screen.findByText(/data de expedição não foi informada/)).toBeTruthy();
 });

@@ -952,3 +952,23 @@ test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {
   expect(await screen.findByText(/Produzidas nas OS 300/)).toBeTruthy();
   expect([lists, details]).toEqual([2, 2]);
 });
+
+/** Revalidação R2CN01: o movimento estornado perde o "Estornar movimento", e a confirmação fica na linha. */
+test("o estorno de peças confirma depois que o formulário sai da linha", async () => {
+  let loss = chaleLoss;
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") loss = { ...chaleLoss, reversed: true };
+    if (path === "stock/materials") return [];
+    if (path === "stock/parts") return partRows;
+    return { ...chaleDetail, history: { items: [chaleEntry, loss], next: null } };
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read", "stock.write"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  const line = within(checkNotNull((await screen.findByText(/Quebra no corte/)).closest("li"), "linha da perda"));
+  line.getByText("Estornar movimento").click();
+  fireEvent.change(line.getByLabelText("Motivo do estorno"), { target: { value: "Contagem errada" } });
+  await act(async () => fireEvent.click(line.getByRole("button", { name: "Confirmar estorno" })));
+  await waitFor(() => expect(line.queryByText("Estornar movimento")).toBeNull());
+  expect(line.getByText("Registro confirmado.")).toBeTruthy();
+});

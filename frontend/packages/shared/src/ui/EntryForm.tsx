@@ -4,6 +4,7 @@ import { isRecord } from "../commands/intent";
 import { useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { hasExtraPlaces, parseDecimal, TYPED_DECIMALS_REFUSAL } from "../domain/decimal";
 import { usePlantSession } from "../session/PlantSession";
+import { useAreaReport } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
 import { formText } from "./forms";
 import { StatusLine } from "./StatusLine";
@@ -148,7 +149,13 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
-  const [message, setMessage] = useState("");
+  const [message, show] = useState("");
+  const report = useAreaReport();
+  /** A mensagem também vai para a área em volta, que a mantém quando a última ação tira o formulário da tela. */
+  const setMessage = (text: string) => {
+    show(text);
+    report(text);
+  };
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
   const hint = preview?.(values, pending?.payload ?? pending?.values);
   const shownFields = fieldsShown(fields, pending, values);

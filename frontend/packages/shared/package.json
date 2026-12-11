@@ -25,6 +25,7 @@
     "./ui/ConfirmDialog": "./src/ui/ConfirmDialog.tsx",
     "./ui/DataTable": "./src/ui/DataTable.tsx",
     "./ui/DecimalForm": "./src/ui/DecimalForm.tsx",
+    "./ui/EntryArea": "./src/ui/EntryArea.tsx",
     "./ui/EntryForm": "./src/ui/EntryForm.tsx",
     "./ui/EntryInput": "./src/ui/EntryInput.tsx",
     "./ui/IntegerInput": "./src/ui/IntegerInput.tsx",
