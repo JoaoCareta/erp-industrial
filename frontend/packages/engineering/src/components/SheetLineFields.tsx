@@ -1,4 +1,5 @@
 import React from "react";
+import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
@@ -42,7 +43,12 @@ function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace
   return (
     <label>
       Quantidade por kit{" "}
-      <AmountInput required value={moneyText(item.quantity)} onValue={(quantity) => replace({ ...item, quantity })} />
+      <AmountInput
+        required
+        places={SHEET_QUANTITY_DIGITS}
+        value={moneyText(item.quantity, SHEET_QUANTITY_DIGITS)}
+        onValue={(quantity) => replace({ ...item, quantity })}
+      />
     </label>
   );
 }

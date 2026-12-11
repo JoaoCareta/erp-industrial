@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { SHEET_QUANTITY_DIGITS } from "../packages/shared/src/domain/decimal";
 import { NumberInput } from "../packages/shared/src/ui/AmountInput";
 import { DecimalForm } from "../packages/shared/src/ui/DecimalForm";
 import { EntryForm } from "../packages/shared/src/ui/EntryForm";
@@ -61,4 +62,24 @@ test("o campo decimal de um número corta a 3ª casa, mantém a vírgula recém-
   expect(type("Minutos", "")).toBe("");
   expect(type("Minutos", ",")).toBe("");
   expect(values).toEqual([2.55, 2, undefined, undefined]);
+});
+
+/** ADR 0018: a quantidade de matéria-prima da ficha tem quatro casas; o campo corta a 5ª e abre o salvo com as quatro. */
+test("o campo da quantidade de matéria-prima da ficha corta a 5ª casa", () => {
+  function Field() {
+    const [value, setValue] = useState<number | undefined>(0.0037);
+    return (
+      <label>
+        Quantidade de Tinta por placa
+        <NumberInput places={SHEET_QUANTITY_DIGITS} value={value} onNumber={setValue} />
+      </label>
+    );
+  }
+  render(<Field />);
+  const input = screen.getByLabelText<HTMLInputElement>("Quantidade de Tinta por placa");
+  expect(input.value).toBe("0,0037");
+  expect(input.pattern).toBe(String.raw`\d+(,\d{1,4})?`);
+  expect(input.title).toBe("Use até 4 casas decimais, com vírgula");
+  expect(type("Quantidade de Tinta por placa", "0.00375")).toBe("0,0037");
+  expect(type("Quantidade de Tinta por placa", "1,5")).toBe("1,5");
 });

@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
@@ -48,7 +49,8 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
           Quantidade por peça{" "}
           <AmountInput
             required
-            value={moneyText(line.perPiece)}
+            places={SHEET_QUANTITY_DIGITS}
+            value={moneyText(line.perPiece, SHEET_QUANTITY_DIGITS)}
             onValue={(perPiece) => replace({ ...line, perPiece })}
           />
         </label>

@@ -79,13 +79,16 @@ export const discountOf = (reference: number, price: number) =>
 /** [cents] com desconto de [bps] pontos-base, arredondado ao centavo como o `portion`. */
 export const discounted = (cents: number, bps: number) => portion(cents, WHOLE_BPS - bps);
 
-/** Texto de um campo em reais: ponto vira vírgula, só dígitos e uma vírgula, no máximo duas casas. */
-export function moneyText(raw: string): string {
+/**
+ * Texto de um campo em reais: ponto vira vírgula, só dígitos e uma vírgula, no máximo [places] casas (duas; quatro na
+ * quantidade de matéria-prima da ficha, ADR 0018).
+ */
+export function moneyText(raw: string, places = CENT_DIGITS): string {
   const [whole, ...rest] = raw
     .replaceAll(".", ",")
     .replace(/[^\d,]/g, "")
     .split(",");
-  return rest.length ? whole + "," + rest.join("").slice(0, CENT_DIGITS) : whole;
+  return rest.length ? whole + "," + rest.join("").slice(0, places) : whole;
 }
 
 /** Rascunho de um campo em reais enquanto se digita: `10,` vira `10.` e a vírgula final continua na tela. */

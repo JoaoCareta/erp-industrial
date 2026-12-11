@@ -9,15 +9,18 @@ import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/
 import {
   decimalRefusal,
   hasExtraPlaces,
+  JsonDecimal,
   parseDecimal,
   parsePositiveDecimal,
+  SHEET_QUANTITY_DIGITS,
+  SHEET_QUANTITY_REFUSAL,
   TYPED_DECIMALS_REFUSAL,
   typedDecimal,
   typedNumber,
 } from "../packages/shared/src/domain/decimal";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
-import { money } from "../packages/shared/src/format/money";
+import { money, moneyText } from "../packages/shared/src/format/money";
 import { displayQuantity, entryCovering } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
 import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
@@ -56,6 +59,26 @@ describe("decimal", () => {
     for (const [saved, field] of cases) expect(typedDecimal(saved)).toBe(field);
     expect(typedNumber(0.666667)).toBe(0.67);
     expect(typedNumber(undefined)).toBeUndefined();
+  });
+  /** ADR 0018: 1 GL de tinta rende 270 placas, 0,0037 GL por placa; a quinta casa tem a recusa do servidor. */
+  test("a quantidade de matéria-prima da ficha aceita quatro casas e recusa a quinta", () => {
+    expect(SHEET_QUANTITY_DIGITS).toBe(4);
+    expect(SHEET_QUANTITY_REFUSAL).toBe("Informe no máximo 4 casas decimais");
+    expect(parsePositiveDecimal("0,0037", SHEET_QUANTITY_DIGITS)).toBe("0.0037");
+    expect(parsePositiveDecimal("0,00375", SHEET_QUANTITY_DIGITS)).toBeNull();
+    expect(parsePositiveDecimal("0,0037")).toBeNull();
+    expect(hasExtraPlaces("0,0037", SHEET_QUANTITY_DIGITS)).toBe(false);
+    expect(decimalRefusal("0,00375", "Informe uma quantidade", SHEET_QUANTITY_DIGITS)).toBe(SHEET_QUANTITY_REFUSAL);
+    expect(decimalRefusal("0,0037", "Informe uma quantidade")).toBe(TYPED_DECIMALS_REFUSAL);
+    expect(typedDecimal(String(1 / 270), SHEET_QUANTITY_DIGITS)).toBe("0.0037");
+    expect(typedDecimal("0.083333", SHEET_QUANTITY_DIGITS)).toBe("0.0833");
+    expect(typedDecimal("0.12500", SHEET_QUANTITY_DIGITS)).toBe("0.125");
+    expect(typedDecimal("0.99995", SHEET_QUANTITY_DIGITS)).toBe("1");
+    expect(typedNumber(0.00375, SHEET_QUANTITY_DIGITS)).toBe(0.0038);
+    expect(new JsonDecimal("0.0037").text).toBe("0.0037");
+    expect(() => new JsonDecimal("0.00375")).toThrow("Decimal inválido: 0.00375");
+    expect(moneyText("0.00375", SHEET_QUANTITY_DIGITS)).toBe("0,0037");
+    expect(moneyText("0.00375")).toBe("0,00");
   });
 });
 

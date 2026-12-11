@@ -1,4 +1,5 @@
 import React from "react";
+import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
@@ -36,7 +37,12 @@ function MaterialFields({ line, legend, all, replace, remove, onCatalog }: Reado
       />
       <label>
         Quantidade por unidade{" "}
-        <AmountInput required value={moneyText(line.perUnit)} onValue={(perUnit) => replace({ ...line, perUnit })} />
+        <AmountInput
+          required
+          places={SHEET_QUANTITY_DIGITS}
+          value={moneyText(line.perUnit, SHEET_QUANTITY_DIGITS)}
+          onValue={(perUnit) => replace({ ...line, perUnit })}
+        />
       </label>
       <span className="sheet-line-unit">{all.unit.find((u) => u.id === line.unitId)?.value.code}</span>
       <button type="button" className="sheet-line-remove" onClick={remove}>

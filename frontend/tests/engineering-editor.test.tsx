@@ -454,7 +454,7 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
     { kind: "info", name: "Velho", text: "5,00" },
     { kind: "number", name: "Furos", value: 3 },
     { kind: "time", name: "Espera", minutes: 1.5 },
-    { kind: "material", name: "Cola", materialId: "mdf", unitId: "pl", quantity: 0.25 },
+    { kind: "material", name: "Cola", materialId: "mdf", unitId: "pl", quantity: 0.0037 },
     { kind: "material", name: "Fita", materialId: "sumiu", quantity: 1 },
   ];
   const sectors = [
@@ -475,7 +475,7 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
     "Velho · Informativo · 5,00",
     "Furos · Número · 3",
     "Espera · Tempo · 1,5 min por kit",
-    "Cola · Material · Madeira · 0,25 PL por kit",
+    "Cola · Material · Madeira · 0,0037 PL por kit",
     "Fita · Material · material · 1 por kit",
   ])
     expect(plate().getByText(text)).toBeTruthy();

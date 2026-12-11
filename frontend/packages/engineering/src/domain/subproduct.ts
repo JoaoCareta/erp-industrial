@@ -3,6 +3,7 @@ import {
   decimalRefusal,
   JsonDecimal,
   parsePositiveDecimal,
+  SHEET_QUANTITY_DIGITS,
   typedDecimal,
 } from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
@@ -38,7 +39,7 @@ export function editSubproduct(sheet: PublishedSubproduct, sectors: RouteSector[
     lines: sheet.materials.map((m, index) => ({
       ...m,
       key: index + 1,
-      perUnit: typedDecimal(decimalFromNumber(m.perUnit)),
+      perUnit: typedDecimal(decimalFromNumber(m.perUnit), SHEET_QUANTITY_DIGITS),
     })),
     steps: typedSteps(normalizeSteps(sheet.steps, sheet.stageMinutes, sectors)),
   };
@@ -48,14 +49,15 @@ export function editSubproduct(sheet: PublishedSubproduct, sectors: RouteSector[
 export function toSubproductSheet(editor: EditableSubproduct) {
   requireTypedRoute({ steps: editor.steps });
   const materials = editor.lines.map(({ materialId, unitId, perUnit }, index) => {
-    const quantity = parsePositiveDecimal(perUnit);
+    const quantity = parsePositiveDecimal(perUnit, SHEET_QUANTITY_DIGITS);
     if (quantity === null)
       throw new Error(
         decimalRefusal(
           perUnit,
           "Matéria-prima " +
             (index + 1) +
-            ": informe a quantidade por unidade com até 12 dígitos inteiros e 2 casas decimais.",
+            ": informe a quantidade por unidade com até 12 dígitos inteiros e 4 casas decimais.",
+          SHEET_QUANTITY_DIGITS,
         ),
       );
     return { materialId, unitId, perUnit: new JsonDecimal(quantity) };

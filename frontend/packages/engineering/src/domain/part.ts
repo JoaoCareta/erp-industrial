@@ -4,6 +4,7 @@ import {
   decimalRefusal,
   JsonDecimal,
   parsePositiveDecimal,
+  SHEET_QUANTITY_DIGITS,
   typedDecimal,
   typedNumber,
 } from "@erp/shared/domain/decimal";
@@ -63,7 +64,7 @@ export function editPart(sheet: PublishedPart, sectors: RouteSector[] = []): Edi
     key: index + 1,
     materialId,
     unitId,
-    perPiece: typeof perPiece === "number" ? typedDecimal(decimalFromNumber(perPiece)) : "",
+    perPiece: typeof perPiece === "number" ? typedDecimal(decimalFromNumber(perPiece), SHEET_QUANTITY_DIGITS) : "",
     step: step ?? "",
     plate: plate ?? false,
   }));
@@ -89,7 +90,7 @@ export function inputsAt(editor: EditablePart, all: Catalog, step: string): stri
       const unit = all.unit.find((u) => u.id === line.unitId)?.value.code ?? "";
       const amount = line.plate
         ? "placa do corte"
-        : `${Number(moneyValue(line.perPiece)).toLocaleString("pt-BR")} ${unit} por peça`;
+        : `${Number(moneyValue(line.perPiece)).toLocaleString("pt-BR", { maximumFractionDigits: SHEET_QUANTITY_DIGITS })} ${unit} por peça`;
       return `${material} · ${amount}`;
     });
 }
@@ -100,12 +101,13 @@ export function toPartSheet(editor: EditablePart) {
   const inputs = editor.lines.map(({ materialId, unitId, perPiece, step, plate }, index) => {
     const input = { materialId, unitId, ...(step ? { step } : {}) };
     if (plate) return { ...input, plate };
-    const quantity = parsePositiveDecimal(perPiece);
+    const quantity = parsePositiveDecimal(perPiece, SHEET_QUANTITY_DIGITS);
     if (quantity === null)
       throw new Error(
         decimalRefusal(
           perPiece,
-          "Insumo " + (index + 1) + ": informe a quantidade por peça com até 12 dígitos inteiros e 2 casas decimais.",
+          "Insumo " + (index + 1) + ": informe a quantidade por peça com até 12 dígitos inteiros e 4 casas decimais.",
+          SHEET_QUANTITY_DIGITS,
         ),
       );
     return { ...input, perPiece: new JsonDecimal(quantity) };
