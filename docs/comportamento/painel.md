@@ -36,7 +36,7 @@ Painel do turno: situação atual da fábrica (materiais a repor, produção por
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
-| Início do período não depois do fim | 400 "Confira o período" | `DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset()`; `ProductionOrderTest#filtersShiftPeriodsAndRejectsInvalidOnes()`; `ProductionOrderTest#managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates()` |
+| Início do período não depois do fim | 400 "A data inicial não pode ser posterior à data final" (Dia na fábrica, A1-27; antes "Confira o período") | `DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset()`; `ProductionOrderTest#filtersShiftPeriodsAndRejectsInvalidOnes()`; `ProductionOrderTest#managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates()` |
 | Período entre 2000 e 2100 | 400 "Informe um período entre 2000 e 2100" | `EntryIntegrityTest#absurdValuesAreRefusedWithAClearMessage()` |
 | Período de no máximo 1 ano | 400 "O período máximo é de 1 ano" (a tela não consulta e mostra "O período máximo é de 1 ano.") | `industrial.test.tsx › painel filtra datas, abre origem e só exibe áreas autorizadas` (tela); `DashboardRulesTest#shiftPeriodLastsAtMostOneYear()` (servidor) |
 | Deslocamento legado entre −1080 e 1080 minutos | 400 "Confira o deslocamento do fuso" | `DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset()`; `ProductionOrderTest#filtersShiftPeriodsAndRejectsInvalidOnes()` |
