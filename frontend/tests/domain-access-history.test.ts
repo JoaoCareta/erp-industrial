@@ -28,6 +28,8 @@ test("toda ação gravada no histórico de acessos tem rótulo legível, sem rep
   const labels = actions.map((action) => historyLabel(action, []));
   expect(actions.filter((action, i) => !labels[i] || labels[i] === action)).toEqual([]);
   expect(new Set(labels).size).toBe(labels.length);
+  // Observação da R2A: o que aconteceu fica no pretérito ("Liberou OS", "Estornou apontamento"), nunca no infinitivo.
+  expect(labels.filter((label) => !/^\p{L}+(ou|eu|iu)(?!\p{L})/u.test(label))).toEqual([]);
 });
 
 test("rótulo do histórico: próprio, do catálogo de permissões ou da ação antiga", () => {
@@ -43,7 +45,12 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
   expect(historyLabel("account.create", modules)).toBe("Cadastrou usuário");
   expect(historyLabel("kanban.read", modules)).toBe("Kanban · Consultar");
   expect(historyLabel("kanban.cost", modules)).toBe("Kanban · Custo");
-  expect(historyLabel("production.release", modules)).toBe("Liberar OS");
+  expect(historyLabel("production.release", modules)).toBe("Liberou OS");
+  expect(historyLabel("production.close", modules)).toBe("Encerrou OS");
+  expect(historyLabel("production.report.reverse", modules)).toBe("Estornou apontamento");
+  // A tentativa negada de uma ação antiga diz o que a pessoa tentou fazer.
+  expect(historyLabel("production.release", modules, "denied")).toBe("Liberar OS");
+  expect(historyLabel("account.create", modules, "denied")).toBe("Cadastrou usuário");
   expect(historyLabel("x.y", modules)).toBe("x.y");
 });
 

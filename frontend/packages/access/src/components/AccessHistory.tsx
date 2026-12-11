@@ -75,7 +75,7 @@ function HistoryTable({
               {entry.lastAt && <small> até {formatDateTime(entry.lastAt, zone, true)}</small>}
             </td>
             <td>{entry.actorName ?? "Conta desconhecida"}</td>
-            <td>{historyLabel(entry.action, names.modules)}</td>
+            <td>{historyLabel(entry.action, names.modules, entry.result)}</td>
             <td>
               <small>{historyTarget(entry.target, names)}</small>
             </td>

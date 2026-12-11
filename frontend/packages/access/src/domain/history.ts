@@ -1,6 +1,6 @@
 import { formatDate } from "@erp/shared/format/dates";
 import { orderNumber } from "@erp/shared/format/order";
-import { actionLabel } from "./actionLabels";
+import { actionLabel, actionLabels } from "./actionLabels";
 import type { AccessModule } from "./administration";
 import { FIELDS, historyFields } from "./historyFields";
 
@@ -29,6 +29,9 @@ const historyLabels: Record<string, string> = {
   "access.grant": "Concedeu permissão",
   "access.revoke": "Revogou permissão",
   "context.read": "Tentou entrar no ERP",
+  "production.release": "Liberou OS",
+  "production.close": "Encerrou OS",
+  "production.report.reverse": "Estornou apontamento",
   "planning.separation.cancel": "Cancelou separação",
   "stock.reverse": "Estornou movimento de estoque",
   "stock.opening-cost.change": "Alterou custo do inventário inicial",
@@ -44,7 +47,9 @@ const historyLabels: Record<string, string> = {
   "costs.estimate.correct": "Corrigiu estimativa de custo",
 };
 
-export function historyLabel(action: string, modules: AccessModule[]): string {
+export function historyLabel(action: string, modules: AccessModule[], result?: string): string {
+  // O que aconteceu sai no pretérito; a tentativa negada de uma ação antiga diz o que a pessoa tentou ("Liberar OS").
+  if (result === "denied" && action in actionLabels) return actionLabel(action);
   return historyLabels[action] ?? catalogLabel(action, modules) ?? actionLabel(action);
 }
 
