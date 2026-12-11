@@ -558,7 +558,15 @@ test("a correção da conferência e a fila de divergências só aparecem a quem
       : path.endsWith("/receipt-lines")
         ? []
         : path.includes("/corrections?")
-          ? page([{ id: "question", orderId: released.id, state: "pending", reason: "Conferir expedição" }])
+          ? page([
+              {
+                id: "question",
+                orderId: released.id,
+                state: "pending",
+                reason: "Conferir expedição",
+                createdAt: "2026-11-27T12:00:00Z",
+              },
+            ])
           : released;
   const sector = [
     "orders.open",
