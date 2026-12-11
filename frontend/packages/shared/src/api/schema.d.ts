@@ -10289,6 +10289,8 @@ export interface components {
             automatic?: components["schemas"]["StockQuantity"];
             /** @description Soma dos ajustes do operador: a perda positiva, a sobra negativa; na OS antiga, o consumo informado. consumed = automatic + adjusted */
             adjusted?: string;
+            /** @description A falta que resta do material na OS liberada com falta, enquanto ela espera (o necessário menos o que a reserva já cobre); ausente nas outras OS. Nessa OS, initial é o que a reserva cobriu, no máximo o necessário */
+            shortage?: components["schemas"]["StockQuantity"];
         };
         StageReportEntry: {
             /** Format: uuid */

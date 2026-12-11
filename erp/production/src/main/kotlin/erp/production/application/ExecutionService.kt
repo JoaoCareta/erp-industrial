@@ -15,6 +15,7 @@ import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.stock.api.StockReservations
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -44,7 +45,8 @@ class ExecutionService(
         val byOrder = reports.forOpenOrders(plant)
         val released = repository.released(plant)
         val left = reservations.left(plant, released.map { it.id })
-        return released.map { RoutingProgress.of(it, byOrder[it.id].orEmpty(), left[it.id].orEmpty()) }
+        val covered = reservations.covered(plant, released)
+        return released.map { RoutingProgress.of(it, byOrder[it.id].orEmpty(), left[it.id].orEmpty(), covered[it.id]) }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -90,4 +92,15 @@ class ExecutionService(
 
 /** O andamento da OS com os apontamentos [recorded] e a reserva que o Estoque ainda guarda para ela. */
 internal fun StockReservations.progress(plant: PlantId, order: ProductionOrder, recorded: List<StageReport>): Execution =
-    RoutingProgress.of(order, recorded, left(plant, listOf(order.id))[order.id].orEmpty())
+    RoutingProgress.of(order, recorded, left(plant, listOf(order.id))[order.id].orEmpty(), covered(plant, listOf(order))[order.id])
+
+/**
+ * O que já cobre cada material das OS de [orders] liberadas com falta ([ProductionOrder.shortages]), para a reserva inicial e a
+ * falta que resta; a OS sem falta não consulta o Estoque e fica de fora.
+ */
+internal fun StockReservations.covered(plant: PlantId, orders: List<ProductionOrder>): Map<UUID, Map<UUID, Quantity>> {
+    val short = orders.filter { it.shortages.isNotEmpty() }.map { it.id }
+    if (short.isEmpty()) return emptyMap()
+    val reserved = reserved(plant, short)
+    return short.associateWith { reserved[it].orEmpty() }
+}

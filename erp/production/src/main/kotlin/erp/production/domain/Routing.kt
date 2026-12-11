@@ -123,9 +123,16 @@ object RoutingProgress {
     /**
      * O andamento da OS: o saldo de cada etapa e, por material, a reserva inicial, o consumo e a reserva restante, que é a que
      * o Estoque ainda guarda para a OS ([left]): o reservado menos o baixado e o que voltou ao livre (as peças do estoque, a perda
-     * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante.
+     * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante. Na OS liberada com falta, a
+     * reserva inicial do material que faltou é a que o Estoque cobriu ([covered], `StockReservations.reserved`), no máximo o
+     * necessário, e, enquanto a OS espera, a falta que resta ([ProductionOrder.remaining]) vem no material.
      */
-    fun of(order: ProductionOrder, reports: List<StageReport>, left: Map<UUID, Quantity> = emptyMap()): Execution {
+    fun of(
+        order: ProductionOrder,
+        reports: List<StageReport>,
+        left: Map<UUID, Quantity> = emptyMap(),
+        covered: Map<UUID, Quantity>? = null,
+    ): Execution {
         ensureNoConflict(order.releasedAt != null) { "Libere a OS antes de iniciar o roteiro" }
         val pieces = balances(order, reports).mapIndexed { pieceIndex, steps ->
             val piece = order.pieces.getOrNull(pieceIndex)
@@ -155,18 +162,23 @@ object RoutingProgress {
         val consumed = live.flatMap { it.consumption }.groupBy { it.materialId }
             .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
         val automatic = MaterialUse.automatic(order, live)
+        val auto = order.materials.associate { it.materialId to Quantity.of(automatic[it.materialId] ?: BigDecimal.ZERO) }
+        val adjusted = auto.mapValues { (id, automated) -> consumed.getOrDefault(id, Quantity.ZERO) - automated }
+        val missing = covered?.takeIf { order.waits }?.let { order.remaining(it, adjusted) }.orEmpty().associateBy { it.materialId }
+        val short = order.shortages.map { it.materialId }.toSet()
         val materials = order.materials.map { material ->
-            val used = consumed.getOrDefault(material.materialId, Quantity.ZERO)
-            val auto = Quantity.of(automatic[material.materialId] ?: BigDecimal.ZERO)
+            val id = material.materialId
+            val reserved = covered?.takeIf { id in short }?.let { it[id] ?: Quantity.ZERO }
             MaterialProgress(
-                material.materialId,
+                id,
                 material.name,
                 material.unitCode,
-                material.required,
-                used,
-                left[material.materialId] ?: Quantity.ZERO,
-                auto.takeIf { MaterialUse.isAutomatic(order, material) },
-                used - auto,
+                reserved?.let { minOf(it, material.required) } ?: material.required,
+                consumed.getOrDefault(id, Quantity.ZERO),
+                left[id] ?: Quantity.ZERO,
+                auto.getValue(id).takeIf { MaterialUse.isAutomatic(order, material) },
+                adjusted.getValue(id),
+                missing[id]?.quantity,
             )
         }
         return Execution(

@@ -31,3 +31,13 @@ test("a OS de intermediário liberada mostra o por unidade do intermediário", (
   expect(text("Por PL")).toBe("0,5 g");
   expect(screen.queryByText("Por kit")).toBeNull();
 });
+
+/** Varredura V03: liberada com falta, a reserva inicial é a que o estoque cobriu, e a falta que resta fica à vista. */
+test("o material com falta mostra o reservado e a falta que resta", () => {
+  const plate = { materialId: "cpl", name: "Chapa", unitCode: "C-PL", initial: "1", consumed: "0", remaining: "1" };
+  render(<MaterialTotals material={{ ...plate, shortage: "1" }} />);
+  expect([text("Reserva inicial"), text("Reserva restante"), text("Falta")]).toEqual(["1 C-PL", "1 C-PL", "1 C-PL"]);
+  cleanup();
+  render(<MaterialTotals material={glue} />);
+  expect(screen.queryByText("Falta")).toBeNull();
+});

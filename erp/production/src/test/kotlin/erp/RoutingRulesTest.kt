@@ -3,6 +3,7 @@ package erp
 import erp.production.api.Consumption
 import erp.production.api.Execution
 import erp.production.api.MaterialProgress
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -153,6 +154,21 @@ class RoutingRulesTest {
         // Uma peça sem etapas visíveis não gera cartão de concluídas.
         val hidden = before.pieces.first().copy(pieceIndex = 2, steps = emptyList())
         assertEquals(columns, RoutingProgress.columns(listOf(before.copy(pieces = before.pieces + hidden))))
+    }
+
+    /** Varredura V03: liberada com falta, a reserva inicial é o que a reserva cobre, e a falta que resta aparece no material. */
+    @Test fun aShortOrderShowsWhatWasReservedAndWhatIsMissing() {
+        val short = order.copy(shortages = listOf(MaterialShortage(mdf.materialId, "MDF", "pl", q("4"))))
+        fun shown(on: ProductionOrder, left: String?, covered: String): List<String?> {
+            val reserved = left?.let { mapOf(mdf.materialId to q(it)) }.orEmpty()
+            val material = RoutingProgress.of(on, emptyList(), reserved, mapOf(mdf.materialId to q(covered))).materials.single()
+            return listOf(material.initial, material.remaining, material.shortage).map { it?.toString() }
+        }
+        assertEquals(listOf("1", "1", "4"), shown(short, "1", "1"))
+        // Sem falta na liberação, a reserva inicial é o necessário e não há falta.
+        assertEquals(listOf("5", "5", null), shown(order, "5", "1"))
+        // Encerrada, a reserva inicial continua a que a reserva cobriu, e não há falta a esperar.
+        assertEquals(listOf("1", "0", null), shown(short.copy(closedAt = now), null, "1"))
     }
 
     /**

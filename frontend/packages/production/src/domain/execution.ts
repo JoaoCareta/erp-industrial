@@ -45,6 +45,8 @@ export type MaterialUse = {
   /** Composição, 7.4: a baixa automática dos insumos das peças e os ajustes do operador, em separado. */
   automatic?: string;
   adjusted?: string;
+  /** A falta que resta na OS liberada com falta, enquanto ela espera; aí `initial` é o que a reserva cobriu. */
+  shortage?: string;
 };
 export type Consumption = { materialId: string; quantity: string };
 export type ReportData = {

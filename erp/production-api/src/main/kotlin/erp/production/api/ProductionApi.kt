@@ -188,6 +188,8 @@ data class MaterialProgress(
     /** Ausente na OS antiga, sem baixa automática: ali o ajuste é o consumo informado e não há sobra a descontar. */
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val automatic: Quantity? = null,
     val adjusted: Quantity = consumed,
+    /** A falta que resta do material na OS liberada com falta, enquanto ela espera; ausente nas outras. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val shortage: Quantity? = null,
 )
 
 data class Execution(
