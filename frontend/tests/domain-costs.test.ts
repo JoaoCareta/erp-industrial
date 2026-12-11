@@ -62,8 +62,8 @@ describe("formatação e unidades", () => {
     expect(centsDecimal(123456)).toBe("1234.56");
     expect(centsDecimal(5)).toBe("0.05");
     expect(centsDecimal(-5)).toBe("-0.05");
-    expect(currency(123456)).toBe("R$ 1.234,56");
-    expect(currency(-5n)).toBe("R$ -0,05");
+    expect(currency(123456)).toBe("R$\u00a01.234,56");
+    expect(currency(-5n)).toBe("R$\u00a0-0,05");
     expect(percent(1550)).toBe("15,50%");
   });
 
@@ -177,7 +177,7 @@ describe("settingChanges", () => {
     });
     expect(settingChanges(channel, ["fixed"], reader({ fixed: "abc" }))).toStrictEqual({
       refused: "fixed",
-      text: "Informe um valor de até R$ 1.000.000.000,00.",
+      text: "Informe um valor de até R$\u00a01.000.000.000,00.",
     });
   });
 

@@ -65,23 +65,28 @@ describe("ficha do subproduto no editor", () => {
         { ...line, key: 2, perUnit },
       ];
       expect(() => toSubproductSheet({ ...editor, lines })).toThrow(
-        "Matéria-prima 2: informe a quantidade por unidade com até 12 dígitos inteiros e 2 casas decimais.",
+        "Matéria-prima 2: informe a quantidade por unidade com até 12 dígitos inteiros e 4 casas decimais.",
       );
     }
   });
 
-  /** ADR 0016: o salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. */
-  test("a ficha do subproduto abre com duas casas e recusa antes de enviar o número com mais casas", () => {
-    const precise = { ...published, materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.125 }] };
+  /**
+   * ADR 0016: o salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. A
+   * quantidade por unidade tem quatro casas (ADR 0018: 1 GL de tinta para 270 placas, 0,0037 GL por placa).
+   */
+  test("a ficha do subproduto abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas", () => {
+    const precise = { ...published, materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.00375 }] };
     const opened = editSubproduct({ ...precise, stageMinutes: { pintura: 1.005 } }, [
       { id: "pint", name: "Pintura", cutting: false, parameters: [] },
     ]);
     expect(opened).toEqual({
-      lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0.13" }],
+      lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0.0038" }],
       steps: [pintura(1.01)],
     });
     const typed = "Informe no máximo 2 casas decimais";
-    expect(() => toSubproductSheet({ ...editor, lines: [{ ...editor.lines[0], perUnit: "0,125" }] })).toThrow(typed);
+    const perUnit = (text: string) => ({ ...editor, lines: [{ ...editor.lines[0], perUnit: text }] });
+    expect(() => toSubproductSheet(perUnit("0,00375"))).toThrow("Informe no máximo 4 casas decimais");
+    expect(toJson(toSubproductSheet(perUnit("0,0037")))).toContain('"perUnit":0.0037');
     expect(() => toSubproductSheet({ ...editor, steps: [pintura(7.125)] })).toThrow(typed);
   });
 });

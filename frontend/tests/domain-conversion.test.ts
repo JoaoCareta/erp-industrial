@@ -161,7 +161,7 @@ describe("conversão para as fichas das peças", () => {
     });
     const wrong = [house, { ...chalet, editor: { ...chalet.editor, lines: [{ ...glue, perPiece: "0" }] } }];
     expect(() => conversionRequest({ ...conversion, parts: wrong })).toThrow(
-      "Chalé: Insumo 1: informe a quantidade por peça com até 12 dígitos inteiros e 2 casas decimais.",
+      "Chalé: Insumo 1: informe a quantidade por peça com até 12 dígitos inteiros e 4 casas decimais.",
     );
   });
 });

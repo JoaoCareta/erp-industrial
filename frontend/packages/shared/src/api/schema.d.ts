@@ -10760,6 +10760,8 @@ export interface components {
             next: string | null;
             /** @description Preço em uso da matéria-prima em Compras, só para leitura; nulo sem compra nem preço digitado ou para quem não vê stock.data.costs */
             priceInUse?: components["schemas"]["PriceInUse"] | null;
+            /** @description Preço total: o físico ao preço em uso, em reais; nulo sem preço em uso, no custo calculado ou para quem não vê stock.data.costs */
+            stockValue?: string | null;
             /** @description A conta vê o preço em uso das matérias-primas (stock.data.costs); o preço muda em Compras */
             showsCosts?: boolean;
             /** @description Uma página do extrato, do mais recente para o mais antigo */
@@ -11244,6 +11246,8 @@ export interface components {
             quantity: string;
             /** @description Omitido quando a pessoa não tem visibilidade de valores comerciais em Compras. */
             amount?: string;
+            /** @description Preço por unidade da compra: o valor total pela quantidade, em reais. Omitido como o amount. */
+            unitPrice?: string;
             /** Format: date */
             date: string;
             supplier: string;
@@ -11275,6 +11279,8 @@ export interface components {
              * @description Nulo no custo calculado
              */
             date: string | null;
+            /** @description Fornecedor da compra que define o preço; nulo no preço digitado e no custo calculado */
+            supplier?: string | null;
         };
         PurchaseSummary: {
             quantity: string;

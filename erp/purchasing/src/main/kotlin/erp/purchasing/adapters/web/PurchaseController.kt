@@ -61,7 +61,7 @@ class PurchaseController(
     private val json: ObjectMapper,
     private val calendar: PlantDirectory,
 ) {
-    /** Sem o campo de preços, cada compra segue sem o membro `amount`. */
+    /** Sem o campo de preços, cada compra segue sem os membros `amount` e `unitPrice`. */
     @ScopedProjection
     @GetMapping
     @RequiresAction(Permission.PURCHASES_OPEN)

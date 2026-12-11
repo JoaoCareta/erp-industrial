@@ -231,7 +231,7 @@ class ItemCostTest @Autowired constructor(
         assertTrue(line["calculated"].booleanValue())
         assertEquals("24.55", quote["materialTotal"].stringValue())
         assertTrue(quote["missing"].isEmpty)
-        val calculated = """{"unitPrice":null,"source":"calculated","date":null}"""
+        val calculated = """{"unitPrice":null,"source":"calculated","date":null,"supplier":null}"""
         assertEquals(calculated, read("$units/purchases/summary?materialId=${painted.id}")["priceInUse"].toString())
         assertEquals(calculated, read("$units/stock/materials/${painted.id}")["priceInUse"].toString())
     }

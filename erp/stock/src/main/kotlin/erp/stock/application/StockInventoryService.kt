@@ -17,6 +17,7 @@ import erp.stock.api.KitBalance
 import erp.stock.api.MaterialStock
 import erp.stock.api.PricesInUse
 import erp.stock.api.StockMaterial
+import erp.stock.domain.StockValue
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -59,11 +60,12 @@ class StockInventoryService(
 
     /**
      * Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`, e o preço em uso de
-     * Compras para quem vê `stock.data.costs`.
+     * Compras e o preço total do físico ([StockValue]) para quem vê `stock.data.costs`.
      */
     fun balance(scope: RecordScope, plant: PlantId, material: UUID, cursor: String? = null): Balance {
         val balance = stock.balance(scope.group, plant, material, cursor)
         val costs = scope.shows(Permission.STOCK_COSTS)
+        val price = if (costs) prices.inUse(scope.group, plant, material) else null
         return balance.copy(
             movements = if (scope.shows(Permission.STOCK_PEOPLE)) {
                 balance.movements
@@ -72,7 +74,8 @@ class StockInventoryService(
                     it.copy(actorName = null)
                 }
             },
-            priceInUse = if (costs) prices.inUse(scope.group, plant, material) else null,
+            priceInUse = price,
+            stockValue = StockValue.of(balance.physical, price),
             showsCosts = costs,
         )
     }

@@ -67,6 +67,8 @@ data class Balance(
     val next: String? = null,
     /** Preço em uso da matéria-prima em Compras, só para leitura e só para quem vê `stock.data.costs` ([showsCosts]). */
     val priceInUse: PriceInUse? = null,
+    /** O físico ao preço em uso ([priceInUse]), em reais; nulo sem preço, no custo calculado ou sem `stock.data.costs`. */
+    val stockValue: Money? = null,
     val showsCosts: Boolean = false,
 )
 
@@ -87,7 +89,13 @@ enum class PriceSource(override val key: String) : Keyed {
  * Preço por unidade de uma matéria-prima, em reais, com a origem e o dia: o da compra ou o dia em que foi digitado. No custo
  * calculado ([PriceSource.CALCULATED]) não há valor nem dia em Compras: o valor sai da ficha publicada, em Custos.
  */
-data class PriceInUse(val unitPrice: Money?, val source: PriceSource, val date: LocalDate?) {
+data class PriceInUse(
+    val unitPrice: Money?,
+    val source: PriceSource,
+    val date: LocalDate?,
+    /** O fornecedor da compra que define o preço; nulo no preço digitado e no custo calculado. */
+    val supplier: String? = null,
+) {
     companion object {
         val CALCULATED = PriceInUse(null, PriceSource.CALCULATED, null)
     }

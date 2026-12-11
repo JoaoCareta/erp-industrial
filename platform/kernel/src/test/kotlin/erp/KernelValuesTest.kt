@@ -12,6 +12,7 @@ import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
+import erp.shared.kernel.SHEET_QUANTITY_REFUSAL
 import erp.shared.kernel.Shown
 import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
 import erp.shared.kernel.UnitCost
@@ -24,6 +25,7 @@ import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.fitsTyped
 import erp.shared.kernel.keyed
 import erp.shared.kernel.plain
+import erp.shared.kernel.requireSheetQuantity
 import erp.shared.kernel.requireTyped
 import erp.shared.kernel.roundedToCents
 import erp.shared.kernel.roundedTyped
@@ -58,6 +60,10 @@ class KernelValuesTest {
         assertFalse(Money.of(d("10")).equals(Quantity.of(d("10"))))
         assertEquals("30.00", (Money.of(d("12.50")) + Money.of(d("17.5"))).toString())
         assertEquals("125.00", (Money.of(d("12.50")) * 10).toString())
+        assertEquals("351.30", (Money.of(d("117.10")) * Quantity.of(d("3"))).toString())
+        assertEquals("0.13", (Money.of(d("0.25")) * Quantity.of(d("0.5"))).toString())
+        assertEquals("0.43", (Money.of(d("117.10")) * Quantity.of(d("0.0037"))).toString())
+        assertEquals("0.00", (Money.of(d("117.10")) * Quantity.ZERO).toString())
         assertEquals("0.00", Money.ZERO.toString())
         assertTrue(Money.of(d("1")) < Money.of(d("1.01")))
         assertEquals(d("3.33"), Money.of(d("10")).per(Quantity.of(d("3"))))
@@ -137,6 +143,22 @@ class KernelValuesTest {
         assertEquals(d("1.12"), DecimalText.parse("1.12") { "x" })
         assertEquals(TYPED_DECIMALS_REFUSAL, assertThrows<DomainError.Invalid> { DecimalText.parse("1.125") { "x" } }.message)
         assertEquals("x", assertThrows<DomainError.Invalid> { DecimalText.parse("1,5") { "x" } }.message)
+    }
+
+    /**
+     * ADR 0018: a quantidade de matéria-prima digitada numa ficha aceita quatro casas, porque 1 GL de tinta rende 270 placas
+     * (0,0037 GL por placa); a quinta casa tem a recusa própria, e a conversão de peça arredonda a quatro.
+     */
+    @Test fun sheetQuantitiesTakeAtMostFourPlaces() {
+        assertEquals(4, Limits.SHEET_QUANTITY_SCALE)
+        assertEquals("Informe no máximo 4 casas decimais", SHEET_QUANTITY_REFUSAL)
+        assertEquals(d("0.0037"), d("0.0037").requireSheetQuantity())
+        assertEquals(d("0.003700"), d("0.003700").requireSheetQuantity())
+        assertEquals(SHEET_QUANTITY_REFUSAL, assertThrows<DomainError.Invalid> { d("0.00375").requireSheetQuantity() }.message)
+        assertEquals(TYPED_DECIMALS_REFUSAL, assertThrows<DomainError.Invalid> { d("0.0037").requireTyped() }.message)
+        val perPlate = d("1").divide(d("270"), java.math.MathContext.DECIMAL128)
+        assertEquals(d("0.0037"), perPlate.roundedTyped(Limits.SHEET_QUANTITY_SCALE))
+        assertEquals(d("0.0833"), d("0.25").divide(d("3"), java.math.MathContext.DECIMAL128).roundedTyped(Limits.SHEET_QUANTITY_SCALE))
     }
 
     /** Volta ao 10/10, 9.4: as taxas e a margem dos canais (centavos e pontos-base inteiros) arredondam aqui. */

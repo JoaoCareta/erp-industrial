@@ -264,7 +264,9 @@ test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, refer
   change("Comissão (%)", "1");
   change("Taxa fixa (R$)", "1000000000,01");
   fireEvent.submit(form);
-  expect((await within(form).findByRole("alert")).textContent).toBe("Informe um valor de até R$ 1.000.000.000,00.");
+  expect((await within(form).findByRole("alert")).textContent).toBe(
+    "Informe um valor de até R$\u00a01.000.000.000,00.",
+  );
   click("Voltar à ficha");
   await openProduct();
   await chooseChannel("shopee");
@@ -279,7 +281,7 @@ test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, refer
   expect(screen.getByRole("alert").textContent).toBe("Informe um percentual de até 100%.");
   change("Ajustar por", "price");
   change("Preço final (R$)", "1000000000,01");
-  expect(screen.getByRole("alert").textContent).toBe("Informe um valor de até R$ 1.000.000.000,00.");
+  expect(screen.getByRole("alert").textContent).toBe("Informe um valor de até R$\u00a01.000.000.000,00.");
 });
 test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   const { unavailable } = fixture();
@@ -667,7 +669,7 @@ test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal 
   const base = () => screen.getByLabelText("Preço base por kit (R$)");
   for (const [typed, text] of [
     ["0", "Informe um preço maior que zero."],
-    ["99999999999999", "Informe um valor de até R$ 1.000.000.000,00."],
+    ["99999999999999", "Informe um valor de até R$\u00a01.000.000.000,00."],
   ]) {
     fireEvent.change(base(), { target: { value: typed } });
     click("Salvar preço base");

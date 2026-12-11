@@ -62,22 +62,27 @@
 .stock-identity small {
   color: var(--muted);
 }
+/* A divisória fica no vão entre os valores; a do primeiro de cada linha cai fora da caixa e é cortada, então a linha que
+   quebra começa alinhada à esquerda, sem recuo nem divisória (validação de 11/12/2026). */
 .stock-summary-balances {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.7rem 0;
+  gap: 0.7rem 2rem;
+  overflow: hidden;
   margin: 0.8rem 0 0;
   padding-top: 0.7rem;
   border-top: 1px solid var(--edge);
 }
 .stock-summary-balances > div {
+  position: relative;
   max-width: 100%;
-  padding-inline: 1rem;
-  border-inline-start: 1px solid var(--edge);
 }
-.stock-summary-balances > div:first-child {
-  padding-inline-start: 0;
-  border-inline-start: 0;
+.stock-summary-balances > div::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -1rem;
+  border-inline-start: 1px solid var(--edge);
 }
 .stock-summary-balances dt {
   color: var(--muted);
@@ -88,7 +93,7 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.stock-summary-balances > :last-child dd {
+.stock-summary-balances > .stock-available dd {
   color: var(--accent);
 }
 .stock-detail > .stock-relations {

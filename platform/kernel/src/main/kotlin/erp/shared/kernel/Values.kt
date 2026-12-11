@@ -76,30 +76,46 @@ object Limits {
 
     /** Casas de qualquer decimal que uma pessoa digita: dinheiro, tempo, peso, quantidade (ADR 0016). */
     const val TYPED_SCALE = 2
+
+    /**
+     * Casas da quantidade de matéria-prima digitada numa ficha (ADR 0018), a exceção ao [TYPED_SCALE]: 1 GL de tinta rende
+     * 270 placas, 0,0037 GL por placa.
+     */
+    const val SHEET_QUANTITY_SCALE = 4
 }
 
 /** A recusa única do decimal digitado com mais de [Limits.TYPED_SCALE] casas; a tela mostra o mesmo texto. */
 const val TYPED_DECIMALS_REFUSAL = "Informe no máximo ${Limits.TYPED_SCALE} casas decimais"
+
+/** A recusa da quantidade de matéria-prima da ficha com mais de [Limits.SHEET_QUANTITY_SCALE] casas (ADR 0018); a tela mostra a mesma. */
+const val SHEET_QUANTITY_REFUSAL = "Informe no máximo ${Limits.SHEET_QUANTITY_SCALE} casas decimais"
 
 private val ledgerLimit = BigDecimal("1000000000000")
 
 /** Quantidade positiva representável no razão de estoque, DECIMAL(18,6), sem arredondamento. */
 fun BigDecimal.fitsMaterialLedger(): Boolean = signum() > 0 && this < ledgerLimit && stripTrailingZeros().scale() <= Limits.LEDGER_SCALE
 
-/** Tem no máximo [Limits.TYPED_SCALE] casas, pelo valor: `1.100` é `1.1`. */
-private fun BigDecimal.hasTypedScale() = stripTrailingZeros().scale() <= Limits.TYPED_SCALE
+/** Tem no máximo [scale] casas, pelo valor: `1.100` é `1.1`. */
+private fun BigDecimal.hasScale(scale: Int) = stripTrailingZeros().scale() <= scale
 
 /**
  * Decimal que uma pessoa digita (ADR 0016): positivo (ou zero, com [zero], onde o campo aceita zero), abaixo de 10¹² e com até
  * [Limits.TYPED_SCALE] casas.
  */
-fun BigDecimal.fitsTyped(zero: Boolean = false): Boolean = signum() >= (if (zero) 0 else 1) && this < ledgerLimit && hasTypedScale()
+fun BigDecimal.fitsTyped(zero: Boolean = false): Boolean =
+    signum() >= (if (zero) 0 else 1) && this < ledgerLimit && hasScale(Limits.TYPED_SCALE)
 
 /** O decimal digitado, ou a recusa [TYPED_DECIMALS_REFUSAL] quando ele tem mais de [Limits.TYPED_SCALE] casas. */
-fun BigDecimal.requireTyped(): BigDecimal = also { ensure(hasTypedScale()) { TYPED_DECIMALS_REFUSAL } }
+fun BigDecimal.requireTyped(): BigDecimal = also { ensure(hasScale(Limits.TYPED_SCALE)) { TYPED_DECIMALS_REFUSAL } }
 
-/** O valor salvo ou calculado arredondado meio para cima a [Limits.TYPED_SCALE] casas, para virar um campo digitado. */
-fun BigDecimal.roundedTyped(): BigDecimal = setScale(Limits.TYPED_SCALE, RoundingMode.HALF_UP)
+/** A quantidade de matéria-prima digitada numa ficha, ou a recusa [SHEET_QUANTITY_REFUSAL] com mais de quatro casas (ADR 0018). */
+fun BigDecimal.requireSheetQuantity(): BigDecimal = also { ensure(hasScale(Limits.SHEET_QUANTITY_SCALE)) { SHEET_QUANTITY_REFUSAL } }
+
+/**
+ * O valor salvo ou calculado arredondado meio para cima a [scale] casas ([Limits.TYPED_SCALE], ou as quatro da quantidade de
+ * matéria-prima da ficha), para virar um campo digitado.
+ */
+fun BigDecimal.roundedTyped(scale: Int = Limits.TYPED_SCALE): BigDecimal = setScale(scale, RoundingMode.HALF_UP)
 
 /** Representação decimal canônica usada nos contratos: sem zeros à direita e sem notação científica. */
 fun BigDecimal.plain(): String = stripTrailingZeros().toPlainString()
@@ -176,6 +192,9 @@ class Money private constructor(val amount: BigDecimal) : Comparable<Money> {
     operator fun plus(other: Money) = Money(amount + other.amount)
 
     operator fun times(units: Int) = Money(amount * units.toBigDecimal())
+
+    /** O valor de [quantity] unidades a este preço por unidade, arredondado meio para cima aos centavos. */
+    operator fun times(quantity: Quantity) = of(amount * quantity.value)
 
     /** Valor por unidade de [quantity], com [scale] casas, arredondado meio para cima. */
     fun per(quantity: Quantity, scale: Int = 2): BigDecimal = amount.divide(quantity.value, scale, RoundingMode.HALF_UP)

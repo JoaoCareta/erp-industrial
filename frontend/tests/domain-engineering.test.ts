@@ -22,6 +22,7 @@ import {
   isCuttingName,
 } from "../packages/engineering/src/domain/cutting";
 import { outsideSector, withField, withSector } from "../packages/engineering/src/domain/sectorFields";
+import { hasUntypedNumber } from "../packages/engineering/src/domain/typedRoute";
 import {
   cuttingPieces,
   laserRows,
@@ -351,13 +352,16 @@ describe("ficha técnica", () => {
     });
     const zero = { productSteps: [], lines: [{ key: 1, item: { materialId: "m1", quantity: "0", unitId: "u1" } }] };
     expect(() => toSheet(zero)).toThrow(
-      new Error("Informe a quantidade de material com até 12 dígitos inteiros e 2 casas decimais."),
+      new Error("Informe a quantidade de material com até 12 dígitos inteiros e 4 casas decimais."),
     );
   });
 
-  /** ADR 0016: o valor salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. */
-  test("a ficha abre com duas casas e recusa antes de enviar o número com mais casas", () => {
-    const paint = { kind: "material" as const, name: "Tinta", materialId: "m2", unitId: "u2", quantity: 0.125 };
+  /**
+   * ADR 0016: o valor salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela.
+   * A quantidade de material, do item direto e da etapa, tem quatro casas (ADR 0018).
+   */
+  test("a ficha abre com duas casas, quatro na quantidade de material, e recusa antes de enviar o número com mais casas", () => {
+    const paint = { kind: "material" as const, name: "Tinta", materialId: "m2", unitId: "u2", quantity: 0.00375 };
     const drying = { kind: "time" as const, name: "Secagem", minutes: 1.005 };
     const color = { kind: "info" as const, name: "Cor", text: "Azul" };
     const piece = {
@@ -383,13 +387,16 @@ describe("ficha técnica", () => {
         steps: [
           step("corte"),
           step("lixa", null, [{ kind: "time", name: "Tempo da etapa", minutes: 0.67 }] as never),
-          step("pintura", null, [{ ...paint, quantity: 0.13 }, { ...drying, minutes: 1.01 }, color] as never),
+          step("pintura", null, [{ ...paint, quantity: 0.0038 }, { ...drying, minutes: 1.01 }, color] as never),
         ],
       },
-      { materialId: "m1", quantity: "0.08", unitId: "u1" },
+      { materialId: "m1", quantity: "0.0833", unitId: "u1" },
     ]);
-    expect(toSheet(editor).materials).toEqual([{ materialId: "m1", quantity: new JsonDecimal("0.08"), unitId: "u1" }]);
+    expect(toSheet(editor).materials).toEqual([
+      { materialId: "m1", quantity: new JsonDecimal("0.0833"), unitId: "u1" },
+    ]);
     const typed = new Error("Informe no máximo 2 casas decimais");
+    const sheetQuantity = new Error("Informe no máximo 4 casas decimais");
     const [line, material] = editor.lines;
     const withPiece = (changed: object) => ({
       ...editor,
@@ -398,12 +405,37 @@ describe("ficha técnica", () => {
     expect(() => toSheet(withPiece({ thicknessMm: 2.125 }))).toThrow(typed);
     expect(() => toSheet(withPiece({ minutesPerCut: 0.001 }))).toThrow(typed);
     expect(() => toSheet(withPiece({ steps: [step("corte", null, [{ ...drying }] as never)] }))).toThrow(typed);
-    expect(() => toSheet({ ...editor, productSteps: [step("Embalagem", null, [paint] as never)] })).toThrow(typed);
-    const precise = {
+    expect(() => toSheet({ ...editor, productSteps: [step("Embalagem", null, [paint] as never)] })).toThrow(
+      sheetQuantity,
+    );
+    const painted = { ...paint, quantity: 0.0037 };
+    expect(() => toSheet({ ...editor, productSteps: [step("Embalagem", null, [painted] as never)] })).not.toThrow();
+    const precise = (quantity: string) => ({
       ...editor,
-      lines: [line, { key: 2, item: { materialId: "m1", quantity: "0,125", unitId: "u1" } }],
+      lines: [line, { key: 2, item: { materialId: "m1", quantity, unitId: "u1" } }],
+    });
+    expect(() => toSheet(precise("0,00375"))).toThrow(sheetQuantity);
+    expect(toSheet(precise("0,0037")).materials).toEqual([
+      { materialId: "m1", quantity: new JsonDecimal("0.0037"), unitId: "u1" },
+    ]);
+  });
+
+  /** ADR 0018: a ficha salva com a quantidade de material em quatro casas não precisa ser gravada de novo para publicar. */
+  test("a quantidade de material com quatro casas não pede gravar o rascunho de novo", () => {
+    const step = {
+      name: "Pintura",
+      parameters: [
+        { kind: "material", quantity: 0.0037 },
+        { kind: "time", minutes: 1.25 },
+      ],
     };
-    expect(() => toSheet(precise)).toThrow(typed);
+    const sheet = { pieces: [{ quantity: 3, thicknessMm: 2.5, steps: [step] }], materials: [{ quantity: 0.0037 }] };
+    expect(hasUntypedNumber(sheet)).toBe(false);
+    expect(hasUntypedNumber({ inputs: [{ perPiece: 0.0037 }], materials: [{ perUnit: 0.0037 }] })).toBe(false);
+    expect(hasUntypedNumber({ materials: [{ quantity: 0.00375 }] })).toBe(true);
+    expect(hasUntypedNumber({ inputs: [{ perPiece: 0.00375 }] })).toBe(true);
+    expect(hasUntypedNumber({ ...sheet, pieces: [{ ...sheet.pieces[0], thicknessMm: 2.125 }] })).toBe(true);
+    expect(hasUntypedNumber({ steps: [{ parameters: [{ kind: "time", minutes: 0.0037 }] }] })).toBe(true);
   });
 
   test("a ficha só publica com o setor de cada etapa, das peças e do produto", () => {

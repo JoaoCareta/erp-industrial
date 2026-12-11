@@ -1,0 +1,10 @@
+/* O preço em uso ao lado dos filtros do histórico: só leitura, como os campos calculados. */
+.price-in-use-field input {
+  background: var(--panel-inset);
+}
+.price-in-use-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-block: 0.35rem 0.5rem;
+}

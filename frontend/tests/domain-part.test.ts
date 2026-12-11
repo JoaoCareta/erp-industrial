@@ -95,16 +95,19 @@ describe("ficha da peça no editor", () => {
     for (const perPiece of ["0", "", "-1", "abc"]) {
       const lines = [editor.lines[0], { ...editor.lines[1], perPiece }];
       expect(() => toPartSheet({ ...editor, lines })).toThrow(
-        "Insumo 2: informe a quantidade por peça com até 12 dígitos inteiros e 2 casas decimais.",
+        "Insumo 2: informe a quantidade por peça com até 12 dígitos inteiros e 4 casas decimais.",
       );
     }
   });
 
-  /** ADR 0016: o salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. */
-  test("a ficha da peça abre com duas casas e recusa antes de enviar o número com mais casas", () => {
+  /**
+   * ADR 0016: o salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. A
+   * quantidade por peça tem quatro casas (ADR 0018).
+   */
+  test("a ficha da peça abre com duas casas, quatro na quantidade por peça, e recusa antes de enviar o número com mais casas", () => {
     const precise = {
       ...published,
-      inputs: [published.inputs[0], { ...published.inputs[1], perPiece: 0.125 }],
+      inputs: [published.inputs[0], { ...published.inputs[1], perPiece: 0.00375 }],
       stageMinutes: { montagem: 0.666667 },
       thicknessMm: 2.125,
       minutesPerCut: 57.005,
@@ -116,12 +119,14 @@ describe("ficha da peça no editor", () => {
       thicknessMm: 2.13,
       minutesPerCut: 57.01,
     });
-    expect(opened.lines[1].perPiece).toBe("0.13");
+    expect(opened.lines[1].perPiece).toBe("0.0038");
     const typed = "Informe no máximo 2 casas decimais";
-    for (const perPiece of ["0,125", "1.0000001"]) {
+    for (const perPiece of ["0,00375", "1.0000001"]) {
       const lines = [editor.lines[0], { ...editor.lines[1], perPiece }];
-      expect(() => toPartSheet({ ...editor, lines })).toThrow(typed);
+      expect(() => toPartSheet({ ...editor, lines })).toThrow("Informe no máximo 4 casas decimais");
     }
+    const painted = [editor.lines[0], { ...editor.lines[1], perPiece: "0,0037" }];
+    expect(toJson(toPartSheet({ ...editor, lines: painted }))).toContain('"perPiece":0.0037');
     expect(() => toPartSheet({ ...editor, route: { ...route, thicknessMm: 2.125 } })).toThrow(typed);
     expect(() => toPartSheet({ ...editor, route: { ...route, steps: [step("montagem", 0.001)] } })).toThrow(typed);
   });

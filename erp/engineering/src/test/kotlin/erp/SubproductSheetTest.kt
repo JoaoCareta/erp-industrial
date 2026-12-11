@@ -55,19 +55,27 @@ class SubproductSheetTest {
     private fun snapshot(sheet: SubproductSheet, items: Map<UUID, Item> = found, subproducts: Set<UUID> = setOf(painted.id)) =
         SubproductSnapshot.of(painted, sheet, items, subproducts)
 
-    /** ADR 0016: a quantidade por unidade e o tempo digitados têm no máximo duas casas; a ficha antiga segue válida. */
+    /** ADR 0016: o tempo digitado tem no máximo duas casas; a ficha antiga segue válida. */
     @Test fun whatIsTypedInTheSubproductSheetTakesAtMostTwoPlaces() {
         assertSame(sheet, sheet.typed())
         val tooPrecise = "0.125".toBigDecimal()
         val time = StepParameter(ParameterKind.TIME, "Secagem", minutes = tooPrecise)
         for (bad in listOf(
-            sheet.copy(materials = listOf(line(raw, "1"), line(paint, "0.125"))),
             sheet.copy(stageMinutes = mapOf("Pintura" to tooPrecise)),
             sheet.copy(steps = listOf(RouteStep("Pintura", parameters = listOf(time)))),
         )) {
             bad.validate()
             assertEquals("Informe no máximo 2 casas decimais", assertThrows<DomainError.Invalid> { bad.typed() }.message)
         }
+    }
+
+    /** ADR 0018: 1 GL de tinta rende 270 placas, então a quantidade por unidade aceita 0,0037; a quinta casa é recusada. */
+    @Test fun theQuantityPerUnitTakesFourPlaces() {
+        val painted = sheet.copy(materials = listOf(line(raw, "1"), line(paint, "0.0037")))
+        assertSame(painted, painted.typed())
+        val tooPrecise = sheet.copy(materials = listOf(line(raw, "1"), line(paint, "0.00375")))
+        tooPrecise.validate()
+        assertEquals("Informe no máximo 4 casas decimais", assertThrows<DomainError.Invalid> { tooPrecise.typed() }.message)
     }
 
     @Test fun thePaintedPlateNamesItsReferencesAndMinutes() {
@@ -94,7 +102,7 @@ class SubproductSheetTest {
         }
         for (value in listOf("0", "-1", "0.0000001", "1000000000000")) {
             assertEquals(
-                "Matéria-prima 2: informe uma quantidade positiva com até 12 inteiros e duas casas decimais",
+                "Matéria-prima 2: informe uma quantidade positiva com até 12 inteiros e quatro casas decimais",
                 problem(sheet.copy(materials = listOf(line(raw, "1"), line(paint, value)))),
             )
         }

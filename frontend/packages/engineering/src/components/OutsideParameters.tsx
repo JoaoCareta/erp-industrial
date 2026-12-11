@@ -1,4 +1,5 @@
 import React, { useContext } from "react";
+import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import { parameterKinds } from "@erp/shared/domain/parameters";
 import { keyed } from "@erp/shared/ui/keyed";
 import type { Catalog } from "../domain/catalog";
@@ -8,7 +9,9 @@ import { StepUnit, type Per } from "./StepUnit";
 
 type Props = { step: RouteStep; sector: RouteSector | undefined; update: (step: RouteStep) => void; all: Catalog };
 
-const decimal = (value: number | null | undefined) => (value ?? 0).toLocaleString("pt-BR");
+/** Até as quatro casas da quantidade de material (ADR 0018); o tempo e o número têm duas. */
+const decimal = (value: number | null | undefined) =>
+  (value ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: SHEET_QUANTITY_DIGITS });
 
 /** O valor gravado do parâmetro, como a ficha o mostra. */
 function described(parameter: StepParameter, per: Per, all: Catalog): string {

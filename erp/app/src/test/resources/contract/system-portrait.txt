@@ -1333,6 +1333,7 @@ class|erp.stock.domain.ShortageCover
 class|erp.stock.domain.StagedStock
 class|erp.stock.domain.StagedStock$rows$$inlined$compareBy$1
 class|erp.stock.domain.StockAccount
+class|erp.stock.domain.StockValue
 resource|application.properties|9d0cb91c093bda22835f7aed18ea0106fc05c4bed4be30b980cafb26519f907c
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
 resource|db/erp/V10__stock_allow_one_consumption_per_material_of_report.sql|d0b9cb4e6f08f1df3edf24fda68ff42ef0f03f701eb88cea13de3b98eec289ac

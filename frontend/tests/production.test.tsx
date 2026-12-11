@@ -729,9 +729,9 @@ test("o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Con
   economy = costed;
   await openReleased();
   const badge = await screen.findByRole("button", { name: /Economia líquida/ });
-  expect(badge.textContent).toContain("Economia R$ 30,00");
-  expect(badge.textContent).toContain("Excesso R$ 10,00");
-  expect(badge.textContent).toContain("Economia líquida R$ 20,00");
+  expect(badge.textContent).toContain("Economia R$\u00a030,00");
+  expect(badge.textContent).toContain("Excesso R$\u00a010,00");
+  expect(badge.textContent).toContain("Economia líquida R$\u00a020,00");
   expect(screen.getByRole("tab", { name: "Ordem" }).getAttribute("aria-selected")).toBe("true");
   fireEvent.click(badge);
   expect(screen.getByRole("tab", { name: "Consumo" }).getAttribute("aria-selected")).toBe("true");
@@ -747,7 +747,7 @@ test("economia líquida negativa aparece como Excesso líquido em vermelho", asy
   await openReleased();
   const net = await screen.findByText("Excesso líquido");
   expect(net.closest("[data-tone]")?.getAttribute("data-tone")).toBe("excess");
-  expect(net.closest("[data-tone]")?.textContent).toBe("Excesso líquido R$ 5,00");
+  expect(net.closest("[data-tone]")?.textContent).toBe("Excesso líquido R$\u00a05,00");
   expect(screen.queryByText("Economia líquida")).toBeNull();
 });
 

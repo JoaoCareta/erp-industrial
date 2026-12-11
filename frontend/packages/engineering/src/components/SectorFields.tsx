@@ -1,4 +1,5 @@
 import React, { useContext, type ReactNode } from "react";
+import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import type { SectorParameter } from "@erp/shared/domain/parameters";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
@@ -74,7 +75,11 @@ function MaterialField({ step, field, set, all, onCatalog }: Readonly<FieldProps
       />
       <label>
         Quantidade de {field.name} por {per}{" "}
-        <NumberInput value={saved?.quantity ?? undefined} onNumber={(quantity) => keep({ ...value, quantity })} />
+        <NumberInput
+          places={SHEET_QUANTITY_DIGITS}
+          value={saved?.quantity ?? undefined}
+          onNumber={(quantity) => keep({ ...value, quantity })}
+        />
       </label>
       <span className="unit">{all.unit.find((u) => u.id === saved?.unitId)?.value.code}</span>
     </div>

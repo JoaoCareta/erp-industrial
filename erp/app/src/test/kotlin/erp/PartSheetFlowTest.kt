@@ -176,13 +176,17 @@ class PartSheetFlowTest @Autowired constructor(
         mvc.get("/api/units/birigui/parts/${chalet.id}/versions") { with(actor) }.andExpect { status { isForbidden() } }
     }
 
-    /** ADR 0016: a ficha da peça que a pessoa envia tem no máximo duas casas, no rascunho novo e na edição. */
-    @Test fun aPartSheetTakesAtMostTwoDecimalPlaces() {
+    /**
+     * ADR 0016: a ficha da peça que a pessoa envia tem no máximo duas casas, no rascunho novo e na edição; a quantidade por peça,
+     * quatro (ADR 0018).
+     */
+    @Test fun aPartSheetTakesTwoPlacesAndFourInTheQuantityPerPiece() {
         val typed = "Informe no máximo 2 casas decimais"
-        val drop = PartInput(glue.id, gram.id, "0.125".toBigDecimal(), "Montagem")
-        refused(post("$path/drafts", sheet.copy(inputs = listOf(sheet.inputs.first(), drop))), 400, typed)
-        val draft = create()
-        refused(put("$path/drafts/${draft.id}", edit(1, sheet.copy(minutesPerCut = "57.125".toBigDecimal()))), 400, typed)
+        fun drop(perPiece: String) =
+            sheet.copy(inputs = listOf(sheet.inputs.first(), PartInput(glue.id, gram.id, perPiece.toBigDecimal(), "Montagem")))
+        refused(post("$path/drafts", drop("0.00375")), 400, "Informe no máximo 4 casas decimais")
+        val draft: PartDraft = json.readValue(ok(post("$path/drafts", drop("0.0037"))))
+        refused(put("$path/drafts/${draft.id}", edit(1, drop("0.0037").copy(minutesPerCut = "57.125".toBigDecimal()))), 400, typed)
     }
 
     /** O produto Vila, com o Chalé na ficha de kit, e o Chalé com a ficha dele publicada, para as leituras abaixo. */

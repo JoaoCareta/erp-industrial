@@ -1,5 +1,5 @@
 import React from "react";
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { StockPage } from "../packages/stock/src";
@@ -426,11 +426,91 @@ test("o preço acima do teto para antes de salvar o cadastro, com o campo marcad
   const price = () => screen.getByLabelText("Preço por unidade (R$ por UN)");
   type("Preço por unidade (R$ por UN)", "99999999999999");
   await submit();
-  expect(screen.getByRole("alert").textContent).toBe("Informe o preço por unidade de até R$ 1.000.000.000,00.");
+  expect(screen.getByRole("alert").textContent).toBe("Informe o preço por unidade de até R$\u00a01.000.000.000,00.");
   expect(price().getAttribute("aria-invalid")).toBe("true");
   expect(paths).toEqual([]);
   type("Preço por unidade (R$ por UN)", "1000000000");
   expect(price().getAttribute("aria-invalid")).toBe("false");
   await submit();
   expect(paths).toEqual(["catalog/material", "purchases/prices/pinus"]);
+});
+
+/** O Pinus cadastrado, com o preço em uso que [inUse] diz; as gravações vão para [writes] e o preço gravado vale R$ 120. */
+function pricedApi(inUse: unknown, writes: [string, unknown][]) {
+  const pinus = {
+    id: "pinus",
+    kind: "material",
+    value: { code: "PIN", name: "Pinus", active: true, unitId: "un", categoryId: "cat" },
+  };
+  return vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "POST" || method === "PUT") {
+      writes.push([path, body]);
+      return path.startsWith("catalog/")
+        ? { ...pinus, value: body }
+        : { unitPrice: "120.00", source: "typed", date: "2026-12-11" };
+    }
+    if (path === "catalog/unit") return [unit];
+    if (path === "catalog/category") return [category];
+    if (path === "catalog/material") return [pinus];
+    if (path === "purchases/summary?materialId=pinus")
+      return { quantity: "0", amount: "0.00", last: null, average: null, priceInUse: inUse };
+    return [];
+  });
+}
+
+async function editPinus(api: ReturnType<typeof pricedApi>, actions = ["engineering.edit", "purchases.write"]) {
+  renderWithPlant(<EngineeringPage />, { api, actions: actions as never[] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "material");
+  fireEvent.click(screen.getByRole("button", { name: "PIN · Pinus" }));
+}
+
+const typedPrice = { unitPrice: "117.10", source: "typed", date: "2026-12-10", supplier: null };
+
+test("ao editar a matéria-prima, o campo de preço abre com o preço em uso e salvar sem mexer não grava preço", async () => {
+  const writes: [string, unknown][] = [];
+  await editPinus(pricedApi(typedPrice, writes));
+  const field = () => screen.getByLabelText("Preço por unidade (R$ por UN)") as HTMLInputElement;
+  await waitFor(() => expect(field().value).toBe("117,10"));
+  // "117,1" é o mesmo preço escrito de outro jeito: também não grava.
+  type("Preço por unidade (R$ por UN)", "117,1");
+  await submit("Salvar alterações");
+  expect(writes.map(([path]) => path)).toEqual(["catalog/material/pinus"]);
+  expect(screen.getByText("Alterações salvas: PIN · Pinus")).toBeTruthy();
+  expect((screen.getByLabelText("Preço por unidade (R$ por unidade)") as HTMLInputElement).value).toBe("");
+});
+
+test("ao editar a matéria-prima, o preço mudado no campo vai para Compras", async () => {
+  const writes: [string, unknown][] = [];
+  await editPinus(pricedApi(typedPrice, writes));
+  await waitFor(() =>
+    expect((screen.getByLabelText("Preço por unidade (R$ por UN)") as HTMLInputElement).value).toBe("117,10"),
+  );
+  type("Preço por unidade (R$ por UN)", "120");
+  await submit("Salvar alterações");
+  expect(writes.map(([path]) => path)).toEqual(["catalog/material/pinus", "purchases/prices/pinus"]);
+  expect(writes[1][1]).toEqual({ unitPrice: "120" });
+});
+
+test("o preço em uso de uma compra também abre no campo; sem preço em uso, o campo fica vazio", async () => {
+  const bought = { unitPrice: "14.00", source: "purchase", date: "2026-12-05", supplier: "Madeireira" };
+  await editPinus(pricedApi(bought, []));
+  await waitFor(() =>
+    expect((screen.getByLabelText("Preço por unidade (R$ por UN)") as HTMLInputElement).value).toBe("14,00"),
+  );
+  cleanup();
+  const api = pricedApi(null, []);
+  await editPinus(api);
+  await act(async () => {});
+  expect((screen.getByLabelText("Preço por unidade (R$ por UN)") as HTMLInputElement).value).toBe("");
+  expect(api.mock.calls.map(([path]) => path)).toContain("purchases/summary?materialId=pinus");
+});
+
+test("quem não altera preços nem lê o preço em uso no cadastro", async () => {
+  const api = pricedApi(typedPrice, []);
+  await editPinus(api, ["engineering.edit"]);
+  await act(async () => {});
+  expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
+  expect(api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("purchases/"))).toEqual([]);
 });

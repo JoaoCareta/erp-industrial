@@ -196,7 +196,7 @@ integration|erp.DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrit
 integration|erp.DashboardChangesTest#negativeStockAlertOpensAndClosesByItself
 integration|erp.DashboardChangesTest#negativeStockAlertWithoutAConsumptionHasNoOrderNumber
 integration|erp.EngineeringTest#aCycleThroughStepMaterialsIsRefused
-integration|erp.EngineeringTest#aDraftTakesAtMostTwoDecimalPlaces
+integration|erp.EngineeringTest#aDraftTakesTwoPlacesAndFourInTheMaterialQuantity
 integration|erp.EngineeringTest#aStepWithoutNameIsABadRequest
 integration|erp.EngineeringTest#administratorRemovesOnlyUnusedItems
 integration|erp.EngineeringTest#catalogChangesPublishOneFactPerRecordedChange
@@ -296,7 +296,7 @@ integration|erp.OutdatedProductsFlowTest#aRepublishedPartListsTheProductsThatFre
 integration|erp.PartCostTest#thePartsOfThePlanCostTheirShareOfThePaintedPlate
 integration|erp.PartSheetFlowTest#aPartSheetIsDraftedEditedAndPublishedOnce
 integration|erp.PartSheetFlowTest#aPartSheetPublishesOnlyWithTheSectorOfEachStep
-integration|erp.PartSheetFlowTest#aPartSheetTakesAtMostTwoDecimalPlaces
+integration|erp.PartSheetFlowTest#aPartSheetTakesTwoPlacesAndFourInTheQuantityPerPiece
 integration|erp.PartSheetFlowTest#anInputOfAPartSheetStaysInTheCatalog
 integration|erp.PartSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoThePart
 integration|erp.PartSheetFlowTest#theCompositionOfAPartIsItsLastPublishedSheetPerPiece
@@ -511,7 +511,7 @@ integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInThe
 integration|erp.SubproductSheetFlowTest#aSubproductReclassifiedAsRawKeepsItsSheetStoredButUnused
 integration|erp.SubproductSheetFlowTest#aSubproductSheetIsDraftedEditedAndPublishedOnce
 integration|erp.SubproductSheetFlowTest#aSubproductSheetPublishesOnlyWithTheSectorOfEachStep
-integration|erp.SubproductSheetFlowTest#aSubproductSheetTakesAtMostTwoDecimalPlaces
+integration|erp.SubproductSheetFlowTest#aSubproductSheetTakesTwoPlacesAndFourInTheQuantityPerUnit
 integration|erp.SubproductSheetFlowTest#onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct
 integration|erp.SubproductSheetFlowTest#purchasesTakeOnlyRawMaterials
 integration|erp.SubproductSheetFlowTest#theCompositionIsTheLastPublishedSubproductSheet
@@ -592,6 +592,8 @@ ui|tests/catalog-feedback.test.tsx#a aba Produtos abre o cadastro da Engenharia 
 ui|tests/catalog-feedback.test.tsx#a aba Subprodutos abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a falha ao ler o catálogo aparece no aviso da página, e Fechar cadastros recolhe o painel
 ui|tests/catalog-feedback.test.tsx#a recusa acompanha o valor do campo: trocar o código tira a mensagem antiga, e só uma mensagem fica
+ui|tests/catalog-feedback.test.tsx#ao editar a matéria-prima, o campo de preço abre com o preço em uso e salvar sem mexer não grava preço
+ui|tests/catalog-feedback.test.tsx#ao editar a matéria-prima, o preço mudado no campo vai para Compras
 ui|tests/catalog-feedback.test.tsx#avisa na página o produto novo depois de fechar o painel
 ui|tests/catalog-feedback.test.tsx#cadastro em uso: a recusa do servidor aparece no painel e o item continua em edição
 ui|tests/catalog-feedback.test.tsx#confirma o cadastro novo e a alteração dentro do painel
@@ -606,8 +608,10 @@ ui|tests/catalog-feedback.test.tsx#o administrador confirma a exclusão, e Mante
 ui|tests/catalog-feedback.test.tsx#o cadastro do estoque avisa quando o catálogo não carrega
 ui|tests/catalog-feedback.test.tsx#o estoque relê a lista e abre o material cadastrado
 ui|tests/catalog-feedback.test.tsx#o preço acima do teto para antes de salvar o cadastro, com o campo marcado e o aviso do teto
+ui|tests/catalog-feedback.test.tsx#o preço em uso de uma compra também abre no campo; sem preço em uso, o campo fica vazio
 ui|tests/catalog-feedback.test.tsx#o preço por unidade vai para Compras na fábrica em uso, depois de salvar a matéria-prima
 ui|tests/catalog-feedback.test.tsx#o subproduto com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha
+ui|tests/catalog-feedback.test.tsx#quem não altera preços nem lê o preço em uso no cadastro
 ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão de cadastro
 ui|tests/catalog-feedback.test.tsx#se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele
 ui|tests/catalog-feedback.test.tsx#se a compra do mesmo dia continua valendo, o cadastro diz isso junto com o salvo
@@ -657,6 +661,7 @@ ui|tests/dashboard-regressions.test.tsx#os movimentos de um kit e de uma peça f
 ui|tests/dashboard-regressions.test.tsx#os movimentos mostram a data no formato do Brasil e a compra em reais
 ui|tests/dashboard-regressions.test.tsx#preenchimento automático aplica as duas datas e mantém o período ao atualizar
 ui|tests/dashboard-regressions.test.tsx#uma atualização do material substitui o vencimento anterior e cancela a consulta ao sair do painel
+ui|tests/decimal-input.test.tsx#o campo da quantidade de matéria-prima da ficha corta a 5ª casa
 ui|tests/decimal-input.test.tsx#o campo decimal de um número corta a 3ª casa, mantém a vírgula recém-digitada e esvazia sem valor
 ui|tests/decimal-input.test.tsx#o campo decimal do formulário de lançamento corta a 3ª casa e troca o ponto pela vírgula
 ui|tests/decimal-input.test.tsx#o formulário de uma quantidade corta a 3ª casa e envia o texto canônico
@@ -744,9 +749,10 @@ ui|tests/domain-engineering.test.ts#catálogo > rótulos, tipos e valores inicia
 ui|tests/domain-engineering.test.ts#corte > capacidade do corte
 ui|tests/domain-engineering.test.ts#corte > etapa de corte pelo nome ou a primeira do roteiro
 ui|tests/domain-engineering.test.ts#corte > minutos por kit só na etapa de corte com rendimento e tempo
-ui|tests/domain-engineering.test.ts#ficha técnica > a ficha abre com duas casas e recusa antes de enviar o número com mais casas
+ui|tests/domain-engineering.test.ts#ficha técnica > a ficha abre com duas casas, quatro na quantidade de material, e recusa antes de enviar o número com mais casas
 ui|tests/domain-engineering.test.ts#ficha técnica > a ficha só publica com o setor de cada etapa, das peças e do produto
 ui|tests/domain-engineering.test.ts#ficha técnica > a linha sem roteiro segue a ficha da peça; a antiga que perde as etapas também
+ui|tests/domain-engineering.test.ts#ficha técnica > a quantidade de material com quatro casas não pede gravar o rascunho de novo
 ui|tests/domain-engineering.test.ts#ficha técnica > com parâmetros de corte, os minutos antigos da etapa de corte ficam de fora, como no servidor
 ui|tests/domain-engineering.test.ts#ficha técnica > editor volta agrupado por tipo com decimais exatos e o roteiro do produto
 ui|tests/domain-engineering.test.ts#ficha técnica > ficha publicada vira editor com peças por placa e etapas em registro
@@ -788,7 +794,7 @@ ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
 ui|tests/domain-operations.test.ts#remessas > texto do pagamento
 ui|tests/domain-operations.test.ts#remessas > totais, perdas e conclusão
 ui|tests/domain-part.test.ts#ficha da peça no editor > Consumido em, sem escolha, é a etapa de corte para a placa e a primeira etapa para os demais
-ui|tests/domain-part.test.ts#ficha da peça no editor > a ficha da peça abre com duas casas e recusa antes de enviar o número com mais casas
+ui|tests/domain-part.test.ts#ficha da peça no editor > a ficha da peça abre com duas casas, quatro na quantidade por peça, e recusa antes de enviar o número com mais casas
 ui|tests/domain-part.test.ts#ficha da peça no editor > abre a versão publicada com a quantidade por peça em texto e a placa sem quantidade
 ui|tests/domain-part.test.ts#ficha da peça no editor > começa com um insumo em branco e sem etapas, com o roteiro de uma peça
 ui|tests/domain-part.test.ts#ficha da peça no editor > envia a quantidade por peça como número JSON exato; a placa vai sem quantidade e o padrão sem etapa
@@ -849,7 +855,7 @@ ui|tests/domain-production.test.ts#ordem de produção > rótulos e unidade do l
 ui|tests/domain-production.test.ts#ordem de produção > texto da liberação
 ui|tests/domain-production.test.ts#ordem de produção > título da liberação
 ui|tests/domain-subproduct.test.ts#custo por unidade > diz o que falta para calcular, preços antes das etapas
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a ficha do subproduto abre com duas casas e recusa antes de enviar o número com mais casas
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a ficha do subproduto abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > começa com uma matéria-prima em branco e sem etapas
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > envia a quantidade como número JSON exato e o tempo nos parâmetros da etapa
@@ -860,7 +866,8 @@ ui|tests/engineering-conversion.test.tsx#a peça com ficha publicada usa essa fi
 ui|tests/engineering-conversion.test.tsx#a quantidade inválida não sai da tela e a recusa diz de qual peça é; cancelar volta à ficha
 ui|tests/engineering-conversion.test.tsx#quem não edita fichas não vê a conversão
 ui|tests/engineering-conversion.test.tsx#só converte a última versão do formato antigo, e só quem edita fichas
-ui|tests/engineering-draft.test.tsx#a quantidade digitada na ficha corta a 3ª casa enquanto se digita e mostra a vírgula
+ui|tests/engineering-draft.test.tsx#a quantidade digitada na ficha corta a 5ª casa enquanto se digita e mostra a vírgula
+ui|tests/engineering-draft.test.tsx#o rascunho com a quantidade de material em quatro casas retomado e publicado não grava de novo
 ui|tests/engineering-draft.test.tsx#o rascunho com mais de duas casas retomado e publicado grava antes o valor arredondado
 ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depois de confirmar
 ui|tests/engineering-draft.test.tsx#o rascunho já com duas casas retomado e publicado não grava de novo
@@ -1064,15 +1071,23 @@ ui|tests/production.test.tsx#recupera a criação após perda de resposta usando
 ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
 ui|tests/production.test.tsx#sem orders.correct a OS lista os apontamentos sem Estornar
 ui|tests/production.test.tsx#sem orders.data.costs a aba mostra só quantidades
+ui|tests/purchases-summary.test.tsx#Alterar preço abre com o preço em uso no campo
 ui|tests/purchases-summary.test.tsx#Alterar preço grava o preço digitado em reais e relê o preço em uso
 ui|tests/purchases-summary.test.tsx#Alterar preço mostra a recusa do servidor
+ui|tests/purchases-summary.test.tsx#ao escolher o material, os filtros mostram o fornecedor, a data e o preço em uso, e a lista continua completa
+ui|tests/purchases-summary.test.tsx#cada compra da lista mostra o preço por unidade ao lado do valor total
 ui|tests/purchases-summary.test.tsx#compra nova do mesmo preço unitário tira o aviso, e ele não volta sem ninguém salvar preço
+ui|tests/purchases-summary.test.tsx#digitar no fim do fornecedor posto pelo sistema filtra só pelo que foi digitado; apagar o fim limpa o campo
+ui|tests/purchases-summary.test.tsx#mudar um desses campos tira o que o sistema pôs e filtra só pelo que foi digitado
+ui|tests/purchases-summary.test.tsx#mudar um filtro não tira o resumo nem o preço da tela enquanto o resumo novo é lido
+ui|tests/purchases-summary.test.tsx#no preço digitado, a data é a da alteração e o fornecedor fica vazio
 ui|tests/purchases-summary.test.tsx#o aviso de que a compra continua valendo some quando o preço em uso muda, como depois do estorno dela
 ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista
 ui|tests/purchases-summary.test.tsx#o resumo de compras mostra último preço e custo médio em reais
 ui|tests/purchases-summary.test.tsx#o resumo mostra o preço em uso com a origem; sem o campo de preços, não mostra preço nenhum
 ui|tests/purchases-summary.test.tsx#o subproduto com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar
 ui|tests/purchases-summary.test.tsx#se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar
+ui|tests/purchases-summary.test.tsx#sem preço em uso nenhum campo é preenchido e o preço em uso não aparece
 ui|tests/purchases.test.tsx#a compra aberta por um link que não existe avisa, e o resto de Compras fica de pé
 ui|tests/purchases.test.tsx#a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados
 ui|tests/purchases.test.tsx#as compras e o resumo mostram a quantidade com vírgula e a unidade do material
@@ -1113,6 +1128,7 @@ ui|tests/shared.test.tsx#datas no fuso da fábrica > a semana vai do domingo at�
 ui|tests/shared.test.tsx#datas no fuso da fábrica > o dia civil depende do fuso, não do navegador
 ui|tests/shared.test.tsx#datas no fuso da fábrica > período de consulta vai até 1 ano
 ui|tests/shared.test.tsx#datas no fuso da fábrica > semana ISO pertence ao ano da quinta-feira
+ui|tests/shared.test.tsx#decimal > a quantidade de matéria-prima da ficha aceita quatro casas e recusa a quinta
 ui|tests/shared.test.tsx#decimal > aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 2 casas (ADR 0016)
 ui|tests/shared.test.tsx#decimal > o número bem formado com mais de 2 casas recebe a mesma recusa do servidor
 ui|tests/shared.test.tsx#decimal > o valor salvo ou calculado com mais casas abre no campo arredondado meio para cima
@@ -1273,6 +1289,7 @@ unit|erp.AuthorityTest#storedKeysResolveAndAnUnknownOneIsCorruptData
 unit|erp.AuthorityTest#theWorkstationShowsAdvertisedActionsOrTheLegacyOnesWithAdministration
 unit|erp.AuthorityTest#unitFlagsDoNotAdvertiseDashboardFieldsHiddenInAnySector
 unit|erp.AuthorityTest#withoutASectorTheGrantMustReachTheWholePlant
+unit|erp.ConversionStepsTest#aStepMaterialWithoutItemOrUnitDoesNotBecomeAnInput
 unit|erp.ConversionStepsTest#theConvertedSheetKeepsTheProductRouteAndTheStepMaterialMustGoIntoThePart
 unit|erp.ConversionStepsTest#theRoutedLineKeepsSectorAndParametersAndItsMaterialBecomesAnInputConsumedAtTheStep
 unit|erp.ConversionTest#aDistributedItemMustGoIntoSomePart
@@ -1416,6 +1433,7 @@ unit|erp.KernelValuesTest#moneyKeepsCentsAndComparesByValue
 unit|erp.KernelValuesTest#quantityIsExactAndPlain
 unit|erp.KernelValuesTest#reasonDropsInvisibleCharacters
 unit|erp.KernelValuesTest#reasonRefusalNamesTheLimit
+unit|erp.KernelValuesTest#sheetQuantitiesTakeAtMostFourPlaces
 unit|erp.KernelValuesTest#typedDecimalsTakeAtMostTwoPlaces
 unit|erp.KernelValuesTest#unitCostKeepsTheIntermediatePrecision
 unit|erp.KernelValuesTest#wholeDivisionRoundsHalfAwayFromZero
@@ -1461,6 +1479,7 @@ unit|erp.PartSheetTest#thePartDraftKeepsTheRevisionRules
 unit|erp.PartSheetTest#thePlateIsCountedByThePiecesPerPlate
 unit|erp.PartSheetTest#thePlateOfTheCutNeedsThePiecesPerPlate
 unit|erp.PartSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
+unit|erp.PartSheetTest#theQuantityPerPieceTakesFourPlaces
 unit|erp.PartSheetTest#whatIsTypedInThePartSheetTakesAtMostTwoPlaces
 unit|erp.PermissionRulesTest#aJoiningMemberKeepsTheRulesItsLegacyRecordShows
 unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit
@@ -1593,6 +1612,7 @@ unit|erp.SheetTest#sameMaterialInTwoStepsAndTheProductListIsSummed
 unit|erp.SheetTest#sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines
 unit|erp.SheetTest#stepMaterialsJoinReferencesAndTheCycleCheck
 unit|erp.SheetTest#theFirstStepMentioningCutOrLaserTakesTheCuttingTime
+unit|erp.SheetTest#theMaterialOfTheSheetTakesFourPlaces
 unit|erp.SheetTest#theOutputIsNotARawMaterialOfAPublishedSubproduct
 unit|erp.SheetTest#theStepMarkedByTheCuttingSectorTakesTheCuttingTimeBeforeTheNameRule
 unit|erp.SheetTest#timeParametersAddToTheStageAndTheCuttingStepAddsThemToTheCalculatedTime
@@ -1646,6 +1666,7 @@ unit|erp.SubproductSheetTest#onlyRawMaterialsGoIntoASubproduct
 unit|erp.SubproductSheetTest#thePaintedPlateNamesItsReferencesAndMinutes
 unit|erp.SubproductSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
 unit|erp.SubproductSheetTest#thePublishedSubproductReadsAsAProductionSheet
+unit|erp.SubproductSheetTest#theQuantityPerUnitTakesFourPlaces
 unit|erp.SubproductSheetTest#theStepsFollowTheRouteRules
 unit|erp.SubproductSheetTest#theSubproductDraftKeepsTheRevisionRules
 unit|erp.SubproductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
@@ -1679,6 +1700,7 @@ unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseWorthNothingIsRefusedAnd
 unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetHasACalculatedPriceInUse
 unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
 unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndNamesThePreviousValue
+unit|erp.purchasing.domain.PurchasingRulesTest#eachPurchaseKnowsItsUnitPrice
 unit|erp.purchasing.domain.PurchasingRulesTest#onATieThePurchaseWins
 unit|erp.purchasing.domain.PurchasingRulesTest#purchaseHistoryTravelsWithItsAmountsAndTheReversalMark
 unit|erp.purchasing.domain.PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage
@@ -1773,3 +1795,4 @@ unit|erp.stock.domain.StockDomainTest#reversalIsUniqueAndKeepsAvailableAndIntern
 unit|erp.stock.domain.StockDomainTest#stockListKeepsTheBalanceUnitButShowsTheCurrentName
 unit|erp.stock.domain.StockDomainTest#theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys
 unit|erp.stock.domain.StockDomainTest#theOpeningCorrectionKeepsWhatSalesAndRecountsHold
+unit|erp.stock.domain.StockDomainTest#theStockValueIsThePhysicalAtThePriceInUse

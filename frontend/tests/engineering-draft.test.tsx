@@ -80,17 +80,18 @@ test("quem não edita fichas não consulta o rascunho", async () => {
 });
 
 /**
- * ADR 0016: o rascunho gravado com mais de duas casas (antigo, ou o do produto que a conversão cria com os itens diretos da
- * versão) abre arredondado e, publicado sem mexer, grava antes o arredondado que a tela mostra.
+ * ADR 0016: o rascunho gravado com mais casas que o campo (antigo, ou o do produto que a conversão cria com os itens diretos
+ * da versão) abre arredondado e, publicado sem mexer, grava antes o arredondado que a tela mostra. A quantidade de material
+ * tem quatro casas (ADR 0018).
  */
 test("o rascunho com mais de duas casas retomado e publicado grava antes o valor arredondado", async () => {
   const precise = {
     ...saved,
-    sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 0.13333, unitId: "pl" }] },
+    sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 0.133333, unitId: "pl" }] },
   };
   const { write } = await openProduct(precise);
   fireEvent.click(button("Retomar rascunho"));
-  expect(screen.getByDisplayValue("0,13")).toBeTruthy();
+  expect(screen.getByDisplayValue("0,1333")).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
@@ -100,7 +101,7 @@ test("o rascunho com mais de duas casas retomado e publicado grava antes o valor
       "PUT",
       {
         revision: 2,
-        sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 0.13, unitId: "pl" }], productSteps: [] },
+        sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 0.1333, unitId: "pl" }], productSteps: [] },
       },
     ],
     ["products/kit/drafts/d1/publication", "POST", { revision: 3 }],
@@ -116,10 +117,25 @@ test("o rascunho já com duas casas retomado e publicado não grava de novo", as
   expect(write.mock.calls).toEqual([["products/kit/drafts/d1/publication", "POST", { revision: 2 }]]);
 });
 
-test("a quantidade digitada na ficha corta a 3ª casa enquanto se digita e mostra a vírgula", async () => {
+/** ADR 0018: 0,0037 GL de tinta por kit abre com as quatro casas e publica sem gravar o rascunho de novo. */
+test("o rascunho com a quantidade de material em quatro casas retomado e publicado não grava de novo", async () => {
+  const { write } = await openProduct({
+    ...saved,
+    sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 0.0037, unitId: "pl" }] },
+  });
+  fireEvent.click(button("Retomar rascunho"));
+  expect(screen.getByDisplayValue("0,0037")).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  expect(write.mock.calls).toEqual([["products/kit/drafts/d1/publication", "POST", { revision: 2 }]]);
+});
+
+test("a quantidade digitada na ficha corta a 5ª casa enquanto se digita e mostra a vírgula", async () => {
   await openProduct({ ...saved, sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 1, unitId: "pl" }] } });
   fireEvent.click(button("Retomar rascunho"));
   const quantity = screen.getByDisplayValue<HTMLInputElement>("1");
-  fireEvent.change(quantity, { target: { value: "1.555" } });
-  expect(quantity.value).toBe("1,55");
+  // ADR 0018: a quantidade de material tem quatro casas; a cortada passou a ser a 5ª.
+  fireEvent.change(quantity, { target: { value: "1.55555" } });
+  expect(quantity.value).toBe("1,5555");
 });

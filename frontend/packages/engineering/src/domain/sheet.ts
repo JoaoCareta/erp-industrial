@@ -4,6 +4,7 @@ import {
   decimalRefusal,
   JsonDecimal,
   parsePositiveDecimal,
+  SHEET_QUANTITY_DIGITS,
   typedDecimal,
   typedNumber,
 } from "@erp/shared/domain/decimal";
@@ -161,7 +162,7 @@ export function editRoute(
 
 /**
  * O editor mantém a ordem de inclusão entre tipos de item. A API agrupa as linhas por tipo. Os números salvos com mais de
- * duas casas abrem arredondados meio para cima (ADR 0016).
+ * duas casas abrem arredondados meio para cima (ADR 0016); a quantidade de material, com mais de quatro (ADR 0018).
  */
 export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]): EditableSheet {
   const pieces = structuredClone(sheet.pieces).map(({ stageMinutes, ...stored }): Piece => {
@@ -174,7 +175,10 @@ export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]
     delete piece.piecesPerCut;
     return piece;
   });
-  const materials = sheet.materials.map((m) => ({ ...m, quantity: typedDecimal(decimalFromNumber(m.quantity)) }));
+  const materials = sheet.materials.map((m) => ({
+    ...m,
+    quantity: typedDecimal(decimalFromNumber(m.quantity), SHEET_QUANTITY_DIGITS),
+  }));
   return {
     lines: [...pieces, ...materials].map((item, index) => ({ key: index + 1, item })),
     productSteps: typedSteps(normalizeSteps(sheet.productSteps ?? [], undefined, sectors)),
@@ -193,12 +197,13 @@ export function toSheet(editor: EditableSheet): SheetRequest {
       sheet.pieces.push(item);
       continue;
     }
-    const quantity = parsePositiveDecimal(item.quantity);
+    const quantity = parsePositiveDecimal(item.quantity, SHEET_QUANTITY_DIGITS);
     if (quantity === null)
       throw new Error(
         decimalRefusal(
           item.quantity,
-          "Informe a quantidade de material com até 12 dígitos inteiros e 2 casas decimais.",
+          "Informe a quantidade de material com até 12 dígitos inteiros e 4 casas decimais.",
+          SHEET_QUANTITY_DIGITS,
         ),
       );
     sheet.materials.push({ ...item, quantity: new JsonDecimal(quantity) });

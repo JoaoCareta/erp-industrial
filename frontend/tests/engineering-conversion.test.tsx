@@ -158,12 +158,12 @@ test("a quantidade inválida não sai da tela e a recusa diz de qual peça é; c
   });
   expect(write).not.toHaveBeenCalled();
   expect(
-    screen.getByText("Chalé: Insumo 1: informe a quantidade por peça com até 12 dígitos inteiros e 2 casas decimais."),
+    screen.getByText("Chalé: Insumo 1: informe a quantidade por peça com até 12 dígitos inteiros e 4 casas decimais."),
   ).toBeTruthy();
-  // ADR 0016: a quantidade tem no máximo duas casas; a 3ª é cortada enquanto se digita, como no dinheiro.
+  // ADR 0018: a quantidade por peça tem no máximo quatro casas; a 5ª é cortada enquanto se digita, como no dinheiro.
   const perPiece = within(chaletPart).getByLabelText<HTMLInputElement>("Quantidade por peça", { exact: true });
-  fireEvent.change(perPiece, { target: { value: "0.125" } });
-  expect(perPiece.value).toBe("0,12");
+  fireEvent.change(perPiece, { target: { value: "0.00375" } });
+  expect(perPiece.value).toBe("0,0037");
   fireEvent.click(within(form).getByRole("button", { name: "Cancelar conversão" }));
   expect(screen.queryByRole("form", { name: "Converter para fichas de peça" })).toBeNull();
   expect(button("Editar composição")).toBeTruthy();

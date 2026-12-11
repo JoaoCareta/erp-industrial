@@ -9,15 +9,18 @@ import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/
 import {
   decimalRefusal,
   hasExtraPlaces,
+  JsonDecimal,
   parseDecimal,
   parsePositiveDecimal,
+  SHEET_QUANTITY_DIGITS,
+  SHEET_QUANTITY_REFUSAL,
   TYPED_DECIMALS_REFUSAL,
   typedDecimal,
   typedNumber,
 } from "../packages/shared/src/domain/decimal";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
-import { money } from "../packages/shared/src/format/money";
+import { money, moneyText } from "../packages/shared/src/format/money";
 import { displayQuantity, entryCovering } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
 import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
@@ -57,14 +60,34 @@ describe("decimal", () => {
     expect(typedNumber(0.666667)).toBe(0.67);
     expect(typedNumber(undefined)).toBeUndefined();
   });
+  /** ADR 0018: 1 GL de tinta rende 270 placas, 0,0037 GL por placa; a quinta casa tem a recusa do servidor. */
+  test("a quantidade de matéria-prima da ficha aceita quatro casas e recusa a quinta", () => {
+    expect(SHEET_QUANTITY_DIGITS).toBe(4);
+    expect(SHEET_QUANTITY_REFUSAL).toBe("Informe no máximo 4 casas decimais");
+    expect(parsePositiveDecimal("0,0037", SHEET_QUANTITY_DIGITS)).toBe("0.0037");
+    expect(parsePositiveDecimal("0,00375", SHEET_QUANTITY_DIGITS)).toBeNull();
+    expect(parsePositiveDecimal("0,0037")).toBeNull();
+    expect(hasExtraPlaces("0,0037", SHEET_QUANTITY_DIGITS)).toBe(false);
+    expect(decimalRefusal("0,00375", "Informe uma quantidade", SHEET_QUANTITY_DIGITS)).toBe(SHEET_QUANTITY_REFUSAL);
+    expect(decimalRefusal("0,0037", "Informe uma quantidade")).toBe(TYPED_DECIMALS_REFUSAL);
+    expect(typedDecimal(String(1 / 270), SHEET_QUANTITY_DIGITS)).toBe("0.0037");
+    expect(typedDecimal("0.083333", SHEET_QUANTITY_DIGITS)).toBe("0.0833");
+    expect(typedDecimal("0.12500", SHEET_QUANTITY_DIGITS)).toBe("0.125");
+    expect(typedDecimal("0.99995", SHEET_QUANTITY_DIGITS)).toBe("1");
+    expect(typedNumber(0.00375, SHEET_QUANTITY_DIGITS)).toBe(0.0038);
+    expect(new JsonDecimal("0.0037").text).toBe("0.0037");
+    expect(() => new JsonDecimal("0.00375")).toThrow("Decimal inválido: 0.00375");
+    expect(moneyText("0.00375", SHEET_QUANTITY_DIGITS)).toBe("0,0037");
+    expect(moneyText("0.00375")).toBe("0,00");
+  });
 });
 
 describe("preço em uso", () => {
   test("mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado", () => {
     const price = { unitPrice: "1234.5", source: "purchase", date: "2026-12-05" } as const;
-    expect(priceInUseText(price, "PL")).toBe("R$ 1.234,50 por PL · compra de 05/12/2026");
+    expect(priceInUseText(price, "PL")).toBe("R$\u00a01.234,50 por PL · compra de 05/12/2026");
     expect(priceInUseText({ ...price, source: "typed", date: "2026-12-07" }, "KG")).toBe(
-      "R$ 1.234,50 por KG · digitado em 07/12/2026",
+      "R$\u00a01.234,50 por KG · digitado em 07/12/2026",
     );
   });
   test("o subproduto com ficha publicada não tem preço em Compras: o custo é calculado pela ficha", () => {
@@ -108,9 +131,9 @@ describe("datas no fuso da fábrica", () => {
 });
 
 test("dinheiro preserva centavos além do inteiro seguro", () => {
-  expect(money("12.5")).toBe("R$ 12,50");
-  expect(money("-0.05")).toBe("R$ -0,05");
-  expect(money("90071992547409.99")).toBe("R$ 90.071.992.547.409,99");
+  expect(money("12.5")).toBe("R$\u00a012,50");
+  expect(money("-0.05")).toBe("R$\u00a0-0,05");
+  expect(money("90071992547409.99")).toBe("R$\u00a090.071.992.547.409,99");
 });
 
 /** A entrada que cobre a falta soma antes o negativo do livre, em milionésimos, e arredonda para cima. */

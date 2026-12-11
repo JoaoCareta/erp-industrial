@@ -635,6 +635,12 @@ test("o item recém-cadastrado abre na aba da sua categoria", () => {
   expect(registeredTab(item("category"))).toBeNull();
 });
 
+/** Cada saldo do card como `rótulo valor`, na ordem da tela. */
+const balances = () =>
+  [...screen.getByLabelText("Saldos do item").querySelectorAll("dt")].map(
+    (term) => term.textContent + " " + term.nextElementSibling?.textContent,
+  );
+
 test("o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque", async () => {
   let shown: object = { ...balance, showsCosts: false, priceInUse: null };
   const api = vi.fn(async (path: string) => {
@@ -648,14 +654,22 @@ test("o preço em uso de Compras aparece só para leitura a quem vê os custos d
   let view = open();
   await screen.findByText("Inventário inicial");
   expect(screen.queryByText(/Preço em uso/)).toBeNull();
+  expect(balances()).toEqual(["Físico 100 PL", "Reservado 0 PL", "Disponível 100 PL"]);
   view.unmount();
-  shown = { ...balance, showsCosts: true, priceInUse: null };
+  shown = { ...balance, showsCosts: true, priceInUse: null, stockValue: null };
   view = open();
   await screen.findByText("Preço em uso: sem preço. O preço muda em Compras.");
+  expect(balances().slice(3)).toEqual(["Preço por PL —", "Preço total —"]);
   view.unmount();
-  shown = { ...balance, showsCosts: true, priceInUse: { unitPrice: "35.90", source: "typed", date: "2026-12-07" } };
+  shown = {
+    ...balance,
+    showsCosts: true,
+    priceInUse: { unitPrice: "35.90", source: "typed", date: "2026-12-07" },
+    stockValue: "3590.00",
+  };
   open();
   await screen.findByText("Preço em uso: R$ 35,90 por PL · digitado em 07/12/2026. O preço muda em Compras.");
+  expect(balances().slice(3)).toEqual(["Preço por PL R$\u00a035,90", "Preço total R$\u00a03.590,00"]);
   expect(screen.queryByLabelText(/Preço por unidade|Custo unitário/)).toBeNull();
   expect(screen.queryByRole("button", { name: /Salvar (custo|preço)/ })).toBeNull();
 });
@@ -677,6 +691,7 @@ test("o subproduto com ficha publicada não mostra o preço de Compras: o custo 
     "Custo calculado pela ficha publicada do subproduto; o custo por unidade aparece na ficha, na Engenharia.",
   );
   expect(screen.queryByText(/Preço em uso/)).toBeNull();
+  expect(balances()).toHaveLength(3);
 });
 
 const chale = { partId: "chale", code: "P-1", name: "Chalé A Branca", physical: 120, reserved: 20, free: 100 };
@@ -865,8 +880,8 @@ test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
   fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
   await screen.findByRole("cell", { name: "Chalé A Branca · Corte" });
   expect(screen.getByRole("columnheader", { name: "Custo médio" })).toBeTruthy();
-  expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "R$ 4,00", "Ver"]);
-  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$ 2,50", ""]);
+  expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "R$\u00a04,00", "Ver"]);
+  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$\u00a02,50", ""]);
   expect(cellsOf("Casinha Branca")).toEqual(["Casinha Branca", "250", "40", "210", "sem custo", "Ver"]);
   enter("Produto", "carro");
   expect(screen.queryByRole("cell", { name: "Chalé A Branca · Corte" })).toBeNull();

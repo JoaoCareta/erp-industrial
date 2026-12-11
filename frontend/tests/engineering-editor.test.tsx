@@ -313,14 +313,14 @@ test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o cu
   expect(kit.getByRole("heading", { name: "Custo do kit" })).toBeTruthy();
   expect(kit.getAllByRole("row").map((row) => row.textContent)).toEqual([
     "ItemPor kitCusto unitárioValor",
-    "Chalé A Branca1R$ 1,34R$ 1,34",
-    "Caixa1 CXR$ 2,00R$ 2,00",
-    "Corte Laser0,1 minR$ 60,00/hR$ 0,10",
+    "Chalé A Branca1R$\u00a01,34R$\u00a01,34",
+    "Caixa1 CXR$\u00a02,00R$\u00a02,00",
+    "Corte Laser0,1 minR$\u00a060,00/hR$\u00a00,10",
   ]);
   const sums = ["Materiais", "Mão de obra", "Total por kit"].map(
     (name) => kit.getByText(name).nextSibling?.textContent,
   );
-  expect(sums).toEqual(["R$ 3,34", "R$ 0,10", "R$ 3,44"]);
+  expect(sums).toEqual(["R$\u00a03,34", "R$\u00a00,10", "R$\u00a03,44"]);
 });
 
 /**
@@ -454,7 +454,7 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
     { kind: "info", name: "Velho", text: "5,00" },
     { kind: "number", name: "Furos", value: 3 },
     { kind: "time", name: "Espera", minutes: 1.5 },
-    { kind: "material", name: "Cola", materialId: "mdf", unitId: "pl", quantity: 0.25 },
+    { kind: "material", name: "Cola", materialId: "mdf", unitId: "pl", quantity: 0.0037 },
     { kind: "material", name: "Fita", materialId: "sumiu", quantity: 1 },
   ];
   const sectors = [
@@ -475,7 +475,7 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
     "Velho · Informativo · 5,00",
     "Furos · Número · 3",
     "Espera · Tempo · 1,5 min por kit",
-    "Cola · Material · Madeira · 0,25 PL por kit",
+    "Cola · Material · Madeira · 0,0037 PL por kit",
     "Fita · Material · material · 1 por kit",
   ])
     expect(plate().getByText(text)).toBeTruthy();

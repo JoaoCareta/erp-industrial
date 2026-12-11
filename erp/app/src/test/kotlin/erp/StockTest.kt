@@ -572,7 +572,10 @@ class StockTest @Autowired constructor(
         put("${path(UUID.randomUUID())}/receipts/$key", incoming(unit), 404)
     }
 
-    /** Composição, 1.4: o extrato mostra o preço em uso de Compras, só para leitura, a quem vê `stock.data.costs`. */
+    /**
+     * Composição, 1.4: o extrato mostra o preço em uso de Compras, só para leitura, e o preço total do físico (11/12) a quem vê
+     * `stock.data.costs`.
+     */
     @Test fun thePriceInUseIsShownOnlyWithTheCostsField() {
         val (id, unit) = material()
         put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
@@ -591,11 +594,14 @@ class StockTest @Autowired constructor(
             grant("stock.write")
             val hidden = get(path(id), actor = ana)
             assertTrue(hidden["priceInUse"].isNull)
+            assertTrue(hidden["stockValue"].isNull)
             assertFalse(hidden["showsCosts"].booleanValue())
             grant("stock.data.costs")
             val shown = get(path(id), actor = ana)
             assertTrue(shown["showsCosts"].booleanValue())
             assertEquals(listOf("12.50", "typed"), listOf("unitPrice", "source").map { shown["priceInUse"][it].stringValue() })
+            // Preço total, 11/12: os 100 do inventário inicial a R$ 12,50.
+            assertEquals("1250.00", shown["stockValue"].stringValue())
         } finally {
             db.update("delete from person_rule where plant_id='eduk' and account_id=?", member)
             db.update("delete from user_policy where plant_id='eduk' and account_id=?", member)

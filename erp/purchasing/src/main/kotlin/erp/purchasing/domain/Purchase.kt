@@ -41,7 +41,10 @@ data class Purchase(
     val movementId: UUID,
     val reversalId: UUID,
     val reversed: Boolean,
-)
+) {
+    /** O preço por unidade desta compra: o valor total pela quantidade, arredondado aos centavos. */
+    val unitPrice: Money get() = Money.of(amount.per(quantity))
+}
 
 /** Pedido de registro de uma compra, já validado. */
 const val SUBPRODUCT_PURCHASE = "Compras registra só matéria-prima: o subproduto entra no estoque pela OS de subproduto"
@@ -92,8 +95,6 @@ data class PurchaseSummary(val quantity: Quantity, val amount: Money?, val avera
 
 /** Compras efetivas (sem estorno) em ordem da mais recente para a mais antiga. */
 object PurchaseMath {
-    private fun price(amount: Money, quantity: Quantity) = Money.of(amount.per(quantity))
-
     private fun List<Purchase>.quantity() = fold(Quantity.ZERO) { sum, row -> sum + row.quantity }
 
     private fun List<Purchase>.amount() = fold(Money.ZERO) { sum, row -> sum + row.amount }
@@ -109,8 +110,8 @@ object PurchaseMath {
         return PurchaseSummary(
             quantity,
             total,
-            if (rows.isEmpty()) null else price(total, quantity),
-            rows.firstOrNull()?.let { price(it.amount, it.quantity) },
+            if (rows.isEmpty()) null else Money.of(total.per(quantity)),
+            rows.firstOrNull()?.unitPrice,
             inUse(),
         )
     }
@@ -131,11 +132,12 @@ object PurchaseMath {
 
     /**
      * O preço em uso pela regra do mais recente contra a última compra ([last]): o digitado ([typed]), no dia em que foi
-     * digitado, quando prevalece; senão o preço por unidade da última compra, em reais, na data dela. Sem nenhum, nulo.
+     * digitado, quando prevalece; senão o preço por unidade da última compra, em reais, na data dela e com o fornecedor dela.
+     * Sem nenhum, nulo.
      */
     fun inUse(last: Purchase?, typed: MaterialPrice?, zone: ZoneId): PriceInUse? = when {
         typed != null && typed.prevailsOver(last, zone) -> PriceInUse(typed.unitPrice, PriceSource.TYPED, typed.date(zone))
-        last != null -> PriceInUse(price(last.amount, last.quantity), PriceSource.PURCHASE, last.date)
+        last != null -> PriceInUse(last.unitPrice, PriceSource.PURCHASE, last.date, last.supplier)
         else -> null
     }
 

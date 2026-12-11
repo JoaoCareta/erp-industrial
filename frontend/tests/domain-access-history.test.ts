@@ -155,12 +155,12 @@ test("o histórico mostra as alterações de Custos em campos e os estornos pelo
     "Canal: Loja · Habilitado: sim · Comissão: 12,34% · Meio de pagamento: 3,55% · Imposto: em branco",
   );
   expect(historyReason("channel=Loja;name=Loja Centro;fixed=355", names)).toBe(
-    "Canal: Loja · Nome: Loja Centro · Taxa fixa: R$ 3,55",
+    "Canal: Loja · Nome: Loja Centro · Taxa fixa: R$\u00a03,55",
   );
   expect(historyReason("product=Kit Vila;channel=Shopee;ref=2990;fixedOverride=", names)).toBe(
-    "Produto: Kit Vila · Canal: Shopee · Preço de referência: R$ 29,90 · Taxa fixa específica: em branco",
+    "Produto: Kit Vila · Canal: Shopee · Preço de referência: R$\u00a029,90 · Taxa fixa específica: em branco",
   );
-  expect(historyReason("product=Kit Vila;price=2990", names)).toBe("Produto: Kit Vila · Preço base: R$ 29,90");
+  expect(historyReason("product=Kit Vila;price=2990", names)).toBe("Produto: Kit Vila · Preço base: R$\u00a029,90");
   expect(historyReason("B-Secagem: 30.00 · Corte: 10.50", names)).toBe("B-Secagem: 30,00 · Corte: 10,50");
   expect(historyReason("Estorno do movimento de Placa de MDF: -10.000000", names)).toBe(
     "Estorno do movimento de Placa de MDF: -10",

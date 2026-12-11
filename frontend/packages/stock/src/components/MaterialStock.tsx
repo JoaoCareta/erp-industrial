@@ -4,6 +4,7 @@ import { formatDateTime } from "@erp/shared/format/dates";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
 import { pluralOf } from "@erp/shared/domain/plural";
 import { isCalculated, priceInUseText } from "@erp/shared/domain/priceInUse";
+import { money } from "@erp/shared/format/money";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi, useTimeZone } from "@erp/shared/session/PlantSession";
@@ -57,6 +58,13 @@ function PriceInUseLine({ balance }: Readonly<{ balance: Balance }>) {
   );
 }
 
+/** O preço por unidade e o preço total do card: só com os custos e fora do subproduto de custo calculado; "—" sem preço. */
+function summaryPrices(balance: Balance) {
+  if (!balance.showsCosts || isCalculated(balance.priceInUse)) return null;
+  const shown = (value?: string | null) => (value ? money(value) : "—");
+  return { unitCode: balance.unitCode, unit: shown(balance.priceInUse?.unitPrice), total: shown(balance.stockValue) };
+}
+
 export function MaterialStock({ material }: Readonly<{ material: StockMaterial }>) {
   const api = useApi();
   const canWrite = useAllowed("stock.write.unit", "stock.write");
@@ -87,6 +95,7 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
         reserved={display(balance.reserved, balance.unitCode)}
         available={display(balance.available, balance.unitCode)}
         negative={balance.available.startsWith("-")}
+        prices={summaryPrices(balance)}
       />
       <RelatedItems category={material.category} items={material.usedIn} />
       <PriceInUseLine balance={balance} />
