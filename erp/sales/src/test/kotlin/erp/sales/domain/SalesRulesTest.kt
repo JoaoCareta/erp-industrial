@@ -102,21 +102,35 @@ class SalesRulesTest {
     @Test fun dispatchAndCancellationFollowTheSaleState() {
         val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "1", "ml").copy(shipped = 4)
         sale.requireDispatchable(day, 6)
-        conflict { sale.requireDispatchable(day, 7) }
-        conflict { sale.requireDispatchable(day.minusDays(1), 1) }
-        conflict { sale.copy(status = SaleStatus.CANCELLED).requireDispatchable(day, 1) }
+        // Dia na fábrica, A1-37: cada recusa diz o motivo e o número que falta, não "Confira a data, a quantidade e a situação".
+        assertEquals("A expedição cabe até 6 kits: 10 vendidos, 4 já expedidos", conflict { sale.requireDispatchable(day, 7) }.message)
+        assertEquals(
+            "A expedição cabe até 1 kit: 10 vendidos, 9 já expedidos",
+            conflict { sale.copy(shipped = 9).requireDispatchable(day, 2) }.message,
+        )
+        assertEquals(
+            "A data da expedição não pode ser anterior à data da venda",
+            conflict { sale.requireDispatchable(day.minusDays(1), 1) }.message,
+        )
+        assertEquals(
+            "Só a venda confirmada pode ser expedida",
+            conflict { sale.copy(status = SaleStatus.CANCELLED).requireDispatchable(day, 1) }.message,
+        )
 
         val open = sale.copy(shipped = 0)
         assertTrue(open.cancels(day, null))
-        conflict { open.cancels(day.minusDays(1), null) }
-        conflict { sale.cancels(day, null) }
+        assertEquals(
+            "A data do cancelamento não pode ser anterior à data da venda",
+            conflict { open.cancels(day.minusDays(1), null) }.message,
+        )
+        assertEquals("A venda já tem expedição: reconheça um estorno em vez de cancelar", conflict { sale.cancels(day, null) }.message)
         val cancelled = open.copy(status = SaleStatus.CANCELLED)
         assertFalse(cancelled.cancels(day.plusDays(1), day.plusDays(1)))
-        conflict { cancelled.cancels(day.plusDays(2), day.plusDays(1)) }
+        assertEquals("A venda já foi cancelada em outra data", conflict { cancelled.cancels(day.plusDays(2), day.plusDays(1)) }.message)
 
         val shipment = SaleDispatch(UUID.randomUUID(), day, 5, 0, 0)
         requireSameDispatch(shipment, day, 5)
-        conflict { requireSameDispatch(shipment, day, 4) }
+        assertEquals("Chave já utilizada em outra expedição", conflict { requireSameDispatch(shipment, day, 4) }.message)
         conflict { requireSameDispatch(shipment, day.plusDays(1), 5) }
     }
 
@@ -135,10 +149,23 @@ class SalesRulesTest {
         for (size in listOf(1, 500)) assertEquals(size, adjustment.copy(reason = "m".repeat(size)).reason.length)
         for (size in listOf(0, 501)) invalid { adjustment.copy(reason = "m".repeat(size)) }
         assertTrue(adjustment.accepts(shipment, null))
-        conflict { adjustment.copy(quantity = 4).accepts(shipment, null) }
-        conflict { adjustment.copy(date = day.minusDays(1)).accepts(shipment, null) }
+        assertEquals(
+            "O estorno cabe até 3 kits: 5 expedidos, 2 já estornados",
+            conflict {
+                adjustment.copy(quantity = 4).accepts(shipment, null)
+            }.message,
+        )
+        assertEquals(
+            "A data não pode ser anterior à data da expedição",
+            conflict { adjustment.copy(date = day.minusDays(1)).accepts(shipment, null) }.message,
+        )
         assertFalse(adjustment.accepts(shipment, adjustment))
-        conflict { adjustment.accepts(shipment, adjustment.copy(reason = "Outro")) }
+        assertEquals(
+            "Chave já utilizada em outro lançamento",
+            conflict {
+                adjustment.accepts(shipment, adjustment.copy(reason = "Outro"))
+            }.message,
+        )
 
         val inspection = ReturnRecord(ReturnKind.INSPECTION, day, 1, 1, "Quebrado")
         assertTrue(inspection.accepts(shipment, null))
@@ -153,7 +180,7 @@ class SalesRulesTest {
     @Test fun inspectionRejectsTotalsOutsideTheIntRange() {
         assertEquals(Int.MAX_VALUE, ReturnRecord.inspection(day, Int.MAX_VALUE - 1, 1, "Teto").quantity)
         invalid { ReturnRecord.inspection(day, Int.MAX_VALUE, 1, "Estouro") }
-        invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }
+        assertEquals("Informe ao menos 1 kit aproveitável ou avariado", invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }.message)
         assertEquals(1, ReturnRecord.inspection(day, 0, 1, "Avaria").quantity)
     }
 

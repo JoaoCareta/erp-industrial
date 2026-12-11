@@ -537,3 +537,104 @@ test("o filtro sem resultado diz que nenhuma venda foi encontrada", async () => 
   expect(await screen.findByText("Nenhuma venda encontrada.")).toBeTruthy();
   expect(screen.queryByText("Nenhuma venda registrada.")).toBeNull();
 });
+
+/** Dia na fábrica, A1-37: cada recusa de Vendas diz o número que falta, marca o campo e não envia; a do servidor tem ponto. */
+test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto", async () => {
+  const balance = { opening: 5, produced: 0, sold: 0, physical: 5, reserved: 3, available: 2, returned: 0 };
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-12-11",
+    quantity: 8,
+    unitPrice: "40.00",
+    total: "320.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 5,
+    adjusted: 0,
+    inspected: 0,
+  };
+  const shipping = { id: "ship", date: "2026-12-11", quantity: 5, adjusted: 2, inspected: 0, inspections: [] };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") throw new ApiError(409, "Saldo de acabados insuficiente");
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance }];
+    if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
+    return path.endsWith("/dispatches") ? [shipping] : [];
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api, actions: shipper });
+  const form = (button: string) =>
+    checkNotNull(screen.getByRole("button", { name: button, hidden: true }).closest("form"), button);
+  async function refused(button: string, values: Record<string, string>, field: string, text: string) {
+    for (const [label, value] of Object.entries(values))
+      fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+    fireEvent.submit(form(button));
+    expect(await within(form(button)).findByText(text)).toBeTruthy();
+    expect(screen.getByLabelText(field, { exact: true }).getAttribute("aria-invalid")).toBe("true");
+  }
+  await screen.findByRole("option", { name: "Loja" });
+  await refused(
+    "Registrar venda",
+    { Produto: "p", Canal: "store", Quantidade: "80", "Preço unitário (R$)": "40", Data: "2026-12-11" },
+    "Quantidade",
+    "Saldo de acabados insuficiente: disponível 2 kits.",
+  );
+  await refused(
+    "Registrar inventário",
+    { "Produto do inventário": "p", "Saldo inicial": "10" },
+    "Produto do inventário",
+    "O inventário inicial deste produto já foi registrado (5 kits); a correção é com a administração.",
+  );
+  await refused(
+    "Reconhecer estorno",
+    { "Data do estorno": "2026-12-11", "Kits estornados": "1", "Motivo do estorno": "   " },
+    "Motivo do estorno",
+    "Motivo do estorno: informe um texto.",
+  );
+  await refused(
+    "Registrar inspeção",
+    { "Data da inspeção": "2026-12-11", Aproveitáveis: "0", Avariados: "0", "Motivo da inspeção": "Teste" },
+    "Aproveitáveis",
+    "Informe ao menos 1 kit aproveitável ou avariado.",
+  );
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+  fireEvent.change(screen.getByLabelText("Quantidade", { exact: true }), { target: { value: "2" } });
+  fireEvent.submit(form("Registrar venda"));
+  expect(await screen.findByText("Operação recusada. Saldo de acabados insuficiente.")).toBeTruthy();
+});
+
+test("o cancelamento não aceita data anterior à da venda: diz a data e marca o campo", async () => {
+  const row = {
+    id: "c",
+    productId: "p",
+    date: "2026-12-11",
+    quantity: 2,
+    unitPrice: "59.90",
+    total: "119.80",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 0,
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 0 } }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/c") return row;
+    return [];
+  });
+  renderWithPlant(<SalesPage saleId="c" />, { api, actions: seller });
+  const date = await screen.findByLabelText("Data do cancelamento");
+  expect(date.getAttribute("min")).toBe("2026-12-11");
+  fireEvent.change(date, { target: { value: "2026-12-10" } });
+  fireEvent.submit(
+    checkNotNull(
+      screen.getByRole("button", { name: "Confirmar cancelamento", hidden: true }).closest("form"),
+      "formulário",
+    ),
+  );
+  expect(
+    await screen.findByText("A data do cancelamento não pode ser anterior à data da venda (11/12/2026)."),
+  ).toBeTruthy();
+  expect(date.getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});

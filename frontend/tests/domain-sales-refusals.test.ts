@@ -1,0 +1,59 @@
+import { expect, test } from "vitest";
+import {
+  atMost,
+  available,
+  firstOf,
+  notBefore,
+  openingTaken,
+  someReturned,
+} from "../packages/sales/src/domain/refusals";
+
+/** Dia na fábrica, A1-37: as recusas que Vendas dá antes de enviar, com o número e o campo. */
+test("a data não pode ficar antes da data de origem; no mesmo dia, ou vazia, segue", () => {
+  const check = notBefore("date", "do estorno", "2026-11-24", "da expedição");
+  expect(check({ date: "2026-11-23" })).toEqual({
+    name: "date",
+    text: "A data do estorno não pode ser anterior à data da expedição (24/11/2026).",
+  });
+  expect(check({ date: "2026-11-24" })).toBeNull();
+  expect(check({ date: "" })).toBeNull();
+});
+
+test("a quantidade acima do limite diz quanto cabe; no limite, segue", () => {
+  const check = atMost("quantity", 2, available);
+  expect(check({ quantity: "3" })).toEqual({
+    name: "quantity",
+    text: "Saldo de acabados insuficiente: disponível 2 kits.",
+  });
+  expect(check({ quantity: "2" })).toBeNull();
+  expect(atMost("quantity", 1, available)({ quantity: "2" })?.text).toBe(
+    "Saldo de acabados insuficiente: disponível 1 kit.",
+  );
+});
+
+test("o inventário inicial já registrado recusa o produto; sem saldo inicial, segue", () => {
+  const check = openingTaken(
+    new Map([
+      ["p", 5],
+      ["zero", 0],
+    ]),
+  );
+  expect(check({ productId: "p" })).toEqual({
+    name: "productId",
+    text: "O inventário inicial deste produto já foi registrado (5 kits); a correção é com a administração.",
+  });
+  expect(check({ productId: "zero" })).toBeNull();
+  expect(check({ productId: "novo" })).toBeNull();
+});
+
+test("a inspeção pede ao menos um kit, e a primeira recusa da lista vale", () => {
+  expect(someReturned({ good: "0", damaged: "0" })).toEqual({
+    name: "good",
+    text: "Informe ao menos 1 kit aproveitável ou avariado.",
+  });
+  expect(someReturned({ good: "0", damaged: "1" })).toBeNull();
+  const date = notBefore("date", "da inspeção", "2026-11-24", "da expedição");
+  expect(firstOf(date, someReturned)({ date: "2026-11-23", good: "0", damaged: "0" })?.name).toBe("date");
+  expect(firstOf(date, someReturned)({ date: "2026-11-24", good: "0", damaged: "0" })?.name).toBe("good");
+  expect(firstOf(date, someReturned)({ date: "2026-11-24", good: "1", damaged: "0" })).toBeNull();
+});

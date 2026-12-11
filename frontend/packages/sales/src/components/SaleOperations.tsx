@@ -8,6 +8,7 @@ import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { adjust, cancelSale, inspect, salesPaths, ship, type Dispatch, type Sale } from "../api";
+import { atMost, firstOf, notBefore, someReturned } from "../domain/refusals";
 import { useSalesAccess } from "./useSalesAccess";
 
 const count = (name: string, label: string, min = "0", max?: number): EntryField => ({
@@ -17,7 +18,8 @@ const count = (name: string, label: string, min = "0", max?: number): EntryField
   min,
   max: max?.toString(),
 });
-const date = (label: string): EntryField => ({ name: "date", label, kind: "date" });
+/** A data do evento, a partir da data de origem dele ([min]): a da venda ou a da expedição. */
+const date = (label: string, min: string): EntryField => ({ name: "date", label, kind: "date", min });
 const reason = (label: string): EntryField => ({ name: "reason", label, maxLength: 500 });
 
 function DispatchOperations({ sale, dispatch, done }: Readonly<{ sale: Sale; dispatch: Dispatch; done: () => void }>) {
@@ -37,10 +39,25 @@ function DispatchOperations({ sale, dispatch, done }: Readonly<{ sale: Sale; dis
               command={"sales.adjust:" + sale.id + ":" + dispatch.id}
               label="Reconhecer estorno"
               fields={[
-                date("Data do estorno"),
+                date("Data do estorno", dispatch.date),
                 count("quantity", "Kits estornados", "1", dispatch.quantity - dispatch.adjusted),
                 reason("Motivo do estorno"),
               ]}
+              check={firstOf(
+                notBefore("date", "do estorno", dispatch.date, "da expedição"),
+                atMost(
+                  "quantity",
+                  dispatch.quantity - dispatch.adjusted,
+                  (n) =>
+                    "O estorno cabe até " +
+                    kits(n) +
+                    ": " +
+                    dispatch.quantity +
+                    " expedidos, " +
+                    dispatch.adjusted +
+                    " já estornados.",
+                ),
+              )}
               submit={(id, v) => adjust(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
               done={done}
             />
@@ -55,11 +72,12 @@ function DispatchOperations({ sale, dispatch, done }: Readonly<{ sale: Sale; dis
               command={"sales.inspect:" + sale.id + ":" + dispatch.id}
               label="Registrar inspeção"
               fields={[
-                date("Data da inspeção"),
+                date("Data da inspeção", dispatch.date),
                 count("good", "Aproveitáveis"),
                 count("damaged", "Avariados"),
                 reason("Motivo da inspeção"),
               ]}
+              check={firstOf(notBefore("date", "da inspeção", dispatch.date, "da expedição"), someReturned)}
               submit={(id, v) => inspect(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
               done={done}
             />
@@ -101,7 +119,25 @@ export function SaleOperations({
           <EntryForm
             command={"sales.ship:" + sale.id}
             label="Registrar expedição"
-            fields={[date("Data da expedição"), count("quantity", "Kits a expedir", "1", sale.quantity - sale.shipped)]}
+            fields={[
+              date("Data da expedição", sale.date),
+              count("quantity", "Kits a expedir", "1", sale.quantity - sale.shipped),
+            ]}
+            check={firstOf(
+              notBefore("date", "da expedição", sale.date, "da venda"),
+              atMost(
+                "quantity",
+                sale.quantity - sale.shipped,
+                (n) =>
+                  "A expedição cabe até " +
+                  kits(n) +
+                  ": " +
+                  sale.quantity +
+                  " vendidos, " +
+                  sale.shipped +
+                  " já expedidos.",
+              ),
+            )}
             submit={(id, v) => ship(api, sale.id, id, v)}
             done={done}
           />
@@ -111,7 +147,8 @@ export function SaleOperations({
               <EntryForm
                 command={"sales.cancel:" + sale.id}
                 label="Confirmar cancelamento"
-                fields={[date("Data do cancelamento")]}
+                fields={[date("Data do cancelamento", sale.date)]}
+                check={notBefore("date", "do cancelamento", sale.date, "da venda")}
                 submit={(_, v) => cancelSale(api, sale.id, v)}
                 done={done}
               />

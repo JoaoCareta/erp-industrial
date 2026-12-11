@@ -683,7 +683,8 @@ test("corrigir conferência apaga a recusa anterior quando a recontagem muda", a
   await field("Quantidade recontada", "4");
   await field("Motivo da correção", "Recontagem");
   await send("Confirmar correção");
-  expect(await screen.findByText("Operação recusada. " + refusal)).toBeTruthy();
+  // Dia na fábrica, A1-37: a mensagem do servidor ganha o ponto final.
+  expect(await screen.findByText("Operação recusada. " + refusal + ".")).toBeTruthy();
   await field("Quantidade recontada", "3");
   expect(await screen.findByText("Ajuste de -2 kits. Saldo projetado: 3.")).toBeTruthy();
   expect(screen.queryByText(/Operação recusada/)).toBeNull();

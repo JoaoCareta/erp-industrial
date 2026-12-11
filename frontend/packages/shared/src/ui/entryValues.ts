@@ -23,6 +23,8 @@ export type EntryField = {
   fill?: (values: Record<string, string>) => string;
 };
 export type EntryValues = Record<string, string | number>;
+/** O campo recusado antes de enviar, para marcá-lo, e o motivo. */
+export type EntryRefusal = { name: string; text: string };
 export type Raw = Record<string, string>;
 
 const decimalError = "Informe um número com até 12 dígitos inteiros e duas casas decimais.";
@@ -36,7 +38,7 @@ const belowMin = (field: EntryField, decimal: string) =>
  * O primeiro decimal recusado, para marcar o campo, e o motivo: casas a mais, como o servidor diz (ADR 0016), fora do
  * formato ou abaixo do mínimo.
  */
-export function decimalRefusal(fields: EntryField[], raw: Raw): { name: string; text: string } | null {
+export function decimalRefusal(fields: EntryField[], raw: Raw): EntryRefusal | null {
   for (const field of fields.filter(isDecimal)) {
     const text = raw[field.name] ?? "";
     const decimal = decimalOf(field, text);
@@ -49,6 +51,16 @@ export function decimalRefusal(fields: EntryField[], raw: Raw): { name: string; 
       };
   }
   return null;
+}
+
+/** A frase termina com ponto: a mensagem do servidor vem sem ele ("Saldo de acabados insuficiente"). */
+export const sentence = (text: string) => (/[.!?]$/.test(text) ? text : text + ".");
+
+/** O texto obrigatório só com espaços: o navegador o aceita, mas não há o que gravar. */
+export function blankRefusal(fields: EntryField[], raw: Raw): EntryRefusal | null {
+  const text = (field: EntryField) => (field.kind ?? "text") === "text" && !field.options && !field.optional;
+  const blank = fields.find((field) => text(field) && raw[field.name]?.trim() === "");
+  return blank ? { name: blank.name, text: blank.label + ": informe um texto." } : null;
 }
 
 /** Converte os textos do formulário. Devolve `null` quando um decimal é inválido. */

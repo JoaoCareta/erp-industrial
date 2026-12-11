@@ -8,6 +8,7 @@ import { useApi } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { registerOpening, salesPaths, type FinishedProduct, type Sale } from "../api";
+import { openingTaken } from "../domain/refusals";
 import { OpeningCorrection } from "./OpeningCorrection";
 import { RegisterSale, type DraftProps } from "./RegisterSale";
 import { SaleList, statuses } from "./SaleList";
@@ -64,6 +65,7 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
       {canSell && (
         <RegisterSale
           products={options}
+          availability={new Map(products.map((p) => [p.productId, p.balance.available]))}
           initialDraft={initialDraft}
           onDraftConsumed={onDraftConsumed}
           refresh={refresh}
@@ -79,6 +81,7 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
               { name: "productId", label: "Produto do inventário", options },
               { name: "quantity", label: "Saldo inicial", kind: "integer", min: "0" },
             ]}
+            check={openingTaken(new Map(products.map((p) => [p.productId, p.balance.opening])))}
             submit={(id, v) => registerOpening(api, id, String(v.productId), v.quantity)}
             done={refresh}
           />
