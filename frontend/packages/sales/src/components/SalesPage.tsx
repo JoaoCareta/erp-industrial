@@ -12,6 +12,7 @@ import { OpeningCorrection } from "./OpeningCorrection";
 import { RegisterSale, type DraftProps } from "./RegisterSale";
 import { SaleOperations } from "./SaleOperations";
 import { useSalesAccess } from "./useSalesAccess";
+import "../sales.css";
 
 const statuses: Record<SaleStatus, string> = {
   confirmed: "Confirmada",
@@ -154,8 +155,16 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
       <ul>
         {sales.items.map((s) => (
           <li key={s.id}>
-            <button type="button" aria-pressed={s.id === selected} onClick={() => setSelected(s.id)}>
-              {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {amount(s)}
+            <button
+              type="button"
+              className={s.status === "cancelled" ? "sale-cancelled" : undefined}
+              aria-pressed={s.id === selected}
+              onClick={() => setSelected(s.id)}
+            >
+              <span>
+                {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {amount(s)}
+              </span>
+              {s.status === "cancelled" && " · " + statuses.cancelled}
             </button>
           </li>
         ))}

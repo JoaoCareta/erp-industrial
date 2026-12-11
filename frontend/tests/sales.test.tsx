@@ -496,3 +496,30 @@ test("a venda de R$ 0,00 só é enviada como venda grátis depois de confirmada;
   await waitFor(() => expect(puts).toHaveLength(2));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+/** Dia na fábrica, A1-35: a venda cancelada se distingue no histórico, sem precisar abri-la. */
+test("a venda cancelada aparece marcada como cancelada no histórico", async () => {
+  const valid = {
+    id: "ok",
+    date: "2026-12-11",
+    productId: "p",
+    channel: "Loja própria",
+    quantity: 2,
+    unitPrice: "59.90",
+    total: "119.80",
+    shipped: 0,
+    status: "confirmed",
+  };
+  const cancelled = { ...valid, id: "x", status: "cancelled" };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Quebra-cabeça", balance: { available: 2 } }];
+    return path === "sales" ? { items: [valid, cancelled], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  const rows = await screen.findAllByRole("button", { name: /Loja própria/ });
+  expect(rows.map((row) => row.textContent?.replaceAll(" ", " "))).toEqual([
+    "11/12/2026 · Quebra-cabeça · Loja própria · 2 × R$ 59,90 = R$ 119,80",
+    "11/12/2026 · Quebra-cabeça · Loja própria · 2 × R$ 59,90 = R$ 119,80 · Cancelada",
+  ]);
+  expect(rows.map((row) => row.classList.contains("sale-cancelled"))).toEqual([false, true]);
+});
