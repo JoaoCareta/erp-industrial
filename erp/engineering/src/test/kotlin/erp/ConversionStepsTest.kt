@@ -55,6 +55,15 @@ class ConversionStepsTest {
         sheet.validate()
     }
 
+    /** O material da etapa sem item ou sem unidade não vira insumo da peça: só o completo vai para ela. */
+    @Test fun aStepMaterialWithoutItemOrUnitDoesNotBecomeAnInput() {
+        val noItem = StepParameter(ParameterKind.MATERIAL, "Verniz", unitId = liter.id, quantity = "1".toBigDecimal())
+        val noUnit = StepParameter(ParameterKind.MATERIAL, "Cola", materialId = UUID.randomUUID(), quantity = "1".toBigDecimal())
+        val partial = PieceLine(chalet.id, 3, listOf(RouteStep("Pintura", "pintura", listOf(uses, noItem, noUnit))))
+        val inputs = Conversion.partSheet(partial).inputs
+        assertEquals(listOf(PartInput(paint.id, liter.id, "0.5000".toBigDecimal(), "Pintura")), inputs)
+    }
+
     @Test fun theConvertedSheetKeepsTheProductRouteAndTheStepMaterialMustGoIntoThePart() {
         val old = Sheet(listOf(line), emptyList(), productSteps = listOf(packing))
         val snapshot = PublicationSnapshot.of(village, old) { id, kind -> CatalogRules.pick(found, id, kind) }
