@@ -936,3 +936,17 @@ test("sem orders.correct a OS lista os apontamentos sem Estornar", async () => {
   expect(within(history).getByText("Roda · Pintura")).toBeTruthy();
   expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
 });
+
+/** Varredura V20: a linha do tempo da OS encerrada segue a ordem dos fatos, com a liberação antes do encerramento. */
+test("a linha do tempo da OS encerrada vai da criação à liberação e ao encerramento", async () => {
+  const closed = { ...released, status: "closed", closureReason: "Fim do turno", closedAt: "2026-11-28T10:00:00Z" };
+  portal((path) => (path === base ? page([closed]) : path.endsWith("/receipt-lines") ? [] : closed));
+  await open();
+  await click(/OS-0019/);
+  const history = await screen.findByLabelText("Histórico da OS");
+  expect([...history.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([
+    "Criação",
+    "Liberação",
+    "Encerramento",
+  ]);
+});
