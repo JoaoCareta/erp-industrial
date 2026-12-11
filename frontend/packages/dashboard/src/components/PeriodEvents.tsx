@@ -37,7 +37,7 @@ export function PeriodEvents({ events }: Readonly<{ events: ShiftEvent[] }>) {
                 {kind === "sale" && " · data da venda"}
               </summary>
               {kind === "sale" && (
-                <p>Quantidade bruta dos pedidos pela data da venda registrada, inclusive pedidos cancelados.</p>
+                <p>Quantidade dos pedidos pela data da venda registrada; a venda cancelada fica de fora.</p>
               )}
               {rows.length ? (
                 <ul>

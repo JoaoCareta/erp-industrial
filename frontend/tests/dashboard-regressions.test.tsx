@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
 import { ShiftDashboard } from "../packages/dashboard/src";
+import { PeriodEvents } from "../packages/dashboard/src/components/PeriodEvents";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 function deferred<T>() {
@@ -184,4 +185,29 @@ test("uma atualização do material substitui o vencimento anterior e cancela a 
     await vi.advanceTimersByTimeAsync(3000);
   });
   expect(materials).toHaveBeenCalledTimes(3);
+});
+
+const periodEvent = (kind: string, quantity: string, unit: string, date = "2026-12-10T13:00:00Z") => ({
+  kind,
+  sourceId: kind + quantity,
+  recordId: kind + quantity,
+  orderId: kind === "sale" || kind === "purchase" ? null : "os",
+  label: "Casinha",
+  date,
+  quantity,
+  unit,
+});
+
+/** Varredura V08: a venda cancelada fica fora de "Kits vendidos", e o texto do grupo diz isso. */
+test("o grupo Kits vendidos diz que a venda cancelada fica de fora", () => {
+  const view = renderWithPlant(<PeriodEvents events={[periodEvent("sale", "2", "kits", "2026-12-10")]} />, {
+    api: vi.fn(),
+    actions: ["sales.read"],
+  });
+  fireEvent.click(screen.getByText("Kits vendidos · 2 · data da venda"));
+  expect(
+    screen.getByText("Quantidade dos pedidos pela data da venda registrada; a venda cancelada fica de fora."),
+  ).toBeTruthy();
+  expect(screen.queryByText(/inclusive pedidos cancelados/)).toBeNull();
+  view.unmount();
 });
