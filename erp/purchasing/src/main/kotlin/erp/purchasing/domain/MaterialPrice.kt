@@ -46,7 +46,7 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
             moneyText(text, Caps.UNIT_PRICE) { INVALID }
                 .takeUnless { current != null && it == current.unitPrice && current.prevailsOver(last, zone) }
 
-        /** O que a auditoria registra: o preço anterior e o novo. */
-        fun audited(current: MaterialPrice?, price: Money) = "${current?.unitPrice ?: "sem preço"} -> $price"
+        /** O que a auditoria registra: o material pelo nome, o preço anterior e o novo. */
+        fun audited(material: String, current: MaterialPrice?, price: Money) = "$material: ${current?.unitPrice ?: "sem preço"} -> $price"
     }
 }

@@ -80,9 +80,10 @@ test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
   );
   expect(historyTarget("eduk/t1", known)).toBe("Pintura das placas");
   expect(historyTarget("login-ana", known)).toBe("login-ana");
-  expect(historyTarget("eduk/00000000-0000-0000-0000-00000000dead", known)).toBe(
-    "00000000-0000-0000-0000-00000000dead",
-  );
+  // Varredura (A07): o id que o Acesso não sabe nomear (material, produto, OS) não aparece; o motivo traz o nome.
+  expect(historyTarget("eduk/00000000-0000-0000-0000-00000000dead", known)).toBe("—");
+  expect(historyTarget(`eduk/${person}/00000000-0000-0000-0000-00000000dead`, known)).toBe("Maria");
+  expect(historyReason("Placa de MDF: sem preço -> 2.00", known)).toBe("Placa de MDF: sem preço → 2,00");
   expect(historyReason("productionStep=true;cutting=false;parameters=Tempo:time,Filme:material", known)).toBe(
     "Etapa da produção: sim · Corte a laser: não · Parâmetros: Tempo (Tempo), Filme (Material)",
   );

@@ -102,10 +102,18 @@ function named(token: string, names: HistoryNames): string {
   return names.people[token] ?? record?.name ?? catalogLabel(token, names.modules) ?? words[token] ?? token;
 }
 
-/** O alvo sem a unidade e com nomes no lugar dos ids: `Maria · Estoque · Consultar · toda a unidade`. */
+const ONLY_ID = new RegExp("^" + ID.source + "$");
+
+/**
+ * O alvo sem a unidade e com nomes no lugar dos ids: `Maria · Estoque · Consultar · toda a unidade`. O id que o Acesso não
+ * sabe nomear (material, produto, OS) sai do alvo: o motivo da operação traz o nome; sem nada a mostrar, fica "—".
+ */
 export function historyTarget(target: string, names: HistoryNames): string {
   const parts = target.split("/");
-  return (parts[0] === names.plant ? parts.slice(1) : parts).map((part) => named(part, names)).join(" · ");
+  const shown = (parts[0] === names.plant ? parts.slice(1) : parts)
+    .map((part) => named(part, names))
+    .filter((part) => !ONLY_ID.test(part));
+  return shown.join(" · ") || "—";
 }
 
 /**

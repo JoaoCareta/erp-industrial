@@ -141,7 +141,7 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals(shown("35.90", "typed", today), price(material, "35.90"))
         assertEquals(first, stored(material, "set_at", LocalDateTime::class.java))
         assertEquals(shown("40.00", "typed", today), price(material, "40"))
-        assertEquals(listOf("sem preço -> 35.90", "35.90 -> 40.00"), audited(material))
+        assertEquals(listOf("Placa de MDF: sem preço -> 35.90", "Placa de MDF: 35.90 -> 40.00"), audited(material))
         assertEquals(2, events.stream(MaterialPriceChanged::class.java).filter { it.materialId == material }.count())
         for (text in listOf("1.001", "-1", "1,5", 40)) price(material, text, 400)
         assertEquals(shown("40.00", "typed", today), inUse(material))
@@ -164,11 +164,12 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals(shown("12.50", "purchase", "2026-11-05"), inUse(material))
         assertEquals(shown("11.00", "typed", today), price(material, "11"))
         assertTrue(stored(material, "set_at", LocalDateTime::class.java) > LocalDateTime.parse("2026-11-02T00:00"))
-        assertEquals(listOf("sem preço -> 11.00", "11.00 -> 11.00"), audited(material))
+        assertEquals(listOf("Placa de MDF: sem preço -> 11.00", "Placa de MDF: 11.00 -> 11.00"), audited(material))
         // Compra no mesmo dia: repetir o preço grava e audita, mas a compra continua valendo, e a resposta diz isso.
         purchase(material, today.toString(), "130")
         assertEquals(shown("13.00", "purchase", today), price(material, "11"))
-        assertEquals(listOf("sem preço -> 11.00", "11.00 -> 11.00", "11.00 -> 11.00"), audited(material))
+        val repeated = "Placa de MDF: 11.00 -> 11.00"
+        assertEquals(listOf("Placa de MDF: sem preço -> 11.00", repeated, repeated), audited(material))
         assertEquals(3, events.stream(MaterialPriceChanged::class.java).filter { it.materialId == material }.count())
     }
 
@@ -195,7 +196,7 @@ class MaterialPriceTest @Autowired constructor(
         val material = material()
         val command = Command(HttpMethod.PUT, "$prices/$material", """{"unitPrice":"7.25"}""")
         assertEquals(listOf(200, 200), mvc.race(admin, command, command))
-        assertEquals(listOf("sem preço -> 7.25"), audited(material))
+        assertEquals(listOf("Placa de MDF: sem preço -> 7.25"), audited(material))
     }
 
     private fun <T : Any> stored(material: UUID, column: String, type: Class<T>): T =

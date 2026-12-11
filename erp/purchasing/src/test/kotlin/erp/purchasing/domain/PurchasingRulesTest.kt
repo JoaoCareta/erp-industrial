@@ -154,8 +154,8 @@ class PurchasingRulesTest {
                 assertThrows<DomainError.Invalid>(text) { MaterialPrice.change(null, text, null, zone) }.message,
             )
         }
-        assertEquals("sem preço -> 1.50", MaterialPrice.audited(null, Money.of("1.5".toBigDecimal())))
-        assertEquals("35.90 -> 36.00", MaterialPrice.audited(stored, Money.of("36".toBigDecimal())))
+        assertEquals("Placa: sem preço -> 1.50", MaterialPrice.audited("Placa", null, Money.of("1.5".toBigDecimal())))
+        assertEquals("Placa: 35.90 -> 36.00", MaterialPrice.audited("Placa", stored, Money.of("36".toBigDecimal())))
     }
 
     /** Composição, decisão 6: o subproduto com ficha publicada tem o custo calculado e não aceita preço digitado. */
@@ -186,7 +186,7 @@ class PurchasingRulesTest {
     @Test fun repeatingAPriceOvertakenByAPurchaseStoresItAgain() {
         val overtaken = typed("35.90", "2026-12-01")
         assertEquals(Money.of("35.9".toBigDecimal()), MaterialPrice.change(overtaken, "35.9", purchases.first(), zone))
-        assertEquals("35.90 -> 35.90", MaterialPrice.audited(overtaken, Money.of("35.9".toBigDecimal())))
+        assertEquals("Placa: 35.90 -> 35.90", MaterialPrice.audited("Placa", overtaken, Money.of("35.9".toBigDecimal())))
     }
 
     /** Correção 1: digitado no dia da última compra é empate e vale a compra; repetir esse preço grava de novo. */
