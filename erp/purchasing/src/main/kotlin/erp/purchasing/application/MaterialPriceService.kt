@@ -5,12 +5,14 @@ import erp.access.api.OperationAudit
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.engineering.api.CompositionCatalog
+import erp.engineering.api.StockCatalog
 import erp.purchasing.api.MaterialPriceChanged
 import erp.purchasing.domain.MaterialPrice
 import erp.purchasing.domain.PurchaseMath
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.notFound
 import erp.stock.api.PriceInUse
 import erp.stock.api.PricesInUse
 import org.springframework.context.ApplicationEventPublisher
@@ -30,6 +32,7 @@ class MaterialPriceService(
     private val plants: PlantLock,
     private val calendar: PlantDirectory,
     private val compositions: CompositionCatalog,
+    private val catalog: StockCatalog,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) : PricesInUse {
@@ -46,13 +49,15 @@ class MaterialPriceService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun setPrice(group: GroupId, plant: PlantId, material: UUID, text: String, actor: Actor): PriceInUse {
         plants.lock(plant)
+        // O histórico de acessos não lê o catálogo: o motivo leva o nome do material. Material fora do cadastro não ganha preço.
+        val name = catalog.find(group, material)?.name ?: notFound("Material ausente")
         val last = purchases.lastPurchase(group, plant, material)
         MaterialPrice.requireTypable(calculated(group, material))
         val zone = calendar.timeZone(plant)
         val current = prices.stored(plant, setOf(material))[material]
         MaterialPrice.change(current, text, last, zone)?.let { price ->
             prices.store(plant, material, price, actor)
-            audit.record(actor, AuditedOperation.PURCHASE_PRICE_CHANGE, "$plant/$material", MaterialPrice.audited(current, price))
+            audit.record(actor, AuditedOperation.PURCHASE_PRICE_CHANGE, "$plant/$material", MaterialPrice.audited(name, current, price))
             events.publishEvent(MaterialPriceChanged(plant, material))
         }
         val price = PurchaseMath.inUse(last, prices.stored(plant, setOf(material))[material], zone)

@@ -96,7 +96,9 @@ data class Authority(
      * `orders.correct.unit` e `costs.simulate.unit` indicam comandos que devolvem registros completos e por isso passam pelo `UnitProjectionGuard`.
      */
     fun advertised(): List<String> {
-        val visible = PermissionCatalog.modules.flatMap { it.actions }.map { it.key.key }.filter { scope(it).granted }
+        // Revalidação R3AN01: a conta gerenciada só recebe num setor o que vale nele; o resto exige a unidade inteira.
+        val visible = PermissionCatalog.modules.flatMap { it.actions }.map { it.key.key }
+            .filter { scope(it).granted && (!managed || scope(it).unrestricted || PermissionCatalog.bySector(it)) }
         val result = visible.toMutableSet()
         for (key in visible) result.add(PermissionCatalog.legacy(key))
         if (scope(Permission.DASHBOARD_MANAGEMENT).granted) result.add(LEGACY_MANAGEMENT)
@@ -136,16 +138,21 @@ data class Authority(
             .map { it.key }
     }
 
+    /** O que a ficha mostra por módulo: as ações que a pessoa usa e onde valem; o módulo que ela não abre fica sem acesso. */
     fun summary(): List<EffectiveModule> = PermissionCatalog.modules.map { module ->
         val scope = scope(module.id + ".open")
-        val reach = if (scope.unrestricted) null else sectors.filter { it.id in scope.sectors }.map { it.name }
-        val actions = module.actions.filter { scope(it.key).granted }
+        val opens = scope.unrestricted || module.bySector
+        val reach = if (scope.unrestricted) null else sectors.filter { opens && it.id in scope.sectors }.map { it.name }
+        val actions = module.actions.filter { opens && scope(it.key).granted && (scope(it.key).unrestricted || it.bySector) }
         EffectiveModule(module.id, Shown.Granted(actions.map { it.label }), Shown.Reach(reach))
     }
 
     /**
      * Revisão do acesso na fábrica: resumo SHA-256 das entradas ordenadas que definem a autoridade, para que a interface
      * descarte telas em cache mesmo quando o menu visível não muda. [memberships] são as equipes (ou setores legados) da conta.
+     * A lista de [sectors] fica de fora: é da unidade, não da pessoa. Um setor novo não tem regra, equipe nem vínculo, e só
+     * se exclui o que nada usa (`requireSectorUnused`), então nenhum dos dois muda o que a pessoa alcança; a lista nova
+     * chega à tela pelo contexto, sem remontar a unidade de todos.
      */
     fun revision(plant: PlantId, memberships: RevisionFacts): String {
         val legacy = old.sortedWith(compareBy({ it.first }, { it.second })).map { listOf(it.first, it.second) }
@@ -154,7 +161,6 @@ data class Authority(
             accountId.toString(),
             managed,
             administrator,
-            sectors.map { listOf(it.id, it.name) },
             personal.map { listOf(it.key, it.sectorId, it.decision.key) },
             memberships,
             legacy,

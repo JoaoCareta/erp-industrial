@@ -519,7 +519,7 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
   await test.step("o estorno devolve as peças à etapa e as 102 placas ao estoque", async () => {
     const history = page.getByRole("region", { name: "Apontamentos da etapa" });
     await history.getByRole("button", { name: "Estornar", exact: true }).click();
-    await expect(page.getByText("O estorno devolve as 98 peças à etapa e o consumo ao estoque.")).toBeVisible();
+    await expect(page.getByText("O estorno devolve 98 peças à etapa e o consumo ao estoque.")).toBeVisible();
     await button("Estornar apontamento").click();
     await expect(page.getByText("Apontamento estornado.", { exact: true })).toBeVisible();
     await expect(history.getByText("Estornado", { exact: true })).toBeVisible();

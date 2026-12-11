@@ -1,6 +1,5 @@
 package erp.stock.domain
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import erp.engineering.api.CatalogEntry
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedProduct
@@ -158,7 +157,10 @@ data class PartDetail(
             val produced = (orders?.completed ?: 0) + excess.sumOf { it.physical }
             val adjusted = adjustments.sumOf { it.physical }
             val assembled = used - assembly.sumOf { it.physical }
-            val shown = history.map { page -> page.map { it.copy(unitCost = it.unitCost?.takeIf { staged.costs }) } }
+            val ready = staged.totals.find { it.partId == part.id && it.stage == null }
+            val shown = history.map { page ->
+                page.map { it.copy(unitCost = it.unitCost?.takeIf { staged.costs }, reversible = it.reversibleWith(ready)) }
+            }
             return PartDetail(
                 part.id, part.code, part.name, produced, adjusted, assembled, balance.physical, balance.reserved,
                 balance.free, sheets.uses[part.id].orEmpty(), shown, staged.average(part.id, null), staged.rows(part.id),
@@ -223,24 +225,6 @@ data class PartEvent(
     val average: UnitCost? = null,
 )
 
-/** Linha do histórico de peças: o servidor diz se o movimento já foi estornado, sem a tela precisar do histórico inteiro. */
-data class PartEntry(
-    val id: UUID,
-    val partId: UUID,
-    val kind: PartMoveKind,
-    val quantity: Int,
-    val physical: Int,
-    val reserved: Int,
-    val reason: String,
-    val origin: UUID?,
-    val reversed: Boolean,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val stage: String? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val unitCost: Money? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderId: UUID? = null,
-    /** O número da OS do movimento de sistema, para a tela dizer qual OS recebeu ou mandou as peças ([PartDetail.numbered]). */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderNumber: Long? = null,
-)
-
 /** Soma dos lançamentos manuais de uma peça de um [kind]; no estorno, [reverses] é o tipo da origem. */
 data class PartMoveTotal(val kind: PartMoveKind, val reverses: PartMoveKind?, val physical: Long, val reserved: Long)
 
@@ -303,16 +287,12 @@ class PartLedger(private val events: List<PartEvent>) {
         ) to true
     }
 
-    /**
-     * Na pronta, a reserva automática não tira o físico: o livre ainda conta as peças dadas às OS. O estorno ([source]) que tira
-     * [physical] da pronta leva só o que os movimentos de pronta ([part]) trouxeram menos o já dado.
-     */
+    /** O estorno ([source]) que tira [physical] da pronta não leva peças já dadas às OS ([takesGivenParts]). */
     private fun requireNotGiven(move: PartMove, source: PartEvent?, part: List<PartEvent>, physical: Int) {
-        if (source == null || move.stage != null) return
+        if (source == null) return
         val given = part.filter { it.kind == PartMoveKind.ALLOCATE }.sumOf { it.quantity.toLong() }
         // Sem reserva automática vale só o livre: perdas e montagens do lote podem deixar a soma dos movimentos negativa.
-        if (given == 0L) return
-        ensureNoConflict(physical >= 0 || given - physical <= part.sumOf { it.physical.toLong() }) {
+        ensureNoConflict(!takesGivenParts(move.stage, physical, given, part.sumOf { it.physical.toLong() })) {
             "As peças deste lançamento já foram reservadas para uma OS"
         }
     }

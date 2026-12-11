@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { ApiError } from "../packages/shared/src/api/http";
 
 afterEach(() => {
   cleanup();
@@ -73,4 +74,145 @@ test("o histórico de compras anda para as mais antigas pelo cursor e volta às 
   fireEvent.click(screen.getByRole("button", { name: "Mais recentes" }));
   await waitFor(() => expect(screen.queryByText(/Serraria antiga/)).toBeNull());
   expect(screen.getByText(/Serraria nova/)).toBeTruthy();
+});
+
+/** O servidor recusa o fornecedor com mais de 100 caracteres, o período invertido e, só no resumo, o período acima de 1 ano. */
+function refusing(path: string) {
+  if (path === "purchases/materials") return [material];
+  const query = new URLSearchParams(path.split("?")[1]);
+  if ((query.get("supplier") ?? "").length > 100) throw new ApiError(400, "Busque com até 100 caracteres");
+  if (query.get("id") === "zzz") throw new ApiError(400, "Dados inválidos");
+  if ((query.get("from") ?? "") > (query.get("until") ?? "9")) throw new ApiError(400, "Confira o período");
+  if (path.startsWith("purchases/summary")) {
+    if (query.get("from") === "2025-01-01") throw new ApiError(400, "O período máximo é de 1 ano");
+    return { quantity: "10", amount: null, last: null, average: null };
+  }
+  return { items: query.get("id") ? [] : [purchase("p1", "Serraria")], next: null };
+}
+
+test("o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras fica de pé", async () => {
+  renderWithPlant(<PurchasesPage />, {
+    api: vi.fn(async (path: string) => refusing(path)),
+    actions: ["purchases.write"],
+  });
+  const long = "x".repeat(101);
+  await field("Pesquisar fornecedor", long);
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect(screen.getByLabelText<HTMLInputElement>("Pesquisar fornecedor").value).toBe(long);
+  expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
+  await field("Pesquisar fornecedor", "");
+  await field("Material", "mdf");
+  expect(await screen.findByText(/Quantidade: 10/)).toBeTruthy();
+  await field("Data inicial", "2026-12-10");
+  await field("Data final", "2026-12-01");
+  await waitFor(() => expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Confira o período"]));
+  await field("Data inicial", "2025-01-01");
+  expect((await screen.findByRole("alert")).textContent).toBe("O período máximo é de 1 ano");
+  expect(screen.getByText(/Serraria/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+});
+
+test("a compra aberta por um link que não existe avisa, e o resto de Compras fica de pé", async () => {
+  const api = vi.fn(async (path: string) => refusing(path));
+  const view = renderWithPlant(<PurchasesPage purchaseId="zzz" />, { api, actions: ["purchases.write"] });
+  expect((await screen.findByRole("alert")).textContent).toBe("Dados inválidos");
+  expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
+  view.unmount();
+  renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });
+  expect(await screen.findByText("Compra não encontrada.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
+  expect(await screen.findByText(/Serraria/)).toBeTruthy();
+  expect(screen.queryByText("Compra não encontrada.")).toBeNull();
+});
+
+test("as compras e o resumo mostram a quantidade com vírgula e a unidade do material", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "purchases/materials") return [material];
+    if (path.startsWith("purchases/summary")) return { quantity: "1234.5", amount: null, last: null, average: null };
+    return { items: [{ ...purchase("p1", "Serraria"), quantity: "10.5" }], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api });
+  expect(await screen.findByText(/Serraria · Placa · 10,5 PL/)).toBeTruthy();
+  await field("Material", "mdf");
+  expect(await screen.findByText("Quantidade: 1.234,5 PL")).toBeTruthy();
+});
+
+test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo marcado; R$ 0,01 grava", async () => {
+  const puts: unknown[] = [];
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") return void puts.push(body);
+    return path === "purchases/materials" ? [material] : { items: [], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "Serraria");
+  await field("Data da compra", "2026-11-27");
+  await field("Quantidade comprada", "10");
+  const amount = () => screen.getByLabelText("Valor total (R$)");
+  for (const zero of ["0", "0,00"]) {
+    await field("Valor total (R$)", zero);
+    fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+    const refusal = await screen.findByText("Valor total (R$): informe um valor a partir de 0,01.");
+    // A recusa tem o visual de erro das outras telas; a confirmação, não.
+    expect(refusal.closest("p")?.className).toBe("field-refusal");
+    expect(amount().getAttribute("aria-invalid")).toBe("true");
+  }
+  // A quantidade zero é recusada pelo nome dela, e só ela fica marcada.
+  await field("Quantidade comprada", "0");
+  await field("Valor total (R$)", "10");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  expect(await screen.findByText("Quantidade comprada: informe um valor a partir de 0,01.")).toBeTruthy();
+  expect(screen.getByLabelText("Quantidade comprada").getAttribute("aria-invalid")).toBe("true");
+  expect(amount().getAttribute("aria-invalid")).toBe("false");
+  expect(puts).toEqual([]);
+  await field("Quantidade comprada", "10");
+  await field("Valor total (R$)", "0,01");
+  expect(amount().getAttribute("aria-invalid")).toBe("false");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  expect((await screen.findByText("Registro confirmado.")).closest("p")?.className).toBe("");
+  expect(puts).toEqual([expect.objectContaining({ amount: "0.01" })]);
+});
+
+test("o estorno de compra confirma mesmo depois de o formulário sair da tela", async () => {
+  const row = { ...purchase("c1", "Serraria"), reversed: false };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return void (row.reversed = true);
+    if (path === "purchases/materials") return [material];
+    return { items: [{ ...row }], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  fireEvent.click(await screen.findByText("Estornar compra"));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar estorno" }));
+  expect(await screen.findByText(/· Estornada/)).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("purchases/c1/reversal", "PUT");
+  expect(screen.queryByText("Estornar compra")).toBeNull();
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+});
+
+test("só a confirmação da última ação fica na tela: a compra registrada e cada estorno tiram a anterior", async () => {
+  const rows = [
+    { ...purchase("c1", "Serraria"), reversed: false },
+    { ...purchase("c2", "Madeireira"), reversed: false },
+  ];
+  const api = vi.fn(async (path: string, method?: string) => {
+    const reversed = rows.find((row) => path === "purchases/" + row.id + "/reversal");
+    if (reversed) reversed.reversed = true;
+    if (method === "PUT") return {};
+    if (path === "purchases/materials") return [material];
+    return { items: rows.map((row) => ({ ...row })), next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "Serraria");
+  await field("Data da compra", "2026-11-27");
+  await field("Quantidade comprada", "10");
+  await field("Valor total (R$)", "140");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  expect(await screen.findAllByText("Registro confirmado.")).toHaveLength(1);
+  for (const reversals of [1, 2]) {
+    fireEvent.click(screen.getAllByText("Estornar compra")[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Confirmar estorno" })[0]);
+    await waitFor(() => expect(screen.getAllByText(/· Estornada/)).toHaveLength(reversals));
+    expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
+  }
 });

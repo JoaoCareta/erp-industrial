@@ -96,6 +96,8 @@ test("saldos têm origem selecionada, datas só alteram movimentos e valores rec
   expect(open).toHaveBeenCalledWith({ page: "outsourcing", lotId: "lot" });
   expect(await screen.findByText(/R\$ 320,00/)).toBeTruthy();
   expect(screen.getByText(/R\$ 200,00/)).toBeTruthy();
+  // Varredura V12: o lançamento da Gestão mostra a data no formato do Brasil.
+  expect(document.querySelector('time[datetime="2026-11-24"]')?.textContent).toBe("24/11/2026");
   const count = () => api.mock.calls.filter(([path]) => path.includes("/current/")).length;
   const initial = count();
   fireEvent.change(screen.getByLabelText("Início do período"), { target: { value: "2026-01-01" } });

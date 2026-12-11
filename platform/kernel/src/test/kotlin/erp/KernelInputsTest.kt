@@ -11,6 +11,7 @@ import erp.shared.kernel.Page
 import erp.shared.kernel.Search
 import erp.shared.kernel.Text
 import erp.shared.kernel.browserOffset
+import erp.shared.kernel.isAboveCap
 import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.pageCursor
@@ -136,6 +137,13 @@ class KernelInputsTest {
     @Test fun aCeilingIsWrittenInBillions() {
         assertEquals("R$ 1 bilhão", Caps.text(Caps.UNIT_PRICE))
         assertEquals("R$ 100 bilhões", Caps.text(Caps.DOCUMENT))
+    }
+
+    /** Revalidação R3B: o teto como a tela escreve o valor, e o valor bem formado acima dele, que a recusa trata pelo teto. */
+    @Test fun aCeilingIsAlsoWrittenAsTheScreenWritesAmounts() {
+        assertEquals("R$ 1.000.000.000,00", Caps.amount(Caps.UNIT_PRICE))
+        for (above in listOf("1000000000.01", "99999999999999", "99999999999999.5")) assertTrue(isAboveCap(above, Caps.UNIT_PRICE), above)
+        for (not in listOf("1000000000", "1000000000.001", "-1", "1,5", "1e18", "")) assertFalse(isAboveCap(not, Caps.UNIT_PRICE), not)
     }
 
     @Test fun centsAreExactAndShareTheUnitPriceCeiling() {

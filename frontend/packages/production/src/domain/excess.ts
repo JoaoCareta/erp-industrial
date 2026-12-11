@@ -14,6 +14,16 @@ const countable = (quantity: number, lost: number) =>
   [quantity, lost].every((n) => Number.isInteger(n) && n >= 0) && quantity + lost >= 1;
 
 /**
+ * O teto das peças da etapa: o saldo dela (o lote e o excedente disponíveis); na primeira, o saldo e, à parte, o excedente
+ * que o lote da peça ([lot]) ainda deixa nascer.
+ */
+function countRefusal(available: number, extra: number, lot: number | null): string {
+  const whole = "Informe peças concluídas ou perdidas como quantidade inteira, somando até ";
+  if (lot === null) return whole + Math.min(available + extra, INT_MAX) + " (saldo da etapa).";
+  return whole + available + " (saldo da etapa), mais até " + lot + " de excedente (o lote da peça).";
+}
+
+/**
  * Reparte as peças digitadas entre o lote e o excedente, o lote primeiro (Decisão 1 do plano do estoque de peças): só há
  * excedente quando concluídas mais perdidas esgotam o disponível. Em toda etapa, inclusive a primeira, as concluídas completam
  * o lote antes (o kit precisa delas) e a perda que sobra é do excedente; só a perda que passa do excedente fica com o lote. Na
@@ -28,12 +38,7 @@ export function splitReport(
   const available = Number(step.available);
   const extra = lot ?? Number(step.excess ?? 0);
   const total = quantity + lost;
-  if (!countable(quantity, lost) || (!extra && total > available))
-    return (
-      "Informe peças concluídas ou perdidas como quantidade inteira, somando até " +
-      Math.min(available + extra, INT_MAX) +
-      " (saldo da etapa)."
-    );
+  if (!countable(quantity, lost) || (!extra && total > available)) return countRefusal(available, extra, lot);
   if (total <= available) return { quantity, lost, excess: 0, excessLost: 0 };
   const lotLost = Math.max(available - quantity, 0);
   const counts = {
@@ -93,4 +98,20 @@ export function pendingCounts(data: ReportData): string {
   const lostWord = data.lost === 1 && !data.excessLost ? " perdida" : " perdidas";
   const lost = data.lost || data.excessLost ? " · " + amount(data.lost ?? 0) + lostNote(data) + lostWord : "";
   return amount(data.quantity) + " " + pluralOf(Number(data.quantity), "peça", "peças") + excessNote(data) + lost;
+}
+
+/** Os dois campos das contagens do apontamento. */
+export type CountField = "pieces" | "losses";
+
+/**
+ * Os campos que a recusa das contagens ([splitReport]) aponta: o que não é inteiro não negativo; senão os preenchidos, que
+ * passam do teto; sem nenhum preenchido, "Peças concluídas".
+ */
+export function refusedCounts(typed: Record<CountField, string>): CountField[] {
+  const fields: CountField[] = ["pieces", "losses"];
+  const count = (field: CountField) => Number(typed[field] || 0);
+  const malformed = fields.filter((f) => !Number.isInteger(count(f)) || count(f) < 0);
+  if (malformed.length) return malformed;
+  const filled = fields.filter((f) => count(f) > 0);
+  return filled.length ? filled : ["pieces"];
 }

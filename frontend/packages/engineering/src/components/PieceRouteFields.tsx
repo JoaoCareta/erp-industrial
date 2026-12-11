@@ -1,8 +1,9 @@
 import React from "react";
-import { TYPED_STEP } from "@erp/shared/domain/decimal";
+import { NumberInput } from "@erp/shared/ui/AmountInput";
+import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import type { Catalog, Kind } from "../domain/catalog";
 import { cutCapacity, cuttingMinutesPerKit, cuttingStep } from "../domain/cutting";
-import type { Piece } from "../domain/sheet";
+import { PIECES_PER_PLATE_MAX, type Piece } from "../domain/sheet";
 import { RouteEditor } from "./RouteEditor";
 import type { Per } from "./StepUnit";
 
@@ -30,24 +31,23 @@ function CutFields({ piece, update, per }: Readonly<Pick<Props, "piece" | "updat
     <div className="step-cut">
       <span className="step-group-title">Cálculo do corte a laser</span>
       <div className="row pricing-fields">
-        {cutFields.map(([key, label]) => (
-          <label key={key}>
-            {label}
-            <input
-              type="number"
-              min="0"
-              step={key === "piecesPerPlate" ? 1 : TYPED_STEP}
-              value={piece[key] ?? ""}
-              onChange={(e) =>
-                update({
-                  ...piece,
-                  ...(key === "piecesPerPlate" ? { piecesPerCut: undefined } : {}),
-                  [key]: e.target.value ? Number(e.target.value) : undefined,
-                })
-              }
+        {cutFields.map(([key, label]) =>
+          key === "piecesPerPlate" ? (
+            <IntegerInput
+              key={key}
+              label={label}
+              min={1}
+              max={PIECES_PER_PLATE_MAX}
+              value={piece[key]}
+              onInteger={(value) => update({ ...piece, piecesPerCut: undefined, [key]: value })}
             />
-          </label>
-        ))}
+          ) : (
+            <label key={key}>
+              {label}
+              <NumberInput value={piece[key]} onNumber={(value) => update({ ...piece, [key]: value })} />
+            </label>
+          ),
+        )}
       </div>
       <p>
         Peças por corte (duas placas): {cutCapacity(piece) ?? "—"}. Tempo calculado do corte:{" "}

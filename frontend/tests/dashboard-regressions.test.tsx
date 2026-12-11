@@ -3,7 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
 import { ShiftDashboard } from "../packages/dashboard/src";
+import { PeriodEvents } from "../packages/dashboard/src/components/PeriodEvents";
+import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { checkNotNull } from "./support/checkNotNull";
 
 function deferred<T>() {
   let resolve!: (result: T) => void;
@@ -184,4 +187,105 @@ test("uma atualização do material substitui o vencimento anterior e cancela a 
     await vi.advanceTimersByTimeAsync(3000);
   });
   expect(materials).toHaveBeenCalledTimes(3);
+});
+
+const periodEvent = (kind: string, quantity: string, unit: string, date = "2026-12-10T13:00:00Z") => ({
+  kind,
+  sourceId: kind + quantity,
+  recordId: kind + quantity,
+  orderId: kind === "sale" || kind === "purchase" ? null : "os",
+  label: "Casinha",
+  date,
+  quantity,
+  unit,
+});
+
+/** Varredura V08: a venda cancelada fica fora de "Kits vendidos", e o texto do grupo diz isso. */
+test("o grupo Kits vendidos diz que a venda cancelada fica de fora", () => {
+  const view = renderWithPlant(<PeriodEvents events={[periodEvent("sale", "2", "kits", "2026-12-10")]} />, {
+    api: vi.fn(),
+    actions: ["sales.read"],
+  });
+  fireEvent.click(screen.getByText("Kits vendidos · 2 · data da venda"));
+  expect(
+    screen.getByText("Quantidade dos pedidos pela data da venda registrada; a venda cancelada fica de fora."),
+  ).toBeTruthy();
+  expect(screen.queryByText(/inclusive pedidos cancelados/)).toBeNull();
+  view.unmount();
+});
+
+/** Varredura V12: o Painel mostra a data civil e o valor das compras como a tela mostra o resto. */
+test("os movimentos mostram a data no formato do Brasil e a compra em reais", () => {
+  const view = renderWithPlant(
+    <PeriodEvents
+      events={[
+        periodEvent("purchase", "3.00", "R$", "2026-12-10"),
+        periodEvent("purchase", "-1234.5", "R$", "2026-12-11"),
+      ]}
+    />,
+    { api: vi.fn(), actions: ["purchases.read"] },
+  );
+  const purchases = checkNotNull(screen.getByText(/^Compras líquidas/).closest("details"), "grupo de compras");
+  expect(within(purchases).getByText("10/12/2026")).toBeTruthy();
+  expect(within(purchases).getByText(/Casinha · R\$ 3,00/)).toBeTruthy();
+  expect(within(purchases).getByText(/Casinha · R\$ -1\.234,50/)).toBeTruthy();
+  expect(within(purchases).queryByText(/2026-12-10|3\.00 R\$/)).toBeNull();
+  view.unmount();
+});
+
+/** Varredura V17: o movimento de uma unidade fala no singular, inclusive o estorno de uma. */
+test("os movimentos de um kit e de uma peça falam no singular", () => {
+  const view = renderWithPlant(
+    <PeriodEvents
+      events={[
+        periodEvent("finished", "1", "kits"),
+        periodEvent("finished", "-1", "kits"),
+        periodEvent("finished", "1200", "kits"),
+        periodEvent("stage", "1", "peças"),
+        periodEvent("stage", "2", "peças"),
+        periodEvent("order", "1", "OS"),
+      ]}
+    />,
+    { api: vi.fn(), actions: ["production.read"] },
+  );
+  for (const text of [
+    "Casinha · 1 kit",
+    "Casinha · -1 kit",
+    "Casinha · 1.200 kits",
+    "Casinha · 1 peça",
+    "Casinha · 2 peças",
+  ]) {
+    const row = (_: string, node: Element | null) =>
+      node?.tagName === "LI" && node.textContent?.endsWith(text + "Abrir OS");
+    expect(screen.getByText(row)).toBeTruthy();
+  }
+  expect(screen.queryByText(/1 kits|1 peças/)).toBeNull();
+  view.unmount();
+});
+
+/** Varredura V02: o período que o servidor recusa mostra o motivo junto das datas, e o painel fica de pé. */
+test("o período recusado mostra o motivo do servidor junto das datas", async () => {
+  const reason = "Informe um período entre 2000 e 2100";
+  const api = vi.fn(async (path: string) => {
+    if (path === "dashboard/changes") return new Promise(() => {});
+    if (path.includes("from=1999-01-01")) throw new ApiError(400, reason);
+    if (path.startsWith("dashboard/current/")) return { asOf: "2026-11-28T15:00:00Z", rows: [] };
+    if (path.startsWith("dashboard/management/")) return { total: "0", entries: [] };
+    return [];
+  });
+  const view = renderWithPlant(<ShiftDashboard />, { api, actions: ["sales.read", "dashboard.management"] });
+  const start = screen.getByLabelText("Início do período") as HTMLInputElement;
+  fireEvent.change(screen.getByLabelText("Fim do período"), { target: { value: "1999-06-01" } });
+  await act(async () => {
+    fireEvent.change(start, { target: { value: "1999-01-01" } });
+  });
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", reason);
+  expect(screen.queryByText("Falha ao atualizar os movimentos do período.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Movimentos do período" })).toBeTruthy();
+  await act(async () => {
+    fireEvent.change(start, { target: { value: "1999-05-01" } });
+  });
+  expect(start.value).toBe("1999-05-01");
+  view.unmount();
 });

@@ -276,8 +276,8 @@ class PartStockRulesTest {
         val reversal = PartEntry(key, key, PartMoveKind.REVERSAL, 3, 3, -1, "Estorno", key, false)
         assertEquals(
             """[{"id":"$key","partId":"$key","kind":"loss","quantity":3,"physical":-3,"reserved":0,"reason":"Quebra",""" +
-                """"origin":null,"reversed":true},{"id":"$key","partId":"$key","kind":"reversal","quantity":3,"physical":3,""" +
-                """"reserved":-1,"reason":"Estorno","origin":"$key","reversed":false}]""",
+                """"origin":null,"reversed":true,"reversible":false},{"id":"$key","partId":"$key","kind":"reversal","quantity":3,""" +
+                """"physical":3,"reserved":-1,"reason":"Estorno","origin":"$key","reversed":false,"reversible":false}]""",
             json.writeValueAsString(listOf(loss, reversal)),
         )
         assertEquals("assembleReserved", PartMoveKind.ASSEMBLE_RESERVED.toString())

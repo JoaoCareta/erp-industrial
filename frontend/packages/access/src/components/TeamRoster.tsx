@@ -6,6 +6,7 @@ import { usePlantSession } from "@erp/shared/session/PlantSession";
 import { accessPaths, type TeamMember } from "../api";
 import { initials } from "../domain/initials";
 import { counted } from "@erp/shared/domain/plural";
+import "../team.css";
 
 type Sector = { id: string; name: string };
 

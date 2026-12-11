@@ -1,0 +1,85 @@
+import React from "react";
+import { fireEvent, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { PlanningPage } from "../packages/planning/src";
+import { ApiError } from "../packages/shared/src/api/http";
+import { checkNotNull } from "./support/checkNotNull";
+import { renderWithPlant } from "./support/renderWithPlant";
+
+const material = { id: "mdf", name: "Placa" };
+
+async function field(label: string, value: string) {
+  fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+}
+
+function submit(label: string) {
+  fireEvent.submit(checkNotNull(screen.getByRole("button", { name: label }).closest("form"), "formulário"));
+}
+
+function planning(read: (path: string) => unknown) {
+  return vi.fn(async (path: string) => {
+    if (path === "planning/products") return [{ productId: "toy", name: "Kit", version: 1 }];
+    if (path === "stock/materials") return [material];
+    if (path === "planning/weekly") return { asOf: "2026-11-28T12:00:00Z", rows: [] };
+    return read(path);
+  });
+}
+
+test("a reposição recusada mostra o motivo do servidor junto do formulário, e o Planejamento fica de pé", async () => {
+  const api = planning(() => {
+    throw new ApiError(400, "Confira o período, a base e o limite da reposição");
+  });
+  renderWithPlant(<PlanningPage />, { api, actions: ["stock.read"] });
+  await field("Material", "mdf");
+  await field("De", "2026-12-06");
+  await field("Até", "2026-12-01");
+  submit("Simular reposição");
+  expect((await screen.findByRole("alert")).textContent).toBe("Confira o período, a base e o limite da reposição");
+  expect(screen.getByLabelText<HTMLInputElement>("De").value).toBe("2026-12-06");
+  expect(screen.getByRole("heading", { name: "Resumo semanal de reposição" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+});
+
+test("a ficha aberta por um link que não existe mostra o motivo do servidor, e o Planejamento fica de pé", async () => {
+  const api = planning((path) => {
+    if (path.includes("capacity")) throw new ApiError(404, "Ficha publicada ausente");
+    return [];
+  });
+  renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 99 }} />, { api, actions: ["stock.read"] });
+  expect((await screen.findByRole("alert")).textContent).toBe("Ficha publicada ausente");
+  expect(screen.getByLabelText("Ficha publicada")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Reposição de matéria-prima" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+});
+
+test("o resultado da reposição mostra as quantidades com vírgula e a unidade do material", async () => {
+  const api = planning(() => ({ consumed: "0.39", physical: "1.61", available: "1.57", unit: "C-L", reorder: true }));
+  renderWithPlant(<PlanningPage />, { api, actions: ["stock.read"] });
+  await field("Material", "mdf");
+  submit("Simular reposição");
+  expect(
+    await screen.findByText("Consumo no período: 0,39 C-L · Físico: 1,61 C-L · Disponível: 1,57 C-L · Repor"),
+  ).toBeTruthy();
+});
+
+test("Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits", async () => {
+  const api = planning((path) => {
+    if (path.endsWith("/capacity"))
+      return {
+        kits: 5,
+        parts: [{ partId: "c", name: "Casinha", perKit: 2, ready: 10, reserved: 0, free: 10, kits: 5 }],
+      };
+    if (path.endsWith("/orders")) return [{ orderId: "os", orderNumber: 13, remaining: 10, separations: [] }];
+    return [];
+  });
+  renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 1 }} />, { api });
+  await field("OS da montagem", "os");
+  const kits = screen.getByLabelText<HTMLInputElement>("Kits para simular");
+  expect(kits.max).toBe("1000000");
+  await field("Kits para simular", "1000001");
+  expect(kits.validity.rangeOverflow).toBe(true);
+  expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 kits.");
+  await field("Kits para simular", "1000000");
+  expect(kits.validity.valid).toBe(true);
+  expect(screen.queryByRole("alert")).toBeNull();
+});

@@ -325,7 +325,8 @@ class UnitFieldProjectionTest @Autowired constructor(
         }
         allow("admin.open")
         allow("sales.open", "pintura")
-        assertTrue("sales.open" in actions())
+        // Revalidação R3AN01: Vendas só vale na unidade inteira; a concessão num setor não é anunciada.
+        assertFalse("sales.open" in actions())
         assertTrue(actions().intersect(setOf("admin.open", "access.operations", "sales.unit")).isEmpty())
         mvc.get(prefix + "user-administration") { with(user) }.andExpect { status { isForbidden() } }
         mvc.get(prefix + "sales") { with(user) }.andExpect { status { isForbidden() } }

@@ -278,6 +278,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "id": {"type": "string", "format": "uuid", "description": "Chave de reenvio: só o reenvio com ela devolve o setor gravado"},
                   "name": {"type": "string", "minLength": 1, "maxLength": 128},
                   "productionStep": {"type": "boolean", "default": true}
                 },
@@ -7672,20 +7673,32 @@
             "type": "array",
             "items": {
               "type": "object",
-              "properties": {"key": {"$ref": "#/components/schemas/PermissionKey"}, "label": {"type": "string"}},
-              "required": ["key", "label"]
+              "properties": {
+                "key": {"$ref": "#/components/schemas/PermissionKey"},
+                "label": {"type": "string"},
+                "bySector": {"type": "boolean", "description": "A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada."}
+              },
+              "required": ["key", "label", "bySector"]
             }
           },
           "fields": {
             "type": "array",
             "items": {
               "type": "object",
-              "properties": {"key": {"$ref": "#/components/schemas/PermissionKey"}, "label": {"type": "string"}},
-              "required": ["key", "label"]
+              "properties": {
+                "key": {"$ref": "#/components/schemas/PermissionKey"},
+                "label": {"type": "string"},
+                "bySector": {"type": "boolean", "description": "A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada."}
+              },
+              "required": ["key", "label", "bySector"]
             }
+          },
+          "bySector": {
+            "type": "boolean",
+            "description": "O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade."
           }
         },
-        "required": ["id", "name", "actions", "fields"]
+        "required": ["id", "name", "actions", "fields", "bySector"]
       },
       "DirectoryPerson": {
         "type": "object",
@@ -7887,7 +7900,8 @@
           "stage": {"type": "string", "description": "Etapa do movimento; ausente na peça pronta"},
           "unitCost": {"type": "string", "description": "Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs"},
           "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"},
-          "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS do movimento de sistema; ausente nos manuais"}
+          "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS do movimento de sistema; ausente nos manuais"},
+          "reversible": {"type": "boolean", "description": "O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS"}
         },
         "required": [
           "id",
@@ -7897,7 +7911,8 @@
           "physical",
           "reserved",
           "reason",
-          "reversed"
+          "reversed",
+          "reversible"
         ]
       },
       "PartEntryPage": {
@@ -8032,9 +8047,10 @@
         "type": "object",
         "properties": {
           "entries": {"type": "array", "items": {"$ref": "#/components/schemas/AuditEntry"}},
-          "next": {"type": "integer", "format": "int64", "nullable": true, "description": "Pede a página seguinte; nulo na última"}
+          "next": {"type": "integer", "format": "int64", "nullable": true, "description": "Pede a página seguinte; nulo na última"},
+          "names": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Nome de cada pessoa que o alvo ou o motivo citam pelo id, e o dos perfis, equipes e setores já excluídos"}
         },
-        "required": ["entries", "next"]
+        "required": ["entries", "next", "names"]
       },
       "AuditEntry": {
         "type": "object",
@@ -8454,6 +8470,14 @@
             "description": "Soma dos ajustes do operador: a perda positiva, a sobra negativa; na OS antiga, o consumo informado. consumed = automatic + adjusted",
             "type": "string",
             "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$"
+          },
+          "shortage": {
+            "description": "A falta que resta do material na OS liberada com falta, enquanto ela espera (o necessário menos o que a reserva já cobre); ausente nas outras OS. Nessa OS, initial é o que a reserva cobriu, no máximo o necessário",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockQuantity"
+              }
+            ]
           }
         }
       },
@@ -12092,6 +12116,7 @@
         "type": "object",
         "required": [
           "orderId",
+          "orderNumber",
           "reportId",
           "movementId",
           "quantity",
@@ -12102,6 +12127,12 @@
           "orderId": {
             "type": "string",
             "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "O número da OS do consumo na unidade, que a tela mostra no lugar do identificador."
           },
           "reportId": {
             "type": "string",

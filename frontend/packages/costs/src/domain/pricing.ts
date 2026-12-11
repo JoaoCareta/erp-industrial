@@ -4,6 +4,7 @@ import {
   WHOLE_BPS,
   bpsDecimal,
   centsDecimal,
+  currency,
   discountCents,
   discountOf,
   discounted,
@@ -46,6 +47,12 @@ export function asUnits(raw: string, max = UNIT_PRICE_CENTS): number | null {
   return units <= max ? units : null;
 }
 
+/** O valor acima do teto: o percentual passa de 100% ou o valor em reais, do teto do preço unitário. */
+export const limitRefusal = (percentage: boolean) =>
+  percentage ? "Informe um percentual de até 100%." : "Informe um valor de até " + currency(UNIT_PRICE_CENTS) + ".";
+
+const REFERENCE_REFUSAL = "Informe um preço de referência maior que zero.";
+
 export function actualRate(channel: Channel, key: RateKey) {
   return key === "fixed" ? (channel.fixedOverride ?? channel.rates.fixed) : channel.rates[key];
 }
@@ -54,13 +61,21 @@ export function settingValue(channel: Channel, key: SingleSetting) {
   return key === "ref" || key === "fixedOverride" ? channel[key] : channel.rates[key];
 }
 
-/** Só os campos alterados. `null` quando algum valor é inválido; texto vazio volta a ficar pendente. */
-export function settingChanges(channel: Channel, keys: readonly SingleSetting[], read: (key: string) => string) {
+/** A recusa no editor do canal: o campo, para marcá-lo (`rates` quando ela vale para as taxas juntas), e o motivo. */
+export type SettingRefusal = { refused: Setting; text: string };
+
+/** Só os campos alterados, ou a recusa do primeiro valor inválido; texto vazio volta a ficar pendente. */
+export function settingChanges(
+  channel: Channel,
+  keys: readonly SingleSetting[],
+  read: (key: string) => string,
+): Partial<Record<SingleSetting, number | null>> | SettingRefusal {
   const fields: Partial<Record<SingleSetting, number | null>> = {};
   for (const key of keys) {
     const raw = read(key);
     const value = asUnits(raw, isPercent(key) ? WHOLE_BPS : undefined);
-    if (raw !== "" && (value === null || (key === "ref" && value === 0))) return null;
+    if (raw !== "" && value === null) return { refused: key, text: limitRefusal(isPercent(key)) };
+    if (key === "ref" && value === 0) return { refused: key, text: REFERENCE_REFUSAL };
     if (value !== settingValue(channel, key)) fields[key] = value;
   }
   return fields;

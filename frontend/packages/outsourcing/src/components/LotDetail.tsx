@@ -1,11 +1,12 @@
 import React from "react";
 import { orderNumber } from "@erp/production";
+import { counted } from "@erp/shared/domain/plural";
 import { formatDate, isoWeek } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { registerReturn, registerSupplement } from "../api";
-import { completion, lost, paymentText, unitLabels, type Shipment } from "../domain/lots";
+import { completion, lost, paymentText, unitOf, type ContractUnit, type Shipment } from "../domain/lots";
 
 export function LotQuantities({
   unit,
@@ -14,7 +15,7 @@ export function LotQuantities({
   pending,
   lost,
 }: {
-  unit: string;
+  unit: ContractUnit;
   planned: number;
   delivered: number;
   pending: number;
@@ -30,13 +31,14 @@ export function LotQuantities({
     <div key={label}>
       <dt>{label}</dt>
       <dd>
-        {value} <small>{unit}</small>
+        {value} <small>{unitOf(unit, value)}</small>
       </dd>
     </div>
   ));
 }
 
-function History({ lot, unit }: Readonly<{ lot: Shipment; unit: string }>) {
+function History({ lot }: Readonly<{ lot: Shipment }>) {
+  const unit = (count: number) => unitOf(lot.contractUnit, count);
   return (
     <>
       <h3>Entregas recebidas</h3>
@@ -48,7 +50,7 @@ function History({ lot, unit }: Readonly<{ lot: Shipment; unit: string }>) {
                 <time dateTime={r.date}>{formatDate(r.date)}</time> · {r.note}
               </span>
               <strong>
-                {r.returned} {unit} · {r.lost} perdas
+                {r.returned} {unit(r.returned)} · {counted(r.lost, "perda", "perdas")}
               </strong>
             </li>
           ))}
@@ -66,7 +68,7 @@ function History({ lot, unit }: Readonly<{ lot: Shipment; unit: string }>) {
                   <time dateTime={r.date}>{formatDate(r.date)}</time> · {r.note}
                 </span>
                 <strong>
-                  {r.quantity} {unit}
+                  {r.quantity} {unit(r.quantity)}
                 </strong>
               </li>
             ))}
@@ -89,7 +91,6 @@ export function LotDetail({
 }>) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
-  const unit = unitLabels[lot.contractUnit];
   const remainingLoss = lot.pending - lot.withPartner;
   return (
     <article className="lot-detail">
@@ -114,19 +115,19 @@ export function LotDetail({
       </header>
       <dl className="lot-numbers">
         <LotQuantities
-          unit={unit}
+          unit={lot.contractUnit}
           planned={lot.quantity}
           delivered={lot.delivered}
           pending={lot.pending}
           lost={lost(lot)}
         />
       </dl>
-      <History lot={lot} unit={unit} />
+      <History lot={lot} />
       {paymentText(lot) !== null && <p className="lot-payment">{paymentText(lot)}</p>}
       {canWrite && lot.withPartner > 0 && (
         <details open>
           <summary>
-            Registrar retorno ou perda · {lot.withPartner} {unit} com o terceiro
+            Registrar retorno ou perda · {lot.withPartner} {unitOf(lot.contractUnit, lot.withPartner)} com o terceiro
           </summary>
           <EntryForm
             command={"outsourcing.return:" + lot.id}
@@ -138,6 +139,7 @@ export function LotDetail({
               { name: "note", label: "Observação", maxLength: 500 },
             ]}
             submit={async (id, v) => {
+              confirmed("");
               await registerReturn(api, lot.id, id, v);
               confirmed("Retorno do lote " + lot.lotNumber + " registrado.");
             }}
@@ -163,6 +165,7 @@ export function LotDetail({
               { name: "note", label: "Motivo do complemento", maxLength: 500 },
             ]}
             submit={async (id, v) => {
+              confirmed("");
               await registerSupplement(api, lot.id, id, v);
               confirmed("Complemento do lote " + lot.lotNumber + " registrado.");
             }}

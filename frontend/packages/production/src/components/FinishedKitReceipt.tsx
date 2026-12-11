@@ -95,6 +95,7 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
   const [message, setMessage] = useState("");
   const batch = command.pending;
   async function receive() {
+    setMessage("");
     const intent: ReceiptIntent = batch ?? { id: crypto.randomUUID(), quantity: Number(amount) };
     const outcome = await command.submit(intent, (i) => receiveKits(api, orderId, i));
     if (outcome.status === "confirmed") {

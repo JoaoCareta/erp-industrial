@@ -1,5 +1,7 @@
 import React from "react";
-import { TYPED_STEP } from "@erp/shared/domain/decimal";
+import { moneyText } from "@erp/shared/format/money";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
+import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import {
@@ -8,6 +10,7 @@ import {
   isPiece,
   isRouted,
   lineRoute,
+  PIECES_PER_KIT_MAX,
   type MaterialLine,
   type Piece,
 } from "../domain/sheet";
@@ -27,29 +30,19 @@ type Props = {
 function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace">>) {
   if (isPiece(item))
     return (
-      <label>
-        Quantidade por kit{" "}
-        <input
-          type="number"
-          min={1}
-          step={1}
-          required
-          value={item.quantity}
-          onChange={(e) => replace({ ...item, quantity: Number(e.target.value) })}
-        />
-      </label>
+      <IntegerInput
+        label="Quantidade por kit"
+        min={1}
+        max={PIECES_PER_KIT_MAX}
+        required
+        value={item.quantity || undefined}
+        onInteger={(quantity) => replace({ ...item, quantity: quantity ?? 0 })}
+      />
     );
   return (
     <label>
       Quantidade por kit{" "}
-      <input
-        type="number"
-        min={TYPED_STEP}
-        step={TYPED_STEP}
-        required
-        value={item.quantity}
-        onChange={(e) => replace({ ...item, quantity: e.target.value })}
-      />
+      <AmountInput required value={moneyText(item.quantity)} onValue={(quantity) => replace({ ...item, quantity })} />
     </label>
   );
 }

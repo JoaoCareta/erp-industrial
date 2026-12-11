@@ -7,6 +7,7 @@ import {
   typedDecimal,
   typedNumber,
 } from "@erp/shared/domain/decimal";
+import { displayInteger } from "@erp/shared/format/quantity";
 import type { Item } from "./catalog";
 import { cutCapacity, cuttingStep, type CutParameters } from "./cutting";
 import { withSector } from "./sectorFields";
@@ -69,11 +70,11 @@ type SheetRequest = {
 export const standardSteps = ["corte", "lixamento", "pintura", "montagem"];
 /** Limite de caracteres do nome da etapa e do parâmetro, o mesmo do servidor. */
 export const STEP_NAME_MAX = 80;
-/** Limites do servidor para os parâmetros de uma etapa (`SheetLimits`). */
-export const MINUTES_MAX = 100_000;
+/** Limite do servidor para o parâmetro Informativo de uma etapa (`SheetLimits.INFO`). */
 export const INFO_MAX = 80;
-/** Teto do parâmetro Número da etapa (`SheetLimits.NUMBER`). */
-export const NUMBER_MAX = 100_000;
+/** Tetos do servidor para a quantidade por kit da peça e as peças por placa (`SheetLimits`). */
+export const PIECES_PER_KIT_MAX = 100_000;
+export const PIECES_PER_PLATE_MAX = 100_000;
 /** Texto limpo como o servidor exige: sem espaços repetidos nem nas pontas. */
 export const cleanText = (text: string) => text.normalize("NFKC").replaceAll(/\s+/g, " ").trim();
 
@@ -186,6 +187,8 @@ export function toSheet(editor: EditableSheet): SheetRequest {
   requireTypedRoute({ steps: editor.productSteps });
   for (const { item } of editor.lines) {
     if (isPiece(item)) {
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > PIECES_PER_KIT_MAX)
+        throw new Error("Informe a quantidade por kit da peça de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + ".");
       requireTypedRoute(item);
       sheet.pieces.push(item);
       continue;

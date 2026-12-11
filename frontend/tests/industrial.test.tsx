@@ -62,11 +62,9 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
   await field("Matéria-prima", "mdf|un");
   await field("Fornecedor", "Serraria");
   await field("Data da compra", "2026-11-27");
-  // ADR 0016: a quantidade digitada tem no máximo duas casas, com a recusa do servidor.
+  // ADR 0016: a quantidade digitada tem no máximo duas casas; a 3ª é cortada enquanto se digita, como no dinheiro.
   await field("Quantidade comprada", "10,125");
-  await field("Valor total (R$)", "140");
-  await send("Registrar compra");
-  expect(await screen.findByText("Informe no máximo 2 casas decimais")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Quantidade comprada").value).toBe("10,12");
   await field("Quantidade comprada", "10");
   // Ponto vira vírgula e o que passa de duas casas é cortado enquanto a pessoa digita.
   await field("Valor total (R$)", "140.567");
@@ -287,13 +285,11 @@ test("planejamento mostra o gargalo e simula reposição", async () => {
   expect(
     m.fn.mock.calls.some(([url]) => String(url).includes("basis=physical") && !String(url).includes("threshold=")),
   ).toBe(true);
-  // ADR 0016: o limite digitado tem no máximo duas casas; o navegador recusa o passo menor que 0,01.
-  const limit = screen.getByLabelText<HTMLInputElement>("Limite na unidade do material");
+  // ADR 0016: o limite digitado tem no máximo duas casas; a 3ª é cortada enquanto se digita e a consulta leva o ponto.
   await field("Limite na unidade do material", "25.125");
-  expect(limit.validity.stepMismatch).toBe(true);
-  await field("Limite na unidade do material", "25");
-  expect(limit.validity.valid).toBe(true);
+  expect(screen.getByLabelText<HTMLInputElement>("Limite na unidade do material").value).toBe("25,12");
   await send("Simular reposição");
+  await waitFor(() => expect(m.fn.mock.calls.some(([url]) => String(url).includes("threshold=25.12"))).toBe(true));
   await screen.findByText(/Consumo no período: 25/);
 });
 test("reposição recupera a consulta e mostra saldo acima do consumo", async () => {
@@ -501,6 +497,8 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   );
   expect(screen.getByText(/Corte · 6 min × R\$ 60,00\/h ÷ 60 = R\$ 6,00/)).toBeTruthy();
   expect(screen.getByText(/Materiais: pendente · Mão de obra: R\$ 6,00/)).toBeTruthy();
+  // Revalidação R3AN04: a memória do custo quebra o nome longo sem espaço dentro da caixa (regra em costs.css).
+  expect(screen.getByText("Custo direto por kit").closest("section")?.className).toBe("quote-memory");
   await field("Custo dos materiais", "last");
   expect(screen.queryByText("Custo direto por kit")).toBeNull();
 });
@@ -592,7 +590,7 @@ test("correção identifica a conferência por data, conferente e quantidade e e
     p.endsWith("receipt-lines")
       ? [{ id: "rec", quantity: 30, effective: 30, revision: 0, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" }]
       : p.endsWith("finished-receipts")
-        ? { stock: 1 }
+        ? { received: 30, remaining: 70, stock: 1 }
         : page([
             {
               id: "a",
@@ -634,6 +632,62 @@ test("correção identifica a conferência por data, conferente e quantidade e e
   await send("Conciliar divergência");
   await sent(m.fn, "a/resolution", { reason: "Entrada extra" });
 });
+/** Varredura V10: a correção que o servidor recusaria avisa antes de confirmar e não envia nada. */
+test("corrigir conferência avisa o total acima do lote e a recontagem igual antes de confirmar", async () => {
+  const lines = [
+    { id: "five", quantity: 5, effective: 5, revision: 0, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" },
+    { id: "three", quantity: 3, effective: 3, revision: 0, actor: "Ana", receivedAt: "2026-11-27T13:30:00Z" },
+  ];
+  const m = mock((p) =>
+    p.endsWith("receipt-lines")
+      ? lines
+      : p.endsWith("finished-receipts")
+        ? { received: 8, remaining: 2, stock: 8 }
+        : page([]),
+  );
+  show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
+  await field("Conferência original", "five|0");
+  await field("Quantidade recontada", "8");
+  await field("Motivo da correção", "Recontagem");
+  expect(
+    await screen.findByText("A correção passa do lote da OS: as conferências somariam 11 de no máximo 10 kits."),
+  ).toBeTruthy();
+  // Revalidação V10: enquanto o aviso vale, "Confirmar correção" fica desabilitado, como nos formulários que barram antes.
+  const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar correção" });
+  expect(confirm.disabled).toBe(true);
+  await send("Confirmar correção");
+  await field("Quantidade recontada", "5");
+  expect(await screen.findByText("A quantidade recontada é igual à vigente desta conferência.")).toBeTruthy();
+  expect(confirm.disabled).toBe(true);
+  await send("Confirmar correção");
+  expect(m.fn).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+  await field("Quantidade recontada", "7");
+  expect(await screen.findByText("Ajuste de 2 kits. Saldo projetado: 10.")).toBeTruthy();
+  expect(confirm.disabled).toBe(false);
+  await send("Confirmar correção");
+  await sent(m.fn, "os/corrections/", { receiptId: "five", revision: 0, counted: 7, reason: "Recontagem" });
+});
+/** Revalidação V09: depois da recusa do servidor, a nova recontagem tira a recusa antiga; fica só a prévia nova. */
+test("corrigir conferência apaga a recusa anterior quando a recontagem muda", async () => {
+  const lines = [
+    { id: "five", quantity: 5, effective: 5, revision: 0, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" },
+  ];
+  const refusal = "Esta conferência já foi corrigida; consulte a revisão atual";
+  const fn = vi.fn(async (p: string, method?: string) => {
+    if (method === "PUT") throw new ApiError(409, refusal);
+    if (p.endsWith("receipt-lines")) return lines;
+    return p.endsWith("finished-receipts") ? { received: 5, remaining: 5, stock: 5 } : page([]);
+  });
+  show(<KitRecount orderId="os" refresh={() => {}} />, fn);
+  await field("Conferência original", "five|0");
+  await field("Quantidade recontada", "4");
+  await field("Motivo da correção", "Recontagem");
+  await send("Confirmar correção");
+  expect(await screen.findByText("Operação recusada. " + refusal)).toBeTruthy();
+  await field("Quantidade recontada", "3");
+  expect(await screen.findByText("Ajuste de -2 kits. Saldo projetado: 3.")).toBeTruthy();
+  expect(screen.queryByText(/Operação recusada/)).toBeNull();
+});
 test("conferências do intermediário mostram data, conferente e quantidades, sem o código interno", async () => {
   const m = mock((p) =>
     p.endsWith("receipt-lines")
@@ -647,13 +701,25 @@ test("conferências do intermediário mostram data, conferente e quantidades, se
             actor: "Ana",
             receivedAt: "2026-11-27T12:30:00Z",
           },
+          {
+            id: "one",
+            quantity: 1,
+            effective: 1,
+            revision: 0,
+            lost: 1,
+            actor: "Bia",
+            receivedAt: "2026-11-27T13:30:00Z",
+          },
         ]
       : { received: 58, lost: 2, stock: 58, remaining: 40 },
   );
   const output = { materialId: "mdf", materialCode: "MDF", materialName: "Placa", unitId: "un", unitCode: "PL" };
   show(<IntermediateReceipt orderId="os" output={output} canReceive={false} refresh={() => {}} />, m.fn);
-  const line = (await screen.findByText(/58 aprovadas/)).closest("li");
-  expect(line?.textContent).toBe("27/11/2026, 09:30 · Ana · 58 aprovadas · 2 perdas");
+  // Revalidação RCN03: a quantidade com a unidade do intermediário e o singular com 1.
+  const line = (await screen.findByText(/58 PL aprovadas/)).closest("li");
+  expect(line?.textContent).toBe("27/11/2026, 09:30 · Ana · 58 PL aprovadas · 2 perdidas");
+  const one = (await screen.findByText(/1 PL aprovada /)).closest("li");
+  expect(one?.textContent).toBe("27/11/2026, 10:30 · Bia · 1 PL aprovada · 1 perdida");
   expect(screen.queryByText(/c3f2a/)).toBeNull();
 });
 test("lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva", async () => {
@@ -862,4 +928,41 @@ test("terceiros somam as perdas do lote e mostram datas no formato brasileiro", 
   const losses = screen.getAllByText("Perdas").map((dt) => dt.nextElementSibling?.textContent);
   expect(losses).toContain("4 peças");
   expect(screen.getByLabelText("Perda confirmada", { exact: true })).toBeTruthy();
+});
+
+/** Revalidação R2CN01: a conferência que zera "Restantes a conferir" tira o formulário, e a confirmação fica. */
+test("a última conferência do intermediário confirma mesmo sem restante a conferir", async () => {
+  let balance = { received: 1, lost: 0, stock: 1, remaining: 1 };
+  const fn = vi.fn(async (p: string, method?: string) => {
+    if (method === "PUT") balance = { received: 1, lost: 1, stock: 1, remaining: 0 };
+    return p.endsWith("receipt-lines") ? [] : balance;
+  });
+  const output = { materialId: "cpl", materialCode: "C-PL", materialName: "Placa", unitId: "un", unitCode: "C-PL" };
+  show(<IntermediateReceipt orderId="os" output={output} canReceive refresh={() => {}} />, fn);
+  await field("Unidades aprovadas", "0");
+  await field("Unidades com avaria", "1");
+  await send("Confirmar conferência");
+  await waitFor(() => expect(screen.queryByLabelText("Unidades aprovadas")).toBeNull());
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+});
+
+/** Revalidação R2CN01: a divergência conciliada vira "Aplicada", e a confirmação da conciliação fica. */
+test("a divergência conciliada confirma depois que o formulário sai da tela", async () => {
+  const lines = [
+    { id: "rec", quantity: 30, effective: 28, revision: 1, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" },
+  ];
+  const open = { id: "a", orderId: "os", prior: 30, counted: 28, reason: "Recontagem", actor: "Líder" };
+  let state = "pending";
+  const fn = vi.fn(async (p: string, method?: string) => {
+    if (method === "PUT") state = "applied";
+    if (p.endsWith("receipt-lines")) return lines;
+    if (p.endsWith("finished-receipts")) return { received: 28, remaining: 72, stock: 0 };
+    return page([{ ...open, state, createdAt: "2026-11-27T14:05:00Z" }]);
+  });
+  show(<KitRecount orderId="os" refresh={() => {}} />, fn);
+  await field("Movimento que regularizou o saldo", "Entrada extra");
+  await send("Conciliar divergência");
+  expect(await screen.findByText(/· Aplicada/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Conciliar divergência", hidden: true })).toBeNull();
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
 });

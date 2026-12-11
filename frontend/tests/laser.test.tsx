@@ -54,6 +54,8 @@ it("recalcula cortes inteiros por peça nos limites de fichas atuais e antigas",
   fireEvent.change(lot, { target: { value: "3" } });
   expect(load("Base")).toEqual(["6", "1", "1,5", "4,5"]);
   expect(load("Tampa")).toEqual(["3", "1", "1,75", "7"]);
+  const minutesPerCut = within(planner.getByRole("row", { name: /^Base / })).getAllByRole("cell")[3];
+  expect(minutesPerCut.textContent).toBe("4,5");
   expect(planner.getByRole("status").textContent).toBe("11,5 min · 0 h 11,5 min");
 
   fireEvent.change(lot, { target: { value: "4" } });
@@ -95,7 +97,7 @@ it("lê o corte da peça congelado na versão ao lado da linha antiga, que traz 
     within(page.getByRole("row", { name: new RegExp("^" + name + " ") }))
       .getAllByRole("cell")
       .map((cell) => cell.textContent);
-  expect(load("Chalé A Branca")).toEqual(["2.5", "33", "66", "60", "150", "3", "0,9091", "180"]);
+  expect(load("Chalé A Branca")).toEqual(["2,5", "33", "66", "60", "150", "3", "0,9091", "180"]);
   expect(load("Casinha Branca")).toEqual(["—", "49", "98", "57", "300", "4", "1,1633", "228"]);
   expect(page.getByRole("status").textContent).toBe("408 min · 6 h 48 min");
 });

@@ -89,6 +89,9 @@ interface AccountRepository {
 
     fun person(plant: PlantId, account: UUID): PersonRecord?
 
+    /** O nome de cada conta do grupo entre os [ids], inclusive a removida; o id que não é de conta fica de fora. */
+    fun names(group: GroupId, ids: Set<UUID>): Map<UUID, String>
+
     fun accountExists(account: UUID): Boolean
 
     fun loginTaken(issuer: String, login: String, account: UUID): Boolean
@@ -135,9 +138,6 @@ interface TeamRepository {
 
     fun team(plant: PlantId, id: UUID): AdminTeam?
 
-    /** A equipe do setor com exatamente esse nome, como compara a chave do banco. */
-    fun teamNamed(plant: PlantId, sector: String, name: String): UUID?
-
     /** Se o id já é de uma equipe, em qualquer fábrica. */
     fun idTaken(id: UUID): Boolean
 
@@ -156,7 +156,11 @@ interface TeamRepository {
     /** Remove a equipe, avançando a revisão da política dos seus integrantes. */
     fun removeTeam(plant: PlantId, id: UUID)
 
-    fun createSector(plant: PlantId, sector: Sector)
+    /** Grava o setor com a chave do pedido que o criou, para o reenvio dele devolver o setor (ADR 0010). */
+    fun createSector(plant: PlantId, sector: Sector, key: UUID?)
+
+    /** A chave do pedido que criou o setor; nula no setor antigo ou criado sem chave. */
+    fun sectorKey(plant: PlantId, id: String): UUID?
 
     /** Grava as marcas e os parâmetros do setor. */
     fun updateSector(plant: PlantId, sector: PlantSector)
@@ -209,4 +213,10 @@ interface AuditLog {
 
     /** Linhas da fábrica e as do grupo sem fábrica (como o login), anteriores ao id [before], da mais recente para a mais antiga. */
     fun history(group: GroupId, plant: PlantId, before: Long?, limit: Int): List<AuditEntry>
+
+    /**
+     * O nome dos perfis e equipes excluídos entre [ids] (o arquivo em `removed_record`) e dos setores excluídos entre
+     * [sectors] (o nome com que o histórico registrou a criação); o que ainda existe a tela nomeia pelo diretório.
+     */
+    fun removedNames(plant: PlantId, ids: Set<UUID>, sectors: Set<String>): Map<String, String>
 }

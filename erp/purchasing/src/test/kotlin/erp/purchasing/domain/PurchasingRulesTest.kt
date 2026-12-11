@@ -71,6 +71,14 @@ class PurchasingRulesTest {
         assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1", day, "X".repeat(161)) }
     }
 
+    @Test fun aPurchaseWorthNothingIsRefusedAndOneCentIsAccepted() {
+        for (zero in listOf("0", "0.00")) {
+            val refusal = assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), id(), id(), BigDecimal.TEN, zero, day, "X") }
+            assertEquals(PurchaseOrder.ZERO_AMOUNT, refusal.message)
+        }
+        assertEquals("0.01", PurchaseOrder.of(id(), id(), id(), BigDecimal.TEN, "0.01", day, "X").amount.toString())
+    }
+
     @Test fun purchaseHistoryTravelsWithItsAmountsAndTheReversalMark() {
         val key = UUID.fromString("00000000-0000-0000-0000-000000000001")
         val purchase =
@@ -140,7 +148,7 @@ class PurchasingRulesTest {
         assertTrue(late.prevailsOver(null, zone))
     }
 
-    /** O preço digitado tem duas casas, até R$ 1 bilhão; a auditoria guarda o anterior. */
+    /** O preço digitado tem duas casas, até R$ 1 bilhão (acima dele, a recusa diz o teto); a auditoria guarda o anterior. */
     @Test fun aTypedPriceKeepsCentsAndNamesThePreviousValue() {
         val stored = typed("35.90", "2026-12-07")
         val last = purchases.first()
@@ -148,14 +156,20 @@ class PurchasingRulesTest {
         assertEquals(Money.of("36".toBigDecimal()), MaterialPrice.change(stored, "36", last, zone))
         assertEquals(Money.ZERO, MaterialPrice.change(null, "0", null, zone))
         assertEquals(Money.of("1000000000".toBigDecimal()), MaterialPrice.change(null, "1000000000", null, zone))
-        for (text in listOf("1.001", "-1", "", "1000000000.01", "1,5")) {
+        for (text in listOf("1.001", "-1", "", "1,5")) {
             assertEquals(
                 MaterialPrice.INVALID,
                 assertThrows<DomainError.Invalid>(text) { MaterialPrice.change(null, text, null, zone) }.message,
             )
         }
-        assertEquals("sem preço -> 1.50", MaterialPrice.audited(null, Money.of("1.5".toBigDecimal())))
-        assertEquals("35.90 -> 36.00", MaterialPrice.audited(stored, Money.of("36".toBigDecimal())))
+        for (text in listOf("1000000000.01", "99999999999999")) {
+            assertEquals(
+                "Informe o preço por unidade de até R$ 1.000.000.000,00",
+                assertThrows<DomainError.Invalid>(text) { MaterialPrice.change(null, text, null, zone) }.message,
+            )
+        }
+        assertEquals("Placa: sem preço -> 1.50", MaterialPrice.audited("Placa", null, Money.of("1.5".toBigDecimal())))
+        assertEquals("Placa: 35.90 -> 36.00", MaterialPrice.audited("Placa", stored, Money.of("36".toBigDecimal())))
     }
 
     /** Composição, decisão 6: o subproduto com ficha publicada tem o custo calculado e não aceita preço digitado. */
@@ -186,7 +200,7 @@ class PurchasingRulesTest {
     @Test fun repeatingAPriceOvertakenByAPurchaseStoresItAgain() {
         val overtaken = typed("35.90", "2026-12-01")
         assertEquals(Money.of("35.9".toBigDecimal()), MaterialPrice.change(overtaken, "35.9", purchases.first(), zone))
-        assertEquals("35.90 -> 35.90", MaterialPrice.audited(overtaken, Money.of("35.9".toBigDecimal())))
+        assertEquals("Placa: 35.90 -> 35.90", MaterialPrice.audited("Placa", overtaken, Money.of("35.9".toBigDecimal())))
     }
 
     /** Correção 1: digitado no dia da última compra é empate e vale a compra; repetir esse preço grava de novo. */

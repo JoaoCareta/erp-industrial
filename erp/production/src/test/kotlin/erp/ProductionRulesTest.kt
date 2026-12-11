@@ -390,9 +390,19 @@ class ProductionRulesTest {
         assertEquals(RecountState.PENDING, held.state)
         assertEquals(listOf(false, 3), listOf(held.adds(), held.removed()))
         assertEquals(RecountState.APPLIED, KitRecount.open(line, 2, 6, "Quebra", 8, 10, available = 2).state)
-        conflict { KitRecount.open(line, 1, 9, "Achados", 8, 10, 0) }
-        conflict { KitRecount.open(line, 2, 8, "Igual", 8, 10, 0) }
-        conflict { KitRecount.open(line, 2, 11, "Acima", 8, 10, 0) }
+        // Varredura V05: cada recusa diz o motivo, e não só "confira".
+        assertEquals(
+            "Esta conferência já foi corrigida; consulte a revisão atual",
+            conflict { KitRecount.open(line, 1, 9, "Achados", 8, 10, 0) }.message,
+        )
+        assertEquals(
+            "A quantidade recontada é igual à vigente desta conferência",
+            conflict { KitRecount.open(line, 2, 8, "Igual", 8, 10, 0) }.message,
+        )
+        assertEquals(
+            "A correção passa do lote da OS: as conferências somariam 11 de no máximo 10 kits",
+            conflict { KitRecount.open(line, 2, 11, "Acima", 8, 10, 0) }.message,
+        )
         assertEquals(2, KitRecount.open(line, 2, 10, "No limite", 8, 10, 0).delta)
         assertEquals(RecountState.PENDING, RecountState.parse("pending"))
         assertEquals("Estado da correção inválido", assertThrows<DomainError.Invalid> { RecountState.parse("open") }.message)

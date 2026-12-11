@@ -45,6 +45,7 @@ class PersonInput(
         ensure(temporaryPassword == null || temporaryPassword.length in PASSWORD_MIN..PASSWORD_MAX) {
             "Use de $PASSWORD_MIN a $PASSWORD_MAX caracteres na senha temporária"
         }
+        requirePasswordApartFrom(trimmedLogin, temporaryPassword)
         ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Nome inválido" }
         ensure(trimmedLogin.isEmpty() || Login.valid(trimmedLogin)) {
             "Use no login de ${Login.MIN} a ${Login.MAX} letras minúsculas sem acento, números, ponto, hífen ou sublinhado"
@@ -59,6 +60,13 @@ class PersonInput(
         "Informe um login e uma senha temporária entre $PASSWORD_MIN e $PASSWORD_MAX caracteres"
     }
 }
+
+/**
+ * O diretório recusa a senha igual ao login (política `notUsername`) sem dizer o motivo; a recusa nasce aqui, com ele. A
+ * comparação ignora a caixa, como o login, que é sempre minúsculo.
+ */
+fun requirePasswordApartFrom(login: String, password: String?) =
+    ensure(password == null || !password.equals(login, ignoreCase = true)) { "Use uma senha temporária diferente do login" }
 
 data class AdminPerson(
     val id: UUID,
@@ -153,17 +161,12 @@ data class TeamInput(
         rights.forEach(::validatePermissionKey)
     }
 
-    /** O nome é único no setor da fábrica, como na chave do banco; [holder] é a equipe que já o usa, se houver. */
-    fun requireFreeName(id: UUID, holder: UUID?) =
-        ensureNoConflict(holder == null || holder == id) { "Já existe uma equipe com esse nome nesse setor" }
-}
-
-/** As regras que materializam o alcance legado [old]; o administrador legado não precisa de nenhuma. */
-fun legacyRules(administrator: Boolean, old: Set<Pair<String, String?>>): List<PersonRule> = if (administrator) {
-    emptyList()
-} else {
-    PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
-        old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
+    /** O nome é único no setor sem contar caixa, acento nem espaço nas pontas; a própria equipe não conflita com ela. */
+    fun requireFreeName(id: UUID, teams: List<AdminTeam>) {
+        val key = Text.key(trimmedName)
+        ensureNoConflict(teams.none { it.id != id && it.sectorId == sectorId && Text.key(it.name) == key }) {
+            "Já existe uma equipe com esse nome nesse setor"
+        }
     }
 }
 
@@ -224,8 +227,25 @@ data class AuditEntry(
     val lastAt: java.time.Instant?,
 )
 
-/** Página do histórico, da mais recente para a mais antiga; [next] pede a seguinte. */
-data class AuditPage(val entries: List<AuditEntry>, val next: Long?)
+/**
+ * Página do histórico, da mais recente para a mais antiga; [next] pede a seguinte. [names] dá o nome das pessoas que o alvo
+ * ou o motivo citam pelo id, inclusive as removidas, e o dos perfis, equipes e setores já excluídos, que a tela não acha mais
+ * no diretório (varredura V12).
+ */
+data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<String, String> = emptyMap())
+
+private val CITED_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+/** Os ids citados no alvo e no motivo das [entries]. */
+fun citedIds(entries: List<AuditEntry>): Set<UUID> =
+    entries.flatMap { entry -> CITED_ID.findAll(entry.target + " " + entry.reason).map { UUID.fromString(it.value) } }.toSet()
+
+/** Os setores citados pelo código: o alvo das ações de setor e o setor da regra de acesso (`{pessoa}/stock.open/pintura`). */
+fun citedSectors(entries: List<AuditEntry>): Set<String> = entries.mapNotNull { entry ->
+    entry.target.substringAfterLast('/').takeIf {
+        entry.action.startsWith("sector.") || (entry.action == AuditAction.ACCESS_RULE.key && it != "*")
+    }
+}.toSet()
 
 /** Nome, login e revisão de uma conta na fábrica. */
 data class PersonRecord(val name: String, val login: String, val revision: Int, val email: String = "")
@@ -247,35 +267,32 @@ fun <T : Any> replayedCreation(existing: T?, taken: Boolean, replays: (T) -> Boo
     return null
 }
 
-/** As permissões `admin.*` só vêm do perfil Administrador, nunca de regra ou equipe. */
-fun validatePermissionKey(key: String) = ensure(key in PermissionCatalog.keys && !key.startsWith("admin.")) { "Permissão inválida" }
-
-fun validateRules(rules: List<PersonRule>, sectors: Set<String>) {
-    ensure(rules.map { it.key to it.sectorId }.distinct().size == rules.size) { "Regra repetida" }
-    for (rule in rules) {
-        validatePermissionKey(rule.key)
-        ensure(rule.sectorId == null || rule.sectorId in sectors) { "Setor inválido" }
-    }
-}
-
-/** Mudanças de regra para auditoria: cada escopo alterado com a decisão anterior e a nova (`inherit` quando ausente). */
-fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<String, String>> {
-    val previous = before.associate { (it.key to it.sectorId) to it.decision }
-    val next = after.associate { (it.key to it.sectorId) to it.decision }
-    return (previous.keys + next.keys).filter { previous[it] != next[it] }.map { scope ->
-        "${scope.first}/${scope.second ?: "*"}" to "${previous[scope] ?: "inherit"} → ${next[scope] ?: "inherit"}"
-    }
-}
-
-/** Setor da unidade. Com o mesmo nome da etapa do roteiro, ele reconhece os apontamentos dessa etapa. */
-data class SectorInput(val name: String, val productionStep: Boolean = true) {
+/**
+ * Setor novo da unidade. Com o mesmo nome da etapa do roteiro, ele reconhece os apontamentos dessa etapa. O [id] enviado é
+ * só a chave de reenvio; o setor ganha o [code] tirado do nome.
+ */
+data class SectorInput(val name: String, val productionStep: Boolean = true, val id: UUID? = null) {
     val trimmedName get() = name.trim()
 
     /** Código estável: o nome sem acentos, em minúsculas e com hífens. */
-    val id get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    val code get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
-    fun validate() = ensure(trimmedName.length in 1..RECORD_NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
+    fun validate() {
+        ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Informe o nome do setor" }
+        ensure(code.isNotEmpty()) { "Use letras ou números no nome do setor" }
+    }
+
+    /**
+     * Varredura V18: outro setor com o mesmo código ou o mesmo nome, sem contar caixa nem acento, é conflito; só o reenvio
+     * do pedido que gravou o setor ([savedBy] é a chave guardada no setor de mesmo código) devolve o já criado (ADR 0010).
+     */
+    fun isNewAmong(sectors: List<Sector>, savedBy: UUID?): Boolean {
+        if (id != null && id == savedBy) return false
+        val key = Text.key(trimmedName)
+        ensureNoConflict(sectors.none { it.id == code || Text.key(it.name) == key }) { "Já existe um setor com esse nome" }
+        return true
+    }
 }
 
 /** Troca num setor já cadastrado: a marca de etapa da produção, a de corte a laser e os parâmetros; nulo mantém o que está. */

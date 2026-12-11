@@ -169,6 +169,7 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
             setFeedback({ ...quiet, notice: "Apontamento estornado." });
             read.refresh();
           }}
+          started={() => setFeedback(quiet)}
         />
       </div>
     </div>

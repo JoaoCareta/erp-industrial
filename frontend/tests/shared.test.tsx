@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../packages/access/src/domain/actionLabels";
 import { fromSearch, toSearch } from "../packages/app/src/navigation";
@@ -20,6 +20,7 @@ import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/sr
 import { money } from "../packages/shared/src/format/money";
 import { displayQuantity, entryCovering } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
+import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
 import type { Route } from "../packages/shared/src/navigation/routes";
 import { keyed } from "../packages/shared/src/ui/keyed";
 
@@ -220,6 +221,28 @@ test("refresh mantém o valor na tela até a nova leitura; reload volta a consul
   expect(result.current.value).toBeNull();
 });
 
+test("a leitura recusada com o motivo do servidor guarda o motivo; a lista paginada fica de pé, vazia e com o aviso", async () => {
+  const refuse = (status: number, message?: string) => () => Promise.reject(new ApiError(status, message));
+  const filter = renderHook(() => useRead<string>(refuse(400, "Busque com até 100 caracteres."), "path"));
+  await waitFor(() => expect(filter.result.current.value).toBe("error"));
+  expect(filter.result.current.refusal).toBe("Busque com até 100 caracteres.");
+  for (const [status, message] of [
+    [500, "Falha"],
+    [403, "Acesso negado"],
+    [400, undefined],
+  ] as const) {
+    const other = renderHook(() => useRead<string>(refuse(status, message), "path"));
+    await waitFor(() => expect(other.result.current.value).toBe("error"));
+    expect(other.result.current.refusal).toBeNull();
+  }
+  const paged = renderHook(() => usePagedRead<string>(refuse(400, "Confira o período."), "list"));
+  await waitFor(() => expect(paged.result.current.items).toEqual([]));
+  const nav = render(<>{paged.result.current.nav}</>);
+  expect(nav.getByRole("alert").textContent).toBe("Confira o período.");
+  const failed = renderHook(() => usePagedRead<string>(refuse(503), "list"));
+  await waitFor(() => expect(failed.result.current.items).toBe("error"));
+});
+
 test("a mensagem do domínio vem só do corpo do contrato; o corpo padrão do servidor usa o texto da tela", async () => {
   const api = createHttpClient({ token: () => Promise.resolve("t"), onAccessLost: () => {} });
   const reply = (status: number, body: unknown) =>
@@ -252,4 +275,42 @@ describe("formatos e chaves", () => {
   test("chave pelo conteúdo numera as repetições", () => {
     expect(keyed(["Corte", "Dobra", "Corte"], (s) => s).map((k) => k.key)).toEqual(["Corte", "Dobra", "Corte\n2"]);
   });
+});
+
+/** Revalidação: o campo que a tela recusa (`aria-invalid="true"`) tem a borda de erro em todas as telas, numa regra só. */
+test("o campo recusado tem a borda de erro do base.css, sem regra repetida nos contextos", () => {
+  const css = (file: string) => readFileSync(resolve(__dirname, "../packages", file), "utf8").replace(/\s+/g, " ");
+  expect(css("shared/src/ui/base.css")).toContain(
+    ':is(input, select, textarea)[aria-invalid="true"] { border-color: #ffb7af; }',
+  );
+  expect(css("shared/src/ui/base.css")).toContain(".field-refusal {");
+  for (const file of ["costs/src/costs.css", "engineering/src/engineering.css"]) {
+    expect(css(file)).not.toContain("aria-invalid");
+    expect(css(file)).not.toContain(".field-refusal");
+  }
+});
+
+/** Revalidação R3AN04: o nome longo sem espaço quebra na memória do custo, sem esticar a página no celular. */
+test("a memória do custo quebra o nome longo dentro da caixa", () => {
+  const css = readFileSync(resolve(__dirname, "../packages/costs/src/costs.css"), "utf8").replace(/\s+/g, " ");
+  expect(css).toContain(".cost-columns section, .cost-config, .quote-memory { overflow-wrap: anywhere; }");
+});
+
+/** Revalidação (item 7): nenhuma tabela parte palavra; toda tabela da tela rola na própria caixa, sem esticar a página. */
+test("toda tabela rola na própria caixa e a célula não parte palavra", () => {
+  const packages = resolve(__dirname, "../packages");
+  const flat = (file: string) => readFileSync(resolve(packages, file), "utf8").replace(/\s+/g, " ");
+  expect(flat("shared/src/ui/base.css")).toContain(
+    "td, th { text-align: left; padding: 0.65rem; border-bottom: 1px solid var(--edge); overflow-wrap: normal; }",
+  );
+  expect(flat("shared/src/ui/base.css")).toContain(
+    ".table-scroll { position: relative; max-width: 100%; overflow-x: auto; }",
+  );
+  const boxes =
+    /table-scroll|industrial-table|stock-ledger|shift-table-scroll|ua-history|print-routing|component-table|weekly-table/;
+  const tables = readdirSync(packages, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".tsx") && !file.includes("node_modules"))
+    .filter((file) => flat(file).includes("<table"));
+  expect(tables.length).toBeGreaterThan(10);
+  expect(tables.filter((file) => !boxes.test(flat(file)))).toEqual([]);
 });

@@ -1,9 +1,11 @@
 import React from "react";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { minorUnits, money } from "@erp/shared/format/money";
+import { orderNumber } from "@erp/shared/format/order";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { correctInternalEstimate, costPaths, estimateInternalCost, type Valuation } from "../api";
@@ -89,13 +91,8 @@ function Costed({ cost, unitCode }: Readonly<{ cost: Valuation & { estimatedUnit
           <ul>
             {cost.consumptions.map((c) => (
               <li key={c.movementId}>
-                OS {c.orderId} · Apontamento {c.reportId}
-                {" · " +
-                  displayQuantity(c.quantity, unitCode) +
-                  " · " +
-                  money(c.value) +
-                  " · Ajuste " +
-                  money(c.adjustment)}
+                {[orderNumber(c.orderNumber), displayQuantity(c.quantity, unitCode), money(c.value)].join(" · ")}
+                {" · Ajuste " + money(c.adjustment)}
               </li>
             ))}
           </ul>
@@ -111,32 +108,36 @@ function CostBody({ orderId, unitCode, canEstimate, result }: Readonly<Omit<Prop
   if (cost === "error")
     return <ReadError retry={result.reload} message="Não foi possível carregar os dados da produção." />;
   if (!cost) return <StatusLine>Consultando custos…</StatusLine>;
-  if (cost.estimatedUnitCost !== null)
-    return (
-      <>
-        <Costed cost={{ ...cost, estimatedUnitCost: cost.estimatedUnitCost }} unitCode={unitCode} />
-        {cost.finalTotal === null && <EstimateCorrection orderId={orderId} result={result} />}
-      </>
-    );
+  const { estimatedUnitCost } = cost;
+  // Os valores tomam o lugar do formulário, e a área mantém a confirmação da estimativa registrada logo abaixo deles.
   return (
     <>
-      <p>Estimativa aguardando registro.</p>
+      {estimatedUnitCost === null ? (
+        <p>Estimativa aguardando registro.</p>
+      ) : (
+        <Costed cost={{ ...cost, estimatedUnitCost }} unitCode={unitCode} />
+      )}
       {canEstimate && (
-        <EntryForm
-          command={"costs.estimate:" + orderId}
-          label="Registrar estimativa"
-          fields={[
-            {
-              name: "unitCost",
-              label: "Custo provisório por unidade (R$)",
-              kind: "money",
-              defaultValue: cost.suggestion?.unitCost.replace(".", ","),
-            },
-            { name: "source", label: "Origem da estimativa", maxLength: 500, defaultValue: cost.suggestion?.source },
-          ]}
-          submit={(_, v) => estimateInternalCost(api, orderId, v)}
-          done={result.refresh}
-        />
+        <EntryArea open={estimatedUnitCost === null}>
+          <EntryForm
+            command={"costs.estimate:" + orderId}
+            label="Registrar estimativa"
+            fields={[
+              {
+                name: "unitCost",
+                label: "Custo provisório por unidade (R$)",
+                kind: "money",
+                defaultValue: cost.suggestion?.unitCost.replace(".", ","),
+              },
+              { name: "source", label: "Origem da estimativa", maxLength: 500, defaultValue: cost.suggestion?.source },
+            ]}
+            submit={(_, v) => estimateInternalCost(api, orderId, v)}
+            done={result.refresh}
+          />
+        </EntryArea>
+      )}
+      {estimatedUnitCost !== null && cost.finalTotal === null && (
+        <EstimateCorrection orderId={orderId} result={result} />
       )}
     </>
   );

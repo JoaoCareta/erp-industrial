@@ -1,7 +1,6 @@
 import React, { useRef, useState } from "react";
 import { orderNumber } from "@erp/production";
-import { INT_MAX } from "@erp/shared/commands/intent";
-import { kits } from "@erp/shared/format/quantity";
+import { KITS_MAX, KITS_RANGE, kits } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useNavigate, useAllowed } from "@erp/shared/session/PlantSession";
@@ -30,6 +29,47 @@ function SimulationResult(
       {order && simulated > order.remaining && <p>A OS permite separar até {kits(order.remaining)}.</p>}
       <button onClick={clear}>Limpar simulação</button>
     </output>
+  );
+}
+
+type FormProps = {
+  order?: AssemblyOrder;
+  count: string;
+  input: React.RefObject<HTMLInputElement | null>;
+  change: (count: string) => void;
+  simulate: () => void;
+};
+
+/** Kits para simular: inteiro de 1 até o teto de kits de um lançamento, com uma OS escolhida. */
+function SimulationForm({ order, count, input, change, simulate }: Readonly<FormProps>) {
+  return (
+    <form
+      className="assembly-simulation"
+      onSubmit={(e) => {
+        e.preventDefault();
+        simulate();
+      }}
+    >
+      <label>
+        Kits para simular{" "}
+        <input
+          ref={input}
+          type="number"
+          min="1"
+          max={KITS_MAX}
+          step="1"
+          required
+          disabled={!order}
+          value={count}
+          onChange={(e) => change(e.target.value)}
+        />
+      </label>
+      {Number(count) > KITS_MAX && <p role="alert">{KITS_RANGE}</p>}
+      <button type="submit" disabled={!order}>
+        Simular separação
+      </button>
+      {!order && <small>Selecione uma OS para simular a separação.</small>}
+    </form>
   );
 }
 
@@ -82,35 +122,16 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
               </label>
             )
           )}
-          <form
-            className="assembly-simulation"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSimulated(Number(count));
+          <SimulationForm
+            order={order}
+            count={count}
+            input={input}
+            change={(next) => {
+              setCount(next);
+              setSimulated(0);
             }}
-          >
-            <label>
-              Kits para simular{" "}
-              <input
-                ref={input}
-                type="number"
-                min="1"
-                max={INT_MAX}
-                step="1"
-                required
-                disabled={!order}
-                value={count}
-                onChange={(e) => {
-                  setCount(e.target.value);
-                  setSimulated(0);
-                }}
-              />
-            </label>
-            <button type="submit" disabled={!order}>
-              Simular separação
-            </button>
-            {!order && <small>Selecione uma OS para simular a separação.</small>}
-          </form>
+            simulate={() => setSimulated(Number(count))}
+          />
           {simulated > 0 && (
             <SimulationResult capacity={capacity} simulated={simulated} order={order} clear={() => clear()} />
           )}

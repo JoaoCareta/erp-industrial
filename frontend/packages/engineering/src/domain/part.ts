@@ -7,6 +7,7 @@ import {
   typedDecimal,
   typedNumber,
 } from "@erp/shared/domain/decimal";
+import { moneyValue } from "@erp/shared/format/money";
 import type { Catalog, Item } from "./catalog";
 import { cuttingStep } from "./cutting";
 import { editRoute, type Piece, type RouteSector, type RouteStep } from "./sheet";
@@ -88,7 +89,7 @@ export function inputsAt(editor: EditablePart, all: Catalog, step: string): stri
       const unit = all.unit.find((u) => u.id === line.unitId)?.value.code ?? "";
       const amount = line.plate
         ? "placa do corte"
-        : `${Number(line.perPiece).toLocaleString("pt-BR")} ${unit} por peça`;
+        : `${Number(moneyValue(line.perPiece)).toLocaleString("pt-BR")} ${unit} por peça`;
       return `${material} · ${amount}`;
     });
 }

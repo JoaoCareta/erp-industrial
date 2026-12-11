@@ -6,10 +6,13 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useNavigate, usePermission } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import {
+  closedMaterial,
   missing,
   isNegative,
+  perUnit,
   shortageText,
   subproductOrders,
+  type ConsumptionSummary,
   type MaterialAvailability,
   type DraftShortage,
   type Order,
@@ -73,20 +76,21 @@ export function ShortageAlert({ rows }: Readonly<{ rows: Availability }>) {
 function Planned({ order, rows }: Readonly<{ order: Order; rows: Availability }>) {
   return order.materials.map((m) => {
     const known = Array.isArray(rows) ? rows.find((r) => r.materialId === m.materialId) : undefined;
-    return <PlannedMaterial key={m.materialId} material={m} known={known} />;
+    return <PlannedMaterial key={m.materialId} material={m} known={known} unit={perUnit(order)} />;
   });
 }
 
 function PlannedMaterial({
   material: m,
   known,
-}: Readonly<{ material: Order["materials"][number]; known?: MaterialAvailability }>) {
+  unit,
+}: Readonly<{ material: Order["materials"][number]; known?: MaterialAvailability; unit: string }>) {
   return (
     <div className="order-material">
       <h3>{m.name}</h3>
       <dl>
         <div>
-          <dt>Por kit</dt>
+          <dt>{"Por " + unit}</dt>
           <dd>{displayQuantity(m.perKit, m.unitCode)}</dd>
         </div>
         <div>
@@ -116,20 +120,30 @@ function PlannedMaterial({
   );
 }
 
-function Reserved({ order, progress }: Readonly<{ order: Order; progress: Progress }>) {
+type Summary = ConsumptionSummary | "error" | null;
+
+/** Na OS encerrada, com o Consumo já lido, cada material diz também a perda do encerramento e o devolvido. */
+function Reserved({ order, progress, summary }: Readonly<{ order: Order; progress: Progress; summary: Summary }>) {
   if (progress.value === "error") return <ProductionError retry={progress.reload} />;
   if (!progress.value) return <StatusLine>Consultando reservas…</StatusLine>;
+  const ended = order.status === "closed" && summary && summary !== "error" ? summary : null;
   return progress.value.materials.map((m) => (
     <MaterialTotals
       key={m.materialId}
       material={m}
       perKit={order.materials.find((line) => line.materialId === m.materialId)?.perKit}
+      unit={perUnit(order)}
+      closed={ended ? closedMaterial(m, ended) : undefined}
     />
   ));
 }
 
-/** Antes da liberação mostra o necessário; depois, a reserva e o consumo apontado. */
-export function OrderMaterials({ order, progress }: Readonly<{ order: Order; progress: Progress }>) {
+/** Antes da liberação mostra o necessário; depois, a reserva e o consumo apontado e, encerrada, o devolvido. */
+export function OrderMaterials({
+  order,
+  progress,
+  summary,
+}: Readonly<{ order: Order; progress: Progress; summary: Summary }>) {
   const hasMaterials = order.materials.length > 0;
   const draft = order.status === "draft" && hasMaterials;
   const availability = useRead<MaterialAvailability[]>(useApi(), draft ? productionPaths.materials(order.id) : null);
@@ -140,8 +154,8 @@ export function OrderMaterials({ order, progress }: Readonly<{ order: Order; pro
         {!hasMaterials && <p>Esta ficha não exige reserva de material.</p>}
         {draft && Array.isArray(availability.value) && <ShortageNotice items={missing(availability.value)} actions />}
         {order.status === "released" && <ShortageNotice items={order.shortages ?? []} actions />}
-        {order.status === "released" && hasMaterials ? (
-          <Reserved order={order} progress={progress} />
+        {order.status !== "draft" && hasMaterials ? (
+          <Reserved order={order} progress={progress} summary={summary} />
         ) : (
           <Planned order={order} rows={availability.value} />
         )}

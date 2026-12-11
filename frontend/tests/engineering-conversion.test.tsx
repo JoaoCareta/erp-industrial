@@ -160,15 +160,10 @@ test("a quantidade inválida não sai da tela e a recusa diz de qual peça é; c
   expect(
     screen.getByText("Chalé: Insumo 1: informe a quantidade por peça com até 12 dígitos inteiros e 2 casas decimais."),
   ).toBeTruthy();
-  // ADR 0016: a quantidade com mais de duas casas também não sai da tela, com a recusa do servidor.
-  fireEvent.change(within(chaletPart).getByLabelText("Quantidade por peça", { exact: true }), {
-    target: { value: "0.125" },
-  });
-  await act(async () => {
-    fireEvent.submit(form);
-  });
-  expect(write).not.toHaveBeenCalled();
-  expect(screen.getByText("Chalé: Informe no máximo 2 casas decimais")).toBeTruthy();
+  // ADR 0016: a quantidade tem no máximo duas casas; a 3ª é cortada enquanto se digita, como no dinheiro.
+  const perPiece = within(chaletPart).getByLabelText<HTMLInputElement>("Quantidade por peça", { exact: true });
+  fireEvent.change(perPiece, { target: { value: "0.125" } });
+  expect(perPiece.value).toBe("0,12");
   fireEvent.click(within(form).getByRole("button", { name: "Cancelar conversão" }));
   expect(screen.queryByRole("form", { name: "Converter para fichas de peça" })).toBeNull();
   expect(button("Editar composição")).toBeTruthy();

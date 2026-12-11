@@ -1,8 +1,10 @@
+import { counted } from "@erp/shared/domain/plural";
 import { kits } from "@erp/shared/format/quantity";
 import React, { useState } from "react";
 import { formatDate } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
+import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { adjust, cancelSale, inspect, salesPaths, ship, type Dispatch, type Sale } from "../api";
@@ -24,48 +26,54 @@ function DispatchOperations({ sale, dispatch, done }: Readonly<{ sale: Sale; dis
   return (
     <>
       <p>
-        {dispatch.quantity} expedidos · {dispatch.adjusted} estornados · {dispatch.inspected} inspecionados
+        {counted(dispatch.quantity, "expedido", "expedidos")} · {counted(dispatch.adjusted, "estornado", "estornados")}{" "}
+        · {counted(dispatch.inspected, "inspecionado", "inspecionados")}
       </p>
-      {canSell && dispatch.adjusted < dispatch.quantity && (
-        <details>
-          <summary>Estorno comercial</summary>
-          <EntryForm
-            key={dispatch.id}
-            command={"sales.adjust:" + sale.id + ":" + dispatch.id}
-            label="Reconhecer estorno"
-            fields={[
-              date("Data do estorno"),
-              count("quantity", "Kits estornados", "1", dispatch.quantity - dispatch.adjusted),
-              reason("Motivo do estorno"),
-            ]}
-            submit={(id, v) => adjust(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
-            done={done}
-          />
-        </details>
+      {canSell && (
+        <EntryArea key={"adjust:" + dispatch.id} open={dispatch.adjusted < dispatch.quantity}>
+          <details>
+            <summary>Estorno comercial</summary>
+            <EntryForm
+              command={"sales.adjust:" + sale.id + ":" + dispatch.id}
+              label="Reconhecer estorno"
+              fields={[
+                date("Data do estorno"),
+                count("quantity", "Kits estornados", "1", dispatch.quantity - dispatch.adjusted),
+                reason("Motivo do estorno"),
+              ]}
+              submit={(id, v) => adjust(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
+              done={done}
+            />
+          </details>
+        </EntryArea>
       )}
-      {canInspect && dispatch.inspected < dispatch.quantity && (
-        <details>
-          <summary>Inspeção física da devolução</summary>
-          <EntryForm
-            key={dispatch.id}
-            command={"sales.inspect:" + sale.id + ":" + dispatch.id}
-            label="Registrar inspeção"
-            fields={[
-              date("Data da inspeção"),
-              count("good", "Aproveitáveis"),
-              count("damaged", "Avariados"),
-              reason("Motivo da inspeção"),
-            ]}
-            submit={(id, v) => inspect(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
-            done={done}
-          />
-        </details>
+      {canInspect && (
+        <EntryArea key={"inspect:" + dispatch.id} open={dispatch.inspected < dispatch.quantity}>
+          <details>
+            <summary>Inspeção física da devolução</summary>
+            <EntryForm
+              command={"sales.inspect:" + sale.id + ":" + dispatch.id}
+              label="Registrar inspeção"
+              fields={[
+                date("Data da inspeção"),
+                count("good", "Aproveitáveis"),
+                count("damaged", "Avariados"),
+                reason("Motivo da inspeção"),
+              ]}
+              submit={(id, v) => inspect(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
+              done={done}
+            />
+          </details>
+        </EntryArea>
       )}
     </>
   );
 }
 
-/** Expedição, cancelamento antes da saída, estorno comercial e inspeção física por expedição. */
+/**
+ * Expedição, cancelamento antes da saída, estorno comercial e inspeção física por expedição. A última expedição, o
+ * cancelamento, o último estorno e a última inspeção tiram o formulário da tela, e a confirmação fica no lugar.
+ */
 export function SaleOperations({
   sale,
   refresh,
@@ -88,8 +96,8 @@ export function SaleOperations({
   };
   return (
     <>
-      {canSell && sale.status === "confirmed" && (
-        <>
+      {canSell && (
+        <EntryArea open={sale.status === "confirmed"}>
           <EntryForm
             command={"sales.ship:" + sale.id}
             label="Registrar expedição"
@@ -109,7 +117,7 @@ export function SaleOperations({
               />
             </details>
           )}
-        </>
+        </EntryArea>
       )}
       {dispatch && (
         <>
@@ -118,7 +126,7 @@ export function SaleOperations({
             <select value={dispatch.id} onChange={(e) => setActive(e.target.value)}>
               {shipments.value.map((d) => (
                 <option value={d.id} key={d.id}>
-                  {formatDate(d.date)} · {kits(d.quantity)} · {d.id}
+                  {formatDate(d.date)} · {kits(d.quantity)}
                 </option>
               ))}
             </select>

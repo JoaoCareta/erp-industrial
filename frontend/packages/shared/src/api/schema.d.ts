@@ -867,6 +867,11 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Chave de reenvio: só o reenvio com ela devolve o setor gravado
+                         */
+                        id?: string;
                         name: string;
                         /** @default true */
                         productionStep?: boolean;
@@ -9879,11 +9884,17 @@ export interface components {
             actions: {
                 key: components["schemas"]["PermissionKey"];
                 label: string;
+                /** @description A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada. */
+                bySector: boolean;
             }[];
             fields: {
                 key: components["schemas"]["PermissionKey"];
                 label: string;
+                /** @description A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada. */
+                bySector: boolean;
             }[];
+            /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
+            bySector: boolean;
         };
         DirectoryPerson: {
             /** Format: uuid */
@@ -10051,6 +10062,8 @@ export interface components {
              * @description Número da OS do movimento de sistema; ausente nos manuais
              */
             orderNumber?: number;
+            /** @description O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS */
+            reversible: boolean;
         };
         /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
         PartEntryPage: {
@@ -10104,6 +10117,10 @@ export interface components {
              * @description Pede a página seguinte; nulo na última
              */
             next: number | null;
+            /** @description Nome de cada pessoa que o alvo ou o motivo citam pelo id, e o dos perfis, equipes e setores já excluídos */
+            names: {
+                [key: string]: string;
+            };
         };
         AuditEntry: {
             /** Format: int64 */
@@ -10284,6 +10301,8 @@ export interface components {
             automatic?: components["schemas"]["StockQuantity"];
             /** @description Soma dos ajustes do operador: a perda positiva, a sobra negativa; na OS antiga, o consumo informado. consumed = automatic + adjusted */
             adjusted?: string;
+            /** @description A falta que resta do material na OS liberada com falta, enquanto ela espera (o necessário menos o que a reserva já cobre); ausente nas outras OS. Nessa OS, initial é o que a reserva cobriu, no máximo o necessário */
+            shortage?: components["schemas"]["StockQuantity"];
         };
         StageReportEntry: {
             /** Format: uuid */
@@ -11615,6 +11634,11 @@ export interface components {
         ValuedUse: {
             /** Format: uuid */
             orderId: string;
+            /**
+             * Format: int64
+             * @description O número da OS do consumo na unidade, que a tela mostra no lugar do identificador.
+             */
+            orderNumber: number;
             /** Format: uuid */
             reportId: string;
             /** Format: uuid */

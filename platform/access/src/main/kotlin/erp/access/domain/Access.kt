@@ -8,14 +8,7 @@ import java.util.UUID
 const val DEFAULT_TIME_ZONE = "America/Sao_Paulo"
 
 /** Setor da unidade; o que não é etapa da produção (administrativo, comercial) fica fora do roteiro da Engenharia. */
-data class Sector(val id: String, val name: String, val productionStep: Boolean = true) {
-    /** Uma criação repetida com o mesmo setor devolve o já criado; outro setor com o mesmo código ou nome é conflito. */
-    fun isNewAmong(sectors: List<Sector>): Boolean {
-        if (this in sectors) return false
-        ensureNoConflict(sectors.none { it.id == id || it.name.equals(name, ignoreCase = true) }) { "Já existe um setor com esse nome" }
-        return true
-    }
-}
+data class Sector(val id: String, val name: String, val productionStep: Boolean = true)
 
 fun requireSectorUnused(inUse: Boolean) = ensureNoConflict(!inUse) { "Setor em uso por equipes ou regras pessoais" }
 

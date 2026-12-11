@@ -1,5 +1,6 @@
 import React from "react";
-import { TYPED_STEP } from "@erp/shared/domain/decimal";
+import { moneyText } from "@erp/shared/format/money";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { itemsOf, type Catalog, type Kind } from "../domain/catalog";
 import { blankSubproductLine, type EditableSubproduct, type SubproductLine } from "../domain/subproduct";
@@ -35,14 +36,7 @@ function MaterialFields({ line, legend, all, replace, remove, onCatalog }: Reado
       />
       <label>
         Quantidade por unidade{" "}
-        <input
-          type="number"
-          min={TYPED_STEP}
-          step={TYPED_STEP}
-          required
-          value={line.perUnit}
-          onChange={(e) => replace({ ...line, perUnit: e.target.value })}
-        />
+        <AmountInput required value={moneyText(line.perUnit)} onValue={(perUnit) => replace({ ...line, perUnit })} />
       </label>
       <span className="sheet-line-unit">{all.unit.find((u) => u.id === line.unitId)?.value.code}</span>
       <button type="button" className="sheet-line-remove" onClick={remove}>

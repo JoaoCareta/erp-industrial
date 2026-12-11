@@ -53,18 +53,33 @@ export function parseCsv(text: string): RecordLine[] {
   return records;
 }
 
+/**
+ * O código como o Cadastros o compara (`Text.key` e a coluna `code_key` do servidor): sem caixa e sem acento. O `b-mdf` é o
+ * `B-MDF` já cadastrado, e o servidor o recusa como "Código já cadastrado".
+ */
+const codeKey = (code: string) =>
+  code
+    .normalize("NFD")
+    .replaceAll(/\p{M}+/gu, "")
+    .toLowerCase();
+
+/** Cadastros pela chave do código. */
+const byCode = (references: Reference[]) => new Map(references.map((r) => [codeKey(r.value.code), r]));
+
 function occurrencesByCode(rows: RecordLine[]): Map<string, number[]> {
   const occurrences = new Map<string, number[]>();
   for (const { fields, line } of rows) {
     if (fields.length !== HEADER.length) throw new Error("Esperadas três colunas na linha " + line);
-    occurrences.set(fields[0], [...(occurrences.get(fields[0]) ?? []), line]);
+    const key = codeKey(fields[0]);
+    occurrences.set(key, [...(occurrences.get(key) ?? []), line]);
   }
   return occurrences;
 }
 
 function catalogResult(code: string, name: string, unit: Reference, materials: Map<string, Reference>): string {
-  const material = materials.get(code);
+  const material = materials.get(codeKey(code));
   if (!material) return "Material novo";
+  if (material.value.code !== code) return "Código já cadastrado como " + material.value.code;
   if (!material.value.active) return "Material inativo";
   if (material.value.unitId !== unit.id) return "Unidade divergente";
   return material.value.name === name ? "Confere" : "Descrição divergente";
@@ -77,18 +92,18 @@ export function compareFile(text: string, materials: Reference[], units: Referen
     throw new Error("Use o cabeçalho código,descrição,unidade");
   }
   const occurrences = occurrencesByCode(rows);
-  const materialByCode = new Map(materials.map((m) => [m.value.code, m]));
-  const unitByCode = new Map(units.map((u) => [u.value.code, u]));
+  const materialByCode = byCode(materials);
+  const unitByCode = byCode(units);
   function classify([code, name, symbol]: string[]): string {
     if (!code)
       return materials.filter((m) => m.value.name === name).length > 1
         ? "Descrição ambígua. Informe o código"
         : "Informe o código";
-    const lines = occurrences.get(code) ?? [];
+    const lines = occurrences.get(codeKey(code)) ?? [];
     if (lines.length > 1) return "Código repetido nas linhas " + lines.join(", ");
     if (!name) return "Informe a descrição";
     if (!symbol) return "Informe a unidade";
-    const unit = unitByCode.get(symbol);
+    const unit = unitByCode.get(codeKey(symbol));
     if (!unit) return "Unidade desconhecida";
     if (!unit.value.active) return "Unidade inativa";
     return catalogResult(code, name, unit, materialByCode);

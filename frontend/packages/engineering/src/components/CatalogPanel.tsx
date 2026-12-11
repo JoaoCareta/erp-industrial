@@ -16,7 +16,7 @@ import {
   type Kind,
   type PhotoChange,
 } from "../domain/catalog";
-import { ActiveCheckbox, ReferenceSelects, SaveFeedback, TextInput, useSaveFeedback } from "./CatalogFields";
+import { ActiveCheckbox, CodeInput, ReferenceSelects, SaveFeedback, TextInput, useSaveFeedback } from "./CatalogFields";
 import { ItemPhotoField } from "./ItemPhotoField";
 import { useMaterialPrice } from "./MaterialPriceField";
 import { CatalogList } from "./CatalogList";
@@ -57,7 +57,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
   const [photo, setPhoto] = useState<PhotoChange>();
   // A chave remonta o campo de foto, descartando leitura e erro do arquivo anterior.
   const [photoEditor, setPhotoEditor] = useState(0);
-  const { feedback, saving, send } = useSaveFeedback();
+  const { feedback, saving, send, clear } = useSaveFeedback();
   const stored = storedKind(kind);
   const editing = all[stored].find((i) => i.id === id);
   const unitCode = all.unit.find((u) => u.id === value.unitId)?.value.code;
@@ -87,11 +87,13 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
       <h2>Cadastros</h2>
       <button onClick={close}>Fechar cadastros</button>
       <form
+        onChange={clear}
         onSubmit={(e) => {
           e.preventDefault();
           const classified = withClassification(kind, value);
           const done = (editing ? "Alterações salvas: " : "Cadastro salvo: ") + value.code + " · " + value.name;
-          const saved = save(stored, id, photo === undefined ? classified : { ...classified, photo });
+          const body = photo === undefined ? classified : { ...classified, photo };
+          const saved = price.check().then(() => save(stored, id, body));
           send(
             saved.then((item) => price.save(item, reset)),
             (note) => done + note,
@@ -109,7 +111,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
         />
         {canEdit && (
           <>
-            <TextInput label="Código" value={value.code} max={40} set={(code) => setValue({ ...value, code })} />
+            <CodeInput value={value.code} feedback={feedback} set={(code) => setValue({ ...value, code })} />
             <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
             {kind === "unit" && (
               <TextInput

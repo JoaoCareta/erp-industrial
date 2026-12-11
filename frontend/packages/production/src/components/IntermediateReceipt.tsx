@@ -1,8 +1,10 @@
 import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
-import { displayQuantity } from "@erp/shared/format/quantity";
+import { pluralOf } from "@erp/shared/domain/plural";
+import { displayQuantity, integerFormat } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { productionPaths, receiveIntermediate, type InternalBalance, type ReceiptLine } from "../api";
 import type { OutputMaterial } from "../domain/order";
@@ -29,6 +31,16 @@ function Totals({ balance, unit }: Readonly<{ balance: InternalBalance; unit: st
     </dl>
   );
 }
+
+/** Uma conferência registrada: "2 C-PL aprovadas · 1 perdida", na unidade do intermediário e no singular com 1. */
+const checked = (line: ReceiptLine, unit: string) =>
+  displayQuantity(String(line.quantity), unit) +
+  " " +
+  pluralOf(line.quantity, "aprovada", "aprovadas") +
+  " · " +
+  integerFormat.format(line.lost) +
+  " " +
+  pluralOf(line.lost, "perdida", "perdidas");
 
 /** Falha de leitura com nova tentativa, ou a consulta em andamento. */
 function Waiting({ failed, retry }: Readonly<{ failed: boolean; retry: () => void }>) {
@@ -57,32 +69,34 @@ export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Re
       {ready?.b && ready.l ? (
         <>
           <Totals balance={ready.b} unit={output.unitCode} />
-          {canReceive && ready.b.remaining > 0 && (
-            <EntryForm
-              command={"production.internal:" + orderId}
-              label="Confirmar conferência"
-              fields={[
-                {
-                  name: "quantity",
-                  label: "Unidades aprovadas",
-                  kind: "integer",
-                  min: "0",
-                  max: String(ready.b.remaining),
-                },
-                {
-                  name: "lost",
-                  label: "Unidades com avaria",
-                  kind: "integer",
-                  min: "0",
-                  max: String(ready.b.remaining),
-                  defaultValue: "0",
-                },
-              ]}
-              submit={(key, v) =>
-                receiveIntermediate(api, orderId, key, { quantity: Number(v.quantity), lost: Number(v.lost) })
-              }
-              done={reload}
-            />
+          {canReceive && (
+            <EntryArea open={ready.b.remaining > 0}>
+              <EntryForm
+                command={"production.internal:" + orderId}
+                label="Confirmar conferência"
+                fields={[
+                  {
+                    name: "quantity",
+                    label: "Unidades aprovadas",
+                    kind: "integer",
+                    min: "0",
+                    max: String(ready.b.remaining),
+                  },
+                  {
+                    name: "lost",
+                    label: "Unidades com avaria",
+                    kind: "integer",
+                    min: "0",
+                    max: String(ready.b.remaining),
+                    defaultValue: "0",
+                  },
+                ]}
+                submit={(key, v) =>
+                  receiveIntermediate(api, orderId, key, { quantity: Number(v.quantity), lost: Number(v.lost) })
+                }
+                done={reload}
+              />
+            </EntryArea>
           )}
           {ready.l.length > 0 && (
             <details>
@@ -91,7 +105,7 @@ export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Re
                 {ready.l.map((l) => (
                   <li key={l.id}>
                     <time dateTime={l.receivedAt}>{formatDateTime(l.receivedAt, timeZone)}</time> · {l.actor} ·{" "}
-                    {l.quantity} aprovadas · {l.lost} perdas
+                    {checked(l, output.unitCode)}
                   </li>
                 ))}
               </ul>

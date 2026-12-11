@@ -78,3 +78,37 @@ test("a OS de subproduto traz a estimativa preenchida com o custo calculado da f
   show(["orders.close"], { ...waiting, suggestion: null });
   expect(await screen.findByLabelText("Custo provisório por unidade (R$)")).toHaveProperty("value", "");
 });
+
+test("o consumo vinculado mostra a OS pelo número, nunca pelo identificador interno", async () => {
+  const use = {
+    orderId: "a8608dad-0000-4000-8000-000000000001",
+    orderNumber: 1,
+    reportId: "a8608dad-0000-4000-8000-000000000002",
+    movementId: "m",
+    quantity: "2",
+    value: "50.00",
+    adjustment: "10.00",
+  };
+  show(["orders.close"], { ...valuation, consumptions: [use] });
+  fireEvent.click(await screen.findByText("Custos dos consumos vinculados"));
+  expect(screen.getByText("OS-0001 · 2 PL · R$ 50,00 · Ajuste R$ 10,00")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("a8608dad");
+});
+
+/** Revalidação R2CN01: "Registrar estimativa" mostra a confirmação depois que os valores tomam o lugar do formulário. */
+test("a estimativa registrada confirma mesmo depois que o formulário sai da tela", async () => {
+  let cost: object = { ...valuation, estimateSource: null, estimatedUnitCost: null };
+  const api = vi.fn(async (_path: string, method?: string) => {
+    if (method === "PUT") cost = valuation;
+    return cost;
+  });
+  renderWithPlant(<IntermediateCost orderId="os" unitCode="PL" canEstimate revision={0} />, {
+    api,
+    actions: ["orders.close"],
+  });
+  fireEvent.change(await screen.findByLabelText("Custo provisório por unidade (R$)"), { target: { value: "0,03" } });
+  fireEvent.change(screen.getByLabelText("Origem da estimativa"), { target: { value: "Ensaio" } });
+  fireEvent.submit(screen.getByRole("button", { name: "Registrar estimativa" }).closest("form") as HTMLFormElement);
+  await waitFor(() => expect(screen.queryByLabelText("Custo provisório por unidade (R$)")).toBeNull());
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+});

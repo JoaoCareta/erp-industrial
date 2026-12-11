@@ -1,10 +1,11 @@
 import React from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { SalesPage } from "../packages/sales/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
+import { ApiError } from "../packages/shared/src/api/http";
 
 const seller: Action[] = ["sales.read", "sales.write"];
 const shipper: Action[] = ["sales.read", "sales.write", "stock.write"];
@@ -39,6 +40,12 @@ test("abre a expedição apontada pela Gestão quando uma venda tem duas saídas
     "second",
   );
   expect(screen.getByText("6 expedidos · 2 estornados · 0 inspecionados")).toBeTruthy();
+  // A remessa aparece pela data e pela quantidade, nunca pelo identificador interno.
+  expect(
+    within(screen.getByRole("combobox", { name: "Expedição" }))
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["24/11/2026 · 4 kits", "25/11/2026 · 6 kits"]);
   fireEvent.change(screen.getByRole("combobox", { name: "Expedição" }), { target: { value: "first" } });
   expect(await screen.findByText("4 expedidos · 0 estornados · 0 inspecionados")).toBeTruthy();
 });
@@ -277,6 +284,9 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
     );
   }
   await enter({ "Data da expedição": "2026-11-24", "Kits a expedir": "10" }, "Registrar expedição");
+  // Revalidação R2CN01: a venda toda expedida tira o formulário, e a confirmação fica no lugar dele.
+  await waitFor(() => expect(screen.queryByLabelText("Kits a expedir")).toBeNull());
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
   await enter(
     { "Data do estorno": "2026-11-26", "Kits estornados": "2", "Motivo do estorno": "Ajuste" },
     "Reconhecer estorno",
@@ -294,6 +304,8 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
       reason: "Devolução",
     }),
   );
+  await waitFor(() => expect(screen.queryByLabelText("Aproveitáveis")).toBeNull());
+  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(3);
 });
 
 test("cancela uma reserva, recupera a leitura de expedições e explica o histórico legado", async () => {
@@ -344,6 +356,9 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
     ),
   );
   expect(await screen.findByRole("heading", { name: /Cancelada/ })).toBeTruthy();
+  // Revalidação R2CN01: o cancelamento tira o formulário e o "Cancelar venda", e a confirmação fica.
+  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  expect(screen.queryByText("Cancelar venda antes da expedição")).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: /Balcão antigo/ }));
   expect(await screen.findByText(/data de expedição não foi informada/)).toBeTruthy();
 });
@@ -399,4 +414,85 @@ test("escolher produto e canal já traz o preço sugerido e calcula as taxas, e 
   fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ unitPrice: "28.00", channelId: "shopee" });
+});
+
+test("a busca recusada mostra o motivo do servidor junto do filtro, e o resto de Vendas fica de pé", async () => {
+  const long = "x".repeat(101);
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
+    if (path.startsWith("sales?q=")) throw new ApiError(400, "Busque com até 100 caracteres");
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  const filter = await screen.findByLabelText("Filtrar por produto, canal ou data");
+  fireEvent.change(filter, { target: { value: long } });
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect(screen.getByLabelText<HTMLInputElement>("Filtrar por produto, canal ou data").value).toBe(long);
+  expect(screen.getByRole("table", { name: "Estoque de acabados" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+});
+
+test("a expedição de 1 kit diz cada número no singular", async () => {
+  const sale = {
+    id: "sale",
+    date: "2026-11-23",
+    productId: "p",
+    channel: "Loja",
+    quantity: 1,
+    shipped: 1,
+    status: "shipped",
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales") return { items: [sale], next: null };
+    if (path === "sales/sale") return sale;
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 0 } }];
+    return [{ id: "only", date: "2026-11-24", quantity: 1, adjusted: 1, inspected: 1 }];
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api });
+  expect(await screen.findByText("1 expedido · 1 estornado · 1 inspecionado")).toBeTruthy();
+});
+
+test("a venda de R$ 0,00 só é enviada como venda grátis depois de confirmada; com total maior, sem janela", async () => {
+  const productId = crypto.randomUUID();
+  const puts: unknown[] = [];
+  const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
+    if (path === "sales/products") return [{ productId, name: "Vila", balance: { available: 30 } }];
+    if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    if (method === "PUT") {
+      puts.push(data);
+      return { ...(data as object), id: "v" + puts.length, total: "0.00" };
+    }
+    return { items: [], next: null };
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  await screen.findByRole("option", { name: "Vila" });
+  const fill = (price: string) => {
+    for (const [label, value] of [
+      ["Produto", productId],
+      ["Canal", "store"],
+      ["Quantidade", "1"],
+      ["Preço unitário (R$)", price],
+      ["Data", "2026-12-11"],
+    ]) {
+      fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+    }
+  };
+  const register = () => fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+  fill("0,00");
+  register();
+  const dialog = await screen.findByRole("dialog", { name: "Registrar venda grátis?" });
+  expect(dialog.textContent).toContain("O total desta venda é R$ 0,00.");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Voltar" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(puts).toEqual([]);
+  expect((screen.getByLabelText("Preço unitário (R$)") as HTMLInputElement).value).toBe("0,00");
+  register();
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Registrar venda grátis" }));
+  await waitFor(() => expect(puts).toHaveLength(1));
+  expect(puts[0]).toMatchObject({ unitPrice: "0.00", quantity: 1 });
+  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  fill("0,01");
+  register();
+  await waitFor(() => expect(puts).toHaveLength(2));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

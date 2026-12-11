@@ -115,12 +115,12 @@ class SalesChannelService(
     /** Como [change]: o bloqueio da fábrica vem antes de comparar com o preço gravado. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun changeBasePrice(group: GroupId, plant: PlantId, product: UUID, cents: Long?, actor: Actor): Long? {
-        catalog.product(group, product)
+        val item = catalog.product(group, product)
         SalesChannels.requireBasePrice(cents)
         plants.lock(plant)
         if (channels.basePrice(plant, product) == cents) return cents
         channels.storeBasePrice(group, plant, product, cents)
-        audit.record(actor, AuditedOperation.BASE_PRICE_CHANGE, "$plant/$product", cents.toString())
+        audit.record(actor, AuditedOperation.BASE_PRICE_CHANGE, "$plant/$product", SalesChannels.auditedBasePrice(item.name, cents))
         events.publishEvent(BasePriceChanged(plant, product))
         return cents
     }
@@ -137,14 +137,15 @@ class SalesChannelService(
         val updated = SalesChannels.change(id, current, change)
         if (updated == current.find { it.id == id }) return updated
         channels.store(plant, updated)
-        audit.record(actor, AuditedOperation.CHANNEL_CHANGE, "$plant/$id", change.toString())
+        val name = current.find { it.id == id }?.name ?: updated.name
+        audit.record(actor, AuditedOperation.CHANNEL_CHANGE, "$plant/$id", change.audited(name))
         events.publishEvent(ChannelChanged(plant, id))
         return updated
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun listing(group: GroupId, plant: PlantId, product: UUID, channelId: String, change: ListingChange, actor: Actor): ChannelSettings {
-        catalog.product(group, product)
+        val item = catalog.product(group, product)
         plants.lock(plant)
         val channel = list(plant, product).find { it.id == channelId } ?: missingChannel()
         val updated = channel.withListing(change)
@@ -152,7 +153,7 @@ class SalesChannelService(
         // O canal inicial ainda sem linha gravada ganha a sua antes da condição do produto, que a referencia.
         channels.store(plant, channel)
         channels.storeListing(group, plant, product, updated)
-        audit.record(actor, AuditedOperation.LISTING_CHANGE, "$plant/$product/$channelId", change.toString())
+        audit.record(actor, AuditedOperation.LISTING_CHANGE, "$plant/$product/$channelId", change.audited(item.name, channel.name))
         events.publishEvent(ListingChanged(plant, product, channelId))
         return updated
     }

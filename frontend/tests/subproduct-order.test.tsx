@@ -121,3 +121,33 @@ test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o at
   expect(await within(readOnly).findByRole("region", { name: "Faltam materiais" })).toBeTruthy();
   expect(within(readOnly).queryByRole("button")).toBeNull();
 });
+
+/** Varredura V16: a OS de subproduto anda na unidade do subproduto, e não em kits: "Por PL" e "1 por PL". */
+test("a OS de subproduto mostra o por unidade na unidade do subproduto, e não por kit", async () => {
+  const output = {
+    materialId: "pintada",
+    materialCode: "PBP",
+    materialName: "Placa branca pintada",
+    unitId: "pl",
+    unitCode: "PL",
+  };
+  const subproduct = {
+    ...order,
+    productId: "pintada",
+    productCode: "PBP",
+    productName: "Placa branca pintada",
+    quantity: 2,
+    output,
+    status: "draft",
+    releasedAt: null,
+    shortages: undefined,
+    materials: [{ materialId: "mdf", name: "Placa crua", unitCode: "PL", perKit: "1", required: "2" }],
+    pieces: [{ name: "Placa", perKit: 1, steps: ["Pintura"] }],
+  };
+  portal(subproduct);
+  const materials = await openOrder();
+  expect(await within(materials).findByText("Por PL")).toBeTruthy();
+  const pieces = screen.getByRole("region", { name: "Peças e roteiro" });
+  expect(within(pieces).getByText(/1 por PL/)).toBeTruthy();
+  expect(screen.queryByText(/por kit/i)).toBeNull();
+});

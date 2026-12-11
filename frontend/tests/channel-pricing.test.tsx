@@ -1,10 +1,11 @@
 import React from "react";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { useUnsavedEdits } from "../packages/app/src/ReloadGuard";
 import { PriceSimulation } from "../packages/costs/src";
 import { actualRate, asUnits, type Channel, type RateKey } from "../packages/costs/src/domain/pricing";
-import { percentageOf, portion } from "../packages/shared/src/format/money";
+import { ApiError } from "../packages/shared/src/api/http";
+import { WHOLE_BPS, percentageOf, portion } from "../packages/shared/src/format/money";
 import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
 
@@ -97,6 +98,9 @@ function fixture(
         row = { ...structuredClone(unconfigured), id };
         rows.push(row);
       }
+      const { commission, payment, tax } = { ...row.rates, ...body.rates };
+      if ((commission ?? 0) + (payment ?? 0) + (tax ?? 0) > WHOLE_BPS)
+        throw new ApiError(400, "Comissão, pagamento e imposto somam no máximo 100%");
       Object.assign(row, { ...body, rates: { ...row.rates, ...body.rates } });
       return structuredClone(path.startsWith("costs/channels/") ? { ...row, ref: null, fixedOverride: null } : row);
     }
@@ -166,7 +170,7 @@ test("configura taxas por unidade, habilita canais e inclui um novo com um ident
   expect(document.activeElement).toBe(within(form).getByLabelText("Comissão (%)"));
   change("Comissão (%)", "101");
   fireEvent.submit(form);
-  expect(await screen.findByText("Confira o valor e use até duas casas decimais.")).toBeTruthy();
+  expect(await screen.findByText("Informe um percentual de até 100%.")).toBeTruthy();
   change("Comissão (%)", "16");
   change("Taxa fixa (R$)", "4");
   change("Meio de pagamento (%)", "0");
@@ -191,7 +195,7 @@ test("configura taxas por unidade, habilita canais e inclui um novo com um ident
   expect(button("Adicionar canal").nextElementSibling).toBe(form);
   change("Nome do canal", " shopee ");
   fireEvent.submit(form);
-  await screen.findByText("Informe um nome de canal único.");
+  await screen.findByText("Já existe um canal com esse nome.");
   click("Cancelar");
   click("Adicionar canal");
   change("Nome do canal", "Loja física");
@@ -241,6 +245,136 @@ test("referência e taxa fixa específica pertencem ao produto; taxa em branco v
   expect(screen.queryByRole("form", { name: "Editar Imposto" })).toBeNull();
   click("Cancelar");
   expect(document.activeElement).toBe(button("Editar Comissão"));
+});
+test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, referência zero, teto e a soma do servidor", async () => {
+  fixture();
+  click("Configurar canais");
+  fireEvent.click(await screen.findByRole("button", { name: "Taxas de Shopee" }));
+  const form = screen.getByRole("form", { name: "Editar Taxas e imposto" });
+  change("Comissão (%)", "60");
+  change("Meio de pagamento (%)", "30");
+  change("Imposto (%)", "10,01");
+  fireEvent.submit(form);
+  expect((await within(form).findByRole("alert")).textContent).toBe(
+    "Comissão, pagamento e imposto somam no máximo 100%",
+  );
+  change("Comissão (%)", "101");
+  fireEvent.submit(form);
+  expect((await within(form).findByRole("alert")).textContent).toBe("Informe um percentual de até 100%.");
+  change("Comissão (%)", "1");
+  change("Taxa fixa (R$)", "1000000000,01");
+  fireEvent.submit(form);
+  expect((await within(form).findByRole("alert")).textContent).toBe("Informe um valor de até R$ 1.000.000.000,00.");
+  click("Voltar à ficha");
+  await openProduct();
+  await chooseChannel("shopee");
+  click("Editar Preço de referência");
+  const ref = screen.getByRole("form", { name: "Editar Preço de referência" });
+  change("Preço de referência (R$)", "0");
+  fireEvent.submit(ref);
+  expect((await within(ref).findByRole("alert")).textContent).toBe("Informe um preço de referência maior que zero.");
+  click("Cancelar");
+  change("Ajustar por", "discount");
+  change("Desconto (%)", "150");
+  expect(screen.getByRole("alert").textContent).toBe("Informe um percentual de até 100%.");
+  change("Ajustar por", "price");
+  change("Preço final (R$)", "1000000000,01");
+  expect(screen.getByRole("alert").textContent).toBe("Informe um valor de até R$ 1.000.000.000,00.");
+});
+test("a recusa marca o campo recusado como inválido, e só ele", async () => {
+  const { unavailable } = fixture();
+  const invalid = (label: string) => screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid");
+  click("Configurar canais");
+  fireEvent.click(await screen.findByRole("button", { name: "Taxas de Shopee" }));
+  const form = screen.getByRole("form", { name: "Editar Taxas e imposto" });
+  change("Comissão (%)", "101");
+  fireEvent.submit(form);
+  await within(form).findByRole("alert");
+  expect([invalid("Comissão (%)"), invalid("Taxa fixa (R$)")]).toEqual(["true", "false"]);
+  change("Comissão (%)", "1");
+  change("Taxa fixa (R$)", "1000000000,01");
+  fireEvent.submit(form);
+  await within(form).findByText("Informe um valor de até R$ 1.000.000.000,00.");
+  expect([invalid("Comissão (%)"), invalid("Taxa fixa (R$)")]).toEqual(["false", "true"]);
+  click("Voltar à ficha");
+  await openProduct();
+  await chooseChannel("shopee");
+  click("Editar Preço de referência");
+  const ref = screen.getByRole("form", { name: "Editar Preço de referência" });
+  change("Preço de referência (R$)", "0");
+  fireEvent.submit(ref);
+  await within(ref).findByRole("alert");
+  expect(invalid("Preço de referência (R$)")).toBe("true");
+  click("Cancelar");
+  change("Ajustar por", "discount");
+  change("Desconto (%)", "150");
+  expect(invalid("Desconto (%)")).toBe("true");
+  change("Desconto (%)", "15");
+  expect(invalid("Desconto (%)")).toBe("false");
+  click("Custo do produto");
+  change("R$/hora em Corte", "0");
+  click("Calcular custo");
+  await screen.findByRole("heading", { name: "Custo direto por kit" });
+  click("Preços por canal");
+  change("Ajustar por", "margin");
+  change("Margem desejada (%)", "30");
+  unavailable.add("costs/products/p/versions/1/simulation");
+  click("Calcular preço");
+  await screen.findByText(/Confira a margem desejada/);
+  expect(invalid("Margem desejada (%)")).toBe("true");
+});
+test("a recusa atrasada da margem anterior é ignorada: só a resposta do valor que está no campo vale", async () => {
+  const { api } = fixture();
+  await openProduct();
+  await chooseChannel("shopee");
+  click("Custo do produto");
+  change("R$/hora em Corte", "0");
+  click("Calcular custo");
+  await screen.findByRole("heading", { name: "Custo direto por kit" });
+  click("Preços por canal");
+  change("Ajustar por", "margin");
+  change("Margem desejada (%)", "80");
+  const answer = checkNotNull(api.getMockImplementation(), "a API do fixture");
+  let refuse = () => {};
+  const late = new Promise<never>((_, reject) => (refuse = () => reject(new ApiError(400, "Margem impossível"))));
+  api.mockImplementation((path, method, body) => (path.endsWith("/simulation") ? late : answer(path, method, body)));
+  click("Calcular preço");
+  change("Margem desejada (%)", "30");
+  await act(async () => refuse());
+  expect(screen.queryByText(/Confira a margem desejada/)).toBeNull();
+  expect(screen.getByLabelText("Margem desejada (%)").getAttribute("aria-invalid")).toBe("false");
+});
+test("corrigido o valor, a recusa do editor do canal e a marca do campo saem antes de salvar de novo", async () => {
+  fixture();
+  const invalid = (label: string) => screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid");
+  click("Configurar canais");
+  fireEvent.click(await screen.findByRole("button", { name: "Taxas de Shopee" }));
+  const form = screen.getByRole("form", { name: "Editar Taxas e imposto" });
+  change("Comissão (%)", "101");
+  fireEvent.submit(form);
+  await within(form).findByRole("alert");
+  change("Comissão (%)", "10");
+  expect(within(form).queryByRole("alert")).toBeNull();
+  expect(invalid("Comissão (%)")).toBe("false");
+  click("Cancelar");
+  click("Adicionar canal");
+  change("Nome do canal", "shopee");
+  click("Adicionar e habilitar");
+  expect(screen.getByRole("alert").textContent).toBe("Já existe um canal com esse nome.");
+  change("Nome do canal", "Feira");
+  expect(screen.queryByRole("alert")).toBeNull();
+  click("Cancelar");
+  click("Voltar à ficha");
+  await openProduct();
+  await chooseChannel("shopee");
+  click("Editar Preço de referência");
+  const ref = screen.getByRole("form", { name: "Editar Preço de referência" });
+  change("Preço de referência (R$)", "0");
+  fireEvent.submit(ref);
+  await within(ref).findByRole("alert");
+  change("Preço de referência (R$)", "45");
+  expect(within(ref).queryByRole("alert")).toBeNull();
+  expect(invalid("Preço de referência (R$)")).toBe("false");
 });
 test("cadastro com resposta perdida pode ser reenviado usando o mesmo ID", async () => {
   const { api } = fixture();
@@ -453,6 +587,38 @@ test("salvar o R$/hora conta como envio e a tela não fica com informação não
   expect(screen.queryByText("R$ 6,16")).toBeNull();
 });
 
+test("o R$/hora acima do teto para na tela com o campo marcado, e a recusa do servidor vem com o motivo dele", async () => {
+  const { api } = fixture();
+  await openProduct();
+  const puts = () => api.mock.calls.filter(([path, method]) => path === "costs/stage-rates" && method === "PUT");
+  const product = () => screen.getByLabelText("R$/hora em Corte");
+  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
+  const listed = () => within(form).getByLabelText("Corte (R$/hora)");
+  const cap = "Informe o R$/hora de Corte de até R$ 1.000.000.000,00.";
+  fireEvent.change(product(), { target: { value: "99999999999999" } });
+  fireEvent.click(button("Salvar R$/hora"));
+  expect(await screen.findByText(cap)).toBeTruthy();
+  expect(product().getAttribute("aria-invalid")).toBe("true");
+  fireEvent.change(listed(), { target: { value: "99999999999999" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  expect(await within(form).findByText(cap)).toBeTruthy();
+  expect(listed().getAttribute("aria-invalid")).toBe("true");
+  expect(puts()).toEqual([]);
+  // Corrigido o valor, a recusa e a marca saem antes de salvar de novo.
+  fireEvent.change(listed(), { target: { value: "20" } });
+  expect(within(form).queryByText(cap)).toBeNull();
+  expect(listed().getAttribute("aria-invalid")).toBe("false");
+  const answer = checkNotNull(api.getMockImplementation(), "a API do fixture");
+  const reason = "Informe o R$/hora de Corte com até duas casas decimais";
+  api.mockImplementation(async (path, method, body) => {
+    if (path === "costs/stage-rates" && method === "PUT") throw new ApiError(400, reason);
+    return answer(path, method, body);
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  expect(await within(form).findByText(reason)).toBeTruthy();
+  expect(listed().getAttribute("aria-invalid")).toBe("true");
+});
+
 test("quem só simula calcula o custo sem salvar o R$/hora da fábrica", async () => {
   const { api } = fixture(undefined, false);
   await openProduct();
@@ -495,6 +661,44 @@ test("R$/hora das etapas sem leitura tenta de novo e avisa quando não salva", a
   expect((await within(form).findByRole("alert")).textContent).toMatch(/Não foi possível salvar o R\$\/hora/);
 });
 
+test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal vazio ou repetido", async () => {
+  fixture();
+  await openProduct();
+  const base = () => screen.getByLabelText("Preço base por kit (R$)");
+  for (const [typed, text] of [
+    ["0", "Informe um preço maior que zero."],
+    ["99999999999999", "Informe um valor de até R$ 1.000.000.000,00."],
+  ]) {
+    fireEvent.change(base(), { target: { value: typed } });
+    click("Salvar preço base");
+    expect((await screen.findByRole("alert")).textContent).toBe(text);
+    expect(base().getAttribute("aria-invalid")).toBe("true");
+  }
+  click("Configurar canais");
+  await screen.findByRole("button", { name: "Adicionar canal" });
+  click("Adicionar canal");
+  const name = () => screen.getByLabelText("Nome do canal");
+  for (const [typed, text] of [
+    ["   ", "Informe o nome do canal."],
+    ["Shopee", "Já existe um canal com esse nome."],
+  ]) {
+    change("Nome do canal", typed);
+    click("Adicionar e habilitar");
+    expect(screen.getByRole("alert").textContent).toBe(text);
+    expect(name().getAttribute("aria-invalid")).toBe("true");
+  }
+});
+test("corrigido o preço base, a recusa e a marca do campo saem antes de salvar de novo", async () => {
+  fixture();
+  await openProduct();
+  const base = () => screen.getByLabelText("Preço base por kit (R$)");
+  fireEvent.change(base(), { target: { value: "0" } });
+  click("Salvar preço base");
+  await screen.findByText("Informe um preço maior que zero.");
+  fireEvent.change(base(), { target: { value: "49,90" } });
+  expect(screen.queryByText("Informe um preço maior que zero.")).toBeNull();
+  expect(base().getAttribute("aria-invalid")).toBe("false");
+});
 test("o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado", async () => {
   const { api } = fixture();
   await openProduct();

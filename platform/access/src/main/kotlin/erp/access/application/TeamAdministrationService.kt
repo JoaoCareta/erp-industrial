@@ -41,7 +41,7 @@ class TeamAdministrationService(
         gate.lockedGroup(actor, plant)
         input.validate(gate.sectorIds(plant))
         replayedCreation(teams.team(plant, id), teams.idTaken(id)) { it.replays(input) }?.let { return it }
-        input.requireFreeName(id, teams.teamNamed(plant, input.sectorId, input.trimmedName))
+        input.requireFreeName(id, teams.teams(plant))
         val members = gate.members(plant, input.memberIds)
         teams.createTeam(plant, id, input.sectorId, input.trimmedName)
         return saved(actor, plant, id, input, null, members)
@@ -54,7 +54,7 @@ class TeamAdministrationService(
         val existing = teams.team(plant, id)
         val members = gate.members(plant, input.memberIds)
         requireRevision(existing?.revision ?: notFound(TEAM_MISSING), input.revision)
-        input.requireFreeName(id, teams.teamNamed(plant, input.sectorId, input.trimmedName))
+        input.requireFreeName(id, teams.teams(plant))
         teams.updateTeam(plant, id, input.sectorId, input.trimmedName)
         return saved(actor, plant, id, input, existing, members)
     }
@@ -71,12 +71,11 @@ class TeamAdministrationService(
     fun createSector(actor: Actor, plant: PlantId, input: SectorInput): PlantSector {
         gate.lockedGroup(actor, plant)
         input.validate()
-        val sector = Sector(input.id, input.trimmedName, input.productionStep)
-        if (sector.isNewAmong(policies.sectors(plant))) {
-            teams.createSector(plant, sector)
-            gate.done(actor, AuditAction.SECTOR_CREATE, plant, input.id, input.trimmedName)
+        if (input.isNewAmong(policies.sectors(plant), teams.sectorKey(plant, input.code))) {
+            teams.createSector(plant, Sector(input.code, input.trimmedName, input.productionStep), input.id)
+            gate.done(actor, AuditAction.SECTOR_CREATE, plant, input.code, input.trimmedName)
         }
-        return sector(plant, sector.id)
+        return sector(plant, input.code)
     }
 
     /** Troca as marcas e os parâmetros do setor; a troca que nada muda devolve o setor sem gravar, auditar nem publicar. */

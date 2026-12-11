@@ -2,60 +2,17 @@ import React, { useState } from "react";
 import { refusalDetail } from "../api/http";
 import { isRecord } from "../commands/intent";
 import { useIdempotentCommand } from "../commands/useIdempotentCommand";
-import { hasExtraPlaces, parseDecimal, TYPED_DECIMALS_REFUSAL } from "../domain/decimal";
 import { usePlantSession } from "../session/PlantSession";
+import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
+import { convertEntry, decimalRefusal, type EntryField, type EntryValues, type Raw } from "./entryValues";
 import { formText } from "./forms";
 import { StatusLine } from "./StatusLine";
 
-/**
- * Campo de formulário com a conversão central: `integer` vira número, `decimal` vira texto canônico
- * (o contrato usa texto para quantidades e valores) e os demais seguem como texto.
- */
-export type EntryField = {
-  name: string;
-  label: string;
-  /** `money`: reais com vírgula e até duas casas, enviado como decimal canônico. */
-  kind?: "text" | "integer" | "decimal" | "money" | "date";
-  min?: string;
-  max?: string;
-  options?: { value: string; label: string }[];
-  maxLength?: number;
-  defaultValue?: string;
-  /** Decimal que pode ficar vazio: vazio segue como texto vazio. */
-  optional?: boolean;
-  /** Esvazia o campo quando um dos campos listados muda, como o preço negociado ao trocar o canal. */
-  clearWhen?: string[];
-  /** Valor sugerido quando um campo de `clearWhen` muda, no lugar de esvaziar. A pessoa pode alterá-lo em seguida. */
-  fill?: (values: Record<string, string>) => string;
-};
-export type EntryValues = Record<string, string | number>;
-type Raw = Record<string, string>;
+export type { EntryField, EntryValues } from "./entryValues";
+
 /** `payload`: carga congelada no primeiro envio por `capture`; `draftKey`: rascunho que originou a entrada. */
 type Intent = { id: string; values: Raw; payload?: Raw; draftKey?: string };
-
-const decimalError = "Informe um número com até 12 dígitos inteiros e duas casas decimais.";
-const isDecimal = (field: EntryField) => field.kind === "decimal" || field.kind === "money";
-/** A recusa do decimal fora do formato: a de casas a mais, como o servidor a diz (ADR 0016), ou a do formato. */
-const decimalMessage = (fields: EntryField[], raw: Raw) =>
-  fields.some((field) => isDecimal(field) && hasExtraPlaces(raw[field.name] ?? ""))
-    ? TYPED_DECIMALS_REFUSAL
-    : decimalError;
-
-/** Converte os textos do formulário. Devolve `null` quando um decimal é inválido. */
-export function convertEntry(fields: EntryField[], raw: Raw): EntryValues | null {
-  const values: EntryValues = {};
-  for (const field of fields) {
-    const text = raw[field.name] ?? "";
-    if (field.kind === "integer") values[field.name] = Number(text);
-    else if (isDecimal(field)) {
-      const decimal = field.optional && text === "" ? "" : parseDecimal(text);
-      if (decimal === null) return null;
-      values[field.name] = decimal;
-    } else values[field.name] = text;
-  }
-  return values;
-}
 
 const isRaw = (value: unknown): value is Raw =>
   isRecord(value) && Object.values(value).every((v) => typeof v === "string");
@@ -99,12 +56,22 @@ type Props = {
    * motivo junto dos campos (a perda com casas a mais, a falta de canal ativo), e o formulário não soma a recusa do servidor.
    */
   capture?: (values: Raw) => Raw | null;
+  /**
+   * Os valores que a tela já recusa junto dos campos (como na prévia): o botão fica desabilitado enquanto isso valer. O
+   * reenvio de um comando pendente nunca fica barrado.
+   */
+  blocked?: (values: Raw) => boolean;
   /** Identifica o rascunho que preencheu o formulário: `onDraftConfirmed` só roda para um comando nascido dele. */
   draftKey?: string;
   onDraftConfirmed?: () => void;
   submit: (id: string, values: EntryValues) => Promise<unknown>;
   done: () => void;
 };
+
+/** O botão desabilitado enquanto grava e, fora de um reenvio, enquanto a tela recusa os valores ([Props.blocked]). */
+function disabled({ blocked }: Props, values: Raw, command: { pending: Intent | null; busy: boolean }): boolean {
+  return command.busy || (!command.pending && !!blocked?.(values));
+}
 
 function createIntent({ capture, draftKey }: Props, values: Raw): Intent | null {
   if (!capture) return { id: crypto.randomUUID(), values, draftKey };
@@ -138,7 +105,22 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState({ text: "", refusal: false });
+  /** O campo decimal recusado antes de enviar, marcado até a próxima mudança. */
+  const [invalid, setInvalid] = useState("");
+  const refuse = ({ name, text }: { name: string; text: string }) => {
+    setInvalid(name);
+    announce(text, true);
+  };
+  const report = useAreaReport();
+  const action = useLastAction();
+  /** A mensagem também vai para a área em volta, que a mantém quando a última ação tira o formulário da tela. */
+  const announce = (text: string, refusal: boolean) => {
+    setMessage({ text, refusal });
+    report(text);
+    action.claim(text);
+  };
+  const inform = (text: string) => announce(text, false);
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
   const hint = preview?.(values, pending?.payload ?? pending?.values);
   const shownFields = fieldsShown(fields, pending, values);
@@ -147,21 +129,25 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     setValues({});
     if (props.draftKey !== undefined && intent.draftKey === props.draftKey) props.onDraftConfirmed?.();
     done();
-    setMessage("Registro confirmado.");
+    inform("Registro confirmado.");
   }
   async function send(form: HTMLFormElement) {
     const intent = pending ?? createIntent(props, read(form, shownFields));
-    if (intent === null) return setMessage("");
+    if (intent === null) return inform("");
     const base = intent.payload ?? intent.values;
+    const refusal = decimalRefusal(fieldsAt(fields, base), base);
+    if (refusal) return refuse(refusal);
+    // Sem recusa, todo decimal converte: o `null` de convertEntry seria a mesma recusa.
     const converted = convertEntry(fieldsAt(fields, base), base);
-    if (converted === null) return setMessage(decimalMessage(fieldsAt(fields, base), base));
+    if (converted === null) return;
+    // Só a mensagem da última ação: a recusa anterior some enquanto a nova tentativa grava.
+    inform("");
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
     if (outcome.status === "confirmed") confirmed(form, intent);
     else if (outcome.status === "refused") {
-      setMessage(refused + refusalDetail(outcome.error, refusedHint));
+      announce(refused + refusalDetail(outcome.error, refusedHint), true);
       done();
-    } else if (outcome.status === "unconfirmed")
-      setMessage("Resultado pendente. Reenvie para consultar a mesma operação.");
+    } else if (outcome.status === "unconfirmed") inform("Resultado pendente. Reenvie para consultar a mesma operação.");
   }
   return (
     <form
@@ -169,6 +155,9 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
       onChange={(e) => {
         clearDependents(e.currentTarget, shownFields, e.target);
         setValues(read(e.currentTarget, shownFields));
+        setInvalid("");
+        // Só a mensagem da última ação: mudar um campo começa outra, e a recusa anterior não fica ao lado da prévia nova.
+        inform("");
       }}
       onSubmit={(e) => {
         e.preventDefault();
@@ -180,7 +169,12 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
           <legend>{label}</legend>
           {shownFields.map((f) => (
             <React.Fragment key={f.name}>
-              <EntryInput field={f} stored={pending?.values[f.name]} storedLabel={pending?.payload?.[f.name]} />
+              <EntryInput
+                field={f}
+                stored={pending?.values[f.name]}
+                storedLabel={pending?.payload?.[f.name]}
+                invalid={invalid === f.name}
+              />
               {shown?.after === f.name && (
                 <label>
                   {shown.label}
@@ -192,10 +186,10 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
         </fieldset>
       )}
       {hint && <output>{hint}</output>}
-      <button type="submit" disabled={busy}>
+      <button type="submit" disabled={disabled(props, values, command)}>
         {pending ? "Reenviar " + label.toLowerCase() : label}
       </button>
-      {message && <StatusLine>{message}</StatusLine>}
+      {action.visible(message.text) && <StatusLine refusal={message.refusal}>{message.text}</StatusLine>}
     </form>
   );
 }

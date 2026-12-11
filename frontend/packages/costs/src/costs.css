@@ -54,7 +54,8 @@
   gap: 1rem;
 }
 .cost-columns section,
-.cost-config {
+.cost-config,
+.quote-memory {
   overflow-wrap: anywhere;
 }
 .cost-columns h3 {
@@ -219,4 +220,11 @@
   .price-row {
     gap: 0.5rem;
   }
+}
+/* A recusa com o visual de erro dos Cadastros: vermelha, com a borda à esquerda; a borda do campo recusado vem do base.css. */
+.cost-columns [role="alert"],
+.price-editor [role="alert"] {
+  padding-inline-start: 0.9rem;
+  border-inline-start: 3px solid #ffb7af;
+  color: #ffc2b7;
 }

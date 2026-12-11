@@ -9,7 +9,6 @@ import { dispatchLot, outsourcingPaths } from "../api";
 import {
   serviceOf,
   serviceOptions,
-  unitLabels,
   unregisteredPieces,
   type LotSummary,
   type Shipment,
@@ -33,7 +32,7 @@ function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
               <dt>Lotes por {unit === "kit" ? "kit" : "peça"}</dt>
               <dd>{group.lots}</dd>
             </div>
-            <LotQuantities unit={unitLabels[unit]} {...group} />
+            <LotQuantities unit={unit} {...group} />
           </dl>
         );
       })}
@@ -85,10 +84,13 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const { summary, shipments, rows, query, search, select, lot, refresh } = useLots(lotId);
   const [confirmation, setConfirmation] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-  /** Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. */
+  /**
+   * Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. Cada tentativa começa com
+   * `confirmed("")`: a confirmação anterior some, e só fica a mensagem da última ação.
+   */
   const confirmed = (message: string) => {
     setConfirmation(message);
-    heading.current?.focus();
+    if (message) heading.current?.focus();
   };
   if (orders.value === "error" || shipments.items === "error" || summary.value === "error")
     return (
@@ -135,7 +137,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
           {lot ? (
             <LotDetail key={lot.id} lot={lot} refresh={refresh} confirmed={confirmed} />
           ) : (
-            <p>Nenhum lote encontrado.</p>
+            shipments.refusal === null && <p>Nenhum lote encontrado.</p>
           )}
         </div>
       </section>
@@ -154,6 +156,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
               { name: "unitPrice", label: "Valor unitário do serviço", kind: "money" },
             ]}
             submit={async (id, { piece, ...v }) => {
+              confirmed("");
               await dispatchLot(api, id, { ...v, ...serviceOf(String(piece)) });
               select(id);
               search("");

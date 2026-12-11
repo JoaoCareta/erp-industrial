@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import type { AccessModule } from "../packages/access/src/domain/administration";
-import { historyLabel, historyResult } from "../packages/access/src/domain/history";
+import {
+  historyLabel,
+  historyReason,
+  historyResult,
+  historyTarget,
+  type HistoryNames,
+} from "../packages/access/src/domain/history";
 
 /** Chaves que o servidor grava em `access_audit.action`: as enums do Acesso com chave pontuada. */
 function auditedActions() {
@@ -22,6 +28,8 @@ test("toda ação gravada no histórico de acessos tem rótulo legível, sem rep
   const labels = actions.map((action) => historyLabel(action, []));
   expect(actions.filter((action, i) => !labels[i] || labels[i] === action)).toEqual([]);
   expect(new Set(labels).size).toBe(labels.length);
+  // Observação da R2A: o que aconteceu fica no pretérito ("Liberou OS", "Estornou apontamento"), nunca no infinitivo.
+  expect(labels.filter((label) => !/^\p{L}+(ou|eu|iu)(?!\p{L})/u.test(label))).toEqual([]);
 });
 
 test("rótulo do histórico: próprio, do catálogo de permissões ou da ação antiga", () => {
@@ -29,14 +37,20 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
     {
       id: "kanban",
       name: "Kanban",
-      actions: [{ key: "kanban.read", label: "Consultar" }],
-      fields: [{ key: "kanban.cost", label: "Custo" }],
+      bySector: true,
+      actions: [{ key: "kanban.read", label: "Consultar", bySector: true }],
+      fields: [{ key: "kanban.cost", label: "Custo", bySector: true }],
     },
   ];
   expect(historyLabel("account.create", modules)).toBe("Cadastrou usuário");
   expect(historyLabel("kanban.read", modules)).toBe("Kanban · Consultar");
   expect(historyLabel("kanban.cost", modules)).toBe("Kanban · Custo");
-  expect(historyLabel("production.release", modules)).toBe("Liberar OS");
+  expect(historyLabel("production.release", modules)).toBe("Liberou OS");
+  expect(historyLabel("production.close", modules)).toBe("Encerrou OS");
+  expect(historyLabel("production.report.reverse", modules)).toBe("Estornou apontamento");
+  // A tentativa negada de uma ação antiga diz o que a pessoa tentou fazer.
+  expect(historyLabel("production.release", modules, "denied")).toBe("Liberar OS");
+  expect(historyLabel("account.create", modules, "denied")).toBe("Cadastrou usuário");
   expect(historyLabel("x.y", modules)).toBe("x.y");
 });
 
@@ -45,4 +59,113 @@ test("resultado do histórico soma as negativas repetidas", () => {
   expect(historyResult("allowed", 3)).toBe("Permitido");
   expect(historyResult("denied", 1)).toBe("Negado");
   expect(historyResult("denied", 12)).toBe("Negado (12 vezes)");
+});
+
+/** Varredura V12: o alvo e o motivo do histórico mostram nomes, palavras em português e números com vírgula. */
+test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
+  const person = "1433ce95-2b48-43dd-849f-b083b9b135ef";
+  const profile = "50103867-f029-11f1-8000-000000000001";
+  const known: HistoryNames = {
+    plant: "eduk",
+    cited: { [person]: "Maria" },
+    teams: [{ id: "t1", name: "Pintura das placas" }],
+    profiles: [{ id: profile, name: "Produção" }],
+    sectors: [{ id: "b-setor-limpeza", name: "B Setor Limpeza" }],
+    modules: [
+      {
+        id: "stock",
+        name: "Estoque",
+        bySector: false,
+        actions: [{ key: "stock.open", label: "Consultar", bySector: false }],
+        fields: [],
+      },
+    ],
+  };
+  expect(historyTarget(`eduk/${person}`, known)).toBe("Maria");
+  expect(historyTarget("eduk/b-setor-limpeza", known)).toBe("B Setor Limpeza");
+  expect(historyTarget(`eduk/${person}/stock.open/*`, known)).toBe("Maria · Estoque · Consultar · toda a unidade");
+  expect(historyTarget(`eduk/${person}/stock.open/b-setor-limpeza`, known)).toBe(
+    "Maria · Estoque · Consultar · B Setor Limpeza",
+  );
+  expect(historyTarget("eduk/t1", known)).toBe("Pintura das placas");
+  expect(historyTarget("login-ana", known)).toBe("login-ana");
+  // Varredura (A07): o id que o Acesso não sabe nomear (material, produto, OS) não aparece; o motivo traz o nome.
+  expect(historyTarget("eduk/00000000-0000-0000-0000-00000000dead", known)).toBe("—");
+  expect(historyTarget(`eduk/${person}/00000000-0000-0000-0000-00000000dead`, known)).toBe("Maria");
+  expect(historyReason("Placa de MDF: sem preço -> 2.00", known)).toBe("Placa de MDF: sem preço → 2,00");
+  expect(historyReason("productionStep=true;cutting=false;parameters=Tempo:time,Filme:material", known)).toBe(
+    "Etapa da produção: sim · Corte a laser: não · Parâmetros: Tempo (Tempo), Filme (Material)",
+  );
+  expect(historyReason("productionStep=false;cutting=true;parameters=", known)).toBe(
+    "Etapa da produção: não · Corte a laser: sim · Parâmetros: nenhum",
+  );
+  expect(historyReason(`- → ${profile}`, known)).toBe("sem perfil → Produção");
+  expect(historyReason("allow → inherit", known)).toBe("permitido → herdado");
+  expect(historyReason("sem preço -> 2.00", known)).toBe("sem preço → 2,00");
+  expect(historyReason("-1234.5 -> 10", known)).toBe("-1234,5 → 10");
+  expect(historyReason("Novo turno", known)).toBe("Novo turno");
+  expect(historyReason("OS 12: retrabalho", known)).toBe("OS-0012: retrabalho");
+});
+
+/** Revalidação da V12: quantidade sem zeros sobrando, data civil, OS pelo número, seta e o cadastro excluído em palavras. */
+test("o histórico mostra quantidade, data, OS e cadastro como o resto da tela", () => {
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  const product = "00000000-0000-0000-0000-00000000dead";
+  expect(historyReason("5.000000 de RB-Madeireira", names)).toBe("5 de RB-Madeireira");
+  expect(historyReason("2.500000 de RB-Madeireira", names)).toBe("2,5 de RB-Madeireira");
+  expect(historyReason("Placa: 35.90 -> 36.10", names)).toBe("Placa: 35,90 → 36,10");
+  expect(historyReason("2 kits em 2026-12-11", names)).toBe("2 kits em 11/12/2026");
+  // Revalidação R2AN02: um kit no singular, na venda e na separação canceladas.
+  expect(historyReason("1 kits em 2026-12-11", names)).toBe("1 kit em 11/12/2026");
+  expect(historyReason("1 kits", names)).toBe("1 kit");
+  expect(historyReason("11 kits", names)).toBe("11 kits");
+  expect(historyReason("OS 10", names)).toBe("OS-0010");
+  expect(historyReason("OS 8: RC-Fim do lote de placas", names)).toBe("OS-0008: RC-Fim do lote de placas");
+  expect(historyTarget(`eduk/${product}/5->6`, names)).toBe("5 → 6");
+  expect(historyTarget(`eduk/${product}/RB-Kit Teste/5->6`, names)).toBe("RB-Kit Teste · 5 → 6");
+  // Revalidação R2AN01: o "/" e o "%" do nome vêm codificados no alvo, e o nome sai inteiro.
+  expect(historyTarget(`eduk/${product}/R2A Kit 1%2F2/5->6`, names)).toBe("R2A Kit 1/2 · 5 → 6");
+  expect(historyTarget(`eduk/${product}/Kit 10%25 %252F/5->6`, names)).toBe("Kit 10% %2F · 5 → 6");
+  expect(historyTarget(`eduk/${product}/1.500000->2.25`, names)).toBe("1,5 → 2,25");
+  expect(historyTarget(`eduk/catalog/material/${product}`, names)).toBe("Material");
+  expect(historyTarget(`eduk/catalog/part/${product}`, names)).toBe("Peça");
+});
+
+/** Revalidação da V12: o perfil e o setor excluídos vêm nomeados pelo servidor; o que existe vale pelo diretório. */
+test("o histórico nomeia o perfil e o setor já excluídos pelo que o servidor manda", () => {
+  const gone = "cf18840e-de1b-424e-976e-8ee66447bce8";
+  const names: HistoryNames = {
+    plant: "eduk",
+    cited: { [gone]: "RA Perfil Temp", "ra-setor-lista-2": "RA Setor Lista 2", corte: "Corte antigo" },
+    teams: [],
+    profiles: [],
+    sectors: [{ id: "corte", name: "Corte" }],
+    modules: [],
+  };
+  expect(historyReason(`- → ${gone}`, names)).toBe("sem perfil → RA Perfil Temp");
+  expect(historyTarget(`eduk/${gone}`, names)).toBe("RA Perfil Temp");
+  expect(historyTarget("eduk/ra-setor-lista-2", names)).toBe("RA Setor Lista 2");
+  expect(historyTarget("eduk/corte", names)).toBe("Corte");
+});
+
+/** Revalidação da V12: canal, condição do produto, preço base, R$/hora e estornos chegam legíveis, com R$ e % da tela. */
+test("o histórico mostra as alterações de Custos em campos e os estornos pelo nome", () => {
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  expect(historyReason("channel=Loja;active=true;commission=1234;payment=355;tax=", names)).toBe(
+    "Canal: Loja · Habilitado: sim · Comissão: 12,34% · Meio de pagamento: 3,55% · Imposto: em branco",
+  );
+  expect(historyReason("channel=Loja;name=Loja Centro;fixed=355", names)).toBe(
+    "Canal: Loja · Nome: Loja Centro · Taxa fixa: R$ 3,55",
+  );
+  expect(historyReason("product=Kit Vila;channel=Shopee;ref=2990;fixedOverride=", names)).toBe(
+    "Produto: Kit Vila · Canal: Shopee · Preço de referência: R$ 29,90 · Taxa fixa específica: em branco",
+  );
+  expect(historyReason("product=Kit Vila;price=2990", names)).toBe("Produto: Kit Vila · Preço base: R$ 29,90");
+  expect(historyReason("B-Secagem: 30.00 · Corte: 10.50", names)).toBe("B-Secagem: 30,00 · Corte: 10,50");
+  expect(historyReason("Estorno do movimento de Placa de MDF: -10.000000", names)).toBe(
+    "Estorno do movimento de Placa de MDF: -10",
+  );
+  expect(historyReason("Estorno do apontamento de 4 em Corte na OS 12", names)).toBe(
+    "Estorno do apontamento de 4 em Corte na OS-0012",
+  );
 });

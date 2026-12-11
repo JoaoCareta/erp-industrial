@@ -2,6 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
+import { MaterialPrice } from "../packages/purchasing/src/components/MaterialPrice";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(cleanup);
@@ -58,7 +59,7 @@ test("o resumo mostra o preço em uso com a origem; sem o campo de preços, não
   });
   renderWithPlant(<PurchasesPage />, { api: hidden });
   await field("Material", "mdf");
-  await screen.findByText("Quantidade: 10");
+  await screen.findByText("Quantidade: 10 PL");
   expect(screen.queryByText(/Preço em uso/)).toBeNull();
 });
 
@@ -90,8 +91,13 @@ test("o subproduto com ficha publicada tem o custo calculado: Compras não mostr
 });
 
 test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar", async () => {
+  // O servidor devolve o preço em uso depois de gravar: a compra do dia, a mesma que o resumo relê.
+  const sameDay = { unitPrice: "13.00", source: "purchase", date: "2026-12-07" };
   renderWithPlant(<PurchasesPage />, {
-    api: api(undefined, () => ({ unitPrice: "13.00", source: "purchase", date: "2026-12-07" })),
+    api: api(
+      () => sameDay,
+      () => sameDay,
+    ),
     actions: ["purchases.write"],
   });
   await field("Material", "mdf");
@@ -99,6 +105,48 @@ test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez 
   await field("Preço por unidade (R$ por PL)", "11");
   fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
   expect(await screen.findByText("Preço salvo, mas a compra de 07/12/2026 continua valendo.")).toBeTruthy();
+});
+
+test("o aviso de que a compra continua valendo some quando o preço em uso muda, como depois do estorno dela", async () => {
+  const sameDay = { unitPrice: "13.00", source: "purchase", date: "2026-12-07" } as const;
+  const price = (current: React.ComponentProps<typeof MaterialPrice>["price"]) => (
+    <MaterialPrice materialId="mdf" unit="PL" price={current} saved={() => {}} />
+  );
+  const view = renderWithPlant(price(sameDay), { api: api(undefined, () => sameDay), actions: ["purchases.write"] });
+  fireEvent.click(screen.getByText("Alterar preço"));
+  await field("Preço por unidade (R$ por PL)", "32");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
+  expect(await screen.findByText("Preço salvo, mas a compra de 07/12/2026 continua valendo.")).toBeTruthy();
+  view.rerender(price({ unitPrice: "32.00", source: "typed", date: "2026-12-11" }));
+  expect(screen.getByText("Preço em uso: R$ 32,00 por PL · digitado em 11/12/2026")).toBeTruthy();
+  expect(screen.queryByText(/continua valendo/)).toBeNull();
+});
+
+test("compra nova do mesmo preço unitário tira o aviso, e ele não volta sem ninguém salvar preço", async () => {
+  const sameDay = { unitPrice: "30.00", source: "purchase", date: "2026-12-11" };
+  const fn = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return path.startsWith("purchases/prices/") ? sameDay : {};
+    if (path === "purchases/materials") return [material];
+    if (path.startsWith("purchases/summary"))
+      return { quantity: "10", amount: "300", last: "30", average: "30", priceInUse: sameDay };
+    return { items: [], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api: fn, actions: ["purchases.write"] });
+  await field("Material", "mdf");
+  fireEvent.click(await screen.findByText("Alterar preço"));
+  await field("Preço por unidade (R$ por PL)", "35,55");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
+  expect(await screen.findByText("Preço salvo, mas a compra de 11/12/2026 continua valendo.")).toBeTruthy();
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "Serraria");
+  await field("Data da compra", "2026-12-11");
+  await field("Quantidade comprada", "5");
+  await field("Valor total (R$)", "150");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  await waitFor(() => expect(summaries(fn)).toHaveLength(3));
+  expect(await screen.findByText("Preço em uso: R$ 30,00 por PL · compra de 11/12/2026")).toBeTruthy();
+  expect(screen.queryByText(/continua valendo/)).toBeNull();
 });
 
 test("Alterar preço mostra a recusa do servidor", async () => {

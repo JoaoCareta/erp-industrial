@@ -47,6 +47,8 @@ class ReportDebitTest {
         val refused = assertThrows<DomainError.Conflict> { consumable(lines, emptyMap(), emptyMap()) }
         val expected = listOf(plate to "4 PL de Placa branca pintada", box to "1,5 CX de Caixa").sortedBy { it.first }.map { it.second }
         assertEquals("Faltam ${expected.joinToString(" e ")} para apontar", refused.message)
+        val one = assertThrows<DomainError.Conflict> { consumable(listOf(line(box, "1", "Caixa", "CX")), emptyMap(), emptyMap()) }
+        assertEquals("Falta 1 CX de Caixa para apontar", one.message)
         assertEquals(listOf(plate), consumable(listOf(line(plate, "4")), free(plate to "-3"), emptyMap()).map { it.materialId })
         val wrongUnit = assertThrows<DomainError.Conflict> {
             consumable(listOf(line(plate, "1")), mapOf(plate to ReservableAccount(UUID.randomUUID(), BigDecimal.TEN)), emptyMap())

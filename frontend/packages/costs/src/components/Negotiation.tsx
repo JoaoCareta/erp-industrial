@@ -1,18 +1,20 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { centsDecimal, currency, moneyDraft, moneyText, percent, percentageOf } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { useApi } from "@erp/shared/session/PlantSession";
-import { saleOutcome, simulate, type SaleOutcome } from "../api";
-import { asUnits, negotiate, switchMode, type Channel, type Offer, type Target } from "../domain/pricing";
+import { simulate } from "../api";
+import { asUnits, limitRefusal, negotiate, switchMode, type Channel, type Offer, type Target } from "../domain/pricing";
 import { useEditorSlots, type EditorSlots } from "./ChannelEditor";
 import type { PricingProps } from "./ChannelPricing";
 import { PriceSummary } from "./PriceSummary";
+import { useSaleOutcome } from "./useSaleOutcome";
 
 type Props = PricingProps & { channel: Channel; offer: Offer; changeOffer: (offer: Offer) => void };
 type Deal = ReturnType<typeof negotiate>;
 type FieldsProps = {
   offer: Offer;
   deal: Deal;
+  invalid: boolean;
   reference: number | null;
   canTarget: boolean;
   calculating: boolean;
@@ -20,35 +22,18 @@ type FieldsProps = {
   calculate: () => void;
 };
 
-const PENDING: SaleOutcome = {
-  fees: { commission: null, fixed: null, payment: null, tax: null },
-  total: null,
-  net: null,
-  margin: null,
-};
-
-/** Taxas, líquido e margem que o back calcula para o preço e o custo atuais; até a resposta chegar, nada aparece. */
-function useSaleOutcome(productId: string, channel: Channel, price: number | null, direct: string | null) {
-  const api = useApi();
-  const key = JSON.stringify([productId, channel.id, channel.rates, channel.fixedOverride, price, direct]);
-  const [result, setResult] = useState<{ key: string; outcome: SaleOutcome }>();
-  useEffect(() => {
-    if (price === null) return;
-    let current = true;
-    const keep = (outcome: SaleOutcome) => {
-      if (current) setResult({ key, outcome });
-    };
-    saleOutcome(api, productId, channel.id, { price, direct }).then(keep, () => keep(PENDING));
-    return () => {
-      current = false;
-    };
-  }, [api, key, productId, channel.id, price, direct]);
-  return result?.key === key ? result.outcome : PENDING;
-}
-
 const inputLabels = { price: "Preço final (R$)", discount: "Desconto (%)", margin: "Margem desejada (%)" };
 
-function OfferFields({ offer, deal, reference, canTarget, calculating, change, calculate }: Readonly<FieldsProps>) {
+function OfferFields({
+  offer,
+  deal,
+  invalid,
+  reference,
+  canTarget,
+  calculating,
+  change,
+  calculate,
+}: Readonly<FieldsProps>) {
   const { mode } = offer;
   return (
     <div className="price-fields">
@@ -67,7 +52,11 @@ function OfferFields({ offer, deal, reference, canTarget, calculating, change, c
       </label>
       <label>
         {inputLabels[mode]}
-        <AmountInput value={moneyText(deal.input)} onValue={(text) => change({ mode, input: moneyDraft(text) })} />
+        <AmountInput
+          value={moneyText(deal.input)}
+          aria-invalid={invalid}
+          onValue={(text) => change({ mode, input: moneyDraft(text) })}
+        />
       </label>
       {mode === "margin" && (
         <button type="button" disabled={calculating || !canTarget} onClick={calculate}>
@@ -107,10 +96,13 @@ function Difference({ difference, reference }: Readonly<{ difference: number | n
   );
 }
 
+/** O valor digitado passa do teto: o percentual de 100% ou o valor em reais. */
+const overLimit = (deal: Deal) => Boolean(deal.input) && deal.driver === null;
+
 function Hints({ deal, offer, costed, error }: Readonly<{ deal: Deal; offer: Offer; costed: boolean; error: string }>) {
   return (
     <>
-      {deal.input && deal.driver === null && <p role="alert">Informe um valor válido com até duas casas decimais.</p>}
+      {overLimit(deal) && <p role="alert">{limitRefusal(offer.mode !== "price")}</p>}
       {offer.mode === "margin" && (!costed || !deal.complete) && (
         <p>Calcule o custo do produto e preencha as taxas do canal para sugerir um preço.</p>
       )}
@@ -126,21 +118,24 @@ export function Negotiation(props: Readonly<Props>) {
   const slots = useEditorSlots(props);
   const [target, setTarget] = useState<Target | null>(null);
   const [calculating, setCalculating] = useState(false);
-  const [error, setError] = useState("");
+  // A recusa guarda a chave do pedido, como o preço sugerido: a resposta atrasada de outra margem não aparece.
+  const [failed, setFailed] = useState<string | null>(null);
   const reference = channel.ref;
   const direct = costing ? costing.quote.direct : null;
   const deal = negotiate(channel, offer, costing && { inputs: costing.inputs }, target);
+  const error =
+    failed === deal.key ? "Confira a margem desejada. A soma dos percentuais precisa ficar abaixo de 100%." : "";
   const outcome = useSaleOutcome(product.productId, channel, deal.price, direct);
   async function calculateTarget(inputs: object, terms: object) {
     const key = deal.key;
-    setError("");
+    setFailed(null);
     setCalculating(true);
     setTarget(null);
     try {
       const quote = await simulate(api, product.productId, String(product.version), { ...inputs, ...terms });
       setTarget({ key, price: quote.price === null ? null : asUnits(quote.price) });
     } catch {
-      setError("Confira a margem desejada. A soma dos percentuais precisa ficar abaixo de 100%.");
+      setFailed(key);
     } finally {
       setCalculating(false);
     }
@@ -154,12 +149,13 @@ export function Negotiation(props: Readonly<Props>) {
         <OfferFields
           offer={offer}
           deal={deal}
+          invalid={overLimit(deal) || error !== ""}
           reference={reference}
           canTarget={costing !== null && terms !== null}
           calculating={calculating}
           change={(next) => {
             changeOffer(next);
-            setError("");
+            setFailed(null);
           }}
           calculate={() => costing && terms && void calculateTarget(costing.inputs, terms)}
         />

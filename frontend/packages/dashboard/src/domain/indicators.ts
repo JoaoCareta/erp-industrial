@@ -1,6 +1,7 @@
-import { formatCents, totalCents } from "@erp/shared/format/money";
+import { formatCents, money, totalCents } from "@erp/shared/format/money";
 import type { Action } from "@erp/shared/session/PlantSession";
-import { counted } from "@erp/shared/domain/plural";
+import { counted, pluralOf } from "@erp/shared/domain/plural";
+import { displayInteger } from "@erp/shared/format/quantity";
 
 export type ShiftEvent = {
   kind: string;
@@ -26,6 +27,22 @@ export const eventGroups: { kind: string; label: string; action: Action }[] = [
 export function eventTotal(kind: string, rows: ShiftEvent[]): string {
   if (kind === "purchase") return formatCents(totalCents(rows.map((e) => e.quantity)));
   return rows.reduce((sum, e) => sum + BigInt(e.quantity), 0n).toLocaleString("pt-BR");
+}
+
+/** Unidades contadas do movimento, no singular e no plural; as demais (`OS`) não mudam. */
+const countedUnits = new Map([
+  ["kits", ["kit", "kits"]],
+  ["peças", ["peça", "peças"]],
+]);
+
+/**
+ * A quantidade do movimento como a tela mostra: a compra em reais (`R$ 3,00`); as demais, o número com milhar e a unidade
+ * no singular só para uma (`1 kit`, `-1 kit`, `1.200 kits`).
+ */
+export function eventAmount({ quantity, unit }: ShiftEvent): string {
+  if (unit === "R$") return money(quantity);
+  const [one, many] = countedUnits.get(unit) ?? [unit, unit];
+  return displayInteger(quantity) + " " + pluralOf(Math.abs(Number(quantity)), one, many);
 }
 
 const partColors = new Map([

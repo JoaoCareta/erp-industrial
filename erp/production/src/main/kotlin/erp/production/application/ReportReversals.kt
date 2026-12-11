@@ -51,7 +51,15 @@ class ReportReversals(
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         reservations.restore(plant, id, report, actor, occurredAt)
         reports.reverse(plant, id, request, report, actor, actorName, occurredAt)
-        audit.record(actor, AuditedOperation.STAGE_REPORT_REVERSAL, "$plant/$id", "Estorno do apontamento $report")
+        // O histórico de acessos não lê a Produção: o motivo cita a etapa, a quantidade e a OS pelo número, não o id.
+        val reversed = recorded.first { it.requestId == report }
+        val step = checkNotNull(order.route(reversed.pieceIndex)?.getOrNull(reversed.stepIndex)) { "Apontamento fora do roteiro da OS" }
+        audit.record(
+            actor,
+            AuditedOperation.STAGE_REPORT_REVERSAL,
+            "$plant/$id",
+            "Estorno do apontamento de ${reversed.quantity} em ${step.name} na OS ${order.number}",
+        )
         events.publishEvent(StageReportReversed(plant, id, report))
         return reservations.progress(plant, order, reports.forOrder(plant, id))
     }

@@ -206,8 +206,9 @@ class PartStageRulesTest {
         val cut = ready.copy(kind = PartMoveKind.EXCESS, stage = "Corte", unitCost = Money.of(BigDecimal("2.5")), orderId = key)
         assertEquals(
             """[{"id":"$key","partId":"$key","kind":"gain","quantity":1,"physical":1,"reserved":0,"reason":"Achei","origin":null,""" +
-                """"reversed":false},{"id":"$key","partId":"$key","kind":"excess","quantity":1,"physical":1,"reserved":0,""" +
-                """"reason":"Achei","origin":null,"reversed":false,"stage":"Corte","unitCost":"2.50","orderId":"$key"}]""",
+                """"reversed":false,"reversible":false},{"id":"$key","partId":"$key","kind":"excess","quantity":1,"physical":1,""" +
+                """"reserved":0,"reason":"Achei","origin":null,"reversed":false,"stage":"Corte","unitCost":"2.50","orderId":"$key",""" +
+                """"reversible":false}]""",
             json.writeValueAsString(listOf(ready, cut)),
         )
     }
@@ -268,6 +269,25 @@ class PartStageRulesTest {
         conflict("Saldo livre insuficiente: 2 livres, 5 pedidas") {
             record(cutGiven, move(PartMoveKind.REVERSAL, 5, "Corte", origin = cut.first().id), PartBalance(2))
         }
+    }
+
+    /**
+     * Revalidação R3C: o histórico diz se o lançamento ainda se estorna, pela mesma regra do [PartLedger]: o manual não estornado,
+     * que não é estorno e, na pronta, não leva peças que a reserva automática já deu a uma OS ([ready]).
+     */
+    @Test fun theHistoryTellsWhetherAnEntryCanStillBeReversed() {
+        fun entry(kind: PartMoveKind, physical: Int, stage: String? = null, reversed: Boolean = false) =
+            PartEntry(UUID.randomUUID(), part, kind, physical, physical, 0, "Contagem", null, reversed, stage)
+        val opening = entry(PartMoveKind.OPENING, 5)
+        assertTrue(opening.reversibleWith(PartStageTotal(part, null, 5, 0, 0)))
+        assertTrue(opening.reversibleWith(null))
+        assertFalse(opening.reversibleWith(PartStageTotal(part, null, 5, 0, 3)))
+        // O ajuste de 4 depois da reserva de 3: sobram 6 que a reserva não deu, e o ajuste se estorna.
+        assertTrue(entry(PartMoveKind.GAIN, 4).reversibleWith(PartStageTotal(part, null, 9, 0, 3)))
+        assertTrue(entry(PartMoveKind.OPENING, 5, "Corte").reversibleWith(PartStageTotal(part, null, 0, 0, 3)))
+        assertFalse(entry(PartMoveKind.OPENING, 5, reversed = true).reversibleWith(null))
+        assertFalse(entry(PartMoveKind.REVERSAL, -5).reversibleWith(null))
+        assertFalse(entry(PartMoveKind.EXCESS, 5).reversibleWith(null))
     }
 
     /**

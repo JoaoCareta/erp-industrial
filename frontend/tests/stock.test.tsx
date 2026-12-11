@@ -271,12 +271,14 @@ test("encerramento identifica a OS e a quantidade liberada no extrato", async ()
           releases: [
             { orderId: "os-vila", quantity: "18", number: 12 },
             { orderId: "os-sem-numero", quantity: "2", number: null },
+            { orderId: "os-um", quantity: "1", number: 13 },
           ],
         },
   );
   await openStock();
   expect(await screen.findByText("OS-0012 · 18 PL liberadas")).toBeTruthy();
   expect(screen.getByText("OS · 2 PL liberadas")).toBeTruthy();
+  expect(screen.getByText("OS-0013 · 1 PL liberada")).toBeTruthy();
   // A OS aberta que recebeu peças do estoque também libera material: o título não promete só o encerramento.
   expect(screen.getByRole("heading", { name: "Reservas liberadas" })).toBeTruthy();
   expect(screen.getByText(/sobra devolvida no encerramento/).textContent).toMatch(
@@ -331,16 +333,20 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
   });
   await openStock();
   await screen.findByLabelText("Quantidade de entrada");
-  for (const invalid of ["0", "-1", "1000000000000", "abc"]) {
+  for (const invalid of ["0", "1000000000000"]) {
     enter("Quantidade de entrada", invalid);
     click("Registrar entrada");
     expect(screen.getByRole("alert").textContent).toContain("quantidade positiva");
   }
-  // ADR 0016: a quantidade digitada tem no máximo duas casas, com a recusa do servidor.
-  for (const extra of ["0,125", "0,1234567"]) {
-    enter("Quantidade de entrada", extra);
-    click("Registrar entrada");
-    expect(screen.getByRole("alert").textContent).toBe("Informe no máximo 2 casas decimais");
+  // ADR 0016: a quantidade digitada tem no máximo duas casas; o campo corta a 3ª enquanto se digita, sem sinal.
+  for (const [typed, kept] of [
+    ["0,125", "0,12"],
+    ["0.1234567", "0,12"],
+    ["-1", "1"],
+    ["abc", ""],
+  ]) {
+    enter("Quantidade de entrada", typed);
+    expect(screen.getByLabelText<HTMLInputElement>("Quantidade de entrada").value).toBe(kept);
   }
   enter("Quantidade de entrada", "0,12");
   click("Registrar entrada");
@@ -693,6 +699,7 @@ const chaleEntry = {
   reserved: 0,
   reason: "Contagem de 05/12",
   reversed: false,
+  reversible: true,
 };
 const chaleLoss = {
   ...chaleEntry,
@@ -757,6 +764,8 @@ const corteExcess = {
   stage: "Corte",
   orderId: "7a1d1f0e-0000-4000-8000-000000000019",
   orderNumber: 19,
+  // O de sistema se desfaz pela OS: o servidor diz que a tela não o estorna.
+  reversible: false,
 };
 const stagedDetail = {
   ...chaleDetail,
@@ -893,16 +902,18 @@ test("quem não vê custos não vê a coluna Custo médio nem o campo de custo",
   expect(screen.queryByLabelText("Custo unitário (R$)")).toBeNull();
 });
 
-test("custo com três casas é recusado antes de enviar", async () => {
+test("custo com três casas tem a 3ª cortada enquanto se digita", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
   enter("Operação", "opening");
   enter("Quantidade de peças", "10");
   enter("Custo unitário (R$)", "2,555");
+  expect(screen.getByLabelText<HTMLInputElement>("Custo unitário (R$)").value).toBe("2,55");
   enter("Motivo", "Contagem");
   await act(async () => click("Lançar movimento"));
-  expect(screen.getByText("Informe no máximo 2 casas decimais")).toBeTruthy();
-  expect(sent).toEqual([]);
+  expect(screen.queryByText("Informe no máximo 2 casas decimais")).toBeNull();
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(JSON.stringify(sent[0])).toContain('"unitCost":"2.55"');
 });
 
 test("histórico da peça anda pelas páginas e volta à mais recente", async () => {
@@ -943,4 +954,34 @@ test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   expect(await screen.findByText(/Produzidas nas OS 300/)).toBeTruthy();
   expect([lists, details]).toEqual([2, 2]);
+});
+
+/** Revalidação R2CN01: o movimento estornado perde o "Estornar movimento", e a confirmação fica na linha. */
+test("o estorno de peças confirma depois que o formulário sai da linha", async () => {
+  let loss = chaleLoss;
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") loss = { ...chaleLoss, reversed: true, reversible: false };
+    if (path === "stock/materials") return [];
+    if (path === "stock/parts") return partRows;
+    return { ...chaleDetail, history: { items: [chaleEntry, loss], next: null } };
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read", "stock.write"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  const line = within(checkNotNull((await screen.findByText(/Quebra no corte/)).closest("li"), "linha da perda"));
+  line.getByText("Estornar movimento").click();
+  fireEvent.change(line.getByLabelText("Motivo do estorno"), { target: { value: "Contagem errada" } });
+  await act(async () => fireEvent.click(line.getByRole("button", { name: "Confirmar estorno" })));
+  await waitFor(() => expect(line.queryByText("Estornar movimento")).toBeNull());
+  expect(line.getByText("Registro confirmado.")).toBeTruthy();
+});
+
+/** Revalidação R3C: o ajuste já dado a uma OS não se estorna, e a linha não oferece o "Estornar movimento". */
+test("o lançamento de peças que o servidor diz não se estornar fica sem Estornar movimento", async () => {
+  const given = { ...chaleEntry, id: "7a1d1f0e-0000-4000-8000-000000000005", kind: "gain", reason: "Ajuste dado" };
+  const detail = { ...chaleDetail, history: { items: [chaleEntry, { ...given, reversible: false }], next: null } };
+  await openChale(partsApi([], partRows, detail), ["stock.read", "stock.write"]);
+  const line = within(checkNotNull(screen.getByText(/Ajuste dado/).closest("li"), "linha do ajuste"));
+  expect(line.queryByText("Estornar movimento")).toBeNull();
+  expect(screen.getAllByText("Estornar movimento")).toHaveLength(1);
 });

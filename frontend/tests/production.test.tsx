@@ -30,7 +30,10 @@ type Handler = (path: string, init: RequestInit) => unknown;
 const covered = [
   { materialId: "mdf", name: "Placa de MDF", unitCode: "PL", required: "30", available: "100", shortage: "0" },
 ];
-/** Necessário, disponível e falta que o servidor devolve para a OS e para a prévia da criação (composição, 5.4). */
+/**
+ * Necessário, disponível e falta que o servidor devolve para a OS e para a prévia da criação (composição, 5.4); uma função
+ * devolve a resposta inteira, como a recusa.
+ */
 let availability: unknown = covered;
 const noEconomy = { saving: null, excess: null, net: null, materials: [] };
 /** Economia, Excesso e Economia líquida que o servidor devolve para a OS (Economia). */
@@ -65,7 +68,7 @@ function portal(handler: Handler, actions = grants, managed = false) {
       if (url.endsWith("/team")) return new Response("[]");
       if (url.endsWith("/consumption")) return new Response(JSON.stringify(economy));
       if (/production-orders\/(materials\?|[^/]+\/materials$)/.test(url))
-        return new Response(JSON.stringify(availability));
+        return typeof availability === "function" ? availability() : new Response(JSON.stringify(availability));
       if (url.endsWith("/execution")) return new Response(JSON.stringify(progress));
       const result =
         url === "/api/me/context"
@@ -549,6 +552,8 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   expect(await screen.findByText("Encerrada", { exact: true })).toBeTruthy();
   expect(await screen.findByText("Fim do turno")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Confirmar encerramento" })).toBeNull();
+  // Revalidação R2CN01: a OS encerrada tira o "Encerrar OS", e a confirmação fica no lugar.
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
 });
 
 test("a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira", async () => {
@@ -808,14 +813,14 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
   expect(row?.textContent).toContain("12 PL");
   expect(row?.textContent).toContain("0 PL");
   expect(row?.textContent).toContain("30 PL");
+  // Varredura V22 (ADR 0016): a perda corta a 3ª casa enquanto se digita, e a sobra acompanha o que ficou no campo.
   await enter("Perda de Placa de MDF", "1,555");
-  expect(await screen.findByText("Informe no máximo 2 casas decimais")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Perda de Placa de MDF").value).toBe("1,55");
+  expect(row?.textContent).toContain("28,45 PL");
+  expect(screen.queryByText("Informe no máximo 2 casas decimais")).toBeNull();
   await enter("Motivo do encerramento", "Fim do turno");
-  // Nada foi enviado: fica só o aviso das casas, sem a recusa genérica do servidor.
-  await click("Confirmar encerramento");
-  expect(screen.queryByText(/Operação recusada/)).toBeNull();
   expect(bodies).toEqual([]);
-  await enter("Perda de Placa de MDF", "1,5");
+  await enter("Perda de Placa de MDF", "1.5");
   expect(row?.textContent).toContain("28,5 PL");
   fireEvent.click(screen.getByRole("tab", { name: "Consumo" }));
   expect(screen.queryByRole("table", { name: "Conferência dos materiais" })).toBeNull();
@@ -918,13 +923,17 @@ test("a OS lista os apontamentos por peça e etapa e estorna o apontamento errad
   expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
 });
 
-/** O aviso do estorno concorda com a quantidade: "a 1 peça", e não "as 1 peças". */
+/** Varredura V17: o aviso do estorno concorda com a quantidade, "1 peça" sem artigo, como "60 peças". */
 test("o aviso do estorno de uma peça fica no singular", async () => {
-  renderWithPlant(<ReportReversal orderId="o" report={{ ...cutReport, quantity: 1 }} done={() => undefined} />, {
+  const ignore = () => undefined;
+  const reversal = (
+    <ReportReversal orderId="o" report={{ ...cutReport, quantity: 1 }} done={ignore} start={ignore} refused={ignore} />
+  );
+  renderWithPlant(reversal, {
     api: vi.fn(),
   });
   fireEvent.click(screen.getByRole("button", { name: "Estornar" }));
-  expect(await screen.findByText("O estorno devolve a 1 peça à etapa e o consumo ao estoque.")).toBeTruthy();
+  expect(await screen.findByText("O estorno devolve 1 peça à etapa e o consumo ao estoque.")).toBeTruthy();
 });
 
 test("sem orders.correct a OS lista os apontamentos sem Estornar", async () => {
@@ -935,4 +944,145 @@ test("sem orders.correct a OS lista os apontamentos sem Estornar", async () => {
   const history = await screen.findByRole("region", { name: "Apontamentos" });
   expect(within(history).getByText("Roda · Pintura")).toBeTruthy();
   expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
+});
+
+/** Varredura V20: a linha do tempo da OS encerrada segue a ordem dos fatos, com a liberação antes do encerramento. */
+test("a linha do tempo da OS encerrada vai da criação à liberação e ao encerramento", async () => {
+  const closed = { ...released, status: "closed", closureReason: "Fim do turno", closedAt: "2026-11-28T10:00:00Z" };
+  portal((path) => (path === base ? page([closed]) : path.endsWith("/receipt-lines") ? [] : closed));
+  await open();
+  await click(/OS-0019/);
+  const history = await screen.findByLabelText("Histórico da OS");
+  expect([...history.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([
+    "Criação",
+    "Liberação",
+    "Encerramento",
+  ]);
+});
+
+/** Varredura V09: a recusa da conferência anterior some no novo envio, enquanto ele grava. */
+test("a recusa da conferência anterior some enquanto a nova entrada grava", async () => {
+  let puts = 0;
+  let answer: (reply: Response) => void = () => undefined;
+  portal(
+    (path, init) => {
+      if (path === base) return page([released]);
+      if (path === base + "/" + released.id) return released;
+      if (init.method !== "PUT") return { received: 0, remaining: 100, stock: 0 };
+      if (++puts === 1)
+        return new Response(
+          JSON.stringify({ error: "A conferência passa do que a última etapa do roteiro concluiu" }),
+          {
+            status: 409,
+          },
+        );
+      return new Promise<Response>((resolve) => (answer = resolve));
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  await click("Conferir kits");
+  await enter("Kits conferidos", "6");
+  await click("Confirmar entrada");
+  expect(await screen.findByText(/Entrada recusada/)).toBeTruthy();
+  await enter("Kits conferidos", "5");
+  await click("Confirmar entrada");
+  await waitFor(() => expect(puts).toBe(2));
+  expect(screen.queryByText(/Entrada recusada/)).toBeNull();
+  await act(async () => answer(new Response(JSON.stringify({ received: 5, remaining: 95, stock: 5 }))));
+  expect(await screen.findByText("Entrada confirmada de 5 kits.")).toBeTruthy();
+});
+
+/** Varredura V15: o lote da Nova OS para no teto do servidor, o aviso fala em kits e a recusa da prévia fica junto do campo. */
+test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto do campo", async () => {
+  const reads: string[] = [];
+  availability = () => new Response(JSON.stringify({ error: "Ficha publicada ausente" }), { status: 404 });
+  portal((path) => {
+    reads.push(path);
+    return path === base ? page([]) : path === catalog ? [product] : draft;
+  });
+  await newOrder();
+  expect((await screen.findByRole("alert")).textContent).toBe("Ficha publicada ausente");
+  expect(screen.getByLabelText("Quantidade de kits").getAttribute("max")).toBe("1000000");
+  await enter("Quantidade de kits", "1000001");
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
+  expect(screen.getByRole("button", { name: "Criar OS" })).toBeTruthy();
+});
+
+/** Varredura V02: a OS que o servidor recusa (id inexistente) mostra o motivo, com a tela de pé e o caminho de volta. */
+test("a OS recusada pelo servidor mostra o motivo e volta à lista", async () => {
+  portal((path) =>
+    path === base
+      ? page([released])
+      : new Response(JSON.stringify({ error: "OS ausente nesta unidade" }), { status: 404 }),
+  );
+  await open();
+  await click(/OS-0019/);
+  expect((await screen.findByRole("alert")).textContent).toBe("OS ausente nesta unidade");
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  await click("Voltar para ordens");
+  expect(await screen.findByRole("button", { name: /OS-0019/ })).toBeTruthy();
+});
+
+/**
+ * Varredura V04: a OS encerrada mostra o que aconteceu com cada material, e não o planejado: o reservado, o consumo
+ * apontado, a perda do encerramento e o que voltou ao estoque (30 - 24 - 2 = 4). O apontamento não ganha "Estornar".
+ */
+test("a OS encerrada mostra o reservado, o consumido, a perda e o devolvido", async () => {
+  const closed = { ...released, status: "closed", closureReason: "Fim do turno", closedAt: "2026-11-28T10:00:00Z" };
+  const cut = {
+    requestId: "cut",
+    pieceIndex: 0,
+    stepIndex: 0,
+    quantity: 400,
+    consumption: [],
+    occurredAt: closed.releasedAt,
+  };
+  progress = {
+    ...idle,
+    pieces: [],
+    reports: [cut],
+    materials: [{ ...idle.materials[0], consumed: "24", remaining: "0" }],
+  };
+  const line = (stage: string, actual: string, at: number | null) => ({
+    pieceIndex: at,
+    stepIndex: at,
+    stage,
+    planned: actual,
+    actual,
+    amount: null,
+    uncosted: false,
+  });
+  const steps = [line("Corte", "24", 0), line("Encerramento", "2", null)];
+  economy = {
+    ...noEconomy,
+    materials: [
+      {
+        materialId: "mdf",
+        name: "Placa de MDF",
+        unitCode: "PL",
+        planned: "24",
+        actual: "26",
+        amount: null,
+        uncosted: false,
+        steps,
+      },
+    ],
+  };
+  portal((path) => (path === base ? page([closed]) : closed), [...grants, "production.correct"]);
+  await open();
+  await click(/OS-0019/);
+  const materials = await screen.findByRole("region", { name: "Materiais da ordem" });
+  const value = (term: string) => within(materials).queryByText(term)?.nextElementSibling?.textContent;
+  await within(materials).findByText("Devolvido ao estoque");
+  expect(["Reserva inicial", "Consumo apontado", "Perda no encerramento", "Devolvido ao estoque"].map(value)).toEqual([
+    "30 PL",
+    "24 PL",
+    "2 PL",
+    "4 PL",
+  ]);
+  expect(within(materials).queryByText("Necessário para a OS")).toBeNull();
+  expect(within(materials).queryByText("Reserva restante")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
 });

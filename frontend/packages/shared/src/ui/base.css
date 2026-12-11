@@ -20,6 +20,8 @@
     system-ui,
     sans-serif;
   font-variant-numeric: tabular-nums;
+  /* A palavra sem espaço maior que a linha (nome, fornecedor) quebra em vez de passar da tela. */
+  overflow-wrap: break-word;
   color: var(--text);
   background: var(--canvas);
 }
@@ -712,12 +714,22 @@ caption {
   padding-block: 1rem 0.5rem;
   text-align: left;
 }
+/*
+ * A célula nunca parte palavra: a coluna fica com a largura da maior palavra, e a tabela larga rola dentro da própria
+ * caixa (.table-scroll, .industrial-table, .stock-ledger, .shift-table-scroll, .ua-history), sem esticar a página.
+ */
 td,
 th {
   text-align: left;
   padding: 0.65rem;
   border-bottom: 1px solid var(--edge);
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+}
+/* "relative": o texto só para leitor de tela (posição absoluta) fica dentro da caixa e não estica a página. */
+.table-scroll {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
 }
 th {
   color: var(--muted);
@@ -727,7 +739,6 @@ th {
 @media (max-width: 30rem) {
   .stock-ledger :is(th, td) {
     padding: 0.55rem 0.3rem;
-    overflow-wrap: normal;
     font-size: 0.82rem;
   }
   .stock-ledger th,
@@ -781,6 +792,7 @@ th {
 .order-error button {
   margin-top: 0.8rem;
 }
+/* A tabela larga rola dentro da caixa: título, nome e número nunca quebram letra a letra. */
 .industrial-table {
   overflow-x: auto;
 }
@@ -788,4 +800,18 @@ th {
 .industrial-table td {
   padding: 0.4rem 0.75rem;
   text-align: left;
+}
+/* O campo que a tela recusa (aria-invalid="true") tem a borda de erro dos Cadastros em qualquer tela; o válido, nunca. */
+:is(input, select, textarea)[aria-invalid="true"] {
+  border-color: #ffb7af;
+}
+/* O aviso do número inteiro recusado (IntegerInput) e a recusa do formulário de lançamento (StatusLine `refusal`): o
+   visual de erro dos Cadastros, numa linha só. */
+.field-refusal {
+  display: block;
+  flex-basis: 100%;
+  margin-block: 0.35rem;
+  padding-inline-start: 0.6rem;
+  border-inline-start: 3px solid #ffb7af;
+  color: #ffc2b7;
 }

@@ -32,6 +32,7 @@ function MemberPicker({
       <input
         type="search"
         aria-label="Buscar integrante"
+        aria-invalid={people.refusal !== null || undefined}
         placeholder="Buscar por nome ou login"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -56,7 +57,10 @@ function MemberPicker({
           ))}
         </div>
       )}
-      {Array.isArray(people.items) && !people.items.length && <p>Nenhuma pessoa encontrada.</p>}
+      {/* A busca recusada mostra só o motivo, no people.nav, e não uma lista vazia. */}
+      {Array.isArray(people.items) && !people.items.length && people.refusal === null && (
+        <p>Nenhuma pessoa encontrada.</p>
+      )}
       {people.nav}
     </fieldset>
   );
@@ -68,7 +72,8 @@ export function TeamEditor({
   busy,
   onSave,
   onCancel,
-}: Readonly<EditorProps<TeamInput> & { team?: Team }>) {
+  naming,
+}: Readonly<EditorProps<TeamInput> & { team?: Team; naming: { refused: boolean; edited: () => void } }>) {
   const [rights, setRights] = useState(team?.rights ?? []);
   const [members, setMembers] = useState(team?.memberIds ?? []);
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -83,7 +88,15 @@ export function TeamEditor({
         <div className="ua-grid">
           <label>
             {"Nome da equipe"}
-            <input required name="name" pattern=".*\S.*" maxLength={128} defaultValue={team?.name} />
+            <input
+              required
+              name="name"
+              pattern=".*\S.*"
+              maxLength={128}
+              defaultValue={team?.name}
+              aria-invalid={naming.refused || undefined}
+              onChange={naming.edited}
+            />
           </label>
           <label>
             {"Setor"}

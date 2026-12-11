@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
-import { useApi } from "@erp/shared/session/PlantSession";
+import { useApi, usePlantSession } from "@erp/shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import { AccessHistory } from "./AccessHistory";
 import type { Directory, Person, Team } from "../domain/administration";
@@ -64,12 +64,14 @@ function personScreen({ directory, admin, person }: ScreenProps & { person?: Per
 function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
   const { screen, busy, open, submit } = admin;
   const cancel = () => open("teams");
+  const naming = { refused: admin.refusedName === "teams", edited: () => admin.edited("teams") };
   if (screen === "newTeam")
     return (
       <TeamEditor
         key="newTeam"
         directory={directory}
         busy={busy}
+        naming={naming}
         onCancel={cancel}
         onSave={(data) => void submit({ kind: "teams", mode: "create", data })}
       />
@@ -82,6 +84,7 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
         directory={directory}
         team={team}
         busy={busy}
+        naming={naming}
         onCancel={cancel}
         onSave={(data) => void submit({ kind: "teams", mode: "edit", item: team, data })}
       />
@@ -100,8 +103,7 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
 }
 
 function overviewScreen({ directory, admin, person, version }: Versioned & { person?: Person }) {
-  if (admin.screen === "history")
-    return <AccessHistory back={() => admin.open("people")} modules={directory.modules} />;
+  if (admin.screen === "history") return <AccessHistory back={() => admin.open("people")} directory={directory} />;
   if (admin.screen === "teams") return <TeamsOverview directory={directory} admin={admin} />;
   if (admin.screen === "profiles") return <ProfilesOverview directory={directory} admin={admin} />;
   return <PeopleOverview directory={directory} admin={admin} person={person} version={version} />;
@@ -134,6 +136,7 @@ function AdministrationScreen({ directory, admin, version }: Readonly<Versioned>
 export function UserAdministration() {
   const api = useApi();
   const { value, reload, refresh } = useRead<Directory>(api, administrationPaths.directory);
+  useSectorsRefresh(refresh);
   // Cada comando confirmado relê o diretório, a lista de pessoas e a ficha aberta.
   const [version, setVersion] = useState(0);
   const admin = useAdministration(api, () => {
@@ -179,4 +182,20 @@ export function UserAdministration() {
       {fault && feedback}
     </div>
   );
+}
+
+/**
+ * Os setores da sessão mudam quando outra sessão cria ou exclui um (V01: a tela não remonta): relê o diretório mantendo o
+ * que está na tela, então listas e o select "Setor" acompanham sem perder o rascunho (revalidação RAN02).
+ */
+function useSectorsRefresh(refresh: () => void) {
+  const sectors = usePlantSession()
+    .plant.sectors.map((s) => s.id + ":" + s.name)
+    .join("|");
+  const seen = useRef(sectors);
+  useEffect(() => {
+    if (seen.current === sectors) return;
+    seen.current = sectors;
+    refresh();
+  }, [sectors, refresh]);
 }

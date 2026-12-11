@@ -1,4 +1,4 @@
-import { Status } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, Status } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
 
 export type Capability =
@@ -13,8 +13,10 @@ export type Capability =
   | "sectors.write";
 export type Named = { id: string; name: string };
 export type Rule = { key: string; sectorId: string | null; decision: "allow" | "deny" };
-export type Permission = { key: string; label: string };
-export type AccessModule = Named & { actions: Permission[]; fields: Permission[] };
+/** `bySector`: a permissão vale num setor; as demais só em todos os setores da unidade. */
+export type Permission = { key: string; label: string; bySector: boolean };
+/** `bySector`: o módulo abre por setor (Ordens, Kanban, Equipe, Painel); os demais só na unidade inteira. */
+export type AccessModule = Named & { bySector: boolean; actions: Permission[]; fields: Permission[] };
 export type Person = Named & {
   login: string;
   /** Recebe o link de "Esqueceu sua senha?"; vazio quando não cadastrado. */
@@ -105,6 +107,15 @@ export function toggledIds(current: string[], id: string) {
   return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
 }
 
+/** Módulos que se marcam em Permissões por módulo: num setor, só os que abrem por setor (revalidação R2AN03). */
+export function scopedModules(directory: Directory, sectorId: string | null): AccessModule[] {
+  const modules = directory.modules.filter((m) => m.id !== "admin" && (sectorId === null || m.bySector));
+  if (sectorId === null) return modules;
+  // Revalidação R3AN01: num setor, também só as ações e os campos que valem no setor.
+  const local = (options: Permission[]) => options.filter((option) => option.bySector);
+  return modules.map((m) => ({ ...m, actions: local(m.actions), fields: local(m.fields) }));
+}
+
 /** Replaces the rule for one permission within one sector scope; an empty decision inherits. */
 export function applyRule(rules: Rule[], key: string, sectorId: string | null, value: string): Rule[] {
   const remaining = rules.filter((rule) => rule.key !== key || rule.sectorId !== sectorId);
@@ -113,21 +124,23 @@ export function applyRule(rules: Rule[], key: string, sectorId: string | null, v
 }
 
 /**
- * Acesso vindo das equipes e do perfil marcados. No escopo de todos os setores basta uma equipe conceder; um perfil
- * setorial vale nos setores das equipes da pessoa, e um perfil da unidade vale em todos.
+ * O que vale no escopo sem a regra dele, como o servidor decide (revalidação RAN01). Na unidade inteira, só o perfil da
+ * unidade: a equipe e o perfil setorial valem nos setores, nunca na unidade inteira. Num setor, a regra pessoal da unidade
+ * vem antes; sem ela, o perfil da unidade, o perfil setorial nos setores das equipes da pessoa e a equipe do setor.
  */
 export function inherited(
   directory: Directory,
-  access: { teamIds: string[]; profileId?: string | null },
+  access: { teamIds: string[]; profileId?: string | null; rules?: Rule[] },
   key: string,
   sectorId: string | null,
 ): boolean {
-  const teams = directory.teams.filter(
-    (t) => access.teamIds.includes(t.id) && (sectorId === null || t.sectorId === sectorId),
-  );
   const profile = directory.profiles.find((p) => p.id === access.profileId);
-  const fromProfile = !!profile?.rights.includes(key) && (profile.scope === "unit" || teams.length > 0);
-  return fromProfile || teams.some((t) => t.rights.includes(key));
+  const unitWide = !!profile?.rights.includes(key) && profile.scope === "unit";
+  if (sectorId === null) return unitWide;
+  const unitRule = access.rules?.find((r) => r.key === key && r.sectorId === null);
+  if (unitRule) return unitRule.decision === "allow";
+  const teams = directory.teams.filter((t) => access.teamIds.includes(t.id) && t.sectorId === sectorId);
+  return unitWide || (teams.length > 0 && !!profile?.rights.includes(key)) || teams.some((t) => t.rights.includes(key));
 }
 
 /** Marcado quando a exceção da pessoa permite ou, sem exceção, quando a equipe concede. */
@@ -150,15 +163,27 @@ function decisionOf(allowed: boolean) {
   return allowed ? "allow" : "deny";
 }
 
-export function administrationError(status: number | undefined, kind: DirectoryKind, mode?: "delete") {
+/**
+ * Mensagem de um comando recusado: o motivo do domínio quando o servidor o manda (perfil ou equipe com o mesmo nome, login
+ * ou e-mail em uso, e-mail ou senha recusados, setor já excluído por outra sessão); o texto da tela só quando ele não vem.
+ */
+export function administrationError(error: unknown, kind: DirectoryKind, mode?: "delete") {
+  const status = error instanceof ApiError ? error.status : undefined;
   if (status === Status.UNAVAILABLE && kind === "people")
     return "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.";
+  if (status === Status.UNAUTHORIZED || status === Status.FORBIDDEN) return "Acesso negado.";
+  const refusal = refusalText(status, kind, mode);
+  if (refusal === undefined) return "O servidor não confirmou a operação. Confira os dados antes de reenviar.";
+  return refusalDetail(error as ApiError, refusal);
+}
+
+function refusalText(status: number | undefined, kind: DirectoryKind, mode?: "delete") {
   // A tela só oferece excluir o setor sem equipe; o servidor ainda barra o que regra pessoal ou função usa.
   if (status === Status.CONFLICT && kind === "sectors" && mode === "delete")
     return "Setor em uso: ainda há regra pessoal ou função ligada a ele.";
   if (status === Status.CONFLICT)
     return "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.";
   if (status === Status.BAD_REQUEST) return "Confira os dados informados e tente novamente.";
-  if (status === Status.UNAUTHORIZED || status === Status.FORBIDDEN) return "Acesso negado.";
-  return "O servidor não confirmou a operação. Confira os dados antes de reenviar.";
+  if (status === Status.NOT_FOUND) return "O cadastro não existe mais. Recarregue os cadastros para ver a lista atual.";
+  return undefined;
 }

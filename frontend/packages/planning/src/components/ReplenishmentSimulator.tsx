@@ -1,16 +1,19 @@
 import React, { useState } from "react";
-import { TYPED_STEP } from "@erp/shared/domain/decimal";
 import { currentWeek } from "@erp/shared/format/dates";
+import { moneyValue } from "@erp/shared/format/money";
+import { displayQuantity } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths, type ReplenishmentResult } from "../api";
 
 function Result({ value }: Readonly<{ value: ReplenishmentResult }>) {
+  const shown = (quantity: string) => displayQuantity(quantity, value.unit);
   return (
     <p>
-      Consumo no período: {value.consumed} {value.unit} · Físico: {value.physical} · Disponível: {value.available} ·{" "}
-      {value.reorder ? "Repor" : "Acima do limite"}
+      Consumo no período: {shown(value.consumed)} · Físico: {shown(value.physical)} · Disponível:{" "}
+      {shown(value.available)} · {value.reorder ? "Repor" : "Acima do limite"}
     </p>
   );
 }
@@ -32,7 +35,9 @@ export function ReplenishmentSimulator() {
           const query = new URLSearchParams(
             Array.from(new FormData(e.currentTarget), ([k, v]) => [k, typeof v === "string" ? v : ""]),
           );
-          if (!query.get("threshold")) query.delete("threshold");
+          const threshold = moneyValue(query.get("threshold") ?? "");
+          if (threshold) query.set("threshold", threshold);
+          else query.delete("threshold");
           setPath(planningPaths.replenishment(query));
         }}
       >
@@ -63,13 +68,16 @@ export function ReplenishmentSimulator() {
           </select>
         </label>
         <label>
-          Limite na unidade do material{" "}
-          <input name="threshold" type="number" step={TYPED_STEP} min="0" placeholder="Consumo do período" />
+          Limite na unidade do material <AmountInput name="threshold" placeholder="Consumo do período" />
         </label>
         <button type="submit">Simular reposição</button>
       </form>
       {materials.value === "error" && <ReadError retry={materials.reload} />}
-      {result.value === "error" ? <ReadError retry={result.reload} /> : result.value && <Result value={result.value} />}
+      {result.value === "error" ? (
+        <ReadError retry={result.reload} refusal={result.refusal} />
+      ) : (
+        result.value && <Result value={result.value} />
+      )}
     </section>
   );
 }

@@ -7,6 +7,7 @@ import {
   isAllowed,
   profileName,
   scopeLabels,
+  scopedModules,
   setAllowed,
   teamNames,
   toggledIds,
@@ -17,6 +18,7 @@ import {
   type Team,
 } from "../packages/access/src/domain/administration";
 import { initials } from "../packages/access/src/domain/initials";
+import { ApiError } from "../packages/shared/src/api/http";
 
 const person = (id: string, patch: Partial<Person> = {}): Person => ({
   id,
@@ -120,35 +122,88 @@ describe("regras de acesso", () => {
     expect(inherited(dir, { teamIds: [], profileId: "sec" }, "k", null)).toBe(false);
     expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", "s2")).toBe(true);
     expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", "s1")).toBe(false);
-    expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", null)).toBe(true);
+    // Revalidação RAN01: na unidade inteira só vale o perfil da unidade; a equipe e o perfil por setor valem no setor.
+    expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", null)).toBe(false);
+    expect(inherited(dir, { teamIds: ["t1"], profileId: "unit" }, "k", null)).toBe(true);
     expect(inherited(dir, { teamIds: ["t1"], profileId: "unit" }, "z", null)).toBe(false);
-    expect(inherited(dir, { teamIds: ["t1"] }, "x", null)).toBe(true);
+    expect(inherited(dir, { teamIds: ["t1"] }, "x", null)).toBe(false);
     expect(inherited(dir, { teamIds: ["t1"] }, "x", "s1")).toBe(true);
     expect(inherited(dir, { teamIds: ["t1"] }, "x", "s2")).toBe(false);
     expect(inherited(dir, { teamIds: ["t2"] }, "x", null)).toBe(false);
+    // Num setor, a regra pessoal da unidade vem antes do que a equipe e o perfil dão, como no servidor.
+    const unit = (decision: Rule["decision"]): Rule[] => [{ key: "x", sectorId: null, decision }];
+    expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "x", "s2")).toBe(true);
+    expect(inherited(dir, { teamIds: ["t1"], rules: unit("deny") }, "x", "s1")).toBe(false);
+    expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "x", null)).toBe(false);
+  });
+
+  /** Revalidação R2AN03: num setor só se marcam os módulos que abrem por setor, como na ficha e no menu. */
+  test("num setor só aparecem os módulos que abrem por setor", () => {
+    const module = (id: string, bySector: boolean) => ({ id, name: id, bySector, actions: [], fields: [] });
+    const dir = directory({ modules: [module("board", true), module("stock", false), module("admin", false)] });
+    expect(scopedModules(dir, null).map((m) => m.id)).toEqual(["board", "stock"]);
+    expect(scopedModules(dir, "s1").map((m) => m.id)).toEqual(["board"]);
+  });
+
+  /** Revalidação R3AN01: num setor só aparecem as ações e os campos que valem no setor. */
+  test("num setor só aparecem as permissões que valem por setor", () => {
+    const option = (key: string, bySector: boolean) => ({ key, label: key, bySector });
+    const orders = {
+      id: "orders",
+      name: "Ordens",
+      bySector: true,
+      actions: [option("orders.open", true), option("orders.create", false)],
+      fields: [option("orders.data.costs", true), option("orders.data.extra", false)],
+    };
+    const dir = directory({ modules: [orders] });
+    expect(scopedModules(dir, null)).toEqual([orders]);
+    const [inSector] = scopedModules(dir, "s1");
+    expect(inSector.actions.map((a) => a.key)).toEqual(["orders.open"]);
+    expect(inSector.fields.map((f) => f.key)).toEqual(["orders.data.costs"]);
   });
 });
 
 test("mensagens de erro da administração", () => {
   const fallback = "O servidor não confirmou a operação. Confira os dados antes de reenviar.";
-  expect(administrationError(503, "people")).toBe(
+  const status = (code: number) => new ApiError(code);
+  expect(administrationError(status(503), "people")).toBe(
     "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.",
   );
-  expect(administrationError(503, "teams")).toBe(fallback);
-  expect(administrationError(409, "profiles")).toBe(
+  expect(administrationError(status(503), "teams")).toBe(fallback);
+  expect(administrationError(status(409), "profiles")).toBe(
     "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.",
   );
-  expect(administrationError(409, "sectors", "delete")).toBe(
+  expect(administrationError(status(409), "sectors", "delete")).toBe(
     "Setor em uso: ainda há regra pessoal ou função ligada a ele.",
   );
-  expect(administrationError(409, "sectors")).toMatch(/^Os dados mudaram/);
-  expect(administrationError(409, "teams", "delete")).toMatch(/^Os dados mudaram/);
-  expect(administrationError(400, "sectors", "delete")).toBe("Confira os dados informados e tente novamente.");
-  expect(administrationError(400, "people")).toBe("Confira os dados informados e tente novamente.");
-  expect(administrationError(401, "people")).toBe("Acesso negado.");
-  expect(administrationError(403, "teams")).toBe("Acesso negado.");
-  expect(administrationError(500, "people")).toBe(fallback);
-  expect(administrationError(undefined, "people")).toBe(fallback);
+  expect(administrationError(status(409), "sectors")).toMatch(/^Os dados mudaram/);
+  expect(administrationError(status(409), "teams", "delete")).toMatch(/^Os dados mudaram/);
+  expect(administrationError(status(400), "sectors", "delete")).toBe("Confira os dados informados e tente novamente.");
+  expect(administrationError(status(400), "people")).toBe("Confira os dados informados e tente novamente.");
+  expect(administrationError(status(401), "people")).toBe("Acesso negado.");
+  expect(administrationError(status(403), "teams")).toBe("Acesso negado.");
+  expect(administrationError(status(500), "people")).toBe(fallback);
+  expect(administrationError(new Error("rede"), "people")).toBe(fallback);
+  // Revalidação RAN02: o cadastro que outra sessão já excluiu não cai na mensagem genérica.
+  expect(administrationError(status(404), "teams")).toBe(
+    "O cadastro não existe mais. Recarregue os cadastros para ver a lista atual.",
+  );
+});
+
+/** Varredura V05: a recusa do servidor diz o motivo; o texto da tela fica só quando ele não vem. */
+test.each([
+  [409, "profiles", "Já existe um perfil com esse nome"],
+  [409, "people", "Login ou e-mail em uso"],
+  [400, "people", "E-mail inválido"],
+  [400, "people", "Use uma senha temporária diferente do login"],
+  [400, "sectors", "Use letras ou números no nome do setor"],
+  [409, "teams", "Já existe uma equipe com esse nome nesse setor"],
+  [409, "sectors", "Setor em uso por equipes ou regras pessoais"],
+  [404, "sectors", "Setor não encontrado"],
+] as const)("a recusa %i em %s mostra o motivo do servidor: %s", (code, kind, reason) => {
+  expect(
+    administrationError(new ApiError(code, reason), kind, kind === "sectors" && code === 409 ? "delete" : undefined),
+  ).toBe(reason);
 });
 
 test("rótulo da ação ou a própria chave", () => {

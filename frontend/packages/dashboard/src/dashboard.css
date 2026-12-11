@@ -64,7 +64,6 @@
   text-align: right;
   padding: 0.5rem 0.3rem;
   border-bottom: 1px solid var(--edge);
-  overflow-wrap: normal;
 }
 .shift-table th {
   font-size: 0.8rem;
@@ -117,10 +116,12 @@
   padding-block-end: 0.6rem;
   border-bottom: 1px solid var(--edge);
 }
+/* Nome e etiqueta já rolam na própria caixa: a palavra maior que a tela fica inteira (não herda a quebra da raiz). */
 .assembly-product-name {
   flex: 1;
   min-width: 0;
   overflow-x: auto;
+  overflow-wrap: normal;
 }
 .assembly-product-name button:focus-visible {
   outline-offset: -3px;
@@ -154,6 +155,7 @@
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
+  overflow-wrap: normal;
   padding: 0.3rem 0.75rem;
   border-radius: 1rem;
   background: #1b384c;

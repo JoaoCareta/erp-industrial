@@ -373,6 +373,37 @@ describe("kanban", () => {
     const sector: Execution = { ...routed, pieces: [piece, { ...kit, steps: [], includesLastStep: false }] };
     expect(lanesFor([sector]).at(-1)?.cards).toEqual([]);
   });
+
+  /**
+   * Varredura V14: com roteiros diferentes, a raia segue a ordem dos roteiros (cada etapa depois das que vêm antes dela em
+   * algum roteiro), e não a da primeira OS lida; entre as etapas livres, vale a lida primeiro.
+   */
+  test("as raias seguem a ordem dos roteiros, e não a da primeira OS lida", () => {
+    const laser = {
+      pieceIndex: 0,
+      name: "A",
+      total: "4",
+      steps: [step(0, "Corte Laser", "0", "0"), step(1, "pintura", "0", "0")],
+    };
+    const full = {
+      pieceIndex: 0,
+      name: "B",
+      total: "4",
+      steps: [step(0, "corte", "0", "0"), step(1, "pintura", "0", "0"), step(2, "montagem", "0", "0")],
+    };
+    const first: Execution = { ...execution, orderId: "o1", pieces: [laser] };
+    const second: Execution = { ...execution, orderId: "o2", pieces: [full] };
+    const names = (orders: Execution[]) => lanesFor(orders).map((lane) => lane.name);
+    expect(names([first, second])).toEqual(["Corte Laser", "corte", "pintura", "montagem", "Concluído"]);
+    // Roteiros que se contradizem seguem a ordem de leitura, sem perder etapa.
+    const back = { ...full, steps: [step(0, "pintura", "0", "0"), step(1, "corte", "0", "0")] };
+    expect(names([second, { ...execution, orderId: "o3", pieces: [back] }])).toEqual([
+      "corte",
+      "pintura",
+      "montagem",
+      "Concluído",
+    ]);
+  });
 });
 
 describe("OS de subproduto pela falta (composição, 6.3)", () => {
@@ -518,7 +549,14 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(splitReport(cut, 100, 201, 0)).toBe("Excedente acima do lote da peça (100)");
     expect(splitReport(cut, 100, 199, 2)).toBe("Excedente acima do lote da peça (100)");
     expect(splitReport(cut, 100, 1, 199)).toEqual({ quantity: 1, lost: 99, excess: 0, excessLost: 100 });
-    expect(splitReport(cut, 100, 0, 0)).toMatch(/somando até 200 /);
+    // Varredura V11: o teto da primeira etapa separa o saldo da etapa do excedente que o lote da peça permite.
+    const ceiling = "somando até 100 (saldo da etapa), mais até 100 de excedente (o lote da peça).";
+    expect(splitReport(cut, 100, 0, 0)).toBe(
+      "Informe peças concluídas ou perdidas como quantidade inteira, " + ceiling,
+    );
+    expect(splitReport({ ...cut, available: "20" }, 20, -1, 0)).toMatch(
+      /somando até 20 \(saldo da etapa\), mais até 20 /,
+    );
   });
 
   const card = (available: string, excess: string, finished = false) => {

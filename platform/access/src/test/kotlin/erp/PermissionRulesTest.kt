@@ -105,7 +105,8 @@ class PermissionRulesTest {
         assertTrue("orders.correct.unit" in corrector.advertised())
         assertFalse("orders.correct.unit" in corrector.copy(unitWide = corrector.unitWide - "orders.data.people").advertised())
         val sectorOnly = corrector.copy(unitWide = corrector.unitWide - "orders.correct", personal = listOf(on("orders.correct", "a")))
-        assertTrue("orders.correct" in sectorOnly.advertised())
+        // Revalidação R3AN01: a correção só vale na unidade inteira; num setor ela não é anunciada.
+        assertFalse("orders.correct" in sectorOnly.advertised())
         assertFalse("orders.correct.unit" in sectorOnly.advertised())
     }
 
@@ -179,6 +180,52 @@ class PermissionRulesTest {
         assertEquals(PermissionCatalog.modules.map { it.id }, actor.summary().map { it.moduleId })
     }
 
+    /**
+     * Varredura V06: Planejamento, Terceiros, Estoque e os demais módulos de registro só abrem na unidade inteira (o menu
+     * exige `<módulo>.unit`); concedidos só num setor, a ficha mostra "Sem acesso". Ordens, Kanban, Equipe e Painel abrem
+     * por setor e mostram onde valem.
+     */
+    @Test fun summaryShowsSectorGrantsOnlyForModulesThatOpenBySector() {
+        val sectorOnly = listOf("planning", "outsourcing", "stock", "costs", "purchases", "sales", "engineering")
+        val bySector = listOf("orders", "board", "team", "dashboard")
+        val actor = managed.copy(inherited = (sectorOnly + bySector).map { "$it.open" to "a" }.toSet() + ("stock.write" to "a"))
+        val summary = actor.summary().associateBy { it.moduleId }
+        for (module in sectorOnly) {
+            assertEquals(EffectiveModule(module, Shown.Granted(emptyList()), Shown.Reach(emptyList())), summary[module], module)
+        }
+        for (module in bySector) {
+            assertEquals(Shown.Reach(listOf("A")), summary.getValue(module).scope, module)
+            assertTrue(summary.getValue(module).access.actions.isNotEmpty(), module)
+        }
+        val unitWide = managed.copy(personal = listOf(on("stock.open"), on("stock.write"))).summary().single { it.moduleId == "stock" }
+        assertEquals(EffectiveModule("stock", Shown.Granted(listOf("Consultar", "Lançar estoque")), Shown.Reach(null)), unitWide)
+    }
+
+    /** Revalidação R2AN03: o catálogo diz à tela quais módulos abrem por setor, para que "Editar usuário" só os mostre num setor. */
+    @Test fun theCatalogTellsWhichModulesOpenBySector() {
+        assertEquals(listOf("orders", "board", "team", "dashboard"), PermissionCatalog.modules.filter { it.bySector }.map { it.id })
+    }
+
+    /**
+     * Revalidação R3AN01: num setor só valem a consulta e os campos dos módulos por setor e o apontamento do Kanban; criar,
+     * liberar, conferir, corrigir e encerrar OS e os campos do Painel exigem a unidade inteira.
+     */
+    @Test fun onlySomePermissionsHoldInASector() {
+        val bySector = PermissionCatalog.modules.flatMap { it.actions + it.fields }.filter { it.bySector }.map { it.key.key }
+        assertEquals(
+            listOf(
+                "orders.open", "orders.data.costs", "orders.data.people", "board.open", "board.report", "board.data.costs",
+                "board.data.prices", "board.data.margin", "board.data.people", "team.open", "team.data.people", "dashboard.open",
+            ),
+            bySector,
+        )
+        val actor = managed.copy(personal = listOf("orders.open", "orders.create", "orders.release", "orders.close").map { on(it, "a") })
+        val orders = actor.summary().single { it.moduleId == "orders" }
+        assertEquals(EffectiveModule("orders", Shown.Granted(listOf("Consultar")), Shown.Reach(listOf("A"))), orders)
+        val announced = actor.advertised().filter { it.startsWith("orders") || it.startsWith("production") }
+        assertEquals(listOf("orders.open", "production.read"), announced)
+    }
+
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {
         assertEquals("Planejamento", PermissionCatalog.modules.single { it.id == "planning" }.name)
         val actor = managed.copy(personal = listOf(on("sales.open"), on("sales.write")))
@@ -239,8 +286,22 @@ class PermissionRulesTest {
         )
         val memberships = listOf("t\\1", null, 3)
         val revision = actor.revision(PlantId("p"), memberships)
-        assertEquals("c63d20a8323b73d62d1d45ad93c1acd65f3e341b70bffea83c945b9cb91ec717", revision)
+        assertEquals("95a28a41c8d12bb7064a37706da96fc51ed816de126fcdf513dbf75d8778cd20", revision)
         assertNotEquals(revision, actor.revision(PlantId("q"), memberships))
         assertNotEquals(revision, actor.copy(administrator = true).revision(PlantId("p"), memberships))
+    }
+
+    /**
+     * Varredura V01: a lista de setores é da unidade, não da pessoa. Um setor novo ou excluído (só sai o que nada usa) não
+     * muda o que ela alcança, então não remonta a tela de ninguém; regra, equipe e perfil continuam na revisão.
+     */
+    @Test fun revisionIgnoresTheSectorListOfTheUnit() {
+        val actor = managed.copy(personal = listOf(on("stock.open"), on("board.open", "a")))
+        val memberships = listOf("equipe", "a", 1, "board.report")
+        val revision = actor.revision(PlantId("p"), memberships)
+        assertEquals(revision, actor.copy(sectors = managed.sectors + Sector("c", "C")).revision(PlantId("p"), memberships))
+        assertEquals(revision, actor.copy(sectors = listOf(Sector("a", "A"))).revision(PlantId("p"), memberships))
+        assertNotEquals(revision, actor.copy(personal = listOf(on("stock.open"))).revision(PlantId("p"), memberships))
+        assertNotEquals(revision, actor.revision(PlantId("p"), listOf("equipe", "b", 1, "board.report")))
     }
 }

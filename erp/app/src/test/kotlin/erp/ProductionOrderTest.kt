@@ -683,6 +683,8 @@ class ProductionOrderTest @Autowired constructor(
         put("$planning/orders/${consumer.substringAfterLast('/')}/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         put("$consumer/reports/${UUID.randomUUID()}", work(quantity = 1, material = plates, used = "10"))
         assertEquals("40.00", get(costs)["consumptions"].single()["value"].stringValue())
+        // A tela mostra a OS do consumo pelo número dela, nunca pelo identificador interno.
+        assertEquals(get(consumer)["number"].longValue(), get(costs)["consumptions"].single()["orderNumber"].longValue())
         put("$path/reports/${UUID.randomUUID()}", work(quantity = 2))
         put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
         val physical = get(stock(plates))
@@ -1213,6 +1215,15 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
         assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
+        // Revalidação da V12: o estorno do movimento cita o material e a quantidade, sem o id do movimento.
+        assertEquals(
+            listOf("Estorno do movimento de Placa de MDF: -10.000000"),
+            db.queryForList(
+                "select reason from access_audit where action='stock.reverse' and target like ?",
+                String::class.java,
+                "$plant/$material/%",
+            ),
+        )
     }
 
     /**
@@ -2070,6 +2081,9 @@ class ProductionOrderTest @Autowired constructor(
         val result = get("$dashboard?from=2026-11-30&until=2026-11-30")
         assertEquals("200.00", result["total"].stringValue())
         assertEquals(shipment.substringAfterLast('/'), result["entries"].single()["sourceId"].stringValue())
+        // Varredura (A13): a Gestão mostra a OS como as outras telas, "OS-0001", e não "OS 1".
+        val label = result["entries"].single()["label"].stringValue()
+        assertTrue(Regex(" · OS-[0-9]{4,}$").containsMatchIn(label), label)
         assertEquals(100, get("$base/$id/finished-receipts")["received"].intValue())
     }
 
@@ -2733,7 +2747,12 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             put("$path/$key", body + diff, 409)
         }
-        for (diff in listOf(mapOf("supplier" to ""), mapOf("supplier" to "x".repeat(161)), mapOf("amount" to "1.111"))) {
+        for (diff in listOf(
+            mapOf("supplier" to ""),
+            mapOf("supplier" to "x".repeat(161)),
+            mapOf("amount" to "1.111"),
+            mapOf("amount" to "0.00"),
+        )) {
             put("$path/${UUID.randomUUID()}", body + diff, 400)
         }
         val sum = "$path/summary?materialId=$material"
@@ -3076,6 +3095,7 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             simulate(body + change, 400)
         }
+        // A compra de valor zero é recusada (decisão de 11/12): o custo zero conhecido vem do preço digitado.
         put(
             "/api/units/$plant/purchases/${UUID.randomUUID()}",
             mapOf(
@@ -3086,7 +3106,10 @@ class ProductionOrderTest @Autowired constructor(
                 "date" to "2026-11-27",
                 "supplier" to "Fornecedor",
             ),
+            400,
         )
+        assertTrue(simulate(body, 200)["direct"].isNull)
+        put("/api/units/$plant/purchases/prices/$material", mapOf("unitPrice" to "0"))
         assertEquals("0.50", simulate(body, 200)["direct"].stringValue())
     }
 
@@ -3437,7 +3460,9 @@ class ProductionOrderTest @Autowired constructor(
             String::class.java,
             "$plant/$id",
         )
-        assertEquals(listOf("Estorno do apontamento $report"), audited)
+        // Revalidação da V12: o motivo cita a etapa, a quantidade e a OS pelo número, sem o id do apontamento.
+        val number = db.queryForObject("select plant_number from production_order where id=?", Long::class.java, id)
+        assertEquals(listOf("Estorno do apontamento de 4 em Corte na OS $number"), audited)
         assertEquals(1, events.stream(StageReportReversed::class.java).filter { it.reportId == report }.count())
         val twice = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report), 409)
         assertEquals("Apontamento já estornado", twice["error"].stringValue())

@@ -46,17 +46,19 @@ function History({ order }: Readonly<{ order: Order }>) {
           <time dateTime={order.createdAt}>{format(order.createdAt)}</time>
         </dd>
       </div>
-      {order.closedAt && (
-        <div>
-          <dt>Encerramento</dt>
-          <dd>{format(order.closedAt)}</dd>
-        </div>
-      )}
       {order.releasedAt && (
         <div>
           <dt>Liberação</dt>
           <dd>
             <time dateTime={order.releasedAt}>{format(order.releasedAt)}</time>
+          </dd>
+        </div>
+      )}
+      {order.closedAt && (
+        <div>
+          <dt>Encerramento</dt>
+          <dd>
+            <time dateTime={order.closedAt}>{format(order.closedAt)}</time>
           </dd>
         </div>
       )}

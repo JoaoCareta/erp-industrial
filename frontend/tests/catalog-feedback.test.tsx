@@ -65,6 +65,24 @@ test("mostra o erro do servidor no painel e mantém o que foi digitado", async (
   expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Quilo");
 });
 
+test("a recusa acompanha o valor do campo: trocar o código tira a mensagem antiga, e só uma mensagem fica", async () => {
+  const api = catalogApi(() => {
+    throw new Error("Código já cadastrado.");
+  });
+  await openCatalog(api);
+  await submit();
+  const panel = () => within(document.querySelector(".catalog-panel") as HTMLElement);
+  expect(panel().getByRole("alert").textContent).toBe("Código já cadastrado.");
+  expect(screen.getByLabelText("Código").getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByLabelText("Descrição").getAttribute("aria-invalid")).toBe("false");
+  // Só espaços: o navegador barra e nada é enviado; a recusa antiga não fica junto do balão.
+  type("Código", "   ");
+  expect(panel().queryByText("Código já cadastrado.")).toBeNull();
+  type("Código", "KG-2");
+  expect(panel().queryByRole("alert")).toBeNull();
+  expect(api.mock.calls.filter(([, method]) => method === "POST" || method === "PUT")).toHaveLength(1);
+});
+
 test("avisa na página o produto novo depois de fechar o painel", async () => {
   const api = catalogApi((path, body) => ({ id: "p2", kind: "product", value: body }));
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
@@ -395,4 +413,24 @@ test("o subproduto com ficha publicada não leva preço no cadastro: o aviso diz
   expect(screen.queryByText(notice)).toBeNull();
   const reads = api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("subproducts/"));
   expect(new Set(reads)).toEqual(new Set(["subproducts/pintada/versions", "subproducts/solta/versions"]));
+});
+
+test("o preço acima do teto para antes de salvar o cadastro, com o campo marcado e o aviso do teto", async () => {
+  const paths: string[] = [];
+  const api = catalogApi((path, body) => {
+    paths.push(path);
+    return { id: "pinus", kind: "material", value: body };
+  });
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  type("Unidade de referência", "un");
+  const price = () => screen.getByLabelText("Preço por unidade (R$ por UN)");
+  type("Preço por unidade (R$ por UN)", "99999999999999");
+  await submit();
+  expect(screen.getByRole("alert").textContent).toBe("Informe o preço por unidade de até R$ 1.000.000.000,00.");
+  expect(price().getAttribute("aria-invalid")).toBe("true");
+  expect(paths).toEqual([]);
+  type("Preço por unidade (R$ por UN)", "1000000000");
+  expect(price().getAttribute("aria-invalid")).toBe("false");
+  await submit();
+  expect(paths).toEqual(["catalog/material", "purchases/prices/pinus"]);
 });

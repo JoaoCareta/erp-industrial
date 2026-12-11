@@ -219,7 +219,7 @@ test("o rascunho da peça com mais de duas casas retomado e publicado grava ante
   await act(async () => {
     fireEvent.click(button("Retomar rascunho"));
   });
-  expect(screen.getByDisplayValue("0.13")).toBeTruthy();
+  expect(screen.getByDisplayValue("0,13")).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
@@ -230,4 +230,51 @@ test("o rascunho da peça com mais de duas casas retomado e publicado grava ante
     sheet: { inputs: [sheet.inputs[0], { materialId: "cola", perPiece: 0.13 }] },
   });
   expect(publication).toEqual(["parts/chale/drafts/d1/publication", "POST", { revision: 1 }]);
+});
+
+test("peças por placa é inteira a partir de 1: o zero fica marcado e o rascunho não sai", async () => {
+  const { write } = await openPart([], ["engineering.edit"]);
+  fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "placa" } });
+  fireEvent.click(button("PBP · Placa branca pintada"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
+  const plates = () => screen.getByLabelText<HTMLInputElement>("Peças por placa");
+  for (const typed of ["0", "1,5"]) {
+    change("Peças por placa", typed);
+    expect(plates().value).toBe(typed);
+    expect(plates().getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toBe("Informe um número inteiro de 1 a 100.000.");
+  }
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).not.toHaveBeenCalled();
+  change("Peças por placa", "3");
+  expect(plates().getAttribute("aria-invalid")).toBe("false");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith("parts/chale/drafts", "POST", expect.objectContaining({ piecesPerPlate: 3 }));
+});
+
+test("peças por placa tem o teto do servidor: acima de 100.000 fica marcada e nada sai com número diferente do digitado", async () => {
+  const { write } = await openPart([], ["engineering.edit"]);
+  fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "placa" } });
+  fireEvent.click(button("PBP · Placa branca pintada"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
+  const plates = () => screen.getByLabelText<HTMLInputElement>("Peças por placa");
+  for (const typed of ["99999999999999999999", "100001"]) {
+    change("Peças por placa", typed);
+    expect(plates().value).toBe(typed);
+    expect(plates().getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toBe("Informe um número inteiro de 1 a 100.000.");
+    await act(async () => {
+      fireEvent.click(button("Salvar rascunho"));
+    });
+    expect(write).not.toHaveBeenCalled();
+  }
+  change("Peças por placa", "100000");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith("parts/chale/drafts", "POST", expect.objectContaining({ piecesPerPlate: 100000 }));
 });

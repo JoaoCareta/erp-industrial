@@ -626,8 +626,11 @@ class ExcessStockFlowTest @Autowired constructor(
     @Test fun readyOpeningGivenToAnOrderIsNotReversed() {
         published(paintStock = "1000")
         val opening = move("opening", quantity = 5)
+        // Revalidação R3C: o histórico diz se o lançamento ainda se estorna; dado à OS, não se estorna mais.
+        assertEquals(true, history().single { it["id"].stringValue() == opening.toString() }["reversible"].booleanValue())
         val order = anotherOrder()
         assertEquals(listOf(key(order) to 5), allocated())
+        assertEquals(false, history().single { it["id"].stringValue() == opening.toString() }["reversible"].booleanValue())
         val refusal = send("$parts/${part.id}/movements/${UUID.randomUUID()}", reversalOf(opening), 409)
         assertEquals("As peças deste lançamento já foram reservadas para uma OS", refusal["error"].stringValue())
         assertEquals(5L, row()["physical"].longValue())

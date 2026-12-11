@@ -1,9 +1,13 @@
 import React, { useState } from "react";
 import { decimalRefusal, parsePositiveDecimal } from "../domain/decimal";
+import { AmountInput } from "./AmountInput";
 
 const FORMAT = "Informe uma quantidade positiva com até 12 dígitos inteiros e 2 casas decimais.";
 
-/** Formulário de uma quantidade decimal positiva. Envia o texto canônico, nunca um número de ponto flutuante. */
+/**
+ * Formulário de uma quantidade decimal positiva, que corta a 3ª casa enquanto se digita. Envia o texto canônico, nunca um
+ * número de ponto flutuante.
+ */
 export function DecimalForm({
   label,
   unit,
@@ -27,14 +31,12 @@ export function DecimalForm({
     <form className="stock-form" onSubmit={save}>
       <label>
         {label}
-        <input
-          type="text"
-          inputMode="decimal"
+        <AmountInput
           required
           value={input}
           aria-invalid={error !== ""}
-          onChange={(e) => {
-            setInput(e.target.value);
+          onValue={(text) => {
+            setInput(text);
             setError("");
           }}
         />

@@ -36,27 +36,29 @@ export function MaterialPreview({
         />
       </label>
       {rows.length > 0 && (
-        <table>
-          <caption>Conferência do arquivo</caption>
-          <thead>
-            <tr>
-              {titles.map((title) => (
-                <th key={title}>{title}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.line}>
-                <td>{row.line}</td>
-                {row.fields.map((value, index) => (
-                  <td key={titles[index + 1]}>{value}</td>
+        <div className="table-scroll">
+          <table>
+            <caption>Conferência do arquivo</caption>
+            <thead>
+              <tr>
+                {titles.map((title) => (
+                  <th key={title}>{title}</th>
                 ))}
-                <td>{row.result}</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.line}>
+                  <td>{row.line}</td>
+                  {row.fields.map((value, index) => (
+                    <td key={titles[index + 1]}>{value}</td>
+                  ))}
+                  <td>{row.result}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </details>
   );

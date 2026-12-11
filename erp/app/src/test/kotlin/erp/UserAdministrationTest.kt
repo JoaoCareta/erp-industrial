@@ -83,6 +83,13 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.entries[1].target") { value("eduk/$mark/50") }
         }.andReturn().response.contentAsString
         assertFalse("birigui/$mark" in first || "login-other-$mark" in first)
+        // Varredura V12: o nome de quem o alvo cita pelo id vem junto, para a tela mostrar o nome.
+        val (cited, name) = db.queryForMap("select id,name from account where subject=?", leader).let { it["id"].toString() to it["name"] }
+        audit("mundo-eduk", "eduk", "eduk/$cited")
+        mvc.get("$path/history") { with(principal(admin)) }.andExpect {
+            jsonPath("$.entries[0].target") { value("eduk/$cited") }
+            jsonPath("$.names['$cited']") { value(name) }
+        }
         val next = com.jayway.jsonpath.JsonPath.read<Number>(first, "$.next").toLong()
         mvc.get("$path/history?before=$next") { with(principal(admin)) }.andExpect {
             status { isOk() }
@@ -254,20 +261,31 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     }
 
     @Test fun sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem(events: ApplicationEvents) {
-        fun create(name: String) = mvc.post("$path/sectors") {
+        fun create(name: String, key: UUID = UUID.randomUUID()) = mvc.post("$path/sectors") {
             with(principal(admin))
             contentType = APPLICATION_JSON
-            content = """{"name":"$name"}"""
+            content = """{"name":"$name","id":"$key"}"""
         }
+        // Varredura V18: o reenvio do mesmo pedido (mesma chave) devolve o setor; outro pedido com o mesmo nome é recusado.
+        val key = UUID.randomUUID()
         repeat(2) {
-            create(" Acabamento Fino ").andExpect {
+            create(" Acabamento Fino ", key).andExpect {
                 status { isOk() }
                 jsonPath("$.id") { value("acabamento-fino") }
                 jsonPath("$.name") { value("Acabamento Fino") }
             }
         }
-        create("acabamento fino").andExpect { status { isConflict() } }
-        create("PINTURA").andExpect { status { isConflict() } }
+        for (same in listOf(" Acabamento Fino ", "acabamento fino", "Acabámento Fino", "PINTURA")) {
+            create(same).andExpect {
+                status { isConflict() }
+                jsonPath("$.error") { value("Já existe um setor com esse nome") }
+            }
+        }
+        mvc.post("$path/sectors") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Acabamento Fino"}"""
+        }.andExpect { status { isConflict() } }
         create("   ").andExpect { status { isBadRequest() } }
         mvc.post("$path/sectors") {
             with(principal(leader))
@@ -283,6 +301,11 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         db.update("delete from access_team where plant_id='eduk' and sector_id='acabamento-fino'")
         mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNoContent() } }
         mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNotFound() } }
+        // Revalidação da V12: o setor excluído aparece no histórico pelo nome com que foi criado, não pelo código.
+        mvc.get("$path/history") { with(principal(admin)) }.andExpect {
+            jsonPath("$.entries[0].target") { value("eduk/acabamento-fino") }
+            jsonPath("$.names['acabamento-fino']") { value("Acabamento Fino") }
+        }
         // Um fato por gravação (setor criado, equipe criada, setor removido); repetições e recusas não publicam.
         assertEquals(3, events.stream(AdministrationChanged::class.java).count())
         mvc.get(path) { with(principal(admin)) }.andExpect {
@@ -298,11 +321,12 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"productionStep":$step}"""
         }
+        val key = UUID.randomUUID()
         repeat(2) {
             mvc.post("$path/sectors") {
                 with(principal(admin))
                 contentType = APPLICATION_JSON
-                content = """{"name":"Financeiro","productionStep":false}"""
+                content = """{"name":"Financeiro","productionStep":false,"id":"$key"}"""
             }.andExpect { jsonPath("$.productionStep") { value(false) } }
         }
         mvc.post("$path/sectors") {
@@ -462,6 +486,10 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             1,
             db.queryForObject("select count(*) from removed_record where kind='profile' and record_id=?", Int::class.java, production),
         )
+        // Revalidação da V12: o perfil excluído continua com nome no histórico ("sem perfil → Produção").
+        mvc.get("$path/history") { with(principal(admin)) }.andExpect {
+            jsonPath("$.names['$production']") { value("Produção") }
+        }
 
         val fiscal = UUID.randomUUID()
         fun fiscal(name: String) = """{"id":"$fiscal","name":"$name","scope":"unit","rights":["orders.open"]}"""
@@ -1081,6 +1109,15 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             with(principal(admin))
             contentType = APPLICATION_JSON
             content = teamForm(second, name)
+        }.andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor") }
+        }
+        // Varredura V18: caixa, acento e espaço nas pontas não fazem outro nome.
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = teamForm(second, " repetída ${first.toString().uppercase()} ")
         }.andExpect {
             status { isConflict() }
             jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor") }

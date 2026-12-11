@@ -12,15 +12,31 @@ const activeOptions = (items: Item[]) =>
       </option>
     ));
 
-type TextInputProps = { label: string; value: string; max: number; set: (text: string) => void };
+type TextInputProps = { label: string; value: string; max: number; set: (text: string) => void; invalid?: boolean };
 
 /** Os tetos repetem os do servidor (`CatalogRules`). */
-export function TextInput({ label, value, max, set }: Readonly<TextInputProps>) {
+export function TextInput({ label, value, max, set, invalid = false }: Readonly<TextInputProps>) {
   return (
     <label>
-      {label} <input required pattern=".*\S.*" maxLength={max} value={value} onChange={(e) => set(e.target.value)} />
+      {label}{" "}
+      <input
+        required
+        pattern=".*\S.*"
+        maxLength={max}
+        value={value}
+        aria-invalid={invalid}
+        onChange={(e) => set(e.target.value)}
+      />
     </label>
   );
+}
+
+type CodeProps = { value: string; set: (code: string) => void; feedback: Feedback };
+
+/** O Código do cadastro: a recusa do servidor que fala do código ("Código já cadastrado") marca o campo. */
+export function CodeInput({ value, set, feedback }: Readonly<CodeProps>) {
+  const refused = feedback?.role === "alert" && feedback.text.startsWith("Código");
+  return <TextInput label="Código" value={value} max={40} invalid={refused} set={set} />;
 }
 
 export function ReferenceSelects({
@@ -95,7 +111,7 @@ export function NewUnitDialog({
 }>) {
   const ref = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState<ItemValue>({ ...blankValue(), dimension: dimensions[0] });
-  const { feedback, saving, send } = useSaveFeedback();
+  const { feedback, saving, send, clear } = useSaveFeedback();
   // O modo estrito roda o efeito duas vezes; abrir uma janela já aberta é erro.
   useEffect(() => {
     if (!ref.current?.open) ref.current?.showModal();
@@ -103,6 +119,7 @@ export function NewUnitDialog({
   return (
     <dialog ref={ref} className="unit-dialog" aria-labelledby="unit-dialog-title" onClose={close}>
       <form
+        onChange={clear}
         onSubmit={(e) => {
           e.preventDefault();
           // No React o envio sobe pelo portal até o formulário do material, que gravaria e limparia os campos.
@@ -114,7 +131,7 @@ export function NewUnitDialog({
         <p className="unit-dialog-existing">
           Já cadastradas: {units.map((u) => u.value.code + " · " + u.value.name).join(", ") || "nenhuma"}
         </p>
-        <TextInput label="Código" value={value.code} max={40} set={(code) => setValue({ ...value, code })} />
+        <CodeInput value={value.code} feedback={feedback} set={(code) => setValue({ ...value, code })} />
         <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
         <label>
           Dimensão{" "}
@@ -152,7 +169,8 @@ export function SaveFeedback({ feedback }: Readonly<{ feedback: Feedback }>) {
 
 /**
  * Envia o cadastro e guarda o resultado para o painel: a confirmação limpa o formulário (`done`); na falha
- * os campos ficam como estão, para corrigir e reenviar.
+ * os campos ficam como estão, para corrigir e reenviar. `clear` tira a mensagem quando um campo muda: ela fala sempre do que
+ * está na tela.
  */
 export function useSaveFeedback() {
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -171,7 +189,7 @@ export function useSaveFeedback() {
       )
       .finally(() => setSaving(false));
   };
-  return { feedback, saving, send };
+  return { feedback, saving, send, clear: () => setFeedback(null) };
 }
 
 export function CatalogEntry({ item, selected, open }: Readonly<{ item: Item; selected: boolean; open: () => void }>) {

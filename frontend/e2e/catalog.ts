@@ -38,10 +38,26 @@ export async function countingUnit(request: APIRequestContext, authorization: st
   return addCatalogItem(request, authorization, "unit", { code, name, dimension: "contagem" });
 }
 
+/** Id do setor [name]: o cadastrado agora ou, se ele já existe (409), o da lista da administração. */
+async function sectorId(request: APIRequestContext, headers: { authorization: string }, name: string) {
+  const unit = "/api/units/eduk/user-administration";
+  const created = await request.post(unit + "/sectors", { headers, data: { name } });
+  if (created.status() !== 409) {
+    expect(created.ok(), created.statusText()).toBe(true);
+    return ((await created.json()) as { id: string }).id;
+  }
+  const { sectors } = (await (await request.get(unit, { headers })).json()) as {
+    sectors: { id: string; name: string }[];
+  };
+  const existing = sectors.find((s) => s.name.toLowerCase() === name.toLowerCase());
+  expect(existing, "setor " + name).toBeDefined();
+  return existing?.id ?? "";
+}
+
 /**
  * Cadastra um setor para cada etapa, com os [parameters] que o cartão da etapa dele mostra (por padrão, o Tempo): a ficha
  * só publica etapa com setor conhecido, e a etapa em texto (formato antigo) acha o setor pelo nome. O setor que já existe
- * volta como está e recebe os parâmetros.
+ * é recusado com 409 (só o reenvio com a mesma chave o devolve): ele é lido da administração e recebe os parâmetros.
  */
 export async function stepSectors(
   request: APIRequestContext,
@@ -53,9 +69,7 @@ export async function stepSectors(
   const headers = { authorization };
   await Promise.all(
     names.map(async (name) => {
-      const created = await request.post(path, { headers, data: { name } });
-      expect(created.ok(), created.statusText()).toBe(true);
-      const { id } = (await created.json()) as { id: string };
+      const id = await sectorId(request, headers, name);
       const updated = await request.put(path + "/" + id, { headers, data: { parameters } });
       expect(updated.ok(), updated.statusText()).toBe(true);
     }),

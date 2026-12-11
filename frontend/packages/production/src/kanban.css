@@ -189,6 +189,10 @@
 .excess-choice label {
   margin-inline-end: 1.25rem;
 }
+/* Cada "Consumo real de {material}" e o "Incluir material da OS" com espaço entre si: sem ele, os rótulos se encostam. */
+.consumption-fields label {
+  margin-inline-end: 1.5rem;
+}
 .report-form p {
   flex-basis: 100%;
 }

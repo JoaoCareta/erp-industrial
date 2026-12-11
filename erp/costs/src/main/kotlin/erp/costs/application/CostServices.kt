@@ -120,7 +120,7 @@ class CostingService(
         val changed = StageRates.validate(input).filter { (stage, rate) -> stored[stage] != rate }
         if (changed.isEmpty()) return
         rates.store(plant, changed)
-        audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, changed.toString())
+        audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, StageRates.audited(changed))
         events.publishEvent(StageRatesChanged(plant, changed.keys))
     }
 }
@@ -218,7 +218,12 @@ class InternalCostService(
 
     private fun value(plant: PlantId, order: UUID): InternalValuation {
         val receipts = stock.receipts(plant, order)
-        val uses = stock.consumptions(plant, order).map { LotUse(it.orderId, it.reportId, it.movementId, it.quantity) }
+        val consumptions = stock.consumptions(plant, order)
+        val numbers = orders.numbers(plant, consumptions.map { it.orderId }.toSet())
+        val uses = consumptions.map {
+            val number = checkNotNull(numbers[it.orderId]) { "OS do consumo fora da unidade: ${it.orderId}" }
+            LotUse(it.orderId, number, it.reportId, it.movementId, it.quantity)
+        }
         return InternalCost.value(costs.find(plant, order), receipts.sumOf { it.quantity }, receipts.sumOf { it.lost }, uses)
     }
 

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -414,13 +416,14 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   await change(plateField, "");
   fireEvent.submit(form);
   expect((await screen.findByRole("alert")).textContent).toMatch(/consumo real de cada material/);
+  // Varredura V22 (ADR 0016): o campo corta o sinal e a 3ª casa enquanto se digita, e o ponto vira vírgula.
+  const plate = screen.getByLabelText<HTMLInputElement>(plateField);
   await change(plateField, "-1");
-  fireEvent.submit(form);
-  expect(put).toBe(0);
-  // ADR 0016: o consumo digitado tem no máximo duas casas, com a recusa do servidor.
+  expect(plate.value).toBe("1");
   await change(plateField, "1,125");
-  fireEvent.submit(form);
-  expect((await screen.findByRole("alert")).textContent).toBe("Informe no máximo 2 casas decimais");
+  expect(plate.value).toBe("1,12");
+  await change(plateField, "0.5");
+  expect(plate.value).toBe("0,5");
   expect(put).toBe(0);
   await change(plateField, "1,25");
   await click("Registrar apontamento");
@@ -621,7 +624,7 @@ test("Estornar pede confirmação, devolve as peças e marca o apontamento como 
   await click("Manter apontamento");
   expect(sent).toEqual([]);
   await click("Estornar");
-  expect(screen.getByText(/devolve as 60 peças à etapa e o consumo ao estoque/)).toBeTruthy();
+  expect(screen.getByText(/O estorno devolve 60 peças à etapa e o consumo ao estoque/)).toBeTruthy();
   await click("Estornar apontamento");
   expect(await screen.findByText("Apontamento estornado.")).toBeTruthy();
   expect(sent).toEqual([{ reportId: "saved" }]);
@@ -850,5 +853,110 @@ test("o histórico da etapa mostra o excedente do apontamento que se estorna", a
   const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
   expect(within(history).getByText("0 peças + 3 excedente · segue · 0 + 1 excedente perdidas")).toBeTruthy();
   await click("Estornar");
-  expect(screen.getByText(/devolve as 4 peças à etapa e o consumo ao estoque/)).toBeTruthy();
+  expect(screen.getByText(/O estorno devolve 4 peças à etapa e o consumo ao estoque/)).toBeTruthy();
+});
+
+/** Varredura V12: o previsto decimal abre no campo com vírgula, como o operador digita, e vai ao servidor com ponto. */
+test("o consumo real abre com vírgula decimal e envia o valor canônico", async () => {
+  let sent: unknown;
+  exact = () => [{ ...plates, quantity: "0.12" }];
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent = sentConsumption(body);
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "1");
+  expect(await screen.findByText("Previsto 0,12 PL")).toBeTruthy();
+  const field = (await screen.findByLabelText(plateField)) as HTMLInputElement;
+  expect(field.value).toBe("0,12");
+  await change(plateField, "0,1");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual([{ materialId: "branca", quantity: "0.1" }]);
+});
+
+/** Varredura V09: a recusa de um estorno some quando outro estorno vale; fica só a mensagem da última ação. */
+test("o estorno confirmado tira a recusa do estorno anterior", async () => {
+  const older = { ...report, requestId: "older", quantity: 20, occurredAt: "2026-11-27T12:00:00Z" };
+  const two = { ...afterCut, reports: [report, older] };
+  const undone = { ...two, reports: [{ ...report, reversed: true }, older] };
+  let state = two;
+  const message = "Estorne antes os apontamentos mais recentes desta etapa";
+  portal((path, method, body) => {
+    if (path === board) return [state];
+    if (path === execution) return state;
+    if (JSON.parse(checkNotNull(body, "corpo do estorno")).reportId === "older")
+      return new Response(JSON.stringify({ error: message }), { status: 409 });
+    state = undone;
+    return undone;
+  }, correcting);
+  await click("Kanban");
+  await click(cut);
+  const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
+  const [newest, oldest] = within(history).getAllByRole("button", { name: "Estornar" });
+  fireEvent.click(oldest);
+  await click("Estornar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe("Estorno recusado. " + message);
+  fireEvent.click(newest);
+  await click("Estornar apontamento");
+  expect(await screen.findByText("Apontamento estornado.")).toBeTruthy();
+  expect(screen.queryByText(/Estorno recusado/)).toBeNull();
+});
+
+/** Varredura V09: o aviso do teto some quando a quantidade volta ao limite, sem esperar outro envio. */
+test("o aviso do excedente acima do lote some ao corrigir a quantidade", async () => {
+  portal((path) => (path === board ? [initial] : initial));
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "601");
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  await change("Peças concluídas", "301");
+  expect(screen.queryByText("Excedente acima do lote da peça (300)")).toBeNull();
+});
+
+/**
+ * Revalidação RCN04: no cartão da etapa, o rótulo "Consumo real de {material}" não encosta em "Incluir material da OS". O
+ * formulário zera a margem dos rótulos; os do consumo real voltam a ter espaço entre si.
+ */
+test("os rótulos do consumo real têm espaço entre si no cartão da etapa", () => {
+  const css = readFileSync(resolve(__dirname, "../packages/production/src/kanban.css"), "utf8").replace(/\s+/g, " ");
+  const reset = css.indexOf(".report-form label { margin: 0; }");
+  const spaced = css.indexOf(".consumption-fields label { margin-inline-end: 1.5rem; }");
+  expect(reset).toBeGreaterThan(-1);
+  expect(spaced).toBeGreaterThan(reset);
+});
+
+/** Revalidação R3CN01: a recusa feita antes de enviar marca só o campo recusado, e a marca sai quando o valor muda. */
+test("a recusa do apontamento marca só o campo recusado até o valor mudar", async () => {
+  portal((path) => (path === board ? [initial] : initial));
+  await click("Kanban");
+  await click(cut);
+  const fields = ["Peças concluídas", "Peças perdidas", plateField];
+  const marked = () =>
+    fields.filter((label) => screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid") === "true");
+  await change("Peças concluídas", "601");
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  expect(marked()).toEqual(["Peças concluídas"]);
+  await change("Peças concluídas", "301");
+  expect(marked()).toEqual([]);
+  await change("Peças concluídas", "");
+  await change("Peças perdidas", "601");
+  await click("Registrar apontamento");
+  expect(marked()).toEqual(["Peças perdidas"]);
+  await change("Peças perdidas", "0");
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/^Informe peças concluídas ou perdidas/);
+  expect(marked()).toEqual(["Peças concluídas"]);
+  await change("Peças concluídas", "1");
+  await change(plateField, "");
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/consumo real de cada material/);
+  expect(marked()).toEqual([plateField]);
+  await change(plateField, "1");
+  expect(marked()).toEqual([]);
 });

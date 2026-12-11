@@ -1,5 +1,8 @@
-import { actionLabel } from "./actionLabels";
+import { formatDate } from "@erp/shared/format/dates";
+import { orderNumber } from "@erp/shared/format/order";
+import { actionLabel, actionLabels } from "./actionLabels";
 import type { AccessModule } from "./administration";
+import { FIELDS, historyFields } from "./historyFields";
 
 /**
  * Rótulos do histórico de acessos (`access_audit.action`); o que não estiver aqui usa o nome da permissão no catálogo
@@ -26,6 +29,9 @@ const historyLabels: Record<string, string> = {
   "access.grant": "Concedeu permissão",
   "access.revoke": "Revogou permissão",
   "context.read": "Tentou entrar no ERP",
+  "production.release": "Liberou OS",
+  "production.close": "Encerrou OS",
+  "production.report.reverse": "Estornou apontamento",
   "planning.separation.cancel": "Cancelou separação",
   "stock.reverse": "Estornou movimento de estoque",
   "stock.opening-cost.change": "Alterou custo do inventário inicial",
@@ -41,7 +47,9 @@ const historyLabels: Record<string, string> = {
   "costs.estimate.correct": "Corrigiu estimativa de custo",
 };
 
-export function historyLabel(action: string, modules: AccessModule[]): string {
+export function historyLabel(action: string, modules: AccessModule[], result?: string): string {
+  // O que aconteceu sai no pretérito; a tentativa negada de uma ação antiga diz o que a pessoa tentou ("Liberar OS").
+  if (result === "denied" && action in actionLabels) return actionLabel(action);
   return historyLabels[action] ?? catalogLabel(action, modules) ?? actionLabel(action);
 }
 
@@ -57,4 +65,102 @@ function catalogLabel(key: string, modules: AccessModule[]): string | undefined 
 export function historyResult(result: string, occurrences: number): string {
   if (result !== "denied") return "Permitido";
   return occurrences > 1 ? `Negado (${occurrences} vezes)` : "Negado";
+}
+
+/**
+ * O que troca ids por nomes no histórico: a unidade, o diretório e o que o servidor nomeia ([cited]): as pessoas citadas e os
+ * perfis, equipes e setores que já não estão no diretório.
+ */
+export type HistoryNames = {
+  plant: string;
+  cited: Record<string, string>;
+  teams: { id: string; name: string }[];
+  profiles: { id: string; name: string }[];
+  sectors: { id: string; name: string }[];
+  modules: AccessModule[];
+};
+
+/** Palavras que o servidor grava no alvo e nas trocas do motivo, como a tela as mostra. */
+const words: Record<string, string> = {
+  "*": "toda a unidade",
+  "-": "sem perfil",
+  allow: "permitido",
+  deny: "negado",
+  inherit: "herdado",
+  true: "sim",
+  false: "não",
+};
+/** O cadastro excluído (`catalog/material/{id}`) pelo tipo; o código e o nome vêm no motivo. */
+const catalogKinds: Record<string, string> = {
+  category: "Família do material",
+  unit: "Unidade",
+  material: "Material",
+  product: "Produto",
+  part: "Peça",
+};
+/** O ponto decimal entre dois dígitos: `2.00` vira `2,00`. */
+const DECIMAL_POINT = /(?<=\d)\.(?=\d)/g;
+/** A fração com três casas ou mais, como a quantidade do estoque (seis casas): perde os zeros à direita. */
+const LONG_FRACTION = /(?<=\d)\.\d{3,}/g;
+const CIVIL_DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
+const ORDER = /\bOS (\d+)\b/g;
+const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const ONLY_ID = new RegExp("^" + ID.source + "$");
+const ARROW = / (?:→|->) /;
+
+function fraction(digits: string): string {
+  let end = digits.length;
+  while (end > 1 && digits[end - 1] === "0") end--;
+  return end > 1 ? "," + digits.slice(1, end) : "";
+}
+
+/** Um kit no singular: a venda e a separação canceladas gravam "{n} kits" (revalidação R2AN02). */
+const ONE_KIT = /(?<!\d)1 kits\b/g;
+
+/** O texto gravado como a tela mostra: `5.000000` vira `5`, `2026-12-11` vira `11/12/2026`, `OS 8` vira `OS-0008`. */
+function shown(text: string): string {
+  return text
+    .replace(LONG_FRACTION, fraction)
+    .replace(DECIMAL_POINT, ",")
+    .replace(CIVIL_DATE, formatDate)
+    .replace(ORDER, (_, number: string) => orderNumber(Number(number)))
+    .replaceAll(" -> ", " → ")
+    .replaceAll("->", " → ")
+    .replace(ONE_KIT, "1 kit");
+}
+
+function named(token: string, names: HistoryNames): string {
+  const record = [...names.teams, ...names.profiles, ...names.sectors].find((r) => r.id === token);
+  return record?.name ?? names.cited[token] ?? catalogLabel(token, names.modules) ?? words[token] ?? token;
+}
+
+/** Um trecho inteiro com nome ou palavra própria (id, `allow`, `-`) troca por ela; o resto sai formatado. */
+function phrase(text: string, names: HistoryNames): string {
+  const whole = named(text, names);
+  return whole === text ? shown(text).replace(ID, (id) => named(id, names)) : whole;
+}
+
+/**
+ * O alvo sem a unidade e com nomes no lugar dos ids: `Maria · Estoque · Consultar · toda a unidade`. O id que o Acesso não
+ * sabe nomear (material, produto, OS) sai do alvo: o motivo da operação traz o nome; sem nada a mostrar, fica "—".
+ */
+export function historyTarget(target: string, names: HistoryNames): string {
+  // O servidor codifica o "/" e o "%" do nome num trecho do alvo (`auditSegment`): o nome sai inteiro (revalidação R2AN01).
+  const parts = target.split("/").map((part) => part.replace(/%(25|2F)/g, (code) => (code === "%25" ? "%" : "/")));
+  const own = parts[0] === names.plant ? parts.slice(1) : parts;
+  if (own[0] === "catalog") return catalogKinds[own[1]] ?? own[1];
+  const shownParts = own.map((part) => phrase(part, names)).filter((part) => !ONLY_ID.test(part));
+  return shownParts.join(" · ") || "—";
+}
+
+/**
+ * O motivo como a tela mostra: a troca (`allow → deny`, `- → {perfil}`) em palavras e nomes, a alteração do setor, do canal e
+ * do preço em campos ([historyFields]), os ids citados pelo nome, os números com vírgula, a data em dd/mm/aaaa e a OS pelo número.
+ */
+export function historyReason(reason: string, names: HistoryNames): string {
+  if (FIELDS.test(reason)) return historyFields(reason);
+  return reason
+    .split(ARROW)
+    .map((side) => phrase(side, names))
+    .join(" → ");
 }

@@ -2,13 +2,11 @@ import React from "react";
 import { displayInteger, integerFormat } from "@erp/shared/format/quantity";
 import { keyed } from "@erp/shared/ui/keyed";
 import { orderNumber, piecesInLot } from "../domain/execution";
-import { stepName, type Order } from "../domain/order";
-
-const printTitles = ["Peça", "Por kit", "No lote", "Roteiro", "Assinatura"];
+import { perUnit, stepName, type Order } from "../domain/order";
 
 /**
  * Roteiro impresso com coluna de assinatura por peça e a lista de peças da tela. O roteiro do produto vem depois das
- * peças, com o nome do produto e um por kit.
+ * peças, com o nome do produto e um por kit (na OS de intermediário, por unidade do intermediário).
  */
 export function OrderPieces({ order }: Readonly<{ order: Order }>) {
   const productSteps = order.productSteps ?? [];
@@ -17,6 +15,8 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
     ...(productSteps.length ? [{ name: order.productName, perKit: 1, steps: productSteps }] : []),
   ].map((piece) => ({ ...piece, steps: piece.steps.map(stepName) }));
   const pieces = keyed(route, (piece) => piece.name);
+  const unit = perUnit(order);
+  const printTitles = ["Peça", "Por " + unit, "No lote", "Roteiro", "Assinatura"];
   return (
     <>
       <table className="print-routing">
@@ -51,7 +51,7 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
             <li key={key}>
               <strong>{piece.name}</strong>
               <span>
-                {integerFormat.format(piece.perKit)} por kit
+                {integerFormat.format(piece.perKit) + " por " + unit}
                 <small>{displayInteger(piecesInLot(piece.perKit, order.quantity))} no lote</small>
               </span>
               <ol aria-label={"Roteiro de " + piece.name}>

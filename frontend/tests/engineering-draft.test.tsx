@@ -90,7 +90,7 @@ test("o rascunho com mais de duas casas retomado e publicado grava antes o valor
   };
   const { write } = await openProduct(precise);
   fireEvent.click(button("Retomar rascunho"));
-  expect(screen.getByDisplayValue("0.13")).toBeTruthy();
+  expect(screen.getByDisplayValue("0,13")).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
@@ -114,4 +114,12 @@ test("o rascunho já com duas casas retomado e publicado não grava de novo", as
     fireEvent.click(button("Publicar ficha"));
   });
   expect(write.mock.calls).toEqual([["products/kit/drafts/d1/publication", "POST", { revision: 2 }]]);
+});
+
+test("a quantidade digitada na ficha corta a 3ª casa enquanto se digita e mostra a vírgula", async () => {
+  await openProduct({ ...saved, sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 1, unitId: "pl" }] } });
+  fireEvent.click(button("Retomar rascunho"));
+  const quantity = screen.getByDisplayValue<HTMLInputElement>("1");
+  fireEvent.change(quantity, { target: { value: "1.555" } });
+  expect(quantity.value).toBe("1,55");
 });

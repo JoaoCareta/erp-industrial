@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { priceSavedText } from "@erp/shared/domain/priceInUse";
-import { moneyValue } from "@erp/shared/format/money";
+import { aboveUnitPrice, currency, moneyValue, UNIT_PRICE_CENTS } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -17,6 +17,11 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
   const api = useApi();
   const canPrice = useAllowed("purchases.write.unit", "purchases.write");
   const [price, setPrice] = useState("");
+  const [refused, setRefused] = useState(false);
+  const typed = (text: string) => {
+    setPrice(text);
+    setRefused(false);
+  };
   const subproduct = editing?.value.isSubproduct ? editing.id : null;
   const versions = useRead<number[]>(api, subproduct && itemVersionsPath("subproducts", subproduct));
   const calculated = Array.isArray(versions.value) && versions.value.length > 0;
@@ -29,7 +34,7 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
     (shown && (
       <label>
         Preço por unidade (R$ por {unitCode ?? "unidade"})
-        <AmountInput value={price} onValue={setPrice} />
+        <AmountInput value={price} onValue={typed} aria-invalid={refused} />
       </label>
     ));
   /**
@@ -48,5 +53,11 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
       });
     }
   };
-  return { field, save, clear: () => setPrice("") };
+  /** O teto do servidor, conferido antes de gravar o cadastro: acima dele nada é gravado e o campo fica marcado. */
+  const check = () => {
+    if (!shown || price === "" || !aboveUnitPrice(moneyValue(price))) return Promise.resolve();
+    setRefused(true);
+    return Promise.reject(new Error("Informe o preço por unidade de até " + currency(UNIT_PRICE_CENTS) + "."));
+  };
+  return { field, check, save, clear: () => typed("") };
 }

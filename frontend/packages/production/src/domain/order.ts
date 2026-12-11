@@ -22,6 +22,8 @@ export type PublishedProduct = {
   outputUnitCode?: string | null;
 };
 export type CreateOrder = { productId: string; version: number; quantity: number };
+/** O maior lote de uma OS, o `Caps.KITS` do back: o campo da Nova OS para nele. */
+export const LOT_MAX = 1_000_000;
 export type OrderStatus = "draft" | "released" | "closed";
 export type OrderMaterial = { materialId: string; name: string; unitCode: string; perKit: string; required: string };
 export type MaterialShortage = { materialId: string; name: string; unitCode: string; quantity: string };
@@ -78,6 +80,9 @@ export function lotUnit(order: { output?: { unitCode: string } | null; partial?:
   if (order.partial) return one ? "unidade" : "unidades";
   return one ? "kit" : "kits";
 }
+
+/** A unidade do "por" da OS: a do intermediário produzido ou o kit (`Por PL`, `1 por kit`). */
+export const perUnit = (order: { output?: { unitCode: string } | null }) => order.output?.unitCode ?? "kit";
 
 /**
  * Produtos com ficha publicada. O seletor mostra o nome da versão mais recente; o comando guarda a
@@ -152,6 +157,17 @@ export function quantityDifference(actual: string, planned: string): string {
   while (end > digits.length - LEDGER_DIGITS && digits[end - 1] === "0") end--;
   const fraction = digits.slice(-LEDGER_DIGITS, end);
   return (units < 0n ? "-" : "") + digits.slice(0, -LEDGER_DIGITS) + (fraction ? "." + fraction : "");
+}
+
+/**
+ * O fim de cada material na OS encerrada: a perda do encerramento (a linha sem etapa do Consumo) e o que voltou ao estoque,
+ * o reservado menos o consumo apontado e a perda, nunca abaixo de zero (o consumo além da reserva saiu do livre).
+ */
+export function closedMaterial(material: MaterialUse, summary: ConsumptionSummary | null) {
+  const usage = summary?.materials.find((m) => m.materialId === material.materialId);
+  const loss = usage?.steps.find((step) => step.pieceIndex === null)?.actual ?? "0";
+  const returned = quantityDifference(quantityDifference(material.initial, material.consumed), loss);
+  return { loss, returned: returned.startsWith("-") ? "0" : returned };
 }
 
 /** Um material na conferência do encerramento: o previsto, o já baixado, a sobra que volta ao livre e a perda digitada. */

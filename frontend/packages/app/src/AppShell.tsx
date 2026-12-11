@@ -156,9 +156,12 @@ function Controls({
   );
 }
 
-/** Uma permissão alterada remonta a unidade: descarta dados, detalhes e rascunhos, mas mantém a rota. */
+/**
+ * Uma permissão alterada remonta a unidade: descarta dados, detalhes e rascunhos, mas mantém a rota. A lista de setores
+ * não entra: um setor criado ou excluído chega pela sessão sem apagar o que alguém digita.
+ */
 function accessRevision(plant: Plant): string {
-  return plant.accessRevision ?? JSON.stringify([plant.actions, plant.sectors]);
+  return plant.accessRevision ?? JSON.stringify(plant.actions);
 }
 
 function statusText(message: string, context: Context | null): string {

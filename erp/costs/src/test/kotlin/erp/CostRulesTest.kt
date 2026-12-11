@@ -75,6 +75,22 @@ class CostRulesTest {
 
     private fun reais(text: String) = Money.of(text.toBigDecimal())
 
+    /** Revalidação da V12: o histórico grava a alteração do canal e do preço em campos, sem o objeto do Kotlin; a tela põe R$ e %. */
+    @Test fun channelAndPriceChangesAreAuditedAsFields() {
+        val rates = RatesChange(commission = Replacement(1234), payment = Replacement(355), tax = Replacement(null))
+        assertEquals(
+            "channel=Loja;active=true;commission=1234;payment=355;tax=",
+            ChannelChange(active = true, rates = rates).audited("Loja"),
+        )
+        assertEquals("channel=Loja;name=Loja Centro", ChannelChange(name = "Loja Centro").audited("Loja"))
+        assertEquals(
+            "product=Kit Vila;channel=Shopee;ref=2990;fixedOverride=",
+            ListingChange(Replacement(2990), Replacement(null)).audited("Kit Vila", "Shopee"),
+        )
+        assertEquals("product=Kit Vila;price=2990", SalesChannels.auditedBasePrice("Kit Vila", 2990))
+        assertEquals("product=Kit Vila;price=", SalesChannels.auditedBasePrice("Kit Vila", null))
+    }
+
     /** O excedente do subproduto aprovado na conferência é unidade boa: o mesmo total da OS se divide por mais unidades. */
     @Test fun approvedExcessLowersTheFinalUnitCost() {
         val basis = InternalCost(BigDecimal("1.00"), "Ficha", Money.of(BigDecimal("105")))
@@ -234,12 +250,13 @@ class CostRulesTest {
 
     /** Volta ao 10/10, 9.4: os valores da valoração são `Money` e saem no JSON com o mesmo texto de antes, duas casas. */
     @Test fun valuationTravelsWithTwoDecimalsInEveryAmount() {
-        val use = LotUse(UUID(0, 1), UUID(0, 2), UUID(0, 3), Quantity.of("3".toBigDecimal()))
+        val use = LotUse(UUID(0, 1), 7, UUID(0, 2), UUID(0, 3), Quantity.of("3".toBigDecimal()))
         val closed = InternalCost.value(InternalCost("1.25".toBigDecimal(), "Ensaio", Money.of("11".toBigDecimal())), 10, 2, listOf(use))
         assertEquals(
             """{"estimatedUnitCost":"1.25","estimateSource":"Ensaio","finalTotal":"11.00","finalUnitCost":"1.10","received":10,""" +
                 """"lost":2,"provisionalValue":"12.50","adjustment":"-1.50","remainingQuantity":"7","remainingValue":"7.70",""" +
-                """"consumptions":[{"orderId":"00000000-0000-0000-0000-000000000001","reportId":"00000000-0000-0000-0000-000000000002",""" +
+                """"consumptions":[{"orderId":"00000000-0000-0000-0000-000000000001","orderNumber":7,""" +
+                """"reportId":"00000000-0000-0000-0000-000000000002",""" +
                 """"movementId":"00000000-0000-0000-0000-000000000003","quantity":"3","value":"3.30","adjustment":"-0.45"}],""" +
                 """"lossValue":"0.00","suggestion":null}""",
             json.writeValueAsString(closed),
@@ -254,7 +271,7 @@ class CostRulesTest {
 
     @Test fun internalCostSpreadsTheFinalTotalOverApprovedUnits() {
         val basis = InternalCost("1.25".toBigDecimal(), "Ensaio", null)
-        val uses = listOf(LotUse(id(), id(), id(), Quantity.of("3".toBigDecimal())))
+        val uses = listOf(LotUse(id(), 1, id(), id(), Quantity.of("3".toBigDecimal())))
         val provisional = InternalCost.value(basis, 10, 2, uses)
         assertEquals(reais("12.50"), provisional.provisionalValue)
         assertEquals(reais("3.75"), provisional.consumptions.single().value)

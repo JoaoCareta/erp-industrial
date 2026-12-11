@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useApi } from "@erp/shared/session/PlantSession";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
 import { closeOrder } from "../api";
 import type { Consumption, Execution } from "../domain/execution";
@@ -46,12 +47,10 @@ function ReviewTable({ rows, change }: Readonly<{ rows: ClosureRow[]; change: (i
               <td data-label="Já baixado">{displayQuantity(row.actual, row.unitCode)}</td>
               <td data-label="Sobra">{displayQuantity(closureLeftover(row.leftover, row.loss), row.unitCode)}</td>
               <td data-label="Perda">
-                <input
-                  type="text"
-                  inputMode="decimal"
+                <AmountInput
                   aria-label={"Perda de " + row.name}
                   value={row.loss}
-                  onChange={(e) => change(row.materialId, e.target.value)}
+                  onValue={(loss) => change(row.materialId, loss)}
                 />{" "}
                 {row.unitCode}
               </td>

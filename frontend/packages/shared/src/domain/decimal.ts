@@ -1,9 +1,6 @@
 /** Casas de todo decimal digitado: dinheiro, tempo, peso, quantidade (ADR 0016), o `Limits.TYPED_SCALE` do back. */
 const TYPED_DIGITS = 2;
 
-/** O menor passo de um campo numérico digitado, para o `step` e o `min` do `<input type="number">`. */
-export const TYPED_STEP = 0.01;
-
 /** A recusa do decimal com mais de duas casas, com o texto do kernel (`TYPED_DECIMALS_REFUSAL`). */
 export const TYPED_DECIMALS_REFUSAL = "Informe no máximo 2 casas decimais";
 

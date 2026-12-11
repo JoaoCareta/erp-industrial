@@ -8,6 +8,7 @@ import erp.harness.Command
 import erp.harness.Races
 import erp.harness.race
 import erp.purchasing.api.MaterialPriceChanged
+import erp.purchasing.domain.PurchaseOrder
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -141,9 +142,14 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals(shown("35.90", "typed", today), price(material, "35.90"))
         assertEquals(first, stored(material, "set_at", LocalDateTime::class.java))
         assertEquals(shown("40.00", "typed", today), price(material, "40"))
-        assertEquals(listOf("sem preço -> 35.90", "35.90 -> 40.00"), audited(material))
+        assertEquals(listOf("Placa de MDF: sem preço -> 35.90", "Placa de MDF: 35.90 -> 40.00"), audited(material))
         assertEquals(2, events.stream(MaterialPriceChanged::class.java).filter { it.materialId == material }.count())
         for (text in listOf("1.001", "-1", "1,5", 40)) price(material, text, 400)
+        // Revalidação R3B: acima do teto, o motivo diz o teto, como a tela.
+        assertEquals(
+            "Informe o preço por unidade de até R$ 1.000.000.000,00",
+            price(material, "99999999999999", 400)["error"].stringValue(),
+        )
         assertEquals(shown("40.00", "typed", today), inUse(material))
         assertEquals("Material ausente", price(UUID.randomUUID(), "1", 404)["error"].stringValue())
     }
@@ -164,11 +170,12 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals(shown("12.50", "purchase", "2026-11-05"), inUse(material))
         assertEquals(shown("11.00", "typed", today), price(material, "11"))
         assertTrue(stored(material, "set_at", LocalDateTime::class.java) > LocalDateTime.parse("2026-11-02T00:00"))
-        assertEquals(listOf("sem preço -> 11.00", "11.00 -> 11.00"), audited(material))
+        assertEquals(listOf("Placa de MDF: sem preço -> 11.00", "Placa de MDF: 11.00 -> 11.00"), audited(material))
         // Compra no mesmo dia: repetir o preço grava e audita, mas a compra continua valendo, e a resposta diz isso.
         purchase(material, today.toString(), "130")
         assertEquals(shown("13.00", "purchase", today), price(material, "11"))
-        assertEquals(listOf("sem preço -> 11.00", "11.00 -> 11.00", "11.00 -> 11.00"), audited(material))
+        val repeated = "Placa de MDF: 11.00 -> 11.00"
+        assertEquals(listOf("Placa de MDF: sem preço -> 11.00", repeated, repeated), audited(material))
         assertEquals(3, events.stream(MaterialPriceChanged::class.java).filter { it.materialId == material }.count())
     }
 
@@ -188,6 +195,29 @@ class MaterialPriceTest @Autowired constructor(
         )
     }
 
+    /** Decisão de 11/12: a compra de valor total zero puxaria o custo médio para baixo e é recusada; um centavo grava. */
+    @Test fun aPurchaseWorthNothingIsRefusedAndOneCentIsRecorded() {
+        val material = material()
+        for (zero in listOf("0", "0.00")) {
+            val refusal = put(
+                "$units/purchases/${UUID.randomUUID()}",
+                mapOf(
+                    "materialId" to material,
+                    "unitId" to unit,
+                    "quantity" to "10",
+                    "amount" to zero,
+                    "date" to "2026-11-27",
+                    "supplier" to "Madeireira",
+                ),
+                400,
+            )
+            assertEquals(PurchaseOrder.ZERO_AMOUNT, refusal["error"].stringValue())
+        }
+        assertTrue(get("$units/purchases/summary?materialId=$material")["average"].isNull)
+        purchase(material, "2026-11-27", "0.01")
+        assertEquals("0.01", get("$units/purchases/summary?materialId=$material")["amount"].stringValue())
+    }
+
     @Test
     @Tag("concurrency")
     @Races("PUT /api/units/{plant}/purchases/prices/{materialId}")
@@ -195,7 +225,7 @@ class MaterialPriceTest @Autowired constructor(
         val material = material()
         val command = Command(HttpMethod.PUT, "$prices/$material", """{"unitPrice":"7.25"}""")
         assertEquals(listOf(200, 200), mvc.race(admin, command, command))
-        assertEquals(listOf("sem preço -> 7.25"), audited(material))
+        assertEquals(listOf("Placa de MDF: sem preço -> 7.25"), audited(material))
     }
 
     private fun <T : Any> stored(material: UUID, column: String, type: Class<T>): T =

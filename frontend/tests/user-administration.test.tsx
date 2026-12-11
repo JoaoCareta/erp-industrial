@@ -1,11 +1,12 @@
 import React from "react";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { UserAdministration } from "../packages/access/src";
 import { PeopleOverview } from "../packages/access/src/components/PeopleDirectory";
 import type { Administration } from "../packages/access/src/components/useAdministration";
 import type { Directory } from "../packages/access/src/domain/administration";
-import { ApiError } from "../packages/shared/src/api/http";
+import { ApiError, type ApiClient } from "../packages/shared/src/api/http";
+import { PlantSessionContext, type Sector } from "../packages/shared/src/session/PlantSession";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
 
@@ -54,8 +55,9 @@ const directory = {
     {
       id: "board",
       name: "Kanban",
-      actions: [{ key: "board.open", label: "Consultar" }],
-      fields: [{ key: "board.data.costs", label: "Custos" }],
+      bySector: true,
+      actions: [{ key: "board.open", label: "Consultar", bySector: true }],
+      fields: [{ key: "board.data.costs", label: "Custos", bySector: true }],
     },
   ],
 };
@@ -189,6 +191,43 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
     ).toBe(true),
   );
 });
+/** Varredura V02: a busca de integrante que o servidor recusa mostra o motivo junto do campo, e a equipe fica de pé. */
+test("a busca de integrante recusada mostra o motivo e mantém a equipe", async () => {
+  const reason = "Busque com até 100 caracteres";
+  const api = server((path) => {
+    if (path.startsWith("user-administration/people?q=")) throw new ApiError(400, reason);
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
+  await screen.findByLabelText("Maria");
+  fireEvent.change(screen.getByLabelText("Buscar integrante"), { target: { value: "m".repeat(101) } });
+  expect(await screen.findByText(reason)).toBeDefined();
+  expect(screen.getByRole("alert").textContent).toBe(reason);
+  expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
+  expect(screen.queryByText("Lista de pessoas indisponível.")).toBeNull();
+  expect(screen.getByRole("button", { name: "Salvar equipe" })).toBeDefined();
+  expect((screen.getByLabelText("Buscar integrante") as HTMLInputElement).value).toHaveLength(101);
+  // Revalidação R3AN02: o campo da busca recusada fica marcado.
+  expect(screen.getByLabelText("Buscar integrante").getAttribute("aria-invalid")).toBe("true");
+});
+
+/** Varredura V02: a busca de pessoa que o servidor recusa mostra só o motivo, sem dizer que ninguém foi encontrado. */
+test("a busca de pessoa recusada mostra o motivo e não a lista vazia", async () => {
+  const reason = "Busque com até 100 caracteres";
+  const api = server((path) => {
+    if (path.startsWith("user-administration/people?q=m")) throw new ApiError(400, reason);
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.change(await screen.findByLabelText("Buscar pessoa"), { target: { value: "m".repeat(101) } });
+  expect(await screen.findByText(reason)).toBeDefined();
+  expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
+  expect((screen.getByLabelText("Buscar pessoa") as HTMLInputElement).value).toHaveLength(101);
+  expect(screen.getByLabelText("Buscar pessoa").getAttribute("aria-invalid")).toBe("true");
+});
+
 test("edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente", async () => {
   const api = server();
   renderWithPlant(<UserAdministration />, { api: api });
@@ -472,6 +511,7 @@ test("o perfil escolhido já marca os acessos dele, e a ficha envia o perfil", a
   const api = server();
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
   const costs = screen.getByLabelText<HTMLInputElement>("Kanban · Custos");
   expect(costs.checked).toBe(false);
   fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: "pr1" } });
@@ -482,6 +522,99 @@ test("o perfil escolhido já marca os acessos dele, e a ficha envia o perfil", a
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "PUT")?.[2]).toMatchObject({ profileId: "pr1", rules: [] }),
   );
+});
+
+/** Revalidação RAN01: o que a equipe e o perfil dão só no setor não vem marcado na unidade inteira, e marcar concede nela. */
+test("na unidade inteira vem marcado só o que vale nela, e marcar grava a regra pessoal da unidade", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: "pr1" } });
+  const view = screen.getByLabelText<HTMLInputElement>("Kanban · Consultar");
+  const costs = screen.getByLabelText<HTMLInputElement>("Kanban · Custos");
+  expect([view.checked, costs.checked]).toEqual([false, false]);
+  expect(screen.getByText("Kanban · 0 de 2 marcadas")).toBeDefined();
+  fireEvent.click(view);
+  expect(view.checked).toBe(true);
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
+  expect([view.checked, costs.checked]).toEqual([true, true]);
+  fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "PUT")?.[2]).toMatchObject({
+      rules: [{ key: "board.open", sectorId: null, decision: "allow" }],
+    }),
+  );
+});
+
+/** Revalidação R2AN03: num setor, o módulo que só abre na unidade inteira não aparece para marcar. */
+test("num setor o módulo que só abre na unidade inteira não aparece marcado", async () => {
+  const stock = {
+    id: "stock",
+    name: "Estoque",
+    bySector: false,
+    actions: [{ key: "stock.open", label: "Consultar", bySector: false }],
+  };
+  const profiles = [{ ...directory.profiles[0], rights: ["board.data.costs", "stock.open"] }];
+  renderWithPlant(<UserAdministration />, {
+    api: server(() => ({ ...directory, profiles, modules: [...directory.modules, { ...stock, fields: [] }] })),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: "pr1" } });
+  expect(screen.getByText("Estoque · 0 de 1 marcadas")).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
+  expect(screen.queryByText(/^Estoque ·/)).toBeNull();
+  expect(screen.queryByLabelText("Estoque · Consultar")).toBeNull();
+  expect(screen.getByText("Kanban · 2 de 2 marcadas")).toBeDefined();
+  expect(screen.getByText(/os demais módulos valem só em todos os setores da unidade/)).toBeDefined();
+});
+
+/** Revalidação R3AN01: Criar OS só vale na unidade inteira; num setor a caixa não aparece. */
+test("num setor a ação que só vale na unidade inteira não aparece", async () => {
+  const orders = {
+    id: "orders",
+    name: "Ordens de produção",
+    bySector: true,
+    actions: [
+      { key: "orders.open", label: "Consultar", bySector: true },
+      { key: "orders.create", label: "Criar OS", bySector: false },
+    ],
+    fields: [],
+  };
+  renderWithPlant(<UserAdministration />, {
+    api: server(() => ({ ...directory, modules: [...directory.modules, orders] })),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  expect(screen.getByLabelText("Ordens de produção · Criar OS")).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
+  expect(screen.getByLabelText("Ordens de produção · Consultar")).toBeDefined();
+  expect(screen.queryByLabelText("Ordens de produção · Criar OS")).toBeNull();
+  expect(screen.getByText("Ordens de produção · 0 de 1 marcadas")).toBeDefined();
+  expect(screen.getByText(/as ações que só valem na unidade inteira, como Criar OS/)).toBeDefined();
+});
+
+/** Revalidação RAN02: o setor que outra sessão cria chega a Permissões sem sair da tela e sem perder o rascunho. */
+test("os setores da sessão mudam e Permissões relê o diretório mantendo o rascunho", async () => {
+  let sectors = directory.sectors;
+  const api = server(() => ({ ...directory, sectors }));
+  const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", actions: [] };
+  const screenWith = (list: Sector[]) => (
+    <PlantSessionContext.Provider
+      value={{ plant: { ...plant, sectors: list }, accountId: "a", api: api as ApiClient, navigate: vi.fn() }}
+    >
+      <UserAdministration />
+    </PlantSessionContext.Provider>
+  );
+  const view = render(screenWith(sectors));
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
+  fireEvent.change(screen.getByLabelText("Nome da equipe"), { target: { value: "Rascunho" } });
+  const reads = api.mock.calls.length;
+  view.rerender(screenWith(sectors));
+  expect(api.mock.calls).toHaveLength(reads);
+  sectors = [...sectors, { id: "s2", name: "Montagem", productionStep: true, cutting: false, parameters: [] }];
+  view.rerender(screenWith(sectors));
+  await screen.findByRole("option", { name: "Montagem" });
+  expect(screen.getByLabelText<HTMLInputElement>("Nome da equipe").value).toBe("Rascunho");
 });
 
 test("cria e edita perfis com alcance, descrição e acessos", async () => {
@@ -586,6 +719,79 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
   expect(await screen.findByText("Sem perfil", { selector: ".ua-member small" })).toBeDefined();
 });
 
+/**
+ * Varredura V18: o setor recusado mantém o nome digitado e o motivo do servidor; o reenvio leva a mesma chave, que só
+ * devolve o setor gravado por ela, e o cadastro confirmado troca a chave.
+ */
+test("o setor recusado fica no campo e o reenvio leva a mesma chave", async () => {
+  let refuse = true;
+  const api = server((path, method) => {
+    if (method === "POST" && refuse) throw new ApiError(409, "Já existe um setor com esse nome");
+    return path === "user-administration/sectors" && method === "POST" ? directory.sectors[0] : directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Pintura" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  expect(await screen.findByText("Já existe um setor com esse nome")).toBeDefined();
+  expect((screen.getByLabelText("Novo setor") as HTMLInputElement).value).toBe("Pintura");
+  refuse = false;
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Montagem" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await screen.findByText("Alterações confirmadas.");
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Solda" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await waitFor(() => expect(api.mock.calls.filter(([, m]) => m === "POST")).toHaveLength(3));
+  const keys = api.mock.calls.filter(([, m]) => m === "POST").map(([, , body]) => (body as { id: string }).id);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
+});
+
+/** Revalidação R3AN03: durante o envio do setor novo o campo fica travado, e o nome digitado não se perde na resposta. */
+test("o campo do setor novo fica travado enquanto o cadastro não responde", async () => {
+  let answer: (value: unknown) => void = () => {};
+  const api = server((path, method) => (method === "POST" ? new Promise((resolve) => (answer = resolve)) : directory));
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Montagem" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await waitFor(() => expect((screen.getByLabelText("Novo setor") as HTMLInputElement).disabled).toBe(true));
+  expect((screen.getByRole("button", { name: "Cadastrar setor" }) as HTMLButtonElement).disabled).toBe(true);
+  answer(directory.sectors[0]);
+  await screen.findByText("Alterações confirmadas.");
+  expect((screen.getByLabelText("Novo setor") as HTMLInputElement).disabled).toBe(false);
+});
+
+/** Revalidação R3AN02: o nome recusado por duplicado fica marcado, e a recusa sai quando o nome muda. */
+test("o nome de setor ou de equipe recusado fica marcado até mudar", async () => {
+  const api = server((path, method) => {
+    if (method === "POST" && path.endsWith("sectors")) throw new ApiError(409, "Já existe um setor com esse nome");
+    if (method === "PUT") throw new ApiError(409, "Já existe uma equipe com esse nome nesse setor");
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  const sector = screen.getByLabelText("Novo setor");
+  fireEvent.change(sector, { target: { value: "Pintura" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await screen.findByText("Já existe um setor com esse nome");
+  expect(sector.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.change(sector, { target: { value: "Pintura 2" } });
+  expect(sector.getAttribute("aria-invalid")).toBeNull();
+  expect(screen.queryByText("Já existe um setor com esse nome")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
+  await screen.findByLabelText("Maria");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
+  await screen.findByText("Já existe uma equipe com esse nome nesse setor");
+  const team = screen.getByLabelText("Nome da equipe");
+  expect(team.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.change(team, { target: { value: "Outra equipe" } });
+  expect(team.getAttribute("aria-invalid")).toBeNull();
+  expect(screen.queryByText("Já existe uma equipe com esse nome nesse setor")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Recarregar cadastros" })).toBeNull();
+});
+
 test("o setor cadastra os parâmetros do cartão da etapa e a marca de corte a laser", async () => {
   const sectors = [
     { id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [{ kind: "info", name: "Cor" }] },
@@ -677,13 +883,17 @@ test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina pa
   };
   const login = { ...denied, id: 88, action: "context.read", occurrences: 1, lastAt: null };
   const catalog = { ...denied, id: 87, action: "board.open", occurrences: 1, lastAt: null };
+  // Varredura V12: o alvo e o motivo mostram nomes, e não ids.
+  const person = "1433ce95-2b48-43dd-849f-b083b9b135ef";
+  const renamed = { ...entry, id: 86, action: "access.profile", target: `eduk/${person}`, reason: "- → pr1", ip: null };
   const api = server((path) => {
-    if (path === "user-administration/history") return { entries: [entry, denied, login, catalog], next: 89 };
+    if (path === "user-administration/history")
+      return { entries: [entry, denied, login, catalog, renamed], next: 89, names: { [person]: "Bia" } };
     if (path === "user-administration/history?before=89")
-      return { entries: [{ ...entry, id: 10, action: "custom.key" }], next: null };
+      return { entries: [{ ...entry, id: 10, action: "custom.key" }], next: null, names: {} };
     return directory;
   });
-  renderWithPlant(<UserAdministration />, { api });
+  renderWithPlant(<UserAdministration />, { api, plantId: "eduk" });
   fireEvent.click(await screen.findByRole("button", { name: "Histórico de acessos" }));
   expect(await screen.findByText("Tornou administrador")).toBeTruthy();
   expect(screen.getByText("Negado (12 vezes)")).toBeTruthy();
@@ -691,6 +901,9 @@ test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina pa
   expect(screen.getByText("Kanban · Consultar")).toBeTruthy();
   expect(screen.getAllByText("Conta desconhecida")).toHaveLength(3);
   expect(screen.getByText("203.0.113.7")).toBeTruthy();
+  expect(screen.getByText("Bia")).toBeTruthy();
+  expect(screen.getByText("sem perfil → Produção")).toBeTruthy();
+  expect(screen.queryByText(person)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Mais antigos" }));
   expect(await screen.findByText("custom.key")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
