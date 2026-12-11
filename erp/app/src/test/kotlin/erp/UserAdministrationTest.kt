@@ -301,6 +301,11 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         db.update("delete from access_team where plant_id='eduk' and sector_id='acabamento-fino'")
         mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNoContent() } }
         mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNotFound() } }
+        // Revalidação da V12: o setor excluído aparece no histórico pelo nome com que foi criado, não pelo código.
+        mvc.get("$path/history") { with(principal(admin)) }.andExpect {
+            jsonPath("$.entries[0].target") { value("eduk/acabamento-fino") }
+            jsonPath("$.names['acabamento-fino']") { value("Acabamento Fino") }
+        }
         // Um fato por gravação (setor criado, equipe criada, setor removido); repetições e recusas não publicam.
         assertEquals(3, events.stream(AdministrationChanged::class.java).count())
         mvc.get(path) { with(principal(admin)) }.andExpect {
@@ -481,6 +486,10 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             1,
             db.queryForObject("select count(*) from removed_record where kind='profile' and record_id=?", Int::class.java, production),
         )
+        // Revalidação da V12: o perfil excluído continua com nome no histórico ("sem perfil → Produção").
+        mvc.get("$path/history") { with(principal(admin)) }.andExpect {
+            jsonPath("$.names['$production']") { value("Produção") }
+        }
 
         val fiscal = UUID.randomUUID()
         fun fiscal(name: String) = """{"id":"$fiscal","name":"$name","scope":"unit","rights":["orders.open"]}"""

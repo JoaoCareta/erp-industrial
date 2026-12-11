@@ -10109,7 +10109,7 @@ export interface components {
              * @description Pede a página seguinte; nulo na última
              */
             next: number | null;
-            /** @description Nome de cada pessoa que o alvo ou o motivo citam pelo id */
+            /** @description Nome de cada pessoa que o alvo ou o motivo citam pelo id, e o dos perfis, equipes e setores já excluídos */
             names: {
                 [key: string]: string;
             };

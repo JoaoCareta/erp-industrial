@@ -7,6 +7,7 @@ import erp.access.domain.DirectoryView
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonEntry
 import erp.access.domain.citedIds
+import erp.access.domain.citedSectors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -57,7 +58,9 @@ class AdministrationQuery(
         val rows = audit.history(group, plant, before, HISTORY_PAGE + 1)
         val entries = rows.take(HISTORY_PAGE)
         val next = if (rows.size > HISTORY_PAGE) rows[HISTORY_PAGE - 1].id else null
-        return AuditPage(entries, next, accounts.names(group, citedIds(entries)))
+        val ids = citedIds(entries)
+        val people = accounts.names(group, ids).mapKeys { it.key.toString() }
+        return AuditPage(entries, next, audit.removedNames(plant, ids, citedSectors(entries)) + people)
     }
 }
 

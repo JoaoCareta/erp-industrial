@@ -61,10 +61,13 @@ export function historyResult(result: string, occurrences: number): string {
   return occurrences > 1 ? `Negado (${occurrences} vezes)` : "Negado";
 }
 
-/** O que troca ids por nomes no histórico: a unidade, as pessoas citadas (o servidor manda) e o diretório. */
+/**
+ * O que troca ids por nomes no histórico: a unidade, o diretório e o que o servidor nomeia ([cited]): as pessoas citadas e os
+ * perfis, equipes e setores que já não estão no diretório.
+ */
 export type HistoryNames = {
   plant: string;
-  people: Record<string, string>;
+  cited: Record<string, string>;
   teams: { id: string; name: string }[];
   profiles: { id: string; name: string }[];
   sectors: { id: string; name: string }[];
@@ -129,7 +132,7 @@ function shown(text: string): string {
 
 function named(token: string, names: HistoryNames): string {
   const record = [...names.teams, ...names.profiles, ...names.sectors].find((r) => r.id === token);
-  return names.people[token] ?? record?.name ?? catalogLabel(token, names.modules) ?? words[token] ?? token;
+  return record?.name ?? names.cited[token] ?? catalogLabel(token, names.modules) ?? words[token] ?? token;
 }
 
 /** Um trecho inteiro com nome ou palavra própria (id, `allow`, `-`) troca por ela; o resto sai formatado. */

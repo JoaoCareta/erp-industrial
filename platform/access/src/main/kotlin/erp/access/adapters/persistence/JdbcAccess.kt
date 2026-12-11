@@ -4,6 +4,7 @@ import erp.access.application.AccountReader
 import erp.access.application.AuditLog
 import erp.access.application.PlantLockRepository
 import erp.access.domain.AUDIT_DENIED
+import erp.access.domain.AuditAction
 import erp.access.domain.AuditEntry
 import erp.access.domain.DEFAULT_TIME_ZONE
 import erp.access.domain.OPERATIONS_ADMINISTRATION
@@ -11,6 +12,7 @@ import erp.access.domain.PlantUnit
 import erp.access.domain.TeamMember
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Limits
 import erp.shared.kernel.PlantId
 import erp.shared.web.ClientAddress
@@ -100,7 +102,46 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
         before ?: Long.MAX_VALUE,
         limit,
     )
+
+    override fun removedNames(plant: PlantId, ids: Set<UUID>, sectors: Set<String>): Map<String, String> {
+        val records = ids.chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select record_id,json_value(snapshot,'$.name') from removed_record
+                where plant_id=? and kind in ('profile','team') and record_id in (${marks(chunk)})""",
+                { row, _ -> row.getObject(1, UUID::class.java).toString() to row.getString(2) },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }
+        return records.toMap() + removedSectors(plant, sectors)
+    }
+
+    /**
+     * O setor excluído não deixa arquivo: o nome vem da linha `sector.create` do histórico, a mais recente. Só o código que
+     * já não está na fábrica é procurado, então a página que não cita setor excluído não varre o histórico.
+     */
+    private fun removedSectors(plant: PlantId, sectors: Set<String>): Map<String, String> {
+        val live = sectors.chunked(IN_CHUNK).flatMap { chunk ->
+            db.queryForList(
+                "select id from sector where plant_id=? and id in (${marks(chunk)})",
+                String::class.java,
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }
+        return (sectors - live.toSet()).map { "$plant/$it" }.chunked(IN_CHUNK).flatMap { targets ->
+            db.query(
+                "select target,reason from access_audit where plant_id=? and action=? and target in (${marks(targets)}) order by id",
+                { row, _ -> row.getString(1).substringAfter('/') to row.getString(2) },
+                plant.value,
+                AuditAction.SECTOR_CREATE.key,
+                *targets.toTypedArray(),
+            )
+        }.toMap()
+    }
 }
+
+private fun marks(values: List<*>) = values.joinToString(",") { "?" }
 
 @Repository
 class JdbcAccountReader(private val db: JdbcTemplate) : AccountReader {

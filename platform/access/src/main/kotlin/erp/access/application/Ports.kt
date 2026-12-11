@@ -213,4 +213,10 @@ interface AuditLog {
 
     /** Linhas da fábrica e as do grupo sem fábrica (como o login), anteriores ao id [before], da mais recente para a mais antiga. */
     fun history(group: GroupId, plant: PlantId, before: Long?, limit: Int): List<AuditEntry>
+
+    /**
+     * O nome dos perfis e equipes excluídos entre [ids] (o arquivo em `removed_record`) e dos setores excluídos entre
+     * [sectors] (o nome com que o histórico registrou a criação); o que ainda existe a tela nomeia pelo diretório.
+     */
+    fun removedNames(plant: PlantId, ids: Set<UUID>, sectors: Set<String>): Map<String, String>
 }

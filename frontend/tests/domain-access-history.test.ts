@@ -59,7 +59,7 @@ test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
   const profile = "50103867-f029-11f1-8000-000000000001";
   const known: HistoryNames = {
     plant: "eduk",
-    people: { [person]: "Maria" },
+    cited: { [person]: "Maria" },
     teams: [{ id: "t1", name: "Pintura das placas" }],
     profiles: [{ id: profile, name: "Produção" }],
     sectors: [{ id: "b-setor-limpeza", name: "B Setor Limpeza" }],
@@ -100,7 +100,7 @@ test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
 
 /** Revalidação da V12: quantidade sem zeros sobrando, data civil, OS pelo número, seta e o cadastro excluído em palavras. */
 test("o histórico mostra quantidade, data, OS e cadastro como o resto da tela", () => {
-  const names: HistoryNames = { plant: "eduk", people: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
   const product = "00000000-0000-0000-0000-00000000dead";
   expect(historyReason("5.000000 de RB-Madeireira", names)).toBe("5 de RB-Madeireira");
   expect(historyReason("2.500000 de RB-Madeireira", names)).toBe("2,5 de RB-Madeireira");
@@ -112,4 +112,21 @@ test("o histórico mostra quantidade, data, OS e cadastro como o resto da tela",
   expect(historyTarget(`eduk/${product}/1.500000->2.25`, names)).toBe("1,5 → 2,25");
   expect(historyTarget(`eduk/catalog/material/${product}`, names)).toBe("Material");
   expect(historyTarget(`eduk/catalog/part/${product}`, names)).toBe("Peça");
+});
+
+/** Revalidação da V12: o perfil e o setor excluídos vêm nomeados pelo servidor; o que existe vale pelo diretório. */
+test("o histórico nomeia o perfil e o setor já excluídos pelo que o servidor manda", () => {
+  const gone = "cf18840e-de1b-424e-976e-8ee66447bce8";
+  const names: HistoryNames = {
+    plant: "eduk",
+    cited: { [gone]: "RA Perfil Temp", "ra-setor-lista-2": "RA Setor Lista 2", corte: "Corte antigo" },
+    teams: [],
+    profiles: [],
+    sectors: [{ id: "corte", name: "Corte" }],
+    modules: [],
+  };
+  expect(historyReason(`- → ${gone}`, names)).toBe("sem perfil → RA Perfil Temp");
+  expect(historyTarget(`eduk/${gone}`, names)).toBe("RA Perfil Temp");
+  expect(historyTarget("eduk/ra-setor-lista-2", names)).toBe("RA Setor Lista 2");
+  expect(historyTarget("eduk/corte", names)).toBe("Corte");
 });

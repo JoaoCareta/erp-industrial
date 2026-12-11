@@ -26,6 +26,7 @@ import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
 import erp.access.domain.changed
 import erp.access.domain.citedIds
+import erp.access.domain.citedSectors
 import erp.access.domain.identityInUse
 import erp.access.domain.identityRefused
 import erp.access.domain.replayedCreation
@@ -368,7 +369,7 @@ class AdministrationRulesTest {
             """{"entries":[{"id":7,"at":"2026-12-03T11:30:00Z","actorName":"Ana","action":"account.create","target":"bia",""" +
                 """"result":"allowed","reason":"Novo turno","ip":"10.0.0.1","occurrences":2,"lastAt":"2026-12-03T11:31:00Z"}],"next":6,""" +
                 """"names":{"00000000-0000-0000-0000-000000000005":"Bia"}}""",
-            json.writeValueAsString(AuditPage(listOf(entry), 6, mapOf(uuid(5) to "Bia"))),
+            json.writeValueAsString(AuditPage(listOf(entry), 6, mapOf(uuid(5).toString() to "Bia"))),
         )
         // Varredura V12: a página leva o nome de quem o alvo ou o motivo citam pelo id, para a tela não mostrar o id.
         val cited = listOf(
@@ -377,6 +378,14 @@ class AdministrationRulesTest {
         )
         assertEquals(setOf(uuid(5), uuid(6)), citedIds(cited))
         assertEquals(emptySet<UUID>(), citedIds(listOf(entry)))
+        // Revalidação da V12: o setor citado pelo código, para o histórico nomear também o setor já excluído.
+        val sectors = listOf(
+            entry.copy(action = AuditAction.SECTOR_REMOVE.key, target = "eduk/acabamento"),
+            entry.copy(action = AuditAction.ACCESS_RULE.key, target = "eduk/${uuid(5)}/stock.open/pintura"),
+            entry.copy(action = AuditAction.ACCESS_RULE.key, target = "eduk/${uuid(5)}/stock.open/*"),
+            entry.copy(action = AuditAction.ACCOUNT_CREATE.key, target = "eduk/corte"),
+        )
+        assertEquals(setOf("acabamento", "pintura"), citedSectors(sectors))
         assertEquals("account.create", AuditAction.ACCOUNT_CREATE.toString())
     }
 

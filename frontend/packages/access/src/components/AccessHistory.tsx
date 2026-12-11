@@ -28,7 +28,7 @@ export function AccessHistory({ back, directory }: Readonly<{ back: () => void; 
         page={value}
         reload={reload}
         zone={zone}
-        names={value && value !== "error" ? { ...directory, plant, people: value.names } : null}
+        names={value && value !== "error" ? { ...directory, plant, cited: value.names } : null}
       />
       <div className="ua-tools">
         {cursors.length > 0 && <button onClick={() => setCursors(cursors.slice(0, -1))}>Mais recentes</button>}

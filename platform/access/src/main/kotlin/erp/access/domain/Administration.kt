@@ -238,15 +238,23 @@ data class AuditEntry(
 
 /**
  * Página do histórico, da mais recente para a mais antiga; [next] pede a seguinte. [names] dá o nome das pessoas que o alvo
- * ou o motivo citam pelo id, inclusive as removidas, para a tela mostrar o nome (varredura V12).
+ * ou o motivo citam pelo id, inclusive as removidas, e o dos perfis, equipes e setores já excluídos, que a tela não acha mais
+ * no diretório (varredura V12).
  */
-data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<UUID, String> = emptyMap())
+data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<String, String> = emptyMap())
 
 private val CITED_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 /** Os ids citados no alvo e no motivo das [entries]. */
 fun citedIds(entries: List<AuditEntry>): Set<UUID> =
     entries.flatMap { entry -> CITED_ID.findAll(entry.target + " " + entry.reason).map { UUID.fromString(it.value) } }.toSet()
+
+/** Os setores citados pelo código: o alvo das ações de setor e o setor da regra de acesso (`{pessoa}/stock.open/pintura`). */
+fun citedSectors(entries: List<AuditEntry>): Set<String> = entries.mapNotNull { entry ->
+    entry.target.substringAfterLast('/').takeIf {
+        entry.action.startsWith("sector.") || (entry.action == AuditAction.ACCESS_RULE.key && it != "*")
+    }
+}.toSet()
 
 /** Nome, login e revisão de uma conta na fábrica. */
 data class PersonRecord(val name: String, val login: String, val revision: Int, val email: String = "")
