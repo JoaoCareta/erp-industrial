@@ -373,6 +373,30 @@ class AdministrationRulesTest {
         assertThrows<DomainError> { SectorInput(" ").validate() }
         assertThrows<DomainError> { SectorInput("***").validate() }
         assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }
+        // Varredura V05: o nome sem letra nem número não vira código; a recusa diz o que falta.
+        assertEquals("Informe o nome do setor", assertThrows<DomainError.Invalid> { SectorInput(" ").validate() }.message)
+        assertEquals("Informe o nome do setor", assertThrows<DomainError.Invalid> { SectorInput("p".repeat(129)).validate() }.message)
+        val noLetters = "Use letras ou números no nome do setor"
+        assertEquals(noLetters, assertThrows<DomainError.Invalid> { SectorInput("😀😀").validate() }.message)
+        assertEquals(noLetters, assertThrows<DomainError.Invalid> { SectorInput("***").validate() }.message)
+    }
+
+    /**
+     * Varredura V05: o diretório recusa a senha igual ao login (política `notUsername`) sem dizer o motivo. A regra nasce
+     * aqui, no cadastro e na edição, com a mensagem; a edição sem login compara com o login gravado.
+     */
+    @Test fun theTemporaryPasswordDiffersFromTheLogin() {
+        val message = "Use uma senha temporária diferente do login"
+        val login = "ana.oliveira.1"
+        val same = assertThrows<DomainError.Invalid> { PersonInput("Ana", login, temporaryPassword = login).validate(sectors) }
+        assertEquals(message, same.message)
+        val upper = assertThrows<DomainError.Invalid> { PersonInput("Ana", login, temporaryPassword = login.uppercase()).validate(sectors) }
+        assertEquals(message, upper.message)
+        PersonInput("Ana", "ana.oliveira.1", temporaryPassword = "ana.oliveira.12").validate(sectors)
+        val prior = AdminPerson(id(), "Ana", "ana.oliveira.1", false, 1, emptySet(), emptyList(), emptyList())
+        val kept = assertThrows<DomainError.Invalid> { IdentityChange(prior, PersonInput("Ana", temporaryPassword = "ana.oliveira.1")) }
+        assertEquals(message, kept.message)
+        assertEquals("ana.oliveira.12", IdentityChange(prior, PersonInput("Ana", temporaryPassword = "ana.oliveira.12")).password)
     }
 
     /** O setor guarda as marcas e os parâmetros que o cartão da etapa mostra; o que a troca não nomeia fica, e sem mudança nada grava. */

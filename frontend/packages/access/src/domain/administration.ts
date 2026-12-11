@@ -1,4 +1,4 @@
-import { Status } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, Status } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
 
 export type Capability =
@@ -150,15 +150,26 @@ function decisionOf(allowed: boolean) {
   return allowed ? "allow" : "deny";
 }
 
-export function administrationError(status: number | undefined, kind: DirectoryKind, mode?: "delete") {
+/**
+ * Mensagem de um comando recusado: o motivo do domínio quando o servidor o manda (perfil ou equipe com o mesmo nome, login
+ * ou e-mail em uso, e-mail ou senha recusados); o texto da tela só quando ele não vem.
+ */
+export function administrationError(error: unknown, kind: DirectoryKind, mode?: "delete") {
+  const status = error instanceof ApiError ? error.status : undefined;
   if (status === Status.UNAVAILABLE && kind === "people")
     return "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.";
+  if (status === Status.UNAUTHORIZED || status === Status.FORBIDDEN) return "Acesso negado.";
+  const refusal = refusalText(status, kind, mode);
+  if (refusal === undefined) return "O servidor não confirmou a operação. Confira os dados antes de reenviar.";
+  return refusalDetail(error as ApiError, refusal);
+}
+
+function refusalText(status: number | undefined, kind: DirectoryKind, mode?: "delete") {
   // A tela só oferece excluir o setor sem equipe; o servidor ainda barra o que regra pessoal ou função usa.
   if (status === Status.CONFLICT && kind === "sectors" && mode === "delete")
     return "Setor em uso: ainda há regra pessoal ou função ligada a ele.";
   if (status === Status.CONFLICT)
     return "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.";
   if (status === Status.BAD_REQUEST) return "Confira os dados informados e tente novamente.";
-  if (status === Status.UNAUTHORIZED || status === Status.FORBIDDEN) return "Acesso negado.";
-  return "O servidor não confirmou a operação. Confira os dados antes de reenviar.";
+  return undefined;
 }

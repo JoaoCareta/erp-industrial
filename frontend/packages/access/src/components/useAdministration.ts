@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ApiError, type ApiClient } from "@erp/shared/api/http";
+import type { ApiClient } from "@erp/shared/api/http";
 import { saveDirectoryEntry } from "../api";
 import {
   administrationError,
@@ -75,8 +75,7 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
       refresh();
     } catch (error) {
       setFault(true);
-      const status = error instanceof ApiError ? error.status : undefined;
-      setMessage(administrationError(status, kind, mode === "delete" ? mode : undefined));
+      setMessage(administrationError(error, kind, mode === "delete" ? mode : undefined));
     } finally {
       pending.current = false;
       setBusy(false);

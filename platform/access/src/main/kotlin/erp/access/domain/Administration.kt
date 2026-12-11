@@ -45,6 +45,7 @@ class PersonInput(
         ensure(temporaryPassword == null || temporaryPassword.length in PASSWORD_MIN..PASSWORD_MAX) {
             "Use de $PASSWORD_MIN a $PASSWORD_MAX caracteres na senha temporária"
         }
+        requirePasswordApartFrom(trimmedLogin, temporaryPassword)
         ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Nome inválido" }
         ensure(trimmedLogin.isEmpty() || Login.valid(trimmedLogin)) {
             "Use no login de ${Login.MIN} a ${Login.MAX} letras minúsculas sem acento, números, ponto, hífen ou sublinhado"
@@ -59,6 +60,13 @@ class PersonInput(
         "Informe um login e uma senha temporária entre $PASSWORD_MIN e $PASSWORD_MAX caracteres"
     }
 }
+
+/**
+ * O diretório recusa a senha igual ao login (política `notUsername`) sem dizer o motivo; a recusa nasce aqui, com ele. A
+ * comparação ignora a caixa, como o login, que é sempre minúsculo.
+ */
+fun requirePasswordApartFrom(login: String, password: String?) =
+    ensure(password == null || !password.equals(login, ignoreCase = true)) { "Use uma senha temporária diferente do login" }
 
 data class AdminPerson(
     val id: UUID,
@@ -275,7 +283,10 @@ data class SectorInput(val name: String, val productionStep: Boolean = true) {
     val id get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
-    fun validate() = ensure(trimmedName.length in 1..RECORD_NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
+    fun validate() {
+        ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Informe o nome do setor" }
+        ensure(id.isNotEmpty()) { "Use letras ou números no nome do setor" }
+    }
 }
 
 /** Troca num setor já cadastrado: a marca de etapa da produção, a de corte a laser e os parâmetros; nulo mantém o que está. */

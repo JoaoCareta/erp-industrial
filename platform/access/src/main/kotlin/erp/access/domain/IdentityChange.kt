@@ -11,6 +11,7 @@ class IdentityChange(prior: AdminPerson, input: PersonInput) {
 
     init {
         ensure(login.isNotEmpty() || prior.login.isEmpty()) { "Informe o login do usuário" }
+        requirePasswordApartFrom(login, input.temporaryPassword)
     }
 
     val name = input.trimmedName
