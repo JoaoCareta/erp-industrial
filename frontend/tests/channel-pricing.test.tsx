@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { useUnsavedEdits } from "../packages/app/src/ReloadGuard";
 import { PriceSimulation } from "../packages/costs/src";
@@ -322,6 +322,27 @@ test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   click("Calcular preço");
   await screen.findByText(/Confira a margem desejada/);
   expect(invalid("Margem desejada (%)")).toBe("true");
+});
+test("a recusa atrasada da margem anterior é ignorada: só a resposta do valor que está no campo vale", async () => {
+  const { api } = fixture();
+  await openProduct();
+  await chooseChannel("shopee");
+  click("Custo do produto");
+  change("R$/hora em Corte", "0");
+  click("Calcular custo");
+  await screen.findByRole("heading", { name: "Custo direto por kit" });
+  click("Preços por canal");
+  change("Ajustar por", "margin");
+  change("Margem desejada (%)", "80");
+  const answer = checkNotNull(api.getMockImplementation(), "a API do fixture");
+  let refuse = () => {};
+  const late = new Promise<never>((_, reject) => (refuse = () => reject(new ApiError(400, "Margem impossível"))));
+  api.mockImplementation((path, method, body) => (path.endsWith("/simulation") ? late : answer(path, method, body)));
+  click("Calcular preço");
+  change("Margem desejada (%)", "30");
+  await act(async () => refuse());
+  expect(screen.queryByText(/Confira a margem desejada/)).toBeNull();
+  expect(screen.getByLabelText("Margem desejada (%)").getAttribute("aria-invalid")).toBe("false");
 });
 test("cadastro com resposta perdida pode ser reenviado usando o mesmo ID", async () => {
   const { api } = fixture();

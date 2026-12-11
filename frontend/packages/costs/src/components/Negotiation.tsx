@@ -118,21 +118,24 @@ export function Negotiation(props: Readonly<Props>) {
   const slots = useEditorSlots(props);
   const [target, setTarget] = useState<Target | null>(null);
   const [calculating, setCalculating] = useState(false);
-  const [error, setError] = useState("");
+  // A recusa guarda a chave do pedido, como o preço sugerido: a resposta atrasada de outra margem não aparece.
+  const [failed, setFailed] = useState<string | null>(null);
   const reference = channel.ref;
   const direct = costing ? costing.quote.direct : null;
   const deal = negotiate(channel, offer, costing && { inputs: costing.inputs }, target);
+  const error =
+    failed === deal.key ? "Confira a margem desejada. A soma dos percentuais precisa ficar abaixo de 100%." : "";
   const outcome = useSaleOutcome(product.productId, channel, deal.price, direct);
   async function calculateTarget(inputs: object, terms: object) {
     const key = deal.key;
-    setError("");
+    setFailed(null);
     setCalculating(true);
     setTarget(null);
     try {
       const quote = await simulate(api, product.productId, String(product.version), { ...inputs, ...terms });
       setTarget({ key, price: quote.price === null ? null : asUnits(quote.price) });
     } catch {
-      setError("Confira a margem desejada. A soma dos percentuais precisa ficar abaixo de 100%.");
+      setFailed(key);
     } finally {
       setCalculating(false);
     }
@@ -152,7 +155,7 @@ export function Negotiation(props: Readonly<Props>) {
           calculating={calculating}
           change={(next) => {
             changeOffer(next);
-            setError("");
+            setFailed(null);
           }}
           calculate={() => costing && terms && void calculateTarget(costing.inputs, terms)}
         />
