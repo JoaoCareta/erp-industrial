@@ -7,7 +7,7 @@ import {
   type ProfileInput,
   type ProfileScope,
 } from "../domain/administration";
-import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
+import { EditorActions, longName, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { formText } from "@erp/shared/ui/forms";
 import { counted } from "@erp/shared/domain/plural";
 
@@ -18,6 +18,8 @@ const scopeHints: Record<ProfileScope, string> = {
     "equipes da pessoa. Criar, liberar, conferir, corrigir e encerrar OS pedem um perfil da unidade inteira.",
   unit: "Corrigir conferência e as divergências abertas pedem, na unidade inteira, Consultar, Custos e Pessoas de Ordens de produção.",
 };
+
+const PROFILE = "do perfil";
 
 type Naming = { refused: boolean; edited: () => void };
 
@@ -52,6 +54,7 @@ export function ProfileEditor({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    if (longName(formText(data, "name"), PROFILE)) return;
     const granted = offeredRights(modules, rights);
     setEmpty(!granted.length);
     if (!granted.length) return;
@@ -71,18 +74,7 @@ export function ProfileEditor({
       <fieldset disabled={busy}>
         <legend>{profile ? "Editar perfil" : "Criar perfil"}</legend>
         <div className="ua-grid">
-          <label>
-            {"Nome do perfil"}
-            <input
-              required
-              name="name"
-              pattern=".*\S.*"
-              maxLength={128}
-              defaultValue={profile?.name}
-              aria-invalid={naming.refused || undefined}
-              onChange={naming.edited}
-            />
-          </label>
+          <NameField label="Nome do perfil" of={PROFILE} defaultValue={profile?.name} naming={naming} />
           <label>
             {"Onde vale"}
             <select

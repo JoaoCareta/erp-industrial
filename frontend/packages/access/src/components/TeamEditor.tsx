@@ -13,7 +13,7 @@ import {
   type Team,
   type TeamInput,
 } from "../domain/administration";
-import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
+import { EditorActions, longName, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { formText } from "@erp/shared/ui/forms";
 
 /** Integrantes escolhidos na lista paginada; quem está fora da página continua marcado. */
@@ -68,6 +68,8 @@ function MemberPicker({
   );
 }
 
+const TEAM = "da equipe";
+
 export function TeamEditor({
   directory,
   team,
@@ -81,6 +83,7 @@ export function TeamEditor({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    if (longName(formText(data, "name"), TEAM)) return;
     // Dia na fábrica, A1-09: a equipe vale no setor dela; só vai ao servidor o que vale num setor.
     const granted = offeredRights(grantableModules(directory, true), rights);
     onSave({
@@ -95,18 +98,7 @@ export function TeamEditor({
       <fieldset disabled={busy}>
         <legend>{team ? "Editar equipe" : "Criar equipe"}</legend>
         <div className="ua-grid">
-          <label>
-            {"Nome da equipe"}
-            <input
-              required
-              name="name"
-              pattern=".*\S.*"
-              maxLength={128}
-              defaultValue={team?.name}
-              aria-invalid={naming.refused || undefined}
-              onChange={naming.edited}
-            />
-          </label>
+          <NameField label="Nome da equipe" of={TEAM} defaultValue={team?.name} naming={naming} />
           <label>
             {"Setor"}
             <select required name="sector" defaultValue={team?.sectorId ?? ""}>

@@ -334,7 +334,6 @@ test("edita integrantes e acessos de equipe, cria e confirma a exclusão separad
     },
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
-  expect(screen.getByLabelText<HTMLInputElement>("Nome da equipe").maxLength).toBe(128);
   fireEvent.change(screen.getByLabelText("Nome da equipe"), { target: { value: "Pintura 2" } });
   fireEvent.change(screen.getByLabelText("Setor"), { target: { value: "s1" } });
   fireEvent.click(await screen.findByLabelText("Maria"));
@@ -708,7 +707,6 @@ test("cria e edita perfis com alcance, descrição e acessos", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
   expect(screen.getByRole("heading", { name: "Produção" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
-  expect(screen.getByLabelText<HTMLInputElement>("Nome do perfil").maxLength).toBe(128);
   fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Vendas" } });
   fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
   fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Sem custos" } });
@@ -994,6 +992,36 @@ test("o setor sem nome ou com nome acima de 128 caracteres é recusado na tela, 
     expect(api.mock.calls.find(([, m]) => m === "POST")?.[2]).toMatchObject({ name: long.slice(0, 128).trim() }),
   );
 });
+
+/** Dia na fábrica, R1-01: o nome da equipe e o do perfil têm o tratamento do setor: inteiros, marcados e sem envio. */
+test.each([
+  ["equipes", "Editar equipe", "Nome da equipe", "Salvar equipe", "da equipe"],
+  ["perfis", "Criar perfil", "Nome do perfil", "Salvar perfil", "do perfil"],
+])(
+  "o nome longo demais em %s fica inteiro no campo, marcado, e não é enviado",
+  async (screenName, open, label, save, of) => {
+    const api = server();
+    renderWithPlant(<UserAdministration />, { api });
+    fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + screenName }));
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    if (screenName === "perfis") fireEvent.click(screen.getByLabelText("Kanban · Consultar"));
+    const long =
+      "Equipe de acabamento fino e controle de qualidade das pecas cortadas a laser antes da pintura e da montagem " +
+      "final dos kits pedagogicos";
+    const name = screen.getByLabelText<HTMLInputElement>(label);
+    fireEvent.change(name, { target: { value: long } });
+    expect(name.value).toBe(long);
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toBe(`Use até 128 caracteres no nome ${of} (tem 134).`);
+    fireEvent.click(screen.getByRole("button", { name: save }));
+    expect(posted(api)).toEqual([]);
+    fireEvent.change(name, { target: { value: long.slice(0, 128) } });
+    expect(name.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: save }));
+    await waitFor(() => expect(posted(api)[0]?.[2]).toMatchObject({ name: long.slice(0, 128) }));
+  },
+);
 
 /** Dia na fábrica A1-03 e A1-04: excluir o setor e tirá-lo das etapas (ou devolvê-lo) pedem confirmação com o efeito. */
 test("excluir o setor e mudar a marca de etapa da produção só gravam depois de confirmar", async () => {
