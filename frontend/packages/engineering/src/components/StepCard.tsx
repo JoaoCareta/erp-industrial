@@ -29,7 +29,7 @@ export function StepCard({ step, handle, update, remove, all, onCatalog, childre
     <li>
       <fieldset className="route-step">
         <legend>
-          <button type="button" title="Arraste ou use as setas do teclado" {...handle}>
+          <button type="button" title="Arraste ou use as setas ↑ e ↓ do teclado para mudar a ordem" {...handle}>
             {step.name}
           </button>
         </legend>

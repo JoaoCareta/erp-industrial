@@ -339,6 +339,20 @@ test("com peça sem ficha publicada, o custo do kit fica fora da tela até publi
   expect(screen.queryByRole("region", { name: "Custo do kit" })).toBeNull();
 });
 
+test("os cartões do roteiro, empilhados, sobem e descem pelas setas ↑ e ↓, e a dica diz quais setas", async () => {
+  await openProduct(true, routed.slice(0, 1));
+  fireEvent.click(piece().getByRole("checkbox", { name: "pintura" }));
+  const paint = button("pintura");
+  expect(paint.title).toBe("Arraste ou use as setas ↑ e ↓ do teclado para mudar a ordem");
+  fireEvent.keyDown(paint, { key: "ArrowUp" });
+  expect(stepNames()).toEqual(["pintura", "corte"]);
+  fireEvent.keyDown(paint, { key: "ArrowDown" });
+  expect(stepNames()).toEqual(["corte", "pintura"]);
+  fireEvent.keyDown(paint, { key: "ArrowDown" });
+  fireEvent.keyDown(paint, { key: "Enter" });
+  expect(stepNames()).toEqual(["corte", "pintura"]);
+});
+
 test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tempo calculado do corte", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
   const toggle = (step: string) => fireEvent.click(piece().getByRole("checkbox", { name: step }));

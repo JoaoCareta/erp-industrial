@@ -19,6 +19,14 @@ type Props = {
   materials?: boolean;
 };
 
+/** Os cartões ficam empilhados: ↑ e ↓ movem a etapa; ← e → continuam valendo. */
+const arrowSteps = new Map([
+  ["ArrowUp", -1],
+  ["ArrowLeft", -1],
+  ["ArrowDown", 1],
+  ["ArrowRight", 1],
+]);
+
 const same = (a: string, b: string) => a.toLocaleLowerCase("pt-BR") === b.toLocaleLowerCase("pt-BR");
 
 /** Inclui a etapa respeitando a ordem da lista de escolhas; a digitada, fora da lista, vai para o fim. */
@@ -122,9 +130,10 @@ export function RouteEditor({
       dragged.current = null;
     },
     onKeyDown: (event) => {
-      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      const step = arrowSteps.get(event.key);
+      if (step === undefined) return;
       event.preventDefault();
-      move(i, i + (event.key === "ArrowLeft" ? -1 : 1));
+      move(i, i + step);
     },
   });
   return (
@@ -144,7 +153,10 @@ export function RouteEditor({
           ))}
         </div>
         <NewStep add={add} />
-        <p>Escolha o setor de cada etapa: a equipe dele vê e aponta a etapa no painel. Arraste para alterar a ordem.</p>
+        <p>
+          Escolha o setor de cada etapa: a equipe dele vê e aponta a etapa no painel. Arraste o nome ou use as setas ↑ e
+          ↓ para alterar a ordem.
+        </p>
         <ol className="route-preview" aria-label="Prévia do roteiro">
           {steps.map((step, i) => (
             <StepCard
