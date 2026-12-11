@@ -132,6 +132,13 @@ test("sincroniza o perfil e o controle Administrador, preserva as regras por set
   expect(screen.queryByRole("heading", { name: "Miguel" })).toBeNull();
 });
 
+/** Dia na fábrica A1-15: o campo para no 64º caractere, o mesmo limite da dica e do servidor. */
+test("o login aceita até 64 caracteres, como a regra", async () => {
+  renderWithPlant(<UserAdministration />, { api: server() });
+  fireEvent.click(await screen.findByRole("button", { name: "Cadastrar usuário" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Login").maxLength).toBe(64);
+});
+
 test("indica o campo inválido e mantém o foco no aviso de uma edição recusada", async () => {
   const api = server((_path, method) => {
     if (method === "PUT") throw new ApiError(503);

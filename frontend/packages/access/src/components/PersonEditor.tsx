@@ -22,7 +22,7 @@ function Credentials({ person }: Readonly<{ person?: Person }>) {
         name="login"
         required={!preserveLogin}
         pattern="\s*[a-z0-9._\-]{3,64}\s*"
-        maxLength={66}
+        maxLength={64}
         autoCapitalize="none"
         spellCheck={false}
         autoComplete="off"
