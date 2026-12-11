@@ -1,4 +1,5 @@
 import React from "react";
+import { formatDate } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -44,8 +45,8 @@ function Postings({ value, sales, open, reload }: Readonly<PostingsProps>) {
         <ul>
           {value.entries.map((e) => (
             <li key={e.sourceId + e.dispatchId + e.kind + e.id}>
-              <time dateTime={e.date}>{e.date}</time> · {kinds[e.kind]} · {e.quantity} × {money(e.unitPrice)} ·{" "}
-              <strong>{money(e.amount)}</strong>
+              <time dateTime={e.date}>{formatDate(e.date)}</time> · {kinds[e.kind]} · {e.quantity} ×{" "}
+              {money(e.unitPrice)} · <strong>{money(e.amount)}</strong>
               <button onClick={() => open(e)}>{e.label}</button>
             </li>
           ))}

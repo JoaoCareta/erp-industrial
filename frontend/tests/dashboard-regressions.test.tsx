@@ -5,6 +5,7 @@ import { AppShell } from "../packages/app/src/AppShell";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import { PeriodEvents } from "../packages/dashboard/src/components/PeriodEvents";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { checkNotNull } from "./support/checkNotNull";
 
 function deferred<T>() {
   let resolve!: (result: T) => void;
@@ -209,5 +210,24 @@ test("o grupo Kits vendidos diz que a venda cancelada fica de fora", () => {
     screen.getByText("Quantidade dos pedidos pela data da venda registrada; a venda cancelada fica de fora."),
   ).toBeTruthy();
   expect(screen.queryByText(/inclusive pedidos cancelados/)).toBeNull();
+  view.unmount();
+});
+
+/** Varredura V12: o Painel mostra a data civil e o valor das compras como a tela mostra o resto. */
+test("os movimentos mostram a data no formato do Brasil e a compra em reais", () => {
+  const view = renderWithPlant(
+    <PeriodEvents
+      events={[
+        periodEvent("purchase", "3.00", "R$", "2026-12-10"),
+        periodEvent("purchase", "-1234.5", "R$", "2026-12-11"),
+      ]}
+    />,
+    { api: vi.fn(), actions: ["purchases.read"] },
+  );
+  const purchases = checkNotNull(screen.getByText(/^Compras líquidas/).closest("details"), "grupo de compras");
+  expect(within(purchases).getByText("10/12/2026")).toBeTruthy();
+  expect(within(purchases).getByText(/Casinha · R\$ 3,00/)).toBeTruthy();
+  expect(within(purchases).getByText(/Casinha · R\$ -1\.234,50/)).toBeTruthy();
+  expect(within(purchases).queryByText(/2026-12-10|3\.00 R\$/)).toBeNull();
   view.unmount();
 });

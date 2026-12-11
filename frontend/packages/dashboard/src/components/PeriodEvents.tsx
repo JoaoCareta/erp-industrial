@@ -1,9 +1,9 @@
 import React from "react";
-import { formatDateTime } from "@erp/shared/format/dates";
+import { formatDate, formatDateTime } from "@erp/shared/format/dates";
 import { routes } from "@erp/shared/navigation/routes";
 import { usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
 import { dashboardAccess } from "../domain/access";
-import { eventGroups, eventTotal, type ShiftEvent } from "../domain/indicators";
+import { eventAmount, eventGroups, eventTotal, type ShiftEvent } from "../domain/indicators";
 
 function EventLink({ event: e, kind }: Readonly<{ event: ShiftEvent; kind: string }>) {
   const { navigate } = usePlantSession();
@@ -43,9 +43,11 @@ export function PeriodEvents({ events }: Readonly<{ events: ShiftEvent[] }>) {
                 <ul>
                   {rows.map((e) => (
                     <li key={e.sourceId}>
-                      <time dateTime={e.date}>{e.date.includes("T") ? formatDateTime(e.date, timeZone) : e.date}</time>
+                      <time dateTime={e.date}>
+                        {e.date.includes("T") ? formatDateTime(e.date, timeZone) : formatDate(e.date)}
+                      </time>
                       {" · "}
-                      {e.label} · {e.quantity} {e.unit}
+                      {e.label} · {eventAmount(e)}
                       <EventLink event={e} kind={kind} />
                     </li>
                   ))}
