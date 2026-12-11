@@ -82,7 +82,8 @@ interface ExternalLotRepository {
 /** [registered]: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
 data class DispatchPiece(val name: String, val registered: Boolean)
 
-data class DispatchOrder(val id: UUID, val number: Long, val productName: String, val pieces: List<DispatchPiece>)
+/** [kits]: a OS produz kits; a de subproduto não, e só manda peças a terceiros (Dia na fábrica, A1-42). */
+data class DispatchOrder(val id: UUID, val number: Long, val productName: String, val pieces: List<DispatchPiece>, val kits: Boolean)
 
 /** OS e nome da peça (ou do produto do kit) gravados no envio: a busca da lista não lê as tabelas da produção. */
 data class LotLabel(val orderNumber: Long, val name: String)
@@ -151,7 +152,8 @@ class OutsourcingService(
     private val events: ApplicationEventPublisher,
 ) {
     fun choices(plant: PlantId): List<DispatchOrder> = orders.released(plant).map { order ->
-        DispatchOrder(order.id, order.number, order.productName, order.pieces.map { DispatchPiece(it.name, it.partId != null) })
+        val pieces = order.pieces.map { DispatchPiece(it.name, it.partId != null) }
+        DispatchOrder(order.id, order.number, order.productName, pieces, kits = order.output == null)
     }
 
     /** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */

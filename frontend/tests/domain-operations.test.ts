@@ -242,12 +242,23 @@ describe("remessas", () => {
       { name: "Fundo", registered: false },
       { name: "Tampo", registered: true },
     ];
-    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces }];
+    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces, kits: true }];
     // C4: a peça da OS sem vínculo com o cadastro sai das escolhas, sem mudar o índice das demais.
     expect(serviceOptions(orders, (n) => "OS-" + n)).toEqual([
       { value: "o1|kit", label: "OS-7 · Kit · Montagem por kit" },
       { value: "o1|0", label: "OS-7 · Kit · Lateral por peça" },
       { value: "o1|2", label: "OS-7 · Kit · Tampo por peça" },
+    ]);
+    // A1-42: a OS de subproduto não produz kits e não oferece a montagem por kit.
+    const plate = {
+      id: "o2",
+      number: 8,
+      productName: "Placa pintada",
+      pieces: [{ name: "Placa", registered: true }],
+      kits: false,
+    };
+    expect(serviceOptions([plate], (n) => "OS-" + n)).toEqual([
+      { value: "o2|0", label: "OS-8 · Placa pintada · Placa por peça" },
     ]);
     expect(unregisteredPieces(orders, (n) => "OS-" + n)).toEqual(["OS-7 · Fundo"]);
     expect(serviceOf("o1|kit")).toStrictEqual({ orderId: "o1", contractUnit: "kit" });

@@ -3137,6 +3137,7 @@ class ProductionOrderTest @Autowired constructor(
         assertFalse(registered())
         db.update("update production_order set pieces=? where id=?", linked, id)
         assertTrue(registered())
+        assertTrue(get("$root/orders").single { it["id"].stringValue() == id.toString() }["kits"].booleanValue())
         put(first, input)
         for (edit in listOf(
             mapOf("quantity" to 7),
@@ -3146,12 +3147,17 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             put(first, input + edit, 409)
         }
-        put("$root/${UUID.randomUUID()}", input, 409)
+        // A1-42: a recusa diz o limite: os 2 kits × 4 rodas já estão com o terceiro.
+        assertEquals(
+            "Quantidade acima do que a OS ainda pode mandar a terceiros: até 0 peças",
+            put("$root/${UUID.randomUUID()}", input, 409)["error"].stringValue(),
+        )
         val receive = "$first/returns/${UUID.randomUUID()}"
         val body = mapOf("date" to "2026-11-27", "returned" to 8, "lost" to 0, "note" to "Retorno")
         put(receive, body + ("note" to ""), 400)
         put(receive, body + ("returned" to 0), 400)
-        put(receive, body + ("date" to "2026-11-26"), 409)
+        val early = put(receive, body + ("date" to "2026-11-26"), 409)["error"].stringValue()
+        assertEquals("A data do retorno não pode ser anterior à data do envio", early)
         put("$root/${UUID.randomUUID()}/returns/${UUID.randomUUID()}", body, 404)
         put(receive, body)
         put(receive, body + ("note" to "Outro"), 409)

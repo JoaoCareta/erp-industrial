@@ -14,6 +14,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -135,6 +136,8 @@ class SubproductOrderFlowTest @Autowired constructor(
         assertEquals(409, put("$units/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1)).status)
         val choice = read("$units/outsourcing/orders").single { it["id"].stringValue() == id.toString() }
         assertEquals(listOf(listOf("Placa branca pintada", "false")), choice["pieces"].rows("name", "registered"))
+        // A1-42: a OS de subproduto não produz kits, e a tela não oferece o serviço por kit.
+        assertFalse(choice["kits"].booleanValue())
         val dispatch = mapOf(
             "orderId" to id,
             "pieceIndex" to 0,
@@ -146,6 +149,8 @@ class SubproductOrderFlowTest @Autowired constructor(
         for (unit in listOf("piece", "kit")) {
             assertEquals(409, put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to unit)).status)
         }
+        val kits = put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to "kit")).contentAsString
+        assertTrue(kits.contains("A OS de subproduto não produz kits: envie as peças dela por peça"), kits)
         assertTrue(painted.id.toString() !in ids("$units/planning/products"))
         val capacity = mvc.get("$units/planning/products/${painted.id}/versions/1/capacity") { with(admin) }.andReturn().response
         assertEquals(404, capacity.status)

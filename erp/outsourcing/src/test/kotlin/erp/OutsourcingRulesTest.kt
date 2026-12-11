@@ -86,9 +86,23 @@ class OutsourcingRulesTest {
         pieces.requireFits(released = true, producesIntermediate = false, capacity = 5)
         pieces.requireFits(released = true, producesIntermediate = true, capacity = 5)
         kits.requireFits(released = true, producesIntermediate = false, capacity = 5)
-        conflict { pieces.requireFits(released = false, producesIntermediate = false, capacity = 5) }
-        conflict { pieces.requireFits(released = true, producesIntermediate = false, capacity = 4) }
-        conflict { kits.requireFits(released = true, producesIntermediate = true, capacity = 5) }
+        // A1-42: cada recusa diz o motivo e o limite.
+        assertEquals(
+            "A OS não está liberada: só OS liberada envia a terceiros",
+            conflict { pieces.requireFits(released = false, producesIntermediate = false, capacity = 5) }.message,
+        )
+        assertEquals(
+            "Quantidade acima do que a OS ainda pode mandar a terceiros: até 4 peças",
+            conflict { pieces.requireFits(released = true, producesIntermediate = false, capacity = 4) }.message,
+        )
+        assertEquals(
+            "Quantidade acima do que a OS ainda pode mandar a terceiros: até 1 kit",
+            conflict { kits.requireFits(released = true, producesIntermediate = false, capacity = 1) }.message,
+        )
+        assertEquals(
+            "A OS de subproduto não produz kits: envie as peças dela por peça",
+            conflict { kits.requireFits(released = true, producesIntermediate = true, capacity = 5) }.message,
+        )
         assertEquals(-1, kits.pieceIndex)
         assertEquals(ContractUnit.KIT, ContractUnit.parse("kit"))
         assertEquals("Unidade de contrato inválida", assertThrows<DomainError.Invalid> { ContractUnit.parse("box") }.message)
@@ -203,11 +217,16 @@ class OutsourcingRulesTest {
         conflict { lot.hasRecorded(first.copy(kitReceiptId = null, returned = 8)) }
 
         lot.requireAccepts(delivery(3, 1))
-        conflict { lot.requireAccepts(delivery(3, 2)) }
-        conflict { lot.requireAccepts(delivery(1, 1)) }
-        conflict { lot().requireAccepts(delivery(-1, 1)) }
+        // A1-42: a recusa diz o que estava com o terceiro (o menor saldo da data em diante) ou a data do envio.
+        val over = "Devolvidas e perdas passam do que estava com o terceiro na data do retorno: até "
+        assertEquals(over + "1 peça", conflict { lot.requireAccepts(delivery(3, 2)) }.message)
+        assertEquals(over + "0 peças", conflict { lot.requireAccepts(delivery(1, 1)) }.message)
+        assertEquals(
+            "A data do retorno não pode ser anterior à data do envio",
+            conflict { lot().requireAccepts(delivery(-1, 1)) }.message,
+        )
         lot().requireAccepts(delivery(0, 10))
-        conflict { lot().requireAccepts(delivery(0, 10, 1)) }
+        assertEquals(over + "10 peças", conflict { lot().requireAccepts(delivery(0, 10, 1)) }.message)
     }
 
     @Test fun theLastReturnCompletesTheContractOnTheLatestReturnDate() {
@@ -232,10 +251,19 @@ class OutsourcingRulesTest {
         conflict { lot.hasRecorded(known.copy(quantity = 2)) }
 
         lot.requireAccepts(supplement(2, 1))
-        conflict { lot.requireAccepts(supplement(2, 2)) }
+        assertEquals(
+            "O complemento passa das perdas a repor na data dele: até 1 peça",
+            conflict { lot.requireAccepts(supplement(2, 2)) }.message,
+        )
         lot(delivery(0, 0, 2)).requireAccepts(supplement(0, 1))
-        conflict { lot.requireAccepts(supplement(-1, 1)) }
-        conflict { lot.copy(releaseOnCompletion = false).requireAccepts(supplement(2, 1)) }
+        assertEquals(
+            "A data do complemento não pode ser anterior à data do envio",
+            conflict { lot.requireAccepts(supplement(-1, 1)) }.message,
+        )
+        assertEquals(
+            "Este lote não repõe perdas: o contrato paga só as peças devolvidas",
+            conflict { lot.copy(releaseOnCompletion = false).requireAccepts(supplement(2, 1)) }.message,
+        )
     }
 
     @Test fun onlyAnOrderPieceLinkedToTheCatalogGoesToAPartner() {

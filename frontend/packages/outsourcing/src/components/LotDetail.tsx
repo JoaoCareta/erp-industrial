@@ -6,7 +6,8 @@ import { money } from "@erp/shared/format/money";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { registerReturn, registerSupplement } from "../api";
-import { completion, lost, paymentText, unitOf, type ContractUnit, type Shipment } from "../domain/lots";
+import { notBefore } from "@erp/shared/ui/entryValues";
+import { completion, lost, paymentText, returnCheck, unitOf, type ContractUnit, type Shipment } from "../domain/lots";
 
 export function LotQuantities({
   unit,
@@ -133,11 +134,12 @@ export function LotDetail({
             command={"outsourcing.return:" + lot.id}
             label="Registrar retorno ou perda"
             fields={[
-              { name: "date", label: "Data do retorno", kind: "date" },
+              { name: "date", label: "Data do retorno", kind: "date", min: lot.date },
               { name: "returned", label: "Devolvidas", kind: "integer", min: "0" },
               { name: "lost", label: "Perda confirmada", kind: "integer", min: "0" },
               { name: "note", label: "Observação", maxLength: 500 },
             ]}
+            check={returnCheck(lot)}
             submit={async (id, v) => {
               confirmed("");
               await registerReturn(api, lot.id, id, v);
@@ -154,7 +156,7 @@ export function LotDetail({
             command={"outsourcing.supplement:" + lot.id}
             label="Registrar complemento"
             fields={[
-              { name: "date", label: "Data do complemento", kind: "date" },
+              { name: "date", label: "Data do complemento", kind: "date", min: lot.date },
               {
                 name: "quantity",
                 label: "Quantidade de reposição",
@@ -164,6 +166,7 @@ export function LotDetail({
               },
               { name: "note", label: "Motivo do complemento", maxLength: 500 },
             ]}
+            check={notBefore("date", "do complemento", lot.date, "do envio")}
             submit={async (id, v) => {
               confirmed("");
               await registerSupplement(api, lot.id, id, v);

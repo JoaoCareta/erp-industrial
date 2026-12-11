@@ -23,12 +23,15 @@ import java.util.UUID
  * Unidade em que o serviço foi contratado. Kits voltam como kits prontos; peças voltam prontas ao estoque de peças (o lote
  * antigo que fixou um material volta a ele).
  */
-enum class ContractUnit(override val key: String) : Keyed {
-    PIECE("piece"),
-    KIT("kit"),
+enum class ContractUnit(override val key: String, private val one: String, private val many: String) : Keyed {
+    PIECE("piece", "peça", "peças"),
+    KIT("kit", "kit", "kits"),
     ;
 
     override fun toString() = key
+
+    /** A quantidade com a unidade na concordância: "1 peça", "0 peças", "2 kits". */
+    fun count(quantity: Long) = "$quantity ${if (quantity == 1L) one else many}"
 
     companion object {
         fun parse(text: String) = ensureNotNull(keyed<ContractUnit>(text)) { "Unidade de contrato inválida" }
@@ -99,11 +102,16 @@ data class Dispatch(
 
     /**
      * Recusa o envio de OS não liberada, de kits de uma OS de intermediário (ela não produz kits) e acima de [capacity],
-     * o que a OS ainda pode mandar a terceiros descontado o que já está com eles.
+     * o que a OS ainda pode mandar a terceiros descontado o que já está com eles; cada recusa diz o motivo e o limite.
      */
     fun requireFits(released: Boolean, producesIntermediate: Boolean, capacity: Long) {
-        val kitsOfIntermediate = unit == ContractUnit.KIT && producesIntermediate
-        ensureNoConflict(released && quantity <= capacity && !kitsOfIntermediate) { LOT_CONFLICT }
+        ensureNoConflict(released) { "A OS não está liberada: só OS liberada envia a terceiros" }
+        ensureNoConflict(unit != ContractUnit.KIT || !producesIntermediate) {
+            "A OS de subproduto não produz kits: envie as peças dela por peça"
+        }
+        ensureNoConflict(quantity <= capacity) {
+            "Quantidade acima do que a OS ainda pode mandar a terceiros: até ${unit.count(maxOf(capacity, 0))}"
+        }
     }
 }
 
@@ -172,7 +180,7 @@ data class ExternalLot(
     fun requireSameAs(dispatch: Dispatch) = ensureNoConflict(
         orderId == dispatch.orderId && pieceIndex == dispatch.pieceIndex && quantity == dispatch.quantity && date == dispatch.date &&
             partner == dispatch.partner && unitPrice == dispatch.unitPrice && unit == dispatch.unit,
-    ) { "Confira a remessa, a data e a quantidade pendente" }
+    ) { LOT_CONFLICT }
 
     /** Devolve verdadeiro quando a devolução já foi registrada com os mesmos dados. */
     fun hasRecorded(delivery: Delivery): Boolean {
@@ -181,8 +189,13 @@ data class ExternalLot(
         return true
     }
 
+    /** A devolução não vem antes do envio nem passa do que estava com o terceiro na data dela e depois ([room]). */
     fun requireAccepts(delivery: Delivery) {
-        if (delivery.date < date || !covers(delivery.date, delivery.returned.toLong() + delivery.lost, physical = true)) lotConflict()
+        ensureNoConflict(delivery.date >= date) { "A data do retorno não pode ser anterior à data do envio" }
+        val room = room(delivery.date, physical = true)
+        ensureNoConflict(delivery.returned.toLong() + delivery.lost <= room) {
+            "Devolvidas e perdas passam do que estava com o terceiro na data do retorno: até ${unit.count(room)}"
+        }
     }
 
     /** Data de liberação quando esta devolução completa um contrato que se encerra pela conclusão. */
@@ -199,26 +212,27 @@ data class ExternalLot(
 
     /** Complementos repõem perdas, e só existem nos contratos que se encerram pela conclusão. */
     fun requireAccepts(supplement: Supplement) {
-        if (!releaseOnCompletion || supplement.date < date ||
-            !covers(supplement.date, supplement.quantity.toLong(), physical = false)
-        ) {
-            lotConflict()
-        }
+        ensureNoConflict(releaseOnCompletion) { "Este lote não repõe perdas: o contrato paga só as peças devolvidas" }
+        ensureNoConflict(supplement.date >= date) { "A data do complemento não pode ser anterior à data do envio" }
+        val room = room(supplement.date, physical = false)
+        ensureNoConflict(supplement.quantity <= room) { "O complemento passa das perdas a repor na data dele: até ${unit.count(room)}" }
     }
 
-    /** Um lançamento retroativo preserva, em cada dia, tanto o físico com o terceiro como as perdas ainda a repor. */
-    private fun covers(on: LocalDate, amount: Long, physical: Boolean): Boolean {
-        val changes = sortedMapOf<LocalDate, Long>()
+    /**
+     * O que um lançamento retroativo em [on] ainda pode tirar sem deixar negativo, em nenhum dia dali em diante, o físico com
+     * o terceiro ([physical]) ou as perdas ainda a repor: o menor saldo da data em diante.
+     */
+    private fun room(on: LocalDate, physical: Boolean): Long {
+        val changes = sortedMapOf(on to 0L)
         fun add(day: LocalDate, delta: Long) {
             changes.merge(day, delta, Long::plus)
         }
         deliveries.forEach { add(it.date, if (physical) -it.returned.toLong() - it.lost else it.lost.toLong()) }
         supplements.forEach { add(it.date, if (physical) it.quantity.toLong() else -it.quantity.toLong()) }
-        add(on, -amount)
         var balance = if (physical) quantity.toLong() else 0L
-        return changes.values.all { change ->
+        return changes.mapNotNull { (day, change) ->
             balance += change
-            balance >= 0
-        }
+            balance.takeIf { day >= on }
+        }.min()
     }
 }

@@ -2,13 +2,18 @@ import { formatDate } from "@erp/shared/format/dates";
 import { currency, money, priceOf } from "@erp/shared/format/money";
 import { pluralOf } from "@erp/shared/domain/plural";
 import { shareOf } from "@erp/shared/format/quantity";
+import { firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
-/** `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
+/**
+ * `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. `kits`: a OS produz kits;
+ * a de subproduto não, e só manda peças (Dia na fábrica, A1-42).
+ */
 export type SourceOrder = {
   id: string;
   number: number;
   productName: string;
   pieces: { name: string; registered: boolean }[];
+  kits: boolean;
 };
 export type ContractUnit = "piece" | "kit";
 export type Shipment = {
@@ -45,7 +50,7 @@ export function serviceOptions(orders: SourceOrder[], label: (number: number) =>
   return orders.flatMap((o) => {
     const order = label(o.number) + " · " + o.productName;
     return [
-      { value: o.id + "|kit", label: order + " · Montagem por kit" },
+      ...(o.kits ? [{ value: o.id + "|kit", label: order + " · Montagem por kit" }] : []),
       ...o.pieces.flatMap((p, i) =>
         p.registered ? [{ value: o.id + "|" + i, label: order + " · " + p.name + " por peça" }] : [],
       ),
@@ -57,6 +62,25 @@ export function serviceOptions(orders: SourceOrder[], label: (number: number) =>
 export function unregisteredPieces(orders: SourceOrder[], label: (number: number) => string) {
   return orders.flatMap((o) => o.pieces.filter((p) => !p.registered).map((p) => label(o.number) + " · " + p.name));
 }
+
+/**
+ * O retorno não vem antes do envio nem passa do que está com o terceiro, como o servidor recusa (A1-42); o servidor ainda
+ * confere o saldo de cada dia no retorno retroativo.
+ */
+export const returnCheck = (lot: Shipment) =>
+  firstOf(notBefore("date", "do retorno", lot.date, "do envio"), (values) =>
+    Number(values.returned) + Number(values.lost) > lot.withPartner
+      ? {
+          name: "returned",
+          text:
+            "Devolvidas e perdas passam do que está com o terceiro: até " +
+            lot.withPartner +
+            " " +
+            unitOf(lot.contractUnit, lot.withPartner) +
+            ".",
+        }
+      : null,
+  );
 
 export function serviceOf(choice: string): { orderId: string; contractUnit?: "kit"; pieceIndex?: number } {
   const [orderId, index] = choice.split("|");

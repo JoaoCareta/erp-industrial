@@ -1,38 +1,8 @@
 import { counted } from "@erp/shared/domain/plural";
-import { formatDate } from "@erp/shared/format/dates";
 import { kits } from "@erp/shared/format/quantity";
-import type { EntryRefusal } from "@erp/shared/ui/EntryForm";
+import type { Check } from "@erp/shared/ui/entryValues";
 
-/** Os valores do formulário, como o `EntryForm` os lê. */
-type Values = Record<string, string>;
-/** Uma conferência antes de enviar: a recusa com o campo a marcar, ou nula. */
-export type Check = (values: Values) => EntryRefusal | null;
-
-/** A primeira recusa das [checks], na ordem dos campos. */
-export const firstOf =
-  (...checks: Check[]): Check =>
-  (values) =>
-    checks.reduce<EntryRefusal | null>((found, check) => found ?? check(values), null);
-
-/**
- * A data ([field], do evento [what]) antes da data do evento de origem ([of], em [earliest]): "A data do estorno não pode
- * ser anterior à data da expedição (24/11/2026)." O servidor recusa o mesmo (Dia na fábrica, A1-37).
- */
-export const notBefore =
-  (field: string, what: string, earliest: string, of: string): Check =>
-  (values) =>
-    values[field] && values[field] < earliest
-      ? {
-          name: field,
-          text: "A data " + what + " não pode ser anterior à data " + of + " (" + formatDate(earliest) + ").",
-        }
-      : null;
-
-/** Mais kits em [field] do que [limit]: a recusa ([text]) diz quanto cabe e de onde vem o número. */
-export const atMost =
-  (field: string, limit: number, text: (limit: number) => string): Check =>
-  (values) =>
-    Number(values[field]) > limit ? { name: field, text: text(limit) } : null;
+export { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
 /** A venda acima do disponível de acabados. */
 export const available = (count: number) => "Saldo de acabados insuficiente: disponível " + kits(count) + ".";

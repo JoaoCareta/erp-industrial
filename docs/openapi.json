@@ -12132,7 +12132,8 @@
           "id",
           "number",
           "productName",
-          "pieces"
+          "pieces",
+          "kits"
         ],
         "properties": {
           "id": {
@@ -12151,6 +12152,10 @@
             "items": {
               "$ref": "#/components/schemas/DispatchPiece"
             }
+          },
+          "kits": {
+            "type": "boolean",
+            "description": "A OS produz kits; a de subproduto não, e só manda peças a terceiros."
           }
         }
       },

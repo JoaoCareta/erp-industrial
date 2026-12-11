@@ -56,6 +56,8 @@ function useLots(lotId: string | undefined) {
     summary,
     shipments,
     rows,
+    /** A busca rodou e não achou lote; a recusada não diz que nenhum foi encontrado. */
+    empty: rows.length === 0 && shipments.refusal === null,
     query,
     search: setQuery,
     select: setSelected,
@@ -75,13 +77,46 @@ function Unregistered({ orders }: Readonly<{ orders: SourceOrder[] }>) {
   return <p>Peças da OS sem vínculo com o cadastro não vão a terceiros: {pieces.join(", ")}.</p>;
 }
 
+/**
+ * A página de lotes: o lote aberto fica marcado. A busca sem resultado diz que nenhum lote foi encontrado mesmo com um lote
+ * aberto fora da página (Dia na fábrica, A1-42); a recusada ([empty] falso) mostra só o motivo, junto do campo.
+ */
+function LotNav({
+  rows,
+  opened,
+  open,
+  empty,
+  children,
+}: Readonly<{
+  rows: Shipment[];
+  opened?: string;
+  open: (id: string) => void;
+  empty: boolean;
+  children: React.ReactNode;
+}>) {
+  return (
+    <nav aria-label="Lotes de terceiros">
+      {rows.map((s) => (
+        <button type="button" key={s.id} aria-pressed={opened === s.id} onClick={() => open(s.id)}>
+          <strong>Lote {s.lotNumber}</strong>
+          <span>
+            {s.piece} · {s.partner}
+          </span>
+        </button>
+      ))}
+      {empty && <p>Nenhum lote encontrado.</p>}
+      {children}
+    </nav>
+  );
+}
+
 /** Lotes enviados a terceiros, com remessa, retorno, perda e complemento idempotentes. */
 export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const orders = useRead<SourceOrder[]>(api, canWrite ? outsourcingPaths.orders : null);
   const sourceOrders = Array.isArray(orders.value) ? orders.value : [];
-  const { summary, shipments, rows, query, search, select, lot, refresh } = useLots(lotId);
+  const { summary, shipments, rows, empty, query, search, select, lot, refresh } = useLots(lotId);
   const [confirmation, setConfirmation] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   /**
@@ -115,30 +150,18 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
           Pesquisar OS, peça ou terceiro <input value={query} onChange={(e) => search(e.target.value)} />
         </label>
         <div className="lot-layout">
-          <nav aria-label="Lotes de terceiros">
-            {rows.map((s) => (
-              <button
-                type="button"
-                key={s.id}
-                aria-pressed={lot?.id === s.id}
-                onClick={() => {
-                  select(s.id);
-                  setConfirmation("");
-                }}
-              >
-                <strong>Lote {s.lotNumber}</strong>
-                <span>
-                  {s.piece} · {s.partner}
-                </span>
-              </button>
-            ))}
+          <LotNav
+            rows={rows}
+            opened={lot?.id}
+            open={(id) => {
+              select(id);
+              setConfirmation("");
+            }}
+            empty={empty}
+          >
             {shipments.nav}
-          </nav>
-          {lot ? (
-            <LotDetail key={lot.id} lot={lot} refresh={refresh} confirmed={confirmed} />
-          ) : (
-            shipments.refusal === null && <p>Nenhum lote encontrado.</p>
-          )}
+          </LotNav>
+          {lot && <LotDetail key={lot.id} lot={lot} refresh={refresh} confirmed={confirmed} />}
         </div>
       </section>
       {canWrite && (

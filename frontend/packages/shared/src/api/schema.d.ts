@@ -11716,6 +11716,8 @@ export interface components {
             number: number;
             productName: string;
             pieces: components["schemas"]["DispatchPiece"][];
+            /** @description A OS produz kits; a de subproduto não, e só manda peças a terceiros. */
+            kits: boolean;
         };
         ValidationError: {
             error: string;
