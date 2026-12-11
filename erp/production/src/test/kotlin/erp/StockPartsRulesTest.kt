@@ -94,9 +94,31 @@ class StockPartsRulesTest {
         val pieces =
             listOf(panel, panel.copy(name = "Tampa", partId = lid), panel.copy(name = "Reserva", perKit = 0, partId = UUID.randomUUID()))
         assertEquals(mapOf(part to 40L, lid to 0L), assembled(received.copy(pieces = pieces), 40))
+    }
+
+    /**
+     * A2-30 (dia na fábrica): com roteiro do produto, o kit embalado leva as peças, conferido ou não; corrigir a conferência para
+     * menos não as devolve, nem a separação depois dele. Sem roteiro do produto, o kit se forma na conferência: os conferidos
+     * sem os de terceiros e os das separações.
+     */
+    @Test fun packedKitsTakeTheirPartsWhetherCheckedOrNot() {
+        fun routed(received: Int, packed: Long, returned: Long = 0, separations: List<Separation> = emptyList()) =
+            ReceiptPolicy.routed(received, returned, separations, packed)
+        assertEquals(19L, routed(received = 0, packed = 19))
+        assertEquals(19L, routed(received = 8, packed = 19))
         val separated = listOf(Separation(UUID.randomUUID(), 6, 5, false))
-        assertEquals(3L, ReceiptPolicy.routed(10, 2, separated))
-        assertEquals(0L, ReceiptPolicy.routed(4, 2, separated))
+        assertEquals(19L, routed(received = 0, packed = 19, returned = 2, separations = separated))
+        assertEquals(10L, routed(received = 17, packed = 3, returned = 2, separations = separated))
+        assertEquals(3L, routed(received = 10, packed = 0, returned = 2, separations = separated))
+        assertEquals(0L, routed(received = 4, packed = 0, returned = 2, separations = separated))
+        val packing = order.copy(productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        val steps = listOf(StepTotal(order.id, 0, 2, 30), StepTotal(order.id, 1, 0, 25), StepTotal(order.id, 1, 1, 20))
+        assertEquals(20L, ReceiptPolicy.packed(packing, steps + StepTotal(order.id, 0, 1, 50)))
+        assertEquals(0L, ReceiptPolicy.packed(order, steps))
+        val progress = mapOf(order.id to steps)
+        assertEquals(mapOf(order.id to 20L), ReceiptPolicy.routed(listOf(packing), mapOf(order.id to 10), emptyMap(), emptyMap(), progress))
+        assertEquals(mapOf(order.id to 10L), ReceiptPolicy.routed(listOf(order), mapOf(order.id to 10), emptyMap(), emptyMap(), progress))
+        assertEquals(mapOf(order.id to 0L), ReceiptPolicy.routed(listOf(order), emptyMap(), emptyMap(), emptyMap(), emptyMap()))
     }
 
     @Test fun needIsTheLotNotYetStarted() {

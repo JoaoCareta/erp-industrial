@@ -11,6 +11,7 @@ import { ComponentTable } from "./ComponentTable";
 import { Separations } from "./Separations";
 import "../planning.css";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { negativePartsWarning } from "@erp/shared/domain/partBalance";
 
 type Props = { productId: string; version: string; capacity: Capacity; refresh: () => void };
 
@@ -85,6 +86,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
   const [notice, setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const order = orders.value && orders.value !== "error" ? orders.value.find((o) => o.orderId === selected) : undefined;
+  const warning = negativePartsWarning(capacity.parts.map((p) => ({ name: p.name, physical: p.ready, free: p.free })));
   const clear = (message?: string) => {
     setSimulated(0);
     setCount("");
@@ -95,6 +97,11 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
     <section className="assembly-detail" aria-label="Detalhe de montagem">
       <h2>Capacidade de montagem: {kits(capacity.kits)}</h2>
       <p>Componente limitante · {limitingParts(capacity).join(", ")}</p>
+      {warning && (
+        <p className="field-refusal" role="alert">
+          {warning}
+        </p>
+      )}
       <div className="assembly-work">
         <div>
           {orders.value === "error" ? (

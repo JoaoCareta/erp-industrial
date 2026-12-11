@@ -30,15 +30,35 @@ object ReceiptPolicy {
         finished + separations.sumOf { (if (it.cancelled) it.consumed else it.quantity).toLong() } - (received - returned)
 
     /**
-     * Kits conferidos ([received]) que o roteiro da própria OS montou: sem os que voltaram de terceiros ([returned]) e os que as
-     * [separations] montaram com peças do estoque, que já saem por elas.
+     * Kits que o roteiro da própria OS montou, e cujas peças saem do estoque de peças: os conferidos ([received]) sem os que
+     * voltaram de terceiros ([returned]) e os que as [separations] montaram, que saem por elas; e, com roteiro do produto, os que
+     * a última etapa dele embalou ([packed]), conferidos ou não: a conferência corrigida para menos devolve o kit a "por
+     * conferir", e as peças dele não voltam a ser soltas (A2-30). O kit separado não passa pelo roteiro do produto.
      */
-    fun routed(received: Int, returned: Long, separations: List<Separation>): Long =
-        maxOf(0, received - returned - separations.sumOf { it.consumed.toLong() })
+    fun routed(received: Int, returned: Long, separations: List<Separation>, packed: Long): Long =
+        maxOf(0, received - returned - separations.sumOf { it.consumed.toLong() }, packed)
 
-    /** [routed] de cada OS conferida ([received]), com as devoluções ([returned]) e as [separations] dela. */
-    fun routed(received: Map<UUID, Int>, returned: Map<UUID, Long>, separations: Map<UUID, List<Separation>>): Map<UUID, Long> =
-        received.mapValues { (id, kits) -> routed(kits, returned[id] ?: 0, separations[id].orEmpty()) }
+    /**
+     * Kits que a última etapa do roteiro do produto terminou, pelo concluído em cada etapa ([progress]); sem roteiro do produto,
+     * nenhum: o kit se forma na conferência.
+     */
+    fun packed(order: ProductionOrder, progress: List<StepTotal>): Long =
+        progress.filter { it.piece == order.pieces.size && it.step == order.productSteps.lastIndex }.sumOf { it.amount }
+
+    /**
+     * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]), as [separations] e o concluído
+     * em cada etapa ([progress]) dela.
+     */
+    fun routed(
+        orders: List<ProductionOrder>,
+        received: Map<UUID, Int>,
+        returned: Map<UUID, Long>,
+        separations: Map<UUID, List<Separation>>,
+        progress: Map<UUID, List<StepTotal>>,
+    ): Map<UUID, Long> = orders.associate { order ->
+        val packed = packed(order, progress[order.id].orEmpty())
+        order.id to routed(received[order.id] ?: 0, returned[order.id] ?: 0, separations[order.id].orEmpty(), packed)
+    }
 
     /** Intermediário: o que o roteiro terminou ([finished]) além do que as conferências [entries] aprovaram e perderam. */
     fun unchecked(entries: List<IntermediateCheck>, finished: Long): Long = finished - entries.sumOf { it.quantity.toLong() + it.lost }

@@ -205,6 +205,44 @@ class PartStockTest @Autowired constructor(
         assertEquals(physical, produced + adjusted - assembled)
     }
 
+    /**
+     * A2-30 (dia na fábrica): o kit que a Embalagem terminou leva as peças, conferido ou não. A conferência corrigida para menos
+     * devolve o kit a "por conferir": as peças não voltam ao livre nem à capacidade, a separação de outra OS não as toma, a da
+     * própria OS não as devolve, e conferir de novo não deixa o saldo negativo.
+     */
+    @Test fun finishedKitsKeepTheirPartsWhenTheConferenceIsCorrectedDown() {
+        val steps = listOf(RouteStep("Montagem"), RouteStep("Embalagem"))
+        val pieces = listOf(PieceLine(chalet, 4, listOf(RouteStep("Corte"))))
+        val draft = sheets.create(GroupId(group), village, Sheet(pieces, emptyList(), productSteps = steps))
+        sheets.publishIn(db, plant, GroupId(group), village, draft, draft.revision, Actor("teste", "Engenharia"))
+        val orders = "/api/units/$plant/production-orders"
+        val (first, second) = List(2) { UUID.randomUUID() }
+        for (id in listOf(first, second)) {
+            put("$orders/$id", mapOf("productId" to village, "version" to 1, "quantity" to if (id == first) 5 else 1))
+            put("$orders/$id/release")
+        }
+        for ((piece, step, quantity) in listOf(Triple(0, 0, 20), Triple(1, 0, 5), Triple(1, 1, 5))) {
+            put("$orders/$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to quantity))
+        }
+        val capacity = "/api/units/$plant/planning/products/$village/versions/1/capacity"
+        fun stock() = balance(get("$parts/$chalet"), "assembled", "physical", "free") + get(capacity)["kits"].longValue()
+        val packed = listOf(20L, 0L, 0L, 0L)
+        assertEquals(packed, stock())
+        val receipt = UUID.randomUUID()
+        put("$orders/$first/finished-receipts/$receipt", mapOf("quantity" to 5))
+        assertEquals(packed, stock())
+        val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 2, "reason" to "Recontagem")
+        put("$orders/$first/corrections/${UUID.randomUUID()}", recount)
+        assertEquals(packed, stock())
+        val separations = "/api/units/$plant/planning/orders"
+        put("$separations/$second/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
+        move(chalet, "gain", 4)
+        put("$separations/$first/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        assertEquals(listOf(20L, 4L, 0L, 0L), stock())
+        put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 3))
+        assertEquals(listOf(24L, 0L, 0L, 0L), stock())
+    }
+
     @Test fun historyIsPagedAndMarksReversals() {
         move(chalet, "opening", 12)
         val reserve = UUID.randomUUID()

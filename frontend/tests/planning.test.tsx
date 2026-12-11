@@ -83,3 +83,21 @@ test("Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits
   expect(kits.validity.valid).toBe(true);
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("o componente com saldo negativo traz o aviso no detalhe da montagem", async () => {
+  const api = planning((path) => {
+    if (path.endsWith("/capacity"))
+      return {
+        kits: 0,
+        parts: [
+          { partId: "p", name: "Parede", perKit: 4, ready: -1, reserved: 0, free: -1, kits: 0 },
+          { partId: "t", name: "Telhado", perKit: 2, ready: 4, reserved: 0, free: 4, kits: 2 },
+        ],
+      };
+    return [];
+  });
+  renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 1 }} />, { api });
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Saldo negativo em Parede. Confira as conferências, as separações e as perdas.",
+  );
+});

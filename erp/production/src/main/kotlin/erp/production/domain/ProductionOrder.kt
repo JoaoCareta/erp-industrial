@@ -226,8 +226,8 @@ data class ProductionOrder(
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
         /**
-         * Peças que a conferência montou em kits, somadas entre as [orders] por peça cadastrada: em cada OS, os kits do roteiro
-         * dela ([kits], de [ReceiptPolicy.routed]) × as peças por kit, até o que a peça tem na OS, o concluído na última etapa
+         * Peças que os kits montaram, somadas entre as [orders] por peça cadastrada: em cada OS, os kits do roteiro dela, conferidos
+         * ou embalados ([kits], de [ReceiptPolicy.routed]) × as peças por kit, até o que a peça tem na OS, o concluído na última etapa
          * ([progress]) mais as prontas do estoque, que seguem no saldo pronto até aqui. O resto, como o excedente, fica livre.
          */
         fun assembledParts(

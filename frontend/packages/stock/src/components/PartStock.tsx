@@ -7,6 +7,7 @@ import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { movePart, stockPaths, type PartDetail, type PartEntry } from "../api";
+import { negativePartsWarning } from "@erp/shared/domain/partBalance";
 import { relationLabels } from "../domain/categories";
 import { STOCK_READ_ERROR } from "../domain/movements";
 import { canMovePart, canReverse, moveTitle } from "../domain/partMovements";
@@ -35,8 +36,14 @@ function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: 
 
 function Totals({ part }: Readonly<{ part: PartDetail }>) {
   const [title, emptyMessage] = relationLabels.part;
+  const warning = negativePartsWarning([part]);
   return (
     <>
+      {warning && (
+        <p className="field-refusal" role="alert">
+          {warning}
+        </p>
+      )}
       <p>
         Produzidas nas OS {part.produced} · Inventário e ajustes {part.adjusted} · Usadas na montagem {part.assembled}
       </p>

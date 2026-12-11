@@ -820,6 +820,18 @@ test("aba Peças filtra pelo produto e mostra em estoque, reservadas e livres", 
   expect(screen.queryByText("Estornar movimento")).toBeNull();
 });
 
+test("a peça com saldo negativo traz o aviso na lista e no detalhe", async () => {
+  const negative = { ...chale, physical: -1, reserved: 0, free: -1 };
+  const api = partsApi([], [{ ...partRows[0], ...negative }, partRows[1]], { ...chaleDetail, ...negative });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  const warning = "Saldo negativo em Chalé A Branca. Confira as conferências, as separações e as perdas.";
+  expect((await screen.findByRole("alert")).textContent).toBe(warning);
+  click("Ver Chalé A Branca");
+  await screen.findByText(/Produzidas nas OS 300/);
+  expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([warning, warning]);
+});
+
 test("administrador e responsável do estoque lançam peças; quem só consulta não lança", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent), ["stock.read", "admin.open"]);

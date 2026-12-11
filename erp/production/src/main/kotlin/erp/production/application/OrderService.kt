@@ -99,9 +99,10 @@ class OrderService(
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
     /**
-     * As peças das OS de kits ([OrderParts]): as concluídas ([ProductionOrder.completedParts]) e as que a conferência montou
-     * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS conferida ([ReceiptPolicy.routed]). Uma peça de
-     * montagem entra na última etapa; a OS de intermediário abastece só o material na conferência.
+     * As peças das OS de kits ([OrderParts]): as concluídas ([ProductionOrder.completedParts]) e as que os kits montaram
+     * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS, conferidos ou, com roteiro do produto, embalados
+     * ([ReceiptPolicy.routed]). Uma peça de montagem entra na última etapa; a OS de intermediário abastece só o material na
+     * conferência.
      */
     override fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts> {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }
@@ -110,7 +111,8 @@ class OrderService(
         val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
             .associateBy { SheetVersion(it.product.productId, it.product.version) }
         val partsOf = { order: ProductionOrder -> legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId } }
-        val kits = ReceiptPolicy.routed(received, external.returnedKits(plant, received.keys), assembly.forOrders(plant, received.keys))
+        val ids = reported.map { it.id }
+        val kits = ReceiptPolicy.routed(reported, received, external.returnedKits(plant, ids), assembly.forOrders(plant, ids), progress)
         return orderParts(
             ProductionOrder.completedParts(reported, progress, partsOf),
             ProductionOrder.assembledParts(reported, progress, kits, partsOf),
