@@ -239,6 +239,28 @@ class SubproductOrderFlowTest @Autowired constructor(
     }
 
     /**
+     * Dia na fábrica, A2-14: a faixa "Faltam materiais" pergunta pelas OS abertas do subproduto antes de oferecer outra. Vêm
+     * as em rascunho e as liberadas, da mais nova para a mais antiga, com número, lote e situação; a OS de kits e a de outro
+     * produto, não.
+     */
+    @Test fun theOpenOrdersOfASubproductAreListedForTheShortageNotice() {
+        publishSubproduct()
+        publishVillage()
+        prices()
+        val open = "$orders/open?productId=${painted.id}"
+        assertEquals(emptyList<JsonNode>(), read(open).values().toList())
+        ok(put("$orders/${UUID.randomUUID()}", mapOf("productId" to village.id, "version" to 1, "quantity" to 10)))
+        val first = createSubproductOrder(6)
+        stockOf(raw, plate, "6")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$first/release"))
+        val second = createSubproductOrder(2)
+        val listed = read(open).values().map { listOf(it["id"].stringValue(), it["quantity"].asString(), it["status"].stringValue()) }
+        assertEquals(listOf(listOf("$second", "2", "draft"), listOf("$first", "6", "released")), listed)
+        assertTrue(read(open).values().all { it["number"].asLong() > 0 })
+    }
+
+    /**
      * Excedente do subproduto (estoque de peças, Peças 5): no meio do roteiro ele só segue, porque não há subproduto pela
      * metade; pronto, entra pela conferência no estoque do próprio subproduto, além do lote. 4 placas mais 2 de excedente: a
      * conferência aceita 6, nunca 7.

@@ -10,12 +10,14 @@ import {
   cutRounding,
   missing,
   isNegative,
+  openOrderText,
   perUnit,
   shortageText,
   subproductOrders,
   type ConsumptionSummary,
   type MaterialAvailability,
   type DraftShortage,
+  type OpenOrder,
   type Order,
   type PublishedProduct,
 } from "../domain/order";
@@ -26,21 +28,45 @@ type Progress = { value: Execution | "error" | null; reload: () => void };
 
 type Availability = MaterialAvailability[] | "error" | null;
 
+type SubproductLine = ReturnType<typeof subproductOrders>[number];
+
+/**
+ * O atalho de um subproduto; com OS dele já aberta, a faixa avisa de cada uma, com o link, e o atalho vira "Criar outra"
+ * (dia na fábrica, A2-14). A falta não desconta o que elas vão produzir.
+ */
+function SubproductOrder({ line: m }: Readonly<{ line: SubproductLine }>) {
+  const navigate = useNavigate();
+  const open = useRead<OpenOrder[]>(useApi(), productionPaths.open(m.materialId));
+  if (open.value === null) return null;
+  const orders = Array.isArray(open.value) ? open.value : [];
+  return (
+    <li>
+      <span>{m.name}</span>{" "}
+      {orders.map((o) => (
+        <button key={o.id} type="button" className="order-open-link" onClick={() => navigate(routes.order(o.id))}>
+          {openOrderText(o, m.unitCode)}
+        </button>
+      ))}{" "}
+      <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, m.lot))}>
+        {(orders.length ? "Criar outra OS de subproduto (" : "Criar OS de subproduto (") +
+          integerFormat.format(m.lot) +
+          " " +
+          m.unitCode +
+          ")"}
+      </button>
+    </li>
+  );
+}
+
 /** Composição, 6.3: na falta de um subproduto com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
 function SubproductOrders({ items }: Readonly<{ items: DraftShortage[] }>) {
-  const navigate = useNavigate();
   const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
   const lines = Array.isArray(catalog.value) ? subproductOrders(items, catalog.value) : [];
   if (!lines.length) return null;
   return (
     <ul className="order-shortage-actions">
       {lines.map((m) => (
-        <li key={m.materialId}>
-          <span>{m.name}</span>{" "}
-          <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, m.lot))}>
-            {"Criar OS de subproduto (" + integerFormat.format(m.lot) + " " + m.unitCode + ")"}
-          </button>
-        </li>
+        <SubproductOrder key={m.materialId} line={m} />
       ))}
     </ul>
   );

@@ -542,3 +542,14 @@ fieldset.order-confirm {
   color: var(--muted);
   font-size: 0.9em;
 }
+
+/* A OS aberta do subproduto na faixa de falta: um link para ela, antes do atalho de criar outra. */
+.order-open-link {
+  margin-inline-end: 0.75rem;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+}

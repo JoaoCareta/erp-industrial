@@ -4,6 +4,7 @@ import erp.engineering.api.ProductionCatalog
 import erp.production.api.OrderStatus
 import erp.production.domain.MaterialAvailability
 import erp.production.domain.MaterialNeed
+import erp.production.domain.OpenOrder
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
 import erp.shared.kernel.GroupId
@@ -32,6 +33,10 @@ class ReleasePreview(
     /** A mesma conta antes de criar a OS: [quantity] kits da [version] de [product]. */
     fun availability(group: GroupId, plant: PlantId, product: UUID, version: Int, quantity: Int): List<MaterialAvailability> =
         availability(group, plant, catalog.sheet(group, product, version).draftOrder(ProductionOrder.lot(quantity)))
+
+    /** As OS abertas do subproduto [product]: a faixa de falta avisa delas antes de oferecer outra (dia na fábrica, A2-14). */
+    fun open(plant: PlantId, product: UUID): List<OpenOrder> =
+        orders.open(plant, product).map { OpenOrder(it.id, it.number, it.quantity, it.status) }
 
     private fun availability(group: GroupId, plant: PlantId, order: ProductionOrder): List<MaterialAvailability> {
         val parts = if (order.status == OrderStatus.DRAFT) stockParts.preview(group, plant, order) else emptyList()

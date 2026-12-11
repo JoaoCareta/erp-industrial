@@ -47,6 +47,8 @@ export const productionPaths = {
     order(id) +
     "/planned-materials?" +
     new URLSearchParams(Object.entries(at).map(([k, v]) => [k, String(v)])).toString(),
+  /** As OS abertas do subproduto, de que a faixa de falta avisa antes de oferecer outra (dia na fábrica, A2-14). */
+  open: (productId: string) => orders + "/open?" + new URLSearchParams({ productId }).toString(),
   /** O mesmo aviso antes de criar a OS, pela versão e pelo lote escolhidos. */
   preview: (productId: string, version: number, quantity: string) =>
     orders + "/materials?" + new URLSearchParams({ productId, version: String(version), quantity }).toString(),

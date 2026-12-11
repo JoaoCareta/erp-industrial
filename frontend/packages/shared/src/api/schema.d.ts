@@ -5983,6 +5983,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** As OS abertas (em rascunho ou liberadas) de um subproduto, da mais nova para a mais antiga: a faixa "Faltam materiais" avisa delas antes de oferecer outra OS de subproduto. Exige orders.open na unidade inteira. */
+        get: {
+            parameters: {
+                query: {
+                    productId: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OpenOrder"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida na fábrica inteira */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/materials": {
         parameters: {
             query?: never;
@@ -10549,6 +10603,19 @@ export interface components {
             shortage: string;
             /** @description O que as peças livres do estoque que a OS receberia na liberação poupam deste material; zero sem peças e na OS já liberada. */
             spared: string;
+        };
+        OpenOrder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            /**
+             * Format: int32
+             * @description O lote da OS, na unidade do subproduto.
+             */
+            quantity: number;
+            /** @enum {string} */
+            status: "draft" | "released";
         };
         OrderMaterial: {
             /** Format: uuid */

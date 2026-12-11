@@ -4205,6 +4205,51 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/open": {
+      "get": {
+        "summary": "As OS abertas (em rascunho ou liberadas) de um subproduto, da mais nova para a mais antiga: a faixa \"Faltam materiais\" avisa delas antes de oferecer outra OS de subproduto. Exige orders.open na unidade inteira.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenOrder"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida na fábrica inteira"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/{id}/materials": {
       "get": {
         "summary": "Aviso de falta da OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material da OS. Exige orders.open na unidade inteira.",
@@ -8937,6 +8982,37 @@
           "spared": {
             "type": "string",
             "description": "O que as peças livres do estoque que a OS receberia na liberação poupam deste material; zero sem peças e na OS já liberada."
+          }
+        }
+      },
+      "OpenOrder": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "quantity",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "O lote da OS, na unidade do subproduto."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "released"
+            ]
           }
         }
       },

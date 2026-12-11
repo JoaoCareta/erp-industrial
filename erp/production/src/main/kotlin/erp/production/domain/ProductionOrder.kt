@@ -44,6 +44,9 @@ data class MaterialAvailability(
     val spared: Quantity = Quantity.ZERO,
 )
 
+/** Uma OS aberta de um subproduto, para a faixa de falta avisar dela antes de oferecer outra (dia na fábrica, A2-14). */
+data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus)
+
 /**
  * Linha de material da ficha publicada, antes de multiplicar pelo lote. Na placa do corte das peças (composição, decisão 2),
  * [cuts] traz o corte de cada peça e [loosePerKit] só a parte que não é placa do corte; nos demais, [loosePerKit] é [perKit].

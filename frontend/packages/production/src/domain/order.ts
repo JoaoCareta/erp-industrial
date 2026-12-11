@@ -1,6 +1,7 @@
 import type { components } from "@erp/shared/api/schema";
 import { decimalRefusal, parseDecimal } from "@erp/shared/domain/decimal";
-import { displayQuantity, entryCovering } from "@erp/shared/format/quantity";
+import { orderNumber } from "@erp/shared/format/order";
+import { displayQuantity, entryCovering, integerFormat } from "@erp/shared/format/quantity";
 import type { Consumption, MaterialUse } from "./execution";
 
 /** A etapa gravada antes do setor e dos parâmetros era só o nome, em texto. */
@@ -116,6 +117,18 @@ export function subproductOrders(items: DraftShortage[], published: PublishedPro
     .filter((m) => producible.has(m.materialId))
     .map((m) => ({ ...m, lot: entryCovering(m.quantity, m.available) }));
 }
+
+export type OpenOrder = components["schemas"]["OpenOrder"];
+
+/** A OS aberta do subproduto na faixa de falta: "Já há OS-0003 de 6 PL em andamento" (ou "em rascunho"). */
+export const openOrderText = (open: OpenOrder, unitCode: string) =>
+  "Já há " +
+  orderNumber(open.number) +
+  " de " +
+  integerFormat.format(open.quantity) +
+  " " +
+  unitCode +
+  (open.status === "released" ? " em andamento" : " em rascunho");
 
 /** O material está com o estoque negativo, que a entrada cobre antes de chegar à OS (só a OS em rascunho traz o disponível). */
 export const isNegative = (m: DraftShortage): m is DraftShortage & { available: string } =>
