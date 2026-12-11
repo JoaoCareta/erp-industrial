@@ -82,7 +82,7 @@ test("painel abre a ficha de montagem, simula um kit e confirma a separação pe
   await page.getByLabel("Kits para simular").fill("1");
   await button("Simular separação").click();
   const detail = page.getByRole("region", { name: "Detalhe de montagem" });
-  await expect(detail.getByText("4 kits após separar")).toBeVisible();
+  await expect(detail.getByText("Capacidade depois de separar: 4 kits")).toBeVisible();
   for (const width of [320, 768, 1024]) {
     await page.setViewportSize({ width, height: 820 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -104,6 +104,10 @@ test("painel abre a ficha de montagem, simula um kit e confirma a separação pe
   await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 4 kits" })).toBeVisible();
   await expect(page.getByLabel("OS da montagem")).toHaveValue(orderId);
   await button("Cancelar separação").click();
+  await page
+    .getByRole("dialog", { name: "Cancelar separação?" })
+    .getByRole("button", { name: "Liberar saldo" })
+    .click();
   await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 5 kits" })).toBeVisible();
   await button("Abrir conferências da OS").click();
   await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();

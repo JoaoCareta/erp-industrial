@@ -308,7 +308,7 @@ test("reposição recupera a consulta e mostra saldo acima do consumo", async ()
   await field("Material", "mdf");
   await send("Simular reposição");
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
-  expect(await screen.findByText(/Acima do limite/)).toBeTruthy();
+  expect(await screen.findByText(/Saldo suficiente/)).toBeTruthy();
 });
 test("ficha aberta pelo painel simula, separa componentes pela OS e libera o restante", async () => {
   let separated = false;
@@ -369,14 +369,21 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
   fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
   await field("Kits para simular", "1");
   await send("Simular separação");
-  await screen.findByText("4 kits após separar");
+  await screen.findByText("Capacidade depois de separar: 4 kits");
   expect(fn.mock.calls.some(([, method]) => method === "PUT")).toBe(false);
   await send("Confirmar separação");
   await screen.findByText(/Capacidade de montagem: 4/);
   await field("OS da montagem", "os");
+  // A2-32: cancelar pede confirmação; "Manter separação" não envia nada.
+  const cancellation = () => fn.mock.calls.some(([path]) => path === "planning/orders/os/separations/sep/cancellation");
   await send("Cancelar separação");
+  expect(screen.getByText("As peças de 1 kit ainda não conferido voltam ao saldo livre.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Manter separação", hidden: true }));
+  expect(cancellation()).toBe(false);
+  await send("Cancelar separação");
+  fireEvent.click(screen.getByRole("button", { name: "Liberar saldo", hidden: true }));
   await screen.findByText(/Capacidade de montagem: 5/);
-  expect(fn.mock.calls.some(([path]) => path === "planning/orders/os/separations/sep/cancellation")).toBe(true);
+  expect(cancellation()).toBe(true);
 });
 test("consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura", async () => {
   let fail = true;

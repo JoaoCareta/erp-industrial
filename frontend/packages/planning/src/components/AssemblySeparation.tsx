@@ -21,7 +21,7 @@ function SimulationResult(
   const { capacity, simulated, order, clear } = props;
   return (
     <output>
-      <strong>{kits(Math.max(0, capacity.kits - simulated))} após separar</strong>
+      <strong>Capacidade depois de separar: {kits(Math.max(0, capacity.kits - simulated))}</strong>
       {shortages(capacity, simulated).map(({ part, missing }) => (
         <p key={part.partId}>
           {missingText(missing)} de {part.name}.
@@ -40,6 +40,9 @@ type FormProps = {
   change: (count: string) => void;
   simulate: () => void;
 };
+
+/** Fora de 1 até o teto de kits de um lançamento, o campo diz a faixa (A2-32: o zero também). */
+const outOfRange = (count: string) => count !== "" && (Number(count) < 1 || Number(count) > KITS_MAX);
 
 /** Kits para simular: inteiro de 1 até o teto de kits de um lançamento, com uma OS escolhida. */
 function SimulationForm({ order, count, input, change, simulate }: Readonly<FormProps>) {
@@ -65,7 +68,7 @@ function SimulationForm({ order, count, input, change, simulate }: Readonly<Form
           onChange={(e) => change(e.target.value)}
         />
       </label>
-      {Number(count) > KITS_MAX && <p role="alert">{KITS_RANGE}</p>}
+      {outOfRange(count) && <p role="alert">{KITS_RANGE}</p>}
       <button type="submit" disabled={!order}>
         Simular separação
       </button>

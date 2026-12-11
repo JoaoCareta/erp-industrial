@@ -85,8 +85,10 @@ class PlanningRulesTest {
         )
         RestockQuery.of(day, day, "physical", BigDecimal.ZERO, 1080)
         RestockQuery.of(day, day, "physical", null, -1080)
+        // A2-32 (dia na fábrica): o período invertido diz o que está errado.
+        val inverted = invalid { RestockQuery.of(day, day.minusDays(1), "physical", null, null) }
+        assertEquals("A data final vem antes da inicial", inverted.message)
         val refusals = listOf(
-            { RestockQuery.of(day, day.minusDays(1), "physical", null, null) },
             { RestockQuery.of(day, day, "both", null, null) },
             { RestockQuery.of(day, day, "physical", BigDecimal("-0.01"), null) },
             { RestockQuery.of(day, day, "physical", null, 1081) },

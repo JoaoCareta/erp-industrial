@@ -3203,7 +3203,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("0", get("$local&offset=0")["consumed"].stringValue())
         assertEquals("0", check(date.plusDays(1), date.plusDays(2))["consumed"].stringValue())
         assertEquals("0", check(date.minusDays(2), date.minusDays(1))["consumed"].stringValue())
-        check(date.plusDays(1), date, 400)
+        assertEquals("A data final vem antes da inicial", check(date.plusDays(1), date, 400)["error"].stringValue())
         // ADR 0016: o limite digitado no simulador tem no máximo duas casas.
         assertEquals("12", get("$local&threshold=12.5")["consumed"].stringValue())
         assertEquals("Informe no máximo 2 casas decimais", get("$local&threshold=12.125", 400)["error"].stringValue())

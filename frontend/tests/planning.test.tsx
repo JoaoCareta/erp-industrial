@@ -57,9 +57,15 @@ test("o resultado da reposição mostra as quantidades com vírgula e a unidade 
   renderWithPlant(<PlanningPage />, { api, actions: ["stock.read"] });
   await field("Material", "mdf");
   submit("Simular reposição");
+  // A2-32: sem limite digitado, a tela diz que o limite é o consumo do período.
   expect(
-    await screen.findByText("Consumo no período: 0,39 C-L · Físico: 1,61 C-L · Disponível: 1,57 C-L · Repor"),
+    await screen.findByText(
+      "Consumo no período: 0,39 C-L · Físico: 1,61 C-L · Disponível: 1,57 C-L · Limite: consumo do período · Repor",
+    ),
   ).toBeTruthy();
+  await field("Limite na unidade do material", "4,55");
+  submit("Simular reposição");
+  expect(await screen.findByText(/· Limite: 4,55 C-L · Repor$/)).toBeTruthy();
 });
 
 test("Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits", async () => {
@@ -76,6 +82,9 @@ test("Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits
   await field("OS da montagem", "os");
   const kits = screen.getByLabelText<HTMLInputElement>("Kits para simular");
   expect(kits.max).toBe("1000000");
+  // A2-32: o zero também diz a faixa, não só o balão do navegador.
+  await field("Kits para simular", "0");
+  expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 kits.");
   await field("Kits para simular", "1000001");
   expect(kits.validity.rangeOverflow).toBe(true);
   expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 kits.");
