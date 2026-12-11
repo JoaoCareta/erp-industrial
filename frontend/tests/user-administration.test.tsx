@@ -917,6 +917,37 @@ test("o setor cadastra os parâmetros do cartão da etapa e a marca de corte a l
   );
 });
 
+/** Dia na fábrica A1-05: os nomes repetidos ficam marcados, e a recusa sai quando o nome muda ou a linha sai. */
+test("o parâmetro repetido marca os campos e a recusa some quando o nome muda ou a linha sai", async () => {
+  const parameters = [
+    { kind: "time", name: "Tempo (min por peça)" },
+    { kind: "material", name: "Tinta" },
+  ];
+  const sectors = [{ id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters }];
+  const api = server(() => ({ ...directory, sectors }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Parâmetros de Pintura" }));
+  const form = screen.getByRole("form", { name: "Parâmetros de Pintura" });
+  fireEvent.click(within(form).getByRole("button", { name: "Incluir parâmetro" }));
+  const name = (row: number) => within(form).getByLabelText(`Nome do parâmetro ${row}`);
+  fireEvent.change(name(3), { target: { value: "TEMPO (MIN POR PECA)" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
+  const repeated = "Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.";
+  expect(within(form).getByRole("alert").textContent).toBe(repeated);
+  expect([1, 2, 3].map((row) => name(row).getAttribute("aria-invalid"))).toEqual(["true", null, "true"]);
+  fireEvent.change(name(3), { target: { value: "Demãos" } });
+  expect(within(form).queryByRole("alert")).toBeNull();
+  expect([1, 2, 3].map((row) => name(row).getAttribute("aria-invalid"))).toEqual([null, null, null]);
+  fireEvent.change(name(3), { target: { value: "tinta" } });
+  expect(within(form).getByRole("alert").textContent).toBe(repeated);
+  expect(name(2).getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(within(form).getByRole("button", { name: "Remover parâmetro 3" }));
+  expect(within(form).queryByRole("alert")).toBeNull();
+  expect(name(2).getAttribute("aria-invalid")).toBeNull();
+  expect(api.mock.calls.some(([, m]) => m === "PUT")).toBe(false);
+});
+
 test("sem setores, a tela de equipes orienta a cadastrar o setor primeiro", async () => {
   const api = server(() => ({ ...directory, teams: [], sectors: [] }));
   renderWithPlant(<UserAdministration />, { api: api });

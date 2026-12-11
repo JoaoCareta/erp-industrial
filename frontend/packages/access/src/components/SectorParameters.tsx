@@ -16,6 +16,12 @@ const nameKey = (name: string) =>
     .replaceAll(/\p{M}+/gu, "")
     .toLocaleLowerCase("pt-BR");
 
+/** Os nomes que aparecem mais de uma vez, sem caixa nem acento; o vazio fica com a validação do navegador. */
+function repeatedNames(rows: Row[]) {
+  const keys = rows.map((row) => nameKey(row.name)).filter(Boolean);
+  return new Set(keys.filter((key, index) => keys.indexOf(key) !== index));
+}
+
 /** O bloco do sistema que a marca de corte a laser liga: os campos do corte e o que eles calculam. */
 function CutBlock() {
   return (
@@ -38,14 +44,15 @@ function CutBlock() {
 export function SectorParameters({ sector, admin }: Readonly<{ sector: DirectorySector; admin: Administration }>) {
   const [cutting, setCutting] = useState(sector.cutting);
   const [rows, setRows] = useState<Row[]>(sector.parameters.map((p, key) => ({ ...p, key })));
-  const [refusal, setRefusal] = useState("");
+  // Depois da primeira tentativa, a recusa acompanha a lista: marca os repetidos e sai quando eles somem.
+  const [tried, setTried] = useState(false);
+  const repeated = tried ? repeatedNames(rows) : new Set<string>();
   const replace = (next: Row) => setRows(rows.map((row) => (row.key === next.key ? next : row)));
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setTried(true);
+    if (repeatedNames(rows).size) return;
     const parameters = rows.map(({ kind, name }) => ({ kind, name: name.trim() }));
-    const repeated = new Set(parameters.map((p) => nameKey(p.name))).size < parameters.length;
-    setRefusal(repeated ? REPEATED : "");
-    if (repeated) return;
     void admin.submit({ kind: "sectors", mode: "edit", item: { id: sector.id }, data: { cutting, parameters } });
   }
   return (
@@ -77,6 +84,7 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
               required
               pattern=".*\S.*"
               maxLength={NAME_MAX}
+              aria-invalid={repeated.has(nameKey(row.name)) || undefined}
               value={row.name}
               onChange={(e) => replace({ ...row, name: e.target.value })}
             />
@@ -101,9 +109,9 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
           Salvar parâmetros
         </button>
       </div>
-      {refusal && (
+      {repeated.size > 0 && (
         <p role="alert" className="ua-hint">
-          {refusal}
+          {REPEATED}
         </p>
       )}
     </form>
