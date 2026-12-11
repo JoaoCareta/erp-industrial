@@ -19,6 +19,8 @@ test("a busca recusada mostra o motivo do servidor junto do campo, e Terceiros f
   expect(screen.getByRole("heading", { name: "Serviços de terceiros" })).toBeTruthy();
   expect(screen.getByText("Nova remessa")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  // Só o motivo: a busca recusada não rodou, então não diz que nenhum lote foi encontrado.
+  expect(screen.queryByText("Nenhum lote encontrado.")).toBeNull();
 });
 
 test("o lote de 1 kit diz cada número no singular", async () => {

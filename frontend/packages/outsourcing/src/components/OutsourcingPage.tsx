@@ -134,7 +134,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
           {lot ? (
             <LotDetail key={lot.id} lot={lot} refresh={refresh} confirmed={confirmed} />
           ) : (
-            <p>Nenhum lote encontrado.</p>
+            shipments.refusal === null && <p>Nenhum lote encontrado.</p>
           )}
         </div>
       </section>
