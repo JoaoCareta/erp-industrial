@@ -180,7 +180,7 @@ class PartSheetFlowTest @Autowired constructor(
      * ADR 0016: a ficha da peça que a pessoa envia tem no máximo duas casas, no rascunho novo e na edição; a quantidade por peça,
      * quatro (ADR 0018).
      */
-    @Test fun aPartSheetTakesAtMostTwoDecimalPlaces() {
+    @Test fun aPartSheetTakesTwoPlacesAndFourInTheQuantityPerPiece() {
         val typed = "Informe no máximo 2 casas decimais"
         fun drop(perPiece: String) =
             sheet.copy(inputs = listOf(sheet.inputs.first(), PartInput(glue.id, gram.id, perPiece.toBigDecimal(), "Montagem")))

@@ -131,7 +131,7 @@ test("o rascunho com a quantidade de material em quatro casas retomado e publica
   expect(write.mock.calls).toEqual([["products/kit/drafts/d1/publication", "POST", { revision: 2 }]]);
 });
 
-test("a quantidade digitada na ficha corta a 3ª casa enquanto se digita e mostra a vírgula", async () => {
+test("a quantidade digitada na ficha corta a 5ª casa enquanto se digita e mostra a vírgula", async () => {
   await openProduct({ ...saved, sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 1, unitId: "pl" }] } });
   fireEvent.click(button("Retomar rascunho"));
   const quantity = screen.getByDisplayValue<HTMLInputElement>("1");

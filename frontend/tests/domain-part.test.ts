@@ -104,7 +104,7 @@ describe("ficha da peça no editor", () => {
    * ADR 0016: o salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. A
    * quantidade por peça tem quatro casas (ADR 0018).
    */
-  test("a ficha da peça abre com duas casas e recusa antes de enviar o número com mais casas", () => {
+  test("a ficha da peça abre com duas casas, quatro na quantidade por peça, e recusa antes de enviar o número com mais casas", () => {
     const precise = {
       ...published,
       inputs: [published.inputs[0], { ...published.inputs[1], perPiece: 0.00375 }],

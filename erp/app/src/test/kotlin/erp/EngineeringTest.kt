@@ -380,7 +380,7 @@ class EngineeringTest @Autowired constructor(
      * de material, quatro (ADR 0018: 0,0037 GL de tinta); a ficha que o sistema grava (a republicação, a conversão) segue com a
      * precisão que já tinha.
      */
-    @Test fun aDraftTakesAtMostTwoDecimalPlaces() {
+    @Test fun aDraftTakesTwoPlacesAndFourInTheMaterialQuantity() {
         val category = item(Kind.CATEGORY)
         val unit = item(Kind.UNIT, ItemInput("pl", "Placa", "contagem"))
         val material = item(Kind.MATERIAL, ItemInput("md", "Madeira", categoryId = category.id, unitId = unit.id))

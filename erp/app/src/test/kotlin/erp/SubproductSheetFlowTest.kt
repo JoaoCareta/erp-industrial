@@ -164,7 +164,7 @@ class SubproductSheetFlowTest @Autowired constructor(
      * ADR 0016: a ficha do subproduto que a pessoa envia tem no máximo duas casas, no rascunho novo e na edição; a quantidade por
      * unidade, quatro (ADR 0018: 1 GL de tinta para 270 placas, 0,0037 GL por placa).
      */
-    @Test fun aSubproductSheetTakesAtMostTwoDecimalPlaces() {
+    @Test fun aSubproductSheetTakesTwoPlacesAndFourInTheQuantityPerUnit() {
         val typed = "Informe no máximo 2 casas decimais"
         val fifth = sheet.copy(materials = listOf(line(raw, "1"), line(paint, "0.00375")))
         refused(post("$path/drafts", fifth), 400, "Informe no máximo 4 casas decimais")

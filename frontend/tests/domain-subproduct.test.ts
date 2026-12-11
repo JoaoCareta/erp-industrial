@@ -74,7 +74,7 @@ describe("ficha do subproduto no editor", () => {
    * ADR 0016: o salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela. A
    * quantidade por unidade tem quatro casas (ADR 0018: 1 GL de tinta para 270 placas, 0,0037 GL por placa).
    */
-  test("a ficha do subproduto abre com duas casas e recusa antes de enviar o número com mais casas", () => {
+  test("a ficha do subproduto abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas", () => {
     const precise = { ...published, materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.00375 }] };
     const opened = editSubproduct({ ...precise, stageMinutes: { pintura: 1.005 } }, [
       { id: "pint", name: "Pintura", cutting: false, parameters: [] },

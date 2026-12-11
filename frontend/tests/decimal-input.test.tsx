@@ -79,7 +79,7 @@ test("o campo da quantidade de matéria-prima da ficha corta a 5ª casa", () => 
   const input = screen.getByLabelText<HTMLInputElement>("Quantidade de Tinta por placa");
   expect(input.value).toBe("0,0037");
   expect(input.pattern).toBe(String.raw`\d+(,\d{1,4})?`);
-  expect(input.title).toBe("Use até 4 casas decimais, com vírgula");
+  expect(input.title).toBe("Use até quatro casas decimais, com vírgula");
   expect(type("Quantidade de Tinta por placa", "0.00375")).toBe("0,0037");
   expect(type("Quantidade de Tinta por placa", "1,5")).toBe("1,5");
 });

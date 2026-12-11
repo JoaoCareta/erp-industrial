@@ -15,11 +15,7 @@ export function AmountInput({ onValue, places = CENT_DIGITS, ...props }: Props) 
   return (
     <input
       pattern={String.raw`\d+(,\d{1,${places}})?`}
-      title={
-        places === CENT_DIGITS
-          ? "Use até duas casas decimais, com vírgula"
-          : `Use até ${places} casas decimais, com vírgula`
-      }
+      title={`Use até ${places === CENT_DIGITS ? "duas" : "quatro"} casas decimais, com vírgula`}
       {...props}
       type="text"
       inputMode="decimal"

@@ -360,7 +360,7 @@ describe("ficha técnica", () => {
    * ADR 0016: o valor salvo com mais de duas casas abre arredondado meio para cima; o digitado com mais casas para na tela.
    * A quantidade de material, do item direto e da etapa, tem quatro casas (ADR 0018).
    */
-  test("a ficha abre com duas casas e recusa antes de enviar o número com mais casas", () => {
+  test("a ficha abre com duas casas, quatro na quantidade de material, e recusa antes de enviar o número com mais casas", () => {
     const paint = { kind: "material" as const, name: "Tinta", materialId: "m2", unitId: "u2", quantity: 0.00375 };
     const drying = { kind: "time" as const, name: "Secagem", minutes: 1.005 };
     const color = { kind: "info" as const, name: "Cor", text: "Azul" };
