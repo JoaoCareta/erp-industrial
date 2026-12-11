@@ -526,3 +526,22 @@ test("o item inativo aparece marcado como inativo em Itens cadastrados", async (
   expect(inactive.classList.contains("catalog-inactive")).toBe(true);
   expect(screen.getByRole("button", { name: "UN · Unidade" }).classList.contains("catalog-inactive")).toBe(false);
 });
+
+test("a mensagem do item salvo some ao abrir outro item: o painel fala sempre do que está na tela", async () => {
+  const other = { id: "cx", kind: "unit", value: { ...unit.value, code: "CX", name: "Caixa" } };
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") return { id: "un", kind: "unit", value: body };
+    return path === "catalog/unit" ? [unit, other] : [];
+  });
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "unit");
+  fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
+  await submit("Salvar alterações");
+  const panel = within(document.querySelector(".catalog-panel") as HTMLElement);
+  expect(panel.getByText("Alterações salvas: UN · Unidade")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "CX · Caixa" }));
+  expect(panel.getByText(/Editando CX · Caixa/)).toBeTruthy();
+  expect(panel.queryByText("Alterações salvas: UN · Unidade")).toBeNull();
+});

@@ -68,16 +68,18 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
     panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     panel.current?.querySelector("select")?.focus({ preventScroll: true });
   }, []);
-  const resetPhoto = () => {
+  /** Esquece o que era do item anterior: foto escolhida, preço digitado e a mensagem do último envio. */
+  const forget = () => {
+    clear();
+    price.clear();
     setPhoto(undefined);
     setPhotoEditor((previous) => previous + 1);
   };
   const reset = () => {
-    resetPhoto();
+    forget();
     setValue(blankValue());
     setId("");
     setQuery("");
-    price.clear();
   };
   const items = itemsOf(all, kind);
   const removeEditing = (item: Item) =>
@@ -162,8 +164,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
         query={query}
         setQuery={setQuery}
         open={(i) => {
-          resetPhoto();
-          price.clear();
+          forget();
           setId(i.id);
           setValue(i.value);
         }}
