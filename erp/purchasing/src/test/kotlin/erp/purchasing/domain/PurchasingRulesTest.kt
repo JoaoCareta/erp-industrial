@@ -148,7 +148,7 @@ class PurchasingRulesTest {
         assertTrue(late.prevailsOver(null, zone))
     }
 
-    /** O preço digitado tem duas casas, até R$ 1 bilhão; a auditoria guarda o anterior. */
+    /** O preço digitado tem duas casas, até R$ 1 bilhão (acima dele, a recusa diz o teto); a auditoria guarda o anterior. */
     @Test fun aTypedPriceKeepsCentsAndNamesThePreviousValue() {
         val stored = typed("35.90", "2026-12-07")
         val last = purchases.first()
@@ -156,9 +156,15 @@ class PurchasingRulesTest {
         assertEquals(Money.of("36".toBigDecimal()), MaterialPrice.change(stored, "36", last, zone))
         assertEquals(Money.ZERO, MaterialPrice.change(null, "0", null, zone))
         assertEquals(Money.of("1000000000".toBigDecimal()), MaterialPrice.change(null, "1000000000", null, zone))
-        for (text in listOf("1.001", "-1", "", "1000000000.01", "1,5")) {
+        for (text in listOf("1.001", "-1", "", "1,5")) {
             assertEquals(
                 MaterialPrice.INVALID,
+                assertThrows<DomainError.Invalid>(text) { MaterialPrice.change(null, text, null, zone) }.message,
+            )
+        }
+        for (text in listOf("1000000000.01", "99999999999999")) {
+            assertEquals(
+                "Informe o preço por unidade de até R$ 1.000.000.000,00",
                 assertThrows<DomainError.Invalid>(text) { MaterialPrice.change(null, text, null, zone) }.message,
             )
         }

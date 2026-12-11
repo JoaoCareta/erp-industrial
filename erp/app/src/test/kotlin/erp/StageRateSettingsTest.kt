@@ -65,6 +65,15 @@ class StageRateSettingsTest @Autowired constructor(
         for (body in listOf("{}", """{"Corte Laser":"10.555"}""", """{"Corte Laser":"-1"}""")) {
             assertEquals(400, save(body), body)
         }
+        // Revalidação R3B: acima do teto, o motivo diz o teto, como a tela.
+        val above = mvc.put(path) {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"Corte Laser":"99999999999999"}"""
+        }.andReturn().response
+        assertEquals(400, above.status)
+        val refusal = json.readTree(above.contentAsString)["error"].stringValue()
+        assertEquals("Informe o R$/hora de Corte Laser de até R$ 1.000.000.000,00", refusal)
         assertEquals(mapOf("Corte Laser" to "10.50", "Limpeza" to "0.00"), read())
         // O fato sai só quando alguma taxa muda e traz só as etapas alteradas (C9).
         val eduk = PlantId("eduk")

@@ -34,6 +34,11 @@ class StageRatesTest {
         assertEquals(1, StageRates.validate(mapOf("x".repeat(Limits.STEP_NAME) to "0")).size)
         val cents = assertThrows<DomainError.Invalid> { StageRates.validate(mapOf("Corte" to "0.001")) }
         assertEquals("Informe o R$/hora de Corte com até duas casas decimais", cents.message)
+        // Revalidação R3B: acima do teto, a recusa diz o teto, como a tela.
+        for (above in listOf("1000000000.01", "99999999999999")) {
+            val refused = assertThrows<DomainError.Invalid>(above) { StageRates.validate(mapOf("Corte" to above)) }
+            assertEquals("Informe o R$/hora de Corte de até R$ 1.000.000.000,00", refused.message)
+        }
     }
 
     /** Revalidação da V12: o histórico grava cada etapa com a taxa, sem o mapa do Kotlin; a tela põe a vírgula. */

@@ -3,6 +3,8 @@ package erp.shared.kernel
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.text.Collator
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.Normalizer
 import java.time.Duration
 import java.time.LocalDate
@@ -36,6 +38,10 @@ object Caps {
         val billions = cap.divide(BILLION).toBigIntegerExact()
         return "$REAL_SYMBOL $billions " + if (billions == BigInteger.ONE) "bilhão" else "bilhões"
     }
+
+    /** O teto [cap] como a tela escreve um valor em reais ("R$ 1.000.000.000,00"): a recusa diz o mesmo teto que a tela. */
+    fun amount(cap: BigDecimal): String =
+        "$REAL_SYMBOL " + DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.forLanguageTag("pt-BR"))).format(cap)
 }
 
 /** Data de um fato de negócio: entre [FIRST] e o dia corrente no fuso da fábrica. */
@@ -115,3 +121,8 @@ fun moneyText(text: String, max: BigDecimal, message: () -> String): Money {
 }
 
 private val MONEY = Regex("""\d{1,13}(\.\d{1,2})?""")
+
+/** O texto é um valor em reais com até duas casas, mas acima de [max]: a recusa fala do teto, e não do formato. */
+fun isAboveCap(text: String, max: BigDecimal) = WHOLE_MONEY.matches(text) && text.toBigDecimal() > max
+
+private val WHOLE_MONEY = Regex("""\d+(\.\d{1,2})?""")

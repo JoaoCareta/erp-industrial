@@ -4,6 +4,7 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
 import erp.shared.kernel.REAL_SYMBOL
 import erp.shared.kernel.ensure
+import erp.shared.kernel.isAboveCap
 import erp.shared.kernel.moneyText
 import java.math.BigDecimal
 
@@ -19,8 +20,15 @@ object StageRates {
         ensure(rates.size in 1..STAGES_MAX) { "Informe de 1 a $STAGES_MAX etapas" }
         return rates.entries.associate { (stage, rate) ->
             ensure(stage.isNotBlank() && stage.length <= Limits.STEP_NAME) { "Confira o nome da etapa" }
-            stage to moneyText(rate, Caps.UNIT_PRICE) { "Informe o $REAL_SYMBOL/hora de $stage com até duas casas decimais" }.amount
+            stage to moneyText(rate, Caps.UNIT_PRICE) { refusal(stage, rate) }.amount
         }
+    }
+
+    /** Acima do teto, a recusa diz o teto, como a tela; fora do formato, as casas decimais. */
+    private fun refusal(stage: String, rate: String) = if (isAboveCap(rate, Caps.UNIT_PRICE)) {
+        "Informe o $REAL_SYMBOL/hora de $stage de até ${Caps.amount(Caps.UNIT_PRICE)}"
+    } else {
+        "Informe o $REAL_SYMBOL/hora de $stage com até duas casas decimais"
     }
 
     /** O que o histórico de acessos registra: cada etapa alterada com a taxa (`Corte: 10.50`); a vírgula fica com a tela. */

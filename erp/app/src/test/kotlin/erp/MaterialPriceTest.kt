@@ -145,6 +145,11 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals(listOf("Placa de MDF: sem preço -> 35.90", "Placa de MDF: 35.90 -> 40.00"), audited(material))
         assertEquals(2, events.stream(MaterialPriceChanged::class.java).filter { it.materialId == material }.count())
         for (text in listOf("1.001", "-1", "1,5", 40)) price(material, text, 400)
+        // Revalidação R3B: acima do teto, o motivo diz o teto, como a tela.
+        assertEquals(
+            "Informe o preço por unidade de até R$ 1.000.000.000,00",
+            price(material, "99999999999999", 400)["error"].stringValue(),
+        )
         assertEquals(shown("40.00", "typed", today), inUse(material))
         assertEquals("Material ausente", price(UUID.randomUUID(), "1", 404)["error"].stringValue())
     }

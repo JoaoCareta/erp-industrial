@@ -3,6 +3,7 @@ package erp.purchasing.domain
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.isAboveCap
 import erp.shared.kernel.moneyText
 import erp.stock.api.PriceInUse
 import java.time.LocalDate
@@ -23,6 +24,9 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
 
     companion object {
         const val INVALID = "Informe o preço por unidade em reais, com até duas casas decimais"
+
+        /** Acima do teto, a recusa diz o teto, como a tela. */
+        val ABOVE_CAP = "Informe o preço por unidade de até ${Caps.amount(Caps.UNIT_PRICE)}"
         const val NOT_TYPABLE = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado"
 
         /**
@@ -43,7 +47,7 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
          * ou empatou no mesmo dia, grava de novo, com novo instante.
          */
         fun change(current: MaterialPrice?, text: String, last: Purchase?, zone: ZoneId): Money? =
-            moneyText(text, Caps.UNIT_PRICE) { INVALID }
+            moneyText(text, Caps.UNIT_PRICE) { if (isAboveCap(text, Caps.UNIT_PRICE)) ABOVE_CAP else INVALID }
                 .takeUnless { current != null && it == current.unitPrice && current.prevailsOver(last, zone) }
 
         /** O que a auditoria registra: o material pelo nome, o preço anterior e o novo. */
