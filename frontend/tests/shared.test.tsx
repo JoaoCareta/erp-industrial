@@ -289,3 +289,22 @@ test("o campo recusado tem a borda de erro do base.css, sem regra repetida nos c
     expect(css(file)).not.toContain(".field-refusal");
   }
 });
+
+/** Revalidação (item 7): nenhuma tabela parte palavra; toda tabela da tela rola na própria caixa, sem esticar a página. */
+test("toda tabela rola na própria caixa e a célula não parte palavra", () => {
+  const packages = resolve(__dirname, "../packages");
+  const flat = (file: string) => readFileSync(resolve(packages, file), "utf8").replace(/\s+/g, " ");
+  expect(flat("shared/src/ui/base.css")).toContain(
+    "td, th { text-align: left; padding: 0.65rem; border-bottom: 1px solid var(--edge); overflow-wrap: normal; }",
+  );
+  expect(flat("shared/src/ui/base.css")).toContain(
+    ".table-scroll { position: relative; max-width: 100%; overflow-x: auto; }",
+  );
+  const boxes =
+    /table-scroll|industrial-table|stock-ledger|shift-table-scroll|ua-history|print-routing|component-table|weekly-table/;
+  const tables = readdirSync(packages, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".tsx") && !file.includes("node_modules"))
+    .filter((file) => flat(file).includes("<table"));
+  expect(tables.length).toBeGreaterThan(10);
+  expect(tables.filter((file) => !boxes.test(flat(file)))).toEqual([]);
+});

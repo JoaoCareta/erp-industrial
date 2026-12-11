@@ -55,47 +55,49 @@ export function PartTable({ rows, retry, product, selected, select }: Readonly<P
   const shown = product ? rows.filter((row) => row.usedIn.some((use) => use.productId === product)) : rows;
   const costs = hasCosts(rows);
   return (
-    <table className="stock-parts">
-      <thead>
-        <tr>
-          <th>Peça</th>
-          <th>Em estoque</th>
-          <th>Reservadas</th>
-          <th>Livres</th>
-          {costs && <th>Custo médio</th>}
-          <th>
-            <span className="sr-only">Ações</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {shown.map((row) => (
-          <React.Fragment key={row.partId}>
-            <tr aria-current={row.partId === selected ? "true" : undefined}>
-              <td>{row.name}</td>
-              <td>{row.physical}</td>
-              <td>{row.reserved}</td>
-              <td>{row.free}</td>
-              {costs && <td>{costText(row.averageCost)}</td>}
-              <td>
-                <button type="button" aria-label={"Ver " + row.name} onClick={() => select(row.partId)}>
-                  Ver
-                </button>
-              </td>
-            </tr>
-            {row.stages.map((stage) => (
-              <tr key={stage.stage} className="stock-part-stage">
-                <td>{partStageLabel(row.name, stage.stage)}</td>
-                <td>{stage.physical}</td>
-                <td>{stage.reserved}</td>
-                <td>{stage.free}</td>
-                {costs && <td>{costText(stage.averageCost)}</td>}
-                <td />
+    <div className="table-scroll">
+      <table className="stock-parts">
+        <thead>
+          <tr>
+            <th>Peça</th>
+            <th>Em estoque</th>
+            <th>Reservadas</th>
+            <th>Livres</th>
+            {costs && <th>Custo médio</th>}
+            <th>
+              <span className="sr-only">Ações</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((row) => (
+            <React.Fragment key={row.partId}>
+              <tr aria-current={row.partId === selected ? "true" : undefined}>
+                <td>{row.name}</td>
+                <td>{row.physical}</td>
+                <td>{row.reserved}</td>
+                <td>{row.free}</td>
+                {costs && <td>{costText(row.averageCost)}</td>}
+                <td>
+                  <button type="button" aria-label={"Ver " + row.name} onClick={() => select(row.partId)}>
+                    Ver
+                  </button>
+                </td>
               </tr>
-            ))}
-          </React.Fragment>
-        ))}
-      </tbody>
-    </table>
+              {row.stages.map((stage) => (
+                <tr key={stage.stage} className="stock-part-stage">
+                  <td>{partStageLabel(row.name, stage.stage)}</td>
+                  <td>{stage.physical}</td>
+                  <td>{stage.reserved}</td>
+                  <td>{stage.free}</td>
+                  {costs && <td>{costText(stage.averageCost)}</td>}
+                  <td />
+                </tr>
+              ))}
+            </React.Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

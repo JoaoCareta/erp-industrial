@@ -714,12 +714,22 @@ caption {
   padding-block: 1rem 0.5rem;
   text-align: left;
 }
+/*
+ * A célula nunca parte palavra: a coluna fica com a largura da maior palavra, e a tabela larga rola dentro da própria
+ * caixa (.table-scroll, .industrial-table, .stock-ledger, .shift-table-scroll, .ua-history), sem esticar a página.
+ */
 td,
 th {
   text-align: left;
   padding: 0.65rem;
   border-bottom: 1px solid var(--edge);
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+}
+/* "relative": o texto só para leitor de tela (posição absoluta) fica dentro da caixa e não estica a página. */
+.table-scroll {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
 }
 th {
   color: var(--muted);
@@ -729,7 +739,6 @@ th {
 @media (max-width: 30rem) {
   .stock-ledger :is(th, td) {
     padding: 0.55rem 0.3rem;
-    overflow-wrap: normal;
     font-size: 0.82rem;
   }
   .stock-ledger th,
@@ -791,7 +800,6 @@ th {
 .industrial-table td {
   padding: 0.4rem 0.75rem;
   text-align: left;
-  overflow-wrap: normal;
 }
 /* O campo que a tela recusa (aria-invalid="true") tem a borda de erro dos Cadastros em qualquer tela; o válido, nunca. */
 :is(input, select, textarea)[aria-invalid="true"] {

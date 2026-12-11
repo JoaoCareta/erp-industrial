@@ -388,10 +388,7 @@
   color: var(--muted);
 }
 
-/*
- * Histórico de acessos: rola na horizontal dentro da própria caixa em vez de espremer as colunas. A célula não parte palavra
- * (revalidação RAN04): a coluna fica com a largura da maior palavra e a caixa rola.
- */
+/* Histórico de acessos: rola na horizontal dentro da própria caixa em vez de espremer as colunas (revalidação RAN04). */
 .ua-history {
   display: block;
   overflow-x: auto;
@@ -400,7 +397,6 @@
 }
 .ua-history th,
 .ua-history td {
-  overflow-wrap: normal;
   padding: 6px 8px;
   border-bottom: 1px solid var(--edge);
   text-align: left;

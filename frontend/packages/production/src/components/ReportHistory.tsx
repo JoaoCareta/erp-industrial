@@ -18,34 +18,36 @@ function HistoryBody({ entries, reload }: Readonly<{ entries: Entry[] | "error" 
   if (entries === "error") return <ProductionError retry={reload} />;
   if (!entries.length) return <p>Nenhum apontamento registrado.</p>;
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>Quando</th>
-          <th>Pessoa</th>
-          <th>OS</th>
-          <th>Peça</th>
-          <th>Etapa</th>
-          <th>Concluídas</th>
-          <th>Perdidas</th>
-          <th>Situação</th>
-        </tr>
-      </thead>
-      <tbody>
-        {entries.map((entry) => (
-          <tr key={entry.orderId + entry.occurredAt + entry.piece + entry.stage}>
-            <td>{formatDateTime(entry.occurredAt, timeZone)}</td>
-            <td>{entry.actor}</td>
-            <td>{orderNumber(entry.number)}</td>
-            <td>{entry.piece}</td>
-            <td>{entry.stage}</td>
-            <td>{entry.quantity + excessNote(entry)}</td>
-            <td>{entry.lost + lostNote(entry)}</td>
-            <td>{entry.reversed ? "Estornado" : ""}</td>
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Quando</th>
+            <th>Pessoa</th>
+            <th>OS</th>
+            <th>Peça</th>
+            <th>Etapa</th>
+            <th>Concluídas</th>
+            <th>Perdidas</th>
+            <th>Situação</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {entries.map((entry) => (
+            <tr key={entry.orderId + entry.occurredAt + entry.piece + entry.stage}>
+              <td>{formatDateTime(entry.occurredAt, timeZone)}</td>
+              <td>{entry.actor}</td>
+              <td>{orderNumber(entry.number)}</td>
+              <td>{entry.piece}</td>
+              <td>{entry.stage}</td>
+              <td>{entry.quantity + excessNote(entry)}</td>
+              <td>{entry.lost + lostNote(entry)}</td>
+              <td>{entry.reversed ? "Estornado" : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

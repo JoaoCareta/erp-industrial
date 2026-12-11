@@ -16,22 +16,24 @@ const minutes = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
 function Table({ head, rows }: Readonly<{ head: [string, string]; rows: [string, string][] }>) {
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>{head[0]}</th>
-          <th>{head[1]}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(([name, value]) => (
-          <tr key={name}>
-            <td>{name}</td>
-            <td>{value}</td>
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>{head[0]}</th>
+            <th>{head[1]}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map(([name, value]) => (
+            <tr key={name}>
+              <td>{name}</td>
+              <td>{value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

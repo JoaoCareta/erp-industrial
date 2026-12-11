@@ -467,8 +467,10 @@ fieldset.order-confirm {
     min-width: 32mm;
     height: 8mm;
   }
+  /* No papel não há caixa que role: o nome longo sem espaço quebra dentro da folha. */
   .print-routing th,
   .print-routing td {
+    overflow-wrap: anywhere;
     padding: 2mm;
     text-align: left;
     border-bottom: 1px solid #777;

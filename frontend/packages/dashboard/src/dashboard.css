@@ -64,7 +64,6 @@
   text-align: right;
   padding: 0.5rem 0.3rem;
   border-bottom: 1px solid var(--edge);
-  overflow-wrap: normal;
 }
 .shift-table th {
   font-size: 0.8rem;

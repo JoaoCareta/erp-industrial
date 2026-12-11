@@ -136,6 +136,14 @@
   grid-column: 2;
   grid-row: 1;
 }
+/* No celular, o "Excluir etapa" desce para a linha de baixo: o nome da etapa tem a linha inteira e não parte palavra. */
+@media (max-width: 30rem) {
+  .route-preview fieldset.route-step > .step-remove {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-self: start;
+  }
+}
 .route-step > :not(legend, .step-remove) {
   grid-column: 1 / -1;
 }

@@ -22,34 +22,36 @@ const title = (per: Per) => (per === "kit" ? "Custo do kit" : "Custo por " + per
 
 function CostLines({ cost, per }: Readonly<{ cost: ItemCost; per: Per }>) {
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>Item</th>
-          <th>Por {per}</th>
-          <th>Custo unitário</th>
-          <th>Valor</th>
-        </tr>
-      </thead>
-      <tbody>
-        {cost.inputs.map((input) => (
-          <tr key={input.materialId}>
-            <td>{input.name}</td>
-            <td>{quantity(input.quantity, input.unitCode)}</td>
-            <td>{cell(input.unitCost)}</td>
-            <td>{cell(input.amount)}</td>
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Por {per}</th>
+            <th>Custo unitário</th>
+            <th>Valor</th>
           </tr>
-        ))}
-        {cost.stages.map((stage) => (
-          <tr key={stage.name}>
-            <td>{stage.name}</td>
-            <td>{displayQuantity(stage.minutes, "min")}</td>
-            <td>{cell(stage.rate, "/h")}</td>
-            <td>{cell(stage.amount)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {cost.inputs.map((input) => (
+            <tr key={input.materialId}>
+              <td>{input.name}</td>
+              <td>{quantity(input.quantity, input.unitCode)}</td>
+              <td>{cell(input.unitCost)}</td>
+              <td>{cell(input.amount)}</td>
+            </tr>
+          ))}
+          {cost.stages.map((stage) => (
+            <tr key={stage.name}>
+              <td>{stage.name}</td>
+              <td>{displayQuantity(stage.minutes, "min")}</td>
+              <td>{cell(stage.rate, "/h")}</td>
+              <td>{cell(stage.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
