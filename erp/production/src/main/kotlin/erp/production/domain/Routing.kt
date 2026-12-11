@@ -277,13 +277,13 @@ object RoutingProgress {
     }
 
     /**
-     * Conserva cada saldo do Kanban. A coluna é a etapa pelo nome, separada entre peças e roteiro do produto; as colunas do
-     * produto vêm depois das das peças. A coluna sem etapa reúne o que passou pela última operação: com roteiro do produto,
+     * Conserva cada saldo do Kanban. A coluna é a etapa pelo nome, separada entre peças e roteiro do produto, na ordem dos
+     * roteiros ([stageOrder]); as colunas do produto vêm depois das das peças. A coluna sem etapa reúne o que passou pela última operação: com roteiro do produto,
      * só os kits da última etapa dele, porque as peças que fecharam o kit já aparecem na primeira etapa do produto. A etapa
      * com só excedente disponível também tem cartão.
      */
     fun columns(board: List<Execution>): List<StageTotal> {
-        val stages = linkedMapOf<Pair<Boolean, String>, MutableList<StageCard>>()
+        val stages = mutableMapOf<Pair<Boolean, String>, MutableList<StageCard>>()
         for (order in board) {
             for (piece in order.pieces) {
                 for (step in piece.steps) {
@@ -298,8 +298,7 @@ object RoutingProgress {
                 piece.steps.lastOrNull()?.takeUnless { it.completed.isZero }?.let { card(order, piece, it, it.completed, finished = true) }
             }
         }
-        val (pieces, product) = stages.entries.partition { !it.key.first }
-        val totals = (pieces + product).map { (key, cards) -> StageTotal(key.second, cards, key.first) }
+        val totals = board.stageOrder().map { key -> StageTotal(key.second, stages.getValue(key), key.first) }
         return if (totals.isEmpty()) totals else totals + StageTotal(null, finished)
     }
 

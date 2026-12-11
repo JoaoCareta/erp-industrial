@@ -17,6 +17,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.stageLanes
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
@@ -153,6 +154,25 @@ class RoutingRulesTest {
         val hidden = before.pieces.first().copy(pieceIndex = 2, steps = emptyList())
         assertEquals(columns, RoutingProgress.columns(listOf(before.copy(pieces = before.pieces + hidden))))
     }
+
+    /**
+     * Varredura V14: com roteiros diferentes, as colunas do Painel e as raias da prévia seguem a ordem dos roteiros, e não a
+     * da primeira OS lida; roteiros que se contradizem seguem a ordem de leitura.
+     */
+    @Test fun columnsFollowTheRoutesAndNotTheFirstOrderRead() {
+        fun work(vararg steps: String): Execution {
+            val piece = OrderPiece("Casinha", 1, steps.map(::RouteStep))
+            return RoutingProgress.of(order.copy(id = UUID.randomUUID(), pieces = listOf(piece)), emptyList())
+        }
+        fun columns(vararg board: Execution) = RoutingProgress.columns(board.toList()).map { it.stage }
+        val laser = work("Corte Laser", "Pintura")
+        val full = work("Corte", "Pintura", "Montagem")
+        assertEquals(listOf("Corte Laser", "Corte", "Pintura", "Montagem", null), columns(laser, full))
+        val lanes = listOf(laser, full).stageLanes().map { it.first().third.name }
+        assertEquals(listOf("Corte Laser", "Corte", "Pintura", "Montagem"), lanes)
+        assertEquals(listOf("Corte", "Pintura", "Montagem", null), columns(full, work("Pintura", "Corte")))
+    }
+
     private val cloth = StepParameter(ParameterKind.INFO, "Pano", text = "seco")
 
     /** Peça A (2 por kit) e B (1 por kit) pintadas em setores diferentes; o kit passa por Limpeza e Embalagem. */

@@ -9,16 +9,39 @@ export type Lane = { name: string; cards: Card[]; finished: boolean; product?: b
 export const finishedLabel = "Concluído";
 
 /**
+ * As etapas na ordem dos roteiros: cada uma depois das que vêm antes dela em algum roteiro e, entre as livres, a lida
+ * primeiro. Roteiros que se contradizem (A antes de B num, B antes de A noutro) seguem a ordem de leitura.
+ */
+export function routeOrder(routes: string[][]): string[] {
+  const before = new Map<string, Set<string>>();
+  for (const route of routes)
+    route.forEach((step, i) => {
+      const prior = before.get(step) ?? new Set<string>();
+      if (i > 0 && route[i - 1] !== step) prior.add(route[i - 1]);
+      before.set(step, prior);
+    });
+  const placed: string[] = [];
+  const pending = [...before.keys()];
+  while (pending.length > 0) {
+    const free = pending.findIndex((step) => [...(before.get(step) ?? [])].every((prior) => placed.includes(prior)));
+    placed.push(...pending.splice(Math.max(free, 0), 1));
+  }
+  return placed;
+}
+
+/**
  * Um lote parcial ocupa várias etapas ao mesmo tempo. Cada raia mostra só as peças disponíveis nela, do lote ou do
- * excedente. A raia é o roteiro mais o nome; as do produto vêm depois das das peças. Com roteiro do produto (o trecho vem mesmo sem etapa visível ao
+ * excedente. A raia é o roteiro mais o nome, na ordem dos roteiros ([routeOrder]); as do produto vêm depois das das peças. Com roteiro do produto (o trecho vem mesmo sem etapa visível ao
  * setor), Concluído reúne só os kits da última etapa dele; sem ele, as peças que terminaram o roteiro, como o servidor.
  */
 export function lanesFor(orders: Execution[]): Lane[] {
   const routes = new Map<string, Lane>();
   const finished: Lane = { name: finishedLabel, cards: [], finished: true };
+  const sequences: string[][] = [];
   for (const order of orders) {
     const routed = order.pieces.some((piece) => piece.product);
     for (const piece of order.pieces) {
+      sequences.push(piece.steps.map((step) => stageFilter(step.name, piece.product)));
       for (const step of piece.steps) {
         const key = stageFilter(step.name, piece.product);
         const lane = routes.get(key) ?? { name: step.name, cards: [], finished: false, product: piece.product };
@@ -31,7 +54,7 @@ export function lanesFor(orders: Execution[]): Lane[] {
         finished.cards.push({ order, piece, step: last, finished: true });
     }
   }
-  const lanes = [...routes.values()];
+  const lanes = routeOrder(sequences).flatMap((key) => routes.get(key) ?? []);
   return [...lanes.filter((lane) => !lane.product), ...lanes.filter((lane) => lane.product), finished];
 }
 

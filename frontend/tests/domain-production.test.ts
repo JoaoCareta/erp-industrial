@@ -373,6 +373,37 @@ describe("kanban", () => {
     const sector: Execution = { ...routed, pieces: [piece, { ...kit, steps: [], includesLastStep: false }] };
     expect(lanesFor([sector]).at(-1)?.cards).toEqual([]);
   });
+
+  /**
+   * Varredura V14: com roteiros diferentes, a raia segue a ordem dos roteiros (cada etapa depois das que vêm antes dela em
+   * algum roteiro), e não a da primeira OS lida; entre as etapas livres, vale a lida primeiro.
+   */
+  test("as raias seguem a ordem dos roteiros, e não a da primeira OS lida", () => {
+    const laser = {
+      pieceIndex: 0,
+      name: "A",
+      total: "4",
+      steps: [step(0, "Corte Laser", "0", "0"), step(1, "pintura", "0", "0")],
+    };
+    const full = {
+      pieceIndex: 0,
+      name: "B",
+      total: "4",
+      steps: [step(0, "corte", "0", "0"), step(1, "pintura", "0", "0"), step(2, "montagem", "0", "0")],
+    };
+    const first: Execution = { ...execution, orderId: "o1", pieces: [laser] };
+    const second: Execution = { ...execution, orderId: "o2", pieces: [full] };
+    const names = (orders: Execution[]) => lanesFor(orders).map((lane) => lane.name);
+    expect(names([first, second])).toEqual(["Corte Laser", "corte", "pintura", "montagem", "Concluído"]);
+    // Roteiros que se contradizem seguem a ordem de leitura, sem perder etapa.
+    const back = { ...full, steps: [step(0, "pintura", "0", "0"), step(1, "corte", "0", "0")] };
+    expect(names([second, { ...execution, orderId: "o3", pieces: [back] }])).toEqual([
+      "corte",
+      "pintura",
+      "montagem",
+      "Concluído",
+    ]);
+  });
 });
 
 describe("OS de subproduto pela falta (composição, 6.3)", () => {

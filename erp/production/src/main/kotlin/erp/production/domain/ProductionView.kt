@@ -67,14 +67,39 @@ fun Execution.finishing(): List<Pair<PieceProgress, StageProgress>> {
 }
 
 /**
- * As etapas do Kanban em raias, como as colunas de [RoutingProgress.columns]: a raia é o roteiro mais o nome, na ordem em
- * que aparecem, e as do roteiro do produto vêm depois das das peças, mesmo com o nome de uma etapa de peça.
+ * As chaves na ordem dos roteiros: cada uma depois das que vêm antes dela em algum roteiro e, entre as livres, a lida
+ * primeiro. Roteiros que se contradizem (A antes de B num, B antes de A noutro) seguem a ordem de leitura.
  */
-fun List<Execution>.stageLanes(): List<List<Triple<Execution, PieceProgress, StageProgress>>> =
-    flatMap { order -> order.pieces.flatMap { piece -> piece.steps.map { Triple(order, piece, it) } } }
-        .sortedBy { it.second.product }
+fun <K> routeOrder(routes: List<List<K>>): List<K> {
+    val before = linkedMapOf<K, MutableSet<K>>()
+    for (route in routes) {
+        route.forEachIndexed { index, step ->
+            val prior = before.getOrPut(step) { mutableSetOf() }
+            if (index > 0 && route[index - 1] != step) prior.add(route[index - 1])
+        }
+    }
+    val placed = mutableListOf<K>()
+    val pending = before.keys.toMutableList()
+    while (pending.isNotEmpty()) {
+        val free = pending.indexOfFirst { step -> before.getValue(step).all { it in placed } }
+        placed.add(pending.removeAt(maxOf(free, 0)))
+    }
+    return placed
+}
+
+/**
+ * As etapas do quadro, pela chave roteiro do produto e nome, na ordem dos roteiros ([routeOrder]); as do roteiro do
+ * produto vêm depois das das peças, mesmo com o nome de uma etapa de peça.
+ */
+fun List<Execution>.stageOrder(): List<Pair<Boolean, String>> =
+    routeOrder(flatMap { order -> order.pieces.map { piece -> piece.steps.map { piece.product to it.name } } }).sortedBy { it.first }
+
+/** As etapas do Kanban em raias, como as colunas de [RoutingProgress.columns]: a raia é o roteiro mais o nome ([stageOrder]). */
+fun List<Execution>.stageLanes(): List<List<Triple<Execution, PieceProgress, StageProgress>>> {
+    val lanes = flatMap { order -> order.pieces.flatMap { piece -> piece.steps.map { Triple(order, piece, it) } } }
         .groupBy { it.second.product to it.third.name }
-        .values.toList()
+    return stageOrder().map { lanes.getValue(it) }
+}
 
 /** O "Responsável" da etapa na prévia: quem fez o apontamento mais recente dela que não foi estornado. */
 fun Execution.responsible(pieceIndex: Int, stepIndex: Int): String? =
