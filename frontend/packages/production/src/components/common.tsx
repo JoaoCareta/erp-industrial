@@ -2,11 +2,22 @@ import React from "react";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useNavigate } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { MaterialUse } from "../domain/execution";
 import "../production.css";
 
 export function ProductionError({ retry, message }: Readonly<{ retry: () => void; message?: string }>) {
   return <ReadError retry={retry} message={message ?? "Não foi possível carregar os dados da produção."} />;
+}
+
+/** A OS que não abriu: o motivo da recusa do servidor (id inexistente), a falha com nova tentativa ou a consulta. */
+export function Unopened({
+  order,
+  refusal,
+  retry,
+}: Readonly<{ order: "error" | null; refusal: string | null; retry: () => void }>) {
+  if (refusal) return <p role="alert">{refusal}</p>;
+  return order === "error" ? <ProductionError retry={retry} /> : <StatusLine>Carregando ordem…</StatusLine>;
 }
 
 export function BackToOrders({ disabled = false }: Readonly<{ disabled?: boolean }>) {

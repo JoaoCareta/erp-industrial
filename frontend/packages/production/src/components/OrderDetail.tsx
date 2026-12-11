@@ -7,7 +7,7 @@ import { productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
 import { lotUnit, statusLabels, type ClosureRow, type ConsumptionSummary, type Order } from "../domain/order";
 import { ClosureReview, closureRows } from "./ClosureReview";
-import { BackToOrders, ProductionError } from "./common";
+import { BackToOrders, Unopened } from "./common";
 import { ConsumptionBadge } from "./ConsumptionBadge";
 import { FinishedKitReceipt } from "./FinishedKitReceipt";
 import { IntermediateReceipt } from "./IntermediateReceipt";
@@ -17,7 +17,6 @@ import { OrderMaterials } from "./OrderMaterials";
 import { OrderPieces } from "./OrderPieces";
 import { OrderRelease } from "./OrderRelease";
 import { StageHistory } from "./StageHistory";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 function Summary({ order }: Readonly<{ order: Order }>) {
   return (
@@ -206,7 +205,7 @@ export function OrderDetail({ orderId }: Readonly<{ orderId: string }>) {
     return (
       <>
         <BackToOrders />
-        {order === "error" ? <ProductionError retry={result.reload} /> : <StatusLine>Carregando ordem…</StatusLine>}
+        <Unopened order={order} refusal={result.refusal} retry={result.reload} />
       </>
     );
   return <LoadedOrder order={order} progress={progress} update={result.setValue} reload={result.refresh} />;

@@ -1007,3 +1007,18 @@ test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto d
   expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
   expect(screen.getByRole("button", { name: "Criar OS" })).toBeTruthy();
 });
+
+/** Varredura V02: a OS que o servidor recusa (id inexistente) mostra o motivo, com a tela de pé e o caminho de volta. */
+test("a OS recusada pelo servidor mostra o motivo e volta à lista", async () => {
+  portal((path) =>
+    path === base
+      ? page([released])
+      : new Response(JSON.stringify({ error: "OS ausente nesta unidade" }), { status: 404 }),
+  );
+  await open();
+  await click(/OS-0019/);
+  expect((await screen.findByRole("alert")).textContent).toBe("OS ausente nesta unidade");
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  await click("Voltar para ordens");
+  expect(await screen.findByRole("button", { name: /OS-0019/ })).toBeTruthy();
+});
