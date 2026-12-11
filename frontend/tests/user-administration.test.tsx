@@ -99,10 +99,13 @@ test("sincroniza o perfil e o controle Administrador, preserva as regras por set
   const password = screen.getByLabelText<HTMLInputElement>("Senha temporária");
   expect(password.validity.valueMissing).toBe(true);
   fireEvent.change(password, { target: { value: "Senha-de-teste-01" } });
-  fireEvent.click(screen.getByLabelText("Administrador", { selector: "input" }));
-  expect((screen.getByLabelText("Tipo de acesso") as HTMLSelectElement).value).toBe("admin");
+  // Dia na fábrica A1-21: "Tipo de acesso" é o único controle de administrador; a caixa do pé do formulário saiu.
+  expect(screen.queryByRole("checkbox", { name: "Administrador" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Tipo de acesso"), { target: { value: "admin" } });
+  expect(screen.queryByLabelText("Perfil")).toBeNull();
+  expect(screen.getByText("Concede acesso total ao ERP e permite nomear outros administradores.")).toBeDefined();
   fireEvent.change(screen.getByLabelText("Tipo de acesso"), { target: { value: "custom" } });
-  expect((screen.getByLabelText("Administrador", { selector: "input" }) as HTMLInputElement).checked).toBe(false);
+  expect(screen.getByLabelText("Perfil")).toBeDefined();
   fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
   const view = screen.getByLabelText<HTMLInputElement>("Kanban · Consultar");
   expect(view.checked).toBe(false);

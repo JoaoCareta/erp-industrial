@@ -124,6 +124,35 @@ function ProfileSelect({
   );
 }
 
+/** "Tipo de acesso" é o único controle de administrador: a caixa repetida do pé do formulário saiu (dia na fábrica, A1-21). */
+function AccessType({
+  administrator,
+  canDelegate,
+  change,
+}: Readonly<{ administrator: boolean; canDelegate: boolean; change: (administrator: boolean) => void }>) {
+  return (
+    <>
+      <label>
+        {"Tipo de acesso"}
+        <select
+          disabled={!canDelegate}
+          value={administrator ? "admin" : "custom"}
+          aria-describedby={administrator ? "ua-admin-help" : undefined}
+          onChange={(e) => change(e.target.value === "admin")}
+        >
+          <option value="custom">Personalizado</option>
+          <option value="admin">Administrador</option>
+        </select>
+      </label>
+      {administrator && (
+        <small id="ua-admin-help" className="ua-hint">
+          Concede acesso total ao ERP e permite nomear outros administradores.
+        </small>
+      )}
+    </>
+  );
+}
+
 export function PersonEditor({
   directory,
   person,
@@ -157,37 +186,13 @@ export function PersonEditor({
         <legend>{person ? "Editar usuário" : "Cadastrar usuário"}</legend>
         <Credentials person={person} />
         <section className="ua-block">
-          <label>
-            {"Tipo de acesso"}
-            <select
-              disabled={!canDelegate}
-              value={administrator ? "admin" : "custom"}
-              onChange={(e) => setAdministrator(e.target.value === "admin")}
-            >
-              <option value="custom">Personalizado</option>
-              <option value="admin">Administrador</option>
-            </select>
-          </label>
+          <AccessType administrator={administrator} canDelegate={canDelegate} change={setAdministrator} />
           {!administrator && <ProfileSelect directory={directory} profileId={profileId} change={setProfileId} />}
           <TeamChecks directory={directory} teamIds={teamIds} change={setTeamIds} />
         </section>
         {!administrator && (
           <Rules directory={directory} rules={rules} teamIds={teamIds} profileId={profileId} change={setRules} />
         )}
-        <section className="ua-block">
-          <h3>Permissões</h3>
-          <label className="ua-check">
-            <input
-              type="checkbox"
-              checked={administrator}
-              disabled={!canDelegate}
-              onChange={(e) => setAdministrator(e.target.checked)}
-              aria-describedby="ua-admin-help"
-            />
-            {"Administrador"}
-          </label>
-          <small id="ua-admin-help">Concede acesso total ao ERP e permite nomear outros administradores.</small>
-        </section>
       </fieldset>
       <EditorActions busy={busy} onCancel={onCancel} label={person ? "Salvar alterações" : "Salvar usuário"} />
     </form>
