@@ -267,6 +267,7 @@ integration|erp.JourneyTest#scopedRoles
 integration|erp.JourneyTest#sectorAndSuspension
 integration|erp.JourneyTest#sectorGrantDoesNotAdvertisePlantManagement
 integration|erp.JourneyTest#teamWithoutThePeopleFieldIsEmpty
+integration|erp.MaterialPriceTest#aPurchaseWorthNothingIsRefusedAndOneCentIsRecorded
 integration|erp.MaterialPriceTest#aTypedPriceIsAuditedWithThePreviousValueAndARepeatChangesNothing
 integration|erp.MaterialPriceTest#competingEqualPricesAuditOnce
 integration|erp.MaterialPriceTest#onlyWhoSeesPricesChangesThem
@@ -580,12 +581,17 @@ portrait|erp.portrait.HttpPortraitTest#readsAndDenialsMatchTheRecordedPortrait
 portrait|erp.portrait.PersonasTest#applicationRunsOnThePortraitClock
 portrait|erp.portrait.PersonasTest#everyPersonaReadsAStableContext
 portrait|erp.portrait.SystemPortraitTest#systemMatchesTheRecordedPortrait
+ui|tests/access-layout.test.ts#o Histórico e a lista Pessoas não partem palavra curta
+ui|tests/access-layout.test.ts#o nome longo sem espaço quebra dentro do cartão e do formulário, sem esticar a página
 ui|tests/account-context.test.tsx#a releitura do contexto que não responde expira e a seguinte volta a valer
+ui|tests/account-context.test.tsx#um setor novo chega à tela sem remontar a unidade (com a revisão do servidor)
+ui|tests/account-context.test.tsx#um setor novo chega à tela sem remontar a unidade (sem a revisão, pelas ações)
 ui|tests/catalog-feedback.test.tsx#a aba Matéria-prima abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Peças abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Produtos abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Subprodutos abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a falha ao ler o catálogo aparece no aviso da página, e Fechar cadastros recolhe o painel
+ui|tests/catalog-feedback.test.tsx#a recusa acompanha o valor do campo: trocar o código tira a mensagem antiga, e só uma mensagem fica
 ui|tests/catalog-feedback.test.tsx#avisa na página o produto novo depois de fechar o painel
 ui|tests/catalog-feedback.test.tsx#cadastro em uso: a recusa do servidor aparece no painel e o item continua em edição
 ui|tests/catalog-feedback.test.tsx#confirma o cadastro novo e a alteração dentro do painel
@@ -599,6 +605,7 @@ ui|tests/catalog-feedback.test.tsx#o + ao lado da unidade cadastra a unidade nov
 ui|tests/catalog-feedback.test.tsx#o administrador confirma a exclusão, e Manter cadastro desiste sem chamar o servidor
 ui|tests/catalog-feedback.test.tsx#o cadastro do estoque avisa quando o catálogo não carrega
 ui|tests/catalog-feedback.test.tsx#o estoque relê a lista e abre o material cadastrado
+ui|tests/catalog-feedback.test.tsx#o preço acima do teto para antes de salvar o cadastro, com o campo marcado e o aviso do teto
 ui|tests/catalog-feedback.test.tsx#o preço por unidade vai para Compras na fábrica em uso, depois de salvar a matéria-prima
 ui|tests/catalog-feedback.test.tsx#o subproduto com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha
 ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão de cadastro
@@ -608,10 +615,17 @@ ui|tests/catalog-feedback.test.tsx#só o administrador vê Excluir cadastro
 ui|tests/channel-pricing.test.tsx#R$/hora das etapas lista todas as etapas e salva só as preenchidas que mudaram
 ui|tests/channel-pricing.test.tsx#R$/hora das etapas sem leitura tenta de novo e avisa quando não salva
 ui|tests/channel-pricing.test.tsx#a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o ponto virando vírgula
+ui|tests/channel-pricing.test.tsx#a recusa atrasada da margem anterior é ignorada: só a resposta do valor que está no campo vale
+ui|tests/channel-pricing.test.tsx#a recusa marca o campo recusado como inválido, e só ele
+ui|tests/channel-pricing.test.tsx#a recusa marca o campo: preço base zero ou acima do teto e nome do canal vazio ou repetido
+ui|tests/channel-pricing.test.tsx#cada recusa de taxa do canal diz o motivo: percentual acima de 100%, referência zero, teto e a soma do servidor
 ui|tests/channel-pricing.test.tsx#cadastro com resposta perdida pode ser reenviado usando o mesmo ID
 ui|tests/channel-pricing.test.tsx#configura taxas por unidade, habilita canais e inclui um novo com um identificador estável
+ui|tests/channel-pricing.test.tsx#corrigido o preço base, a recusa e a marca do campo saem antes de salvar de novo
+ui|tests/channel-pricing.test.tsx#corrigido o valor, a recusa do editor do canal e a marca do campo saem antes de salvar de novo
 ui|tests/channel-pricing.test.tsx#editores ficam abaixo da linha escolhida e o preço negociado sobrevive à alteração de taxa
 ui|tests/channel-pricing.test.tsx#interpreta limites decimais do contrato sem arredondar uma taxa inválida
+ui|tests/channel-pricing.test.tsx#o R$/hora acima do teto para na tela com o campo marcado, e a recusa do servidor vem com o motivo dele
 ui|tests/channel-pricing.test.tsx#o R$/hora salvo em R$/hora das etapas aparece na hora no custo do produto e descarta o custo calculado
 ui|tests/channel-pricing.test.tsx#o R$/hora salvo no custo do produto aparece na hora em R$/hora das etapas
 ui|tests/channel-pricing.test.tsx#o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado
@@ -636,12 +650,31 @@ ui|tests/dashboard-live.test.tsx#além do limite de telas, a espera tenta de nov
 ui|tests/dashboard-live.test.tsx#o cursor cobre alterações entre consultas, falha temporária e saída do posto
 ui|tests/dashboard-live.test.tsx#o painel além do limite de telas mostra o aviso discreto
 ui|tests/dashboard-regressions.test.tsx#a resposta negada da fábrica anterior preserva o painel e os valores da fábrica selecionada
+ui|tests/dashboard-regressions.test.tsx#o grupo Kits vendidos diz que a venda cancelada fica de fora
 ui|tests/dashboard-regressions.test.tsx#o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior
+ui|tests/dashboard-regressions.test.tsx#o período recusado mostra o motivo do servidor junto das datas
+ui|tests/dashboard-regressions.test.tsx#os movimentos de um kit e de uma peça falam no singular
+ui|tests/dashboard-regressions.test.tsx#os movimentos mostram a data no formato do Brasil e a compra em reais
 ui|tests/dashboard-regressions.test.tsx#preenchimento automático aplica as duas datas e mantém o período ao atualizar
 ui|tests/dashboard-regressions.test.tsx#uma atualização do material substitui o vencimento anterior e cancela a consulta ao sair do painel
+ui|tests/decimal-input.test.tsx#o campo decimal de um número corta a 3ª casa, mantém a vírgula recém-digitada e esvazia sem valor
+ui|tests/decimal-input.test.tsx#o campo decimal do formulário de lançamento corta a 3ª casa e troca o ponto pela vírgula
+ui|tests/decimal-input.test.tsx#o formulário de uma quantidade corta a 3ª casa e envia o texto canônico
+ui|tests/domain-access-history.test.ts#alvo e motivo do histórico com nomes no lugar dos ids
+ui|tests/domain-access-history.test.ts#o histórico mostra as alterações de Custos em campos e os estornos pelo nome
+ui|tests/domain-access-history.test.ts#o histórico mostra quantidade, data, OS e cadastro como o resto da tela
+ui|tests/domain-access-history.test.ts#o histórico nomeia o perfil e o setor já excluídos pelo que o servidor manda
 ui|tests/domain-access-history.test.ts#resultado do histórico soma as negativas repetidas
 ui|tests/domain-access-history.test.ts#rótulo do histórico: próprio, do catálogo de permissões ou da ação antiga
 ui|tests/domain-access-history.test.ts#toda ação gravada no histórico de acessos tem rótulo legível, sem repetir
+ui|tests/domain-access.test.ts#a recusa 400 em people mostra o motivo do servidor: E-mail inválido
+ui|tests/domain-access.test.ts#a recusa 400 em people mostra o motivo do servidor: Use uma senha temporária diferente do login
+ui|tests/domain-access.test.ts#a recusa 400 em sectors mostra o motivo do servidor: Use letras ou números no nome do setor
+ui|tests/domain-access.test.ts#a recusa 404 em sectors mostra o motivo do servidor: Setor não encontrado
+ui|tests/domain-access.test.ts#a recusa 409 em people mostra o motivo do servidor: Login ou e-mail em uso
+ui|tests/domain-access.test.ts#a recusa 409 em profiles mostra o motivo do servidor: Já existe um perfil com esse nome
+ui|tests/domain-access.test.ts#a recusa 409 em sectors mostra o motivo do servidor: Setor em uso por equipes ou regras pessoais
+ui|tests/domain-access.test.ts#a recusa 409 em teams mostra o motivo do servidor: Já existe uma equipe com esse nome nesse setor
 ui|tests/domain-access.test.ts#cadastro > perfil e equipes da pessoa
 ui|tests/domain-access.test.ts#cadastro > rótulos do escopo
 ui|tests/domain-access.test.ts#cadastro > seleção de ids
@@ -650,6 +683,8 @@ ui|tests/domain-access.test.ts#mensagens de erro da administração
 ui|tests/domain-access.test.ts#regras de acesso > acesso herdado de equipes e perfil
 ui|tests/domain-access.test.ts#regras de acesso > applyRule substitui só a regra do mesmo escopo
 ui|tests/domain-access.test.ts#regras de acesso > isAllowed usa a exceção da mesma permissão e setor, senão a base
+ui|tests/domain-access.test.ts#regras de acesso > num setor só aparecem as permissões que valem por setor
+ui|tests/domain-access.test.ts#regras de acesso > num setor só aparecem os módulos que abrem por setor
 ui|tests/domain-access.test.ts#regras de acesso > setAllowed grava só a diferença para a base
 ui|tests/domain-access.test.ts#rótulo da ação ou a própria chave
 ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > a ficha publicada da peça vem primeiro e é o padrão; escolhida, a peça fica fora do pedido e não ganha rascunho
@@ -676,7 +711,7 @@ ui|tests/domain-costs.test.ts#oferta > offerPrice por modo
 ui|tests/domain-costs.test.ts#oferta > offerPrice preserva o preço convertido só para a mesma referência
 ui|tests/domain-costs.test.ts#oferta > switchMode para desconto converte o preço até a referência
 ui|tests/domain-costs.test.ts#oferta > switchMode para preço e margem
-ui|tests/domain-costs.test.ts#settingChanges > percentual acima de 100% ou texto inválido anula tudo
+ui|tests/domain-costs.test.ts#settingChanges > percentual acima de 100% ou valor acima do teto anula tudo, com o campo e o motivo de cada um
 ui|tests/domain-costs.test.ts#settingChanges > referência zero é inválida
 ui|tests/domain-costs.test.ts#settingChanges > só os campos alterados, inclusive taxa fixa zero e texto vazio
 ui|tests/domain-costs.test.ts#settingChanges > valores iguais não geram mudança
@@ -724,6 +759,7 @@ ui|tests/domain-engineering.test.ts#plano do laser > lote válido entre 1 e o ma
 ui|tests/domain-engineering.test.ts#plano do laser > peças com corte no roteiro ou com parâmetros
 ui|tests/domain-material-file.test.ts#conferência do arquivo > cabeçalho e colunas obrigatórios
 ui|tests/domain-material-file.test.ts#conferência do arquivo > códigos repetidos apontam as linhas
+ui|tests/domain-material-file.test.ts#conferência do arquivo > o código compara como o servidor, sem caixa nem acento: o já cadastrado com outra grafia não é material novo
 ui|tests/domain-material-file.test.ts#conferência do arquivo > resultado de cada linha
 ui|tests/domain-material-file.test.ts#leitura do CSV > BOM fora do início faz parte do campo
 ui|tests/domain-material-file.test.ts#leitura do CSV > BOM inicial e finais de linha do Windows e do Mac antigo
@@ -740,11 +776,10 @@ ui|tests/domain-operations.test.ts#montagem > componentes que limitam a capacida
 ui|tests/domain-operations.test.ts#montagem > faltas para separar kits
 ui|tests/domain-operations.test.ts#montagem > textos de falta e de separação
 ui|tests/domain-operations.test.ts#movimentos de peças > descrição da operação
-ui|tests/domain-operations.test.ts#movimentos de peças > estorno uma única vez e nunca de estorno
 ui|tests/domain-operations.test.ts#movimentos de peças > fora de pronta só há inventário, ajuste para mais e perda
 ui|tests/domain-operations.test.ts#movimentos de peças > lança peças quem tem stock.write ou é administrador
 ui|tests/domain-operations.test.ts#movimentos de peças > lugar atual das peças
-ui|tests/domain-operations.test.ts#movimentos de peças > movimentos de sistema não são estornados pela tela
+ui|tests/domain-operations.test.ts#movimentos de peças > o estorno de peças aparece só quando o servidor diz que o lançamento ainda se estorna
 ui|tests/domain-operations.test.ts#movimentos de peças > o movimento de sistema diz qual OS recebeu ou mandou as peças
 ui|tests/domain-operations.test.ts#movimentos de peças > rótulo da peça mostra a etapa ou pronta
 ui|tests/domain-operations.test.ts#movimentos de peças > rótulos, operações manuais e fluxos
@@ -805,6 +840,7 @@ ui|tests/domain-production.test.ts#intenção de criar OS > rejeita nulo
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita produto inválido
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita quantidade zero
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita versão zero
+ui|tests/domain-production.test.ts#kanban > as raias seguem a ordem dos roteiros, e não a da primeira OS lida
 ui|tests/domain-production.test.ts#kanban > chave da raia
 ui|tests/domain-production.test.ts#kanban > raias do produto vêm depois das peças mesmo com o mesmo nome
 ui|tests/domain-production.test.ts#kanban > raias por etapa e concluídos pela última etapa do roteiro inteiro
@@ -824,6 +860,7 @@ ui|tests/engineering-conversion.test.tsx#a peça com ficha publicada usa essa fi
 ui|tests/engineering-conversion.test.tsx#a quantidade inválida não sai da tela e a recusa diz de qual peça é; cancelar volta à ficha
 ui|tests/engineering-conversion.test.tsx#quem não edita fichas não vê a conversão
 ui|tests/engineering-conversion.test.tsx#só converte a última versão do formato antigo, e só quem edita fichas
+ui|tests/engineering-draft.test.tsx#a quantidade digitada na ficha corta a 3ª casa enquanto se digita e mostra a vírgula
 ui|tests/engineering-draft.test.tsx#o rascunho com mais de duas casas retomado e publicado grava antes o valor arredondado
 ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depois de confirmar
 ui|tests/engineering-draft.test.tsx#o rascunho já com duas casas retomado e publicado não grava de novo
@@ -835,6 +872,8 @@ ui|tests/engineering-editor.test.tsx#a etapa nova digitada numa linha antiga vir
 ui|tests/engineering-editor.test.tsx#a etapa sem setor pede setor e a ficha só publica com setor
 ui|tests/engineering-editor.test.tsx#a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tempo calculado do corte
 ui|tests/engineering-editor.test.tsx#a peça nova leva só a peça e a quantidade por kit; a linha antiga sem etapas passa a seguir a ficha da peça
+ui|tests/engineering-editor.test.tsx#a quantidade por kit da peça tem o teto do servidor: acima de 100.000 fica marcada, com o teto no aviso, e nada sai
+ui|tests/engineering-editor.test.tsx#a quantidade por kit da peça é inteira: esvazia, não põe zero à esquerda e nunca troca o que se digitou
 ui|tests/engineering-editor.test.tsx#adiciona o item ao fim da composição mista e permite trocar seu tipo no lugar
 ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as alterações da composição
 ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicação e preserva somente o rascunho salvo
@@ -853,11 +892,15 @@ ui|tests/engineering-part.test.tsx#a peça republicada lista os produtos que usa
 ui|tests/engineering-part.test.tsx#a versão publicada mostra os insumos, onde são consumidos e o custo por peça
 ui|tests/engineering-part.test.tsx#o cartão da etapa cria o insumo já consumido nela
 ui|tests/engineering-part.test.tsx#o rascunho da peça com mais de duas casas retomado e publicado grava antes o valor arredondado
+ui|tests/engineering-part.test.tsx#peças por placa tem o teto do servidor: acima de 100.000 fica marcada e nada sai com número diferente do digitado
+ui|tests/engineering-part.test.tsx#peças por placa é inteira a partir de 1: o zero fica marcado e o rascunho não sai
 ui|tests/engineering-part.test.tsx#quem não publica fichas vê os produtos desatualizados sem o botão
 ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem material, e grava rascunho e publicação
 ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
 ui|tests/engineering-subproduct.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
 ui|tests/engineering-subproduct.test.tsx#quem não abre Custos não consulta o custo calculado
+ui|tests/entry-form.test.tsx#a nova tentativa apaga a mensagem da anterior enquanto grava: só fica a da última ação
+ui|tests/entry-form.test.tsx#a área guarda a confirmação quando a última ação tira o formulário da tela
 ui|tests/factory-dashboard.test.tsx#etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças
 ui|tests/factory-dashboard.test.tsx#o painel mostra o alerta de estoque negativo com material, OS e quanto falta
 ui|tests/factory-dashboard.test.tsx#operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero
@@ -873,13 +916,17 @@ ui|tests/industrial.test.tsx#Painel permite repetir uma consulta indisponível
 ui|tests/industrial.test.tsx#Planejamento permite repetir uma consulta indisponível
 ui|tests/industrial.test.tsx#Terceiros permite repetir uma consulta indisponível
 ui|tests/industrial.test.tsx#Vendas permite repetir uma consulta indisponível
+ui|tests/industrial.test.tsx#a divergência conciliada confirma depois que o formulário sai da tela
 ui|tests/industrial.test.tsx#a origem de um estorno no painel abre a compra correspondente
+ui|tests/industrial.test.tsx#a última conferência do intermediário confirma mesmo sem restante a conferir
 ui|tests/industrial.test.tsx#abre o lote indicado no painel, discrimina a unidade e repõe perdas antes da entrega final
 ui|tests/industrial.test.tsx#atualizar resumo relê o consumo da semana
 ui|tests/industrial.test.tsx#compras filtram período e fornecedor e estornam pela origem
 ui|tests/industrial.test.tsx#conferências do intermediário mostram data, conferente e quantidades, sem o código interno
 ui|tests/industrial.test.tsx#consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura
 ui|tests/industrial.test.tsx#correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa
+ui|tests/industrial.test.tsx#corrigir conferência apaga a recusa anterior quando a recontagem muda
+ui|tests/industrial.test.tsx#corrigir conferência avisa o total acima do lote e a recontagem igual antes de confirmar
 ui|tests/industrial.test.tsx#custos exigem taxas por etapa e identificam material sem compra
 ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes pela OS e libera o restante
 ui|tests/industrial.test.tsx#lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva
@@ -895,7 +942,9 @@ ui|tests/industrial.test.tsx#terceiros exibem remessa parcial e lançam o retorn
 ui|tests/industrial.test.tsx#terceiros somam as perdas do lote e mostram datas no formato brasileiro
 ui|tests/industrial.test.tsx#vendas abre inventário inicial e filtra o histórico
 ui|tests/intermediate-cost.test.tsx#a OS de subproduto traz a estimativa preenchida com o custo calculado da ficha
+ui|tests/intermediate-cost.test.tsx#a estimativa registrada confirma mesmo depois que o formulário sai da tela
 ui|tests/intermediate-cost.test.tsx#o administrador corrige a estimativa da OS aberta, com motivo
+ui|tests/intermediate-cost.test.tsx#o consumo vinculado mostra a OS pelo número, nunca pelo identificador interno
 ui|tests/intermediate-cost.test.tsx#sem administração, ou com a OS encerrada, a correção da estimativa não aparece
 ui|tests/item-photo.test.tsx#a foto salva que não carrega oferece Tentar novamente e aparece na nova consulta
 ui|tests/item-photo.test.tsx#descarta a leitura com erro sem reenviar a seleção anterior
@@ -906,6 +955,7 @@ ui|tests/kanban.test.tsx#Estornar pede confirmação, devolve as peças e marca 
 ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza
 ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#a perda de acesso à peça entre a lista e o detalhe permite voltar ao quadro
+ui|tests/kanban.test.tsx#a recusa do apontamento marca só o campo recusado até o valor mudar
 ui|tests/kanban.test.tsx#apontamento registra só a perda da etapa e mostra as perdas no histórico
 ui|tests/kanban.test.tsx#apontar excedente fora da última etapa pergunta se segue ou vai para o estoque e envia a escolha
 ui|tests/kanban.test.tsx#apontar sem mexer envia lista vazia
@@ -920,14 +970,18 @@ ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e most
 ui|tests/kanban.test.tsx#na última etapa o excedente vai para o estoque sem perguntar
 ui|tests/kanban.test.tsx#o apontamento já traz os materiais da etapa com o previsto e envia o real corrigido
 ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto, informativos e números da etapa
+ui|tests/kanban.test.tsx#o aviso do excedente acima do lote some ao corrigir a quantidade
 ui|tests/kanban.test.tsx#o cartão da etapa seguinte mostra 5 do estoque
 ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
+ui|tests/kanban.test.tsx#o consumo real abre com vírgula decimal e envia o valor canônico
+ui|tests/kanban.test.tsx#o estorno confirmado tira a recusa do estorno anterior
 ui|tests/kanban.test.tsx#o histórico da etapa mostra o excedente do apontamento que se estorna
 ui|tests/kanban.test.tsx#o histórico da fábrica marca o apontamento estornado
 ui|tests/kanban.test.tsx#o histórico de apontamentos fica oculto para quem só aponta
 ui|tests/kanban.test.tsx#o histórico de apontamentos mostra o excedente e o destino dele
 ui|tests/kanban.test.tsx#o previsto exato do servidor substitui o estimado
 ui|tests/kanban.test.tsx#o previsto exato pede o material do excedente
+ui|tests/kanban.test.tsx#os rótulos do consumo real têm espaço entre si no cartão da etapa
 ui|tests/kanban.test.tsx#quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas
 ui|tests/kanban.test.tsx#recusa do estorno mostra a mensagem do servidor
 ui|tests/kanban.test.tsx#uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave
@@ -946,10 +1000,15 @@ ui|tests/lint-rules.test.ts#lint do front > reprova soma, desconto e texto de di
 ui|tests/material-preview.test.tsx#abre e corrige o arquivo de prévia
 ui|tests/material-preview.test.tsx#prévia de materiais por linha
 ui|tests/material-totals.test.tsx#a OS antiga mostra só o consumo apontado
+ui|tests/material-totals.test.tsx#a OS de intermediário liberada mostra o por unidade do intermediário
 ui|tests/material-totals.test.tsx#a OS mostra a baixa automática e o ajuste em separado
+ui|tests/material-totals.test.tsx#o material com falta mostra o reservado e a falta que resta
 ui|tests/new-unit-dialog.test.tsx#Esc tira o foco do ⓘ da família, e as outras teclas não
 ui|tests/new-unit-dialog.test.tsx#no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma
 ui|tests/new-unit-dialog.test.tsx#o erro do servidor fica na janela e Cancelar fecha sem escolher unidade
+ui|tests/outsourcing.test.tsx#a busca recusada mostra o motivo do servidor junto do campo, e Terceiros fica de pé
+ui|tests/outsourcing.test.tsx#a remessa recusada depois de uma gravada tira a confirmação anterior: só fica a mensagem da última ação
+ui|tests/outsourcing.test.tsx#o lote de 1 kit diz cada número no singular
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D1: shared não depende de contexto
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D2: import do interior de outro contexto, pelo pacote ou por caminho relativo
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D4: contexto não depende do shell, e o shell depende de todos
@@ -957,6 +1016,10 @@ ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D5: depend�
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > aceita o grafo válido
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto exporta só o index.ts, com o nome da pasta
 ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
+ui|tests/planning.test.tsx#Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits
+ui|tests/planning.test.tsx#a ficha aberta por um link que não existe mostra o motivo do servidor, e o Planejamento fica de pé
+ui|tests/planning.test.tsx#a reposição recusada mostra o motivo do servidor junto do formulário, e o Planejamento fica de pé
+ui|tests/planning.test.tsx#o resultado da reposição mostra as quantidades com vírgula e a unidade do material
 ui|tests/production-intents.test.ts#apontamento offline aceita ajuste de sobra negativo
 ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
 ui|tests/production-intents.test.ts#apontamento só de excedente entra na fila offline
@@ -967,8 +1030,11 @@ ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após pe
 ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
 ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
 ui|tests/production.test.tsx#a OS de intermediário continua pedindo o custo total
+ui|tests/production.test.tsx#a OS em rascunho mostra o poupado pelas peças do estoque ao lado do necessário
+ui|tests/production.test.tsx#a OS encerrada mostra o reservado, o consumido, a perda e o devolvido
 ui|tests/production.test.tsx#a OS impressa lista o roteiro do produto depois das peças
 ui|tests/production.test.tsx#a OS lista os apontamentos por peça e etapa e estorna o apontamento errado
+ui|tests/production.test.tsx#a OS recusada pelo servidor mostra o motivo e volta à lista
 ui|tests/production.test.tsx#a OS sem saldo mostra o necessário, o disponível e a falta, também antes de criar
 ui|tests/production.test.tsx#a aba Consumo mostra as peças do estoque e o R$ só para quem vê custos
 ui|tests/production.test.tsx#a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira
@@ -976,6 +1042,9 @@ ui|tests/production.test.tsx#a fila de divergências abre a OS correspondente
 ui|tests/production.test.tsx#a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade
 ui|tests/production.test.tsx#a liberação recusada por falta oferece liberar mesmo assim e a OS mostra a falta
 ui|tests/production.test.tsx#a linha do material expande o detalhe por etapa e a linha Encerramento
+ui|tests/production.test.tsx#a linha do tempo da OS encerrada vai da criação à liberação e ao encerramento
+ui|tests/production.test.tsx#a quantidade da Nova OS para no teto e a recusa da prévia aparece junto do campo
+ui|tests/production.test.tsx#a recusa da conferência anterior some enquanto a nova entrada grava
 ui|tests/production.test.tsx#consulta a diferença do custeio no encerramento da produção conferida
 ui|tests/production.test.tsx#criação rejeitada libera a correção dos dados para uma nova tentativa
 ui|tests/production.test.tsx#dois acionamentos antes da resposta enviam uma só criação e liberação
@@ -987,6 +1056,7 @@ ui|tests/production.test.tsx#listas e detalhe permitem tentar novamente, incluin
 ui|tests/production.test.tsx#material com parte sem custo mostra o R$ e avisa a parte sem custo
 ui|tests/production.test.tsx#material sem custo mostra sem custo
 ui|tests/production.test.tsx#o aviso do estorno de uma peça fica no singular
+ui|tests/production.test.tsx#o saldo de 1 kit na conferência fica no singular
 ui|tests/production.test.tsx#o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Consumo
 ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa consulta, criação e liberação
 ui|tests/production.test.tsx#ordem sem matéria-prima informa que a ficha dispensa reserva
@@ -996,19 +1066,30 @@ ui|tests/production.test.tsx#sem orders.correct a OS lista os apontamentos sem E
 ui|tests/production.test.tsx#sem orders.data.costs a aba mostra só quantidades
 ui|tests/purchases-summary.test.tsx#Alterar preço grava o preço digitado em reais e relê o preço em uso
 ui|tests/purchases-summary.test.tsx#Alterar preço mostra a recusa do servidor
+ui|tests/purchases-summary.test.tsx#compra nova do mesmo preço unitário tira o aviso, e ele não volta sem ninguém salvar preço
+ui|tests/purchases-summary.test.tsx#o aviso de que a compra continua valendo some quando o preço em uso muda, como depois do estorno dela
 ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista
 ui|tests/purchases-summary.test.tsx#o resumo de compras mostra último preço e custo médio em reais
 ui|tests/purchases-summary.test.tsx#o resumo mostra o preço em uso com a origem; sem o campo de preços, não mostra preço nenhum
 ui|tests/purchases-summary.test.tsx#o subproduto com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar
 ui|tests/purchases-summary.test.tsx#se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar
+ui|tests/purchases.test.tsx#a compra aberta por um link que não existe avisa, e o resto de Compras fica de pé
 ui|tests/purchases.test.tsx#a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados
+ui|tests/purchases.test.tsx#as compras e o resumo mostram a quantidade com vírgula e a unidade do material
+ui|tests/purchases.test.tsx#compra de valor total R$ 0,00 é recusada antes de enviar, com o campo marcado; R$ 0,01 grava
+ui|tests/purchases.test.tsx#o estorno de compra confirma mesmo depois de o formulário sair da tela
+ui|tests/purchases.test.tsx#o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras fica de pé
 ui|tests/purchases.test.tsx#o histórico de compras anda para as mais antigas pelo cursor e volta às mais recentes
+ui|tests/purchases.test.tsx#só a confirmação da última ação fica na tela: a compra registrada e cada estorno tiram a anterior
 ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de recarregar e descarta só na confirmação
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação
 ui|tests/reload-tab.test.tsx#formulário enviado ou fechado não conta como alteração pendente
 ui|tests/reload-tab.test.tsx#no modo estrito a janela de confirmação abre uma vez só
 ui|tests/sale-terms.test.ts#resume só as taxas configuradas e o líquido, arredondando cada percentual ao centavo
+ui|tests/sales.test.tsx#a busca recusada mostra o motivo do servidor junto do filtro, e o resto de Vendas fica de pé
+ui|tests/sales.test.tsx#a expedição de 1 kit diz cada número no singular
+ui|tests/sales.test.tsx#a venda de R$ 0,00 só é enviada como venda grátis depois de confirmada; com total maior, sem janela
 ui|tests/sales.test.tsx#abre a expedição apontada pela Gestão quando uma venda tem duas saídas
 ui|tests/sales.test.tsx#cancela uma reserva, recupera a leitura de expedições e explica o histórico legado
 ui|tests/sales.test.tsx#escolher produto e canal já traz o preço sugerido e calcula as taxas, e o preço continua editável
@@ -1020,6 +1101,9 @@ ui|tests/sales.test.tsx#registra uma venda e consulta o total no histórico
 ui|tests/sales.test.tsx#seleciona a venda, expede e registra estorno e inspeção independentes
 ui|tests/sales.test.tsx#trocar Canal remove o preço negociado e a referência da venda
 ui|tests/sales.test.tsx#trocar Produto remove o preço negociado e a referência da venda
+ui|tests/shared.test.tsx#a entrada que cobre a falta soma o estoque negativo
+ui|tests/shared.test.tsx#a leitura recusada com o motivo do servidor guarda o motivo; a lista paginada fica de pé, vazia e com o aviso
+ui|tests/shared.test.tsx#a memória do custo quebra o nome longo dentro da caixa
 ui|tests/shared.test.tsx#a mensagem do domínio vem só do corpo do contrato; o corpo padrão do servidor usa o texto da tela
 ui|tests/shared.test.tsx#comando idempotente > a intenção fica codificada no armazenamento e a gravada sem codificar ainda é lida
 ui|tests/shared.test.tsx#comando idempotente > intenção fora do formato não chega ao armazenamento nem ao servidor
@@ -1036,6 +1120,7 @@ ui|tests/shared.test.tsx#decimal > positivo exige um dígito diferente de zero
 ui|tests/shared.test.tsx#dinheiro preserva centavos além do inteiro seguro
 ui|tests/shared.test.tsx#formatos e chaves > chave pelo conteúdo numera as repetições
 ui|tests/shared.test.tsx#formatos e chaves > quantidade agrupa milhares e corta zeros finais
+ui|tests/shared.test.tsx#o campo recusado tem a borda de erro do base.css, sem regra repetida nos contextos
 ui|tests/shared.test.tsx#o pedido nunca sai de /api/ na própria origem
 ui|tests/shared.test.tsx#preço em uso > ao salvar, diz quando a compra continua valendo no lugar do preço digitado
 ui|tests/shared.test.tsx#preço em uso > mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado
@@ -1050,6 +1135,7 @@ ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'sales', saleId: 
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'stock', materialId: 'mdf' }
 ui|tests/shared.test.tsx#rotas na URL > parâmetros inválidos caem na página-base
 ui|tests/shared.test.tsx#toda ação operacional do catálogo do banco tem rótulo
+ui|tests/shared.test.tsx#toda tabela rola na própria caixa e a célula não parte palavra
 ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS, a conferência e a pessoa no extrato do intermediário
@@ -1063,7 +1149,7 @@ ui|tests/stock.test.tsx#atalho para subproduto abre a aba correta, sua foto, um 
 ui|tests/stock.test.tsx#conflito descarta a tentativa recusada e consulta o saldo atualizado
 ui|tests/stock.test.tsx#consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada
 ui|tests/stock.test.tsx#consumo no corte mostra a baixa e protege o vínculo com a OS
-ui|tests/stock.test.tsx#custo com três casas é recusado antes de enviar
+ui|tests/stock.test.tsx#custo com três casas tem a 3ª cortada enquanto se digita
 ui|tests/stock.test.tsx#encerramento identifica a OS e a quantidade liberada no extrato
 ui|tests/stock.test.tsx#entrada decimal e estorno confirmado conservam valor e origem
 ui|tests/stock.test.tsx#erro de consulta permite nova tentativa e trata lista vazia ou material inativo
@@ -1073,8 +1159,10 @@ ui|tests/stock.test.tsx#inventário inicial por etapa envia etapa e custo
 ui|tests/stock.test.tsx#material com disponível negativo mostra Estoque negativo em destaque
 ui|tests/stock.test.tsx#material com saldo positivo não mostra o alerta de estoque negativo
 ui|tests/stock.test.tsx#mostra a conferência, a OS e o responsável pela entrada de produção interna
+ui|tests/stock.test.tsx#o estorno de peças confirma depois que o formulário sai da linha
 ui|tests/stock.test.tsx#o extrato nomeia a devolução de apontamento
 ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
+ui|tests/stock.test.tsx#o lançamento de peças que o servidor diz não se estornar fica sem Estornar movimento
 ui|tests/stock.test.tsx#o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque
 ui|tests/stock.test.tsx#o subproduto com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
@@ -1084,6 +1172,8 @@ ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registra
 ui|tests/stock.test.tsx#responsável do estoque sem administração lança e estorna peças
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
 ui|tests/stock.test.tsx#uma resposta perdida conserva a intenção após recarregar, incluindo o estorno
+ui|tests/subproduct-order.test.tsx#a OS de subproduto mostra o por unidade na unidade do subproduto, e não por kit
+ui|tests/subproduct-order.test.tsx#a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de subproduto
 ui|tests/subproduct-order.test.tsx#a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece
 ui|tests/subproduct-order.test.tsx#a OS liberada com falta da placa pintada cria a OS de subproduto com a falta arredondada para cima
 ui|tests/tenant.test.ts#endereço sem empresa não inicia login, e falha da API não vira empresa
@@ -1091,16 +1181,20 @@ ui|tests/tenant.test.ts#o endereço leva à empresa e ao realm do seu login
 ui|tests/ui.test.tsx#Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada
 ui|tests/ui.test.tsx#UI-A1 carregamento, equipe, lista vazia, erro e saída
 ui|tests/ui.test.tsx#UI-E2 cadastros, rascunho e histórico consultável
+ui|tests/ui.test.tsx#a nova OS pelo endereço só abre para quem cria OS
 ui|tests/ui.test.tsx#entrada indisponível e conta suspensa
 ui|tests/ui.test.tsx#estação de turno identifica o portal e o módulo em uso
 ui|tests/ui.test.tsx#inicialização OIDC, renovação e saída
 ui|tests/ui.test.tsx#login indisponível
 ui|tests/ui.test.tsx#o item Equipe só aparece para quem tem algum setor para consultar
+ui|tests/ui.test.tsx#o nome longo de setor quebra na Equipe e nos Setores
 ui|tests/ui.test.tsx#seleção de unidade, setores e revogação
 ui|tests/unit-field-projections.test.tsx#a navegação usa as ações de leitura e escrita válidas para a unidade
 ui|tests/unit-field-projections.test.tsx#compras exibe fornecedores, materiais e quantidades quando o gasto está oculto
 ui|tests/unit-field-projections.test.tsx#lote liberado mantém a data de liberação com preço oculto
 ui|tests/unit-field-projections.test.tsx#remessa sem valores conserva lotes e histórico físico
+ui|tests/user-administration.test.tsx#a busca de integrante recusada mostra o motivo e mantém a equipe
+ui|tests/user-administration.test.tsx#a busca de pessoa recusada mostra o motivo e não a lista vazia
 ui|tests/user-administration.test.tsx#a busca de pessoas vai ao servidor e avisa quando a lista falha
 ui|tests/user-administration.test.tsx#a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores
 ui|tests/user-administration.test.tsx#a primeira pessoa da lista não toma o lugar de uma escolhida antes de o efeito rodar
@@ -1119,12 +1213,19 @@ ui|tests/user-administration.test.tsx#informa recusa 400 sem atualizar os dados 
 ui|tests/user-administration.test.tsx#informa recusa 403 sem atualizar os dados localmente
 ui|tests/user-administration.test.tsx#informa recusa 500 sem atualizar os dados localmente
 ui|tests/user-administration.test.tsx#informa recusa 503 sem atualizar os dados localmente
+ui|tests/user-administration.test.tsx#na unidade inteira vem marcado só o que vale nela, e marcar grava a regra pessoal da unidade
+ui|tests/user-administration.test.tsx#num setor a ação que só vale na unidade inteira não aparece
+ui|tests/user-administration.test.tsx#num setor o módulo que só abre na unidade inteira não aparece marcado
 ui|tests/user-administration.test.tsx#não apresenta cadastros, prévias ou operações quando a leitura falha
+ui|tests/user-administration.test.tsx#o campo do setor novo fica travado enquanto o cadastro não responde
 ui|tests/user-administration.test.tsx#o histórico de acessos mostra quem fez o quê, soma negativas e pagina para trás
 ui|tests/user-administration.test.tsx#o histórico indisponível oferece nova tentativa
+ui|tests/user-administration.test.tsx#o nome de setor ou de equipe recusado fica marcado até mudar
 ui|tests/user-administration.test.tsx#o perfil escolhido já marca os acessos dele, e a ficha envia o perfil
 ui|tests/user-administration.test.tsx#o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê
 ui|tests/user-administration.test.tsx#o setor cadastra os parâmetros do cartão da etapa e a marca de corte a laser
+ui|tests/user-administration.test.tsx#o setor recusado fica no campo e o reenvio leva a mesma chave
+ui|tests/user-administration.test.tsx#os setores da sessão mudam e Permissões relê o diretório mantendo o rascunho
 ui|tests/user-administration.test.tsx#preserva a edição do usuário e orienta como conferir a gravação após um 503
 ui|tests/user-administration.test.tsx#preserva o formulário na recusa e recarrega a ficha do servidor
 ui|tests/user-administration.test.tsx#remove a exceção de todos os setores sem descartar a regra específica
@@ -1136,6 +1237,7 @@ ui|tests/user-administration.test.tsx#vem marcado o que a equipe concede e Marca
 ui|tests/workbook-production.test.tsx#confere lote, quantidades e roteiro impresso contra as doze linhas da ordem selecionada no Excel
 ui|tests/workbook-production.test.tsx#confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel
 unit|erp.AdministrationRulesTest#aCreationReplaysTheSavedRecordAndRefusesAnIdTakenElsewhere
+unit|erp.AdministrationRulesTest#aNameInAnAuditTargetKeepsItsSlashEncoded
 unit|erp.AdministrationRulesTest#aNewPersonNeedsALoginAndAPasswordAndAProfileNameIsUnique
 unit|erp.AdministrationRulesTest#aSectorChangeKeepsWhatItDoesNotNameAndCleansTheParameters
 unit|erp.AdministrationRulesTest#aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent
@@ -1159,6 +1261,7 @@ unit|erp.AdministrationRulesTest#rulesAreUniqueKnownAndDecided
 unit|erp.AdministrationRulesTest#sectorCodeComesFromTheNameWithoutAccentsOrSpaces
 unit|erp.AdministrationRulesTest#staleRevisionsAreConflicts
 unit|erp.AdministrationRulesTest#teamsBelongToASectorOfThePlant
+unit|erp.AdministrationRulesTest#theTemporaryPasswordDiffersFromTheLogin
 unit|erp.AuthorityTest#aRouteWithoutProjectionNeedsTheWholeModuleWithEveryField
 unit|erp.AuthorityTest#aWholeRecordRouteNeedsTheModuleOrTheAdministrator
 unit|erp.AuthorityTest#authorityKeepsTheFactsItWasBuiltFrom
@@ -1194,6 +1297,7 @@ unit|erp.CostRollupTest#theSubproductGoesUpWithFullPrecision
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
 unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
 unit|erp.CostRulesTest#approvedExcessLowersTheFinalUnitCost
+unit|erp.CostRulesTest#channelAndPriceChangesAreAuditedAsFields
 unit|erp.CostRulesTest#channelChangesValidateNameAndRatesBeforeSaving
 unit|erp.CostRulesTest#channelPercentagesTakeUpToTwoDecimals
 unit|erp.CostRulesTest#hiddenFieldsLeaveOnlyTheRecipe
@@ -1290,6 +1394,7 @@ unit|erp.FoundationRulesTest#unavailableDependencyAnswers503WithMessage
 unit|erp.ItemSheetStepsTest#theCuttingStepOfThePartAddsItsTimeToTheCalculatedCut
 unit|erp.ItemSheetStepsTest#thePartStepTakesTimeAndInfoButNoMaterial
 unit|erp.ItemSheetStepsTest#theSubproductStepTakesNoMaterialEither
+unit|erp.KernelInputsTest#aCeilingIsAlsoWrittenAsTheScreenWritesAmounts
 unit|erp.KernelInputsTest#aCeilingIsWrittenInBillions
 unit|erp.KernelInputsTest#aPeriodStartsNoLaterThanItEnds
 unit|erp.KernelInputsTest#businessDatesStayBetween2000AndToday
@@ -1360,12 +1465,16 @@ unit|erp.PartSheetTest#whatIsTypedInThePartSheetTakesAtMostTwoPlaces
 unit|erp.PermissionRulesTest#aJoiningMemberKeepsTheRulesItsLegacyRecordShows
 unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit
 unit|erp.PermissionRulesTest#oldActionsTranslateToTheCatalogAndBack
+unit|erp.PermissionRulesTest#onlySomePermissionsHoldInASector
 unit|erp.PermissionRulesTest#ordersCorrectUnitFollowsTheCorrectionRoutes
 unit|erp.PermissionRulesTest#outsourcingWriteUnitNeedsTheWholeUnitAndEveryOutsourcingField
 unit|erp.PermissionRulesTest#revisionHashesACanonicalTextOfEverythingThatDefinesTheAuthority
+unit|erp.PermissionRulesTest#revisionIgnoresTheSectorListOfTheUnit
 unit|erp.PermissionRulesTest#summaryListsGrantedActionsAndWhereTheyHold
 unit|erp.PermissionRulesTest#summaryNamesEachModuleAndItsGrantedActions
+unit|erp.PermissionRulesTest#summaryShowsSectorGrantsOnlyForModulesThatOpenBySector
 unit|erp.PermissionRulesTest#theCatalogOnlyListsKeysThatSomethingChecks
+unit|erp.PermissionRulesTest#theCatalogTellsWhichModulesOpenBySector
 unit|erp.PermissionRulesTest#unitSuffixesNeedTheWholeUnitAndEveryFieldOfFullRecordModules
 unit|erp.PermissionRulesTest#workContextTravelsWithEachUnitItsMenuAndItsRevision
 unit|erp.PermissionRulesTest#writeUnitIsOnlyForFullRecordModules
@@ -1436,8 +1545,10 @@ unit|erp.RouteTest#materialsAreOnlyTheMaterialParameters
 unit|erp.RouteTest#minutesSumOnlyTheTimeParameters
 unit|erp.RoutingRulesTest#aRepeatedKeyIsAcceptedOnlyWithTheSameData
 unit|erp.RoutingRulesTest#aReversedLastStepGivesBackItsCompletedParts
+unit|erp.RoutingRulesTest#aShortOrderShowsWhatWasReservedAndWhatIsMissing
 unit|erp.RoutingRulesTest#acceptsProductStepReportsWithinBalance
 unit|erp.RoutingRulesTest#anIntermediateConferenceTakesApprovedAndLostFromTheRoute
+unit|erp.RoutingRulesTest#columnsFollowTheRoutesAndNotTheFirstOrderRead
 unit|erp.RoutingRulesTest#eachStepReceivesWhatThePreviousOneCompleted
 unit|erp.RoutingRulesTest#finalColumnHoldsOnlyFinishedKitsWhenThereIsAProductRoute
 unit|erp.RoutingRulesTest#finishedFollowsTheLastProductStepWithLosses
@@ -1503,6 +1614,7 @@ unit|erp.StageProjectionTest#thePlannedIsReadOnlyFromAVisibleStep
 unit|erp.StageProjectionTest#theResponsibleIsTheLatestReportThatWasNotReversed
 unit|erp.StageProjectionTest#unknownSectorAndWithoutMatchOnlyWholePlantSees
 unit|erp.StageProjectionTest#unknownSectorFallsBackToTheName
+unit|erp.StageRatesTest#changedRatesAreAuditedByStage
 unit|erp.StageRatesTest#keepsCentsAndRejectsMoreDecimalsOrInvalidNames
 unit|erp.StageReversalOrderTest#aReportOfAnotherStepOrPieceDoesNotHoldTheReversal
 unit|erp.StageReversalOrderTest#anOlderReportOfTheStepIsReversedOnlyAfterTheNewerOnes
@@ -1521,6 +1633,7 @@ unit|erp.StockPartsRulesTest#noNeedWithoutLotPartOrProduct
 unit|erp.StockPartsRulesTest#onlyNewPartsOfAProductOrderAreReceived
 unit|erp.StockPartsRulesTest#readyStockCountsInKitsButNotInCompletedParts
 unit|erp.StockPartsRulesTest#readyStockPaysTheBoxOfTheKitsItCompletes
+unit|erp.StockPartsRulesTest#receivedKitsTakeTheOrdersPartsUpToWhatItHas
 unit|erp.StockPartsRulesTest#releaseReservesOnlyWhatStockDoesNotCover
 unit|erp.StockPartsRulesTest#releaseSparesWhatStockCovers
 unit|erp.StockPartsRulesTest#reportsNeverPayTheBoxOfReadyStockKits
@@ -1562,6 +1675,7 @@ unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissi
 unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
 unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod
+unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseWorthNothingIsRefusedAndOneCentIsAccepted
 unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetHasACalculatedPriceInUse
 unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
 unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndNamesThePreviousValue
@@ -1621,6 +1735,7 @@ unit|erp.stock.domain.PartStageRulesTest#stageNamesLeaveOutTheLastStepOfEachRout
 unit|erp.stock.domain.PartStageRulesTest#stageRowsShowTheAverageOnlyWithCosts
 unit|erp.stock.domain.PartStageRulesTest#stagesOtherThanReadyRefuseAssemblyMoves
 unit|erp.stock.domain.PartStageRulesTest#systemMovesAreNotManual
+unit|erp.stock.domain.PartStageRulesTest#theHistoryTellsWhetherAnEntryCanStillBeReversed
 unit|erp.stock.domain.PartStageRulesTest#theLedgerChecksTheBalanceOfItsStage
 unit|erp.stock.domain.PartStageRulesTest#typedCostIsOnlyForTheOpeningOfWhoSeesCosts
 unit|erp.stock.domain.PartStageRulesTest#unvaluedOpeningKeepsTheAverageNull
