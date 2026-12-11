@@ -762,7 +762,8 @@ test("o perfil por setor oferece só o que vale num setor e pede ao menos um ace
   fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Supervisor" } });
   fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
   fireEvent.click(screen.getByLabelText("Ordens de produção · Conferir kits"));
-  fireEvent.click(screen.getByLabelText("Ordens de produção · Consultar"));
+  // Dia na fábrica, R1-02: a ação traz o Consultar do módulo.
+  expect(screen.getByLabelText<HTMLInputElement>("Ordens de produção · Consultar").checked).toBe(true);
   expect(screen.getByLabelText("Planejamento · Consultar")).toBeDefined();
   fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "sectors" } });
   expect(screen.queryByLabelText("Ordens de produção · Conferir kits")).toBeNull();
@@ -798,6 +799,29 @@ test("o nome de perfil repetido fica marcado até mudar", async () => {
   await waitFor(() => expect(name.getAttribute("aria-invalid")).toBe("true"));
   fireEvent.change(name, { target: { value: "Supervisão" } });
   expect(name.getAttribute("aria-invalid")).toBeNull();
+});
+
+/** Dia na fábrica, R1-02: no perfil e na equipe, a ação vem com o Consultar do módulo e sai com ele. */
+test.each([
+  ["perfis", "Criar perfil"],
+  ["equipes", "Criar equipe"],
+])("em %s, marcar uma ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações", async (name, open) => {
+  const [kanban] = directory.modules;
+  const report = { key: "board.report", label: "Apontar produção", bySector: true };
+  const api = server(() => ({ ...directory, modules: [{ ...kanban, actions: [...kanban.actions, report] }] }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + name }));
+  fireEvent.click(screen.getByRole("button", { name: open }));
+  const box = (label: string) => screen.getByLabelText<HTMLInputElement>("Kanban · " + label);
+  fireEvent.click(box("Apontar produção"));
+  expect(box("Consultar").checked).toBe(true);
+  fireEvent.click(box("Custos"));
+  fireEvent.click(box("Consultar"));
+  expect([box("Consultar").checked, box("Apontar produção").checked, box("Custos").checked]).toEqual([
+    false,
+    false,
+    true,
+  ]);
 });
 
 /** Dia na fábrica, A1-09: a equipe vale no setor dela e só oferece o que vale num setor. */

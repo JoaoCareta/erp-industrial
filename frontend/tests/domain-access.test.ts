@@ -11,6 +11,8 @@ import {
   setAllowed,
   teamNames,
   toggledIds,
+  toggledRight,
+  type AccessModule,
   type Directory,
   type Person,
   type Profile,
@@ -81,6 +83,24 @@ describe("cadastro", () => {
   test("seleção de ids", () => {
     expect(toggledIds(["a", "b"], "c")).toEqual(["a", "b", "c"]);
     expect(toggledIds(["a", "b", "c"], "b")).toEqual(["a", "c"]);
+  });
+
+  /** Dia na fábrica, R1-02: a ação vem com o Consultar do módulo; sem o Consultar, as ações saem e os campos ficam. */
+  test("a ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações", () => {
+    const board: AccessModule = {
+      id: "board",
+      name: "Kanban",
+      bySector: true,
+      actions: ["open", "report", "reverse"].map((a) => ({ key: "board." + a, label: a, bySector: true })),
+      fields: [{ key: "board.data.costs", label: "Custos", bySector: true }],
+    };
+    expect(toggledRight(board, ["x"], "board.report")).toEqual(["x", "board.report", "board.open"]);
+    expect(toggledRight(board, ["board.open"], "board.report")).toEqual(["board.open", "board.report"]);
+    expect(toggledRight(board, ["board.open", "board.report"], "board.report")).toEqual(["board.open"]);
+    expect(toggledRight(board, [], "board.data.costs")).toEqual(["board.data.costs"]);
+    expect(toggledRight(board, [], "board.open")).toEqual(["board.open"]);
+    const all = ["board.open", "board.report", "board.reverse", "board.data.costs", "x"];
+    expect(toggledRight(board, all, "board.open")).toEqual(["board.data.costs", "x"]);
   });
 });
 

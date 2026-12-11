@@ -114,6 +114,18 @@ export function toggledIds(current: string[], id: string) {
   return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
 }
 
+/**
+ * A caixa [key] do [module] marcada ou desmarcada no perfil ou na equipe: a ação vem com o Consultar do módulo
+ * (`<módulo>.open`), e desmarcar o Consultar tira as ações dele; os campos ficam como estão (dia na fábrica, R1-02).
+ */
+export function toggledRight(module: AccessModule, rights: string[], key: string) {
+  const consult = module.id + ".open";
+  const actions = module.actions.map((action) => action.key).filter((action) => action !== consult);
+  const next = toggledIds(rights, key);
+  if (key === consult) return next.includes(consult) ? next : next.filter((right) => !actions.includes(right));
+  return actions.includes(key) && next.includes(key) && !next.includes(consult) ? [...next, consult] : next;
+}
+
 /** Módulos que se marcam em Permissões por módulo: num setor, só os que abrem por setor (revalidação R2AN03). */
 export function scopedModules(directory: Directory, sectorId: string | null): AccessModule[] {
   return grantableModules(directory, sectorId !== null);

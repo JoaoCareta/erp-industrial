@@ -32,6 +32,18 @@ fun validateSectorRights(rights: Collection<String>) {
     }
 }
 
+/**
+ * Dia na fábrica, R1-02: no perfil e na equipe, toda ação de um módulo vem com a consulta dele (`<módulo>.open`). Sem ela o
+ * módulo não abre, e a ação prometida não vale para ninguém.
+ */
+fun validateConsultations(rights: Collection<String>) {
+    for (key in rights) {
+        val module = PermissionCatalog.consultedBy(key) ?: continue
+        val consult = module.actions.first()
+        ensure(consult.key.key in rights) { "Marque ${consult.label} em ${module.name} para ${PermissionCatalog.label(key)}" }
+    }
+}
+
 /** Mudanças de regra para auditoria: cada escopo alterado com a decisão anterior e a nova (`inherit` quando ausente). */
 fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<String, String>> {
     val previous = before.associate { (it.key to it.sectorId) to it.decision }

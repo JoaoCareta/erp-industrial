@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { toggledIds, type AccessModule, type Directory } from "../domain/administration";
+import { toggledRight, type AccessModule, type Directory } from "../domain/administration";
 
 export type EditorProps<T> = {
   directory: Directory;
@@ -119,7 +119,7 @@ export function PersonField({
 
 /**
  * Direitos de uma equipe ou de um perfil: checkboxes por módulo dos [modules] que se concedem ali, com "Marcar todos" em
- * cada um.
+ * cada um. A ação traz o Consultar do módulo junto, e desmarcar o Consultar tira as ações ([toggledRight]).
  */
 export function RightsPicker({
   modules,
@@ -157,7 +157,7 @@ export function RightsPicker({
                     type="checkbox"
                     aria-label={module.name + " · " + option.label}
                     checked={rights.includes(option.key)}
-                    onChange={() => change(toggledIds(rights, option.key))}
+                    onChange={() => change(toggledRight(module, rights, option.key))}
                   />
                   {option.label}
                 </label>

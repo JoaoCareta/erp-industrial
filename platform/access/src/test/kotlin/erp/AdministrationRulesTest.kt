@@ -183,6 +183,22 @@ class AdministrationRulesTest {
         assertFalse(profile.replays(ProfileInput("Líder", "Turno", "unit", setOf(other))))
     }
 
+    /** Dia na fábrica, R1-02: no perfil e na equipe, toda ação vem com a consulta do módulo dela; sem ela, nada abre. */
+    @Test fun actionsComeWithTheConsultationOfTheirModule() {
+        val profile = assertThrows<DomainError.Invalid> {
+            ProfileInput("Troca de alcance", scope = "sectors", rights = setOf("dashboard.open", "board.report")).validate()
+        }
+        assertEquals("Marque Consultar em Kanban para Apontar produção", profile.message)
+        ProfileInput("Troca de alcance", scope = "sectors", rights = setOf("dashboard.open", "board.open", "board.report")).validate()
+        val named = assertThrows<DomainError.Invalid> {
+            ProfileInput("Remessas", scope = "unit", rights = setOf("outsourcing.write")).validate()
+        }
+        assertEquals("Marque Consultar remessas em Terceiros para Movimentar remessas", named.message)
+        val team = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("board.reverse")).validate(sectors) }
+        assertEquals("Marque Consultar em Kanban para Estornar apontamento", team.message)
+        TeamInput("Montagem", "corte", setOf("board.open", "board.reverse", "board.data.costs")).validate(sectors)
+    }
+
     @Test fun teamsBelongToASectorOfThePlant() {
         TeamInput(" Corte A ", "corte", setOf(key)).validate(sectors)
         TeamInput("T", "corte").validate(sectors)

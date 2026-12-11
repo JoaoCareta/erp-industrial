@@ -127,6 +127,7 @@ data class ProfileInput(
         ensure(rights.isNotEmpty()) { "Marque ao menos um acesso" }
         rights.forEach(::validatePermissionKey)
         if (scope == ProfileScope.SECTORS.key) validateSectorRights(rights)
+        validateConsultations(rights)
     }
 
     /** Dois perfis da fábrica não têm o mesmo nome, sem contar caixa, acento nem espaço (dia na fábrica, A1-12). */
@@ -164,6 +165,7 @@ data class TeamInput(
         ensure(trimmedName.length in 1..RECORD_NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
         rights.forEach(::validatePermissionKey)
         validateSectorRights(rights)
+        validateConsultations(rights)
     }
 
     /** O nome é único no setor sem contar caixa, acento nem espaço nas pontas; a própria equipe não conflita com ela. */
