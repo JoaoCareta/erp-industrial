@@ -852,3 +852,25 @@ test("o histórico da etapa mostra o excedente do apontamento que se estorna", a
   await click("Estornar");
   expect(screen.getByText(/O estorno devolve 4 peças à etapa e o consumo ao estoque/)).toBeTruthy();
 });
+
+/** Varredura V12: o previsto decimal abre no campo com vírgula, como o operador digita, e vai ao servidor com ponto. */
+test("o consumo real abre com vírgula decimal e envia o valor canônico", async () => {
+  let sent: unknown;
+  exact = () => [{ ...plates, quantity: "0.12" }];
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent = sentConsumption(body);
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "1");
+  expect(await screen.findByText("Previsto 0,12 PL")).toBeTruthy();
+  const field = (await screen.findByLabelText(plateField)) as HTMLInputElement;
+  expect(field.value).toBe("0,12");
+  await change(plateField, "0,1");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual([{ materialId: "branca", quantity: "0.1" }]);
+});

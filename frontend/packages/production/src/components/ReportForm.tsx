@@ -56,7 +56,8 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
   );
   const listed = new Set([...planned.map((line) => line.materialId), ...added]);
   const lines: ConsumptionLine[] = [
-    ...planned.map((line) => ({ ...line, real: edited[line.materialId] ?? line.planned })),
+    // O previsto abre no campo como o operador digita, com vírgula.
+    ...planned.map((line) => ({ ...line, real: edited[line.materialId] ?? line.planned.replace(".", ",") })),
     ...materials
       .filter((m) => added.includes(m.materialId))
       .map(({ materialId, name, unitCode }) => ({ materialId, name, unitCode, real: edited[materialId] ?? "" })),
