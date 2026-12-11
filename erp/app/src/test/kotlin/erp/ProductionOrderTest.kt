@@ -2747,7 +2747,12 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             put("$path/$key", body + diff, 409)
         }
-        for (diff in listOf(mapOf("supplier" to ""), mapOf("supplier" to "x".repeat(161)), mapOf("amount" to "1.111"))) {
+        for (diff in listOf(
+            mapOf("supplier" to ""),
+            mapOf("supplier" to "x".repeat(161)),
+            mapOf("amount" to "1.111"),
+            mapOf("amount" to "0.00"),
+        )) {
             put("$path/${UUID.randomUUID()}", body + diff, 400)
         }
         val sum = "$path/summary?materialId=$material"
@@ -3090,6 +3095,7 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             simulate(body + change, 400)
         }
+        // A compra de valor zero é recusada (decisão de 11/12): o custo zero conhecido vem do preço digitado.
         put(
             "/api/units/$plant/purchases/${UUID.randomUUID()}",
             mapOf(
@@ -3100,7 +3106,10 @@ class ProductionOrderTest @Autowired constructor(
                 "date" to "2026-11-27",
                 "supplier" to "Fornecedor",
             ),
+            400,
         )
+        assertTrue(simulate(body, 200)["direct"].isNull)
+        put("/api/units/$plant/purchases/prices/$material", mapOf("unitPrice" to "0"))
         assertEquals("0.50", simulate(body, 200)["direct"].stringValue())
     }
 

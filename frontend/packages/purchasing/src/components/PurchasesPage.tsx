@@ -31,7 +31,8 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
         { name: "supplier", label: "Fornecedor", maxLength: 160 },
         { name: "date", label: "Data da compra", kind: "date" },
         { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.01" },
-        { name: "amount", label: "Valor total (R$)", kind: "money" },
+        // A compra de valor zero é recusada (decisão de 11/12): o valor total começa num centavo, como no servidor.
+        { name: "amount", label: "Valor total (R$)", kind: "money", min: "0.01" },
       ]}
       submit={(id, { material, ...values }) => {
         const [materialId, unitId] = String(material).split("|");

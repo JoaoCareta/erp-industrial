@@ -136,3 +136,29 @@ test("as compras e o resumo mostram a quantidade com vírgula e a unidade do mat
   await field("Material", "mdf");
   expect(await screen.findByText("Quantidade: 1.234,5 PL")).toBeTruthy();
 });
+
+test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo marcado; R$ 0,01 grava", async () => {
+  const puts: unknown[] = [];
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") return void puts.push(body);
+    return path === "purchases/materials" ? [material] : { items: [], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "Serraria");
+  await field("Data da compra", "2026-11-27");
+  await field("Quantidade comprada", "10");
+  const amount = () => screen.getByLabelText("Valor total (R$)");
+  for (const zero of ["0", "0,00"]) {
+    await field("Valor total (R$)", zero);
+    fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+    expect(await screen.findByText("Informe um valor a partir de 0,01.")).toBeTruthy();
+    expect(amount().getAttribute("aria-invalid")).toBe("true");
+  }
+  expect(puts).toEqual([]);
+  await field("Valor total (R$)", "0,01");
+  expect(amount().getAttribute("aria-invalid")).toBe("false");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  expect(puts).toEqual([expect.objectContaining({ amount: "0.01" })]);
+});

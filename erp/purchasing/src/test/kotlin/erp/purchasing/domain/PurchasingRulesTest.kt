@@ -71,6 +71,14 @@ class PurchasingRulesTest {
         assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1", day, "X".repeat(161)) }
     }
 
+    @Test fun aPurchaseWorthNothingIsRefusedAndOneCentIsAccepted() {
+        for (zero in listOf("0", "0.00")) {
+            val refusal = assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), id(), id(), BigDecimal.TEN, zero, day, "X") }
+            assertEquals(PurchaseOrder.ZERO_AMOUNT, refusal.message)
+        }
+        assertEquals("0.01", PurchaseOrder.of(id(), id(), id(), BigDecimal.TEN, "0.01", day, "X").amount.toString())
+    }
+
     @Test fun purchaseHistoryTravelsWithItsAmountsAndTheReversalMark() {
         val key = UUID.fromString("00000000-0000-0000-0000-000000000001")
         val purchase =

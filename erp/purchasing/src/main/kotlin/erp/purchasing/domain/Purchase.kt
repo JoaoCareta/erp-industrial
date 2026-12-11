@@ -65,6 +65,9 @@ data class PurchaseOrder(
     fun requireRaw(subproducts: Set<UUID>) = ensure(materialId !in subproducts) { SUBPRODUCT_PURCHASE }
 
     companion object {
+        /** A compra sem valor puxaria o custo médio para baixo: o valor total começa num centavo. */
+        const val ZERO_AMOUNT = "Informe um valor total da compra maior que zero"
+
         fun of(
             id: UUID,
             material: UUID,
@@ -77,7 +80,9 @@ data class PurchaseOrder(
             val name = Text.clean(supplier)
             val refusal = { "Confira o fornecedor e o valor da compra (até ${Caps.text(Caps.DOCUMENT)})" }
             ensure(name.length in 1..Limits.NAME, refusal)
-            return PurchaseOrder(id, material, unit, Quantity.of(quantity), moneyText(amount, Caps.DOCUMENT, refusal), date, name)
+            val total = moneyText(amount, Caps.DOCUMENT, refusal)
+            ensure(total > Money.ZERO) { ZERO_AMOUNT }
+            return PurchaseOrder(id, material, unit, Quantity.of(quantity), total, date, name)
         }
     }
 }

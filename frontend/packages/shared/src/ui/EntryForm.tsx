@@ -6,6 +6,7 @@ import { hasExtraPlaces, parseDecimal, TYPED_DECIMALS_REFUSAL } from "../domain/
 import { usePlantSession } from "../session/PlantSession";
 import { useAreaReport } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
+import { moneyText } from "../format/money";
 import { formText } from "./forms";
 import { StatusLine } from "./StatusLine";
 
@@ -37,11 +38,26 @@ type Intent = { id: string; values: Raw; payload?: Raw; draftKey?: string };
 
 const decimalError = "Informe um número com até 12 dígitos inteiros e duas casas decimais.";
 const isDecimal = (field: EntryField) => field.kind === "decimal" || field.kind === "money";
-/** A recusa do decimal fora do formato: a de casas a mais, como o servidor a diz (ADR 0016), ou a do formato. */
-const decimalMessage = (fields: EntryField[], raw: Raw) =>
-  fields.some((field) => isDecimal(field) && hasExtraPlaces(raw[field.name] ?? ""))
-    ? TYPED_DECIMALS_REFUSAL
-    : decimalError;
+const decimalOf = (field: EntryField, text: string) => (field.optional && text === "" ? "" : parseDecimal(text));
+/** O decimal abaixo do `min` do campo, como o valor total zero de uma compra. */
+const belowMin = (field: EntryField, decimal: string) =>
+  field.min !== undefined && decimal !== "" && Number(decimal) < Number(field.min);
+
+/**
+ * O primeiro decimal recusado, para marcar o campo, e o motivo: casas a mais, como o servidor diz (ADR 0016), fora do
+ * formato ou abaixo do mínimo.
+ */
+function decimalRefusal(fields: EntryField[], raw: Raw): { name: string; text: string } | null {
+  for (const field of fields.filter(isDecimal)) {
+    const text = raw[field.name] ?? "";
+    const decimal = decimalOf(field, text);
+    if (decimal === null)
+      return { name: field.name, text: hasExtraPlaces(text) ? TYPED_DECIMALS_REFUSAL : decimalError };
+    if (belowMin(field, decimal))
+      return { name: field.name, text: "Informe um valor a partir de " + moneyText(field.min ?? "") + "." };
+  }
+  return null;
+}
 
 /** Converte os textos do formulário. Devolve `null` quando um decimal é inválido. */
 export function convertEntry(fields: EntryField[], raw: Raw): EntryValues | null {
@@ -50,8 +66,8 @@ export function convertEntry(fields: EntryField[], raw: Raw): EntryValues | null
     const text = raw[field.name] ?? "";
     if (field.kind === "integer") values[field.name] = Number(text);
     else if (isDecimal(field)) {
-      const decimal = field.optional && text === "" ? "" : parseDecimal(text);
-      if (decimal === null) return null;
+      const decimal = decimalOf(field, text);
+      if (decimal === null || belowMin(field, decimal)) return null;
       values[field.name] = decimal;
     } else values[field.name] = text;
   }
@@ -150,6 +166,12 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
   const [message, show] = useState("");
+  /** O campo decimal recusado antes de enviar, marcado até a próxima mudança. */
+  const [invalid, setInvalid] = useState("");
+  const refuse = ({ name, text }: { name: string; text: string }) => {
+    setInvalid(name);
+    setMessage(text);
+  };
   const report = useAreaReport();
   /** A mensagem também vai para a área em volta, que a mantém quando a última ação tira o formulário da tela. */
   const setMessage = (text: string) => {
@@ -170,8 +192,11 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     const intent = pending ?? createIntent(props, read(form, shownFields));
     if (intent === null) return setMessage("");
     const base = intent.payload ?? intent.values;
+    const refusal = decimalRefusal(fieldsAt(fields, base), base);
+    if (refusal) return refuse(refusal);
+    // Sem recusa, todo decimal converte: o `null` de convertEntry seria a mesma recusa.
     const converted = convertEntry(fieldsAt(fields, base), base);
-    if (converted === null) return setMessage(decimalMessage(fieldsAt(fields, base), base));
+    if (converted === null) return;
     // Só a mensagem da última ação: a recusa anterior some enquanto a nova tentativa grava.
     setMessage("");
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
@@ -188,6 +213,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
       onChange={(e) => {
         clearDependents(e.currentTarget, shownFields, e.target);
         setValues(read(e.currentTarget, shownFields));
+        setInvalid("");
         // Só a mensagem da última ação: mudar um campo começa outra, e a recusa anterior não fica ao lado da prévia nova.
         setMessage("");
       }}
@@ -201,7 +227,12 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
           <legend>{label}</legend>
           {shownFields.map((f) => (
             <React.Fragment key={f.name}>
-              <EntryInput field={f} stored={pending?.values[f.name]} storedLabel={pending?.payload?.[f.name]} />
+              <EntryInput
+                field={f}
+                stored={pending?.values[f.name]}
+                storedLabel={pending?.payload?.[f.name]}
+                invalid={invalid === f.name}
+              />
               {shown?.after === f.name && (
                 <label>
                   {shown.label}

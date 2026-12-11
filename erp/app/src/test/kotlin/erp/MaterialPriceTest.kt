@@ -8,6 +8,7 @@ import erp.harness.Command
 import erp.harness.Races
 import erp.harness.race
 import erp.purchasing.api.MaterialPriceChanged
+import erp.purchasing.domain.PurchaseOrder
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -187,6 +188,29 @@ class MaterialPriceTest @Autowired constructor(
             shown("8.00", "typed", today),
             price(material, "8", actor = person("purchases.open", "purchases.write", "purchases.data.prices")),
         )
+    }
+
+    /** Decisão de 11/12: a compra de valor total zero puxaria o custo médio para baixo e é recusada; um centavo grava. */
+    @Test fun aPurchaseWorthNothingIsRefusedAndOneCentIsRecorded() {
+        val material = material()
+        for (zero in listOf("0", "0.00")) {
+            val refusal = put(
+                "$units/purchases/${UUID.randomUUID()}",
+                mapOf(
+                    "materialId" to material,
+                    "unitId" to unit,
+                    "quantity" to "10",
+                    "amount" to zero,
+                    "date" to "2026-11-27",
+                    "supplier" to "Madeireira",
+                ),
+                400,
+            )
+            assertEquals(PurchaseOrder.ZERO_AMOUNT, refusal["error"].stringValue())
+        }
+        assertTrue(get("$units/purchases/summary?materialId=$material")["average"].isNull)
+        purchase(material, "2026-11-27", "0.01")
+        assertEquals("0.01", get("$units/purchases/summary?materialId=$material")["amount"].stringValue())
     }
 
     @Test

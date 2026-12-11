@@ -7,7 +7,7 @@ import type { EntryField } from "./EntryForm";
 
 const FIRST_DAY = "2000-01-01";
 
-type InputProps = { field: EntryField; stored?: string; storedLabel?: string };
+type InputProps = { field: EntryField; stored?: string; storedLabel?: string; invalid?: boolean };
 
 /** Um envio pendente com valor que saiu das opções (canal desabilitado) continua visível e reenviável. */
 function EntrySelect({
@@ -43,7 +43,7 @@ function useBounds(field: EntryField): { min?: string; max?: string } {
 /** Inteiro usa o teclado numérico; os demais seguem o tipo do campo. */
 const inputType = (kind: EntryField["kind"]) => (kind === "integer" ? "number" : (kind ?? "text"));
 
-export function EntryInput({ field, stored, storedLabel }: Readonly<InputProps>) {
+export function EntryInput({ field, stored, storedLabel, invalid = false }: Readonly<InputProps>) {
   const bounds = useBounds(field);
   if (field.options)
     return <EntrySelect field={field} stored={stored} storedLabel={storedLabel} options={field.options} />;
@@ -55,6 +55,7 @@ export function EntryInput({ field, stored, storedLabel }: Readonly<InputProps>)
         <AmountInput
           required={!field.optional}
           name={field.name}
+          aria-invalid={invalid}
           defaultValue={moneyText(stored ?? field.defaultValue ?? "")}
         />
       </label>
