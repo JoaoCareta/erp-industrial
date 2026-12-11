@@ -59,6 +59,14 @@ class PartEntryService(
         record(group, plant, move, PartBalance(), actor)
     }
 
+    /** O `PARTNER` de id igual à devolução do lote: pronto, com a OS e o preço do serviço; a entrada não tira do livre. */
+    @Transactional(propagation = MANDATORY)
+    override fun fromPartner(group: GroupId, plant: PlantId, parts: StockedParts, reason: String, actor: Actor) {
+        assembly.lockParts(plant, listOf(parts.partId))
+        val move = with(parts) { PartMove(request, partId, PartMoveKind.PARTNER, quantity, reason, null, null, unitCost, orderId) }
+        record(group, plant, move, PartBalance(), actor)
+    }
+
     /**
      * Trava as peças uma vez, confere o livre ([PartStages.requireReversible]) e grava o `REVERSAL` de id [reversal] com origem
      * no `EXCESS` e a OS dele. Sem peças a tirar, nada a fazer.

@@ -143,6 +143,9 @@ class ProductionOrderTest @Autowired constructor(
         put("${stock(material)}/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to quantity))
     private fun parts(part: UUID) = "/api/units/$plant/stock/parts/$part"
 
+    /** As devoluções de terceiro no estoque de peças da [part] (Dia na fábrica, A1-41), da mais recente à mais antiga. */
+    private fun partnerReturns(part: UUID = wheel) = get(parts(part))["history"]["items"].filter { it["kind"].stringValue() == "partner" }
+
     /** Lançamento manual de peça no Estoque, como administrador. */
     private fun movePart(part: UUID, kind: String, quantity: Any, reason: String = "Inventário", status: Int = 200) =
         put("${parts(part)}/movements/${UUID.randomUUID()}", mapOf("kind" to kind, "quantity" to quantity, "reason" to reason), status)
@@ -1409,11 +1412,8 @@ class ProductionOrderTest @Autowired constructor(
         )
     }
 
-    /** Volta ao 10/10, 3.9: a lista de envios lê as OS da página de uma vez; o envio procura só o material com o nome da peça. */
+    /** Volta ao 10/10, 3.9: a lista de envios lê as OS da página de uma vez. */
     @Test fun outsourcingListReadsThePageOrdersAtOnce() {
-        val intermediate = item(Kind.MATERIAL, "roda", category, unit)
-        item(Kind.MATERIAL, "Tampa", category, unit)
-        open(intermediate, "10")
         publish()
         val ids = (1..3).map {
             UUID.randomUUID().also { id ->
@@ -1442,12 +1442,11 @@ class ProductionOrderTest @Autowired constructor(
             listed.associate { it["orderId"].stringValue() to it["number"].longValue() },
         )
         put("${lots[1]}/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 4, "lost" to 0, "note" to "Parcial"))
-        balances(intermediate, "14", "0", "14")
+        assertEquals(listOf(4), partnerReturns().map { it["quantity"].intValue() })
     }
 
+    /** A1-41: as peças devolvidas entram prontas no estoque de peças da peça da OS, ao preço do serviço, sem material homônimo. */
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding(events: ApplicationEvents) {
-        val intermediate = item(Kind.MATERIAL, "Roda", category, unit)
-        open(intermediate, "10")
         publish()
         val id = UUID.randomUUID()
         put("$base/$id", command())
@@ -1462,7 +1461,7 @@ class ProductionOrderTest @Autowired constructor(
             "unitPrice" to "2.00",
         )
         assertEquals(id.toString(), get("/api/units/$plant/outsourcing/orders").single()["id"].stringValue())
-        put(path, dispatch)
+        val lotNumber = put(path, dispatch)["lotNumber"].longValue()
         put(path, dispatch)
         val first = "$path/returns/${UUID.randomUUID()}"
         val body = mapOf("date" to "2026-11-27", "returned" to 60, "lost" to 0, "note" to "Entrega parcial")
@@ -1472,13 +1471,16 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("peça", openService["unit"].stringValue())
         assertEquals(40, openService["pending"].intValue())
         assertTrue(openService["lots"].single()["lotNumber"].longValue() > 0)
-        balances(intermediate, "70", "0", "70")
-        assertEquals(2, get(stock(intermediate))["movements"].size())
+        val entry = partnerReturns().single()
+        val fields = listOf("quantity", "unitCost", "orderNumber", "reason", "reversible").map { entry[it].asString() }
+        val number = get("$base/$id")["number"].asString()
+        assertEquals(listOf("60", "2.00", number, "Lote $lotNumber · Pintura", "false"), fields)
+        assertNull(entry["stage"])
         put("$path/returns/${UUID.randomUUID()}", body, 409)
         val partial = put("$path/returns/${UUID.randomUUID()}", body + mapOf("returned" to 35, "lost" to 5))
         assertEquals(0, partial["withPartner"].intValue())
         assertEquals(5, partial["pending"].intValue())
-        balances(intermediate, "105", "0", "105")
+        assertEquals(listOf(35, 60), partnerReturns().map { it["quantity"].intValue() })
         val replacement = "$path/supplements/${UUID.randomUUID()}"
         val supply = mapOf("date" to "2026-11-28", "quantity" to 5, "note" to "Complemento")
         put(replacement, supply + ("quantity" to 6), 409)
@@ -1488,7 +1490,7 @@ class ProductionOrderTest @Autowired constructor(
         val final = put("$path/returns/${UUID.randomUUID()}", body + mapOf("date" to "2026-11-28", "returned" to 5))
         assertEquals(0, final["pending"].intValue())
         assertEquals("2026-11-28", final["releasedOn"].stringValue())
-        balances(intermediate, "110", "0", "110")
+        assertEquals(100, partnerReturns().sumOf { it["quantity"].intValue() })
         // Fatos só quando grava: repetições e recusas não publicam.
         assertEquals(listOf(100), events.stream(LotDispatched::class.java).map { it.quantity }.toList())
         assertEquals(listOf(60 to 0, 35 to 5, 5 to 0), events.stream(LotReturned::class.java).map { it.returned to it.lost }.toList())
@@ -3066,6 +3068,7 @@ class ProductionOrderTest @Autowired constructor(
         db.update("update product_sale set adjusted=adjusted where request_id=?", id)
     }
 
+    /** A1-41: o lote antigo, que fixou um material no envio, continua devolvendo para ele, e não para o estoque de peças. */
     @Test fun returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing() {
         val material = item(Kind.MATERIAL, "RODA", category, unit)
         open(material, "10")
@@ -3073,7 +3076,8 @@ class ProductionOrderTest @Autowired constructor(
         val order = UUID.randomUUID()
         put("$base/$order", command())
         put("$base/$order/release")
-        val shipment = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        val key = UUID.randomUUID()
+        val shipment = "/api/units/$plant/outsourcing/$key"
         put(
             shipment,
             mapOf(
@@ -3085,6 +3089,9 @@ class ProductionOrderTest @Autowired constructor(
                 "unitPrice" to "1",
             ),
         )
+        db.rewritingLedger("external_shipment") {
+            db.update("update external_shipment set material_id=?,material_unit=? where plant_id=? and id=?", material, unit, plant, key)
+        }
         val receipt = "$shipment/returns/${UUID.randomUUID()}"
         val body = mapOf("date" to "2026-11-27", "returned" to 6, "lost" to 0, "note" to "Parcial")
         put(receipt, body)
@@ -3092,6 +3099,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$shipment/returns/${UUID.randomUUID()}", body + mapOf("returned" to 0, "lost" to 4))
         balances(material, "16", "0", "16")
         assertEquals(2, get(stock(material))["movements"].size())
+        assertTrue(partnerReturns().isEmpty())
     }
 
     @Test fun externalShipmentRejectsExcessAndConflictingReplays() {
@@ -3118,13 +3126,6 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             put(first, input + edit, 400)
         }
-        // C4: a peça só vai ao terceiro depois de cadastrada como material, que recebe as peças devolvidas.
-        assertEquals(
-            "Cadastre o material Roda antes de enviar a peça ao terceiro: é ele que recebe as peças devolvidas",
-            put(first, input, 409)["error"].stringValue(),
-        )
-        assertTrue(get(root)["items"].isEmpty)
-        item(Kind.MATERIAL, "Roda", category, unit)
         // C4: peça da OS sem vínculo com o cadastro (OS antiga) não vai ao terceiro e fica fora das escolhas.
         val linked = db.queryForObject("select pieces from production_order where id=?", String::class.java, id)
         db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where id=?", id)
@@ -3160,8 +3161,6 @@ class ProductionOrderTest @Autowired constructor(
         val number = "OS-" + get("$base/$id")["number"].longValue().toString().padStart(4, '0')
         assertEquals(lot, get("$root?q=$number")["items"].single())
         assertEquals(lot, get("$root?q=" + lot["piece"].stringValue().uppercase())["items"].single())
-        item(Kind.MATERIAL, "RODA", category, unit)
-        put("$root/${UUID.randomUUID()}", input, 409)
     }
 
     @Test fun migratedPieceLotsRetainTheirOriginalLossAndSettlementMethod() {
@@ -3179,7 +3178,6 @@ class ProductionOrderTest @Autowired constructor(
             "partner" to "Oficina",
             "unitPrice" to "2",
         )
-        item(Kind.MATERIAL, "Roda", category, unit)
         put(lot, input)
         db.rewritingLedger("external_shipment") {
             db.update("update external_shipment set release_on_completion=false where plant_id=? and id=?", plant, key)

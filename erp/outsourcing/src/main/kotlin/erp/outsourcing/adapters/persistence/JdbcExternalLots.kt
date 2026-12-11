@@ -183,13 +183,12 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         plant.value,
     )
 
-    override fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, label: LotLabel, target: ReturnTarget?, actor: Actor) {
+    override fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, label: LotLabel, actor: Actor) {
         db.update(
             """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,actor_subject,
-            actor_issuer,material_id,material_unit,contract_unit,order_number,lot_name) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            actor_issuer,contract_unit,order_number,lot_name) values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, id, dispatch.orderId, dispatch.pieceIndex, dispatch.partner, dispatch.date, dispatch.quantity,
-            dispatch.unitPrice.amount, actor.subject, actor.issuer, target?.material, target?.unit, dispatch.unit.key,
-            label.orderNumber, label.name,
+            dispatch.unitPrice.amount, actor.subject, actor.issuer, dispatch.unit.key, label.orderNumber, label.name,
         )
     }
 
