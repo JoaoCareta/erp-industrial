@@ -6,7 +6,7 @@ Venda de kits acabados: confirmação com reserva do saldo de acabados, expediç
 
 | Tela | Ação (o que a pessoa faz) | Rota | Permissão | Prova |
 |---|---|---|---|---|
-| Vendas › "Estoque de acabados" | Abre a tela: tabela Produto / Inicial / Produzido líquido / Expedido / Devolvido aproveitável / Físico / Reservado à venda / Disponível | `GET /api/units/{plant}/sales/products` | `sales.open` | `sales.test.tsx › registra uma venda e consulta o total no histórico` |
+| Vendas › "Estoque de acabados" | Abre a tela: tabela Produto / Inicial / Produzido líquido / Expedido / Devolvido aproveitável / Físico / Reservado à venda / Disponível; na tela estreita (390 px) a tabela rola na horizontal dentro da caixa, sem quebrar título, nome ou número letra a letra | `GET /api/units/{plant}/sales/products` | `sales.open` | `sales.test.tsx › registra uma venda e consulta o total no histórico` |
 | Vendas › "Histórico de vendas" | Abre a tela: lista paginada das vendas | `GET /api/units/{plant}/sales` | `sales.open` | `sales.test.tsx › registra uma venda e consulta o total no histórico` |
 | Vendas › "Histórico de vendas" | Digita em "Filtrar por produto, canal ou data" (busca no servidor) | `GET /api/units/{plant}/sales?q=` | `sales.open` | `industrial.test.tsx › vendas abre inventário inicial e filtra o histórico` |
 | Vendas › "Histórico de vendas" | Busca recusada pelo servidor (mais de 100 caracteres): o motivo ("Busque com até 100 caracteres") aparece junto do filtro, a lista fica vazia e o resto da tela continua, sem "Tentar novamente" | `GET /api/units/{plant}/sales?q=` | `sales.open` | `sales.test.tsx › a busca recusada mostra o motivo do servidor junto do filtro, e o resto de Vendas fica de pé` |

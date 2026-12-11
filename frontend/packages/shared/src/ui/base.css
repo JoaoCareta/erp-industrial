@@ -20,6 +20,8 @@
     system-ui,
     sans-serif;
   font-variant-numeric: tabular-nums;
+  /* A palavra sem espaço maior que a linha (nome, fornecedor) quebra em vez de passar da tela. */
+  overflow-wrap: break-word;
   color: var(--text);
   background: var(--canvas);
 }
@@ -781,6 +783,7 @@ th {
 .order-error button {
   margin-top: 0.8rem;
 }
+/* A tabela larga rola dentro da caixa: título, nome e número nunca quebram letra a letra. */
 .industrial-table {
   overflow-x: auto;
 }
@@ -788,4 +791,5 @@ th {
 .industrial-table td {
   padding: 0.4rem 0.75rem;
   text-align: left;
+  overflow-wrap: normal;
 }
