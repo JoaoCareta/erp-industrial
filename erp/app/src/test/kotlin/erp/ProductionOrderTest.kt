@@ -970,7 +970,10 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     /** Operador com as [keys] só no [sector] da fábrica. */
-    private fun sectorOperator(sector: String, vararg keys: String): RequestPostProcessor {
+    private fun sectorOperator(sector: String, vararg keys: String) = operator(*keys.map { it to sector }.toTypedArray())
+
+    /** Conta gerenciada com as [rules] (chave → setor) liberadas. */
+    private fun operator(vararg rules: Pair<String, String>): RequestPostProcessor {
         val member = UUID.randomUUID()
         db.update(
             "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
@@ -978,10 +981,10 @@ class ProductionOrderTest @Autowired constructor(
             group,
             System.getenv("OIDC_ISSUER"),
             member.toString(),
-            "Operador de $sector",
+            "Operador",
         )
         db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
-        for (key in keys) {
+        for ((key, sector) in rules) {
             db.update(
                 "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",
                 plant,
@@ -1055,6 +1058,37 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/reports/${UUID.randomUUID()}", work(pieces.size, 0, 1), 403, cutter)
         val packer = sectorOperator("acabamento", "board.open", "board.report")
         put("$path/reports/${UUID.randomUUID()}", work(pieces.size, 0, 1), actor = packer)
+    }
+
+    /**
+     * Dia na fábrica, A2-15: o encarregado estorna o apontamento errado nas etapas do setor dele com "Estornar apontamento"
+     * (board.reverse), sem Ordens na unidade inteira. Fora do setor, a etapa vem marcada sem estorno e o servidor recusa; quem
+     * não vê a OS recebe a OS como inexistente; quem só aponta não estorna.
+     */
+    @Test fun aSectorLeaderReversesOnlyTheReportsOfHisSector() {
+        db.update("insert into sector(plant_id,id,name) values(?,'corte','Corte'),(?,'pintura','Pintura')", plant, plant)
+        val steps = listOf(RouteStep("Corte", "corte"), RouteStep("Pintura", "pintura"))
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, steps)), emptyList()))
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+        val path = "$base/${UUID.randomUUID()}"
+        put(path, command(kits = 10))
+        put("$path/release")
+        val (cut, paint) = UUID.randomUUID() to UUID.randomUUID()
+        put("$path/reports/$cut", work(0, 0, 4))
+        put("$path/reports/$paint", work(0, 1, 2))
+        fun reverse(report: UUID, status: Int, actor: RequestPostProcessor) =
+            put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report), status, actor)
+        reverse(paint, 403, sectorOperator("pintura", "board.open", "board.report"))
+        reverse(cut, 404, sectorOperator("pintura", "board.reverse"))
+        val leader = operator("board.open" to "corte", "board.open" to "pintura", "board.reverse" to "pintura")
+        val board = get("$path/execution?view=board", actor = leader)["pieces"][0]["steps"]
+        assertEquals(listOf(false, true), board.values().map { it["canReverse"]?.booleanValue() ?: true })
+        reverse(cut, 403, leader)
+        val reversed = reverse(paint, 200, leader)
+        val undone = reversed["reports"].values().filter { it["reversed"]?.booleanValue() == true }
+        assertEquals(listOf(paint.toString()), undone.map { it["requestId"].stringValue() })
+        val completed = get("$path/execution?view=board")["pieces"][0]["steps"].values().map { it["completed"].stringValue() }
+        assertEquals(listOf("4", "0"), completed)
     }
 
     @Test fun cuttingTheVillageConsumesTwelveWhitePlatesOnce() {

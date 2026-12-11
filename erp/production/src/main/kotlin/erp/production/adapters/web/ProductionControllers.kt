@@ -22,7 +22,6 @@ import erp.production.application.ReceiptLine
 import erp.production.application.ReceiptService
 import erp.production.application.RecountRequest
 import erp.production.application.RecountService
-import erp.production.application.ReportReversals
 import erp.production.application.StageReportEntry
 import erp.production.domain.RecountState
 import erp.shared.kernel.Caps
@@ -142,11 +141,7 @@ class ProductionOrderController(
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
 @UnitRoutes(UnitModule.ORDERS)
-class ExecutionController(
-    private val visibility: ProductionVisibility,
-    private val execution: ExecutionService,
-    private val reversals: ReportReversals,
-) {
+class ExecutionController(private val visibility: ProductionVisibility, private val execution: ExecutionService) {
     @ScopedProjection
     @GetMapping("/kanban")
     fun board(@PathVariable plant: String): List<Execution> = visibility.board(currentActor(), PlantId(plant))
@@ -170,11 +165,15 @@ class ExecutionController(
         @RequestBody input: ReportInput,
     ): Execution = visibility.report(currentActor(), PlantId(plant), id, requestId, input.command())
 
-    /** Estorno do apontamento errado; sem projeção, como a recontagem: unidade inteira com todos os campos. */
+    /** Estorno do apontamento errado, no setor da etapa (dia na fábrica, A2-15), recortado como o apontamento. */
+    @ScopedProjection
     @PutMapping("/{id}/report-reversals/{requestId}")
-    @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)
-    fun reverse(access: PlantAccess, @PathVariable id: UUID, @PathVariable requestId: UUID, @RequestBody input: ReportReversal): Execution =
-        reversals.reverse(access.group, access.plant, id, requestId, input.reportId, access.actor, access.actorName)
+    fun reverse(
+        @PathVariable plant: String,
+        @PathVariable id: UUID,
+        @PathVariable requestId: UUID,
+        @RequestBody input: ReportReversal,
+    ): Execution = visibility.reverse(currentActor(), PlantId(plant), id, requestId, input.reportId)
 }
 
 /** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */

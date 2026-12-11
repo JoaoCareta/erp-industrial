@@ -22,13 +22,15 @@ data class PermissionModule(
 private val SECTOR_OPENS = setOf(Permission.ORDERS_OPEN, Permission.BOARD_OPEN, Permission.TEAM_OPEN, Permission.DASHBOARD_OPEN)
 
 /**
- * O que vale num setor: a consulta dos módulos por setor, o apontamento do Kanban e os campos que seguem o setor da linha.
- * Criar, liberar, conferir, corrigir e encerrar OS e os campos do Painel são verificados na unidade inteira.
+ * O que vale num setor: a consulta dos módulos por setor, o apontamento e o estorno do apontamento no Kanban e os campos que
+ * seguem o setor da linha. Criar, liberar, conferir, corrigir e encerrar OS e os campos do Painel são verificados na unidade
+ * inteira.
  */
 private val SECTOR_KEYS = SECTOR_OPENS + setOf(
     Permission.ORDERS_COSTS,
     Permission.ORDERS_PEOPLE,
     Permission.BOARD_REPORT,
+    Permission.BOARD_REVERSE,
     Permission.BOARD_COSTS,
     Permission.BOARD_PRICES,
     Permission.BOARD_MARGIN,
@@ -74,6 +76,7 @@ object PermissionCatalog {
             listOf(Permission.BOARD_COSTS, Permission.BOARD_PRICES, Permission.BOARD_MARGIN, Permission.BOARD_PEOPLE),
             Permission.BOARD_OPEN to "Consultar",
             Permission.BOARD_REPORT to "Apontar produção",
+            Permission.BOARD_REVERSE to "Estornar apontamento",
         ),
         module(
             "Custos e preços",
@@ -164,6 +167,8 @@ object PermissionCatalog {
         return when {
             module == Permission.ADMIN_OPEN.module -> OPERATIONS_ADMINISTRATION
             key == Permission.DASHBOARD_MANAGEMENT.key -> LEGACY_MANAGEMENT
+            // Dia na fábrica, A1-10: a conta legada estornava com a correção da produção.
+            key == Permission.BOARD_REVERSE.key -> "production.correct"
             action == "data.costs" || module == "board" && action in setOf("data.prices", "data.margin") -> "costs.read"
             action.startsWith("data.") -> legacy("$module.open")
             module in setOf("board", "orders") -> "production." + if (action == "open") "read" else action

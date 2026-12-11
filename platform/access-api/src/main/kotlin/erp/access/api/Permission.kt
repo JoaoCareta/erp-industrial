@@ -19,6 +19,7 @@ enum class Permission(override val key: String) : Keyed {
 
     BOARD_OPEN("board.open"),
     BOARD_REPORT("board.report"),
+    BOARD_REVERSE("board.reverse"),
     BOARD_COSTS("board.data.costs"),
     BOARD_PRICES("board.data.prices"),
     BOARD_MARGIN("board.data.margin"),

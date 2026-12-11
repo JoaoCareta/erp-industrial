@@ -936,7 +936,7 @@ test("o aviso do estorno de uma peça fica no singular", async () => {
   expect(await screen.findByText("O estorno devolve 1 peça à etapa e o consumo ao estoque.")).toBeTruthy();
 });
 
-test("sem orders.correct a OS lista os apontamentos sem Estornar", async () => {
+test("sem Estornar apontamento a OS lista os apontamentos sem Estornar", async () => {
   progress = painting;
   portal((path) => (path === base ? page([released]) : path.endsWith("/receipt-lines") ? [] : released));
   await open();

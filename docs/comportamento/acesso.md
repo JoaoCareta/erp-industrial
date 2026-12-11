@@ -110,7 +110,7 @@ Ação: `<módulo>.<ação>`; campo protegido: `<módulo>.data.<campo>`. Rótulo
 | Módulo | Ações | Campos protegidos |
 |---|---|---|
 | Ordens de produção | `orders.open` Consultar, `orders.create` Criar OS, `orders.release` Liberar OS, `orders.receive` Conferir kits, `orders.correct` Corrigir conferência, `orders.close` Encerrar OS | `orders.data.costs`, `orders.data.people` |
-| Kanban | `board.open` Consultar, `board.report` Apontar produção | `board.data.costs`, `board.data.prices`, `board.data.margin`, `board.data.people` |
+| Kanban | `board.open` Consultar, `board.report` Apontar produção, `board.reverse` Estornar apontamento (dia na fábrica, A1-10: vale no setor da etapa; a migração V9 dá a caixa a quem tinha `orders.correct` na unidade inteira, `AccessSchemaTest#whoCorrectedReceiptsKeepsReversingReports()`; `PermissionRulesTest#reversingAReportIsItsOwnSectorPermission()`) | `board.data.costs`, `board.data.prices`, `board.data.margin`, `board.data.people` |
 | Custos e preços | `costs.open` Consultar, `costs.simulate` Simular custos e preços, `costs.write` Editar canais, taxas e preços | `costs.data.costs`, `costs.data.prices`, `costs.data.margin` |
 | Equipe | `team.open` Consultar integrantes | `team.data.people` |
 | Painel do turno | `dashboard.open` Consultar painel | `dashboard.data.management`, `dashboard.data.costs`, `dashboard.data.prices`, `dashboard.data.people` |

@@ -6,13 +6,17 @@ export type StepParameter = components["schemas"]["StepParameter"];
 /** O que a baixa automática leva de um material se todo o disponível da etapa for apontado (Economia). */
 export type PlannedMaterial = components["schemas"]["PlannedMaterial"];
 
-/** Campos da etapa liberados pelo perfil (`fields`) e se o setor pode apontá-la (`canReport`). */
+/**
+ * Campos da etapa liberados pelo perfil (`fields`), se o setor pode apontá-la (`canReport`) e estornar o apontamento dela
+ * (`canReverse`).
+ */
 export type StepProgress = {
   stepIndex: number;
   name: string;
   completed: string;
   available: string;
   canReport?: boolean;
+  canReverse?: boolean;
   fields?: { label: string; value: string }[];
   /** Setor gravado na etapa; omitido na etapa antiga, que resolve o setor pelo nome. */
   sectorId?: string;

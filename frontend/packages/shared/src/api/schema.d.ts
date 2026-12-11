@@ -1370,7 +1370,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo. */
+        /** Estornar um apontamento errado, com board.reverse (Estornar apontamento) no setor da etapa do apontamento, para quem vê a etapa nesse setor no Kanban (board.open) ou em Ordens (orders.open); a resposta vem recortada pela leitura dessa tela, como a do apontamento. As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo. */
         put: {
             parameters: {
                 query?: never;
@@ -1418,7 +1418,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description OS ausente nesta unidade ou apontamento ausente nesta OS */
+                /** @description OS ausente nesta unidade (ou fora do alcance de leitura no setor da etapa) ou apontamento ausente nesta OS */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -9859,12 +9859,12 @@ export interface components {
          * @description Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).
          * @enum {string}
          */
-        WorkAction: "access.operations" | "admin.open" | "admin.unit" | "board.open" | "board.report" | "board.unit" | "costs.open" | "costs.read" | "costs.simulate" | "costs.simulate.unit" | "costs.unit" | "costs.write" | "costs.write.unit" | "dashboard.data.costs" | "dashboard.data.management" | "dashboard.data.prices" | "dashboard.management" | "dashboard.open" | "dashboard.read" | "dashboard.unit" | "engineering.edit" | "engineering.open" | "engineering.publish" | "engineering.read" | "engineering.unit" | "orders.close" | "orders.correct" | "orders.correct.unit" | "orders.create" | "orders.data.costs" | "orders.open" | "orders.receive" | "orders.release" | "orders.unit" | "outsourcing.open" | "outsourcing.read" | "outsourcing.unit" | "outsourcing.write" | "outsourcing.write.unit" | "planning.open" | "planning.read" | "planning.unit" | "planning.write" | "production.close" | "production.correct" | "production.create" | "production.read" | "production.receive" | "production.release" | "production.report" | "purchases.open" | "purchases.read" | "purchases.unit" | "purchases.write" | "purchases.write.unit" | "sales.open" | "sales.read" | "sales.stock.unit" | "sales.unit" | "sales.write" | "sales.write.unit" | "stock.open" | "stock.read" | "stock.unit" | "stock.write" | "stock.write.unit" | "team.open" | "team.read" | "team.unit";
+        WorkAction: "access.operations" | "admin.open" | "admin.unit" | "board.open" | "board.report" | "board.reverse" | "board.unit" | "costs.open" | "costs.read" | "costs.simulate" | "costs.simulate.unit" | "costs.unit" | "costs.write" | "costs.write.unit" | "dashboard.data.costs" | "dashboard.data.management" | "dashboard.data.prices" | "dashboard.management" | "dashboard.open" | "dashboard.read" | "dashboard.unit" | "engineering.edit" | "engineering.open" | "engineering.publish" | "engineering.read" | "engineering.unit" | "orders.close" | "orders.correct" | "orders.correct.unit" | "orders.create" | "orders.data.costs" | "orders.open" | "orders.receive" | "orders.release" | "orders.unit" | "outsourcing.open" | "outsourcing.read" | "outsourcing.unit" | "outsourcing.write" | "outsourcing.write.unit" | "planning.open" | "planning.read" | "planning.unit" | "planning.write" | "production.close" | "production.correct" | "production.create" | "production.read" | "production.receive" | "production.release" | "production.report" | "purchases.open" | "purchases.read" | "purchases.unit" | "purchases.write" | "purchases.write.unit" | "sales.open" | "sales.read" | "sales.stock.unit" | "sales.unit" | "sales.write" | "sales.write.unit" | "stock.open" | "stock.read" | "stock.unit" | "stock.write" | "stock.write.unit" | "team.open" | "team.read" | "team.unit";
         /**
          * @description Chave do catálogo de permissões: `<módulo>.<ação>` ou `<módulo>.data.<campo>`.
          * @enum {string}
          */
-        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
+        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.reverse" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
         /**
          * @description Operação que a tela de administração oferece.
          * @enum {string}
@@ -10257,6 +10257,8 @@ export interface components {
             fields?: components["schemas"]["PreviewField"][];
             /** @description Falso quando a ação de apontar está bloqueada neste setor. */
             canReport?: boolean;
+            /** @description Falso quando a pessoa vê a etapa mas não estorna o apontamento dela: Estornar apontamento (board.reverse) fora do setor da etapa. Omitido nas demais. */
+            canReverse?: boolean;
             /** @description Peças perdidas na etapa, em inteiro decimal exato. */
             lost: string;
             /** @description Setor gravado na etapa; a etapa antiga, só com o nome, resolve o setor pelo nome */

@@ -514,7 +514,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/report-reversals/{requestId}": {
       "put": {
-        "summary": "Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo.",
+        "summary": "Estornar um apontamento errado, com board.reverse (Estornar apontamento) no setor da etapa do apontamento, para quem vê a etapa nesse setor no Kanban (board.open) ou em Ordens (orders.open); a resposta vem recortada pela leitura dessa tela, como a do apontamento. As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo.",
         "parameters": [
           {
             "name": "plant",
@@ -574,7 +574,7 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente nesta unidade ou apontamento ausente nesta OS"
+            "description": "OS ausente nesta unidade (ou fora do alcance de leitura no setor da etapa) ou apontamento ausente nesta OS"
           },
           "409": {
             "description": "OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro, excedente do apontamento já saiu do estoque ou chave reutilizada com outros dados"
@@ -7513,6 +7513,7 @@
           "admin.unit",
           "board.open",
           "board.report",
+          "board.reverse",
           "board.unit",
           "costs.open",
           "costs.read",
@@ -7593,6 +7594,7 @@
           "orders.data.people",
           "board.open",
           "board.report",
+          "board.reverse",
           "board.data.costs",
           "board.data.prices",
           "board.data.margin",
@@ -8329,6 +8331,10 @@
           "canReport": {
             "type": "boolean",
             "description": "Falso quando a ação de apontar está bloqueada neste setor."
+          },
+          "canReverse": {
+            "type": "boolean",
+            "description": "Falso quando a pessoa vê a etapa mas não estorna o apontamento dela: Estornar apontamento (board.reverse) fora do setor da etapa. Omitido nas demais."
           },
           "lost": {
             "type": "string",

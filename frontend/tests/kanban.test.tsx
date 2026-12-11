@@ -633,13 +633,33 @@ test("Estornar pede confirmação, devolve as peças e marca o apontamento como 
   expect(await screen.findByText("300", { selector: "dd" })).toBeTruthy();
 });
 
-test("Estornar não aparece sem orders.correct", async () => {
+test("Estornar não aparece sem Estornar apontamento", async () => {
   portal((path) => (path === board ? [afterCut] : afterCut));
   await click("Kanban");
   await click(cut);
   const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
   expect(within(history).getByText("Ana")).toBeTruthy();
   expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
+});
+
+/** Dia na fábrica, A2-15: "Estornar apontamento" vale no setor da etapa; a etapa de outro setor vem marcada sem estorno. */
+test("Estornar segue o setor da etapa para a conta gerenciada", async () => {
+  const leader = ["board.open", "board.reverse"];
+  const elsewhere = {
+    ...afterCut,
+    pieces: afterCut.pieces.map((p) => ({ ...p, steps: p.steps.map((s) => ({ ...s, canReverse: false })) })),
+  };
+  for (const [work, offered] of [
+    [elsewhere, false],
+    [afterCut, true],
+  ] as const) {
+    cleanup();
+    sessionStorage.clear();
+    portal((path) => (path === board ? [work] : work), leader, true);
+    await click(cut);
+    const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
+    expect(within(history).queryByRole("button", { name: "Estornar" }) !== null).toBe(offered);
+  }
 });
 
 test("recusa do estorno mostra a mensagem do servidor", async () => {

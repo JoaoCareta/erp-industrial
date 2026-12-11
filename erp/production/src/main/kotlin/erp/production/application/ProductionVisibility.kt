@@ -21,6 +21,7 @@ import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
 import erp.production.domain.finishing
+import erp.production.domain.ofReport
 import erp.production.domain.responsible
 import erp.production.domain.stageLanes
 import erp.shared.kernel.Actor
@@ -54,6 +55,7 @@ class ProductionVisibility(
     private val people: PersonScopes,
     private val orders: OrderService,
     private val execution: ExecutionService,
+    private val reversals: ReportReversals,
 ) : StageLocator {
     override fun sectors(plant: PlantId) = StageSectors(plantSectors.sectors(plant).map { it.id to it.name })
 
@@ -111,6 +113,19 @@ class ProductionVisibility(
         return execution(plant, filter, view, result) ?: unavailableOrder()
     }
 
+    /**
+     * Dia na fábrica, A2-15: o estorno vale no setor da etapa do apontamento ("Estornar apontamento" nesse setor), para quem
+     * vê a etapa no Kanban ou em Ordens; a resposta vem recortada pela tela em que a pessoa vê a etapa. Quem não vê a etapa
+     * recebe a OS como inexistente.
+     */
+    fun reverse(actor: Actor, plant: PlantId, id: UUID, request: UUID, report: UUID): Execution {
+        val sector = sectors(plant).ofReport(orders.get(plant, id), stageReports.forOrder(plant, id), report)
+        val view = REVERSAL_VIEWS.firstOrNull { authorizer.availableScope(actor, it.open, plant).reaches(sector) } ?: unavailableOrder()
+        val access = authorizer.require(actor, Permission.BOARD_REVERSE, plant, sector)
+        val result = reversals.reverse(access.group, plant, id, request, report, access.actor, access.actorName)
+        return execution(plant, viewing(actor, plant, view), view, result) ?: unavailableOrder()
+    }
+
     /** A prévia usa a concessão real da pessoa e o mesmo trabalho projetado do Kanban. */
     fun preview(actor: Actor, plant: PlantId, person: UUID): BoardPreview {
         people.requireAdministrator(actor, plant)
@@ -129,17 +144,6 @@ class ProductionVisibility(
         }
         val finished = work.flatMap { order -> order.finishing().map { (piece, step) -> previewCard(order, piece, step, step.completed) } }
         return lanes + listOfNotNull(PreviewLane(Shown.Finished, finished).takeIf { finished.isNotEmpty() })
-    }
-
-    private fun previewCard(order: Execution, piece: PieceProgress, step: StageProgress, quantity: Quantity): PreviewCard {
-        val fields =
-            mutableListOf(
-                PreviewField(Shown.Label.Count, Shown.Plain(quantity.toString())),
-                PreviewField(Shown.Label.Product, Shown.Plain(order.productName)),
-            )
-        fields.addAll(step.fields)
-        order.responsible(piece.pieceIndex, step.stepIndex)?.let { fields.add(PreviewField(Shown.Label.Responsible, Shown.Plain(it))) }
-        return PreviewCard(OrderLabel.of(order.number), piece.name, fields)
     }
 
     /** Valores financeiros entram nos cartões das etapas cujo setor libera o campo correspondente. */
@@ -177,17 +181,35 @@ class ProductionVisibility(
     private fun execution(plant: PlantId, filter: StageProjection, view: ProductionView, order: Execution): Execution? =
         if (view == ProductionView.BOARD) board(plant, filter, listOf(order)).singleOrNull() else filter.execution(order)
 
-    /** O recorte da tela [view] pela leitura da pessoa e, onde a tela aponta, pelo que ela pode apontar. */
+    /**
+     * O recorte da tela [view] pela leitura da pessoa, pelo que ela pode apontar, onde a tela aponta, e pelo que ela pode
+     * estornar.
+     */
     private fun viewing(actor: Actor, plant: PlantId, view: ProductionView): StageProjection {
         val reading = authorizer.scope(actor, view.open, plant)
         val writing = view.report?.let { authorizer.availableScope(actor, it, plant) }
-        return view.projection(sectors(plant), reading, writing)
+        val reversing = authorizer.availableScope(actor, Permission.BOARD_REVERSE, plant)
+        return view.projection(sectors(plant), reading, writing, reversing)
     }
 
     private companion object {
         val FINANCIAL_FIELDS = listOf(ProtectedField.COSTS, ProtectedField.PRICES, ProtectedField.MARGIN)
+
+        /** As telas que mostram o estorno, na ordem em que a resposta é recortada. */
+        val REVERSAL_VIEWS = listOf(ProductionView.BOARD, ProductionView.ORDERS)
     }
 }
 
 /** A OS fora do alcance responde como inexistente: a pessoa não descobre que ela existe. */
 private fun unavailableOrder(): Nothing = notFound("OS ausente nesta unidade")
+
+private fun previewCard(order: Execution, piece: PieceProgress, step: StageProgress, quantity: Quantity): PreviewCard {
+    val fields =
+        mutableListOf(
+            PreviewField(Shown.Label.Count, Shown.Plain(quantity.toString())),
+            PreviewField(Shown.Label.Product, Shown.Plain(order.productName)),
+        )
+    fields.addAll(step.fields)
+    order.responsible(piece.pieceIndex, step.stepIndex)?.let { fields.add(PreviewField(Shown.Label.Responsible, Shown.Plain(it))) }
+    return PreviewCard(OrderLabel.of(order.number), piece.name, fields)
+}

@@ -42,13 +42,17 @@ enum class ProductionView(
 
     override fun toString() = key
 
-    /** O recorte da tela pelo alcance de leitura [scope]; com [write], marca as etapas que a pessoa não pode apontar. */
-    fun projection(sectors: StageSectors, scope: RecordScope, write: RecordScope? = null) = StageProjection(
+    /**
+     * O recorte da tela pelo alcance de leitura [scope]; com [write], marca as etapas que a pessoa não pode apontar, e com
+     * [reverse], as que ela não estorna.
+     */
+    fun projection(sectors: StageSectors, scope: RecordScope, write: RecordScope? = null, reverse: RecordScope? = null) = StageProjection(
         sectors,
         scope.unrestricted,
         { scope.allows(it) },
         { field, sector -> fields[field]?.let { scope.allowsField(it, sector) } == true },
         write?.let { grant -> { sector -> grant.reaches(sector) } },
+        reverse?.let { grant -> { sector -> grant.reaches(sector) } },
     )
 
     companion object {

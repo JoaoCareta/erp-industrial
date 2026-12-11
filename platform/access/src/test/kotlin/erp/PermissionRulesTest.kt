@@ -63,6 +63,8 @@ class PermissionRulesTest {
             "board.data.prices" to "costs.read", "board.data.margin" to "costs.read", "orders.data.people" to "production.read",
             "sales.data.margin" to "sales.read", "board.report" to "production.report", "board.open" to "production.read",
             "costs.simulate" to "costs.read", "stock.open" to "stock.read", "stock.write" to "stock.write",
+            // Dia na fábrica, A1-10: a conta legada estornava com a correção da produção.
+            "board.reverse" to "production.correct",
         )
         legacy.forEach { (key, old) -> assertEquals(old, PermissionCatalog.legacy(key), key) }
     }
@@ -207,15 +209,17 @@ class PermissionRulesTest {
     }
 
     /**
-     * Revalidação R3AN01: num setor só valem a consulta e os campos dos módulos por setor e o apontamento do Kanban; criar,
-     * liberar, conferir, corrigir e encerrar OS e os campos do Painel exigem a unidade inteira.
+     * Revalidação R3AN01: num setor só valem a consulta e os campos dos módulos por setor e o apontamento e o estorno do
+     * apontamento no Kanban (dia na fábrica, A1-10); criar, liberar, conferir, corrigir e encerrar OS e os campos do Painel
+     * exigem a unidade inteira.
      */
     @Test fun onlySomePermissionsHoldInASector() {
         val bySector = PermissionCatalog.modules.flatMap { it.actions + it.fields }.filter { it.bySector }.map { it.key.key }
         assertEquals(
             listOf(
-                "orders.open", "orders.data.costs", "orders.data.people", "board.open", "board.report", "board.data.costs",
-                "board.data.prices", "board.data.margin", "board.data.people", "team.open", "team.data.people", "dashboard.open",
+                "orders.open", "orders.data.costs", "orders.data.people", "board.open", "board.report", "board.reverse",
+                "board.data.costs", "board.data.prices", "board.data.margin", "board.data.people", "team.open", "team.data.people",
+                "dashboard.open",
             ),
             bySector,
         )
@@ -224,6 +228,19 @@ class PermissionRulesTest {
         assertEquals(EffectiveModule("orders", Shown.Granted(listOf("Consultar")), Shown.Reach(listOf("A"))), orders)
         val announced = actor.advertised().filter { it.startsWith("orders") || it.startsWith("production") }
         assertEquals(listOf("orders.open", "production.read"), announced)
+    }
+
+    /**
+     * Dia na fábrica, A1-10: "Estornar apontamento" é caixa própria do Kanban, vale num setor e é anunciada a quem a tem num
+     * setor; "Corrigir conferência" não estorna mais.
+     */
+    @Test fun reversingAReportIsItsOwnSectorPermission() {
+        val board = PermissionCatalog.modules.single { it.id == "board" }
+        assertEquals(listOf("Consultar", "Apontar produção", "Estornar apontamento"), board.actions.map { it.label })
+        val leader = managed.copy(personal = listOf(on("board.open", "a"), on("board.reverse", "a")))
+        assertTrue("board.reverse" in leader.advertised())
+        val corrector = managed.copy(unitWide = setOf("orders.open", "orders.correct", "orders.data.costs", "orders.data.people"))
+        assertFalse("board.reverse" in corrector.advertised())
     }
 
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {

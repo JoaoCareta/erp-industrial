@@ -151,6 +151,8 @@ data class StageProgress(
     val completed: Quantity,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
+    /** Falso na etapa visível cujo apontamento a pessoa não estorna (Estornar apontamento fora do setor dela). */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReverse: Boolean? = null,
     val lost: Quantity = Quantity.ZERO,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val parameters: List<StepParameter> = emptyList(),
