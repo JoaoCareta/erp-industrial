@@ -142,7 +142,7 @@ function OrderReports({
     setNotice("Apontamento estornado.");
     reversed();
   };
-  return <StageHistory work={progress} reversed={done} notice={notice} />;
+  return <StageHistory work={progress} reversed={done} notice={notice} started={() => setNotice("")} />;
 }
 
 function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {

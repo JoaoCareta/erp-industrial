@@ -874,3 +874,43 @@ test("o consumo real abre com vírgula decimal e envia o valor canônico", async
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   expect(sent).toEqual([{ materialId: "branca", quantity: "0.1" }]);
 });
+
+/** Varredura V09: a recusa de um estorno some quando outro estorno vale; fica só a mensagem da última ação. */
+test("o estorno confirmado tira a recusa do estorno anterior", async () => {
+  const older = { ...report, requestId: "older", quantity: 20, occurredAt: "2026-11-27T12:00:00Z" };
+  const two = { ...afterCut, reports: [report, older] };
+  const undone = { ...two, reports: [{ ...report, reversed: true }, older] };
+  let state = two;
+  const message = "Estorne antes os apontamentos mais recentes desta etapa";
+  portal((path, method, body) => {
+    if (path === board) return [state];
+    if (path === execution) return state;
+    if (JSON.parse(checkNotNull(body, "corpo do estorno")).reportId === "older")
+      return new Response(JSON.stringify({ error: message }), { status: 409 });
+    state = undone;
+    return undone;
+  }, correcting);
+  await click("Kanban");
+  await click(cut);
+  const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
+  const [newest, oldest] = within(history).getAllByRole("button", { name: "Estornar" });
+  fireEvent.click(oldest);
+  await click("Estornar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe("Estorno recusado. " + message);
+  fireEvent.click(newest);
+  await click("Estornar apontamento");
+  expect(await screen.findByText("Apontamento estornado.")).toBeTruthy();
+  expect(screen.queryByText(/Estorno recusado/)).toBeNull();
+});
+
+/** Varredura V09: o aviso do teto some quando a quantidade volta ao limite, sem esperar outro envio. */
+test("o aviso do excedente acima do lote some ao corrigir a quantidade", async () => {
+  portal((path) => (path === board ? [initial] : initial));
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "601");
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  await change("Peças concluídas", "301");
+  expect(screen.queryByText("Excedente acima do lote da peça (300)")).toBeNull();
+});

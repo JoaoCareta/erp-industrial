@@ -75,7 +75,8 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
     save(excessTo ? { ...split, excessTo } : split, consumption);
   }
   return (
-    <form className="report-form" onSubmit={submit}>
+    // O aviso do envio anterior some quando a pessoa corrige qualquer campo.
+    <form className="report-form" onSubmit={submit} onChange={() => setError("")}>
       <label>
         Peças concluídas{" "}
         <input type="number" min="0" step="1" value={pieces} onChange={(e) => setPieces(e.target.value)} />

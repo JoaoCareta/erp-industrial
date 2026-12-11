@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
@@ -9,9 +9,9 @@ import { ReportReversal } from "./ReportReversal";
 
 /**
  * Sem [target], a OS inteira: cada apontamento diz a peça (ou o produto) e a etapa. [notice] é o retorno do último estorno,
- * para a tela que não tem outro lugar de aviso.
+ * para a tela que não tem outro lugar de aviso; [started] avisa a tela que um estorno começou, para ela apagar o aviso anterior.
  */
-type Props = { work: Execution; target?: WorkTarget; reversed: () => void; notice?: string };
+type Props = { work: Execution; target?: WorkTarget; reversed: () => void; notice?: string; started: () => void };
 
 /** A peça e a etapa do apontamento, pelos índices do roteiro da OS. */
 function stageName(work: Execution, report: StageReport) {
@@ -23,8 +23,15 @@ function stageName(work: Execution, report: StageReport) {
  * Os apontamentos da etapa, ou de toda a OS, do mais recente; quem corrige a OS estorna o apontamento errado, e o estornado
  * fica marcado.
  */
-export function StageHistory({ work, target, reversed, notice }: Readonly<Props>) {
+export function StageHistory({ work, target, reversed, notice, started }: Readonly<Props>) {
   const timeZone = useTimeZone();
+  // A recusa da última tentativa, só sobre o andamento em que ela aconteceu: um estorno ou apontamento que vale troca o
+  // andamento, e a recusa antiga some (só a mensagem da última ação fica).
+  const [refusal, setRefusal] = useState<{ id: string; text: string; work: Execution } | null>(null);
+  const start = () => {
+    setRefusal(null);
+    started();
+  };
   const opensOrders = useAllowed("orders.open", "production.read");
   const corrects = useAllowed("orders.correct.unit", "production.correct");
   const reports = target
@@ -49,8 +56,15 @@ export function StageHistory({ work, target, reversed, notice }: Readonly<Props>
           )}
           {r.reversed && <em>Estornado</em>}
           {!r.reversed && opensOrders && corrects && (
-            <ReportReversal orderId={work.orderId} report={r} done={reversed} />
+            <ReportReversal
+              orderId={work.orderId}
+              report={r}
+              done={reversed}
+              start={start}
+              refused={(text) => setRefusal({ id: r.requestId, text, work })}
+            />
           )}
+          {refusal?.id === r.requestId && refusal.work === work && <p role="alert">{refusal.text}</p>}
         </div>
       ))}
     </section>

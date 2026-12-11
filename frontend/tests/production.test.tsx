@@ -920,7 +920,11 @@ test("a OS lista os apontamentos por peça e etapa e estorna o apontamento errad
 
 /** Varredura V17: o aviso do estorno concorda com a quantidade, "1 peça" sem artigo, como "60 peças". */
 test("o aviso do estorno de uma peça fica no singular", async () => {
-  renderWithPlant(<ReportReversal orderId="o" report={{ ...cutReport, quantity: 1 }} done={() => undefined} />, {
+  const ignore = () => undefined;
+  const reversal = (
+    <ReportReversal orderId="o" report={{ ...cutReport, quantity: 1 }} done={ignore} start={ignore} refused={ignore} />
+  );
+  renderWithPlant(reversal, {
     api: vi.fn(),
   });
   fireEvent.click(screen.getByRole("button", { name: "Estornar" }));
@@ -949,4 +953,38 @@ test("a linha do tempo da OS encerrada vai da criação à liberação e ao ence
     "Liberação",
     "Encerramento",
   ]);
+});
+
+/** Varredura V09: a recusa da conferência anterior some no novo envio, enquanto ele grava. */
+test("a recusa da conferência anterior some enquanto a nova entrada grava", async () => {
+  let puts = 0;
+  let answer: (reply: Response) => void = () => undefined;
+  portal(
+    (path, init) => {
+      if (path === base) return page([released]);
+      if (path === base + "/" + released.id) return released;
+      if (init.method !== "PUT") return { received: 0, remaining: 100, stock: 0 };
+      if (++puts === 1)
+        return new Response(
+          JSON.stringify({ error: "A conferência passa do que a última etapa do roteiro concluiu" }),
+          {
+            status: 409,
+          },
+        );
+      return new Promise<Response>((resolve) => (answer = resolve));
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  await click("Conferir kits");
+  await enter("Kits conferidos", "6");
+  await click("Confirmar entrada");
+  expect(await screen.findByText(/Entrada recusada/)).toBeTruthy();
+  await enter("Kits conferidos", "5");
+  await click("Confirmar entrada");
+  await waitFor(() => expect(puts).toBe(2));
+  expect(screen.queryByText(/Entrada recusada/)).toBeNull();
+  await act(async () => answer(new Response(JSON.stringify({ received: 5, remaining: 95, stock: 5 }))));
+  expect(await screen.findByText("Entrada confirmada de 5 kits.")).toBeTruthy();
 });
