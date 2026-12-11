@@ -200,10 +200,17 @@ class AdministrationRulesTest {
     /** Volta ao 10/10, 2.1: o nome da equipe é único no setor, e a própria equipe não conflita com ela mesma. */
     @Test fun aTeamNameIsFreeOnlyForTheTeamThatHoldsIt() {
         val input = TeamInput("Solda", "corte")
-        assertDoesNotThrow { input.requireFreeName(team, holder = null) }
-        assertDoesNotThrow { input.requireFreeName(team, holder = team) }
-        val refusal = assertThrows<DomainError.Conflict> { input.requireFreeName(team, holder = id()) }
+        val holder = AdminTeam(team, "Solda", "corte", emptySet(), emptySet(), 1)
+        assertDoesNotThrow { input.requireFreeName(team, emptyList()) }
+        assertDoesNotThrow { input.requireFreeName(team, listOf(holder)) }
+        val refusal = assertThrows<DomainError.Conflict> { input.requireFreeName(id(), listOf(holder)) }
         assertEquals("Já existe uma equipe com esse nome nesse setor", refusal.message)
+        // Varredura V18: o nome repetido não conta caixa, acento nem espaço nas pontas; em outro setor ele é livre.
+        for (same in listOf(" solda ", "SOLDA", "Sólda")) {
+            assertThrows<DomainError.Conflict> { TeamInput(same, "corte").requireFreeName(id(), listOf(holder)) }
+        }
+        assertDoesNotThrow { TeamInput("Solda", "pintura").requireFreeName(id(), listOf(holder)) }
+        assertDoesNotThrow { TeamInput("Solda 2", "corte").requireFreeName(id(), listOf(holder)) }
     }
 
     /** Volta ao 10/10, 2.2: a criação repetida devolve a ficha gravada; o id em uso com outro conteúdo, onde for, recusa. */
@@ -270,6 +277,7 @@ class AdministrationRulesTest {
         val team = TeamInput(" Corte A ", "corte", revision = 2, id = uuid(2))
         assertEquals(listOf<Any?>(" Corte A ", 2, uuid(2)), listOf(team.name, team.revision, team.id))
         assertEquals(" Pintura ", SectorInput(" Pintura ").name)
+        assertEquals(null, SectorInput(" Pintura ").id)
     }
 
     @Test fun directoryTravelsWithTeamsSectorsModulesAndProfiles() {
@@ -364,8 +372,8 @@ class AdministrationRulesTest {
     }
 
     @Test fun sectorCodeComesFromTheNameWithoutAccentsOrSpaces() {
-        assertEquals("corte-laser", SectorInput("  Corte Laser ").id)
-        assertEquals("producao-pintura", SectorInput("Produção / Pintura").id)
+        assertEquals("corte-laser", SectorInput("  Corte Laser ").code)
+        assertEquals("producao-pintura", SectorInput("Produção / Pintura").code)
         SectorInput("Pintura").validate()
         SectorInput("P").validate()
         SectorInput("p".repeat(128)).validate()
@@ -424,13 +432,23 @@ class AdministrationRulesTest {
     }
 
     @Test fun aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent() {
-        val sectors = listOf(Sector("corte", "Corte"), Sector("vendas", "Vendas", false))
-        assertFalse(Sector("corte", "Corte").isNewAmong(sectors))
-        assertTrue(Sector("costura", "Costura").isNewAmong(sectors))
-        assertTrue(Sector("costura", "Costura").isNewAmong(emptyList()))
-        val taken = assertThrows<DomainError.Conflict> { Sector("corte", "Corte", false).isNewAmong(sectors) }
-        assertEquals("Já existe um setor com esse nome", taken.message)
-        assertThrows<DomainError.Conflict> { Sector("outro", "CORTE").isNewAmong(sectors) }
+        val sectors = listOf(Sector("corte", "Corte"), Sector("vendas", "Vendas", false), Sector("p1", "Pintura"))
+        val key = id()
+        // Varredura V18: só o reenvio do pedido que gravou o setor, com a mesma chave, devolve o já criado (ADR 0010).
+        assertFalse(SectorInput("Corte", id = key).isNewAmong(sectors, savedBy = key))
+        assertTrue(SectorInput("Costura").isNewAmong(sectors, savedBy = null))
+        assertTrue(SectorInput("Costura", id = key).isNewAmong(emptyList(), savedBy = null))
+        for ((input, savedBy) in listOf(
+            SectorInput("Corte") to null,
+            SectorInput("Corte") to key,
+            SectorInput("Corte", false, id()) to key,
+            SectorInput("Corte", id = key) to null,
+            SectorInput(" CORTE ", id = key) to id(),
+            SectorInput("Pintúra", id = key) to null,
+        )) {
+            val taken = assertThrows<DomainError.Conflict> { input.isNewAmong(sectors, savedBy) }
+            assertEquals("Já existe um setor com esse nome", taken.message)
+        }
         assertEquals(null, PlantSector("corte", "Corte").changed(SectorChange(true)))
         assertEquals(PlantSector("corte", "Corte", false), PlantSector("corte", "Corte").changed(SectorChange(false)))
         assertDoesNotThrow { requireSectorUnused(false) }

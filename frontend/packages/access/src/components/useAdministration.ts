@@ -42,7 +42,8 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fault, setFault] = useState(false);
-  const createId = useRef("");
+  // Chave de reenvio da criação: a mesma até o servidor confirmar, para o reenvio devolver o que ela gravou.
+  const createId = useRef(crypto.randomUUID());
   const pending = useRef(false);
   function open(next: Screen) {
     if (pending.current) return;
@@ -56,10 +57,11 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setMessage("");
     setFault(false);
   }
+  /** Envia o comando; responde se o servidor confirmou. */
   async function submit({ kind, mode, item, data }: DirectoryCommand) {
-    if (pending.current) return;
+    if (pending.current) return false;
     const entry = commandEntry({ kind, mode, item, data }, createId.current);
-    if (!entry) return;
+    if (!entry) return false;
     const { id, body, revision } = entry;
     pending.current = true;
     setBusy(true);
@@ -67,15 +69,18 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setMessage("");
     try {
       const saved = await saveDirectoryEntry(api, { kind, mode, id, body, revision });
+      if (mode === "create") createId.current = crypto.randomUUID();
       // Pessoa nova: o servidor escolhe o id; o enviado é só a chave de reenvio.
       if (kind === "people") setPersonId(mode === "delete" ? "" : ((saved as { id?: string } | undefined)?.id ?? id));
       setMessage(mode === "delete" ? "Exclusão confirmada." : "Alterações confirmadas.");
       // O setor é cadastrado na tela de equipes e volta para ela.
       setScreen(kind === "sectors" ? "teams" : kind);
       refresh();
+      return true;
     } catch (error) {
       setFault(true);
       setMessage(administrationError(error, kind, mode === "delete" ? mode : undefined));
+      return false;
     } finally {
       pending.current = false;
       setBusy(false);

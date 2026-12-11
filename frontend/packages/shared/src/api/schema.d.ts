@@ -867,6 +867,11 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Chave de reenvio: só o reenvio com ela devolve o setor gravado
+                         */
+                        id?: string;
                         name: string;
                         /** @default true */
                         productionStep?: boolean;

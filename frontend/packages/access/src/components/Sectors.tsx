@@ -14,9 +14,13 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
   const [opened, setOpened] = useState("");
   const writable = directory.capabilities.includes("sectors.write");
   const teams = (sector: string) => directory.teams.filter((t) => t.sectorId === sector).length;
-  function create(e: React.FormEvent<HTMLFormElement>) {
+  async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    void admin.submit({ kind: "sectors", mode: "create", data: { name: name.trim(), productionStep: !office } });
+    // A recusa mantém o nome para corrigir ou reenviar com a mesma chave.
+    if (
+      !(await admin.submit({ kind: "sectors", mode: "create", data: { name: name.trim(), productionStep: !office } }))
+    )
+      return;
     setName("");
     setOffice(false);
   }
@@ -84,7 +88,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
       </ul>
       {!directory.sectors.length && <p>Nenhum setor cadastrado. Cadastre o setor antes de criar a equipe.</p>}
       {writable && (
-        <form className="ua-new-sector" onSubmit={create}>
+        <form className="ua-new-sector" onSubmit={(e) => void create(e)}>
           <label>
             <span>Novo setor</span>
             <input required pattern=".*\S.*" maxLength={128} value={name} onChange={(e) => setName(e.target.value)} />

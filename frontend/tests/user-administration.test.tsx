@@ -586,6 +586,35 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
   expect(await screen.findByText("Sem perfil", { selector: ".ua-member small" })).toBeDefined();
 });
 
+/**
+ * Varredura V18: o setor recusado mantém o nome digitado e o motivo do servidor; o reenvio leva a mesma chave, que só
+ * devolve o setor gravado por ela, e o cadastro confirmado troca a chave.
+ */
+test("o setor recusado fica no campo e o reenvio leva a mesma chave", async () => {
+  let refuse = true;
+  const api = server((path, method) => {
+    if (method === "POST" && refuse) throw new ApiError(409, "Já existe um setor com esse nome");
+    return path === "user-administration/sectors" && method === "POST" ? directory.sectors[0] : directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Pintura" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  expect(await screen.findByText("Já existe um setor com esse nome")).toBeDefined();
+  expect((screen.getByLabelText("Novo setor") as HTMLInputElement).value).toBe("Pintura");
+  refuse = false;
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Montagem" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await screen.findByText("Alterações confirmadas.");
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Solda" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await waitFor(() => expect(api.mock.calls.filter(([, m]) => m === "POST")).toHaveLength(3));
+  const keys = api.mock.calls.filter(([, m]) => m === "POST").map(([, , body]) => (body as { id: string }).id);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
+});
+
 test("o setor cadastra os parâmetros do cartão da etapa e a marca de corte a laser", async () => {
   const sectors = [
     { id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [{ kind: "info", name: "Cor" }] },

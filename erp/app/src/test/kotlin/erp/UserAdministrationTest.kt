@@ -254,20 +254,31 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     }
 
     @Test fun sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem(events: ApplicationEvents) {
-        fun create(name: String) = mvc.post("$path/sectors") {
+        fun create(name: String, key: UUID = UUID.randomUUID()) = mvc.post("$path/sectors") {
             with(principal(admin))
             contentType = APPLICATION_JSON
-            content = """{"name":"$name"}"""
+            content = """{"name":"$name","id":"$key"}"""
         }
+        // Varredura V18: o reenvio do mesmo pedido (mesma chave) devolve o setor; outro pedido com o mesmo nome é recusado.
+        val key = UUID.randomUUID()
         repeat(2) {
-            create(" Acabamento Fino ").andExpect {
+            create(" Acabamento Fino ", key).andExpect {
                 status { isOk() }
                 jsonPath("$.id") { value("acabamento-fino") }
                 jsonPath("$.name") { value("Acabamento Fino") }
             }
         }
-        create("acabamento fino").andExpect { status { isConflict() } }
-        create("PINTURA").andExpect { status { isConflict() } }
+        for (same in listOf(" Acabamento Fino ", "acabamento fino", "Acabámento Fino", "PINTURA")) {
+            create(same).andExpect {
+                status { isConflict() }
+                jsonPath("$.error") { value("Já existe um setor com esse nome") }
+            }
+        }
+        mvc.post("$path/sectors") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Acabamento Fino"}"""
+        }.andExpect { status { isConflict() } }
         create("   ").andExpect { status { isBadRequest() } }
         mvc.post("$path/sectors") {
             with(principal(leader))
@@ -298,11 +309,12 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"productionStep":$step}"""
         }
+        val key = UUID.randomUUID()
         repeat(2) {
             mvc.post("$path/sectors") {
                 with(principal(admin))
                 contentType = APPLICATION_JSON
-                content = """{"name":"Financeiro","productionStep":false}"""
+                content = """{"name":"Financeiro","productionStep":false,"id":"$key"}"""
             }.andExpect { jsonPath("$.productionStep") { value(false) } }
         }
         mvc.post("$path/sectors") {
@@ -1081,6 +1093,15 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             with(principal(admin))
             contentType = APPLICATION_JSON
             content = teamForm(second, name)
+        }.andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor") }
+        }
+        // Varredura V18: caixa, acento e espaço nas pontas não fazem outro nome.
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = teamForm(second, " repetída ${first.toString().uppercase()} ")
         }.andExpect {
             status { isConflict() }
             jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor") }

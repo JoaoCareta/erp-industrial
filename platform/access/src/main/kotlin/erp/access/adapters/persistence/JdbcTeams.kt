@@ -23,14 +23,6 @@ class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper) : 
 
     override fun team(plant: PlantId, id: UUID): AdminTeam? = db.teams(plant, id).firstOrNull()
 
-    override fun teamNamed(plant: PlantId, sector: String, name: String): UUID? = db.queryForList(
-        "select id from access_team where plant_id=? and sector_id=? and name=?",
-        UUID::class.java,
-        plant.value,
-        sector,
-        name,
-    ).singleOrNull()
-
     override fun idTaken(id: UUID) = db.one("select count(*) from access_team where id=?", Int::class.java, id) > 0
 
     override fun addMember(plant: PlantId, team: UUID, account: UUID) {
@@ -77,15 +69,23 @@ class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper) : 
         db.update("delete from access_team where plant_id=? and id=?", plant.value, id)
     }
 
-    override fun createSector(plant: PlantId, sector: Sector) {
+    override fun createSector(plant: PlantId, sector: Sector, key: UUID?) {
         db.update(
-            "insert into sector(plant_id,id,name,production_step) values(?,?,?,?)",
+            "insert into sector(plant_id,id,name,production_step,request_key) values(?,?,?,?,?)",
             plant.value,
             sector.id,
             sector.name,
             sector.productionStep,
+            key,
         )
     }
+
+    override fun sectorKey(plant: PlantId, id: String): UUID? = db.queryForList(
+        "select request_key from sector where plant_id=? and id=?",
+        UUID::class.java,
+        plant.value,
+        id,
+    ).singleOrNull()
 
     override fun updateSector(plant: PlantId, sector: PlantSector) {
         db.update(

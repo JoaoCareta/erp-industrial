@@ -161,9 +161,13 @@ data class TeamInput(
         rights.forEach(::validatePermissionKey)
     }
 
-    /** O nome é único no setor da fábrica, como na chave do banco; [holder] é a equipe que já o usa, se houver. */
-    fun requireFreeName(id: UUID, holder: UUID?) =
-        ensureNoConflict(holder == null || holder == id) { "Já existe uma equipe com esse nome nesse setor" }
+    /** O nome é único no setor sem contar caixa, acento nem espaço nas pontas; a própria equipe não conflita com ela. */
+    fun requireFreeName(id: UUID, teams: List<AdminTeam>) {
+        val key = Text.key(trimmedName)
+        ensureNoConflict(teams.none { it.id != id && it.sectorId == sectorId && Text.key(it.name) == key }) {
+            "Já existe uma equipe com esse nome nesse setor"
+        }
+    }
 }
 
 /** As regras que materializam o alcance legado [old]; o administrador legado não precisa de nenhuma. */
@@ -275,17 +279,31 @@ fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<St
     }
 }
 
-/** Setor da unidade. Com o mesmo nome da etapa do roteiro, ele reconhece os apontamentos dessa etapa. */
-data class SectorInput(val name: String, val productionStep: Boolean = true) {
+/**
+ * Setor novo da unidade. Com o mesmo nome da etapa do roteiro, ele reconhece os apontamentos dessa etapa. O [id] enviado é
+ * só a chave de reenvio; o setor ganha o [code] tirado do nome.
+ */
+data class SectorInput(val name: String, val productionStep: Boolean = true, val id: UUID? = null) {
     val trimmedName get() = name.trim()
 
     /** Código estável: o nome sem acentos, em minúsculas e com hífens. */
-    val id get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    val code get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
     fun validate() {
         ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Informe o nome do setor" }
-        ensure(id.isNotEmpty()) { "Use letras ou números no nome do setor" }
+        ensure(code.isNotEmpty()) { "Use letras ou números no nome do setor" }
+    }
+
+    /**
+     * Varredura V18: outro setor com o mesmo código ou o mesmo nome, sem contar caixa nem acento, é conflito; só o reenvio
+     * do pedido que gravou o setor ([savedBy] é a chave guardada no setor de mesmo código) devolve o já criado (ADR 0010).
+     */
+    fun isNewAmong(sectors: List<Sector>, savedBy: UUID?): Boolean {
+        if (id != null && id == savedBy) return false
+        val key = Text.key(trimmedName)
+        ensureNoConflict(sectors.none { it.id == code || Text.key(it.name) == key }) { "Já existe um setor com esse nome" }
+        return true
     }
 }
 
