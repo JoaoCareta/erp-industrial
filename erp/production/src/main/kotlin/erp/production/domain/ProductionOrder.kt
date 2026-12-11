@@ -225,6 +225,25 @@ data class ProductionOrder(
                 .map { order.partOf(it.piece) { legacy(order) } to it.amount }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
+        /**
+         * Peças que a conferência montou em kits, somadas entre as [orders] por peça cadastrada: em cada OS, os kits do roteiro
+         * dela ([kits], de [ReceiptPolicy.routed]) × as peças por kit, até o que a peça tem na OS, o concluído na última etapa
+         * ([progress]) mais as prontas do estoque, que seguem no saldo pronto até aqui. O resto, como o excedente, fica livre.
+         */
+        fun assembledParts(
+            orders: List<ProductionOrder>,
+            progress: Map<UUID, List<StepTotal>>,
+            kits: Map<UUID, Long>,
+            legacy: (ProductionOrder) -> List<UUID?>,
+        ): Map<UUID, Long> = orders.filter { (kits[it.id] ?: 0) > 0 }.flatMap { order ->
+            val routed = kits.getValue(order.id)
+            val reported = progress[order.id].orEmpty()
+            order.pieces.withIndex().filter { (_, piece) -> piece.steps.isNotEmpty() && piece.perKit > 0 }.map { (index, piece) ->
+                val done = reported.filter { it.piece == index && it.step == piece.steps.lastIndex }.sumOf { it.amount }
+                order.partOf(index) { legacy(order) } to minOf(routed * piece.perKit, done + StockParts.ready(order, index))
+            }
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
+
         /** O lote de uma OS, de 1 a [Caps.KITS] como na criação: a prévia da falta recusa o lote que a criação recusaria. */
         fun lot(quantity: Int): Int {
             ensure(quantity in 1..Caps.KITS) { "Informe de 1 a ${Caps.KITS} unidades na OS" }

@@ -149,6 +149,9 @@ interface KitReceiptRepository {
     /** A soma conferida de cada OS de [orders] que tem conferência. */
     fun received(plant: PlantId, orders: Collection<UUID>): Map<UUID, Int>
 
+    /** O conferido ([received]) de cada OS de kits da fábrica que tem conferência. */
+    fun received(plant: PlantId): Map<UUID, Int>
+
     fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int?
 
     fun insert(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String)

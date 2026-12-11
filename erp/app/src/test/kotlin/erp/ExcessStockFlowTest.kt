@@ -227,17 +227,28 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(1, history().count { it["kind"].stringValue() == "excess" })
     }
 
-    /** Na última etapa o excedente entra pronto, uma vez: 100 do lote (concluídas) + 5 do movimento, a R$ 4,50. */
+    /**
+     * Na última etapa o excedente entra pronto, uma vez: 100 do lote (concluídas) + 5 do movimento, a R$ 4,50, todas produzidas
+     * nas OS. A conferência baixa as peças dos kits que o roteiro da OS montou ("Usadas na montagem"): depois dos 100 kits, só o
+     * excedente fica livre para montar (defeito do manual: as 100 do lote contavam de novo na capacidade).
+     */
     @Test fun excessAtTheLastStepEntersAsReadyOnce() {
         val order = releasedOrder()
         report(order, 0, "next")
         report(order, 1)
         val ready = row()
         assertEquals(listOf(105L, "4.50"), listOf(ready["physical"].longValue(), ready["averageCost"].stringValue()))
-        assertEquals(100L, read("$parts/${part.id}")["produced"].longValue())
+        assertEquals(105L, read("$parts/${part.id}")["produced"].longValue())
         assertEquals(null, cut())
-        val capacity = read("$units/planning/products/${product.id}/versions/1/capacity")["parts"].single()
-        assertEquals(105L, capacity["ready"].longValue())
+        val capacity = "$units/planning/products/${product.id}/versions/1/capacity"
+        assertEquals(105L, read(capacity)["parts"].single()["ready"].longValue())
+        val fields = listOf("produced", "adjusted", "assembled", "physical", "free")
+        fun detail() = read("$parts/${part.id}").let { detail -> fields.map { detail[it].longValue() } }
+        send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 40))
+        assertEquals(listOf(105L, 0L, 40L, 65L, 65L), detail())
+        send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 60))
+        assertEquals(listOf(105L, 0L, 100L, 5L, 5L), detail())
+        assertEquals(5L, read(capacity)["parts"].single()["ready"].longValue())
     }
 
     /** A tinta reservada são 200 L; o corte do excedente leva 210 L: o apontamento passa e o estoque fica negativo com alerta. */

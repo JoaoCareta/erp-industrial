@@ -51,6 +51,12 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         )
     }.toMap()
 
+    override fun received(plant: PlantId): Map<UUID, Int> = db.query(
+        "select order_id,sum(effective_quantity) from finished_kit_receipt where plant_id=? group by order_id",
+        { row, _ -> row.getObject(1, UUID::class.java) to row.getInt(2) },
+        plant.value,
+    ).toMap()
+
     override fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int? = db.queryForList(
         "select quantity from finished_kit_receipt where plant_id=? and order_id=? and request_id=?",
         Int::class.java,
@@ -68,13 +74,15 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
     }
 
     override fun lines(plant: PlantId, order: UUID): List<ReceiptRevision> = db.query(
-        "select * from finished_kit_receipt where plant_id=? and order_id=? order by received_at,request_id",
+        "select * from finished_kit_receipt_author where plant_id=? and order_id=? order by received_at,request_id",
         { row, _ ->
             ReceiptRevision(
                 row.getObject("request_id", UUID::class.java),
                 row.getInt("quantity"),
                 row.getInt("effective_quantity"),
                 row.getInt("revision"),
+                row.getString("display_actor"),
+                row.getObject("received_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC).toString(),
             )
         },
         plant.value,

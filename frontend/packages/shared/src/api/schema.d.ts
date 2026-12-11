@@ -11205,6 +11205,7 @@ export interface components {
             reason: string;
             resolution?: string | null;
             actor: string;
+            /** Format: date-time */
             createdAt: string;
         };
         Recount: {
@@ -11389,17 +11390,17 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description Concluídas na última etapa do roteiro
+             * @description Produzidas nas OS: concluídas na última etapa do roteiro mais o excedente que os apontamentos mandaram ao estoque, líquido dos estornos dele
              */
             produced: number;
             /**
              * Format: int64
-             * @description Inventário e ajustes: efeito físico dos lançamentos manuais que não são de montagem (inventário inicial, perda confirmada e os estornos deles)
+             * @description Inventário e ajustes: efeito físico dos lançamentos que não são de montagem nem excedente (inventário inicial, perda confirmada e os estornos deles)
              */
             adjusted: number;
             /**
              * Format: int64
-             * @description Usadas na montagem: consumidas pelas separações mais as baixas manuais de montagem, líquidas dos estornos delas
+             * @description Usadas na montagem: consumidas pelas separações, as que a conferência baixa dos kits montados pelo roteiro da própria OS e as baixas manuais de montagem, líquidas dos estornos delas
              */
             assembled: number;
             /** Format: int64 */

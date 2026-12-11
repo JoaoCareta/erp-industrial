@@ -56,6 +56,7 @@ class TableOwnershipTest {
             ),
             "production" to setOf(
                 "finished_kit_receipt",
+                "finished_kit_receipt_author",
                 "kit_correction",
                 "kit_correction_author",
                 "order_label",
@@ -156,7 +157,7 @@ class TableOwnershipTest {
         val grows = setOf(
             "access_audit", "operational_decision", "removed_record", "internal_order_cost", "management_posting", "shift_event",
             "draft", "publication", "external_lot_balance", "external_return", "external_shipment", "external_supplement",
-            "outsourcing_management_posting", "piece_movement", "finished_kit_receipt", "kit_correction", "kit_correction_author",
+            "outsourcing_management_posting", "piece_movement", "finished_kit_receipt", "finished_kit_receipt_author", "kit_correction", "kit_correction_author",
             "order_label", "production_order", "production_shift_event", "production_stage_name", "production_stage_report",
             "stage_report_author", "production_report_material", "production_report_reversal", "production_closure_material",
             "material_purchase", "purchasing_shift_event", "product_sale", "sale_dispatch", "sale_return_event",

@@ -17,6 +17,7 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import erp.stock.api.AssemblyEffect
+import erp.stock.api.OrderParts
 import erp.stock.api.PartBalance
 import java.util.UUID
 
@@ -31,14 +32,20 @@ object PartBalances {
         return PartBalance((completed ?: 0) + moved.physical - (used ?: 0), moved.reserved + (separating ?: 0))
     }
 
-    /** O saldo ([of]) de cada peça que aparece em alguma das leituras; com [parts], só o delas. */
+    /**
+     * O saldo ([of]) de cada peça que aparece em alguma das leituras; com [parts], só o delas. As montadas pela conferência das
+     * OS ([OrderParts.assembled]) saem como as das separações.
+     */
     fun all(
-        completed: Map<UUID, Long>,
+        completed: Map<UUID, OrderParts>,
         manual: Map<UUID, PartBalance>,
         separations: Map<UUID, AssemblyEffect>,
         parts: Set<UUID>?,
     ): Map<UUID, PartBalance> = (completed.keys + manual.keys + separations.keys).filter { parts == null || it in parts }
-        .associateWith { of(completed[it], manual[it], separations[it]?.used, separations[it]?.reserved) }
+        .associateWith {
+            val used = (separations[it]?.used ?: 0) + (completed[it]?.assembled ?: 0)
+            of(completed[it]?.completed, manual[it], used, separations[it]?.reserved)
+        }
 }
 
 /** Produto cuja ficha vigente usa a peça, com quantas entram num kit. */
@@ -128,14 +135,15 @@ data class PartDetail(
         private val ASSEMBLING = setOf(PartMoveKind.ASSEMBLY, PartMoveKind.ASSEMBLE_RESERVED)
 
         /**
-         * Produzidas nas OS ([completed]), lançamentos manuais ([manual]) e separações ([effect]), como em [PartBalances.of].
-         * Montadas = usadas pelas separações + o que os lançamentos de montagem tiraram, líquido dos estornos deles; os
-         * demais lançamentos são inventário e ajustes. Assim, físico = produzidas + ajustes - montadas, tudo da pronta. O custo
-         * do histórico só aparece para quem vê custos ([StagedStock.costs]).
+         * As peças das OS ([orders]), lançamentos manuais ([manual]) e separações ([effect]), como em [PartBalances.all].
+         * Produzidas = concluídas nas OS + o excedente que os apontamentos mandaram ao estoque, líquido dos estornos dele.
+         * Montadas = usadas pelas separações + as que a conferência das OS montou + o que os lançamentos de montagem tiraram,
+         * líquido dos estornos deles; os demais lançamentos são inventário e ajustes. Assim, físico = produzidas + ajustes -
+         * montadas, tudo da pronta. O custo do histórico só aparece para quem vê custos ([StagedStock.costs]).
          */
         fun of(
             part: CatalogEntry,
-            completed: Long?,
+            orders: OrderParts?,
             manual: List<PartMoveTotal>,
             effect: AssemblyEffect?,
             sheets: PartSheets,
@@ -143,13 +151,16 @@ data class PartDetail(
             history: Page<PartEntry>,
         ): PartDetail {
             val moved = PartBalance(manual.sumOf { it.physical }, manual.sumOf { it.reserved })
-            val balance = PartBalances.of(completed, moved, effect?.used, effect?.reserved)
-            val (assembly, adjustments) = manual.partition { (it.reverses ?: it.kind) in ASSEMBLING }
+            val used = (effect?.used ?: 0) + (orders?.assembled ?: 0)
+            val balance = PartBalances.of(orders?.completed, moved, used, effect?.reserved)
+            val (assembly, others) = manual.partition { (it.reverses ?: it.kind) in ASSEMBLING }
+            val (excess, adjustments) = others.partition { (it.reverses ?: it.kind) == PartMoveKind.EXCESS }
+            val produced = (orders?.completed ?: 0) + excess.sumOf { it.physical }
             val adjusted = adjustments.sumOf { it.physical }
-            val assembled = (effect?.used ?: 0) - assembly.sumOf { it.physical }
+            val assembled = used - assembly.sumOf { it.physical }
             val shown = history.map { page -> page.map { it.copy(unitCost = it.unitCost?.takeIf { staged.costs }) } }
             return PartDetail(
-                part.id, part.code, part.name, completed ?: 0, adjusted, assembled, balance.physical, balance.reserved,
+                part.id, part.code, part.name, produced, adjusted, assembled, balance.physical, balance.reserved,
                 balance.free, sheets.uses[part.id].orEmpty(), shown, staged.average(part.id, null), staged.rows(part.id),
                 sheets.stages[part.id].orEmpty(), staged.costs,
             )

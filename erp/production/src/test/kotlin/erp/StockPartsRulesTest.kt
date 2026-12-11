@@ -8,6 +8,7 @@ import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
+import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
@@ -17,6 +18,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
 import erp.shared.kernel.UnitCost
+import erp.stock.api.Separation
 import erp.stock.api.StageTarget
 import erp.stock.api.StockNeed
 import erp.stock.api.StockPart
@@ -65,6 +67,25 @@ class StockPartsRulesTest {
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
         assertEquals(mapOf(part to 95L), ProductionOrder.completedParts(listOf(received), progress) { emptyList() })
         assertEquals(q("95"), steps(received, reports).last().completed)
+    }
+
+    /**
+     * Defeito do manual: a conferência baixa as peças dos kits que o roteiro da OS montou, até o que a peça tem na OS (o concluído
+     * na última etapa mais as prontas do estoque, que seguem no saldo pronto); o resto fica livre. A peça sem roteiro não entra.
+     */
+    @Test fun receivedKitsTakeTheOrdersPartsUpToWhatItHas() {
+        val box = OrderPiece("Caixa", 1, emptyList(), UUID.randomUUID())
+        val received = order.copy(pieces = listOf(panel, box), stockParts = listOf(stock(3, 5)))
+        val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 1, 95), StepTotal(received.id, 0, 2, 90)))
+        fun assembled(on: ProductionOrder, kits: Long) =
+            ProductionOrder.assembledParts(listOf(on), progress, mapOf(on.id to kits)) { emptyList() }
+        assertEquals(mapOf(part to 40L), assembled(received, 40))
+        assertEquals(mapOf(part to 95L), assembled(received, 100))
+        assertEquals(emptyMap<UUID, Long>(), assembled(received, 0))
+        assertEquals(mapOf(part to 60L), assembled(received.copy(pieces = listOf(panel.copy(perKit = 2))), 30))
+        val separated = listOf(Separation(UUID.randomUUID(), 6, 5, false))
+        assertEquals(3L, ReceiptPolicy.routed(10, 2, separated))
+        assertEquals(0L, ReceiptPolicy.routed(4, 2, separated))
     }
 
     @Test fun needIsTheLotNotYetStarted() {

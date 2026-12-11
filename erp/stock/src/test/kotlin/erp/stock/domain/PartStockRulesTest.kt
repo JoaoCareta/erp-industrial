@@ -14,6 +14,7 @@ import erp.shared.kernel.RouteStep
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import erp.stock.api.AssemblyEffect
+import erp.stock.api.OrderParts
 import erp.stock.api.PartBalance
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -52,23 +53,25 @@ class PartStockRulesTest {
         assertEquals(PartBalance(7, 0), PartBalances.of(7, null, null, null))
     }
 
+    /** As montadas pela conferência das OS saem do físico como as das separações (defeito do manual: contavam duas vezes). */
     @Test fun theBalancesJoinEveryReading() {
         val manual = id()
         val separated = id()
         val outside = id()
         val all = PartBalances.all(
-            mapOf(part to 10L, outside to 5L),
+            mapOf(part to OrderParts(10, 3), outside to OrderParts(5)),
             mapOf(manual to PartBalance(3, 1)),
             mapOf(separated to AssemblyEffect(2, 1), part to AssemblyEffect(4, 2)),
             setOf(part, manual, separated),
         )
-        assertEquals(mapOf(part to PartBalance(6, 2), manual to PartBalance(3, 1), separated to PartBalance(-2, 1)), all)
-        assertEquals(mapOf(outside to PartBalance(5, 0)), PartBalances.all(mapOf(outside to 5L), emptyMap(), emptyMap(), null))
+        assertEquals(mapOf(part to PartBalance(3, 2), manual to PartBalance(3, 1), separated to PartBalance(-2, 1)), all)
+        assertEquals(mapOf(outside to PartBalance(5, 0)), PartBalances.all(mapOf(outside to OrderParts(5)), emptyMap(), emptyMap(), null))
     }
 
     /**
-     * O detalhe separa o físico pela origem: produzidas nas OS, inventário e ajustes, e o que a montagem usou (separações e
-     * lançamentos de montagem, menos os estornos deles). Sempre físico = produzidas + ajustes - montadas.
+     * O detalhe separa o físico pela origem: produzidas nas OS (concluídas e o excedente, menos o estorno dele), inventário e
+     * ajustes, e o que a montagem usou (separações, conferência das OS e lançamentos de montagem, menos os estornos deles).
+     * Sempre físico = produzidas + ajustes - montadas.
      */
     @Test fun aPartDetailSplitsWhereThePhysicalCameFrom() {
         val history = Page(emptyList<PartEntry>(), null)
@@ -81,14 +84,17 @@ class PartStockRulesTest {
             PartMoveTotal(PartMoveKind.ASSEMBLE_RESERVED, null, -2, -2),
             PartMoveTotal(PartMoveKind.LOSS, null, -1, 0),
             PartMoveTotal(PartMoveKind.REVERSAL, PartMoveKind.LOSS, 1, 0),
+            PartMoveTotal(PartMoveKind.EXCESS, null, 6, 0),
+            PartMoveTotal(PartMoveKind.REVERSAL, PartMoveKind.EXCESS, -2, 0),
         )
         val sheets = PartSheets(mapOf(part to uses), mapOf(part to listOf("Corte")))
-        val detail = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), 30, manual, AssemblyEffect(5, 10), sheets, noStages, history)
-        val expected = PartDetail(part, "CH-A", "Chalé A", 30, 20, 11, 39, 11, 28, uses, history, null, emptyList(), listOf("Corte"), true)
+        val orders = OrderParts(completed = 30, assembled = 4)
+        val detail = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), orders, manual, AssemblyEffect(5, 10), sheets, noStages, history)
+        val expected = PartDetail(part, "CH-A", "Chalé A", 34, 20, 15, 39, 11, 28, uses, history, null, emptyList(), listOf("Corte"), true)
         assertEquals(expected, detail)
         assertEquals(detail.physical, detail.produced + detail.adjusted - detail.assembled)
         assertEquals(
-            """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":30,"adjusted":20,"assembled":11,"physical":39,""" +
+            """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":34,"adjusted":20,"assembled":15,"physical":39,""" +
                 """"reserved":11,"free":28,"usedIn":[{"productId":"${uses[0].productId}","productName":"Vila Natalina 1",""" +
                 """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"],"showsCosts":true}""",
             json.writeValueAsString(detail),

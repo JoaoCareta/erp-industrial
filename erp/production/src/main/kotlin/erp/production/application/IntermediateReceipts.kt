@@ -1,6 +1,5 @@
 package erp.production.application
 
-import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.MaterialReference
 import erp.production.api.FinishedBalance
@@ -66,11 +65,8 @@ class IntermediateReceipts(
     fun checks(plant: PlantId, order: ProductionOrder) =
         internal.receipts(plant, order.id).map { IntermediateCheck(it.id, it.quantity, it.lost) }
 
-    /** O autor de cada conferência aparece só para quem vê o campo de pessoas das OS. */
-    fun lines(plant: PlantId, id: UUID, scope: RecordScope): List<ReceiptLine> {
-        val people = scope.allowsField(Permission.ORDERS_PEOPLE)
-        return internal.receipts(plant, id).map {
-            ReceiptLine(it.id, it.quantity, it.quantity, 0, it.lost, it.actor.takeIf { people }, it.receivedAt)
-        }
+    /** As conferências do intermediário, com o autor pela regra de pessoas de [ReceiptLine.shown]. */
+    fun lines(plant: PlantId, id: UUID, scope: RecordScope): List<ReceiptLine> = internal.receipts(plant, id).map {
+        ReceiptLine(it.id, it.quantity, it.quantity, 0, it.lost, ReceiptLine.shown(it.actor, scope), it.receivedAt)
     }
 }

@@ -311,6 +311,9 @@ interface ExternalKitBacklog {
 
     /** Kits devolvidos prontos por terceiros, que entram na conferência sem passar pelo roteiro interno. */
     fun returnedKits(plant: PlantId, order: UUID): Long
+
+    /** [returnedKits] de cada uma das [orders] numa leitura; a OS sem devolução fica fora do mapa. */
+    fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 }
 
 /** Campo protegido de uma tela de produção; a permissão de cada um depende da tela (`orders.data.*` ou `board.data.*`). */

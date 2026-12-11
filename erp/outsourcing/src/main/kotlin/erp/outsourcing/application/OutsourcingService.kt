@@ -63,6 +63,8 @@ interface ExternalLotRepository {
 
     fun returnedKits(plant: PlantId, order: UUID): Long
 
+    fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
+
     fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long
 
     fun pending(plant: PlantId): List<PendingBalance>
@@ -243,6 +245,8 @@ class OutsourcedKits(private val lots: ExternalLotRepository) : ExternalKitBackl
     override fun outstandingKits(plant: PlantId, order: UUID): Long = lots.pendingKits(plant, order)
 
     override fun returnedKits(plant: PlantId, order: UUID): Long = lots.returnedKits(plant, order)
+
+    override fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = lots.returnedKits(plant, orders)
 }
 
 /** Lotes pendentes por terceiro, publicados para o Painel. */

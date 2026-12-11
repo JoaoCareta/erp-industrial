@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.FinishedBalance
@@ -87,10 +88,12 @@ class ReceiptService(
         return balance(plant, order)
     }
 
-    /** Linhas conferidas da OS; as de intermediário seguem a regra de pessoas de [IntermediateReceipts.lines]. */
+    /** Linhas conferidas da OS, com quando e quem conferiu; o autor segue a regra de pessoas de [ReceiptLine.shown]. */
     fun lines(plant: PlantId, id: UUID, scope: RecordScope): List<ReceiptLine> {
         if (orders.aggregate(plant, id).producesIntermediate) return intermediates.lines(plant, id, scope)
-        return receipts.lines(plant, id).map { ReceiptLine(it.id, it.quantity, it.effective, it.revision) }
+        return receipts.lines(plant, id).map {
+            ReceiptLine(it.id, it.quantity, it.effective, it.revision, 0, ReceiptLine.shown(it.actor, scope), it.receivedAt)
+        }
     }
 
     /** Entradas internas e entregas externas de kits compartilham o mesmo limite e bloqueio da OS. */
@@ -137,7 +140,12 @@ data class ReceiptLine(
     val lost: Int = 0,
     val actor: String? = null,
     val receivedAt: String? = null,
-)
+) {
+    companion object {
+        /** O autor de cada conferência aparece só para quem vê o campo de pessoas das OS. */
+        fun shown(actor: String?, scope: RecordScope) = actor.takeIf { scope.allowsField(Permission.ORDERS_PEOPLE) }
+    }
+}
 
 /** O que a pessoa digitou numa recontagem: a conferência, a revisão que ela viu, o total contado e o motivo. */
 data class RecountRequest(val receiptId: UUID, val revision: Int, val counted: Int, val reason: Reason)

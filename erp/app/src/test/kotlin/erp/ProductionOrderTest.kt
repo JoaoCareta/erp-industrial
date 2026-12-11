@@ -2679,7 +2679,13 @@ class ProductionOrderTest @Autowired constructor(
         val totals = get("$order/finished-receipts")
         assertEquals(18, totals["stock"].intValue())
         assertEquals(122, totals["remaining"].intValue())
-        assertEquals(28, get("$order/receipt-lines").single()["effective"].intValue())
+        val line = get("$order/receipt-lines").single()
+        assertEquals(28, line["effective"].intValue())
+        // A correção mostra quando e quem conferiu os kits (defeito do manual: "31/12/1969" e sem a pessoa).
+        assertFalse(line["receivedAt"].isNull)
+        assertFalse(line["actor"].isNull)
+        // O instante da correção vai em ISO com fuso, para a tela mostrar no fuso da fábrica, e não o texto cru do banco.
+        java.time.Instant.parse(adjusted["createdAt"].stringValue())
         assertEquals(adjusted, get("$base/corrections")["items"].single())
         // P5.1: filtros de OS e de estado no servidor, e o cursor da página seguinte.
         assertEquals(adjusted, get("$base/corrections?order=$id&state=applied")["items"].single())

@@ -29,6 +29,13 @@ object ReceiptPolicy {
     fun unchecked(received: Int, returned: Long, separations: List<Separation>, finished: Long): Long =
         finished + separations.sumOf { (if (it.cancelled) it.consumed else it.quantity).toLong() } - (received - returned)
 
+    /**
+     * Kits conferidos ([received]) que o roteiro da própria OS montou: sem os que voltaram de terceiros ([returned]) e os que as
+     * [separations] montaram com peças do estoque, que já saem por elas.
+     */
+    fun routed(received: Int, returned: Long, separations: List<Separation>): Long =
+        maxOf(0, received - returned - separations.sumOf { it.consumed.toLong() })
+
     /** Intermediário: o que o roteiro terminou ([finished]) além do que as conferências [entries] aprovaram e perderam. */
     fun unchecked(entries: List<IntermediateCheck>, finished: Long): Long = finished - entries.sumOf { it.quantity.toLong() + it.lost }
 
@@ -154,6 +161,14 @@ data class KitRecount(
 data class IntermediateCheck(val id: UUID, val quantity: Int, val lost: Int)
 
 /** Conferência de kits com a quantidade vigente após as recontagens. */
-data class ReceiptRevision(val id: UUID, val quantity: Int, val effective: Int, val revision: Int)
+/** Uma conferência de kits na revisão atual; [actor] e [receivedAt] dizem quem conferiu e quando, para a correção. */
+data class ReceiptRevision(
+    val id: UUID,
+    val quantity: Int,
+    val effective: Int,
+    val revision: Int,
+    val actor: String? = null,
+    val receivedAt: String? = null,
+)
 
 fun recountConflict(): Nothing = conflict(RECOUNT_CONFLICT)
