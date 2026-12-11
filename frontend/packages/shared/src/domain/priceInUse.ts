@@ -1,6 +1,6 @@
 import type { components } from "../api/schema";
 import { formatDate } from "../format/dates";
-import { money } from "../format/money";
+import { money, moneyText } from "../format/money";
 
 /**
  * Preço por unidade em uso de uma matéria-prima, como Compras o devolve: o da última compra ou o digitado. O subproduto com
@@ -25,6 +25,10 @@ export function priceInUseText(price: PriceInUse | null | undefined, unit: strin
   const source = price.source === "purchase" ? "compra de " : "digitado em ";
   return money(price.unitPrice) + " por " + unit + " · " + source + formatDate(price.date);
 }
+
+/** O preço em uso como um campo de preço o mostra (`117,10`); vazio sem preço e no custo calculado pela ficha. */
+export const priceField = (price: PriceInUse | null | undefined) =>
+  price && priced(price) ? moneyText(price.unitPrice) : "";
 
 /** O retorno de salvar um preço: vale o mais recente, mas no dia de uma compra quem vale é a compra, e a tela diz isso. */
 export function priceSavedText(price: SavedPrice): string {

@@ -49,6 +49,8 @@ export type Balance = {
   releases?: { orderId: string; quantity: string; number?: number | null }[];
   /** Preço em uso da matéria-prima em Compras, só para leitura e presente só quando `showsCosts`. */
   priceInUse?: PriceInUse | null;
+  /** O físico ao preço em uso, só com `showsCosts`; nulo sem preço. */
+  stockValue?: string | null;
   showsCosts?: boolean;
 };
 /** A unidade da entrada é a do material na hora do envio: nada que veio do servidor fica guardado na aba. */

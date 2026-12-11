@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
-import { useRead } from "@erp/shared/reads/useRead";
+import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
 import { LastAction } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
@@ -16,6 +16,7 @@ import {
   type PurchaseSummary,
 } from "../api";
 import { MaterialPrice } from "./MaterialPrice";
+import { Filters } from "./PurchaseFilters";
 import { History } from "./PurchaseHistory";
 
 function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMaterial[]; done: () => void }>) {
@@ -44,48 +45,15 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
   );
 }
 
-function Filters({
-  filter,
-  set,
-  materials,
-}: Readonly<{
-  filter: PurchaseFilter;
-  set: (f: PurchaseFilter) => void;
-  materials: PurchaseMaterial[];
-}>) {
-  return (
-    <>
-      <label>
-        Material{" "}
-        <select value={filter.material} onChange={(e) => set({ ...filter, material: e.target.value })}>
-          <option value="">Todos</option>
-          {materials.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Pesquisar fornecedor{" "}
-        <input value={filter.supplier} onChange={(e) => set({ ...filter, supplier: e.target.value })} />
-      </label>
-      <label>
-        Data inicial{" "}
-        <input type="date" value={filter.from} onChange={(e) => set({ ...filter, from: e.target.value })} />
-      </label>
-      <label>
-        Data final{" "}
-        <input type="date" value={filter.until} onChange={(e) => set({ ...filter, until: e.target.value })} />
-      </label>
-    </>
-  );
-}
+type SummaryProps = {
+  summary: ReturnType<typeof useRead<PurchaseSummary>>;
+  material: string;
+  unit: string;
+  revision: number;
+};
 
-/** Resumo do material filtrado, com o preço em uso. Relido a cada mudança de filtro e a cada registro. */
-function Summary({ filter, unit, revision }: Readonly<{ filter: PurchaseFilter; unit: string; revision: number }>) {
-  const api = useApi();
-  const summary = useRead<PurchaseSummary>(api, purchasePaths.summary(filter), revision);
+/** Resumo do material filtrado, com o preço em uso; a página o relê a cada mudança de filtro e a cada registro. */
+function Summary({ summary, material, unit, revision }: Readonly<SummaryProps>) {
   const s = summary.value;
   if (s === "error") return <ReadError retry={summary.reload} refusal={summary.refusal} />;
   if (!s) return null;
@@ -107,8 +75,8 @@ function Summary({ filter, unit, revision }: Readonly<{ filter: PurchaseFilter; 
        */}
       {s.amount != null && (
         <MaterialPrice
-          key={filter.material + ":" + revision}
-          materialId={filter.material}
+          key={material + ":" + revision}
+          materialId={material}
           unit={unit}
           price={s.priceInUse ?? null}
           saved={summary.refresh}
@@ -117,6 +85,13 @@ function Summary({ filter, unit, revision }: Readonly<{ filter: PurchaseFilter; 
     </>
   );
 }
+
+/** O resumo só é lido com um material escolhido e a lista aceita: a recusa da lista já mostra o motivo. */
+const summaryPathOf = (filter: PurchaseFilter, refused: boolean) =>
+  filter.material && !refused ? purchasePaths.summary(filter) : null;
+
+/** A unidade do material escolhido; vazio em Todos. */
+const unitOf = (materials: PurchaseMaterial[], id: string) => materials.find((m) => m.id === id)?.unitCode ?? "";
 
 /** Compras de matéria-prima com resumo de preço por material e estorno único. */
 export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: string }>) {
@@ -128,6 +103,10 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
   const supplier = useDebounced(filter.supplier.trim());
   const history = usePagedRead<Purchase>(api, purchasePaths.purchases({ ...filter, supplier }, selected));
   const [revision, setRevision] = useState(0);
+  // A lista recusada já mostra o motivo; o resumo, com o mesmo filtro, só é lido com ele aceito.
+  const refused = history.refusal !== null;
+  const summaryPath = summaryPathOf({ ...filter, supplier }, refused);
+  const summary = useRead<PurchaseSummary>(api, summaryPath, revision);
   const reload = () => {
     history.refresh();
     setRevision((n) => n + 1);
@@ -143,22 +122,21 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
     );
   if (!materials.value || !history.items) return <p>Consultando compras…</p>;
   const all = materials.value;
-  const refused = history.refusal !== null;
+  const unit = unitOf(all, filter.material);
   // O registro e cada estorno do histórico são ações da mesma tela: só a confirmação da última fica (V09).
   return (
     <LastAction>
       {canWrite && <PurchaseForm materials={all} done={reload} />}
       <h2>Histórico de compras</h2>
       {selected && <button onClick={() => setSelected("")}>Ver todas as compras</button>}
-      <Filters filter={filter} set={setFilter} materials={all} />
-      {/* A lista recusada já mostra o motivo; o resumo, com o mesmo filtro, só aparece com ele aceito. */}
-      {filter.material && !refused && (
-        <Summary
-          filter={{ ...filter, supplier }}
-          unit={all.find((m) => m.id === filter.material)?.unitCode ?? ""}
-          revision={revision}
-        />
-      )}
+      <Filters
+        filter={filter}
+        materials={all}
+        price={loaded(summary.value)?.priceInUse ?? null}
+        unit={unit}
+        set={setFilter}
+      />
+      {summaryPath && <Summary summary={summary} material={filter.material} unit={unit} revision={revision} />}
       <History purchases={history.items} refused={refused} selected={selected} materials={all} done={reload} />
       {history.nav}
     </LastAction>

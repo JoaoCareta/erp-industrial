@@ -10,6 +10,8 @@ export type Purchase = {
   quantity: string;
   /** Ausente quando o perfil não libera os valores. */
   amount?: string | null;
+  /** O valor total pela quantidade, em reais; ausente como o [amount]. */
+  unitPrice?: string | null;
   reversed: boolean;
 };
 export type PurchaseSummary = {

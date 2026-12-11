@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   isCalculated,
+  priceField,
   priceInUseText,
   priceSavedText,
   type PriceInUse,
@@ -17,7 +18,8 @@ type Props = { materialId: string; unit: string; price: PriceInUse | null; saved
 type Status = { ok: false; text: string } | { ok: true; text: string; about: SavedPrice } | null;
 
 /**
- * Preço em uso da matéria-prima, com a origem. Quem registra compras e vê os preços digita outro: ele vale até uma compra
+ * Preço em uso da matéria-prima, com a origem. Quem registra compras e vê os preços digita outro, a partir do preço em uso que
+ * o campo já mostra (para não parecer que o preço não foi salvo): ele vale até uma compra
  * com data do mesmo dia ou de depois (a data da compra, não a do registro); no mesmo dia, vale a compra. O subproduto com ficha publicada tem o custo calculado pela
  * ficha e não oferece alterar o preço.
  */
@@ -57,7 +59,7 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
               <div className="row pricing-fields">
                 <label>
                   Preço por unidade (R$ por {unit})
-                  <AmountInput name="unitPrice" />
+                  <AmountInput name="unitPrice" defaultValue={priceField(price)} />
                 </label>
                 <button type="submit">Salvar preço</button>
               </div>

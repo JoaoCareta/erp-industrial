@@ -18,6 +18,12 @@ function Row({
     <li>
       {formatDate(p.date)} · {p.supplier} · {material?.name} · {displayQuantity(p.quantity, material?.unitCode ?? "")}
       {p.amount != null && <> · {money(p.amount)}</>}
+      {p.unitPrice != null && (
+        <>
+          {" "}
+          · {money(p.unitPrice)} por {material?.unitCode}
+        </>
+      )}
       {p.reversed && " · Estornada"}
       {/* Estornada, a compra perde o formulário, e a confirmação do estorno fica no lugar dele. */}
       {canWrite && (

@@ -55,9 +55,11 @@ type Summary = {
   available: string;
   /** O livre ficou abaixo de zero: a baixa passou do saldo e o estoque precisa de uma entrada. */
   negative?: boolean;
+  /** Preço por unidade em uso e o físico a esse preço, já formatados; só para quem vê os custos. */
+  prices?: { unitCode: string; unit: string; total: string } | null;
 };
 
-export function StockSummary({ item, category, physical, reserved, available, negative }: Readonly<Summary>) {
+export function StockSummary({ item, category, physical, reserved, available, negative, prices }: Readonly<Summary>) {
   return (
     <div className="stock-summary">
       <ItemPhoto item={item} category={category} />
@@ -78,10 +80,22 @@ export function StockSummary({ item, category, physical, reserved, available, ne
             <dt>Reservado</dt>
             <dd>{reserved}</dd>
           </div>
-          <div>
+          <div className="stock-available">
             <dt>Disponível</dt>
             <dd>{available}</dd>
           </div>
+          {prices && (
+            <>
+              <div>
+                <dt>Preço por {prices.unitCode}</dt>
+                <dd>{prices.unit}</dd>
+              </div>
+              <div>
+                <dt>Preço total</dt>
+                <dd>{prices.total}</dd>
+              </div>
+            </>
+          )}
         </dl>
       </div>
     </div>

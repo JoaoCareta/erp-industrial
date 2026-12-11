@@ -8,7 +8,7 @@ import { renderWithPlant } from "./support/renderWithPlant";
 afterEach(cleanup);
 
 const material = { id: "mdf", name: "Placa", unitId: "un", unitCode: "PL", canReceive: true };
-const bought = { unitPrice: "14.00", source: "purchase", date: "2026-12-05" };
+const bought = { unitPrice: "14.00", source: "purchase", date: "2026-12-05", supplier: "Tintas Silva" };
 
 /** O resumo traz o preço em uso que [priceInUse] lê na hora; um PUT do preço responde [put] ou lança o erro. */
 function api(priceInUse: () => unknown = () => bought, put: (body: unknown) => unknown = () => ({})) {
@@ -27,6 +27,80 @@ async function field(label: string, value: string) {
 
 const summaries = (fn: ReturnType<typeof api>) =>
   fn.mock.calls.map(([path]) => path).filter((path) => path.startsWith("purchases/summary"));
+const histories = (fn: ReturnType<typeof api>) =>
+  fn.mock.calls.map(([path]) => path).filter((path) => path.startsWith("purchases?"));
+const input = (label: string) => screen.getByLabelText(label, { exact: true }) as HTMLInputElement;
+const SHOWN =
+  "Fornecedor, data e preço do preço em uso; a lista mostra todas as compras até você mudar um desses campos.";
+
+test("ao escolher o material, os filtros mostram o fornecedor, a data e o preço em uso, e a lista continua completa", async () => {
+  const fn = api();
+  renderWithPlant(<PurchasesPage />, { api: fn });
+  await field("Material", "mdf");
+  expect(((await screen.findByLabelText("Preço em uso (R$ por PL)")) as HTMLInputElement).value).toBe("14,00");
+  expect(input("Preço em uso (R$ por PL)").readOnly).toBe(true);
+  expect(input("Pesquisar fornecedor").value).toBe("Tintas Silva");
+  expect(input("Data inicial").value).toBe("2026-12-05");
+  expect(input("Data final").value).toBe("");
+  expect(screen.getByText(SHOWN)).toBeTruthy();
+  expect(histories(fn).at(-1)).toBe("purchases?materialId=mdf");
+  expect(summaries(fn).at(-1)).toBe("purchases/summary?materialId=mdf&supplier=");
+});
+
+test("no preço digitado, a data é a da alteração e o fornecedor fica vazio", async () => {
+  const typed = { unitPrice: "117.10", source: "typed", date: "2026-12-10", supplier: null };
+  renderWithPlant(<PurchasesPage />, { api: api(() => typed) });
+  await field("Material", "mdf");
+  expect(((await screen.findByLabelText("Preço em uso (R$ por PL)")) as HTMLInputElement).value).toBe("117,10");
+  expect(input("Pesquisar fornecedor").value).toBe("");
+  expect(input("Data inicial").value).toBe("2026-12-10");
+});
+
+test("mudar um desses campos tira o que o sistema pôs e filtra só pelo que foi digitado", async () => {
+  const fn = api();
+  renderWithPlant(<PurchasesPage />, { api: fn });
+  await field("Material", "mdf");
+  await screen.findByLabelText("Preço em uso (R$ por PL)");
+  await field("Pesquisar fornecedor", "Casa");
+  expect(input("Pesquisar fornecedor").value).toBe("Casa");
+  expect(input("Data inicial").value).toBe("");
+  expect(screen.queryByText(SHOWN)).toBeNull();
+  expect(input("Preço em uso (R$ por PL)").value).toBe("14,00");
+  await waitFor(() => expect(histories(fn)).toContain("purchases?materialId=mdf&supplier=Casa"));
+  expect(histories(fn).filter((path) => path.includes("from="))).toEqual([]);
+  // Apagar o que digitou não traz de volta o que o sistema pôs: a pessoa continua no comando dos filtros.
+  await field("Pesquisar fornecedor", "");
+  expect(input("Pesquisar fornecedor").value).toBe("");
+});
+
+test("sem preço em uso nenhum campo é preenchido e o preço em uso não aparece", async () => {
+  renderWithPlant(<PurchasesPage />, { api: api(() => null) });
+  await field("Material", "mdf");
+  await screen.findByText("Preço em uso: sem preço");
+  expect(input("Pesquisar fornecedor").value).toBe("");
+  expect(input("Data inicial").value).toBe("");
+  expect(screen.queryByLabelText("Preço em uso (R$ por PL)")).toBeNull();
+  expect(screen.queryByText(SHOWN)).toBeNull();
+});
+
+test("Alterar preço abre com o preço em uso no campo", async () => {
+  renderWithPlant(<PurchasesPage />, { api: api(), actions: ["purchases.write"] });
+  await field("Material", "mdf");
+  fireEvent.click(await screen.findByText("Alterar preço"));
+  expect(input("Preço por unidade (R$ por PL)").value).toBe("14,00");
+});
+
+test("cada compra da lista mostra o preço por unidade ao lado do valor total", async () => {
+  const row = { id: "c1", materialId: "mdf", date: "2026-12-05", supplier: "Tintas Silva", quantity: "10" };
+  const fn = vi.fn(async (path: string) => {
+    if (path === "purchases/materials") return [material];
+    return { items: [{ ...row, amount: "1171.00", unitPrice: "117.10", reversed: false }], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api: fn });
+  expect(
+    await screen.findByText("05/12/2026 · Tintas Silva · Placa · 10 PL · R$ 1.171,00 · R$ 117,10 por PL"),
+  ).toBeTruthy();
+});
 
 test("o resumo de compras espera a digitação do fornecedor, como a lista", async () => {
   const fn = api();

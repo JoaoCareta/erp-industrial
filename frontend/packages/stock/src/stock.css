@@ -88,7 +88,7 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.stock-summary-balances > :last-child dd {
+.stock-summary-balances > .stock-available dd {
   color: var(--accent);
 }
 .stock-detail > .stock-relations {

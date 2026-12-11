@@ -33,6 +33,9 @@ export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind
 export const saveMaterialPrice = (api: ApiClient, materialId: string, unitPrice: string) =>
   api<SavedPrice>(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });
 
+/** O resumo de Compras da matéria-prima, que traz o preço em uso para o campo de preço do cadastro. */
+export const materialPricePath = (materialId: string) => "purchases/summary?" + new URLSearchParams({ materialId });
+
 export function materialCatalogs(api: ApiClient): Promise<[Reference[], Reference[]]> {
   return Promise.all([api<Reference[]>("catalog/material"), api<Reference[]>("catalog/unit")]);
 }
