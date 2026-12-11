@@ -146,6 +146,28 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
     referencePrice: "28.00",
   });
 });
+/** Dia na fábrica, A1-34: sem o custo calculado, o resumo manda calcular o custo na aba dele, com o link que a abre. */
+test("sem custo calculado, o resumo do canal leva à aba Custo do produto", async () => {
+  fixture();
+  await openProduct();
+  await chooseChannel("site");
+  const summary = screen.getByRole("region", { name: "Resumo por unidade" });
+  expect(within(summary).getByText(/para estimar o resultado/).textContent).toBe(
+    "Calcule o custo na aba Custo do produto para estimar o resultado.",
+  );
+  fireEvent.click(within(summary).getByRole("button", { name: "Abrir a aba Custo do produto" }));
+  expect(
+    within(screen.getByRole("group", { name: "Seções da ficha" }))
+      .getByRole("button", { name: "Custo do produto" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByLabelText("R$/hora em Corte")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
+  click("Calcular custo");
+  await screen.findAllByText("R$ 6,16");
+  click("Preços por canal");
+  expect(within(summary).queryByRole("button", { name: "Abrir a aba Custo do produto" })).toBeNull();
+});
 /** Dia na fábrica, A1-33: o resultado negativo é prejuízo, com o destaque de alerta e o sinal antes do "R$". */
 test("o resultado negativo aparece como venda com prejuízo, em destaque e com o sinal antes do R$", async () => {
   fixture();

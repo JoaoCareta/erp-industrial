@@ -13,6 +13,8 @@ type Props = {
   result: Result;
   complete: boolean;
   slots: EditorSlots;
+  /** Abre a aba "Custo do produto"; ausente para quem não calcula o custo. */
+  openCost?: () => void;
 };
 
 /** O líquido negativo: a venda dá prejuízo, com o destaque de alerta. */
@@ -22,9 +24,22 @@ function resultNote(result: Result) {
   const { margin, net } = result;
   if (margin !== null)
     return (isLoss(result) ? "Venda com prejuízo: " : "") + percent(margin) + " de margem sobre a venda";
-  return net !== null
-    ? "Margem indisponível com preço zero."
-    : "Informe o preço, o custo e as taxas para estimar o resultado.";
+  return net !== null ? "Margem indisponível com preço zero." : "Informe o preço e as taxas para estimar o resultado.";
+}
+
+/** Sem o custo calculado não há resultado: a nota leva à aba em que ele se calcula (o custo é só simulação, não fica salvo). */
+function ResultNote({ result, direct, openCost }: Readonly<Pick<Props, "result" | "direct" | "openCost">>) {
+  if (direct === null && openCost)
+    return (
+      <p>
+        Calcule o custo na aba{" "}
+        <button type="button" className="price-link" aria-label="Abrir a aba Custo do produto" onClick={openCost}>
+          Custo do produto
+        </button>{" "}
+        para estimar o resultado.
+      </p>
+    );
+  return <p>{resultNote(result)}</p>;
 }
 
 function feeText(value: number, shown: string | null, amount: number | null) {
@@ -70,7 +85,7 @@ function FeeBreakdown({ channel, productName, result, slots }: Readonly<Omit<Pro
 
 /** Resultado estimado por unidade: preço final menos custo direto e taxas do canal. */
 export function PriceSummary(props: Readonly<Props>) {
-  const { price, direct, result, complete, slots } = props;
+  const { price, direct, result, complete, slots, openCost } = props;
   return (
     <section aria-label="Resumo por unidade">
       <h3>Resultado estimado por unidade</h3>
@@ -78,7 +93,7 @@ export function PriceSummary(props: Readonly<Props>) {
         <strong className={isLoss(result) ? "price-result price-loss" : "price-result"}>
           {result.net === null ? "—" : currency(result.net)}
         </strong>
-        <p>{resultNote(result)}</p>
+        <ResultNote result={result} direct={direct} openCost={openCost} />
       </div>
       <div className="price-row">
         <span>Preço final</span>

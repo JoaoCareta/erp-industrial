@@ -12,6 +12,8 @@ export type PricingProps = {
   busy: boolean;
   write: WriteChannel;
   onPrepareSale?: (draft: PreparedSale) => void;
+  /** Abre a aba "Custo do produto", onde o custo se calcula; ausente para quem não calcula. */
+  openCost?: () => void;
 };
 
 /** Negociação por canal habilitado. Cada canal guarda o seu ajuste enquanto a ficha estiver aberta. */
