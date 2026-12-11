@@ -3390,6 +3390,12 @@
                     "lost": {
                       "type": "integer",
                       "format": "int32"
+                    },
+                    "missing": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
                     }
                   }
                 }
@@ -3493,6 +3499,12 @@
                     "lost": {
                       "type": "integer",
                       "format": "int32"
+                    },
+                    "missing": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
                     }
                   }
                 }
@@ -10901,6 +10913,7 @@
       },
       "Correction": {
         "type": "object",
+        "description": "Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada)",
         "properties": {
           "id": {
             "type": "string",
@@ -10942,6 +10955,18 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         },
         "required": [
@@ -10954,7 +10979,10 @@
           "state",
           "reason",
           "actor",
-          "createdAt"
+          "createdAt",
+          "orderNumber",
+          "productName",
+          "missing"
         ]
       },
       "Recount": {

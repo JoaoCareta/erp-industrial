@@ -44,7 +44,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
-| `Text.clean`: NFKC, remove controle e invisíveis (`\p{Cc}\p{Cf}`), apara as pontas; `Text.of` exige 1..max; `Text.key` compara sem caixa e sem acento. | 400 com a mensagem do chamador | `KernelInputsTest#textDropsControlAndInvisibleCharactersAndLimitsLength()` |
+| `Text.clean`: NFKC, menos o "ª" e o "º", que ficam como digitados ("2ª conferência", A2-27), remove controle e invisíveis (`\p{Cc}\p{Cf}`), apara as pontas; `Text.of` exige 1..max; `Text.key` compara sem caixa e sem acento ("2ª" e "2a" dão a mesma chave). | 400 com a mensagem do chamador | `KernelInputsTest#textDropsControlAndInvisibleCharactersAndLimitsLength()` |
 | `Login`: `[a-z0-9._-]{3,64}`. | — (mensagem do chamador) | `KernelInputsTest#loginsAreLowercaseAsciiOnly()` |
 | `BusinessDate.of`: data entre 01/01/2000 e hoje no fuso da fábrica. | 400 "Informe uma data entre 01/01/2000 e hoje" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
 | `BusinessDate.period`: período entre 2000 e 2100 e de no máximo 1 ano. | 400 "Informe um período entre 2000 e 2100" / "O período máximo é de 1 ano" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |

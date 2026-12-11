@@ -152,13 +152,20 @@ data class KitRecount(
         this.receiptId == receiptId && this.revision == revision && this.counted == counted && this.reason == reason,
     ) { RECOUNT_CONFLICT }
 
-    /** Devolve falso quando a recontagem já foi aplicada com a mesma resolução. */
+    /** Os kits que a divergência aberta ainda espera no saldo sem reserva ([unreserved]) do produto para conciliar (A2-27). */
+    fun missing(unreserved: Long): Long = if (state == RecountState.PENDING) maxOf(0, removed() - unreserved) else 0
+
+    /** Devolve falso quando a recontagem já foi aplicada com a mesma resolução; a recusa diz quantos kits faltam no saldo. */
     fun resolves(reason: String, unreserved: Long): Boolean {
         if (state == RecountState.APPLIED) {
             ensureNoConflict(reason == resolution) { RECOUNT_CONFLICT }
             return false
         }
-        ensureNoConflict(unreserved >= -delta.toLong()) { RECOUNT_CONFLICT }
+        val missing = missing(unreserved)
+        ensureNoConflict(missing == 0L) {
+            val lacking = if (missing == 1L) "falta 1 kit" else "faltam $missing kits"
+            "Para conciliar, o saldo do produto precisa cobrir ${removed()} kits e cobre $unreserved: $lacking"
+        }
         return true
     }
 

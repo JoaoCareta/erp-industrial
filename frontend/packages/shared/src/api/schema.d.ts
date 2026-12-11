@@ -5065,6 +5065,11 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /**
+                             * Format: int64
+                             * @description Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
+                             */
+                            missing?: number | null;
                         };
                     };
                 };
@@ -5147,6 +5152,11 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /**
+                             * Format: int64
+                             * @description Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
+                             */
+                            missing?: number | null;
                         };
                     };
                 };
@@ -11209,6 +11219,7 @@ export interface components {
             /** Format: date-time */
             receivedAt?: string | null;
         };
+        /** @description Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada) */
         Correction: {
             /** Format: uuid */
             id: string;
@@ -11228,6 +11239,11 @@ export interface components {
             actor: string;
             /** Format: date-time */
             createdAt: string;
+            /** Format: int64 */
+            orderNumber: number;
+            productName: string;
+            /** Format: int64 */
+            missing: number;
         };
         Recount: {
             /** Format: uuid */

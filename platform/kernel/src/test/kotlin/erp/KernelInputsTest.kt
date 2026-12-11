@@ -93,6 +93,10 @@ class KernelInputsTest {
     @Test fun textDropsControlAndInvisibleCharactersAndLimitsLength() {
         assertEquals("CAT", Text.clean(" C\u0000A\u200BT "))
         assertEquals("Ficha 2", Text.clean("Ficha\u00A02"))
+        // A2-27: o ordinal fica como digitado, e o resto continua em NFKC; a chave segue igual à de "2a".
+        assertEquals("2ª conferência do 1º lote", Text.clean(" 2ª conferência do 1º lote "))
+        assertEquals("ABª", Text.clean("ＡＢª"))
+        assertEquals(Text.key("2a conferencia"), Text.key("2ª conferência"))
         assertEquals("ABC", Text.of("ＡＢＣ", 3) { "x" })
         assertEquals(Text.key("CAT"), Text.key("cát"))
         assertEquals(Text.key("CAT"), Text.key("C\u200BAT"))

@@ -414,12 +414,22 @@ class ProductionRulesTest {
         conflict { held.requireSameRequest(line.id, 2, 5, "Outra") }
 
         assertTrue(held.resolves("Baixa", unreserved = 3))
-        conflict { held.resolves("Baixa", unreserved = 2) }
+        // A2-27: a divergência aberta diz quantos kits ainda faltam no saldo, e a recusa de conciliar também.
+        assertEquals(listOf(4L, 1L, 0L, 0L), listOf(-1L, 2L, 3L, 9L).map { held.missing(it) })
+        assertEquals(
+            "Para conciliar, o saldo do produto precisa cobrir 3 kits e cobre 2: falta 1 kit",
+            conflict { held.resolves("Baixa", unreserved = 2) }.message,
+        )
+        assertEquals(
+            "Para conciliar, o saldo do produto precisa cobrir 3 kits e cobre 0: faltam 3 kits",
+            conflict { held.resolves("Baixa", unreserved = 0) }.message,
+        )
         val applied = held.copy(state = RecountState.APPLIED, resolution = "Baixa")
         assertEquals("Baixa", applied.resolution)
         assertEquals(listOf("pending", "applied"), RecountState.entries.map { it.key })
         assertEquals("pending", RecountState.PENDING.toString())
         assertFalse(applied.resolves("Baixa", 0))
+        assertEquals(0L, applied.missing(0))
         conflict { applied.resolves("Outra", 0) }
         conflict { recountConflict() }
     }

@@ -57,8 +57,6 @@ export type Order = CreateOrder & {
   /** Liberada com falta: o que a liberação "mesmo assim" não reservou. Ausente sem falta. */
   shortages?: MaterialShortage[];
 };
-export type Correction = { id: string; orderId: string; state: string; reason: string };
-
 export const statusLabels: Record<OrderStatus, string> = {
   draft: "Rascunho",
   released: "Liberada",

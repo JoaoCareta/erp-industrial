@@ -56,10 +56,12 @@ data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
 
 /**
  * O saldo da conferência como a tela sempre o recebeu: o estoque vai como número JSON, com a escala que o razão devolve,
- * e não como o texto da `Quantity`.
+ * e não como o texto da `Quantity`. [missing] são os kits que a divergência aberta da OS ainda espera no saldo; nulo sem
+ * divergência aberta (A2-27).
  */
-data class FinishedTotals(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int) {
-    constructor(balance: FinishedBalance) : this(balance.received, balance.remaining, balance.stock.value, balance.lost)
+data class FinishedTotals(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int, val missing: Long?) {
+    constructor(balance: FinishedBalance, missing: Long?) :
+        this(balance.received, balance.remaining, balance.stock.value, balance.lost, missing)
 }
 
 data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: JsonNode, val reason: String)
@@ -193,7 +195,8 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
     @ScopedProjection
     @GetMapping("/{id}/finished-receipts")
     @RequiresAction(Permission.ORDERS_OPEN)
-    fun balance(access: PlantAccess, @PathVariable id: UUID): FinishedTotals = FinishedTotals(receipts.current(access.plant, id))
+    fun balance(access: PlantAccess, @PathVariable id: UUID): FinishedTotals =
+        FinishedTotals(receipts.current(access.plant, id), recounts.missing(access.plant, id))
 
     @ScopedProjection
     @PutMapping("/{id}/finished-receipts/{requestId}")
@@ -213,6 +216,7 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
             access.actor,
             access.actorName,
         ),
+        recounts.missing(access.plant, id),
     )
 
     @ScopedProjection

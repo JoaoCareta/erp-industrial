@@ -78,11 +78,16 @@ fun browserOffset(minutes: Int?, refusal: () -> String): ZoneOffset? {
     return minutes?.let { ZoneOffset.ofTotalSeconds(Duration.ofMinutes(it.toLong()).toSeconds().toInt()) }
 }
 
-/** Texto digitado por uma pessoa: NFKC, sem caracteres de controle ou invisíveis e sem espaços nas pontas. */
+/**
+ * Texto digitado por uma pessoa: NFKC, sem caracteres de controle ou invisíveis e sem espaços nas pontas. O "ª" e o "º" ficam
+ * como digitados ("2ª conferência", A2-27): o NFKC os trocaria por "a" e "o".
+ */
 object Text {
     private val invisible = Regex("""[\p{Cc}\p{Cf}]""")
+    private val outsideOrdinals = Regex("[^ªº]+")
 
-    fun clean(raw: String): String = Normalizer.normalize(raw, Normalizer.Form.NFKC).replace(invisible, "").trim()
+    fun clean(raw: String): String =
+        raw.replace(outsideOrdinals) { Normalizer.normalize(it.value, Normalizer.Form.NFKC) }.replace(invisible, "").trim()
 
     /** Texto obrigatório de até [max] caracteres. */
     fun of(raw: String, max: Int, message: () -> String): String {
@@ -91,9 +96,9 @@ object Text {
         return text
     }
 
-    /** Chave de comparação sem caixa e sem acento, para unicidade de códigos e nomes. */
+    /** Chave de comparação sem caixa e sem acento, para unicidade de códigos e nomes; "2ª" e "2a" dão a mesma chave. */
     fun key(text: String): String =
-        Normalizer.normalize(clean(text), Normalizer.Form.NFD).replace(Regex("""\p{M}+"""), "").lowercase(Locale.ROOT)
+        Normalizer.normalize(clean(text), Normalizer.Form.NFKD).replace(Regex("""\p{M}+"""), "").lowercase(Locale.ROOT)
 
     /**
      * A ordem alfabética do português para as listas por nome: "Árvore" antes de "Telhado" e "corte" entre "Brasagem" e

@@ -1150,7 +1150,8 @@ class ProductionOrderTest @Autowired constructor(
         val material = plate()
         publish(material to "0.30")
         open(material)
-        val order = "$base/${UUID.randomUUID()}"
+        val id = UUID.randomUUID()
+        val order = "$base/$id"
         put(order, command())
         put("$order/release")
         put("$order/reports/${UUID.randomUUID()}", work(quantity = 1, material = material, used = "12"))
@@ -1172,12 +1173,22 @@ class ProductionOrderTest @Autowired constructor(
         )
         val adjustment = "$order/corrections/${UUID.randomUUID()}"
         val input = mapOf("receiptId" to original, "revision" to 0, "counted" to 28, "reason" to "Recontagem física")
-        assertEquals("pending", put(adjustment, input)["state"].stringValue())
+        val pending = put(adjustment, input)
+        assertEquals("pending", pending["state"].stringValue())
+        // A2-27: a divergência diz a OS, o produto e quantos kits ainda faltam no saldo, e a recusa de conciliar também.
+        assertEquals(listOf("1", "1"), listOf(pending["missing"].asText(), get(receipts)["missing"].asText()))
+        val listed = get("$base/corrections?order=$id&state=pending")["items"].single()
+        val named = listOf(listed["orderNumber"].asText(), listed["productName"].asText())
+        assertEquals(listOf(get(order)["number"].asText(), "Carrinho de madeira"), named)
         assertEquals(0, get(receipts)["stock"].intValue())
         put("$committedSale/dispatches/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "quantity" to 29), 409)
-        put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"), 409)
-        put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        assertEquals(
+            "Para conciliar, o saldo do produto precisa cobrir 2 kits e cobre 1: falta 1 kit",
+            put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"), 409)["error"].stringValue(),
+        )
+        assertEquals("0", put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))["missing"].asText())
         put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"))
+        assertTrue(get(receipts)["missing"].isNull)
         put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"))
         assertEquals(29, get(receipts)["received"].intValue())
         put("$order/closure", mapOf("reason" to "Lote encerrado"))

@@ -1,12 +1,14 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { Execution } from "./domain/execution";
 import type { CreateIntent, ReceiptIntent, ReportIntent } from "./domain/intents";
-import type { Correction, Order } from "./domain/order";
+import type { Correction } from "./domain/corrections";
+import type { Order } from "./domain/order";
 
 const orders = "production-orders";
 const order = (id: string) => urlPath(orders, id);
 
-export type FinishedBalance = { received: number; remaining: number; stock: number };
+/** [missing]: os kits que a divergência aberta da OS ainda espera no saldo; nulo sem divergência aberta (A2-27). */
+export type FinishedBalance = { received: number; remaining: number; stock: number; missing?: number | null };
 export type InternalBalance = { received: number; remaining: number; lost: number; stock: number };
 export type ReceiptLine = {
   id: string;
