@@ -545,3 +545,25 @@ test("a mensagem do item salvo some ao abrir outro item: o painel fala sempre do
   expect(panel.getByText(/Editando CX · Caixa/)).toBeTruthy();
   expect(panel.queryByText("Alterações salvas: UN · Unidade")).toBeNull();
 });
+
+test("código ou descrição só com espaços, ou longos demais, dizem o que está errado e nada é enviado", async () => {
+  const api = catalogApi((path, body) => ({ id: "kg", kind: "unit", value: body }));
+  await openCatalog(api);
+  const code = screen.getByLabelText("Código") as HTMLInputElement;
+  const name = screen.getByLabelText("Descrição") as HTMLInputElement;
+  type("Código", "   ");
+  type("Descrição", "x".repeat(165));
+  expect(code.validationMessage).toBe("Informe código.");
+  expect(name.validationMessage).toBe("Informe descrição de até 160 caracteres (tem 165).");
+  // O colado longo não é cortado calado: o campo fica como foi digitado e marcado.
+  expect(name.value).toHaveLength(165);
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  await submit();
+  expect(api.mock.calls.filter(([, method]) => method === "POST")).toHaveLength(0);
+  type("Código", "KG");
+  type("Descrição", "Quilo");
+  expect(code.validationMessage).toBe("");
+  expect(name.getAttribute("aria-invalid")).toBe("false");
+  await submit();
+  expect(api.mock.calls.filter(([, method]) => method === "POST")).toHaveLength(1);
+});
