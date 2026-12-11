@@ -110,6 +110,13 @@ test("campos liberados da etapa aparecem no cartão e no detalhe do operador sem
   fireEvent.click(card);
   expect(await screen.findByText("Preço de referência · Loja", { exact: true })).toBeTruthy();
   expect(screen.getByText("R$ 55,90", { exact: true })).toBeTruthy();
+  // Dia na fábrica, A2-21: o preço e as comissões são da OS, num bloco próprio, e não entram na lista dos parâmetros da etapa.
+  const values = screen.getByRole("region", { name: "Valores da OS" });
+  expect(within(values).getByText("R$ 55,90", { exact: true })).toBeTruthy();
+  const stage = screen.getByRole("region", { name: "Etapa da peça" });
+  expect(
+    within(checkNotNull(stage.querySelector<HTMLElement>(".work-totals"), "totais")).queryByText("R$ 55,90"),
+  ).toBeNull();
   expect(screen.queryByRole("button", { name: "Abrir OS" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Registrar apontamento" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Materiais da ordem" })).toBeNull();

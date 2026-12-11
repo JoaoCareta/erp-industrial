@@ -579,6 +579,10 @@ class ProductionOrderTest @Autowired constructor(
         val commercial = get("$base/kanban", actor = operator).toString()
         assertTrue(commercial.contains("Comissão · Loja"), commercial)
         assertTrue(commercial.contains("8%"), commercial)
+        // Dia na fábrica, A2-21: o preço e a comissão saem no Kanban só pela concessão do setor; o admin, que tem a fábrica
+        // inteira, os vê em Custos e preços.
+        val whole = get("$base/kanban").toString()
+        assertFalse(whole.contains("55,90") || whole.contains("Comissão"), whole)
         assertFalse(get("$path/execution", actor = operator).toString().contains("55,90"))
         val key = UUID.randomUUID()
         put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1), 403, operator)
@@ -588,6 +592,10 @@ class ProductionOrderTest @Autowired constructor(
             member,
         )
         put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1), 403, operator)
+        // Com a Montagem à vista, o preço do Corte fica só no cartão do Corte.
+        val steps = get("$base/kanban", actor = operator).single()["pieces"][0]["steps"].values().associateBy { it["name"].stringValue() }
+        assertTrue(steps.getValue("Corte")["fields"].toString().contains("55,90"))
+        assertFalse(steps.getValue("Montagem").toString().contains("55,90"))
         db.update("delete from person_rule where plant_id=? and account_id=? and sector_id='assembly'", plant, member)
         val result = put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1), 200, operator)
         assertFalse(result["reports"].single().has("actor"))

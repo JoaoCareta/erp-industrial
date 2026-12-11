@@ -148,7 +148,7 @@ class StageProjectionTest {
     }
 
     private fun scope(unrestricted: Boolean, vararg sectors: String, field: (String, String?) -> Boolean = { _, _ -> true }) =
-        RecordScope(GroupId("grupo"), unrestricted, sectors.toSet(), false, field)
+        RecordScope(GroupId("grupo"), unrestricted, sectors.toSet(), false, fieldPermission = field)
 
     /** Volta ao 10/10, 4.10: a tela de produção monta o próprio recorte, e a chave desconhecida é recusada no domínio. */
     @Test fun aProductionViewProjectsItsFieldsAndWhoMayReport() {

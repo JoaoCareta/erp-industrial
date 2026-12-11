@@ -71,6 +71,30 @@ class AuthorityTest {
         assertFalse("board.unit" in actor.advertised())
     }
 
+    /**
+     * Dia na fábrica, A2-21: o campo vale "no setor" só pela concessão do próprio setor (regra pessoal dele, equipe ou perfil
+     * do setor); o administrador, o perfil da unidade inteira e a regra sem setor valem na fábrica inteira, não no setor.
+     */
+    @Test fun aSectorGrantIsTheRuleOfThatSectorNotTheWholeFactory() {
+        fun bySector(actor: Authority, sector: String) = actor.scope("board.open").grantsFieldIn(Permission.BOARD_PRICES, sector)
+        val open = on("board.open")
+        assertFalse(bySector(base.copy(administrator = true), "a"))
+        val unitRule = base.copy(personal = listOf(open, on("board.data.prices")))
+        assertTrue(unitRule.scope("board.open").allowsField(Permission.BOARD_PRICES, "a"))
+        assertFalse(bySector(unitRule, "a"))
+        assertFalse(bySector(base.copy(personal = listOf(open), unitWide = setOf("board.data.prices")), "a"))
+        val sectorRule = base.copy(personal = listOf(open, on("board.data.prices", "a")))
+        assertTrue(bySector(sectorRule, "a"))
+        assertFalse(bySector(sectorRule, "b"))
+        val team = base.copy(personal = listOf(open), inherited = setOf("board.data.prices" to "a"), unitWide = setOf("board.data.prices"))
+        assertTrue(bySector(team, "a"))
+        assertFalse(bySector(team.copy(personal = listOf(open, off("board.data.prices", "a"))), "a"))
+        assertFalse(bySector(team.copy(personal = listOf(open, on("board.data.prices"))), "a"))
+        // A conta legada: o preço do quadro vem de "costs.read", no setor ou na fábrica inteira.
+        assertTrue(bySector(base.copy(managed = false, old = setOf("costs.read" to "a", "production.read" to null)), "a"))
+        assertFalse(bySector(base.copy(managed = false, old = setOf("costs.read" to null, "production.read" to null)), "a"))
+    }
+
     @Test fun personalOverridesBeatTheTeamAndSectorOverridesBeatTheUnitDefault() {
         val actor = base.copy(
             inherited = setOf("board.open" to "a", "board.open" to "b", "board.data.costs" to "a"),

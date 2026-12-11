@@ -60,13 +60,15 @@ annotation class UnitRoutes(val module: UnitModule)
 /**
  * Registros e campos que uma ação alcança na fábrica: a fábrica inteira ([unrestricted]) ou alguns [sectors].
  * Um campo protegido (`<módulo>.data.<campo>`) segue o mesmo setor da linha que o contém.
- * [legacy] indica conta ainda sem política gerenciada, que enxerga todos os campos da ação concedida.
+ * [legacy] indica conta ainda sem política gerenciada, que enxerga todos os campos da ação concedida. [sectorGrant] diz se o
+ * campo vale no setor pela concessão do próprio setor, e não pela da fábrica inteira.
  */
 class RecordScope(
     val group: GroupId,
     val unrestricted: Boolean,
     val sectors: Set<String>,
     val legacy: Boolean,
+    private val sectorGrant: (field: String, sector: String) -> Boolean = { _, _ -> false },
     private val fieldPermission: (field: String, sector: String?) -> Boolean,
 ) {
     val granted: Boolean get() = unrestricted || sectors.isNotEmpty()
@@ -77,6 +79,12 @@ class RecordScope(
     fun reaches(sector: String?): Boolean = if (sector == null) unrestricted else allows(sector)
 
     fun allowsField(field: Permission, sector: String? = null): Boolean = reaches(sector) && fieldPermission(field.key, sector)
+
+    /**
+     * O campo vale no [sector] pela concessão do próprio setor (regra pessoal dele, equipe ou perfil do setor); o
+     * administrador, o perfil da unidade inteira e a regra sem setor valem na fábrica inteira (dia na fábrica, A2-21).
+     */
+    fun grantsFieldIn(field: Permission, sector: String): Boolean = allowsField(field, sector) && sectorGrant(field.key, sector)
 
     /** O campo aparece na resposta: a conta legada vê todos; a gerenciada, só os que a política libera na fábrica inteira. */
     fun shows(vararg fields: Permission): Boolean = legacy || fields.all { allowsField(it) }
