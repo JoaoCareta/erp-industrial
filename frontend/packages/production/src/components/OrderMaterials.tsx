@@ -8,6 +8,7 @@ import { productionPaths } from "../api";
 import {
   missing,
   isNegative,
+  perUnit,
   shortageText,
   subproductOrders,
   type MaterialAvailability,
@@ -73,20 +74,21 @@ export function ShortageAlert({ rows }: Readonly<{ rows: Availability }>) {
 function Planned({ order, rows }: Readonly<{ order: Order; rows: Availability }>) {
   return order.materials.map((m) => {
     const known = Array.isArray(rows) ? rows.find((r) => r.materialId === m.materialId) : undefined;
-    return <PlannedMaterial key={m.materialId} material={m} known={known} />;
+    return <PlannedMaterial key={m.materialId} material={m} known={known} unit={perUnit(order)} />;
   });
 }
 
 function PlannedMaterial({
   material: m,
   known,
-}: Readonly<{ material: Order["materials"][number]; known?: MaterialAvailability }>) {
+  unit,
+}: Readonly<{ material: Order["materials"][number]; known?: MaterialAvailability; unit: string }>) {
   return (
     <div className="order-material">
       <h3>{m.name}</h3>
       <dl>
         <div>
-          <dt>Por kit</dt>
+          <dt>{"Por " + unit}</dt>
           <dd>{displayQuantity(m.perKit, m.unitCode)}</dd>
         </div>
         <div>
@@ -124,6 +126,7 @@ function Reserved({ order, progress }: Readonly<{ order: Order; progress: Progre
       key={m.materialId}
       material={m}
       perKit={order.materials.find((line) => line.materialId === m.materialId)?.perKit}
+      unit={perUnit(order)}
     />
   ));
 }

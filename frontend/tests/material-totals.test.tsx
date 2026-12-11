@@ -24,3 +24,10 @@ test("a OS antiga mostra só o consumo apontado", () => {
   expect(screen.queryByText("Baixa automática")).toBeNull();
   expect(text("Consumo apontado")).toBe("9,5 g");
 });
+
+/** Varredura V16: na OS de intermediário o "por" é a unidade do intermediário, e não o kit. */
+test("a OS de intermediário liberada mostra o por unidade do intermediário", () => {
+  render(<MaterialTotals material={glue} perKit="0.5" unit="PL" />);
+  expect(text("Por PL")).toBe("0,5 g");
+  expect(screen.queryByText("Por kit")).toBeNull();
+});

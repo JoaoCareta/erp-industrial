@@ -79,6 +79,9 @@ export function lotUnit(order: { output?: { unitCode: string } | null; partial?:
   return one ? "kit" : "kits";
 }
 
+/** A unidade do "por" da OS: a do intermediário produzido ou o kit (`Por PL`, `1 por kit`). */
+export const perUnit = (order: { output?: { unitCode: string } | null }) => order.output?.unitCode ?? "kit";
+
 /**
  * Produtos com ficha publicada. O seletor mostra o nome da versão mais recente; o comando guarda a
  * versão escolhida.

@@ -24,8 +24,12 @@ export function BackToOrders({ disabled = false }: Readonly<{ disabled?: boolean
   );
 }
 
-/** Reserva inicial, consumo apontado e reserva restante de um material da OS. */
-export function MaterialTotals({ material, perKit }: Readonly<{ material: MaterialUse; perKit?: string }>) {
+/** Reserva inicial, consumo apontado e reserva restante de um material da OS; [unit] é a do "por" ([perUnit]). */
+export function MaterialTotals({
+  material,
+  perKit,
+  unit = "kit",
+}: Readonly<{ material: MaterialUse; perKit?: string; unit?: string }>) {
   const { name, unitCode, initial, consumed, remaining, automatic = "0", adjusted = consumed } = material;
   return (
     <div className="order-material">
@@ -33,7 +37,7 @@ export function MaterialTotals({ material, perKit }: Readonly<{ material: Materi
       <dl>
         {perKit && (
           <div>
-            <dt>Por kit</dt>
+            <dt>{"Por " + unit}</dt>
             <dd>{displayQuantity(perKit, unitCode)}</dd>
           </div>
         )}
