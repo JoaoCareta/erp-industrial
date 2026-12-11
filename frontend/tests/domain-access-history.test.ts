@@ -108,6 +108,10 @@ test("o histórico mostra quantidade, data, OS e cadastro como o resto da tela",
   expect(historyReason("2.500000 de RB-Madeireira", names)).toBe("2,5 de RB-Madeireira");
   expect(historyReason("Placa: 35.90 -> 36.10", names)).toBe("Placa: 35,90 → 36,10");
   expect(historyReason("2 kits em 2026-12-11", names)).toBe("2 kits em 11/12/2026");
+  // Revalidação R2AN02: um kit no singular, na venda e na separação canceladas.
+  expect(historyReason("1 kits em 2026-12-11", names)).toBe("1 kit em 11/12/2026");
+  expect(historyReason("1 kits", names)).toBe("1 kit");
+  expect(historyReason("11 kits", names)).toBe("11 kits");
   expect(historyReason("OS 10", names)).toBe("OS-0010");
   expect(historyReason("OS 8: RC-Fim do lote de placas", names)).toBe("OS-0008: RC-Fim do lote de placas");
   expect(historyTarget(`eduk/${product}/5->6`, names)).toBe("5 → 6");

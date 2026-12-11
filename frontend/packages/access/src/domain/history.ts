@@ -109,6 +109,9 @@ function fraction(digits: string): string {
   return end > 1 ? "," + digits.slice(1, end) : "";
 }
 
+/** Um kit no singular: a venda e a separação canceladas gravam "{n} kits" (revalidação R2AN02). */
+const ONE_KIT = /(?<!\d)1 kits\b/g;
+
 /** O texto gravado como a tela mostra: `5.000000` vira `5`, `2026-12-11` vira `11/12/2026`, `OS 8` vira `OS-0008`. */
 function shown(text: string): string {
   return text
@@ -117,7 +120,8 @@ function shown(text: string): string {
     .replace(CIVIL_DATE, formatDate)
     .replace(ORDER, (_, number: string) => orderNumber(Number(number)))
     .replaceAll(" -> ", " → ")
-    .replaceAll("->", " → ");
+    .replaceAll("->", " → ")
+    .replace(ONE_KIT, "1 kit");
 }
 
 function named(token: string, names: HistoryNames): string {
