@@ -110,7 +110,7 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem m
   fireEvent.click(button("TB · Tinta branca"));
   change("Quantidade por unidade", "0.15");
   expect(screen.getByText("L")).toBeTruthy();
-  fireEvent.click(screen.getByRole("checkbox", { name: "pintura" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
   // O material da etapa do subproduto vai na matéria-prima: o cartão só avisa.
   expect(screen.getByText("Tinta (material): informe nas matérias-primas do subproduto.")).toBeTruthy();
   expect(screen.queryByLabelText("Quantidade de Tinta por unidade")).toBeNull();
@@ -121,7 +121,7 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem m
   const time = { kind: "time", name: "Tempo", minutes: 10 };
   const body = {
     materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.15 }],
-    steps: [{ name: "pintura", sectorId: "pintura", parameters: [time] }],
+    steps: [{ name: "Pintura", sectorId: "pintura", parameters: [time] }],
   };
   expect(write).toHaveBeenCalledWith("subproducts/pintada/drafts", "POST", body);
   await act(async () => {

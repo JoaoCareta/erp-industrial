@@ -42,7 +42,6 @@ import {
   isRouted,
   lineRoute,
   pieceRoute,
-  standardSteps,
   stepName,
   toSheet,
   type Snapshot,
@@ -240,7 +239,6 @@ describe("ficha técnica", () => {
   const step = (name: string, sectorId: string | null = null, parameters = []) => ({ name, sectorId, parameters });
 
   test("valores iniciais", () => {
-    expect(standardSteps).toEqual(["corte", "lixamento", "pintura", "montagem"]);
     expect(blankPiece()).toStrictEqual({ partId: "", quantity: 1, steps: [] });
     expect(blankMaterial()).toStrictEqual({ materialId: "", quantity: "1", unitId: "" });
     expect(firstSheet()).toStrictEqual({

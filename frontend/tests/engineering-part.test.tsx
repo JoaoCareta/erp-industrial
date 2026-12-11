@@ -26,12 +26,12 @@ const sheet = {
   piecesPerPlate: 33,
   minutesPerCut: 57,
 };
-/** O rascunho grava a etapa em registro, com o tempo da montagem no parâmetro. */
+/** O rascunho grava a etapa em registro, com o nome do setor e o tempo da montagem no parâmetro. */
 const sent = {
-  inputs: [sheet.inputs[0], { ...sheet.inputs[1], perPiece: 0.01 }],
+  inputs: [sheet.inputs[0], { ...sheet.inputs[1], perPiece: 0.01, step: "Montagem" }],
   steps: [
-    { name: "corte", sectorId: null, parameters: [] },
-    { name: "montagem", sectorId: "montagem", parameters: [{ kind: "time", name: "Montar", minutes: 2 }] },
+    { name: "Corte Laser", sectorId: "corte", parameters: [], cutting: true },
+    { name: "Montagem", sectorId: "montagem", parameters: [{ kind: "time", name: "Montar", minutes: 2 }] },
   ],
   piecesPerPlate: 33,
   minutesPerCut: 57,
@@ -81,7 +81,10 @@ async function openPart(versions: number[], actions: Action[], costs: Record<str
     "catalog/material": [painted, glue],
     "catalog/unit": [plate, kilo],
     "catalog/part": [chalet, house],
-    "route-steps": [{ id: "montagem", name: "Montagem", cutting: false, parameters: assemblyFields }],
+    "route-steps": [
+      { id: "corte", name: "Corte Laser", cutting: true, parameters: [] },
+      { id: "montagem", name: "Montagem", cutting: false, parameters: assemblyFields },
+    ],
     "parts/chale/versions": versions,
     "parts/chale/versions/1": snapshot,
     "parts/chale/draft": { draft: null },
@@ -118,18 +121,18 @@ test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e a pl
   expect(screen.getByLabelText<HTMLInputElement>("Quantidade por peça").value).toBe("0,0037");
   change("Quantidade por peça", "0.01");
   expect(screen.getByText("KG")).toBeTruthy();
-  fireEvent.click(screen.getByRole("checkbox", { name: "montagem" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
-  expect(consumedIn()).toEqual(["corte", "corte"]);
-  fireEvent.change(screen.getAllByLabelText("Consumido em")[1], { target: { value: "montagem" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Montagem" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Corte Laser" }));
+  expect(consumedIn()).toEqual(["Corte Laser", "Corte Laser"]);
+  fireEvent.change(screen.getAllByLabelText("Consumido em")[1], { target: { value: "Montagem" } });
   change("Peças por placa", "33");
   change("Minutos por corte", "57");
-  const assembly = within(screen.getByRole("group", { name: "montagem" }));
+  const assembly = within(screen.getByRole("group", { name: "Montagem" }));
   // O material da peça vai no insumo, com "Consumido em": o cartão lista o insumo consumido na etapa.
   expect(assembly.getByText("Cola (material) · nos insumos da peça")).toBeTruthy();
   expect(assembly.getByText(/^Cola · 0,01 KG por peça/)).toBeTruthy();
   expect(assembly.queryByLabelText("Quantidade de Cola por peça")).toBeNull();
-  expect(within(screen.getByRole("group", { name: "corte" })).getByText("Cálculo do corte a laser")).toBeTruthy();
+  expect(within(screen.getByRole("group", { name: "Corte Laser" })).getByText("Cálculo do corte a laser")).toBeTruthy();
   fireEvent.change(assembly.getByLabelText("Montar (min por peça)"), { target: { value: "2" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
@@ -144,12 +147,12 @@ test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e a pl
 
 test("o cartão da etapa cria o insumo já consumido nela", async () => {
   await openPart([], ["engineering.edit"]);
-  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "montagem" }));
-  const assembly = within(screen.getByRole("group", { name: "montagem" }));
-  expect(assembly.getByText("Nenhum insumo consumido em montagem.")).toBeTruthy();
-  fireEvent.click(assembly.getByRole("button", { name: "Adicionar insumo em montagem" }));
-  expect(consumedIn()).toEqual(["corte", "montagem"]);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Corte Laser" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Montagem" }));
+  const assembly = within(screen.getByRole("group", { name: "Montagem" }));
+  expect(assembly.getByText("Nenhum insumo consumido em Montagem.")).toBeTruthy();
+  fireEvent.click(assembly.getByRole("button", { name: "Adicionar insumo em Montagem" }));
+  expect(consumedIn()).toEqual(["Corte Laser", "Montagem"]);
   expect(screen.getAllByLabelText("Insumo da peça")).toHaveLength(2);
 });
 
@@ -168,13 +171,13 @@ test("a versão publicada mostra os insumos, onde são consumidos e o custo por 
 
 test("a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão", async () => {
   await openPart([], ["engineering.edit"]);
-  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Corte Laser" }));
   fireEvent.change(screen.getByLabelText("Nova etapa"), { target: { value: "Serigrafia" } });
   fireEvent.click(button("Incluir etapa"));
   fireEvent.change(screen.getByLabelText("Consumido em"), { target: { value: "Serigrafia" } });
   expect(consumedIn()).toEqual(["Serigrafia"]);
   fireEvent.click(screen.getByRole("checkbox", { name: "Serigrafia" }));
-  expect(consumedIn()).toEqual(["corte"]);
+  expect(consumedIn()).toEqual(["Corte Laser"]);
   await act(async () => {
     change("Peça", "casinha");
   });
@@ -241,7 +244,7 @@ test("peças por placa é inteira a partir de 1: o zero fica marcado e o rascunh
   const { write } = await openPart([], ["engineering.edit"]);
   fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "placa" } });
   fireEvent.click(button("PBP · Placa branca pintada"));
-  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Corte Laser" }));
   const plates = () => screen.getByLabelText<HTMLInputElement>("Peças por placa");
   for (const typed of ["0", "1,5"]) {
     change("Peças por placa", typed);
@@ -265,7 +268,7 @@ test("peças por placa tem o teto do servidor: acima de 100.000 fica marcada e n
   const { write } = await openPart([], ["engineering.edit"]);
   fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "placa" } });
   fireEvent.click(button("PBP · Placa branca pintada"));
-  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Corte Laser" }));
   const plates = () => screen.getByLabelText<HTMLInputElement>("Peças por placa");
   for (const typed of ["99999999999999999999", "100001"]) {
     change("Peças por placa", typed);
