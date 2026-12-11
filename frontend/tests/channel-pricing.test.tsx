@@ -146,6 +146,23 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
     referencePrice: "28.00",
   });
 });
+/** Dia na fábrica, A1-33: o resultado negativo é prejuízo, com o destaque de alerta e o sinal antes do "R$". */
+test("o resultado negativo aparece como venda com prejuízo, em destaque e com o sinal antes do R$", async () => {
+  fixture();
+  await openProduct();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
+  click("Calcular custo");
+  await screen.findByText("R$ 6,16");
+  await chooseChannel("site");
+  change("Preço final (R$)", "5");
+  // 5,00 − 6,16 − (3% de 5,00 + 11% de 5,00 = 0,70) = −1,86.
+  const result = await screen.findByText("-R$ 1,86");
+  expect(result.classList.contains("price-loss")).toBe(true);
+  expect(screen.getByText("Venda com prejuízo: -37,20% de margem sobre a venda")).toBeTruthy();
+  change("Preço final (R$)", "50");
+  expect((await screen.findByText("R$ 36,84")).classList.contains("price-loss")).toBe(false);
+  expect(screen.queryByText(/prejuízo/)).toBeNull();
+});
 /** Dia na fábrica, A1-32: o serviço externo acima do teto diz o limite e marca o campo, como os outros valores em reais. */
 test("o serviço externo acima do teto diz o limite, marca o campo e não envia a simulação", async () => {
   const { api } = fixture();

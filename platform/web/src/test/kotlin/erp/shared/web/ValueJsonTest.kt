@@ -44,7 +44,8 @@ class ValueJsonTest {
         assertEquals("R$ 1.234,50", ShownText.text(Shown.Reais(Money.of(d("1234.5")))))
         assertEquals("R$ 1.234.567,00", ShownText.text(Shown.Reais(Money.of(d("1234567")))))
         assertEquals("R$ 0,05", ShownText.text(Shown.Reais(Money.of(d("0.05")))))
-        assertEquals("R$ -1.000,00", ShownText.text(Shown.Reais(Money.of(d("-1000")))))
+        // Dia na fábrica, A1-33: o negativo leva o sinal antes do símbolo, como na tela.
+        assertEquals("-R$ 1.000,00", ShownText.text(Shown.Reais(Money.of(d("-1000")))))
         assertEquals("12,5%", ShownText.text(Shown.Percent(d("12.50"))))
         assertEquals("texto", ShownText.text(Shown.Plain("texto")))
     }

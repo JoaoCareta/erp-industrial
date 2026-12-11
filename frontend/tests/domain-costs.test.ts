@@ -65,7 +65,7 @@ describe("formatação e unidades", () => {
     expect(centsDecimal(5)).toBe("0.05");
     expect(centsDecimal(-5)).toBe("-0.05");
     expect(currency(123456)).toBe("R$\u00a01.234,56");
-    expect(currency(-5n)).toBe("R$\u00a0-0,05");
+    expect(currency(-5n)).toBe("-R$\u00a00,05");
     expect(percent(1550)).toBe("15,50%");
   });
 

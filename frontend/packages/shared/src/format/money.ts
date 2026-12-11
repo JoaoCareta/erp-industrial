@@ -49,13 +49,14 @@ export const netOf = (cents: number | bigint, fees: readonly bigint[]) =>
 /** O símbolo do real, com espaço que não quebra: o "R$" não fica no fim de uma linha e o valor no começo da outra. */
 const CURRENCY = "R$\u00a0";
 
-/** `R$ 1.234,50`. */
-export function money(value: string): string {
-  return CURRENCY + formatCents(minorUnits(value));
+/** Centavos como a tela os mostra: `R$ 1.234,50`; o negativo leva o sinal antes do símbolo, `-R$ 24,62`. */
+export function currency(cents: number | bigint): string {
+  const units = BigInt(cents);
+  return units < 0n ? "-" + CURRENCY + formatCents(-units) : CURRENCY + formatCents(units);
 }
 
-/** Centavos como a tela os mostra: `R$ 1.234,50`. */
-export const currency = (cents: number | bigint) => CURRENCY + formatCents(BigInt(cents));
+/** `R$ 1.234,50`, com o negativo como em [currency]. */
+export const money = (value: string) => currency(minorUnits(value));
 
 /** Pontos-base como a tela os mostra: `15,50%`. */
 export const percent = (bps: number | bigint) => formatCents(BigInt(bps)) + "%";

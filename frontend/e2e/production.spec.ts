@@ -548,7 +548,7 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
     await expect(materials).toBeVisible();
     await badge.click();
     await expect(consumptionTab).toHaveAttribute("aria-selected", "true");
-    await expect(plateRow.getByRole("cell")).toHaveText(["2 PL", "1,5 PL", "-0,5 PL", "R$ -5,00"]);
+    await expect(plateRow.getByRole("cell")).toHaveText(["2 PL", "1,5 PL", "-0,5 PL", "-R$ 5,00"]);
     // O display: grid das colunas não pode vencer o [hidden] da aba Ordem.
     await expect(materials).toBeHidden();
     await orderTab.click();
@@ -577,7 +577,7 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
     for (const text of ["Economia R$ 5,00", "Excesso R$ 2,50", "Economia líquida R$ 2,50"])
       await expect(badge).toContainText(text);
     await consumptionTab.click();
-    await expect(plateRow.getByRole("cell")).toHaveText(["2 PL", "1,75 PL", "-0,25 PL", "R$ -2,50"]);
+    await expect(plateRow.getByRole("cell")).toHaveText(["2 PL", "1,75 PL", "-0,25 PL", "-R$ 2,50"]);
     await plateRow.getByRole("button", { name: plate, exact: true }).click();
     const closure = consumption.getByRole("row").filter({ has: page.getByRole("cell", { name: "Encerramento" }) });
     await expect(closure.getByRole("cell")).toHaveText(["Encerramento", "0 PL", "0,25 PL", "0,25 PL", "R$ 2,50"]);

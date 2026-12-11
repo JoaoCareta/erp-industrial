@@ -228,7 +228,7 @@ test("os movimentos mostram a data no formato do Brasil e a compra em reais", ()
   const purchases = checkNotNull(screen.getByText(/^Compras líquidas/).closest("details"), "grupo de compras");
   expect(within(purchases).getByText("10/12/2026")).toBeTruthy();
   expect(within(purchases).getByText(/Casinha · R\$ 3,00/)).toBeTruthy();
-  expect(within(purchases).getByText(/Casinha · R\$ -1\.234,50/)).toBeTruthy();
+  expect(within(purchases).getByText(/Casinha · -R\$ 1\.234,50/)).toBeTruthy();
   expect(within(purchases).queryByText(/2026-12-10|3\.00 R\$/)).toBeNull();
   view.unmount();
 });

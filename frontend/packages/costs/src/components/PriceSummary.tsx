@@ -15,8 +15,13 @@ type Props = {
   slots: EditorSlots;
 };
 
-function resultNote({ margin, net }: Result) {
-  if (margin !== null) return percent(margin) + " de margem sobre a venda";
+/** O líquido negativo: a venda dá prejuízo, com o destaque de alerta. */
+const isLoss = ({ net }: Result) => net !== null && net < 0;
+
+function resultNote(result: Result) {
+  const { margin, net } = result;
+  if (margin !== null)
+    return (isLoss(result) ? "Venda com prejuízo: " : "") + percent(margin) + " de margem sobre a venda";
   return net !== null
     ? "Margem indisponível com preço zero."
     : "Informe o preço, o custo e as taxas para estimar o resultado.";
@@ -70,7 +75,9 @@ export function PriceSummary(props: Readonly<Props>) {
     <section aria-label="Resumo por unidade">
       <h3>Resultado estimado por unidade</h3>
       <div aria-live="polite">
-        <strong className="price-result">{result.net === null ? "—" : currency(result.net)}</strong>
+        <strong className={isLoss(result) ? "price-result price-loss" : "price-result"}>
+          {result.net === null ? "—" : currency(result.net)}
+        </strong>
         <p>{resultNote(result)}</p>
       </div>
       <div className="price-row">

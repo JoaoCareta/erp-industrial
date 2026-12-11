@@ -739,7 +739,7 @@ test("o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Con
   expect(within(table).getByText("12 PL")).toBeTruthy();
   expect(within(table).getByText("11,5 PL")).toBeTruthy();
   expect(within(table).getByText("-0,5 PL")).toBeTruthy();
-  expect(within(table).getByText("R$ -20,00")).toBeTruthy();
+  expect(within(table).getByText("-R$ 20,00")).toBeTruthy();
 });
 
 test("economia líquida negativa aparece como Excesso líquido em vermelho", async () => {
@@ -782,7 +782,7 @@ test("material com parte sem custo mostra o R$ e avisa a parte sem custo", async
   await openReleased();
   fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
   const table = await screen.findByRole("table", { name: "Consumo da ordem" });
-  expect(within(table).getByText("R$ -20,00 (parte sem custo)")).toBeTruthy();
+  expect(within(table).getByText("-R$ 20,00 (parte sem custo)")).toBeTruthy();
 });
 
 test("material sem custo mostra sem custo", async () => {
