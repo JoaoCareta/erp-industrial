@@ -44,7 +44,7 @@ export function IntegerInput({ label, value, onInteger, min = 0, ...props }: Rea
         />
       </label>
       {refusal && (
-        <small id={hint} role="alert">
+        <small id={hint} role="alert" className="field-refusal">
           {refusal}
         </small>
       )}
