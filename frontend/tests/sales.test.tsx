@@ -523,3 +523,17 @@ test("a venda cancelada aparece marcada como cancelada no histórico", async () 
   ]);
   expect(rows.map((row) => row.classList.contains("sale-cancelled"))).toEqual([false, true]);
 });
+
+/** Dia na fábrica, A1-38: o filtro que não acha nada diz isso, em vez de deixar a área vazia. */
+test("o filtro sem resultado diz que nenhuma venda foi encontrada", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
+    if (path.startsWith("sales?q=")) return { items: [], next: null };
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  expect(await screen.findByText("Nenhuma venda registrada.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Filtrar por produto, canal ou data"), { target: { value: "xyz" } });
+  expect(await screen.findByText("Nenhuma venda encontrada.")).toBeTruthy();
+  expect(screen.queryByText("Nenhuma venda registrada.")).toBeNull();
+});

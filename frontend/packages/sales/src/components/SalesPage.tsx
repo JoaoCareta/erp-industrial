@@ -7,19 +7,14 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { registerOpening, salesPaths, type FinishedProduct, type Sale, type SaleStatus } from "../api";
+import { registerOpening, salesPaths, type FinishedProduct, type Sale } from "../api";
 import { OpeningCorrection } from "./OpeningCorrection";
 import { RegisterSale, type DraftProps } from "./RegisterSale";
+import { SaleList, statuses } from "./SaleList";
 import { SaleOperations } from "./SaleOperations";
 import { useSalesAccess } from "./useSalesAccess";
 import "../sales.css";
 
-const statuses: Record<SaleStatus, string> = {
-  confirmed: "Confirmada",
-  shipped: "Expedida",
-  cancelled: "Cancelada",
-  legacy: "Venda histórica",
-};
 const columns = [
   "Produto",
   "Inicial",
@@ -94,12 +89,6 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
   );
 }
 
-/** `10 × R$ 5,00 = R$ 50,00` com o preço à vista; sem ele, `1 kit` ou `10 kits`. */
-const amount = (s: Sale) =>
-  s.unitPrice != null && s.total != null
-    ? s.quantity + " × " + money(s.unitPrice) + " = " + money(s.total)
-    : kits(s.quantity);
-
 function SaleDetail({ sale, name }: Readonly<{ sale: Sale; name?: string }>) {
   return (
     <>
@@ -126,7 +115,8 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
   const api = useApi();
   const products = useRead<FinishedProduct[]>(api, salesPaths.products);
   const [query, setQuery] = useState("");
-  const sales = usePagedRead<Sale>(api, salesPaths.sales(useDebounced(query.trim())));
+  const searched = useDebounced(query.trim());
+  const sales = usePagedRead<Sale>(api, salesPaths.sales(searched));
   const [selected, setSelected] = useState(saleId);
   // A venda aberta vem pelo id: um link do Painel pode apontar para fora da página consultada.
   const chosen = useRead<Sale>(api, selected ? salesPaths.sale(selected) : null);
@@ -152,23 +142,14 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
       <label>
         Filtrar por produto, canal ou data <input value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
-      <ul>
-        {sales.items.map((s) => (
-          <li key={s.id}>
-            <button
-              type="button"
-              className={s.status === "cancelled" ? "sale-cancelled" : undefined}
-              aria-pressed={s.id === selected}
-              onClick={() => setSelected(s.id)}
-            >
-              <span>
-                {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {amount(s)}
-              </span>
-              {s.status === "cancelled" && " · " + statuses.cancelled}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <SaleList
+        sales={sales.items}
+        names={names}
+        selected={selected}
+        select={setSelected}
+        searched={searched}
+        refused={sales.refusal !== null}
+      />
       {sales.nav}
       {detail && (
         <section aria-label="Venda selecionada">
