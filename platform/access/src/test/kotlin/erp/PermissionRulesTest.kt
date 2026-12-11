@@ -179,6 +179,27 @@ class PermissionRulesTest {
         assertEquals(PermissionCatalog.modules.map { it.id }, actor.summary().map { it.moduleId })
     }
 
+    /**
+     * Varredura V06: Planejamento, Terceiros, Estoque e os demais módulos de registro só abrem na unidade inteira (o menu
+     * exige `<módulo>.unit`); concedidos só num setor, a ficha mostra "Sem acesso". Ordens, Kanban, Equipe e Painel abrem
+     * por setor e mostram onde valem.
+     */
+    @Test fun summaryShowsSectorGrantsOnlyForModulesThatOpenBySector() {
+        val sectorOnly = listOf("planning", "outsourcing", "stock", "costs", "purchases", "sales", "engineering")
+        val bySector = listOf("orders", "board", "team", "dashboard")
+        val actor = managed.copy(inherited = (sectorOnly + bySector).map { "$it.open" to "a" }.toSet() + ("stock.write" to "a"))
+        val summary = actor.summary().associateBy { it.moduleId }
+        for (module in sectorOnly) {
+            assertEquals(EffectiveModule(module, Shown.Granted(emptyList()), Shown.Reach(emptyList())), summary[module], module)
+        }
+        for (module in bySector) {
+            assertEquals(Shown.Reach(listOf("A")), summary.getValue(module).scope, module)
+            assertTrue(summary.getValue(module).access.actions.isNotEmpty(), module)
+        }
+        val unitWide = managed.copy(personal = listOf(on("stock.open"), on("stock.write"))).summary().single { it.moduleId == "stock" }
+        assertEquals(EffectiveModule("stock", Shown.Granted(listOf("Consultar", "Lançar estoque")), Shown.Reach(null)), unitWide)
+    }
+
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {
         assertEquals("Planejamento", PermissionCatalog.modules.single { it.id == "planning" }.name)
         val actor = managed.copy(personal = listOf(on("sales.open"), on("sales.write")))
