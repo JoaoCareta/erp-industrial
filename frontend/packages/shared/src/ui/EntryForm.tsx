@@ -155,6 +155,8 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     const base = intent.payload ?? intent.values;
     const converted = convertEntry(fieldsAt(fields, base), base);
     if (converted === null) return setMessage(decimalMessage(fieldsAt(fields, base), base));
+    // Só a mensagem da última ação: a recusa anterior some enquanto a nova tentativa grava.
+    setMessage("");
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
     if (outcome.status === "confirmed") confirmed(form, intent);
     else if (outcome.status === "refused") {
