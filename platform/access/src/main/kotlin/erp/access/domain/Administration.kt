@@ -170,15 +170,6 @@ data class TeamInput(
     }
 }
 
-/** As regras que materializam o alcance legado [old]; o administrador legado não precisa de nenhuma. */
-fun legacyRules(administrator: Boolean, old: Set<Pair<String, String?>>): List<PersonRule> = if (administrator) {
-    emptyList()
-} else {
-    PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
-        old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
-    }
-}
-
 /**
  * Quem entra numa equipe. Com política na fábrica ([managed]) já é conta gerenciada; sem ela, a primeira equipe a torna
  * gerenciada preservando o administrador, a revisão e as regras que a ficha legada mostrava.
@@ -274,30 +265,6 @@ fun <T : Any> replayedCreation(existing: T?, taken: Boolean, replays: (T) -> Boo
     if (existing != null && replays(existing)) return existing
     if (taken) staleRecord()
     return null
-}
-
-/** As permissões `admin.*` só vêm do perfil Administrador, nunca de regra ou equipe. */
-fun validatePermissionKey(key: String) = ensure(key in PermissionCatalog.keys && !key.startsWith("admin.")) { "Permissão inválida" }
-
-fun validateRules(rules: List<PersonRule>, sectors: Set<String>) {
-    ensure(rules.map { it.key to it.sectorId }.distinct().size == rules.size) { "Regra repetida" }
-    for (rule in rules) {
-        validatePermissionKey(rule.key)
-        ensure(rule.sectorId == null || rule.sectorId in sectors) { "Setor inválido" }
-        // Revalidação R3AN01: a regra num setor de uma permissão que só vale na unidade inteira não mudaria nada.
-        ensure(rule.sectorId == null || PermissionCatalog.bySector(rule.key)) {
-            PermissionCatalog.label(rule.key) + " vale só em todos os setores da unidade"
-        }
-    }
-}
-
-/** Mudanças de regra para auditoria: cada escopo alterado com a decisão anterior e a nova (`inherit` quando ausente). */
-fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<String, String>> {
-    val previous = before.associate { (it.key to it.sectorId) to it.decision }
-    val next = after.associate { (it.key to it.sectorId) to it.decision }
-    return (previous.keys + next.keys).filter { previous[it] != next[it] }.map { scope ->
-        "${scope.first}/${scope.second ?: "*"}" to "${previous[scope] ?: "inherit"} → ${next[scope] ?: "inherit"}"
-    }
 }
 
 /**

@@ -1,0 +1,41 @@
+package erp.access.domain
+
+import erp.shared.kernel.ensure
+
+/*
+ * Regras pessoais de acesso: a chave aceita, a regra por setor só para o que vale no setor, a materialização do alcance
+ * legado e as mudanças que vão para a auditoria.
+ */
+
+/** As permissões `admin.*` só vêm do perfil Administrador, nunca de regra ou equipe. */
+fun validatePermissionKey(key: String) = ensure(key in PermissionCatalog.keys && !key.startsWith("admin.")) { "Permissão inválida" }
+
+fun validateRules(rules: List<PersonRule>, sectors: Set<String>) {
+    ensure(rules.map { it.key to it.sectorId }.distinct().size == rules.size) { "Regra repetida" }
+    for (rule in rules) {
+        validatePermissionKey(rule.key)
+        ensure(rule.sectorId == null || rule.sectorId in sectors) { "Setor inválido" }
+        // Revalidação R3AN01: a regra num setor de uma permissão que só vale na unidade inteira não mudaria nada.
+        ensure(rule.sectorId == null || PermissionCatalog.bySector(rule.key)) {
+            PermissionCatalog.label(rule.key) + " vale só em todos os setores da unidade"
+        }
+    }
+}
+
+/** Mudanças de regra para auditoria: cada escopo alterado com a decisão anterior e a nova (`inherit` quando ausente). */
+fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<String, String>> {
+    val previous = before.associate { (it.key to it.sectorId) to it.decision }
+    val next = after.associate { (it.key to it.sectorId) to it.decision }
+    return (previous.keys + next.keys).filter { previous[it] != next[it] }.map { scope ->
+        "${scope.first}/${scope.second ?: "*"}" to "${previous[scope] ?: "inherit"} → ${next[scope] ?: "inherit"}"
+    }
+}
+
+/** As regras que materializam o alcance legado [old]; o administrador legado não precisa de nenhuma. */
+fun legacyRules(administrator: Boolean, old: Set<Pair<String, String?>>): List<PersonRule> = if (administrator) {
+    emptyList()
+} else {
+    PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
+        old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
+    }
+}
