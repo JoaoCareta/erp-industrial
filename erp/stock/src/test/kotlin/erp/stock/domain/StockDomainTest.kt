@@ -167,10 +167,11 @@ class StockDomainTest {
         val lines = listOf(line(second, "3"), line(first, "4"))
         assertEquals(listOf(first, second), reservable(lines, accounts).map { it.materialId })
         fun refused(vararg asked: ReservationLine) = assertThrows<DomainError.Conflict> { reservable(asked.toList(), accounts) }.message
-        assertEquals("Faltam 1 PL de Caixa para reservar", refused(line(id(), "1", name = "Caixa")))
+        // A recusa concorda com o que falta: uma linha de 1 fica no singular.
+        assertEquals("Falta 1 PL de Caixa para reservar", refused(line(id(), "1", name = "Caixa")))
         assertEquals("A unidade de medida da ficha difere da unidade do estoque", refused(line(first, "1", unitId = id())))
         assertEquals("Faltam 0,000001 PL de Placa branca pintada para reservar", refused(line(second, "3.000001")))
-        assertEquals("Faltam 1 PL de Placa branca pintada para reservar", refused(line(first, "6"), line(first, "5")))
+        assertEquals("Falta 1 PL de Placa branca pintada para reservar", refused(line(first, "6"), line(first, "5")))
         assertEquals(
             "Faltam 2 PL de Caixa e 4 PL de Placa branca pintada para reservar",
             refused(line(second, "7"), line(first, "12", name = "Caixa")),

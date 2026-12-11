@@ -23,7 +23,7 @@ data class ReservableAccount(val unitId: UUID, val free: BigDecimal)
 fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>, partial: Boolean = false): List<ReservationLine> {
     if (!partial) refuseNegative(lines, accounts)
     val taken = mutableMapOf<UUID, BigDecimal>()
-    val missing = mutableListOf<String>()
+    val missing = mutableListOf<Pair<BigDecimal, String>>()
     val reserved = lines.sortedBy { it.materialId }.mapNotNull { line ->
         val quantity = line.quantity.value
         requireLedgerQuantity(quantity)
@@ -35,7 +35,7 @@ fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccou
         taken.merge(line.materialId, granted, BigDecimal::add)
         line.takeIf { granted.signum() > 0 }?.copy(quantity = Quantity.of(granted))
     }
-    ensureNoConflict(partial || missing.isEmpty()) { "Faltam ${missing.joinToString(" e ")} para reservar" }
+    if (!partial) refuseMissing(missing, "reservar")
     return reserved
 }
 
@@ -88,7 +88,7 @@ fun partSavings(lines: Map<UUID, List<ReservationLine>>, left: Map<UUID, Map<UUI
  * na fábrica é recusado, com o que falta de cada um, e nada sai.
  */
 fun consumable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>, left: Map<UUID, BigDecimal>): List<ReportDebit> {
-    val missing = mutableListOf<String>()
+    val missing = mutableListOf<Pair<BigDecimal, String>>()
     val debits = lines.sortedBy { it.materialId }.mapNotNull { line ->
         val quantity = line.quantity.value
         requireLedgerQuantity(quantity)
@@ -100,7 +100,7 @@ fun consumable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccou
         }
         ReportDebit(line.materialId, quantity, ConsumptionDraw.of(quantity, left[line.materialId] ?: BigDecimal.ZERO, account.free))
     }
-    ensureNoConflict(missing.isEmpty()) { "Faltam ${missing.joinToString(" e ")} para apontar" }
+    refuseMissing(missing, "apontar")
     return debits
 }
 
@@ -128,7 +128,13 @@ private fun ReservationLine.requireUnitOf(account: ReservableAccount?) =
     ensureNoConflict(account == null || unitId == account.unitId) { "A unidade de medida da ficha difere da unidade do estoque" }
 
 /** O que falta da linha, como a recusa o escreve: "4 PL de Placa branca pintada", com vírgula decimal. */
-private fun ReservationLine.missing(quantity: BigDecimal) = "${quantity.plain().replace('.', ',')} $unitCode de $name"
+private fun ReservationLine.missing(quantity: BigDecimal) = quantity to "${quantity.plain().replace('.', ',')} $unitCode de $name"
+
+/** Recusa o que falta, com o verbo no número: "Falta 1 PL de Caixa" com uma linha de 1, "Faltam" nas demais. */
+private fun refuseMissing(missing: List<Pair<BigDecimal, String>>, action: String) = ensureNoConflict(missing.isEmpty()) {
+    val verb = if (missing.singleOrNull()?.first?.compareTo(BigDecimal.ONE) == 0) "Falta" else "Faltam"
+    "$verb ${missing.joinToString(" e ") { it.second }} para $action"
+}
 
 /** Recusa a reserva enquanto o livre de algum material das [lines] estiver negativo: "Placa (-3 PL) e Lixa (-0,1 CX)". */
 private fun refuseNegative(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>) {
