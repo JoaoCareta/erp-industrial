@@ -152,7 +152,9 @@ test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo mar
   for (const zero of ["0", "0,00"]) {
     await field("Valor total (R$)", zero);
     fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
-    expect(await screen.findByText("Valor total (R$): informe um valor a partir de 0,01.")).toBeTruthy();
+    const refusal = await screen.findByText("Valor total (R$): informe um valor a partir de 0,01.");
+    // A recusa tem o visual de erro das outras telas; a confirmação, não.
+    expect(refusal.closest("p")?.className).toBe("field-refusal");
     expect(amount().getAttribute("aria-invalid")).toBe("true");
   }
   // A quantidade zero é recusada pelo nome dela, e só ela fica marcada.
@@ -167,7 +169,7 @@ test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo mar
   await field("Valor total (R$)", "0,01");
   expect(amount().getAttribute("aria-invalid")).toBe("false");
   fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
-  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  expect((await screen.findByText("Registro confirmado.")).closest("p")?.className).toBe("");
   expect(puts).toEqual([expect.objectContaining({ amount: "0.01" })]);
 });
 

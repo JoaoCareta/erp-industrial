@@ -105,21 +105,22 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
-  const [message, show] = useState("");
+  const [message, show] = useState({ text: "", refusal: false });
   /** O campo decimal recusado antes de enviar, marcado até a próxima mudança. */
   const [invalid, setInvalid] = useState("");
   const refuse = ({ name, text }: { name: string; text: string }) => {
     setInvalid(name);
-    setMessage(text);
+    announce(text, true);
   };
   const report = useAreaReport();
   const action = useLastAction();
   /** A mensagem também vai para a área em volta, que a mantém quando a última ação tira o formulário da tela. */
-  const setMessage = (text: string) => {
-    show(text);
+  const announce = (text: string, refusal: boolean) => {
+    show({ text, refusal });
     report(text);
     action.claim(text);
   };
+  const setMessage = (text: string) => announce(text, false);
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
   const hint = preview?.(values, pending?.payload ?? pending?.values);
   const shownFields = fieldsShown(fields, pending, values);
@@ -144,7 +145,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
     if (outcome.status === "confirmed") confirmed(form, intent);
     else if (outcome.status === "refused") {
-      setMessage(refused + refusalDetail(outcome.error, refusedHint));
+      announce(refused + refusalDetail(outcome.error, refusedHint), true);
       done();
     } else if (outcome.status === "unconfirmed")
       setMessage("Resultado pendente. Reenvie para consultar a mesma operação.");
@@ -189,7 +190,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
       <button type="submit" disabled={disabled(props, values, command)}>
         {pending ? "Reenviar " + label.toLowerCase() : label}
       </button>
-      {action.visible(message) && <StatusLine>{message}</StatusLine>}
+      {action.visible(message.text) && <StatusLine refusal={message.refusal}>{message.text}</StatusLine>}
     </form>
   );
 }

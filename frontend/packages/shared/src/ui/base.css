@@ -805,7 +805,8 @@ th {
 :is(input, select, textarea)[aria-invalid="true"] {
   border-color: #ffb7af;
 }
-/* O aviso do número inteiro recusado (IntegerInput): o visual de erro dos Cadastros, numa linha só. */
+/* O aviso do número inteiro recusado (IntegerInput) e a recusa do formulário de lançamento (StatusLine `refusal`): o
+   visual de erro dos Cadastros, numa linha só. */
 .field-refusal {
   display: block;
   flex-basis: 100%;
