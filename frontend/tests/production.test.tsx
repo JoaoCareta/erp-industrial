@@ -749,8 +749,8 @@ test("o necessário arredondado para cortes inteiros diz isso na linha do materi
   expect(await within(reserved).findByText(note)).toBeTruthy();
 });
 
+/** Sem falta na tela, a falta só aparece na recusa do servidor (o saldo mudou), que então oferece liberar mesmo assim. */
 test("a liberação recusada por falta oferece liberar mesmo assim e a OS mostra a falta", async () => {
-  availability = short;
   const bodies: unknown[] = [];
   const withShortage = {
     ...released,
@@ -778,6 +778,34 @@ test("a liberação recusada por falta oferece liberar mesmo assim e a OS mostra
   expect(await screen.findByText("Liberada", { exact: true })).toBeTruthy();
   expect(screen.getByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
   expect(bodies).toEqual([null, { withShortage: true }]);
+});
+
+/**
+ * Dia na fábrica, A2-29: com a falta já na faixa "Faltam materiais", a primeira confirmação oferece "Liberar mesmo assim",
+ * sem passar pela recusa do servidor; "Confirmar liberação" continua para quem esperar o saldo.
+ */
+test("com a falta conhecida, a primeira confirmação já oferece liberar mesmo assim", async () => {
+  availability = short;
+  const bodies: unknown[] = [];
+  portal(
+    (path, init) => {
+      if (path === base) return page([draft]);
+      if (init.method !== "PUT") return draft;
+      bodies.push(init.body === undefined ? null : JSON.parse(String(init.body)));
+      return { ...released, shortages: [{ materialId: "mdf", name: "Placa de MDF", unitCode: "PL", quantity: "24" }] };
+    },
+    ["production.read", "production.release"],
+  );
+  await open();
+  await click(/OS-0019/);
+  await screen.findByRole("region", { name: "Faltam materiais" });
+  await click("Liberar OS");
+  const confirm = screen.getByRole("group", { name: "Confirmar reserva dos materiais" });
+  expect(within(confirm).getByRole("button", { name: "Confirmar liberação" })).toBeTruthy();
+  fireEvent.click(await within(confirm).findByRole("button", { name: "Liberar mesmo assim" }));
+  await click("Confirmar liberação com falta");
+  expect(await screen.findByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
+  expect(bodies).toEqual([{ withShortage: true }]);
 });
 
 const costed = {
