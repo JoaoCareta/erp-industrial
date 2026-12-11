@@ -15,9 +15,12 @@ import erp.stock.api.Balance
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
 import erp.stock.api.MaterialStock
+import erp.stock.api.MovementKind
 import erp.stock.api.PricesInUse
+import erp.stock.api.PurchaseOrigins
 import erp.stock.api.StockMaterial
 import erp.stock.domain.StockValue
+import erp.stock.domain.requireManualEntry
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -48,6 +51,7 @@ class StockInventoryService(
     private val accounts: FinishedAccounts,
     private val catalog: StockCatalog,
     private val prices: PricesInUse,
+    private val origins: PurchaseOrigins,
 ) {
     fun materials(group: GroupId, plant: PlantId): List<InventoryMaterial> {
         val intermediate = catalog.subproducts(group)
@@ -60,19 +64,19 @@ class StockInventoryService(
 
     /**
      * Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`, e o preço em uso de
-     * Compras e o preço total do físico ([StockValue]) para quem vê `stock.data.costs`.
+     * Compras e o preço total do físico ([StockValue]) para quem vê `stock.data.costs`. A entrada que veio de compra diz a
+     * compra (Dia na fábrica, A1-23).
      */
     fun balance(scope: RecordScope, plant: PlantId, material: UUID, cursor: String? = null): Balance {
         val balance = stock.balance(scope.group, plant, material, cursor)
         val costs = scope.shows(Permission.STOCK_COSTS)
         val price = if (costs) prices.inUse(scope.group, plant, material) else null
+        val people = scope.shows(Permission.STOCK_PEOPLE)
+        val receipts = balance.movements.filter { it.kind == MovementKind.RECEIPT }.map { it.requestId }
+        val bought = if (receipts.isEmpty()) emptyMap() else origins.of(plant, receipts)
         return balance.copy(
-            movements = if (scope.shows(Permission.STOCK_PEOPLE)) {
-                balance.movements
-            } else {
-                balance.movements.map {
-                    it.copy(actorName = null)
-                }
+            movements = balance.movements.map {
+                it.copy(actorName = it.actorName.takeIf { people }, purchase = bought[it.requestId])
             },
             priceInUse = price,
             stockValue = StockValue.of(balance.physical, price),
@@ -91,4 +95,7 @@ class StockInventoryService(
     }
 
     fun photo(group: GroupId, item: UUID): ItemPhoto = catalog.photo(group, item)
+
+    /** O estorno pelo Estoque recusa a entrada que veio de compra; a ligação da compra ao movimento nunca muda. */
+    fun requireStockEntry(plant: PlantId, source: UUID) = requireManualEntry(origins.of(plant, listOf(source)).isNotEmpty())
 }

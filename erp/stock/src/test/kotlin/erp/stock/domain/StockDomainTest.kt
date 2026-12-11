@@ -246,6 +246,15 @@ class StockDomainTest {
         )
     }
 
+    /** Dia na fábrica, A1-23: a entrada que veio de uma compra se estorna em Compras, que desfaz a compra junto. */
+    @Test fun aPurchaseEntryIsReversedOnlyInPurchasing() {
+        requireManualEntry(purchased = false)
+        assertEquals(
+            "Esta entrada veio de uma compra: estorne a compra em Compras",
+            assertThrows<DomainError.Conflict> { requireManualEntry(purchased = true) }.message,
+        )
+    }
+
     /**
      * Dia na fábrica, A1-25: o estorno recusado pela reserva diz quanto se pediu, quanto está reservado e para qual OS, e o
      * disponível; a OS que a Produção não numerou fica fora da lista.

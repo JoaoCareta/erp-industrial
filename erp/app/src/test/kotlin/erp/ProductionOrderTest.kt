@@ -1259,6 +1259,40 @@ class ProductionOrderTest @Autowired constructor(
         balances(material, "1.12", "0", "1.12")
     }
 
+    /**
+     * Dia na fábrica, A1-23: no extrato do Estoque, a entrada da compra diz a compra, o fornecedor e a data da compra, e só se
+     * estorna em Compras, que desfaz a compra junto; a entrada manual continua estornável no Estoque.
+     */
+    @Test fun aPurchaseEntryNamesItsPurchaseInTheStockAndIsReversedOnlyInPurchasing() {
+        val material = plate()
+        val path = "/api/units/$plant/purchases/${UUID.randomUUID()}"
+        val purchase = mapOf(
+            "materialId" to material,
+            "unitId" to unit,
+            "quantity" to "20",
+            "amount" to "248.00",
+            "date" to "2026-11-26",
+            "supplier" to "Ferragens Silva",
+        )
+        val id = put(path, purchase)["id"].stringValue()
+        val manual = UUID.randomUUID()
+        put("${stock(material)}/receipts/$manual", mapOf("quantity" to "5", "unitId" to unit))
+        val movements = get(stock(material))["movements"].values()
+        val bought = movements.single { !it["purchase"].isNull }
+        assertEquals(
+            listOf(id, "Ferragens Silva", "2026-11-26"),
+            listOf("id", "supplier", "date").map {
+                bought["purchase"][it].stringValue()
+            },
+        )
+        assertTrue(movements.single { it["requestId"].stringValue() == manual.toString() }["purchase"].isNull)
+        val refused = put("${stock(material)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to bought["requestId"].stringValue()), 409)
+        assertEquals("Esta entrada veio de uma compra: estorne a compra em Compras", refused["error"].stringValue())
+        put("${stock(material)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to manual.toString()))
+        assertTrue(put("$path/reversal")["reversed"].booleanValue())
+        balances(material, "0", "0", "0")
+    }
+
     /** Caracterização (0.6): o estorno da compra não deixa o disponível do material negativo; a compra segue ativa. */
     @Test fun purchaseReversalCannotTakeStockAlreadyReservedForAnOrder() {
         val material = plate()

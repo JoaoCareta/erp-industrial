@@ -42,6 +42,7 @@ import {
   movementTitles,
   originLabels as stockOriginLabels,
   parseStockIntent,
+  purchaseLabel,
   STOCK_READ_ERROR,
   type Movement,
 } from "../packages/stock/src/domain/movements";
@@ -298,6 +299,11 @@ describe("estoque", () => {
     const kinds = ["opening", "receipt", "reversal", "consumption", "internal"] as const;
     expect(kinds.map((kind) => canReverseStock(movement("r1", kind)))).toEqual([true, true, false, false, false]);
     expect(canReverseStock({ ...movement("r2", "receipt"), reversed: true })).toBe(false);
+    // Dia na fábrica, A1-23: a entrada que veio de compra se estorna em Compras.
+    const purchase = { id: "p1", supplier: "Ferragens Silva", date: "2026-12-09" };
+    expect(canReverseStock({ ...movement("r3", "receipt"), purchase })).toBe(false);
+    expect(canReverseStock({ ...movement("r4", "receipt"), purchase: null })).toBe(true);
+    expect(purchaseLabel(purchase)).toBe("Compra · Ferragens Silva · 09/12/2026");
   });
 
   test("rótulo da origem de um estorno vem do servidor quando a origem está em outra página", () => {

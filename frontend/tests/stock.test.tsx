@@ -235,6 +235,49 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
   expect(screen.getByText("70 PL")).toBeTruthy();
 });
 
+test("a entrada que veio de compra diz a compra e abre Compras no lugar do Estornar; a manual continua estornável", async () => {
+  const bought = {
+    requestId: "bought",
+    kind: "receipt",
+    sourceId: null,
+    quantity: "20",
+    occurredAt: "2026-12-11T17:33:00Z",
+    purchase: { id: "p1", supplier: "Ferragens Silva", date: "2026-12-09" },
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [material];
+    if (path.endsWith("/photo")) return { dataUrl: null };
+    return { ...balance, movements: [...balance.movements, bought], movementCount: 2 };
+  });
+  const { navigate } = renderWithPlant(<StockPage materialId={material.id} />, {
+    api,
+    actions: ["stock.write", "purchases.read"],
+  });
+  // Dia na fábrica, A1-23: a data da compra (09/12), não a hora do lançamento (11/12).
+  const row = checkNotNull(
+    (await screen.findByText("Compra · Ferragens Silva · 09/12/2026")).closest("tr"),
+    "linha da compra",
+  );
+  expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
+  fireEvent.click(within(row).getByRole("button", { name: "Abrir compra" }));
+  expect(navigate).toHaveBeenCalledWith({ page: "purchases", purchaseId: "p1" });
+  const opening = checkNotNull(screen.getByText("Inventário inicial").closest("tr"), "linha da abertura");
+  expect(within(opening).getByRole("button", { name: "Estornar" })).toBeTruthy();
+});
+
+test("sem acesso a Compras, a entrada da compra diz a compra, sem Estornar e sem abrir Compras", async () => {
+  const bought = { ...balance.movements[0], requestId: "bought", kind: "receipt" };
+  const purchase = { id: "p1", supplier: "Ferragens Silva", date: "2026-12-09" };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [material];
+    if (path.endsWith("/photo")) return { dataUrl: null };
+    return { ...balance, movements: [{ ...bought, purchase }] };
+  });
+  renderWithPlant(<StockPage materialId={material.id} />, { api, actions: ["stock.write"] });
+  const row = checkNotNull((await screen.findByText(/^Compra · Ferragens Silva/)).closest("tr"), "linha da compra");
+  expect(within(row).queryByRole("button")).toBeNull();
+});
+
 test("material com disponível negativo mostra Estoque negativo em destaque", async () => {
   portal((path) => (path === "stock/materials" ? [material] : { ...balance, physical: "-3", available: "-3" }));
   await openStock();

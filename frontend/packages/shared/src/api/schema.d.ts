@@ -2383,7 +2383,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito com o histórico ou com a chave do lançamento */
+                /** @description Conflito com o histórico ou com a chave do lançamento; a entrada que veio de compra se estorna em Compras */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10835,6 +10835,21 @@ export interface components {
              * @description Número da OS de orderId, para a tela dizer OS-0001
              */
             orderNumber?: number | null;
+            /** @description A compra que gerou a entrada; nula na entrada manual */
+            purchase?: components["schemas"]["StockPurchaseOrigin"] | null;
+        };
+        StockPurchaseOrigin: {
+            /**
+             * Format: uuid
+             * @description Abre a compra em Compras
+             */
+            id: string;
+            supplier: string;
+            /**
+             * Format: date
+             * @description Data da compra, não a do lançamento
+             */
+            date: string;
         };
         StockStatement: {
             physical: components["schemas"]["StockQuantity"];

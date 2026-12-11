@@ -23,6 +23,12 @@ data class StockAccount(val materialId: UUID, val code: String, val name: String
 fun listedAccounts(active: Map<UUID, StockAccount>, historical: Map<UUID, StockAccount>): Collection<StockAccount> =
     (active + historical.mapValues { (id, account) -> active[id]?.let { account.copy(code = it.code, name = it.name) } ?: account }).values
 
+/**
+ * A entrada que veio de uma compra se estorna em Compras, que desfaz a compra junto; no Estoque, só a entrada manual e o
+ * inventário inicial (Dia na fábrica, A1-23).
+ */
+fun requireManualEntry(purchased: Boolean) = ensureNoConflict(!purchased) { "Esta entrada veio de uma compra: estorne a compra em Compras" }
+
 /** A chave da requisição tem escopo de fábrica: a mesma chave não lança em outro material. */
 fun requireFreeKey(usedByOtherMaterial: Boolean) = ensureNoConflict(!usedByOtherMaterial) { "Chave já utilizada para outro material" }
 

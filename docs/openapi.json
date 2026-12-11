@@ -1241,7 +1241,7 @@
             "description": "Material ou movimento de origem ausente"
           },
           "409": {
-            "description": "Conflito com o histórico ou com a chave do lançamento"
+            "description": "Conflito com o histórico ou com a chave do lançamento; a entrada que veio de compra se estorna em Compras"
           }
         }
       }
@@ -9693,7 +9693,17 @@
           "reversed": {"type": "boolean", "description": "Já estornado, mesmo com o estorno em outra página"},
           "sourceKind": {"type": "string", "nullable": true, "enum": ["opening", "receipt", "reversal", "consumption", "internal"], "description": "Tipo da origem de um estorno"},
           "sourceAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Instante da origem de um estorno"},
-          "orderNumber": {"type": "integer", "format": "int64", "nullable": true, "description": "Número da OS de orderId, para a tela dizer OS-0001"}
+          "orderNumber": {"type": "integer", "format": "int64", "nullable": true, "description": "Número da OS de orderId, para a tela dizer OS-0001"},
+          "purchase": {"allOf": [{"$ref": "#/components/schemas/StockPurchaseOrigin"}], "nullable": true, "description": "A compra que gerou a entrada; nula na entrada manual"}
+        }
+      },
+      "StockPurchaseOrigin": {
+        "type": "object",
+        "required": ["id", "supplier", "date"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid", "description": "Abre a compra em Compras"},
+          "supplier": {"type": "string"},
+          "date": {"type": "string", "format": "date", "description": "Data da compra, não a do lançamento"}
         }
       },
       "StockStatement": {
