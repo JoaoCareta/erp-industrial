@@ -162,3 +162,19 @@ test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo mar
   expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
   expect(puts).toEqual([expect.objectContaining({ amount: "0.01" })]);
 });
+
+test("o estorno de compra confirma mesmo depois de o formulário sair da tela", async () => {
+  const row = { ...purchase("c1", "Serraria"), reversed: false };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return void (row.reversed = true);
+    if (path === "purchases/materials") return [material];
+    return { items: [{ ...row }], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  fireEvent.click(await screen.findByText("Estornar compra"));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar estorno" }));
+  expect(await screen.findByText(/· Estornada/)).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("purchases/c1/reversal", "PUT");
+  expect(screen.queryByText("Estornar compra")).toBeNull();
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+});

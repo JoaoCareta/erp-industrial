@@ -3,6 +3,7 @@ import { formatDate } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
+import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { reversePurchase, type Purchase, type PurchaseMaterial } from "../api";
 
@@ -17,20 +18,22 @@ function Row({
     <li>
       {formatDate(p.date)} · {p.supplier} · {material?.name} · {displayQuantity(p.quantity, material?.unitCode ?? "")}
       {p.amount != null && <> · {money(p.amount)}</>}
-      {p.reversed
-        ? " · Estornada"
-        : canWrite && (
-            <details>
-              <summary>Estornar compra</summary>
-              <EntryForm
-                label="Confirmar estorno"
-                command={"purchases.reverse:" + p.id}
-                fields={[]}
-                submit={() => reversePurchase(api, p.id)}
-                done={done}
-              />
-            </details>
-          )}
+      {p.reversed && " · Estornada"}
+      {/* Estornada, a compra perde o formulário, e a confirmação do estorno fica no lugar dele. */}
+      {canWrite && (
+        <EntryArea open={!p.reversed}>
+          <details>
+            <summary>Estornar compra</summary>
+            <EntryForm
+              label="Confirmar estorno"
+              command={"purchases.reverse:" + p.id}
+              fields={[]}
+              submit={() => reversePurchase(api, p.id)}
+              done={done}
+            />
+          </details>
+        </EntryArea>
+      )}
     </li>
   );
 }
