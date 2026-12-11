@@ -948,6 +948,36 @@ test("o parâmetro repetido marca os campos e a recusa some quando o nome muda o
   expect(api.mock.calls.some(([, m]) => m === "PUT")).toBe(false);
 });
 
+/**
+ * Dia na fábrica A1-06 e A1-07: o setor de corte a laser mostra o bloco do laser na contagem; sem parâmetro não há
+ * títulos sobre a lista vazia; a conta do tempo por peça sai com parênteses e o porquê do 2.
+ */
+test("o setor de corte a laser conta o bloco do laser e a conta do tempo sai sem ambiguidade", async () => {
+  const sectors = [
+    { id: "laser", name: "Corte Laser", productionStep: true, cutting: true, parameters: [] },
+    { id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [] },
+    { id: "s2", name: "Lixamento", productionStep: true, cutting: true, parameters: [{ kind: "info", name: "Lixa" }] },
+  ];
+  const api = server(() => ({ ...directory, sectors }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  const toggle = (name: string) => screen.getByRole("button", { name: `Parâmetros de ${name}` });
+  expect(toggle("Corte Laser").textContent).toBe("Parâmetros (laser) ▾");
+  expect(toggle("Pintura").textContent).toBe("Parâmetros (0) ▾");
+  expect(toggle("Lixamento").textContent).toBe("Parâmetros (laser + 1) ▾");
+  fireEvent.click(toggle("Pintura"));
+  const pintura = screen.getByRole("form", { name: "Parâmetros de Pintura" });
+  expect(within(pintura).queryByText("Tipo")).toBeNull();
+  expect(within(pintura).queryByText("Nome do parâmetro")).toBeNull();
+  fireEvent.click(within(pintura).getByRole("button", { name: "Incluir parâmetro" }));
+  expect(within(pintura).getByText("Nome do parâmetro")).toBeDefined();
+  fireEvent.click(toggle("Corte Laser"));
+  const laser = screen.getByRole("form", { name: "Parâmetros de Corte Laser" });
+  expect(laser.textContent).toContain(
+    "Tempo por peça = minutos por corte ÷ (2 × peças por placa): cada ciclo do laser corta duas placas juntas.",
+  );
+});
+
 test("sem setores, a tela de equipes orienta a cadastrar o setor primeiro", async () => {
   const api = server(() => ({ ...directory, teams: [], sectors: [] }));
   renderWithPlant(<UserAdministration />, { api: api });

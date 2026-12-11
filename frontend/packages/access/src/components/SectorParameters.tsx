@@ -32,9 +32,11 @@ function CutBlock() {
         <li>Peças por placa</li>
         <li>Minutos por corte</li>
       </ul>
+      {/* PLATES_PER_CUT da Engenharia: duas placas são cortadas juntas em cada ciclo do laser. */}
       <p>
-        Calculam o tempo por peça (minutos por corte ÷ 2 × peças por placa), as placas que a OS consome e o Planejamento
-        laser. Para tirar, desmarque &quot;Setor de corte a laser&quot;.
+        Calculam o tempo por peça, as placas que a OS consome e o Planejamento laser. Tempo por peça = minutos por corte
+        ÷ (2 × peças por placa): cada ciclo do laser corta duas placas juntas. Para tirar, desmarque &quot;Setor de
+        corte a laser&quot;.
       </p>
     </div>
   );
@@ -63,9 +65,13 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
       </label>
       {cutting && <CutBlock />}
       <div className="ua-parameter-grid">
-        <span>Tipo</span>
-        <span>Nome do parâmetro</span>
-        <span />
+        {rows.length > 0 && (
+          <>
+            <span>Tipo</span>
+            <span>Nome do parâmetro</span>
+            <span />
+          </>
+        )}
         {rows.map((row, index) => (
           <React.Fragment key={row.key}>
             <select

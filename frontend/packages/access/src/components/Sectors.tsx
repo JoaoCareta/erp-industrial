@@ -9,6 +9,12 @@ import type { Administration } from "./useAdministration";
 /** O setor a excluir ([remove]) ou a tirar das etapas da produção (ou devolver a elas), à espera da confirmação. */
 type Asking = { sector: DirectorySector; remove: boolean };
 
+/** A contagem do botão "Parâmetros": o bloco do corte a laser entra pelo nome, os parâmetros do setor pelo número. */
+function parameterCount({ cutting, parameters }: DirectorySector) {
+  if (!cutting) return String(parameters.length);
+  return parameters.length ? `laser + ${parameters.length}` : "laser";
+}
+
 /** O que a confirmação diz: a exclusão, ou o efeito da marca no roteiro da Engenharia, nos dois sentidos. */
 function question({ sector, remove }: Asking) {
   const { name } = sector;
@@ -93,7 +99,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
                 aria-expanded={opened === s.id}
                 onClick={() => setOpened(opened === s.id ? "" : s.id)}
               >
-                Parâmetros ({s.parameters.length}) {opened === s.id ? "▴" : "▾"}
+                Parâmetros ({parameterCount(s)}) {opened === s.id ? "▴" : "▾"}
               </button>
             ) : (
               <span />
