@@ -5,6 +5,7 @@ import { SalesPage } from "../packages/sales/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
+import { ApiError } from "../packages/shared/src/api/http";
 
 const seller: Action[] = ["sales.read", "sales.write"];
 const shipper: Action[] = ["sales.read", "sales.write", "stock.write"];
@@ -399,4 +400,20 @@ test("escolher produto e canal já traz o preço sugerido e calcula as taxas, e 
   fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ unitPrice: "28.00", channelId: "shopee" });
+});
+
+test("a busca recusada mostra o motivo do servidor junto do filtro, e o resto de Vendas fica de pé", async () => {
+  const long = "x".repeat(101);
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
+    if (path.startsWith("sales?q=")) throw new ApiError(400, "Busque com até 100 caracteres");
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  const filter = await screen.findByLabelText("Filtrar por produto, canal ou data");
+  fireEvent.change(filter, { target: { value: long } });
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect(screen.getByLabelText<HTMLInputElement>("Filtrar por produto, canal ou data").value).toBe(long);
+  expect(screen.getByRole("table", { name: "Estoque de acabados" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
 });

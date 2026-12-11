@@ -43,7 +43,7 @@ export function PlanningPage({ sheet }: Readonly<Props>) {
   return (
     <>
       <SheetPicker selection={selection} select={setSelection} />
-      {capacity.value === "error" && <ReadError retry={capacity.reload} />}
+      {capacity.value === "error" && <ReadError retry={capacity.reload} refusal={capacity.refusal} />}
       {selection && !capacity.value && <StatusLine>Consultando componentes da ficha…</StatusLine>}
       {selection && available && (
         <AssemblySeparation

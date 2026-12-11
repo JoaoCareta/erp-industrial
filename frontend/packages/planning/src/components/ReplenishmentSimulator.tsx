@@ -69,7 +69,11 @@ export function ReplenishmentSimulator() {
         <button type="submit">Simular reposição</button>
       </form>
       {materials.value === "error" && <ReadError retry={materials.reload} />}
-      {result.value === "error" ? <ReadError retry={result.reload} /> : result.value && <Result value={result.value} />}
+      {result.value === "error" ? (
+        <ReadError retry={result.reload} refusal={result.refusal} />
+      ) : (
+        result.value && <Result value={result.value} />
+      )}
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { ApiError } from "../packages/shared/src/api/http";
 
 afterEach(() => {
   cleanup();
@@ -73,4 +74,53 @@ test("o histórico de compras anda para as mais antigas pelo cursor e volta às 
   fireEvent.click(screen.getByRole("button", { name: "Mais recentes" }));
   await waitFor(() => expect(screen.queryByText(/Serraria antiga/)).toBeNull());
   expect(screen.getByText(/Serraria nova/)).toBeTruthy();
+});
+
+/** O servidor recusa o fornecedor com mais de 100 caracteres, o período invertido e, só no resumo, o período acima de 1 ano. */
+function refusing(path: string) {
+  if (path === "purchases/materials") return [material];
+  const query = new URLSearchParams(path.split("?")[1]);
+  if ((query.get("supplier") ?? "").length > 100) throw new ApiError(400, "Busque com até 100 caracteres");
+  if (query.get("id") === "zzz") throw new ApiError(400, "Dados inválidos");
+  if ((query.get("from") ?? "") > (query.get("until") ?? "9")) throw new ApiError(400, "Confira o período");
+  if (path.startsWith("purchases/summary")) {
+    if (query.get("from") === "2025-01-01") throw new ApiError(400, "O período máximo é de 1 ano");
+    return { quantity: "10", amount: null, last: null, average: null };
+  }
+  return { items: query.get("id") ? [] : [purchase("p1", "Serraria")], next: null };
+}
+
+test("o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras fica de pé", async () => {
+  renderWithPlant(<PurchasesPage />, {
+    api: vi.fn(async (path: string) => refusing(path)),
+    actions: ["purchases.write"],
+  });
+  const long = "x".repeat(101);
+  await field("Pesquisar fornecedor", long);
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect(screen.getByLabelText<HTMLInputElement>("Pesquisar fornecedor").value).toBe(long);
+  expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
+  await field("Pesquisar fornecedor", "");
+  await field("Material", "mdf");
+  expect(await screen.findByText(/Quantidade: 10/)).toBeTruthy();
+  await field("Data inicial", "2026-12-10");
+  await field("Data final", "2026-12-01");
+  await waitFor(() => expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Confira o período"]));
+  await field("Data inicial", "2025-01-01");
+  expect((await screen.findByRole("alert")).textContent).toBe("O período máximo é de 1 ano");
+  expect(screen.getByText(/Serraria/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+});
+
+test("a compra aberta por um link que não existe avisa, e o resto de Compras fica de pé", async () => {
+  const api = vi.fn(async (path: string) => refusing(path));
+  const view = renderWithPlant(<PurchasesPage purchaseId="zzz" />, { api, actions: ["purchases.write"] });
+  expect((await screen.findByRole("alert")).textContent).toBe("Dados inválidos");
+  expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
+  view.unmount();
+  renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });
+  expect(await screen.findByText("Compra não encontrada.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
+  expect(await screen.findByText(/Serraria/)).toBeTruthy();
+  expect(screen.queryByText("Compra não encontrada.")).toBeNull();
 });

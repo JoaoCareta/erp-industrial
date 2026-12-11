@@ -105,12 +105,34 @@ function Row({ purchase: p, name, done }: Readonly<{ purchase: Purchase; name?: 
   );
 }
 
+type HistoryProps = {
+  purchases: Purchase[];
+  refused: boolean;
+  selected: string;
+  materials: PurchaseMaterial[];
+  done: () => void;
+};
+
+/** As compras da página. A compra aberta por um link que não existe avisa; o motivo do filtro recusado fica no `nav`. */
+function History({ purchases, refused, selected, materials, done }: Readonly<HistoryProps>) {
+  return (
+    <>
+      <ul>
+        {purchases.map((p) => (
+          <Row key={p.id} purchase={p} name={materials.find((m) => m.id === p.materialId)?.name} done={done} />
+        ))}
+      </ul>
+      {selected && purchases.length === 0 && !refused && <p>Compra não encontrada.</p>}
+    </>
+  );
+}
+
 /** Resumo do material filtrado, com o preço em uso. Relido a cada mudança de filtro e a cada registro. */
 function Summary({ filter, unit, revision }: Readonly<{ filter: PurchaseFilter; unit: string; revision: number }>) {
   const api = useApi();
   const summary = useRead<PurchaseSummary>(api, purchasePaths.summary(filter), revision);
   const s = summary.value;
-  if (s === "error") return <ReadError retry={summary.reload} />;
+  if (s === "error") return <ReadError retry={summary.reload} refusal={summary.refusal} />;
   if (!s) return null;
   return (
     <>
@@ -156,24 +178,22 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
     );
   if (!materials.value || !history.items) return <p>Consultando compras…</p>;
   const all = materials.value;
+  const refused = history.refusal !== null;
   return (
     <>
       {canWrite && <PurchaseForm materials={all} done={reload} />}
       <h2>Histórico de compras</h2>
       {selected && <button onClick={() => setSelected("")}>Ver todas as compras</button>}
       <Filters filter={filter} set={setFilter} materials={all} />
-      {filter.material && (
+      {/* A lista recusada já mostra o motivo; o resumo, com o mesmo filtro, só aparece com ele aceito. */}
+      {filter.material && !refused && (
         <Summary
           filter={{ ...filter, supplier }}
           unit={all.find((m) => m.id === filter.material)?.unitCode ?? ""}
           revision={revision}
         />
       )}
-      <ul>
-        {history.items.map((p) => (
-          <Row key={p.id} purchase={p} name={all.find((m) => m.id === p.materialId)?.name} done={reload} />
-        ))}
-      </ul>
+      <History purchases={history.items} refused={refused} selected={selected} materials={all} done={reload} />
       {history.nav}
     </>
   );
