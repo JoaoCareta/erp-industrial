@@ -2072,6 +2072,9 @@ class ProductionOrderTest @Autowired constructor(
         val result = get("$dashboard?from=2026-11-30&until=2026-11-30")
         assertEquals("200.00", result["total"].stringValue())
         assertEquals(shipment.substringAfterLast('/'), result["entries"].single()["sourceId"].stringValue())
+        // Varredura (A13): a Gestão mostra a OS como as outras telas, "OS-0001", e não "OS 1".
+        val label = result["entries"].single()["label"].stringValue()
+        assertTrue(Regex(" · OS-[0-9]{4,}$").containsMatchIn(label), label)
         assertEquals(100, get("$base/$id/finished-receipts")["received"].intValue())
     }
 
