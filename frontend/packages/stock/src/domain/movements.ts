@@ -29,6 +29,8 @@ export type Movement = {
   quantity: string;
   occurredAt: string;
   orderId?: string;
+  /** O número da OS de [orderId], para a tela dizer OS-0001 (Dia na fábrica, A1-29). */
+  orderNumber?: number | null;
   receiptId?: string;
   actorName?: string;
   /** Já estornado, mesmo que o estorno esteja em outra página do extrato. */

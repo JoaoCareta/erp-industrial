@@ -171,7 +171,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
   expect(photos).toBe(2);
 });
 
-test("mostra a conferência, a OS e o responsável pela entrada de produção interna", async () => {
+test("mostra a OS pelo número e o responsável pela entrada de produção interna, sem identificador interno", async () => {
   portal((path) =>
     path === "stock/materials"
       ? [material]
@@ -184,6 +184,7 @@ test("mostra a conferência, a OS e o responsável pela entrada de produção in
               requestId: "movimento",
               kind: "internal",
               orderId: "os-10",
+              orderNumber: 5,
               receiptId: "lote-60",
               actorName: "Líder de corte",
               occurredAt: "2026-11-28T12:00:00Z",
@@ -194,9 +195,11 @@ test("mostra a conferência, a OS e o responsável pela entrada de produção in
         },
   );
   await openStock();
-  const row = checkNotNull((await screen.findByText("Produção interna")).closest("tr"), "linha do extrato");
+  const row = checkNotNull((await screen.findByText(/^Produção interna/)).closest("tr"), "linha do extrato");
   expect(screen.getByText("Nenhuma ficha vigente usa esta matéria-prima.")).toBeTruthy();
-  expect(within(row).getByText("OS os-10 · Conferência lote-60 · Líder de corte")).toBeTruthy();
+  // Dia na fábrica, A1-45: a OS pelo número, como a fábrica a conhece; nem a OS nem a conferência pelo identificador.
+  expect(within(row).getAllByRole("cell")[1].textContent).toBe("Produção interna · OS-0005 · Líder de corte");
+  expect(row.textContent).not.toMatch(/os-10|lote-60/);
   expect(within(row).queryByRole("button")).toBeNull();
 });
 
@@ -206,6 +209,7 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
     kind: "consumption",
     sourceId: null,
     orderId: "order-id",
+    orderNumber: 1,
     reportId: "report-id",
     quantity: "-12",
     occurredAt: "2026-11-27T14:05:00Z",
@@ -223,7 +227,8 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
   );
   await openStock();
   const row = checkNotNull((await screen.findByRole("cell", { name: "-12 PL" })).closest("tr"), "linha do extrato");
-  expect(within(row).getByText("Consumo da produção")).toBeTruthy();
+  // Dia na fábrica, A1-29: a baixa diz qual OS consumiu.
+  expect(within(row).getAllByRole("cell")[1].textContent).toBe("Consumo da produção · OS-0001");
   expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
   expect(screen.getByText("88 PL")).toBeTruthy();
   expect(screen.getByText("18 PL")).toBeTruthy();
@@ -250,6 +255,7 @@ test("o extrato nomeia a devolução de apontamento", async () => {
     kind: "return",
     sourceId: "consumption-id",
     orderId: "order-id",
+    orderNumber: 12,
     reportId: "report-id",
     quantity: "12",
     occurredAt: "2026-11-27T14:10:00Z",
@@ -258,8 +264,9 @@ test("o extrato nomeia a devolução de apontamento", async () => {
     path === "stock/materials" ? [material] : { ...balance, movements: [...balance.movements, returned] },
   );
   await openStock();
-  const row = checkNotNull((await screen.findByText("Devolução de apontamento")).closest("tr"), "linha do extrato");
+  const row = checkNotNull((await screen.findByText(/^Devolução de apontamento/)).closest("tr"), "linha do extrato");
   expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
+  expect(within(row).getByText(/^Devolução de apontamento · OS-0012/)).toBeTruthy();
 });
 
 test("encerramento identifica a OS e a quantidade liberada no extrato", async () => {

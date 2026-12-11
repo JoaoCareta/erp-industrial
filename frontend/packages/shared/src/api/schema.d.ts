@@ -10830,6 +10830,11 @@ export interface components {
              * @description Instante da origem de um estorno
              */
             sourceAt?: string | null;
+            /**
+             * Format: int64
+             * @description Número da OS de orderId, para a tela dizer OS-0001
+             */
+            orderNumber?: number | null;
         };
         StockStatement: {
             physical: components["schemas"]["StockQuantity"];

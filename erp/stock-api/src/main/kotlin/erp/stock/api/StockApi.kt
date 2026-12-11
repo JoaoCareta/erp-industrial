@@ -49,6 +49,8 @@ data class Movement(
     /** Tipo e instante do movimento de origem de um estorno, para o rótulo da origem em qualquer página. */
     val sourceKind: MovementKind? = null,
     val sourceAt: Instant? = null,
+    /** O número da OS de [orderId] ([OrderNumbers]), para a tela dizer `OS-0001` e nunca o identificador. */
+    val orderNumber: Long? = null,
 )
 
 /** A reserva que a OS [orderId] devolveu ao livre, com o [number] da OS para a tela ([OrderNumbers]). */

@@ -672,6 +672,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(id.toString(), movement["orderId"].stringValue())
         assertEquals(receipt.toString(), movement["receiptId"].stringValue())
         assertEquals("Direção de teste", movement["actorName"].stringValue())
+        // Dia na fábrica, A1-45: o extrato traz o número da OS, para a tela não mostrar o identificador interno.
+        assertEquals(get(path)["number"].longValue(), movement["orderNumber"].longValue())
         put("${stock(plates)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to movement["requestId"].stringValue()), 409)
         publish(plates to "1")
         val mountable = get("/api/units/$plant/dashboard/current/assembly")["rows"].single()
@@ -3562,6 +3564,10 @@ class ProductionOrderTest @Autowired constructor(
             report,
         )
         assertEquals(consumption.toString(), returned["sourceId"].stringValue())
+        // Dia na fábrica, A1-29: a baixa e a devolução dizem a OS pelo número.
+        val orderNumber = get(path)["number"].longValue()
+        val numbered = get(stock(plates))["movements"].values().filter { it["kind"].stringValue() in setOf("consumption", "return") }
+        assertEquals(listOf(orderNumber, orderNumber), numbered.map { it["orderNumber"].longValue() })
         val audited = db.queryForList(
             "select reason from access_audit where action='production.report.reverse' and target=?",
             String::class.java,

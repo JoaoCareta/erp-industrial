@@ -397,6 +397,9 @@ erp.stock.domain.Allocation
 erp.stock.domain.ConsumptionDraw
   {"fromReserve":7.25,"fromFree":7.25,"beyondFree":7.25,"reserved":14.50}
   {"fromReserve":3.50,"fromFree":3.50,"beyondFree":3.50,"reserved":7.00}
+erp.stock.domain.Holding
+  {"number":7,"quantity":"7.25"}
+  {"number":3,"quantity":"3.5"}
 erp.stock.domain.InternalLot
   {"movement":"d0d39376-6825-39df-a67a-14cb7aa3b356","remainder":"7.25"}
   {"movement":"68ca2fa9-c94f-3d44-a917-99a0dae99fd4","remainder":"3.5"}

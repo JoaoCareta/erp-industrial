@@ -160,13 +160,14 @@ class MaterialLedgerService(
         val reserved = total(accounts.reserved(plant, material))
         val page = Page.of(accounts.movementPage(plant, material, before, Page.SIZE + 1)) { listOf(it.first) }
         val releases = accounts.releases(plant, material)
-        val numbers = orders.numbers(plant, releases.mapTo(mutableSetOf()) { it.orderId })
+        val movements = page.items.map { it.second }
+        val numbers = orders.numbers(plant, (releases.map { it.orderId } + movements.mapNotNull { it.orderId }).toSet())
         return Balance(
             physical,
             reserved,
             MaterialLedger.available(physical, reserved),
             account.unitCode,
-            page.items.map { it.second },
+            movements.map { it.copy(orderNumber = it.orderId?.let(numbers::get)) },
             releases.map { it.copy(number = numbers[it.orderId]) },
             accounts.movementCount(plant, material),
             page.next,

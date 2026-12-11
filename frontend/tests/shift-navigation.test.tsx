@@ -44,7 +44,7 @@ test("compra aberta pelo painel mantém a origem, permite voltar ao histórico e
   expect(summaryAttempts).toBe(2);
 });
 
-test("produção interna identifica a OS, a conferência e a pessoa no extrato do intermediário", async () => {
+test("produção interna identifica a OS pelo número e a pessoa no extrato do intermediário", async () => {
   const api = vi.fn(async (path: string) => {
     if (path === "stock/materials") return [{ ...plate, category: "subproduct", usedIn: [] }];
     if (path === "stock/items/plate/photo") return { dataUrl: null };
@@ -62,6 +62,7 @@ test("produção interna identifica a OS, a conferência e a pessoa no extrato d
           quantity: "58",
           occurredAt: "2026-11-25T12:00:00Z",
           orderId: "os-41",
+          orderNumber: 41,
           receiptId: "parcial-1",
           actorName: "Ana",
         },
@@ -77,8 +78,12 @@ test("produção interna identifica a OS, a conferência e a pessoa no extrato d
   const ledger = await screen.findByRole("table", { name: "Extrato de movimentos" });
   expect(screen.getByRole("tab", { name: "Subprodutos", selected: true })).toBeTruthy();
   expect(screen.getByText("Nenhuma ficha vigente usa este subproduto.")).toBeTruthy();
-  const row = checkNotNull(within(ledger).getByText("Produção interna").closest("tr"), "linha do extrato");
-  expect(within(row).getByText("OS os-41 · Conferência parcial-1 · Ana")).toBeTruthy();
+  // Dia na fábrica, A1-45: nem a OS nem a conferência pelo identificador interno.
+  const row = checkNotNull(
+    within(ledger).getByText("Produção interna · OS-0041 · Ana").closest("tr"),
+    "linha do extrato",
+  );
+  expect(row.textContent).not.toMatch(/os-41|parcial-1/);
   expect(within(row).getByRole("cell", { name: "58 PL" })).toBeTruthy();
   expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
 });
