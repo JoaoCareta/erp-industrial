@@ -14,6 +14,7 @@
     "./domain/priceInUse": "./src/domain/priceInUse.ts",
     "./format/dates": "./src/format/dates.ts",
     "./format/money": "./src/format/money.ts",
+    "./format/order": "./src/format/order.ts",
     "./format/quantity": "./src/format/quantity.ts",
     "./navigation/routes": "./src/navigation/routes.ts",
     "./reads/useLiveRefresh": "./src/reads/useLiveRefresh.ts",

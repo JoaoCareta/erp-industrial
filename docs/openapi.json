@@ -12102,6 +12102,7 @@
         "type": "object",
         "required": [
           "orderId",
+          "orderNumber",
           "reportId",
           "movementId",
           "quantity",
@@ -12112,6 +12113,12 @@
           "orderId": {
             "type": "string",
             "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "O número da OS do consumo na unidade, que a tela mostra no lugar do identificador."
           },
           "reportId": {
             "type": "string",

@@ -1,6 +1,7 @@
 import React from "react";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { minorUnits, money } from "@erp/shared/format/money";
+import { orderNumber } from "@erp/shared/format/order";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
@@ -89,13 +90,8 @@ function Costed({ cost, unitCode }: Readonly<{ cost: Valuation & { estimatedUnit
           <ul>
             {cost.consumptions.map((c) => (
               <li key={c.movementId}>
-                OS {c.orderId} · Apontamento {c.reportId}
-                {" · " +
-                  displayQuantity(c.quantity, unitCode) +
-                  " · " +
-                  money(c.value) +
-                  " · Ajuste " +
-                  money(c.adjustment)}
+                {[orderNumber(c.orderNumber), displayQuantity(c.quantity, unitCode), money(c.value)].join(" · ")}
+                {" · Ajuste " + money(c.adjustment)}
               </li>
             ))}
           </ul>

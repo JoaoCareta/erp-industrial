@@ -20,6 +20,8 @@ data class InternalEstimate(val unitCost: String, val source: String)
 
 data class ValuedUse(
     val orderId: UUID,
+    /** O número da OS na unidade, que a tela mostra no lugar do identificador. */
+    val orderNumber: Long,
     val reportId: UUID,
     val movementId: UUID,
     val quantity: String,
@@ -48,7 +50,7 @@ data class InternalValuation(
 data class EstimateSuggestion(val unitCost: Money, val source: String)
 
 /** Uso de um lote interno por um apontamento de outra OS. */
-data class LotUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: Quantity)
+data class LotUse(val orderId: UUID, val orderNumber: Long, val reportId: UUID, val movementId: UUID, val quantity: Quantity)
 
 /**
  * Custo de uma OS de intermediário: estimativa unitária provisória até o encerramento, quando entra o custo total apurado.
@@ -119,7 +121,15 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
                 issued += use.quantity.value
                 val value = cost(issued) - cost(previous)
                 val delta = value - (provisional(issued) - provisional(previous))
-                ValuedUse(use.orderId, use.reportId, use.movementId, use.quantity.toString(), Money.of(value), Money.of(delta))
+                ValuedUse(
+                    use.orderId,
+                    use.orderNumber,
+                    use.reportId,
+                    use.movementId,
+                    use.quantity.toString(),
+                    Money.of(value),
+                    Money.of(delta),
+                )
             }
             val provisionalValue = provisional(quantity)
             return InternalValuation(

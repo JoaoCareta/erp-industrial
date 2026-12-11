@@ -11626,6 +11626,11 @@ export interface components {
         ValuedUse: {
             /** Format: uuid */
             orderId: string;
+            /**
+             * Format: int64
+             * @description O número da OS do consumo na unidade, que a tela mostra no lugar do identificador.
+             */
+            orderNumber: number;
             /** Format: uuid */
             reportId: string;
             /** Format: uuid */

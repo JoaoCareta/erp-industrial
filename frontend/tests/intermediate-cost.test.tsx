@@ -78,3 +78,19 @@ test("a OS de subproduto traz a estimativa preenchida com o custo calculado da f
   show(["orders.close"], { ...waiting, suggestion: null });
   expect(await screen.findByLabelText("Custo provisório por unidade (R$)")).toHaveProperty("value", "");
 });
+
+test("o consumo vinculado mostra a OS pelo número, nunca pelo identificador interno", async () => {
+  const use = {
+    orderId: "a8608dad-0000-4000-8000-000000000001",
+    orderNumber: 1,
+    reportId: "a8608dad-0000-4000-8000-000000000002",
+    movementId: "m",
+    quantity: "2",
+    value: "50.00",
+    adjustment: "10.00",
+  };
+  show(["orders.close"], { ...valuation, consumptions: [use] });
+  fireEvent.click(await screen.findByText("Custos dos consumos vinculados"));
+  expect(screen.getByText("OS-0001 · 2 PL · R$ 50,00 · Ajuste R$ 10,00")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("a8608dad");
+});

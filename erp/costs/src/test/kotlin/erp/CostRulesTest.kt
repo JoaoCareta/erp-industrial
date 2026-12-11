@@ -234,12 +234,13 @@ class CostRulesTest {
 
     /** Volta ao 10/10, 9.4: os valores da valoração são `Money` e saem no JSON com o mesmo texto de antes, duas casas. */
     @Test fun valuationTravelsWithTwoDecimalsInEveryAmount() {
-        val use = LotUse(UUID(0, 1), UUID(0, 2), UUID(0, 3), Quantity.of("3".toBigDecimal()))
+        val use = LotUse(UUID(0, 1), 7, UUID(0, 2), UUID(0, 3), Quantity.of("3".toBigDecimal()))
         val closed = InternalCost.value(InternalCost("1.25".toBigDecimal(), "Ensaio", Money.of("11".toBigDecimal())), 10, 2, listOf(use))
         assertEquals(
             """{"estimatedUnitCost":"1.25","estimateSource":"Ensaio","finalTotal":"11.00","finalUnitCost":"1.10","received":10,""" +
                 """"lost":2,"provisionalValue":"12.50","adjustment":"-1.50","remainingQuantity":"7","remainingValue":"7.70",""" +
-                """"consumptions":[{"orderId":"00000000-0000-0000-0000-000000000001","reportId":"00000000-0000-0000-0000-000000000002",""" +
+                """"consumptions":[{"orderId":"00000000-0000-0000-0000-000000000001","orderNumber":7,""" +
+                """"reportId":"00000000-0000-0000-0000-000000000002",""" +
                 """"movementId":"00000000-0000-0000-0000-000000000003","quantity":"3","value":"3.30","adjustment":"-0.45"}],""" +
                 """"lossValue":"0.00","suggestion":null}""",
             json.writeValueAsString(closed),
@@ -254,7 +255,7 @@ class CostRulesTest {
 
     @Test fun internalCostSpreadsTheFinalTotalOverApprovedUnits() {
         val basis = InternalCost("1.25".toBigDecimal(), "Ensaio", null)
-        val uses = listOf(LotUse(id(), id(), id(), Quantity.of("3".toBigDecimal())))
+        val uses = listOf(LotUse(id(), 1, id(), id(), Quantity.of("3".toBigDecimal())))
         val provisional = InternalCost.value(basis, 10, 2, uses)
         assertEquals(reais("12.50"), provisional.provisionalValue)
         assertEquals(reais("3.75"), provisional.consumptions.single().value)

@@ -40,6 +40,7 @@ export type Valuation = {
   suggestion?: { unitCost: string; source: string } | null;
   consumptions: {
     orderId: string;
+    orderNumber: number;
     reportId: string;
     movementId: string;
     quantity: string;

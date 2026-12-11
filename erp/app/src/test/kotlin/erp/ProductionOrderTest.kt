@@ -683,6 +683,8 @@ class ProductionOrderTest @Autowired constructor(
         put("$planning/orders/${consumer.substringAfterLast('/')}/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         put("$consumer/reports/${UUID.randomUUID()}", work(quantity = 1, material = plates, used = "10"))
         assertEquals("40.00", get(costs)["consumptions"].single()["value"].stringValue())
+        // A tela mostra a OS do consumo pelo número dela, nunca pelo identificador interno.
+        assertEquals(get(consumer)["number"].longValue(), get(costs)["consumptions"].single()["orderNumber"].longValue())
         put("$path/reports/${UUID.randomUUID()}", work(quantity = 2))
         put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
         val physical = get(stock(plates))
