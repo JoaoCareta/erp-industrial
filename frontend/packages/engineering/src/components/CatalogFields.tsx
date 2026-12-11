@@ -192,11 +192,13 @@ export function useSaveFeedback() {
   return { feedback, saving, send, clear: () => setFeedback(null) };
 }
 
+/** O item fora de uso (Ativo desmarcado) aparece apagado e com "inativo", sem precisar abri-lo. */
 export function CatalogEntry({ item, selected, open }: Readonly<{ item: Item; selected: boolean; open: () => void }>) {
   return (
     <li>
-      <button aria-pressed={selected} onClick={open}>
+      <button aria-pressed={selected} className={item.value.active ? undefined : "catalog-inactive"} onClick={open}>
         {item.value.code} · {item.value.name}
+        {!item.value.active && " · inativo"}
       </button>
     </li>
   );

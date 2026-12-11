@@ -514,3 +514,15 @@ test("quem não altera preços nem lê o preço em uso no cadastro", async () =>
   expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
   expect(api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("purchases/"))).toEqual([]);
 });
+
+test("o item inativo aparece marcado como inativo em Itens cadastrados", async () => {
+  const off = { id: "off", kind: "unit", value: { ...unit.value, code: "CX", name: "Caixa", active: false } };
+  const api = vi.fn(async (path: string) => (path === "catalog/unit" ? [unit, off] : []));
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "unit");
+  const inactive = screen.getByRole("button", { name: "CX · Caixa · inativo" });
+  expect(inactive.classList.contains("catalog-inactive")).toBe(true);
+  expect(screen.getByRole("button", { name: "UN · Unidade" }).classList.contains("catalog-inactive")).toBe(false);
+});

@@ -260,3 +260,9 @@
   padding-inline-start: 0.75rem;
   color: #ffc2b7;
 }
+
+/* Itens cadastrados: o item fora de uso fica apagado ao lado dos ativos. */
+.catalog-inactive {
+  opacity: 0.6;
+  font-style: italic;
+}
