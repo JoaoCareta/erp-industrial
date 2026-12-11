@@ -204,12 +204,12 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
     /** Devolução da OS no encerramento. */
     GIVE_BACK("giveBack", 1, 0),
 
-    /** PeÃ§as que o terceiro devolveu de um lote por peÃ§a, prontas e ao preÃ§o do serviÃ§o (Dia na fÃ¡brica, A1-41). */
+    /** Peças que o terceiro devolveu de um lote por peça, prontas e ao preço do serviço (Dia na fábrica, A1-41). */
     PARTNER("partner", 1, 0),
 
     /**
-     * Sobra do lote no encerramento da OS (A2-26 (2), decisÃ£o de 11/12/2026): as concluÃ­das que os kits dela nÃ£o levaram e as
-     * prontas que ela guardava. Sem efeito fÃ­sico (jÃ¡ estÃ£o na pronta): volta ao oferecÃ­vel da reserva automÃ¡tica ([given]).
+     * Sobra do lote no encerramento da OS (A2-26 (2), decisão de 11/12/2026): as concluídas que os kits dela não levaram e as
+     * prontas que ela guardava. Sem efeito físico (já estão na pronta): volta ao oferecível da reserva automática ([given]).
      */
     LEFTOVER("leftover", 0, 0),
     ;

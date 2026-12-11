@@ -30,7 +30,7 @@ export const moveLabels: Record<string, string> = {
   excess: "Excedente da OS",
   allocate: "Reserva automática para OS",
   giveBack: "Devolução da OS",
-  partner: "DevoluÃ§Ã£o do terceiro",
+  partner: "Devolução do terceiro",
   leftover: "Sobra da OS",
 };
 

@@ -101,7 +101,7 @@ object Text {
     fun series(items: List<String>): String =
         if (items.size > 1) items.dropLast(1).joinToString(", ") + " e " + items.last() else items.joinToString()
 
-    /** Chave de comparaÃ§Ã£o sem caixa e sem acento, para unicidade de cÃ³digos e nomes; "2Âª" e "2a" dÃ£o a mesma chave. */
+    /** Chave de comparação sem caixa e sem acento, para unicidade de códigos e nomes; "2ª" e "2a" dão a mesma chave. */
     fun key(text: String): String =
         Normalizer.normalize(clean(text), Normalizer.Form.NFKD).replace(Regex("""\p{M}+"""), "").lowercase(Locale.ROOT)
 

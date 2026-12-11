@@ -114,11 +114,11 @@ class OrderLifecycle(
     }
 
     /**
-     * Encerra a OS: devolve ao estoque as peÃ§as do estoque que sobraram e lanÃ§a a sobra do lote ([OrderStockParts.giveBack],
-     * A2-26 (2)), baixa a perda de cada material conferido ([losses], Economia) com o custo mÃ©dio do momento, grava as perdas,
-     * devolve a reserva restante (a sobra) e cancela separaÃ§Ãµes abertas. IntermediÃ¡rios registram o custo final: o informado
-     * ou, sem ele, o que o ERP calcula com a perda do encerramento ([ClosureCost], dia na fÃ¡brica, A2-23). A repetiÃ§Ã£o (o mesmo
-     * motivo) nÃ£o baixa de novo.
+     * Encerra a OS: devolve ao estoque as peças do estoque que sobraram e lança a sobra do lote ([OrderStockParts.giveBack],
+     * A2-26 (2)), baixa a perda de cada material conferido ([losses], Economia) com o custo médio do momento, grava as perdas,
+     * devolve a reserva restante (a sobra) e cancela separações abertas. Intermediários registram o custo final: o informado
+     * ou, sem ele, o que o ERP calcula com a perda do encerramento ([ClosureCost], dia na fábrica, A2-23). A repetição (o mesmo
+     * motivo) não baixa de novo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(

@@ -101,7 +101,7 @@ describe("movimentos de peças", () => {
       excess: "Excedente da OS",
       allocate: "Reserva automática para OS",
       giveBack: "Devolução da OS",
-      partner: "DevoluÃ§Ã£o do terceiro",
+      partner: "Devolução do terceiro",
       leftover: "Sobra da OS",
     });
     expect(manualMoves).toEqual([
@@ -128,7 +128,7 @@ describe("movimentos de peças", () => {
     expect(moveTitle({ kind: "allocate", orderNumber: 12 })).toBe("Reserva automática para OS-0012");
     expect(moveTitle({ kind: "excess", orderNumber: 7 })).toBe("Excedente da OS-0007");
     expect(moveTitle({ kind: "giveBack", orderNumber: 10345 })).toBe("Devolução da OS-10345");
-    expect(moveTitle({ kind: "partner", orderNumber: 21 })).toBe("DevoluÃ§Ã£o do terceiro Â· OS-0021");
+    expect(moveTitle({ kind: "partner", orderNumber: 21 })).toBe("Devolução do terceiro · OS-0021");
     expect(moveTitle({ kind: "leftover", orderNumber: 1 })).toBe("Sobra da OS-0001");
     expect(moveTitle({ kind: "reversal", orderNumber: 3 })).toBe("Estorno · OS-0003");
     expect(moveTitle({ kind: "allocate" })).toBe("Reserva automática para OS");

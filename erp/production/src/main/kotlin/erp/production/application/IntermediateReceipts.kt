@@ -8,6 +8,7 @@ import erp.production.api.KitsReceived
 import erp.production.api.OrderOutput
 import erp.production.api.StageReport
 import erp.production.domain.IntermediateCheck
+import erp.production.domain.LotYield
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
@@ -33,7 +34,7 @@ class IntermediateReceipts(
     private val events: ApplicationEventPublisher,
 ) {
     /**
-     * O que falta conferir é o que o roteiro ainda entrega do lote ([RoutingProgress.attainable]: a perdida no roteiro não fica
+     * O que falta conferir é o que o roteiro ainda entrega do lote ([LotYield.attainable]: a perdida no roteiro não fica
      * para conferir, dia na fábrica, A2-20) mais o excedente pronto do subproduto ([RoutingProgress.readyExcess]), como na
      * [receive]. Com a OS aberta, diz também se falta a estimativa de custo que a conferência exige.
      */
@@ -41,7 +42,7 @@ class IntermediateReceipts(
         val entries = internal.receipts(plant, order.id)
         val received = entries.sumOf { it.quantity }
         val lost = entries.sumOf { it.lost }
-        val ordered = (RoutingProgress.attainable(order, reports) + RoutingProgress.readyExcess(order, reports)).toInt()
+        val ordered = (LotYield.attainable(order, reports) + RoutingProgress.readyExcess(order, reports)).toInt()
         val missing = order.closedAt == null && !costs.hasEstimate(plant, order.id)
         return FinishedBalance.of(ordered, received, internal.available(plant, output.materialId), lost).copy(estimateMissing = missing)
     }

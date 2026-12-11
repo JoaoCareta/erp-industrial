@@ -73,14 +73,14 @@ interface PartStockEntries {
     fun reverse(group: GroupId, plant: PlantId, completed: Map<UUID, Long>, excess: StockedParts?, reversal: UUID, actor: Actor)
 
     /**
-     * As [parts] que o terceiro devolveu (`PARTNER`, prontas, ao preÃ§o do serviÃ§o), com o lote em [reason]; chamado por
-     * Terceiros sob a trava da OS. Repetir o [StockedParts.request] nÃ£o grava de novo; publica [PartMoved].
+     * As [parts] que o terceiro devolveu (`PARTNER`, prontas, ao preço do serviço), com o lote em [reason]; chamado por
+     * Terceiros sob a trava da OS. Repetir o [StockedParts.request] não grava de novo; publica [PartMoved].
      */
     fun fromPartner(group: GroupId, plant: PlantId, parts: StockedParts, reason: String, actor: Actor)
 
     /**
-     * No encerramento da OS, devolve as [parts] do estoque que ela nÃ£o usou (`GIVE_BACK`, pelo custo da reserva) e lanÃ§a a sobra
-     * do lote, as [leftovers] (`LEFTOVER`, na pronta), que a reserva automÃ¡tica passa a oferecer; publica [PartMoved].
+     * No encerramento da OS, devolve as [parts] do estoque que ela não usou (`GIVE_BACK`, pelo custo da reserva) e lança a sobra
+     * do lote, as [leftovers] (`LEFTOVER`, na pronta), que a reserva automática passa a oferecer; publica [PartMoved].
      */
     fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor, leftovers: List<StockedParts> = emptyList())
 

@@ -110,19 +110,6 @@ object RoutingProgress {
     }
 
     /**
-     * Unidades do lote que o roteiro ainda entrega (dia na fábrica, A2-20): o lote menos o que se perdeu nele. Em cada peça, o
-     * que sobrou dela no lote dividido pela quantidade por unidade, valendo a mais atrasada; o kit perdido no roteiro do produto
-     * sai uma vez. A perda do excedente não conta: o excedente é além do lote.
-     */
-    fun attainable(order: ProductionOrder, reports: List<StageReport>): Long {
-        val lost = reports.filterNot { it.reversed }.groupBy { it.pieceIndex }.mapValues { (_, work) -> work.sumOf { it.lost.toLong() } }
-        val lot = order.quantity.toLong()
-        val kits = order.pieces.withIndex().filter { (_, piece) -> piece.steps.isNotEmpty() && piece.perKit > 0 }
-            .minOfOrNull { (index, piece) -> (lot * piece.perKit - (lost[index] ?: 0)) / piece.perKit } ?: lot
-        return (kits - (lost[order.pieces.size] ?: 0)).coerceAtLeast(0)
-    }
-
-    /**
      * O excedente pronto do subproduto, em unidades: o concluído na última etapa das peças, que entra pela conferência além
      * do lote. Nas outras OS (kit e produto com saída), zero: a peça pronta vai ao estoque de peças e nunca vira kit.
      */

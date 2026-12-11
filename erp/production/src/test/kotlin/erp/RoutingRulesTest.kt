@@ -13,6 +13,7 @@ import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageTotal
 import erp.production.domain.IntermediateCheck
+import erp.production.domain.LotYield
 import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
@@ -245,14 +246,14 @@ class RoutingRulesTest {
      * ela faria (vale a peça mais atrasada), o kit perdido no roteiro do produto conta uma vez, e o estornado não conta.
      */
     @Test fun theLotLostInTheRouteIsNoLongerAttainable() {
-        assertEquals(10L, RoutingProgress.attainable(kit, painted))
+        assertEquals(10L, LotYield.attainable(kit, painted))
         val lostPieces = listOf(report(0, 0, 5, lost = 3), report(1, 0, 5))
-        assertEquals(8L, RoutingProgress.attainable(kit, lostPieces))
+        assertEquals(8L, LotYield.attainable(kit, lostPieces))
         val lostKits = lostPieces + report(2, 0, 4, lost = 1) + report(2, 1, 2, lost = 1)
-        assertEquals(6L, RoutingProgress.attainable(kit, lostKits))
-        assertEquals(8L, RoutingProgress.attainable(kit, lostPieces + report(2, 0, 4, lost = 1).copy(reversed = true)))
+        assertEquals(6L, LotYield.attainable(kit, lostKits))
+        assertEquals(8L, LotYield.attainable(kit, lostPieces + report(2, 0, 4, lost = 1).copy(reversed = true)))
         val single = order.copy(quantity = 16, pieces = listOf(OrderPiece("Placa pintada", 1, listOf(RouteStep("Pintura")))))
-        assertEquals(15L, RoutingProgress.attainable(single, listOf(report(0, 0, 15, lost = 1))))
+        assertEquals(15L, LotYield.attainable(single, listOf(report(0, 0, 15, lost = 1))))
     }
 
     @Test fun acceptsProductStepReportsWithinBalance() {
