@@ -9889,6 +9889,8 @@ export interface components {
                 key: components["schemas"]["PermissionKey"];
                 label: string;
             }[];
+            /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
+            bySector: boolean;
         };
         DirectoryPerson: {
             /** Format: uuid */

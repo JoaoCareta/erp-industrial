@@ -5,7 +5,20 @@ import erp.shared.kernel.Keyed
 
 data class PermissionOption(val key: Permission, val label: String)
 
-data class PermissionModule(val id: String, val name: String, val actions: List<PermissionOption>, val fields: List<PermissionOption>)
+/**
+ * Módulo do catálogo. [bySector]: abre por setor (o menu exige só a consulta); os demais só abrem na unidade inteira (o
+ * menu exige `<módulo>.unit`), e a concessão num setor não abre nada neles.
+ */
+data class PermissionModule(
+    val id: String,
+    val name: String,
+    val actions: List<PermissionOption>,
+    val fields: List<PermissionOption>,
+    val bySector: Boolean,
+)
+
+/** Consultas dos módulos que abrem por setor. */
+private val SECTOR_OPENS = setOf(Permission.ORDERS_OPEN, Permission.BOARD_OPEN, Permission.TEAM_OPEN, Permission.DASHBOARD_OPEN)
 
 /**
  * Catálogo de permissões da administração de usuários. Cada módulo tem ações (`<módulo>.<ação>`) e campos protegidos
@@ -26,6 +39,7 @@ object PermissionCatalog {
         name,
         actions.map { PermissionOption(it.first, it.second) },
         fields.map { PermissionOption(it, fieldNames.getValue(it.key.substringAfterLast('.'))) },
+        actions.first().first in SECTOR_OPENS,
     )
 
     val modules = listOf(

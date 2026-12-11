@@ -7684,9 +7684,13 @@
               "properties": {"key": {"$ref": "#/components/schemas/PermissionKey"}, "label": {"type": "string"}},
               "required": ["key", "label"]
             }
+          },
+          "bySector": {
+            "type": "boolean",
+            "description": "O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade."
           }
         },
-        "required": ["id", "name", "actions", "fields"]
+        "required": ["id", "name", "actions", "fields", "bySector"]
       },
       "DirectoryPerson": {
         "type": "object",

@@ -55,6 +55,7 @@ const directory = {
     {
       id: "board",
       name: "Kanban",
+      bySector: true,
       actions: [{ key: "board.open", label: "Consultar" }],
       fields: [{ key: "board.data.costs", label: "Custos" }],
     },
@@ -540,6 +541,23 @@ test("na unidade inteira vem marcado só o que vale nela, e marcar grava a regra
       rules: [{ key: "board.open", sectorId: null, decision: "allow" }],
     }),
   );
+});
+
+/** Revalidação R2AN03: num setor, o módulo que só abre na unidade inteira não aparece para marcar. */
+test("num setor o módulo que só abre na unidade inteira não aparece marcado", async () => {
+  const stock = { id: "stock", name: "Estoque", bySector: false, actions: [{ key: "stock.open", label: "Consultar" }] };
+  const profiles = [{ ...directory.profiles[0], rights: ["board.data.costs", "stock.open"] }];
+  renderWithPlant(<UserAdministration />, {
+    api: server(() => ({ ...directory, profiles, modules: [...directory.modules, { ...stock, fields: [] }] })),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: "pr1" } });
+  expect(screen.getByText("Estoque · 0 de 1 marcadas")).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
+  expect(screen.queryByText(/^Estoque ·/)).toBeNull();
+  expect(screen.queryByLabelText("Estoque · Consultar")).toBeNull();
+  expect(screen.getByText("Kanban · 2 de 2 marcadas")).toBeDefined();
+  expect(screen.getByText(/os demais módulos valem só em todos os setores da unidade/)).toBeDefined();
 });
 
 /** Revalidação RAN02: o setor que outra sessão cria chega a Permissões sem sair da tela e sem perder o rascunho. */

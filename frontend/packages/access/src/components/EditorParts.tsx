@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { inherited, isAllowed, setAllowed, toggledIds, type Directory, type Rule } from "../domain/administration";
+import { toggledIds, type Directory } from "../domain/administration";
 
 export type EditorProps<T> = {
   directory: Directory;
@@ -109,101 +109,5 @@ export function RightsPicker({
           );
         })}
     </>
-  );
-}
-
-/**
- * Permissões por módulo em checkboxes. Já vêm marcadas as que as equipes e o perfil da pessoa concedem naquele escopo
- * ([inherited]: na unidade inteira, só o perfil da unidade); marcar ou desmarcar grava apenas a exceção em relação a
- * eles, no escopo de todos os setores ou de um setor.
- */
-export function Rules({
-  directory,
-  rules,
-  teamIds,
-  profileId,
-  change,
-}: Readonly<{
-  directory: Directory;
-  rules: Rule[];
-  teamIds: string[];
-  profileId: string | null;
-  change: (rules: Rule[]) => void;
-}>) {
-  const [sector, setSector] = useState("");
-  const sectorId = sector || null;
-  const base = (key: string) => inherited(directory, { teamIds, profileId, rules }, key, sectorId);
-  const checked = (key: string) => isAllowed(rules, key, sectorId, base(key));
-  const setAll = (keys: string[], value: boolean) =>
-    change(keys.reduce((next, key) => setAllowed(next, { key, sectorId }, value, base(key)), rules));
-  return (
-    <section className="ua-block">
-      <div className="ua-heading">
-        <h3>Permissões por módulo</h3>
-        <label>
-          {"Aplicar aos registros de"}
-          <select value={sector} onChange={(e) => setSector(e.target.value)}>
-            <option value="">Todos os setores da unidade</option>
-            {directory.sectors.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="ua-hint">
-        Vêm marcadas as permissões que o perfil e as equipes selecionadas concedem nos registros escolhidos; em todos os
-        setores da unidade, só as do perfil da unidade inteira. Marque ou desmarque para ajustar só este usuário.
-      </p>
-      {directory.modules
-        .filter((module) => module.id !== "admin")
-        .map((module) => {
-          const keys = [...module.actions, ...module.fields].map((option) => option.key);
-          const all = keys.every(checked);
-          const marked = keys.filter(checked).length;
-          return (
-            <details key={module.id} open={module.id === "board" || undefined}>
-              <summary>
-                {module.name} · {marked} de {keys.length} marcadas
-              </summary>
-              <label className="ua-check ua-all">
-                <input type="checkbox" checked={all} onChange={() => setAll(keys, !all)} />
-                {all ? "Desmarcar todos" : "Marcar todos"} · {module.name}
-              </label>
-              {(
-                [
-                  ["Ações", module.actions],
-                  ["Informações visíveis nesta tela", module.fields],
-                ] as const
-              ).map(
-                ([heading, options]) =>
-                  options.length > 0 && (
-                    <fieldset key={heading}>
-                      <legend>{heading}</legend>
-                      <div className="ua-checks">
-                        {options.map((option) => (
-                          <label key={option.key}>
-                            <input
-                              type="checkbox"
-                              aria-label={module.name + " · " + option.label}
-                              checked={checked(option.key)}
-                              onChange={(e) =>
-                                change(
-                                  setAllowed(rules, { key: option.key, sectorId }, e.target.checked, base(option.key)),
-                                )
-                              }
-                            />
-                            {option.label}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                  ),
-              )}
-            </details>
-          );
-        })}
-    </section>
   );
 }

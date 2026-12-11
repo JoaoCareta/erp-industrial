@@ -14,7 +14,8 @@ export type Capability =
 export type Named = { id: string; name: string };
 export type Rule = { key: string; sectorId: string | null; decision: "allow" | "deny" };
 export type Permission = { key: string; label: string };
-export type AccessModule = Named & { actions: Permission[]; fields: Permission[] };
+/** `bySector`: o módulo abre por setor (Ordens, Kanban, Equipe, Painel); os demais só na unidade inteira. */
+export type AccessModule = Named & { bySector: boolean; actions: Permission[]; fields: Permission[] };
 export type Person = Named & {
   login: string;
   /** Recebe o link de "Esqueceu sua senha?"; vazio quando não cadastrado. */
@@ -103,6 +104,11 @@ export function teamNames(directory: Directory, person: Pick<Person, "teamIds">)
 /** Marca ou desmarca o id: a caixa de seleção sempre inverte o estado que mostra. */
 export function toggledIds(current: string[], id: string) {
   return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+}
+
+/** Módulos que se marcam em Permissões por módulo: num setor, só os que abrem por setor (revalidação R2AN03). */
+export function scopedModules(directory: Directory, sectorId: string | null): AccessModule[] {
+  return directory.modules.filter((m) => m.id !== "admin" && (sectorId === null || m.bySector));
 }
 
 /** Replaces the rule for one permission within one sector scope; an empty decision inherits. */

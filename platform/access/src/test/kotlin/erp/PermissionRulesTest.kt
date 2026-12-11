@@ -200,6 +200,11 @@ class PermissionRulesTest {
         assertEquals(EffectiveModule("stock", Shown.Granted(listOf("Consultar", "Lançar estoque")), Shown.Reach(null)), unitWide)
     }
 
+    /** Revalidação R2AN03: o catálogo diz à tela quais módulos abrem por setor, para que "Editar usuário" só os mostre num setor. */
+    @Test fun theCatalogTellsWhichModulesOpenBySector() {
+        assertEquals(listOf("orders", "board", "team", "dashboard"), PermissionCatalog.modules.filter { it.bySector }.map { it.id })
+    }
+
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {
         assertEquals("Planejamento", PermissionCatalog.modules.single { it.id == "planning" }.name)
         val actor = managed.copy(personal = listOf(on("sales.open"), on("sales.write")))

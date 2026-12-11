@@ -37,13 +37,6 @@ private val FULL_RECORD_MODULES = listOf(
 ).map { it.module }
 
 /**
- * Módulos que abrem por setor (o menu exige só a consulta). Os demais só abrem na unidade inteira (o menu exige
- * `<módulo>.unit`), e a concessão num setor não abre nada neles.
- */
-private val SECTOR_MODULES = listOf(Permission.ORDERS_OPEN, Permission.BOARD_OPEN, Permission.TEAM_OPEN, Permission.DASHBOARD_OPEN)
-    .map { it.module }
-
-/**
  * Autoridade de uma conta numa fábrica.
  * - Administrador alcança tudo, inclusive `admin.*`; ninguém mais alcança `admin.*` por regra.
  * - Conta gerenciada (com política): a regra pessoal do setor vence a da fábrica inteira, que vence os direitos herdados
@@ -146,7 +139,7 @@ data class Authority(
     /** O que a ficha mostra por módulo: as ações que a pessoa usa e onde valem; o módulo que ela não abre fica sem acesso. */
     fun summary(): List<EffectiveModule> = PermissionCatalog.modules.map { module ->
         val scope = scope(module.id + ".open")
-        val opens = scope.unrestricted || module.id in SECTOR_MODULES
+        val opens = scope.unrestricted || module.bySector
         val reach = if (scope.unrestricted) null else sectors.filter { opens && it.id in scope.sectors }.map { it.name }
         val actions = module.actions.filter { opens && scope(it.key).granted }
         EffectiveModule(module.id, Shown.Granted(actions.map { it.label }), Shown.Reach(reach))

@@ -35,6 +35,7 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
     {
       id: "kanban",
       name: "Kanban",
+      bySector: true,
       actions: [{ key: "kanban.read", label: "Consultar" }],
       fields: [{ key: "kanban.cost", label: "Custo" }],
     },
@@ -67,6 +68,7 @@ test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
       {
         id: "stock",
         name: "Estoque",
+        bySector: false,
         actions: [{ key: "stock.open", label: "Consultar" }],
         fields: [],
       },

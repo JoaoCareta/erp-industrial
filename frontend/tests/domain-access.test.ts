@@ -7,6 +7,7 @@ import {
   isAllowed,
   profileName,
   scopeLabels,
+  scopedModules,
   setAllowed,
   teamNames,
   toggledIds,
@@ -134,6 +135,14 @@ describe("regras de acesso", () => {
     expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "x", "s2")).toBe(true);
     expect(inherited(dir, { teamIds: ["t1"], rules: unit("deny") }, "x", "s1")).toBe(false);
     expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "x", null)).toBe(false);
+  });
+
+  /** Revalidação R2AN03: num setor só se marcam os módulos que abrem por setor, como na ficha e no menu. */
+  test("num setor só aparecem os módulos que abrem por setor", () => {
+    const module = (id: string, bySector: boolean) => ({ id, name: id, bySector, actions: [], fields: [] });
+    const dir = directory({ modules: [module("board", true), module("stock", false), module("admin", false)] });
+    expect(scopedModules(dir, null).map((m) => m.id)).toEqual(["board", "stock"]);
+    expect(scopedModules(dir, "s1").map((m) => m.id)).toEqual(["board"]);
   });
 });
 
