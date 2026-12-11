@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { ApiError } from "../packages/shared/src/api/http";
+import { DEFAULT_TIME_ZONE, todayIn } from "../packages/shared/src/format/dates";
 
 afterEach(() => {
   cleanup();
@@ -215,4 +216,24 @@ test("só a confirmação da última ação fica na tela: a compra registrada e 
     await waitFor(() => expect(screen.getAllByText(/· Estornada/)).toHaveLength(reversals));
     expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
   }
+});
+
+test("a data da compra começa em hoje, no calendário da fábrica, e volta a hoje depois de cada compra", async () => {
+  const puts: unknown[] = [];
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") return void puts.push(body);
+    return path === "purchases/materials" ? [material] : { items: [], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"], timeZone: DEFAULT_TIME_ZONE });
+  const today = todayIn(DEFAULT_TIME_ZONE);
+  const date = async () => (await screen.findByLabelText<HTMLInputElement>("Data da compra", { exact: true })).value;
+  expect(await date()).toBe(today);
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "Serraria");
+  await field("Quantidade comprada", "10");
+  await field("Valor total (R$)", "140");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  await screen.findByText("Registro confirmado.");
+  expect(puts).toEqual([expect.objectContaining({ date: today })]);
+  expect(await date()).toBe(today);
 });

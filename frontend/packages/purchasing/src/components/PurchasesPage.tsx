@@ -1,9 +1,10 @@
 import React, { useState } from "react";
+import { todayIn } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
-import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
+import { useApi, useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
 import { LastAction } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -21,6 +22,7 @@ import { History } from "./PurchaseHistory";
 
 function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMaterial[]; done: () => void }>) {
   const api = useApi();
+  const timeZone = useTimeZone();
   const options = materials
     .filter((m) => m.canReceive)
     .map((m) => ({ value: m.id + "|" + m.unitId, label: m.name + " (" + m.unitCode + ")" }));
@@ -31,7 +33,8 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
       fields={[
         { name: "material", label: "Matéria-prima", options },
         { name: "supplier", label: "Fornecedor", maxLength: 160 },
-        { name: "date", label: "Data da compra", kind: "date" },
+        // Dia na fábrica, A1-30: a data começa em hoje, no calendário da fábrica.
+        { name: "date", label: "Data da compra", kind: "date", defaultValue: todayIn(timeZone) },
         { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.01" },
         // A compra de valor zero é recusada (decisão de 11/12): o valor total começa num centavo, como no servidor.
         { name: "amount", label: "Valor total (R$)", kind: "money", min: "0.01" },
