@@ -1,6 +1,6 @@
 import React, { useContext, type ReactNode } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
-import type { SectorParameter } from "@erp/shared/domain/parameters";
+import { timeName, type SectorParameter } from "@erp/shared/domain/parameters";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { keyed } from "@erp/shared/ui/keyed";
@@ -38,7 +38,7 @@ function SimpleField({ step, field, set }: Readonly<FieldProps>) {
   const time = field.kind === "time";
   return (
     <label>
-      {time ? `${field.name} (min por ${per})` : field.name}{" "}
+      {time ? `${timeName(field.name)} (min por ${per})` : field.name}{" "}
       <NumberInput
         value={(time ? saved?.minutes : saved?.value) ?? undefined}
         onNumber={(typed) => {

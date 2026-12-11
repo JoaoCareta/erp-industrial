@@ -180,3 +180,13 @@ test("quem não abre Custos não consulta o custo calculado", async () => {
   expect(api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("costs/"))).toEqual([]);
   expect(api.mock.calls.map(([path]) => path)).not.toContain("subproducts/pintada/draft");
 });
+
+test("o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a da ficha", async () => {
+  const named = [{ kind: "time", name: "Tempo (min por peça)" }];
+  await openSubproduct([], ["engineering.edit"], {
+    "route-steps": [{ id: "pintura", name: "Pintura", cutting: false, parameters: named }],
+  });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
+  expect(screen.getByLabelText("Tempo (min por unidade)", { exact: true })).toBeTruthy();
+  expect(screen.queryByText(/\(min por peça\)/)).toBeNull();
+});
