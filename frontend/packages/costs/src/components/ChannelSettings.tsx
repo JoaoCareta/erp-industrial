@@ -79,6 +79,9 @@ type NewProps = {
   cancel: () => void;
 };
 
+const NAME_MISSING = "Informe o nome do canal.";
+const NAME_TAKEN = "Já existe um canal com esse nome.";
+
 /** O identificador nasce com o formulário: um reenvio após resposta perdida grava o mesmo canal. */
 function NewChannel({ id, channels, busy, add, cancel }: Readonly<NewProps>) {
   const [name, setName] = useState("");
@@ -88,7 +91,8 @@ function NewChannel({ id, channels, busy, add, cancel }: Readonly<NewProps>) {
   async function submit() {
     const trimmed = name.trim();
     const taken = channels.some((c) => c.name.toLocaleLowerCase("pt-BR") === trimmed.toLocaleLowerCase("pt-BR"));
-    if (!trimmed || taken) return setError("Informe um nome de canal único.");
+    if (!trimmed) return setError(NAME_MISSING);
+    if (taken) return setError(NAME_TAKEN);
     setError("");
     try {
       await add(trimmed);
@@ -114,6 +118,7 @@ function NewChannel({ id, channels, busy, add, cancel }: Readonly<NewProps>) {
         required
         value={name}
         disabled={busy}
+        aria-invalid={error === NAME_MISSING || error === NAME_TAKEN}
         onChange={(e) => {
           setName(e.target.value);
           setError("");

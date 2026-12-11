@@ -6,7 +6,7 @@ import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, saveBasePrice, type CostedProduct } from "../api";
 import { formText } from "@erp/shared/ui/forms";
-import { asUnits } from "../domain/pricing";
+import { asUnits, limitRefusal } from "../domain/pricing";
 
 type Status = { ok: boolean; text: string } | null;
 
@@ -23,8 +23,9 @@ export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
   async function save(form: HTMLFormElement) {
     const text = moneyValue(formText(new FormData(form), "base"));
     const cents = text === "" ? null : asUnits(text);
-    if (cents === 0 || (text !== "" && cents === null))
-      return setStatus({ ok: false, text: "Informe um preço maior que zero, com até duas casas decimais." });
+    // O campo corta a 3ª casa: fora do formato só fica o valor acima do teto do servidor.
+    if (cents === 0) return setStatus({ ok: false, text: "Informe um preço maior que zero." });
+    if (text !== "" && cents === null) return setStatus({ ok: false, text: limitRefusal(false) });
     setBusy(true);
     setStatus(null);
     try {
@@ -51,7 +52,11 @@ export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
         <div className="row pricing-fields">
           <label>
             Preço base por kit (R$)
-            <AmountInput name="base" defaultValue={saved === null ? "" : moneyText(centsDecimal(saved))} />
+            <AmountInput
+              name="base"
+              aria-invalid={status?.ok === false}
+              defaultValue={saved === null ? "" : moneyText(centsDecimal(saved))}
+            />
           </label>
           <button type="submit">Salvar preço base</button>
         </div>

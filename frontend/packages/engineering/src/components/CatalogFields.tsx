@@ -12,15 +12,31 @@ const activeOptions = (items: Item[]) =>
       </option>
     ));
 
-type TextInputProps = { label: string; value: string; max: number; set: (text: string) => void };
+type TextInputProps = { label: string; value: string; max: number; set: (text: string) => void; invalid?: boolean };
 
 /** Os tetos repetem os do servidor (`CatalogRules`). */
-export function TextInput({ label, value, max, set }: Readonly<TextInputProps>) {
+export function TextInput({ label, value, max, set, invalid = false }: Readonly<TextInputProps>) {
   return (
     <label>
-      {label} <input required pattern=".*\S.*" maxLength={max} value={value} onChange={(e) => set(e.target.value)} />
+      {label}{" "}
+      <input
+        required
+        pattern=".*\S.*"
+        maxLength={max}
+        value={value}
+        aria-invalid={invalid}
+        onChange={(e) => set(e.target.value)}
+      />
     </label>
   );
+}
+
+type CodeProps = { value: string; set: (code: string) => void; feedback: Feedback };
+
+/** O Código do cadastro: a recusa do servidor que fala do código ("Código já cadastrado") marca o campo. */
+export function CodeInput({ value, set, feedback }: Readonly<CodeProps>) {
+  const refused = feedback?.role === "alert" && feedback.text.startsWith("Código");
+  return <TextInput label="Código" value={value} max={40} invalid={refused} set={set} />;
 }
 
 export function ReferenceSelects({
@@ -115,7 +131,7 @@ export function NewUnitDialog({
         <p className="unit-dialog-existing">
           Já cadastradas: {units.map((u) => u.value.code + " · " + u.value.name).join(", ") || "nenhuma"}
         </p>
-        <TextInput label="Código" value={value.code} max={40} set={(code) => setValue({ ...value, code })} />
+        <CodeInput value={value.code} feedback={feedback} set={(code) => setValue({ ...value, code })} />
         <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
         <label>
           Dimensão{" "}

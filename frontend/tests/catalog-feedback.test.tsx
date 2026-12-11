@@ -73,6 +73,8 @@ test("a recusa acompanha o valor do campo: trocar o código tira a mensagem anti
   await submit();
   const panel = () => within(document.querySelector(".catalog-panel") as HTMLElement);
   expect(panel().getByRole("alert").textContent).toBe("Código já cadastrado.");
+  expect(screen.getByLabelText("Código").getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByLabelText("Descrição").getAttribute("aria-invalid")).toBe("false");
   // Só espaços: o navegador barra e nada é enviado; a recusa antiga não fica junto do balão.
   type("Código", "   ");
   expect(panel().queryByText("Código já cadastrado.")).toBeNull();

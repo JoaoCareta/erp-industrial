@@ -195,7 +195,7 @@ test("configura taxas por unidade, habilita canais e inclui um novo com um ident
   expect(button("Adicionar canal").nextElementSibling).toBe(form);
   change("Nome do canal", " shopee ");
   fireEvent.submit(form);
-  await screen.findByText("Informe um nome de canal único.");
+  await screen.findByText("Já existe um canal com esse nome.");
   click("Cancelar");
   click("Adicionar canal");
   change("Nome do canal", "Loja física");
@@ -360,7 +360,7 @@ test("corrigido o valor, a recusa do editor do canal e a marca do campo saem ant
   click("Adicionar canal");
   change("Nome do canal", "shopee");
   click("Adicionar e habilitar");
-  expect(screen.getByRole("alert").textContent).toBe("Informe um nome de canal único.");
+  expect(screen.getByRole("alert").textContent).toBe("Já existe um canal com esse nome.");
   change("Nome do canal", "Feira");
   expect(screen.queryByRole("alert")).toBeNull();
   click("Cancelar");
@@ -661,6 +661,33 @@ test("R$/hora das etapas sem leitura tenta de novo e avisa quando não salva", a
   expect((await within(form).findByRole("alert")).textContent).toMatch(/Não foi possível salvar o R\$\/hora/);
 });
 
+test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal vazio ou repetido", async () => {
+  fixture();
+  await openProduct();
+  const base = () => screen.getByLabelText("Preço base por kit (R$)");
+  for (const [typed, text] of [
+    ["0", "Informe um preço maior que zero."],
+    ["99999999999999", "Informe um valor de até R$ 1.000.000.000,00."],
+  ]) {
+    fireEvent.change(base(), { target: { value: typed } });
+    click("Salvar preço base");
+    expect((await screen.findByRole("alert")).textContent).toBe(text);
+    expect(base().getAttribute("aria-invalid")).toBe("true");
+  }
+  click("Configurar canais");
+  await screen.findByRole("button", { name: "Adicionar canal" });
+  click("Adicionar canal");
+  const name = () => screen.getByLabelText("Nome do canal");
+  for (const [typed, text] of [
+    ["   ", "Informe o nome do canal."],
+    ["Shopee", "Já existe um canal com esse nome."],
+  ]) {
+    change("Nome do canal", typed);
+    click("Adicionar e habilitar");
+    expect(screen.getByRole("alert").textContent).toBe(text);
+    expect(name().getAttribute("aria-invalid")).toBe("true");
+  }
+});
 test("o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado", async () => {
   const { api } = fixture();
   await openProduct();

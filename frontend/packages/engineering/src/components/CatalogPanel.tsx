@@ -16,7 +16,7 @@ import {
   type Kind,
   type PhotoChange,
 } from "../domain/catalog";
-import { ActiveCheckbox, ReferenceSelects, SaveFeedback, TextInput, useSaveFeedback } from "./CatalogFields";
+import { ActiveCheckbox, CodeInput, ReferenceSelects, SaveFeedback, TextInput, useSaveFeedback } from "./CatalogFields";
 import { ItemPhotoField } from "./ItemPhotoField";
 import { useMaterialPrice } from "./MaterialPriceField";
 import { CatalogList } from "./CatalogList";
@@ -110,7 +110,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
         />
         {canEdit && (
           <>
-            <TextInput label="Código" value={value.code} max={40} set={(code) => setValue({ ...value, code })} />
+            <CodeInput value={value.code} feedback={feedback} set={(code) => setValue({ ...value, code })} />
             <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
             {kind === "unit" && (
               <TextInput
