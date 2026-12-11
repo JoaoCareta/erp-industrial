@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { SalesPage } from "../packages/sales/src";
 import { renderWithPlant } from "./support/renderWithPlant";
@@ -40,6 +40,12 @@ test("abre a expedição apontada pela Gestão quando uma venda tem duas saídas
     "second",
   );
   expect(screen.getByText("6 expedidos · 2 estornados · 0 inspecionados")).toBeTruthy();
+  // A remessa aparece pela data e pela quantidade, nunca pelo identificador interno.
+  expect(
+    within(screen.getByRole("combobox", { name: "Expedição" }))
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["24/11/2026 · 4 kits", "25/11/2026 · 6 kits"]);
   fireEvent.change(screen.getByRole("combobox", { name: "Expedição" }), { target: { value: "first" } });
   expect(await screen.findByText("4 expedidos · 0 estornados · 0 inspecionados")).toBeTruthy();
 });

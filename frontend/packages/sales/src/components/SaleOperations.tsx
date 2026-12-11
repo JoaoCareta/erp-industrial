@@ -118,7 +118,7 @@ export function SaleOperations({
             <select value={dispatch.id} onChange={(e) => setActive(e.target.value)}>
               {shipments.value.map((d) => (
                 <option value={d.id} key={d.id}>
-                  {formatDate(d.date)} · {kits(d.quantity)} · {d.id}
+                  {formatDate(d.date)} · {kits(d.quantity)}
                 </option>
               ))}
             </select>
