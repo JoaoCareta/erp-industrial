@@ -1,3 +1,5 @@
+import { formatDate } from "@erp/shared/format/dates";
+import { orderNumber } from "@erp/shared/format/order";
 import { actionLabel } from "./actionLabels";
 import type { AccessModule } from "./administration";
 
@@ -90,19 +92,51 @@ const parameterKinds: Record<string, string> = {
   info: "Informativo",
   number: "Número",
 };
+/** O cadastro excluído (`catalog/material/{id}`) pelo tipo; o código e o nome vêm no motivo. */
+const catalogKinds: Record<string, string> = {
+  category: "Família do material",
+  unit: "Unidade",
+  material: "Material",
+  product: "Produto",
+  part: "Peça",
+};
 /** O ponto decimal entre dois dígitos: `2.00` vira `2,00`. */
 const DECIMAL_POINT = /(?<=\d)\.(?=\d)/g;
+/** A fração com três casas ou mais, como a quantidade do estoque (seis casas): perde os zeros à direita. */
+const LONG_FRACTION = /(?<=\d)\.\d{3,}/g;
+const CIVIL_DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
+const ORDER = /\bOS (\d+)\b/g;
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const ONLY_ID = new RegExp("^" + ID.source + "$");
 const ARROW = / (?:→|->) /;
 
-const comma = (text: string) => text.replace(DECIMAL_POINT, ",");
+function fraction(digits: string): string {
+  let end = digits.length;
+  while (end > 1 && digits[end - 1] === "0") end--;
+  return end > 1 ? "," + digits.slice(1, end) : "";
+}
+
+/** O texto gravado como a tela mostra: `5.000000` vira `5`, `2026-12-11` vira `11/12/2026`, `OS 8` vira `OS-0008`. */
+function shown(text: string): string {
+  return text
+    .replace(LONG_FRACTION, fraction)
+    .replace(DECIMAL_POINT, ",")
+    .replace(CIVIL_DATE, formatDate)
+    .replace(ORDER, (_, number: string) => orderNumber(Number(number)))
+    .replaceAll(" -> ", " → ")
+    .replaceAll("->", " → ");
+}
 
 function named(token: string, names: HistoryNames): string {
   const record = [...names.teams, ...names.profiles, ...names.sectors].find((r) => r.id === token);
   return names.people[token] ?? record?.name ?? catalogLabel(token, names.modules) ?? words[token] ?? token;
 }
 
-const ONLY_ID = new RegExp("^" + ID.source + "$");
+/** Um trecho inteiro com nome ou palavra própria (id, `allow`, `-`) troca por ela; o resto sai formatado. */
+function phrase(text: string, names: HistoryNames): string {
+  const whole = named(text, names);
+  return whole === text ? shown(text).replace(ID, (id) => named(id, names)) : whole;
+}
 
 /**
  * O alvo sem a unidade e com nomes no lugar dos ids: `Maria · Estoque · Consultar · toda a unidade`. O id que o Acesso não
@@ -110,24 +144,22 @@ const ONLY_ID = new RegExp("^" + ID.source + "$");
  */
 export function historyTarget(target: string, names: HistoryNames): string {
   const parts = target.split("/");
-  const shown = (parts[0] === names.plant ? parts.slice(1) : parts)
-    .map((part) => named(part, names))
-    .filter((part) => !ONLY_ID.test(part));
-  return shown.join(" · ") || "—";
+  const own = parts[0] === names.plant ? parts.slice(1) : parts;
+  if (own[0] === "catalog") return catalogKinds[own[1]] ?? own[1];
+  const shownParts = own.map((part) => phrase(part, names)).filter((part) => !ONLY_ID.test(part));
+  return shownParts.join(" · ") || "—";
 }
 
 /**
  * O motivo como a tela mostra: a troca (`allow → deny`, `- → {perfil}`) em palavras e nomes, a alteração do setor em
- * campos, os ids citados pelo nome e os números com vírgula; o texto livre fica como veio.
+ * campos, os ids citados pelo nome, os números com vírgula, a data em dd/mm/aaaa e a OS pelo número.
  */
 export function historyReason(reason: string, names: HistoryNames): string {
   if (reason.startsWith("productionStep=")) return sectorChange(reason);
-  const [before, after, ...rest] = reason.split(ARROW);
-  if (after !== undefined && !rest.length && !(before + after).includes(" "))
-    return named(comma(before), names) + " → " + named(comma(after), names);
-  return comma(reason)
-    .replaceAll("->", "→")
-    .replace(ID, (id) => named(id, names));
+  return reason
+    .split(ARROW)
+    .map((side) => phrase(side, names))
+    .join(" → ");
 }
 
 /** `productionStep=true;cutting=false;parameters=Tempo:time`, como o setor alterado grava. */

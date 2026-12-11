@@ -95,5 +95,21 @@ test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
   expect(historyReason("sem preço -> 2.00", known)).toBe("sem preço → 2,00");
   expect(historyReason("-1234.5 -> 10", known)).toBe("-1234,5 → 10");
   expect(historyReason("Novo turno", known)).toBe("Novo turno");
-  expect(historyReason("OS 12: retrabalho", known)).toBe("OS 12: retrabalho");
+  expect(historyReason("OS 12: retrabalho", known)).toBe("OS-0012: retrabalho");
+});
+
+/** Revalidação da V12: quantidade sem zeros sobrando, data civil, OS pelo número, seta e o cadastro excluído em palavras. */
+test("o histórico mostra quantidade, data, OS e cadastro como o resto da tela", () => {
+  const names: HistoryNames = { plant: "eduk", people: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  const product = "00000000-0000-0000-0000-00000000dead";
+  expect(historyReason("5.000000 de RB-Madeireira", names)).toBe("5 de RB-Madeireira");
+  expect(historyReason("2.500000 de RB-Madeireira", names)).toBe("2,5 de RB-Madeireira");
+  expect(historyReason("Placa: 35.90 -> 36.10", names)).toBe("Placa: 35,90 → 36,10");
+  expect(historyReason("2 kits em 2026-12-11", names)).toBe("2 kits em 11/12/2026");
+  expect(historyReason("OS 10", names)).toBe("OS-0010");
+  expect(historyReason("OS 8: RC-Fim do lote de placas", names)).toBe("OS-0008: RC-Fim do lote de placas");
+  expect(historyTarget(`eduk/${product}/5->6`, names)).toBe("5 → 6");
+  expect(historyTarget(`eduk/${product}/1.500000->2.25`, names)).toBe("1,5 → 2,25");
+  expect(historyTarget(`eduk/catalog/material/${product}`, names)).toBe("Material");
+  expect(historyTarget(`eduk/catalog/part/${product}`, names)).toBe("Peça");
 });
