@@ -92,6 +92,23 @@ class StockPartsRulesTest {
     }
 
     /**
+     * A2-26 (2), decisão de 11/12: no encerramento, sobram do lote as concluídas na última etapa que os kits do roteiro não
+     * levaram e as prontas do estoque que a OS ainda guardava; a separação em aberto, que o encerramento cancela, não usa nada.
+     */
+    @Test fun closingLeavesWhatTheKitsDidNotTake() {
+        val received = order.copy(stockParts = listOf(stock(3, 5)))
+        val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
+        fun left(on: ProductionOrder, kits: Long, separated: List<Separation> = emptyList()) =
+            ProductionOrder.leftoverParts(on, progress, mapOf(on.id to kits), separated) { emptyList() }
+        assertEquals(mapOf(part to 100L), left(received, 0))
+        assertEquals(mapOf(part to 3L), left(received, 97))
+        assertEquals(emptyMap<UUID, Long>(), left(received, 100))
+        assertEquals(mapOf(part to 5L), left(order, 90))
+        assertEquals(mapOf(part to 3L), left(received, 97, listOf(Separation(UUID.randomUUID(), 2, 0, false))))
+        assertEquals(mapOf(part to 2L), left(received, 97, listOf(Separation(UUID.randomUUID(), 2, 1, false))))
+    }
+
+    /**
      * Defeito do manual: a conferência baixa as peças dos kits que o roteiro da OS montou, até o que a peça tem na OS (o concluído
      * na última etapa mais as prontas do estoque, que seguem no saldo pronto); o resto fica livre. A peça sem roteiro não entra.
      */

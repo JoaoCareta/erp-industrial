@@ -452,9 +452,11 @@ class ExcessStockFlowTest @Autowired constructor(
         send("$order/closure", mapOf("reason" to "Lote encerrado"))
         val cut = checkNotNull(cut())
         assertEquals(listOf("2", "2", "4.00"), listOf("physical", "free", "averageCost").map { cut[it].asString() })
-        val back = history().single()
+        val back = history().single { it["kind"].stringValue() == "giveBack" }
         val fields = listOf("kind", "stage", "orderId", "unitCost").map { back[it].asString() }
         assertEquals(listOf("giveBack", "Corte", order.substringAfterLast('/'), "4.00"), fields)
+        // A2-26 (2): as 98 pintadas sem kit sobram do lote e entram na pronta como "Sobra da OS", uma vez só.
+        assertEquals(listOf(98), history().filter { it["kind"].stringValue() == "leftover" }.map { it["quantity"].intValue() })
         assertEquals(5, read("$order/consumption")["stockParts"]["quantity"].intValue())
     }
     private fun key(order: String) = order.substringAfterLast('/')
@@ -640,7 +642,7 @@ class ExcessStockFlowTest @Autowired constructor(
     /**
      * A2-26 (dia na fábrica): as 5 A prontas que a OS recebeu do estoque ficam reservadas para ela, no Estoque e na capacidade
      * do Planejamento, até os kits dela as levarem (depois das 95 que ela pintou); o encerramento devolve ao livre as que
-     * sobraram, que a reserva automática não oferece de novo: já foram dadas a uma OS (ADR 0017), e o detalhe diz isso.
+     * sobraram, e a "Sobra da OS" (A2-26 (2), decisão de 11/12) as devolve à oferta da reserva automática.
      */
     @Test fun readyPartsGivenToAnOrderStayReservedUntilItsKitsTakeThem() {
         published(paintStock = "1000")
@@ -656,7 +658,27 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(listOf(3L, 3L, 0L, 0L), balance())
         send("$order/closure", mapOf("reason" to "Lote encerrado"))
         assertEquals(listOf(3L, 0L, 3L, 3L), balance())
-        assertEquals(0L, read("$parts/${part.id}")["offered"].longValue())
+        assertEquals(3L, read("$parts/${part.id}")["offered"].longValue())
+    }
+
+    /**
+     * A2-26 (2), decisão de 11/12: a OS-1 concluiu as 100 A do lote e conferiu 97 kits. Enquanto ela está aberta, as 3 que
+     * sobraram ficam com ela: a OS-2 liberada não as recebe e a reserva automática não as oferece. O encerramento da OS-1 lança
+     * a "Sobra da OS" de 3, e a reserva automática as dá à OS-2. Não há estorno do encerramento que desfaça a sobra.
+     */
+    @Test fun aClosedOrdersLeftoverGoesToTheNextOrder() {
+        val first = releasedOrder(paintStock = "1000")
+        cut(first)
+        send("$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 100))
+        send("$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 97))
+        val second = anotherOrder()
+        assertEquals(emptyList<Any>(), allocated())
+        assertEquals(listOf(3L, 0L), listOf("free", "offered").map { read("$parts/${part.id}")[it].longValue() })
+        send("$first/closure", mapOf("reason" to "Lote encerrado"))
+        val leftover = history().single { it["kind"].stringValue() == "leftover" }
+        assertEquals(listOf(key(first), "3", "0"), listOf("orderId", "quantity", "physical").map { leftover[it].asString() })
+        assertEquals(listOf(key(second) to 3), allocated())
+        assertEquals(listOf(3L, 3L, 0L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
     }
 
     /** Revisão final C1: o excedente pronto da última etapa da OS-1 vai para a OS-2; o estorno do apontamento é recusado. */

@@ -58,7 +58,8 @@ data class Allocation(val need: StockNeed, val target: StageTarget, val quantity
 object PartStages {
     /**
      * Quanto da peça·etapa pode ir para uma OS: na pronta, só o que os movimentos trouxeram e ainda não foi reservado
-     * automaticamente ([moved]), dentro do livre; as peças que outra OS concluiu no lote nunca são tomadas (Decisão 4).
+     * automaticamente ([moved]), dentro do livre; as peças que outra OS concluiu no lote só entram pela sobra do encerramento
+     * dela (Decisão 4; A2-26 (2), decisão de 11/12/2026).
      */
     fun offerable(stage: String?, free: Long, moved: Long): Long = if (stage == null) minOf(free, moved) else free
 
@@ -139,7 +140,10 @@ object PartStages {
     }
 }
 
-/** Soma dos movimentos de uma peça·etapa ([stage] nulo é a pronta); [allocated], as peças da reserva automática. */
+/**
+ * Soma dos movimentos de uma peça·etapa ([stage] nulo é a pronta); [allocated], as peças da reserva automática menos as que a
+ * sobra das OS encerradas devolveu à oferta ([PartMoveKind.given]).
+ */
 data class PartStageTotal(val partId: UUID, val stage: String?, val physical: Long, val reserved: Long, val allocated: Long)
 
 /** Sub-linha da aba Peças: a peça parada numa etapa; [averageCost] só para quem vê custos. */

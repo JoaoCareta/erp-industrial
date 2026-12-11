@@ -71,6 +71,10 @@ private class Lots(
     val partsOf: (ProductionOrder) -> List<UUID?>,
 ) {
     fun held() = ProductionOrder.heldParts(orders, progress, kits, separations, partsOf)
+
+    /** A sobra do lote da OS [id] ([ProductionOrder.leftoverParts]); a OS sem peça concluída nem recebida não tem sobra. */
+    fun leftovers(id: UUID) = orders.find { it.id == id }
+        ?.let { ProductionOrder.leftoverParts(it, progress, kits, separations[id].orEmpty(), partsOf) }.orEmpty()
 }
 
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
@@ -133,6 +137,9 @@ class OrderService(
     }
 
     override fun heldParts(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).held()[id].orEmpty()
+
+    /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada (A2-26 (2)): vira "Sobra da OS" no estoque. */
+    fun leftovers(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).leftovers(id)
 
     private fun lots(group: GroupId, plant: PlantId): Lots {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }

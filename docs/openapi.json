@@ -11504,7 +11504,7 @@
           "offered": {
             "type": "integer",
             "format": "int64",
-            "description": "Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS ficam de fora"
+            "description": "Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS aberta ficam de fora até o encerramento dela, quando entram como sobra da OS"
           },
           "usedIn": {
             "type": "array",

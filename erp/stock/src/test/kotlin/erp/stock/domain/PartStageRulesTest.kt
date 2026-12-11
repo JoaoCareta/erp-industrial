@@ -89,10 +89,10 @@ class PartStageRulesTest {
     }
 
     @Test fun systemMovesAreNotManual() {
-        val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK)
+        val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK, PartMoveKind.LEFTOVER)
         assertEquals(system, PartMoveKind.entries.filterNot { it.manual })
         assertEquals(PartMoveKind.GAIN, PartMoveKind.parse("gain"))
-        for (key in listOf("excess", "allocate", "giveBack")) {
+        for (key in listOf("excess", "allocate", "giveBack", "leftover")) {
             assertEquals("Tipo de movimento inválido", assertThrows<DomainError.Invalid> { PartMoveKind.parse(key) }.message)
         }
         val excess = move(PartMoveKind.EXCESS, 5, "Corte", cost("4"), orderId = order)
@@ -269,6 +269,21 @@ class PartStageRulesTest {
         conflict("Saldo livre insuficiente: 2 livres, 5 pedidas") {
             record(cutGiven, move(PartMoveKind.REVERSAL, 5, "Corte", origin = cut.first().id), PartBalance(2))
         }
+    }
+
+    /**
+     * A2-26 (2), decisão de 11/12: a "Sobra da OS" encerrada não mexe no físico (as concluídas do lote e as prontas que a OS
+     * guardava já estão na pronta) e devolve ao oferecível o que ela soma; com ela, o inventário dado à OS volta a se estornar.
+     */
+    @Test fun aClosedOrdersLeftoverIsOfferedWithoutTouchingThePhysical() {
+        val opening = move(PartMoveKind.OPENING, 5)
+        val given = record(record(emptyList(), opening, PartBalance()), move(PartMoveKind.ALLOCATE, 3, orderId = order), PartBalance(5))
+        val left = PartLedger(given).move(move(PartMoveKind.LEFTOVER, 4, orderId = order), PartBalance()).first
+        assertEquals(Triple(4, 0, 0), Triple(left.quantity, left.physical, left.reserved))
+        val events = given + left
+        val moved = events.sumOf { it.physical.toLong() - it.kind.given(it.quantity) }
+        assertEquals(6L, PartStages.offerable(null, free = 9, moved = moved))
+        assertEquals(-5, PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, origin = opening.id), PartBalance(9)).first.physical)
     }
 
     /**

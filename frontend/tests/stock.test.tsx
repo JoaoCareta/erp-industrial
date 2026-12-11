@@ -833,11 +833,11 @@ test("a peça com saldo negativo traz o aviso na lista e no detalhe", async () =
   expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([warning, warning]);
 });
 
-test("as livres concluídas no lote de uma OS dizem por que a reserva automática não as oferece", async () => {
+test("as livres concluídas no lote de uma OS aberta dizem que entram na oferta quando ela for encerrada", async () => {
   await openChale(partsApi([], partRows, { ...chaleDetail, offered: 30 }), ["stock.read"]);
   expect(
     screen.getByText(
-      "A reserva automática oferece às OS 30 de 100 livres: só as que vieram de inventário, ajuste ou excedente e nunca foram dadas a uma OS; as concluídas no lote de uma OS ficam de fora. A separação do Planejamento usa todas as livres.",
+      "A reserva automática oferece às OS 30 de 100 livres: só as que vieram de inventário, ajuste, excedente ou sobra de OS encerrada e ainda não foram dadas a uma OS; as concluídas no lote de uma OS aberta ficam com ela e entram na oferta quando ela for encerrada. A separação do Planejamento usa todas as livres.",
     ),
   ).toBeTruthy();
   cleanup();

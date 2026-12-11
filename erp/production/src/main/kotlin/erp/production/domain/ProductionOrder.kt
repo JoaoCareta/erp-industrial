@@ -272,6 +272,29 @@ data class ProductionOrder(
         }
 
         /**
+         * A sobra do lote da OS [order] no encerramento, por peça cadastrada (A2-26 (2), decisão de 11/12/2026): as concluídas na
+         * última etapa que os kits do roteiro dela ([kits]) não levaram e as prontas do estoque que ela ainda guardava
+         * ([heldParts]). As [separations] em aberto não usam nada: o encerramento as cancela. Entra no estoque como "Sobra da OS",
+         * que a reserva automática oferece às outras OS.
+         */
+        fun leftoverParts(
+            order: ProductionOrder,
+            progress: Map<UUID, List<StepTotal>>,
+            kits: Map<UUID, Long>,
+            separations: List<Separation>,
+            legacy: (ProductionOrder) -> List<UUID?>,
+        ): Map<UUID, Long> {
+            val closing = mapOf(order.id to separations.map { it.copy(cancelled = true) })
+            val held = heldParts(listOf(order), progress, kits, closing, legacy)[order.id].orEmpty()
+            val done = order.pieces.withIndex().filter { (_, piece) -> piece.steps.isNotEmpty() && piece.perKit > 0 }.map { (index, _) ->
+                val (finished, used) = order.used(index, progress, kits)
+                order.partOf(index) { legacy(order) } to maxOf(0, finished - used)
+            }
+            return (done + held.toList()).groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
+                .filterValues { it > 0 }
+        }
+
+        /**
          * O concluído na última etapa da peça [index] e o que os kits do roteiro da OS ([kits]) levam dela: até o concluído mais
          * as prontas do estoque, que seguem no saldo pronto até aqui.
          */

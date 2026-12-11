@@ -106,18 +106,24 @@ class OrderStockParts(
 
     /**
      * No encerramento, com a OS travada e antes do material (OS → peças → materiais): devolve ao estoque as peças recebidas
-     * que ainda esperam na etapa ([StockParts.leftovers]), na etapa de onde vieram, pelo custo da reserva. A chave de cada
-     * devolução sai da OS e do movimento que reservou a peça. Sem peças do estoque, nem lê os apontamentos.
+     * que ainda esperam na etapa ([StockParts.leftovers]), na etapa de onde vieram, pelo custo da reserva, e lança na pronta a
+     * sobra do lote ([leftovers], peça → quantidade; A2-26 (2)). A chave de cada devolução sai da OS e do movimento que
+     * reservou a peça; a da sobra, da OS e da peça.
      */
-    fun giveBack(group: GroupId, plant: PlantId, order: ProductionOrder, actor: Actor) {
-        if (order.stockParts.isEmpty()) return
-        val parts = StockParts.leftovers(order, reports.forOrder(plant, order.id, emptyMap()))
-        if (parts.isEmpty()) return
+    fun giveBack(group: GroupId, plant: PlantId, order: ProductionOrder, leftovers: Map<UUID, Long>, actor: Actor) {
+        val left = leftovers.map { (part, quantity) ->
+            StockedParts(UUID.nameUUIDFromBytes("leftover:${order.id}:$part".toByteArray()), order.id, part, null, quantity.toInt(), null)
+        }
+        entries.giveBack(group, plant, returned(group, plant, order), actor, left)
+    }
+
+    /** As peças recebidas que ainda esperam na etapa; sem peças do estoque, nem lê os apontamentos. */
+    private fun returned(group: GroupId, plant: PlantId, order: ProductionOrder): List<StockedParts> {
+        if (order.stockParts.isEmpty()) return emptyList()
         val legacy by lazy { catalog.sheet(group, order.productId, order.version).pieces.map { it.partId } }
-        val returned = parts.map { (part, quantity) ->
+        return StockParts.leftovers(order, reports.forOrder(plant, order.id, emptyMap())).map { (part, quantity) ->
             val id = UUID.nameUUIDFromBytes("giveBack:${order.id}:${part.movementId}".toByteArray())
             StockedParts(id, order.id, order.partOf(part.pieceIndex) { legacy }, StockParts.stage(order, part), quantity, part.unitCost)
         }
-        entries.giveBack(group, plant, returned, actor)
     }
 }

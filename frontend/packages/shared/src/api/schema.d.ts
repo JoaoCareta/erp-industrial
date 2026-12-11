@@ -11464,7 +11464,7 @@ export interface components {
             free: number;
             /**
              * Format: int64
-             * @description Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS ficam de fora
+             * @description Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS aberta ficam de fora até o encerramento dela, quando entram como sobra da OS
              */
             offered: number;
             /** @description Produtos cuja ficha vigente usa a peça */

@@ -115,9 +115,9 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
 
     override fun stages(plant: PlantId, parts: Set<UUID>?): List<PartStageTotal> = named.query(
         """select part_id,stage,sum(physical_delta) physical,sum(reserved_delta) reserved,
-            sum(case when kind=:allocate then quantity else 0 end) allocated from piece_movement
+            sum(case kind when :allocate then quantity when :leftover then -quantity else 0 end) allocated from piece_movement
             where plant_id=:plant and (:allParts or part_id in (:parts)) group by part_id,stage""",
-        partArgs(plant, parts) + ("allocate" to PartMoveKind.ALLOCATE.key),
+        partArgs(plant, parts) + ("allocate" to PartMoveKind.ALLOCATE.key) + ("leftover" to PartMoveKind.LEFTOVER.key),
     ) { row, _ ->
         PartStageTotal(
             row.getObject("part_id", UUID::class.java),

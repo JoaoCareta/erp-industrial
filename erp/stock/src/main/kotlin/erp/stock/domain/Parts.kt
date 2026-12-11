@@ -200,7 +200,20 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
 
     /** Devolução da OS no encerramento. */
     GIVE_BACK("giveBack", 1, 0),
+
+    /**
+     * Sobra do lote no encerramento da OS (A2-26 (2), decisão de 11/12/2026): as concluídas que os kits dela não levaram e as
+     * prontas que ela guardava. Sem efeito físico (já estão na pronta): volta ao oferecível da reserva automática ([given]).
+     */
+    LEFTOVER("leftover", 0, 0),
     ;
+
+    /** Quanto o movimento de [quantity] peças tira do oferecível da pronta: a reserva automática tira, a sobra da OS devolve. */
+    fun given(quantity: Int): Long = when (this) {
+        ALLOCATE -> quantity.toLong()
+        LEFTOVER -> -quantity.toLong()
+        else -> 0
+    }
 
     /** Os de sistema nascem só dos serviços, nunca da rota manual, e se desfazem pela OS. */
     val manual get() = this !in SYSTEM
@@ -211,7 +224,7 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
     override fun toString() = key
 
     companion object {
-        private val SYSTEM = setOf(EXCESS, ALLOCATE, GIVE_BACK)
+        private val SYSTEM = setOf(EXCESS, ALLOCATE, GIVE_BACK, LEFTOVER)
         private val STAGED = setOf(OPENING, GAIN, LOSS, REVERSAL)
 
         /** O tipo de um lançamento manual: os de sistema também são recusados. */
@@ -304,7 +317,7 @@ class PartLedger(private val events: List<PartEvent>) {
     /** O estorno ([source]) que tira [physical] da pronta não leva peças já dadas às OS ([takesGivenParts]). */
     private fun requireNotGiven(move: PartMove, source: PartEvent?, part: List<PartEvent>, physical: Int) {
         if (source == null) return
-        val given = part.filter { it.kind == PartMoveKind.ALLOCATE }.sumOf { it.quantity.toLong() }
+        val given = part.sumOf { it.kind.given(it.quantity) }
         // Sem reserva automática vale só o livre: perdas e montagens do lote podem deixar a soma dos movimentos negativa.
         ensureNoConflict(!takesGivenParts(move.stage, physical, given, part.sumOf { it.physical.toLong() })) { GIVEN_PARTS }
     }

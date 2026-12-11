@@ -53,6 +53,7 @@ class OrderLifecycle(
     private val materialCosts: MaterialCosts,
     private val clock: Clock,
     private val stockParts: OrderStockParts,
+    private val lots: OrderService,
 ) {
     /**
      * A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. O bloqueio
@@ -105,9 +106,9 @@ class OrderLifecycle(
     }
 
     /**
-     * Encerra a OS: devolve ao estoque as peças do estoque que sobraram ([OrderStockParts.giveBack]), baixa a perda de cada
-     * material conferido ([losses], Economia) com o custo médio do momento, grava as perdas, devolve a reserva restante (a
-     * sobra) e cancela separações abertas. Intermediários registram o custo final. A repetição
+     * Encerra a OS: devolve ao estoque as peças do estoque que sobraram e lança a sobra do lote ([OrderStockParts.giveBack],
+     * A2-26 (2)), baixa a perda de cada material conferido ([losses], Economia) com o custo médio do momento, grava as perdas,
+     * devolve a reserva restante (a sobra) e cancela separações abertas. Intermediários registram o custo final. A repetição
      * (o mesmo motivo) não baixa de novo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -124,7 +125,7 @@ class OrderLifecycle(
         val finalCost = order.finalCost(reading, totalCost)
         if (finalCost != null) costs.finalize(plant, id, finalCost)
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
-        stockParts.giveBack(reading.group, plant, order, actor)
+        stockParts.giveBack(reading.group, plant, order, lots.leftovers(reading.group, plant, id), actor)
         writeOff(reading.group, plant, order, ClosureMaterials.of(order, losses), actor)
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)
