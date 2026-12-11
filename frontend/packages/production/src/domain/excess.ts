@@ -99,3 +99,19 @@ export function pendingCounts(data: ReportData): string {
   const lost = data.lost || data.excessLost ? " · " + amount(data.lost ?? 0) + lostNote(data) + lostWord : "";
   return amount(data.quantity) + " " + pluralOf(Number(data.quantity), "peça", "peças") + excessNote(data) + lost;
 }
+
+/** Os dois campos das contagens do apontamento. */
+export type CountField = "pieces" | "losses";
+
+/**
+ * Os campos que a recusa das contagens ([splitReport]) aponta: o que não é inteiro não negativo; senão os preenchidos, que
+ * passam do teto; sem nenhum preenchido, "Peças concluídas".
+ */
+export function refusedCounts(typed: Record<CountField, string>): CountField[] {
+  const fields: CountField[] = ["pieces", "losses"];
+  const count = (field: CountField) => Number(typed[field] || 0);
+  const malformed = fields.filter((f) => !Number.isInteger(count(f)) || count(f) < 0);
+  if (malformed.length) return malformed;
+  const filled = fields.filter((f) => count(f) > 0);
+  return filled.length ? filled : ["pieces"];
+}

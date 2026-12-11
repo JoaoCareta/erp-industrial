@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { typedDecimal } from "@erp/shared/domain/decimal";
-import { excessRoute, splitReport, type ReportCounts } from "../domain/excess";
+import { parseDecimal, typedDecimal } from "@erp/shared/domain/decimal";
+import { excessRoute, refusedCounts, splitReport, type CountField, type ReportCounts } from "../domain/excess";
 import {
   prefilledConsumption,
   typedConsumption,
@@ -28,6 +28,25 @@ type Props = {
 /** O lote da peça na primeira etapa, onde o excedente nasce; o roteiro do produto não tem excedente. */
 const lotAt = (piece: PieceProgress, step: StepProgress) =>
   step.stepIndex === 0 && !piece.product ? Number(piece.total) : null;
+
+type Checked = {
+  split: ReportCounts | string;
+  consumption: Consumption[] | string;
+  typed: Record<CountField, string>;
+  sent: ConsumptionLine[];
+};
+
+/**
+ * Revalidação R3CN01: os campos que a recusa mostrada ([error]) aponta, feita antes de enviar. Mudar qualquer campo apaga a
+ * recusa e, com ela, a marca.
+ */
+function marked(error: string, { split, consumption, typed, sent }: Checked) {
+  if (error === "") return { counted: [], refused: undefined };
+  return {
+    counted: error === split ? refusedCounts(typed) : [],
+    refused: error === consumption ? sent.find((line) => parseDecimal(line.real) === null)?.materialId : undefined,
+  };
+}
 
 /**
  * Peças concluídas e perdidas na etapa e o consumo real de cada material (Economia). O previsto acompanha concluídas mais
@@ -62,14 +81,14 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
       .filter((m) => added.includes(m.materialId))
       .map(({ materialId, name, unitCode }) => ({ materialId, name, unitCode, real: edited[materialId] ?? "" })),
   ];
+  const sent = lines.filter((line) => line.materialId in edited || added.includes(line.materialId));
+  const consumption = typedConsumption(sent);
+  const { counted, refused } = marked(error, { split, consumption, typed: { pieces, losses }, sent });
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (typeof split === "string") return setError(split);
     const asks = split.excess > 0 && !route.last && !subproduct;
     if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque");
-    const consumption = typedConsumption(
-      lines.filter((line) => line.materialId in edited || added.includes(line.materialId)),
-    );
     if (typeof consumption === "string") return setError(consumption);
     const excessTo = split.excess > 0 && !route.last ? (choice ?? "next") : undefined;
     save(excessTo ? { ...split, excessTo } : split, consumption);
@@ -79,11 +98,25 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
     <form className="report-form" onSubmit={submit} onChange={() => setError("")}>
       <label>
         Peças concluídas{" "}
-        <input type="number" min="0" step="1" value={pieces} onChange={(e) => setPieces(e.target.value)} />
+        <input
+          type="number"
+          min="0"
+          step="1"
+          value={pieces}
+          aria-invalid={counted.includes("pieces")}
+          onChange={(e) => setPieces(e.target.value)}
+        />
       </label>
       <label>
         Peças perdidas{" "}
-        <input type="number" min="0" step="1" value={losses} onChange={(e) => setLosses(e.target.value)} />
+        <input
+          type="number"
+          min="0"
+          step="1"
+          value={losses}
+          aria-invalid={counted.includes("losses")}
+          onChange={(e) => setLosses(e.target.value)}
+        />
       </label>
       <ExcessChoice
         excess={counts?.excess ?? 0}
@@ -94,6 +127,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
       />
       <ConsumptionFields
         lines={lines}
+        refused={refused}
         others={materials.filter((m) => !listed.has(m.materialId))}
         change={(materialId, real) => setEdited({ ...edited, [materialId]: real })}
         include={(materialId) => setAdded([...added, materialId])}

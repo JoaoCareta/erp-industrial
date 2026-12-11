@@ -20,6 +20,8 @@ type Props = {
   lines: ConsumptionLine[];
   /** Os outros materiais da OS; vazio na visão do setor, que não conhece a OS inteira. */
   others: MaterialUse[];
+  /** O material cujo consumo a tela recusou antes de enviar: o campo dele fica marcado. */
+  refused?: string;
   change: (materialId: string, real: string) => void;
   include: (materialId: string) => void;
 };
@@ -28,7 +30,7 @@ type Props = {
  * O consumo real de cada material do apontamento (Economia): a tela traz o previsto da etapa, o operador zera, altera ou inclui
  * outro material da OS. Vai no apontamento só o que ele alterou ou incluiu, o zero inclusive.
  */
-export function ConsumptionFields({ lines, others, change, include }: Readonly<Props>) {
+export function ConsumptionFields({ lines, others, refused, change, include }: Readonly<Props>) {
   if (!lines.length && !others.length) return null;
   return (
     <fieldset className="consumption-fields">
@@ -41,6 +43,7 @@ export function ConsumptionFields({ lines, others, change, include }: Readonly<P
               value={line.real}
               onValue={(real) => change(line.materialId, real)}
               aria-label={"Consumo real de " + line.name}
+              aria-invalid={line.materialId === refused}
             />{" "}
             {line.unitCode}
           </span>

@@ -929,3 +929,34 @@ test("os rótulos do consumo real têm espaço entre si no cartão da etapa", ()
   expect(reset).toBeGreaterThan(-1);
   expect(spaced).toBeGreaterThan(reset);
 });
+
+/** Revalidação R3CN01: a recusa feita antes de enviar marca só o campo recusado, e a marca sai quando o valor muda. */
+test("a recusa do apontamento marca só o campo recusado até o valor mudar", async () => {
+  portal((path) => (path === board ? [initial] : initial));
+  await click("Kanban");
+  await click(cut);
+  const fields = ["Peças concluídas", "Peças perdidas", plateField];
+  const marked = () =>
+    fields.filter((label) => screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid") === "true");
+  await change("Peças concluídas", "601");
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe("Excedente acima do lote da peça (300)");
+  expect(marked()).toEqual(["Peças concluídas"]);
+  await change("Peças concluídas", "301");
+  expect(marked()).toEqual([]);
+  await change("Peças concluídas", "");
+  await change("Peças perdidas", "601");
+  await click("Registrar apontamento");
+  expect(marked()).toEqual(["Peças perdidas"]);
+  await change("Peças perdidas", "0");
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/^Informe peças concluídas ou perdidas/);
+  expect(marked()).toEqual(["Peças concluídas"]);
+  await change("Peças concluídas", "1");
+  await change(plateField, "");
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/consumo real de cada material/);
+  expect(marked()).toEqual([plateField]);
+  await change(plateField, "1");
+  expect(marked()).toEqual([]);
+});
