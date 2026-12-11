@@ -114,7 +114,10 @@ function NewChannel({ id, channels, busy, add, cancel }: Readonly<NewProps>) {
         required
         value={name}
         disabled={busy}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          setName(e.target.value);
+          setError("");
+        }}
       />
       <div className="price-actions">
         <button type="submit" disabled={busy}>

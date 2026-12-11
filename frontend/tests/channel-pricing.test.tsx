@@ -344,6 +344,38 @@ test("a recusa atrasada da margem anterior é ignorada: só a resposta do valor 
   expect(screen.queryByText(/Confira a margem desejada/)).toBeNull();
   expect(screen.getByLabelText("Margem desejada (%)").getAttribute("aria-invalid")).toBe("false");
 });
+test("corrigido o valor, a recusa do editor do canal e a marca do campo saem antes de salvar de novo", async () => {
+  fixture();
+  const invalid = (label: string) => screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid");
+  click("Configurar canais");
+  fireEvent.click(await screen.findByRole("button", { name: "Taxas de Shopee" }));
+  const form = screen.getByRole("form", { name: "Editar Taxas e imposto" });
+  change("Comissão (%)", "101");
+  fireEvent.submit(form);
+  await within(form).findByRole("alert");
+  change("Comissão (%)", "10");
+  expect(within(form).queryByRole("alert")).toBeNull();
+  expect(invalid("Comissão (%)")).toBe("false");
+  click("Cancelar");
+  click("Adicionar canal");
+  change("Nome do canal", "shopee");
+  click("Adicionar e habilitar");
+  expect(screen.getByRole("alert").textContent).toBe("Informe um nome de canal único.");
+  change("Nome do canal", "Feira");
+  expect(screen.queryByRole("alert")).toBeNull();
+  click("Cancelar");
+  click("Voltar à ficha");
+  await openProduct();
+  await chooseChannel("shopee");
+  click("Editar Preço de referência");
+  const ref = screen.getByRole("form", { name: "Editar Preço de referência" });
+  change("Preço de referência (R$)", "0");
+  fireEvent.submit(ref);
+  await within(ref).findByRole("alert");
+  change("Preço de referência (R$)", "45");
+  expect(within(ref).queryByRole("alert")).toBeNull();
+  expect(invalid("Preço de referência (R$)")).toBe("false");
+});
 test("cadastro com resposta perdida pode ser reenviado usando o mesmo ID", async () => {
   const { api } = fixture();
   click("Configurar canais");

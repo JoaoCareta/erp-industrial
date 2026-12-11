@@ -92,6 +92,8 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
       id={id}
       className="price-editor"
       aria-label={"Editar " + labels[setting]}
+      // Corrigido o valor, a recusa e a marca do campo saem; o próximo Salvar confere de novo.
+      onChange={() => setError(null)}
       onSubmit={(event) => {
         event.preventDefault();
         void save(event.currentTarget);
