@@ -125,6 +125,7 @@ class MaterialPriceTest @Autowired constructor(
         put("$prices/$material", mapOf("unitPrice" to text), status, actor)
     private fun inUse(material: UUID, actor: RequestPostProcessor = admin) =
         get("$units/purchases/summary?materialId=$material", actor)["priceInUse"]
+
     /** O preço em uso como a API o devolve; a compra traz o fornecedor dela, a Madeireira de [purchase]. */
     private fun shown(unitPrice: String, source: String, date: Any): JsonNode {
         val supplier = if (source == "purchase") "\"Madeireira\"" else "null"
