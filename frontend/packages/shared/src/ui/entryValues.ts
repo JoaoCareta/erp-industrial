@@ -56,11 +56,23 @@ export function decimalRefusal(fields: EntryField[], raw: Raw): EntryRefusal | n
 /** A frase termina com ponto: a mensagem do servidor vem sem ele ("Saldo de acabados insuficiente"). */
 export const sentence = (text: string) => (/[.!?]$/.test(text) ? text : text + ".");
 
-/** O texto obrigatório só com espaços: o navegador o aceita, mas não há o que gravar. */
-export function blankRefusal(fields: EntryField[], raw: Raw): EntryRefusal | null {
-  const text = (field: EntryField) => (field.kind ?? "text") === "text" && !field.options && !field.optional;
-  const blank = fields.find((field) => text(field) && raw[field.name]?.trim() === "");
-  return blank ? { name: blank.name, text: blank.label + ": informe um texto." } : null;
+/**
+ * O texto obrigatório só com espaços (o navegador o aceita, mas não há o que gravar) e o texto acima do limite: o campo não
+ * tem o `maxlength` do navegador, que cortaria o colado em silêncio, e a recusa diz o limite (Dia na fábrica, A1-26).
+ */
+export function textRefusal(fields: EntryField[], raw: Raw): EntryRefusal | null {
+  const text = (field: EntryField) => (field.kind ?? "text") === "text" && !field.options;
+  for (const field of fields.filter(text)) {
+    const value = raw[field.name] ?? "";
+    if (!field.optional && value !== "" && value.trim() === "")
+      return { name: field.name, text: field.label + ": informe um texto." };
+    if (field.maxLength !== undefined && value.length > field.maxLength)
+      return {
+        name: field.name,
+        text: field.label + ": até " + field.maxLength + " caracteres; o texto tem " + value.length + ".",
+      };
+  }
+  return null;
 }
 
 /** Converte os textos do formulário. Devolve `null` quando um decimal é inválido. */

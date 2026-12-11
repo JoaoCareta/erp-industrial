@@ -80,7 +80,6 @@ export function EntryInput({ field, stored, storedLabel, invalid = false }: Read
         step={field.kind === "integer" ? "1" : undefined}
         min={bounds.min}
         max={bounds.max}
-        maxLength={field.maxLength}
         aria-invalid={invalid}
         defaultValue={stored ?? field.defaultValue ?? ""}
       />

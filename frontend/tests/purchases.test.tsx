@@ -237,3 +237,28 @@ test("a data da compra começa em hoje, no calendário da fábrica, e volta a ho
   expect(puts).toEqual([expect.objectContaining({ date: today })]);
   expect(await date()).toBe(today);
 });
+
+test("o fornecedor acima de 160 caracteres não é cortado em silêncio: a tela diz o limite e marca o campo", async () => {
+  const puts: unknown[] = [];
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") return void puts.push(body);
+    return path === "purchases/materials" ? [material] : { items: [], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  const supplier = await screen.findByLabelText<HTMLInputElement>("Fornecedor", { exact: true });
+  // Sem o maxlength do navegador, o texto colado chega inteiro e a recusa diz o limite.
+  expect(supplier.getAttribute("maxlength")).toBeNull();
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "A".repeat(166));
+  await field("Quantidade comprada", "10");
+  await field("Valor total (R$)", "140");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  expect(await screen.findByText("Fornecedor: até 160 caracteres; o texto tem 166.")).toBeTruthy();
+  expect(supplier.getAttribute("aria-invalid")).toBe("true");
+  expect(supplier.value).toHaveLength(166);
+  expect(puts).toEqual([]);
+  await field("Fornecedor", "A".repeat(160));
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  await screen.findByText("Registro confirmado.");
+  expect(puts).toEqual([expect.objectContaining({ supplier: "A".repeat(160) })]);
+});

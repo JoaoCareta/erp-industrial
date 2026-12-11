@@ -6,10 +6,10 @@ import { usePlantSession } from "../session/PlantSession";
 import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
 import {
-  blankRefusal,
   convertEntry,
   decimalRefusal,
   sentence,
+  textRefusal,
   type EntryField,
   type EntryRefusal,
   type EntryValues,
@@ -150,7 +150,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     if (intent === null) return inform("");
     const base = intent.payload ?? intent.values;
     const refusal =
-      decimalRefusal(fieldsAt(fields, base), base) ?? blankRefusal(fieldsAt(fields, base), base) ?? props.check?.(base);
+      decimalRefusal(fieldsAt(fields, base), base) ?? textRefusal(fieldsAt(fields, base), base) ?? props.check?.(base);
     if (refusal) return refuse(refusal);
     // Sem recusa, todo decimal converte: o `null` de convertEntry seria a mesma recusa.
     const converted = convertEntry(fieldsAt(fields, base), base);
