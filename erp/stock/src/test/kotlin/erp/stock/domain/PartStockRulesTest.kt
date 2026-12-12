@@ -113,6 +113,21 @@ class PartStockRulesTest {
     }
 
     /**
+     * R2-07, decisão de 11/12/2026: as peças dos kits separados que o roteiro do produto tomou ([OrderParts.separated]) saem da
+     * reserva da separação para as usadas na montagem, no saldo e no detalhe; o livre não muda.
+     */
+    @Test fun partsOfSeparatedKitsTheRouteTookAreUsedNotReserved() {
+        val taken = OrderParts(completed = 12, separated = 4)
+        val separation = AssemblyEffect(used = 0, reserved = 8)
+        assertEquals(mapOf(part to PartBalance(8, 4)), PartBalances.all(mapOf(part to taken), emptyMap(), mapOf(part to separation), null))
+        val staged = StagedStock(emptyList(), emptyMap(), costs = false)
+        val sheets = PartSheets(emptyMap(), emptyMap())
+        val entry = CatalogEntry(part, "CH-A", "Chalé A")
+        val shown = PartDetail.of(entry, taken, emptyList(), separation, sheets, staged, Page(emptyList(), null))
+        assertEquals(listOf(8L, 4L, 4L, 4L), listOf(shown.physical, shown.reserved, shown.free, shown.assembled))
+    }
+
+    /**
      * A2-26 (dia na fábrica): as prontas que as OS abertas guardam ficam reservadas, no saldo e no detalhe; o detalhe diz quantas
      * livres a reserva automática oferece: as que os movimentos de pronta trouxeram menos as já dadas, nunca as do lote de uma
      * OS, e nunca menos de zero.

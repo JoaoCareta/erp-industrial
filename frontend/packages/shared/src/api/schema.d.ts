@@ -12178,9 +12178,17 @@ export interface components {
             id: string;
             /** Format: int32 */
             quantity: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Kits que saíram da separação: os conferidos e os perdidos no roteiro do produto (lost).
+             */
             consumed: number;
             cancelled: boolean;
+            /**
+             * Format: int32
+             * @description Dos consumidos, os perdidos no roteiro do produto (R2-03): a separação os dá por consumidos.
+             */
+            lost: number;
         };
         AssemblyOrder: {
             /** Format: uuid */

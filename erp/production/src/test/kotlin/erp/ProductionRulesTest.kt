@@ -533,6 +533,51 @@ class ProductionRulesTest {
         assertEquals(2, SeparatedKits.checkable(released.withSeparations(listOf(two)), emptyList(), 2))
     }
 
+    /**
+     * R2-03, decisão de 11/12/2026 (opção (b)): a perda no roteiro do produto sai primeiro dos kits da própria OS que a 1ª etapa
+     * tomou sem conferência e, depois, dos separados, que a separação dá por consumidos; o estorno da perda os devolve. O kit
+     * separado perdido não conta como conferido da separação.
+     */
+    @Test fun aSeparatedKitLostInTheRouteIsConsumedByTheSeparation() {
+        val routed = released.copy(quantity = 3, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        fun montagem(done: Int, lost: Int = 0) = listOf(StageReport(id(), 1, 0, done, emptyList(), null, now, lost))
+        val two = Separation(id(), 2, 0, cancelled = false)
+        // A Montagem tomou os 2 kits separados e perdeu 1: a separação o dá por consumido, uma vez só.
+        val separated = routed.withSeparations(listOf(two))
+        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(separated, montagem(1, lost = 1), received = 0, returned = 0))
+        val consumed = routed.withSeparations(listOf(two.copy(consumed = 1, lost = 1)))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, montagem(1, lost = 1), received = 0, returned = 0))
+        // O estorno da perda devolve o kit à separação.
+        assertEquals(mapOf(two.id to 0), SeparatedKits.lost(consumed, montagem(2), received = 0, returned = 0))
+        // A perda sai primeiro do kit da própria OS que a Montagem tomou sem conferência; conferido ele, ela é do separado.
+        val later = routed.withSeparations(listOf(two.copy(assembledBefore = 1)))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(later, montagem(2, lost = 1), received = 0, returned = 0))
+        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(later, montagem(2, lost = 1), received = 1, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(released.withSeparations(listOf(two)), emptyList(), 0, returned = 0))
+        // Dos 3 kits que as conferências e a perda levaram da separação de 6, 1 é o perdido: só 2 conferidos são dela.
+        val six = Separation(id(), 6, 3, cancelled = false, lost = 1)
+        assertEquals(1L, ReceiptPolicy.routed(received = 3, returned = 0, listOf(six), taken = 0, sent = 0))
+    }
+
+    /**
+     * R2-07, decisão de 11/12/2026 (opção (b)): o encerramento é recusado enquanto a 1ª etapa do roteiro do produto tiver kits
+     * separados que nenhuma conferência nem perda levou; a recusa diz quantos e o que fazer. Sem roteiro do produto, nada a
+     * esperar.
+     */
+    @Test fun anUncheckedSeparatedKitInTheRouteHoldsTheClosure() {
+        val routed = released.copy(quantity = 3, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        fun montagem(done: Int, lost: Int = 0) = listOf(StageReport(id(), 1, 0, done, emptyList(), null, now, lost))
+        val two = Separation(id(), 2, 0, cancelled = false)
+        val both = conflict { SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), montagem(2)) }
+        assertEquals("Há 2 kits separados desta OS no roteiro sem conferência: confira-os ou aponte a perda", both.message)
+        val lost = routed.withSeparations(listOf(two.copy(consumed = 1, lost = 1)))
+        val one = conflict { SeparatedKits.requireClosable(lost, montagem(1, lost = 1)) }
+        assertEquals("Há 1 kit separado desta OS no roteiro sem conferência: confira-o ou aponte a perda", one.message)
+        SeparatedKits.requireClosable(routed.withSeparations(listOf(two.copy(consumed = 2, lost = 1))), montagem(1, lost = 1))
+        SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), emptyList())
+        SeparatedKits.requireClosable(released.withSeparations(listOf(two)), emptyList())
+    }
+
     @Test fun recountIsAppliedOrHeldByTheAvailableBalance() {
         val line = ReceiptRevision(UUID.randomUUID(), 10, 8, 2)
         val raised = KitRecount.open(line, 2, 9, "Achados", receivedTotal = 8, capacity = 10, available = 0)

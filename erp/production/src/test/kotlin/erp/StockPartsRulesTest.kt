@@ -10,6 +10,7 @@ import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
+import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.production.domain.StockParts
@@ -166,6 +167,21 @@ class StockPartsRulesTest {
         assertEquals(mapOf(order.id to 25L), routed(packing, mapOf(order.id to 10), progress))
         assertEquals(mapOf(order.id to 10L), routed(order, mapOf(order.id to 10), progress))
         assertEquals(mapOf(order.id to 0L), routed(order, emptyMap(), emptyMap()))
+    }
+
+    /**
+     * R2-07, decisão de 11/12/2026 (opção (b)): as peças dos kits separados que a Montagem tomou sem conferência nem perda saem
+     * da reserva da separação para as usadas ([ProductionOrder.separatedParts]), como as do kit mandado ao terceiro.
+     */
+    @Test fun separatedKitsTheRouteTookUseTheirParts() {
+        val packing = order.copy(productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        // A Montagem tomou 5 dos 6 kits separados: 2 conferidos e 1 perdido saíram da separação; 2 ficam abertos, de 1 Painel.
+        val separation = Separation(UUID.randomUUID(), 6, 3, false, lost = 1)
+        val progress = mapOf(packing.id to listOf(StepTotal(packing.id, 1, 0, 4, lost = 1)))
+        val separations = mapOf(packing.id to listOf(separation))
+        assertEquals(mapOf(part to 2L), ProductionOrder.separatedParts(listOf(packing), progress, separations) { emptyList() })
+        assertEquals(mapOf(separation.id to 2L), SeparatedKits.open(listOf(separation), taken = 5))
+        assertEquals(emptyMap<UUID, Long>(), ProductionOrder.separatedParts(listOf(order), progress, separations) { emptyList() })
     }
 
     /**

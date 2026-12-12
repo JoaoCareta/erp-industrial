@@ -308,6 +308,9 @@ class AssemblyStockService(private val separations: Separations) : AssemblyStock
     override fun close(plant: PlantId, order: UUID) = separations.cancelAll(plant, order)
 
     @Transactional(propagation = MANDATORY)
+    override fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>) = separations.lose(plant, order, lost)
+
+    @Transactional(propagation = MANDATORY)
     override fun receive(plant: PlantId, order: UUID, receipt: UUID, quantity: Int, changeInReceipt: Int) {
         val current = forOrder(plant, order)
         if (current.isEmpty()) return

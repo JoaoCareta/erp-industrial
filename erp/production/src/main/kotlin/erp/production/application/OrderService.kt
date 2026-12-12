@@ -13,6 +13,7 @@ import erp.production.api.PieceInput
 import erp.production.api.ProductionOrders
 import erp.production.api.SeparableOrder
 import erp.production.api.SeparationRoute
+import erp.production.api.StageReport
 import erp.production.domain.MaterialNeed
 import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
@@ -57,11 +58,19 @@ internal fun ProductionSheet.draftOrder(quantity: Int) = ProductionOrder(
     orderPieces(), orderMaterials(quantity), output = orderOutput(), productSteps = productSteps,
 )
 
-/** As [completed], as [assembled] e as [held] (por OS) de cada peça, juntas; a que falta num dos mapas conta zero. */
-private fun orderParts(completed: Map<UUID, Long>, assembled: Map<UUID, Long>, held: Map<UUID, Map<UUID, Long>>): Map<UUID, OrderParts> {
+/**
+ * As [completed], as [assembled], as [held] (por OS) e as [separated] de cada peça, juntas; a que falta num dos mapas conta
+ * zero.
+ */
+private fun orderParts(
+    completed: Map<UUID, Long>,
+    assembled: Map<UUID, Long>,
+    held: Map<UUID, Map<UUID, Long>>,
+    separated: Map<UUID, Long>,
+): Map<UUID, OrderParts> {
     val holding = held.values.flatMap { it.entries }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.sum() }
-    return (completed.keys + assembled.keys + holding.keys).associateWith {
-        OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0), holding.getOrDefault(it, 0))
+    return (completed.keys + assembled.keys + holding.keys + separated.keys).associateWith {
+        OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0), holding.getOrDefault(it, 0), separated.getOrDefault(it, 0))
     }
 }
 
@@ -137,6 +146,7 @@ class OrderService(
             ProductionOrder.completedParts(lots.orders, lots.progress, lots.partsOf),
             ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.separations, lots.partsOf),
             lots.held(),
+            ProductionOrder.separatedParts(lots.orders, lots.progress, lots.separations, lots.partsOf),
         )
     }
 
@@ -209,6 +219,7 @@ class SeparatedKitRoute(
     private val reports: StageReports,
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
+    private val receipts: KitReceiptRepository,
 ) : SeparationRoute {
     /** A OS com as separações e as etapas feitas por terceiros (R1-07): as devolvidas na última etapa das peças fecham kits. */
     private fun routed(plant: PlantId, id: UUID) = external.routed(plant, assembly.separated(plant, orders.required(plant, id)))
@@ -218,4 +229,15 @@ class SeparatedKitRoute(
 
     override fun requireCancellable(plant: PlantId, id: UUID, separation: UUID) =
         SeparatedKits.requireCancellable(routed(plant, id), reports.forOrder(plant, id), separation)
+
+    /**
+     * Depois do apontamento ou do estorno ([reports], os da [order] já com ele) e antes do fato: grava em cada separação ativa
+     * os kits perdidos no roteiro do produto que saem dela ([SeparatedKits.lost], R2-03); sem separação ativa, nada lê.
+     */
+    fun lose(plant: PlantId, order: ProductionOrder, reports: List<StageReport>) {
+        if (order.separations.all { it.cancelled }) return
+        val returned = external.returnedKits(plant, listOf(order.id)).getOrDefault(order.id, 0L)
+        val lost = SeparatedKits.lost(order, reports, receipts.received(plant, order.id), returned)
+        if (lost.isNotEmpty()) assembly.lose(plant, order.id, lost)
+    }
 }

@@ -220,6 +220,8 @@ interface Separations {
 
     fun cancelAll(plant: PlantId, order: UUID)
 
+    fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>)
+
     fun assigned(plant: PlantId, order: UUID, receipt: UUID): Map<UUID, Int>
 
     fun assign(plant: PlantId, order: UUID, separation: UUID, receipt: UUID, quantity: Int)

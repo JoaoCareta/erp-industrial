@@ -317,9 +317,10 @@ interface FinishedStock {
 }
 
 /**
- * Separação de peças para [quantity] kits de uma OS, com os [consumed] que as conferências já levaram. Ela grava o que a OS tinha
- * quando foi feita (R2-07, fora da resposta da API): [assembledBefore], os kits que a 1ª etapa do roteiro do produto já tinha
- * tomado, e [held], por peça, as prontas que ela tirou das que a OS guardava; o resto saiu do livre.
+ * Separação de peças para [quantity] kits de uma OS, com os [consumed] que saíram dela: os que as conferências levaram e os
+ * [lost], perdidos no roteiro do produto (R2-03, decisão de 11/12/2026). Ela grava o que a OS tinha quando foi feita (R2-07,
+ * fora da resposta da API): [assembledBefore], os kits que a 1ª etapa do roteiro do produto já tinha tomado, e [held], por
+ * peça, as prontas que ela tirou das que a OS guardava; o resto saiu do livre.
  */
 data class Separation(
     val id: UUID,
@@ -328,6 +329,7 @@ data class Separation(
     val cancelled: Boolean,
     @get:JsonIgnore val assembledBefore: Int = 0,
     @get:JsonIgnore val held: Map<UUID, Int> = emptyMap(),
+    val lost: Int = 0,
 ) {
     /** Kits separados que ainda aguardam montagem. */
     fun outstanding() = if (cancelled) 0 else quantity - consumed
@@ -352,6 +354,9 @@ interface AssemblyStock {
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
     fun close(plant: PlantId, order: UUID)
+
+    /** Grava, de cada separação ativa da OS em [lost], os kits perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */
+    fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>)
 
     /** A recontagem compromete apenas o acréscimo aprovado. Uma redução devolve até o volume que esta conferência consumiu. */
     fun receive(plant: PlantId, order: UUID, receipt: UUID, quantity: Int, changeInReceipt: Int = quantity)

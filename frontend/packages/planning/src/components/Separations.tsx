@@ -5,7 +5,7 @@ import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { cancelSeparation, separate } from "../api";
-import { separationState, type AssemblyOrder, type Separation } from "../domain/assembly";
+import { separationChecks, separationState, type AssemblyOrder, type Separation } from "../domain/assembly";
 
 type Props = {
   order: AssemblyOrder;
@@ -96,7 +96,7 @@ export function Separations({ order, simulated, separated, cancelled, done }: Re
         <ul>
           {order.separations.map((s) => (
             <li key={s.id}>
-              Separação de {kits(s.quantity)} · Conferidos {s.consumed} · {separationState(s)}
+              Separação de {kits(s.quantity)} · {separationChecks(s)} · {separationState(s)}
               {canWrite && !s.cancelled && s.quantity > s.consumed && (
                 <CancelSeparation orderId={orderId} separation={s} cancelled={cancelled} done={done} />
               )}
