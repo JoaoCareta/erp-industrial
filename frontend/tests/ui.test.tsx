@@ -65,10 +65,10 @@ test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que a
   const menu = within(await screen.findByRole("navigation", { name: "Menu principal" }));
   expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
   await waitFor(() => expect(window.location.search).toBe("?page=team"));
-  expect(window.history.length).toBe(entries);
+  expect(window.history).toHaveLength(entries);
   await click("Engenharia");
   expect(window.location.search).toBe("?page=engineering");
-  expect(window.history.length).toBe(entries + 1);
+  expect(window.history).toHaveLength(entries + 1);
 });
 test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   const logout = vi.fn(),

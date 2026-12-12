@@ -1,7 +1,6 @@
 package erp.access.domain
 
 import erp.shared.kernel.DomainError
-import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 
@@ -35,14 +34,26 @@ class IdentityChange(prior: AdminPerson, input: PersonInput) {
 
 fun requireFreeLogin(taken: Boolean) = ensureNoConflict(!taken) { "Login já cadastrado" }
 
-/** O diretório de identidades já tem o login ou o e-mail noutra conta e não disse qual dos dois. */
-fun identityInUse(): Nothing = conflict("Login ou e-mail em uso")
+/*
+ * O que o diretório de identidades já tem noutra conta (dia na fábrica, A1-13). Cada recusa devolve o erro em vez de
+ * lançá-lo: quem recusa faz o `throw` na própria linha, e o JaCoCo vê como testado o desvio que termina na recusa.
+ */
 
 /** O login já é de outra conta do diretório de identidades, ou o achado lá não é o desta conta. */
-fun loginInUse(): Nothing = conflict("Login em uso")
+fun loginInUse() = DomainError.Conflict("Login em uso")
 
 /** O e-mail já é de outra conta do diretório de identidades. */
-fun emailInUse(): Nothing = conflict("E-mail em uso")
+fun emailInUse() = DomainError.Conflict("E-mail em uso")
+
+/** O diretório de identidades já tem o login ou o e-mail noutra conta e não disse qual dos dois. */
+fun identityInUse() = DomainError.Conflict("Login ou e-mail em uso")
+
+/** O 409 diz qual dos dois está em uso quando as [reasons] do diretório citam só um; citando os dois ou nenhum, os dois. */
+fun identityTaken(reasons: String): DomainError = when (listOf("email", "username").filter { it in reasons }) {
+    listOf("email") -> emailInUse()
+    listOf("username") -> loginInUse()
+    else -> identityInUse()
+}
 
 /** O diretório de identidades recusou o cadastro que passou pelas regras daqui. */
-fun identityRefused(): Nothing = throw DomainError.Invalid("Cadastro recusado pelo diretório")
+fun identityRefused() = DomainError.Invalid("Cadastro recusado pelo diretório")

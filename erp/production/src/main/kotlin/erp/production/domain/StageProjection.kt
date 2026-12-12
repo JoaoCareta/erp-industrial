@@ -126,8 +126,10 @@ class StageProjection(
     }
 
     /** Falso quando [check] nega o [sector]; senão, o que a etapa já dizia. */
-    private fun marked(check: ((String?) -> Boolean)?, sector: String?, current: Boolean?) =
-        if (check?.invoke(sector) == false) false else current
+    private fun marked(check: ((String?) -> Boolean)?, sector: String?, current: Boolean?): Boolean? {
+        if (check?.invoke(sector) == false) return false
+        return current
+    }
 
     companion object {
         /** Quem lê e aponta na fábrica inteira: aponta qualquer etapa e qualquer material da OS. */

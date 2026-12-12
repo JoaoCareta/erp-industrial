@@ -5,8 +5,8 @@ import erp.access.application.DirectoryIdentity
 import erp.access.application.TenantRepository
 import erp.access.domain.TenantRealm
 import erp.access.domain.emailInUse
-import erp.access.domain.identityInUse
 import erp.access.domain.identityRefused
+import erp.access.domain.identityTaken
 import erp.access.domain.loginInUse
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -91,7 +91,7 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
 
     private fun send(request: HttpRequest.Builder, accepted: Set<Int>): HttpResponse<String> {
         val response = exchange(request)
-        if (response.statusCode() !in accepted) refuse(response.statusCode(), reasons(response.body()))
+        if (response.statusCode() !in accepted) throw refusal(response.statusCode(), reasons(response.body()))
         return response
     }
 
@@ -152,8 +152,8 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
             send(request(users(issuer) + "?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(HTTP_OK))
         val found = json.readTree(existing.body())
         // Dia na fábrica A1-13: nenhum usuário com o login, então o 409 da criação veio do e-mail.
-        if (found.isEmpty) emailInUse()
-        val match = found.singleOrNull()?.takeIf { it.correlates(login, accountId) } ?: loginInUse()
+        if (found.isEmpty) throw emailInUse()
+        val match = found.singleOrNull()?.takeIf { it.correlates(login, accountId) } ?: throw loginInUse()
         return match.path("id").asString("").ifBlank { unavailable() }
     }
 
@@ -192,25 +192,20 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
     }
 }
 
-private fun unavailable(): Nothing = throw DomainError.Unavailable("Diretório de identidades indisponível")
+private const val UNAVAILABLE = "Diretório de identidades indisponível"
+
+private fun unavailable(): Nothing = throw DomainError.Unavailable(UNAVAILABLE)
 
 /**
  * Status fora dos aceitos: 400 é cadastro recusado; 409, login ou e-mail em uso, dizendo qual quando as [reasons] do
  * diretório ("User exists with same email", "usernameExistsMessage") citam um só dos dois; o resto, diretório indisponível.
  */
-private fun refuse(status: Int, reasons: String): Nothing {
-    if (status == HTTP_BAD_REQUEST) identityRefused()
-    if (status != HTTP_CONFLICT) unavailable()
-    inUse(reasons)
-}
+private fun refusal(status: Int, reasons: String): DomainError = REFUSALS[status]?.invoke(reasons) ?: DomainError.Unavailable(UNAVAILABLE)
 
-/** O 409 diz qual dos dois está em uso quando as [reasons] citam só um; citando os dois ou nenhum, diz os dois. */
-private fun inUse(reasons: String): Nothing {
-    val cited = listOf("email", "username").filter { it in reasons }
-    if (cited == listOf("email")) emailInUse()
-    if (cited == listOf("username")) loginInUse()
-    identityInUse()
-}
+private val REFUSALS: Map<Int, (String) -> DomainError> = mapOf(
+    HTTP_BAD_REQUEST to { _ -> identityRefused() },
+    HTTP_CONFLICT to { reasons -> identityTaken(reasons) },
+)
 
 /** O login achado é o desta conta: o mesmo usuário e o atributo de correlação com o id dela. */
 private fun JsonNode.correlates(login: String, accountId: UUID): Boolean = path("username").asString("").equals(login, ignoreCase = true) &&

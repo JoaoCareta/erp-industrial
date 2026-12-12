@@ -131,7 +131,11 @@ function shown(text: string): string {
 }
 
 /** `48.2->0` vira `R$ 48,20 → R$ 0,00`. */
-const moneyChange = (change: string) => change.split("->").map(money).join(" → ");
+const moneyChange = (change: string) =>
+  change
+    .split("->")
+    .map((value) => money(value))
+    .join(" → ");
 
 function named(token: string, names: HistoryNames): string {
   const record = [...names.teams, ...names.profiles, ...names.sectors].find((r) => r.id === token);

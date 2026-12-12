@@ -21,6 +21,7 @@ import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
 import erp.production.domain.finishing
+import erp.production.domain.ofReport
 import erp.production.domain.responsible
 import erp.production.domain.stageLanes
 import erp.shared.kernel.DomainError
@@ -52,6 +53,23 @@ class StageProjectionTest {
         listOf(report(0), report(1)), productId = UUID.randomUUID(),
     )
     private val labels = StageSectors(listOf("cut" to "Corte", "paint" to "Pintura", "assm" to "Montagem"))
+
+    /**
+     * Dia na fábrica, A2-15: o estorno vale no setor da etapa do apontamento, visto no Kanban antes de Ordens; quem não vê
+     * a etapa em nenhuma das duas telas, e o apontamento ou a etapa que a OS não tem, dão a OS como ausente.
+     */
+    @Test fun theReversalFollowsTheSectorOfTheReportedStep() {
+        fun scope(vararg sectors: String) = RecordScope(GroupId("grupo"), false, sectors.toSet(), false, fieldPermission = { _, _ -> true })
+        assertEquals(ProductionView.BOARD, ProductionView.reversal(scope("paint"), scope("paint"), "paint"))
+        assertEquals(ProductionView.ORDERS, ProductionView.reversal(scope("cut"), scope("paint"), "paint"))
+        assertThrows<DomainError.NotFound> { ProductionView.reversal(scope("cut"), scope("cut"), "paint") }
+        fun reported(piece: Int, step: Int) = StageReport(UUID.randomUUID(), piece, step, 1, emptyList(), "Ana", Instant.EPOCH)
+        val reports = listOf(reported(0, 1), reported(5, 0), reported(0, 9))
+        assertEquals("paint", labels.ofReport(order, reports, reports[0].requestId))
+        for (missing in reports.drop(1).map { it.requestId } + UUID.randomUUID()) {
+            assertThrows<DomainError.NotFound> { labels.ofReport(order, reports, missing) }
+        }
+    }
 
     /** O "Responsável" da prévia é o autor do apontamento mais recente da etapa que não foi estornado. */
     @Test fun theResponsibleIsTheLatestReportThatWasNotReversed() {
