@@ -22,7 +22,7 @@ import { timeName } from "../packages/shared/src/domain/parameters";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money, moneyText } from "../packages/shared/src/format/money";
-import { displayQuantity, entryCovering } from "../packages/shared/src/format/quantity";
+import { displayQuantity, entryCovering, kits } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
 import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
 import type { Route } from "../packages/shared/src/navigation/routes";
@@ -160,6 +160,13 @@ test("a entrada que cobre a falta soma o estoque negativo", () => {
   expect(entryCovering("0.7", "-0.3")).toBe(1);
   expect(entryCovering("10")).toBe(10);
   expect(entryCovering("0.000001", "-1.999999")).toBe(2);
+});
+
+/** Terceiro dia, T2-04: os kits com separador de milhar, como o resto do sistema mostra os números. */
+test("os kits aparecem com separador de milhar", () => {
+  expect(kits(1)).toBe("1 kit");
+  expect(kits(20)).toBe("20 kits");
+  expect(kits(1000000)).toBe("1.000.000 kits");
 });
 
 describe("rotas na URL", () => {

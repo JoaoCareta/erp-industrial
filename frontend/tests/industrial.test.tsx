@@ -420,6 +420,31 @@ test("a prévia da separação usa primeiro as peças que a OS guarda, depois as
   // Terceiro dia, T2-03: com falta, a separação não tira nenhuma peça: a tabela fica como está, sem livre negativo.
   expect([cell("Reservadas"), cell("Livres")]).toEqual(["8", "4"]);
 });
+/** Terceiro dia, T2-04: a simulação mostra os números grandes com separador de milhar, como o resto do sistema. */
+test("a simulação de separação mostra os números grandes com separador de milhar", async () => {
+  const parts = [{ partId: "p", name: "Parede", perKit: 4, ready: 1200000, reserved: 0, free: 1200000, kits: 300000 }];
+  const fn = vi.fn(async (path: string) => {
+    if (path === "planning/products") return [product];
+    if (path === "stock/materials") return [material];
+    if (path.endsWith("/capacity")) return { kits: 300000, parts };
+    if (path.endsWith("/orders"))
+      return [{ orderId: "os", orderNumber: 7, remaining: 1000000, separations: [], held: {} }];
+    return { asOf: "2026-11-28T12:00:00Z", rows: [] };
+  });
+  show(<PlanningPage sheet={sheet} />, fn, ["planning.write", "stock.read"]);
+  const cell = (label: string) => document.querySelector(`td[data-label="${label}"]`)?.textContent;
+  expect(await screen.findByText("Físico 1.200.000 · 4 por kit")).toBeTruthy();
+  await field("OS da montagem", "os");
+  await field("Kits para simular", "1000000");
+  await send("Simular separação");
+  expect(await screen.findByText("Faltam 2.800.000 peças de Parede.")).toBeTruthy();
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["0", "1.200.000"]);
+  fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
+  await field("Kits para simular", "1000");
+  await send("Simular separação");
+  await screen.findByText("Capacidade depois de separar: 299.000 kits");
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["0→após separar 4.000", "1.200.000→após separar 1.196.000"]);
+});
 test("consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura", async () => {
   let fail = true;
   const m = mock((path) => {

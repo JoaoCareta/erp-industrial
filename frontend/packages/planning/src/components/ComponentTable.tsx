@@ -1,16 +1,17 @@
 import React from "react";
+import { displayInteger } from "@erp/shared/format/quantity";
 import { fromFree, type Capacity, type Held } from "../domain/assembly";
 
 function Comparison({ before, after }: Readonly<{ before: number; after: number | null }>) {
   return (
     <span className="piece-comparison">
-      <span>{before}</span>
+      <span>{displayInteger(before)}</span>
       {after !== null && (
         <>
           <span aria-hidden="true">→</span>
           <span>
             <span className="sr-only">após separar </span>
-            {after}
+            {displayInteger(after)}
           </span>
         </>
       )}
@@ -43,7 +44,7 @@ export function ComponentTable({
             <th scope="row">
               {p.name}
               <small>
-                Físico {p.ready} · {p.perKit} por kit
+                Físico {displayInteger(p.ready)} · {displayInteger(p.perKit)} por kit
               </small>
             </th>
             <td data-label="Reservadas">
