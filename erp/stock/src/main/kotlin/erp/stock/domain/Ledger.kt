@@ -2,6 +2,7 @@ package erp.stock.domain
 
 import erp.shared.kernel.OrderLabel
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
@@ -100,18 +101,19 @@ class MaterialLedger(
     }
 
     /**
-     * "Não dá para estornar 200 UN: 20 UN estão reservadas para a OS-0001 (disponível: 180 UN)"; sem reserva, o estorno passa
-     * do disponível que a baixa da produção deixou: "Não dá para estornar 200 UN: o disponível é 150 UN".
+     * "Não dá para estornar 200 UN: 20 UN estão reservadas para a OS-0001 (disponível: 180 UN)", com as OS em ordem
+     * ("para as OS-0001, OS-0003 e OS-0005", R1-06); sem reserva, o estorno passa do disponível que a baixa da produção
+     * deixou: "Não dá para estornar 200 UN: o disponível é 150 UN".
      */
     private fun reversalRefusal(asked: Quantity): String {
         val refused = "Não dá para estornar ${shown(asked)}"
         if (reserved <= Quantity.ZERO) return "$refused: o disponível é ${shown(available)}"
         val held = if (reserved == Quantity.of(BigDecimal.ONE)) "está reservada" else "estão reservadas"
-        val orders = holders().filter { it.quantity > Quantity.ZERO }.mapNotNull { it.number?.let(OrderLabel::of) }
+        val orders = holders().filter { it.quantity > Quantity.ZERO }.mapNotNull { it.number }.sorted().map(OrderLabel::of)
         val target = when (orders.size) {
             0 -> ""
             1 -> " para a ${orders.single()}"
-            else -> " para as ${orders.joinToString(" e ")}"
+            else -> " para as ${Text.series(orders)}"
         }
         return "$refused: ${shown(reserved)} $held$target (disponível: ${shown(available)})"
     }

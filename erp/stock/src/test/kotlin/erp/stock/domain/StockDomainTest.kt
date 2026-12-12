@@ -271,7 +271,7 @@ class StockDomainTest {
 
     /**
      * Dia na fábrica, A1-25: o estorno recusado pela reserva diz quanto se pediu, quanto está reservado e para qual OS, e o
-     * disponível; a OS que a Produção não numerou fica fora da lista.
+     * disponível; a OS que a Produção não numerou fica fora da lista, e as OS vão em ordem (R1-06).
      */
     @Test fun aReversalRefusedByTheReserveSaysWhatIsHeldAndForWhichOrder() {
         val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("200"), null)
@@ -293,6 +293,11 @@ class StockDomainTest {
             refusal("1", listOf(Holding(7, q("1")), Holding(null, q("0")))),
         )
         assertEquals("Não dá para estornar 200 PL: 1 PL está reservada (disponível: 199 PL)", refusal("1", emptyList()))
+        // Dia na fábrica, R1-06: as OS vão em ordem, com vírgula e "e" só antes da última.
+        assertEquals(
+            "Não dá para estornar 200 PL: 21 PL estão reservadas para as OS-0001, OS-0003 e OS-0005 (disponível: 179 PL)",
+            refusal("21", listOf(Holding(5, q("7")), Holding(1, q("7")), Holding(3, q("7")))),
+        )
     }
 
     /**
