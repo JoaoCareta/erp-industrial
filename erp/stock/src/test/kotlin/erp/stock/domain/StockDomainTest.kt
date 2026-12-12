@@ -331,7 +331,6 @@ class StockDomainTest {
         assertEquals(emptyList<ReservationLine>(), reservable(listOf(line(material, "1")), negative, partial = true))
     }
 
-    /** Preço total, 11/12/2026: o físico ao preço em uso, em centavos; sem preço ou com o custo calculado, nenhum valor. */
     /** Dia na fábrica, R1-04: o estorno de uma compra traz a compra da entrada que desfaz, como a própria entrada. */
     @Test fun aPurchaseReversalNamesThePurchaseOfTheEntryItUndoes() {
         fun movement(kind: MovementKind, source: Movement? = null) =
@@ -354,6 +353,7 @@ class StockDomainTest {
         assertEquals(listOf(null, null, bought, other, null), shown.map { it.sourcePurchase })
     }
 
+    /** Preço total, 11/12/2026: o físico ao preço em uso, em centavos; sem preço ou com o custo calculado, nenhum valor. */
     @Test fun theStockValueIsThePhysicalAtThePriceInUse() {
         val typed = PriceInUse(Money.of(BigDecimal("117.10")), PriceSource.TYPED, LocalDate.parse("2026-12-10"))
         assertEquals(Money.of(BigDecimal("351.30")), StockValue.of(q("3"), typed))
