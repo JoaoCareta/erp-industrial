@@ -5732,7 +5732,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Material baixado ao custo gravado e minutos × R$/hora das etapas; só para quem vê o custo das OS */
+                /** @description Material baixado ao custo gravado, minutos × R$/hora das etapas e serviço reconhecido dos terceiros; só para quem vê o custo das OS */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -5743,6 +5743,8 @@ export interface paths {
                             unitCosts: {
                                 [key: string]: string;
                             };
+                            /** @description Serviço reconhecido dos lotes de terceiro da OS (preço unitário × devolvidas), já somado em total */
+                            service: string;
                         };
                     };
                 };

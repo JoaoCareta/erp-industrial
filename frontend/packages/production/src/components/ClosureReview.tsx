@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { parseDecimal } from "@erp/shared/domain/decimal";
-import { moneyText, plusLines } from "@erp/shared/format/money";
+import { money, moneyText, plusLines } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -65,8 +65,11 @@ function ReviewTable({ rows, change }: Readonly<{ rows: ClosureRow[]; change: (i
   );
 }
 
-/** O custo calculado do encerramento e o custo médio de cada material da OS (dia na fábrica, A2-24). */
-type ClosureCost = { total: string; unitCosts: Record<string, string> };
+/**
+ * O custo calculado do encerramento, o custo médio de cada material da OS (dia na fábrica, A2-24) e o serviço reconhecido dos
+ * terceiros, que já está no total (R1-07).
+ */
+type ClosureCost = { total: string; unitCosts: Record<string, string>; service: string };
 
 /** O custo calculado pelo servidor mais a perda digitada pelo custo médio, com duas casas. */
 function withLosses(estimate: ClosureCost, losses: Consumption[] | string): string {
@@ -76,8 +79,9 @@ function withLosses(estimate: ClosureCost, losses: Consumption[] | string): stri
 }
 
 /**
- * O custo total apurado do intermediário, já com o que o ERP calcula (material baixado ao custo médio, perda do encerramento e
- * minutos × R$/hora das etapas), que acompanha a perda digitada até a pessoa alterá-lo (dia na fábrica, A2-24).
+ * O custo total apurado do intermediário, já com o que o ERP calcula (material baixado ao custo médio, perda do encerramento,
+ * minutos × R$/hora das etapas e serviço dos terceiros, R1-07), que acompanha a perda digitada até a pessoa alterá-lo (dia na
+ * fábrica, A2-24). A parcela do serviço aparece depois que o calculado chega.
  */
 function ClosureCostField({
   orderId,
@@ -94,7 +98,8 @@ function ClosureCostField({
         <AmountInput value={typed ?? (cost ? moneyText(withLosses(cost, losses)) : "")} onValue={type} />
       </label>
       <small>
-        Calculado pelo ERP: material baixado ao custo médio, perda do encerramento e minutos × R$/hora das etapas.
+        Calculado pelo ERP: material baixado ao custo médio, perda do encerramento, minutos × R$/hora das etapas e
+        serviço reconhecido dos terceiros{cost && ` (${money(cost.service)})`}.
       </small>
     </div>
   );

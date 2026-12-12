@@ -371,7 +371,8 @@ class SubproductOrderFlowTest @Autowired constructor(
      * a R$ 39,60 e 0,6 L de tinta a R$ 30,00), os minutos da pintura (4 placas, 3 boas e 1 perdida, × 10 min) a R$ 30,00/h e a
      * perda do encerramento (0,1 L de tinta): R$ 196,40 antes da perda e R$ 199,40 com ela. Quem vê custos lê o calculado sem a
      * perda e o custo médio dos materiais, para somar a perda digitada; o PCP, que encerra sem ver custos, não lê o valor nem o
-     * informa, e o encerramento dele grava o calculado. A OS de kits não tem custo de encerramento a ler (404).
+     * informa, e o encerramento dele grava o calculado. Sem terceiros (a peça do subproduto não vai a eles), o serviço é R$ 0,00.
+     * A OS de kits não tem custo de encerramento a ler (404).
      */
     @Test fun closingTheSubproductOrderRecordsTheCalculatedCost() {
         val painting = RouteStep("Pintura", parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = BigDecimal.TEN)))
@@ -388,7 +389,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         val pcp = person("PCP", "orders.open", "orders.close")
         assertEquals(403, mvc.get("$orders/$id/closure-cost") { with(pcp) }.andReturn().response.status)
         val estimate = read("$orders/$id/closure-cost")
-        assertEquals("196.40", estimate["total"].stringValue())
+        assertEquals(listOf("196.40", "0.00"), listOf(estimate["total"].stringValue(), estimate["service"].stringValue()))
         publishVillage()
         val kits = UUID.randomUUID().also { ok(put("$orders/$it", mapOf("productId" to village.id, "version" to 1, "quantity" to 10))) }
         assertEquals(404, mvc.get("$orders/$kits/closure-cost") { with(admin) }.andReturn().response.status)

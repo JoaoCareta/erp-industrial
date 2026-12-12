@@ -10,6 +10,7 @@ import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
+import erp.production.api.PartnerStep
 import erp.production.api.StageReport
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
@@ -198,6 +199,22 @@ class ProductionRulesTest {
         val order = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = emptyList())
         assertEquals("672.48", ClosureCost.of(order, listOf(painted), rows, emptyList(), emptyMap()).toString())
         assertEquals("673.66", ClosureCost.of(order, listOf(painted), rows, loss, emptyMap()).toString())
+    }
+
+    /**
+     * Dia na fábrica, R1-07 (decisão de 11/12): o serviço reconhecido dos lotes de terceiro da OS entra inteiro no custo apurado.
+     * Os R$ 672,48 do R2-04 com R$ 7,50 de pintura terceirizada (3 peças devolvidas a R$ 2,50) e R$ 2,00 de lixa (1 a R$ 2,00)
+     * dão R$ 681,98.
+     */
+    @Test fun theRecognizedServiceOfThePartnersEntersTheClosureCost() {
+        val painted = StageReport(id(), 0, 0, 14, emptyList(), null, now)
+        val rows = mapOf(painted.requestId to listOf(ReportMaterial(id(), q("1"), q("1"), UnitCost.of("672.4849".toBigDecimal()))))
+        val painting = PartnerStep(0, 1, 4, 3, 1, Money.of("7.50".toBigDecimal()))
+        val sanding = PartnerStep(0, 2, 1, 1, 0, Money.of(BigDecimal(2)))
+        val order = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = emptyList())
+            .withPartners(listOf(painting, sanding))
+        assertEquals("9.50", ClosureCost.service(order).toString())
+        assertEquals("681.98", ClosureCost.of(order, listOf(painted), rows, emptyList(), emptyMap()).toString())
     }
 
     /**
