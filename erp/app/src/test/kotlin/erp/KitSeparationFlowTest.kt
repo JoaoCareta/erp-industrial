@@ -280,6 +280,31 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(2, choice(released(2))["remaining"].intValue())
     }
 
+    /**
+     * R1-07, decisão de 11/12/2026: a remessa por kit leva as Paredes prontas que a OS guarda, como os kits conferidos. A OS de 3
+     * kits recebeu do Estoque as 12 Paredes; mandar 2 kits à Montagem externa passa 8 delas a "Usadas na montagem" e deixa 4
+     * reservadas. O terceiro devolve os 2, a OS monta, embala e confere o 3º e encerra: nenhuma Parede volta ao livre como
+     * "Sobra da OS".
+     */
+    @Test fun kitsSentToAPartnerTakeTheOrdersReadyParts() {
+        publish()
+        opening(12)
+        val order = released(3)
+        assertEquals(listOf(12L, 12L, 0L, 0L, 0L), stock())
+        val shipment = "$units/outsourcing/${UUID.randomUUID()}"
+        val lot = mapOf("orderId" to order, "contractUnit" to "kit", "quantity" to 2, "partner" to "Montagem externa", "unitPrice" to "2")
+        send(shipment, lot + ("date" to "2026-11-26"))
+        assertEquals(listOf(4L, 4L, 0L, 8L, 0L), stock())
+        send("$shipment/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 2, "lost" to 0, "note" to "Entregues"))
+        assertEquals(listOf(4L, 4L, 0L, 8L, 0L), stock())
+        report(order, 1, 0, 1)
+        report(order, 1, 1, 1)
+        receive(order, 1)
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+    }
+
     private companion object {
         const val USED = "A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
     }

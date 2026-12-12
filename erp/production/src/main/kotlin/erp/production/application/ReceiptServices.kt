@@ -53,7 +53,7 @@ class ReceiptService(
     private fun kits(plant: PlantId, order: OrderView, lost: Int): FinishedBalance {
         val received = receipts.received(plant, order.id)
         val stock = Quantity.of(finished.balance(plant, order.productId).available.toBigDecimal())
-        return FinishedBalance.of(order.quantity, received, stock, lost)
+        return ReceiptPolicy.balance(order.quantity, received, stock, lost)
     }
 
     private fun balance(plant: PlantId, order: ProductionOrder, reported: List<StageReport>) =

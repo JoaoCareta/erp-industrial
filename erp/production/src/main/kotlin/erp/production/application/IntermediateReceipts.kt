@@ -44,7 +44,7 @@ class IntermediateReceipts(
         val lost = entries.sumOf { it.lost }
         val ordered = (LotYield.attainable(order, reports) + RoutingProgress.readyExcess(order, reports)).toInt()
         val missing = order.closedAt == null && !costs.hasEstimate(plant, order.id)
-        return FinishedBalance.of(ordered, received, internal.available(plant, output.materialId), lost).copy(estimateMissing = missing)
+        return ReceiptPolicy.balance(ordered, received, internal.available(plant, output.materialId), lost).copy(estimateMissing = missing)
     }
 
     /** Uma repetição idempotente ou uma conferência recusada pela [ReceiptPolicy] não grava nem publica. */

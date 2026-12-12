@@ -66,8 +66,8 @@ class ProductionRulesTest {
 
     @Test fun theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits() {
         val ten = Quantity.of(BigDecimal.TEN)
-        assertEquals(FinishedBalance(6, 3, ten, 1, false), FinishedBalance.of(10, 6, ten, 1))
-        assertEquals(FinishedBalance(6, 4, Quantity.of(BigDecimal.ONE), 0, false), FinishedBalance.of(10, 6, Quantity.of(BigDecimal.ONE)))
+        assertEquals(FinishedBalance(6, 3, ten, 1, false), ReceiptPolicy.balance(10, 6, ten, 1))
+        assertEquals(FinishedBalance(12, 0, ten, 0, false), ReceiptPolicy.balance(10, 12, ten, 0))
         assertEquals(7L, released.receivable(withPartners = 3))
     }
 
@@ -486,10 +486,10 @@ class ProductionRulesTest {
         assertEquals(0L, ReceiptPolicy.unchecked(routed, received = 0, returned = 0, listOf(two), finished = 0))
         assertEquals(2L, ReceiptPolicy.unchecked(released, received = 0, returned = 0, listOf(two), finished = 0))
         // Os kits que a 1ª etapa tomou depois da separação são dela e levam as peças dela, não as da OS.
-        assertEquals(0L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 2))
-        assertEquals(1L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 3))
+        assertEquals(0L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 2, sent = 0))
+        assertEquals(1L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 3, sent = 0))
         val later = two.copy(assembledBefore = 2)
-        assertEquals(2L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(later), taken = 2))
+        assertEquals(2L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(later), taken = 2, sent = 0))
         assertEquals(mapOf(later.id to 1L), SeparatedKits.used(listOf(later), taken = 3))
         // As casinhas cortadas já fecham 4 dos 5 kits (2 por kit): cabe separar só 1.
         val cut = listOf(report(0, 0, 8))

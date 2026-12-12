@@ -230,14 +230,11 @@ data class StageTotal(
     val quantity get() = cards.fold(Quantity.ZERO) { sum, card -> sum + card.quantity }
 }
 
-/** O saldo da conferência; [estimateMissing]: falta a estimativa que a conferência do intermediário exige (A2-20). */
-data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int, val estimateMissing: Boolean) {
-    companion object {
-        /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido; o excedente conferido não deixa negativo. */
-        fun of(ordered: Int, received: Int, stock: Quantity, lost: Int = 0) =
-            FinishedBalance(received, (ordered - received - lost).coerceAtLeast(0), stock, lost, false)
-    }
-}
+/**
+ * O saldo da conferência, contado pela Produção (`ReceiptPolicy.balance`); [estimateMissing]: falta a estimativa que a conferência
+ * do intermediário exige (A2-20).
+ */
+data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int, val estimateMissing: Boolean)
 
 /**
  * A OS na separação do Planejamento: as prontas do estoque que ela guarda, por peça cadastrada ([held], A2-26), que a separação
@@ -353,6 +350,12 @@ interface ExternalKitBacklog {
 
     /** As etapas feitas por terceiros em cada uma das [orders] (R1-07), numa leitura; a OS sem remessa por etapa fica fora do mapa. */
     fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
+
+    /**
+     * Os kits mandados a terceiros na remessa por kit (lotes e complementos) de cada uma das [orders], numa leitura: levam as
+     * peças prontas da OS, como os conferidos (R1-07, decisão de 11/12/2026). A OS sem remessa por kit fica fora do mapa.
+     */
+    fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 }
 
 /** Campo protegido de uma tela de produção; a permissão de cada um depende da tela (`orders.data.*` ou `board.data.*`). */

@@ -145,7 +145,7 @@ class StockPartsRulesTest {
      */
     @Test fun packedKitsTakeTheirPartsWhetherCheckedOrNot() {
         fun routed(received: Int, taken: Long, returned: Long = 0, separations: List<Separation> = emptyList()) =
-            ReceiptPolicy.routed(received, returned, separations, taken)
+            ReceiptPolicy.routed(received, returned, separations, taken, sent = 0)
         assertEquals(19L, routed(received = 0, taken = 19))
         assertEquals(19L, routed(received = 8, taken = 19))
         val separated = listOf(Separation(UUID.randomUUID(), 6, 5, false))
@@ -161,9 +161,46 @@ class StockPartsRulesTest {
         // R2-03: o kit perdido na 1ª etapa do roteiro do produto também levou as peças.
         assertEquals(27L, ReceiptPolicy.taken(packing, listOf(StepTotal(order.id, 1, 0, 25, lost = 2), StepTotal(order.id, 1, 1, 20, 3))))
         val progress = mapOf(order.id to steps)
-        assertEquals(mapOf(order.id to 25L), ReceiptPolicy.routed(listOf(packing), mapOf(order.id to 10), emptyMap(), emptyMap(), progress))
-        assertEquals(mapOf(order.id to 10L), ReceiptPolicy.routed(listOf(order), mapOf(order.id to 10), emptyMap(), emptyMap(), progress))
-        assertEquals(mapOf(order.id to 0L), ReceiptPolicy.routed(listOf(order), emptyMap(), emptyMap(), emptyMap(), emptyMap()))
+        fun routed(on: ProductionOrder, received: Map<UUID, Int>, progress: Map<UUID, List<StepTotal>>) =
+            ReceiptPolicy.routed(listOf(on), received, emptyMap(), emptyMap(), emptyMap(), progress)
+        assertEquals(mapOf(order.id to 25L), routed(packing, mapOf(order.id to 10), progress))
+        assertEquals(mapOf(order.id to 10L), routed(order, mapOf(order.id to 10), progress))
+        assertEquals(mapOf(order.id to 0L), routed(order, emptyMap(), emptyMap()))
+    }
+
+    /**
+     * R1-07, decisão de 11/12/2026: os kits mandados a terceiros na remessa por kit (lotes e complementos) levam as peças prontas
+     * da OS como os conferidos. Os que voltaram e foram conferidos contam uma vez só, entre os mandados, e os montados com as
+     * peças de uma separação saem por ela.
+     */
+    @Test fun kitsSentToAPartnerTakeTheOrdersPartsLikeCheckedOnes() {
+        fun routed(received: Int, returned: Long, sent: Long) = ReceiptPolicy.routed(
+            listOf(order),
+            mapOf(order.id to received),
+            mapOf(order.id to returned),
+            mapOf(order.id to sent),
+            emptyMap(),
+            emptyMap(),
+        )[order.id]
+        assertEquals(10L, routed(received = 6, returned = 0, sent = 4))
+        assertEquals(10L, routed(received = 10, returned = 4, sent = 4))
+        assertEquals(4L, routed(received = 0, returned = 0, sent = 4))
+        // Dos 5 mandados, os 4 que o terceiro devolveu montados com as peças da separação saem por ela; com roteiro do produto,
+        // os mandados somam-se aos que a Montagem tomou.
+        val separated = listOf(Separation(UUID.randomUUID(), 6, 5, false))
+        assertEquals(1L, ReceiptPolicy.routed(received = 5, returned = 4, separated, taken = 0, sent = 5))
+        assertEquals(5L, ReceiptPolicy.routed(received = 3, returned = 2, emptyList(), taken = 3, sent = 2))
+        // 95 concluídas e 5 prontas do estoque: 90 kits conferidos deixam 10 de sobra; com 10 kits no terceiro, nada sobra
+        // nem fica guardado.
+        val received = order.copy(stockParts = listOf(stock(3, 5)))
+        val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
+        fun kits(sent: Long) =
+            ReceiptPolicy.routed(listOf(received), mapOf(received.id to 90), emptyMap(), mapOf(received.id to sent), emptyMap(), progress)
+        fun left(sent: Long) = ProductionOrder.leftoverParts(received, progress, kits(sent), emptyList()) { emptyList() }
+        assertEquals(mapOf(part to 10L), left(sent = 0))
+        assertEquals(emptyMap<UUID, Long>(), left(sent = 10))
+        val held = ProductionOrder.heldParts(listOf(received), progress, kits(10), emptyMap()) { emptyList() }
+        assertEquals(mapOf(part to 0L), held[received.id])
     }
 
     @Test fun needIsTheLotNotYetStarted() {

@@ -65,7 +65,10 @@ private fun orderParts(completed: Map<UUID, Long>, assembled: Map<UUID, Long>, h
     }
 }
 
-/** As OS de kits com o que as peças delas leem: o avanço, os kits do roteiro, as separações e a peça de cada linha. */
+/**
+ * As OS de kits com o que as peças delas leem: o avanço, os kits que levam as peças do roteiro (com os mandados a terceiros na
+ * remessa por kit, R1-07), as separações e a peça de cada linha.
+ */
 private class Lots(
     val orders: List<ProductionOrder>,
     val progress: Map<UUID, List<StepTotal>>,
@@ -175,7 +178,8 @@ class OrderService(
         val partsOf = { order: ProductionOrder -> legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId } }
         val ids = reported.map { it.id }
         val separations = assembly.forOrders(plant, ids)
-        val kits = ReceiptPolicy.routed(reported, received, external.returnedKits(plant, ids), separations, progress)
+        val returned = external.returnedKits(plant, ids)
+        val kits = ReceiptPolicy.routed(reported, received, returned, external.sentKits(plant, ids), separations, progress)
         return Lots(reported, progress, kits, separations, partsOf)
     }
 }

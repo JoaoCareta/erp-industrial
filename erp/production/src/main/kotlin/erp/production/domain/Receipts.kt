@@ -1,8 +1,10 @@
 package erp.production.domain
 
+import erp.production.api.FinishedBalance
 import erp.production.api.OrderStatus
 import erp.production.api.StageReport
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -146,6 +148,10 @@ object SeparatedKits {
 
 /** Conferência física do que a OS produziu: kits acabados ou unidades de intermediário. */
 object ReceiptPolicy {
+    /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido; o excedente conferido não deixa negativo. */
+    fun balance(ordered: Int, received: Int, stock: Quantity, lost: Int) =
+        FinishedBalance(received, (ordered - received - lost).coerceAtLeast(0), stock, lost, false)
+
     /** Kits perdidos no roteiro do produto (R2-02): não chegam à conferência, e "Por conferir" não os conta. */
     fun lostKits(order: ProductionOrder, reports: List<StageReport>): Int =
         RoutingProgress.balances(order, reports).getOrNull(order.pieces.size).orEmpty().sumOf { it.lost }.toInt()
@@ -165,16 +171,18 @@ object ReceiptPolicy {
         finished + (if (order.productSteps.isEmpty()) SeparatedKits.of(separations) else 0) - (received - returned)
 
     /**
-     * Kits que o roteiro da própria OS montou, e cujas peças saem do estoque de peças: os conferidos ([received]) sem os que
-     * voltaram de terceiros ([returned]) e os que as [separations] montaram, que saem por elas; e, com roteiro do produto, os que
-     * a 1ª etapa dele tomou ([taken]), conferidos ou não: o kit montado não volta a ser peças soltas, nem a conferência corrigida
-     * para menos as devolve (A2-30, R2-07). Dos tomados saem os das separações ([SeparatedKits.used]), que levam as peças delas.
+     * Kits que levam as peças do roteiro da OS, que saem do estoque de peças: os conferidos ([received]) sem os que voltaram de
+     * terceiros ([returned]) e mais os mandados a terceiros na remessa por kit ([sent], lotes e complementos: levam as prontas da
+     * OS como os conferidos, R1-07, decisão de 11/12/2026), menos os que as [separations] montaram, que saem por elas, também os
+     * que o terceiro devolveu. Com roteiro do produto, vale o maior entre essa conta e os que a 1ª etapa dele tomou ([taken])
+     * mais os mandados: o kit tomado, conferido ou não, não volta a ser peças soltas, nem a conferência corrigida para menos as
+     * devolve (A2-30, R2-07); dos tomados saem os das separações ([SeparatedKits.used]), que levam as peças delas.
      */
-    fun routed(received: Int, returned: Long, separations: List<Separation>, taken: Long): Long = maxOf(
-        0,
-        received - returned - separations.sumOf { it.consumed.toLong() },
-        taken - SeparatedKits.used(separations, taken).values.sum(),
-    )
+    fun routed(received: Int, returned: Long, separations: List<Separation>, taken: Long, sent: Long): Long {
+        val checked = received - returned - separations.sumOf { it.consumed.toLong() } + sent
+        val assembled = if (taken > 0) taken - SeparatedKits.used(separations, taken).values.sum() + sent else 0
+        return maxOf(0, checked, assembled)
+    }
 
     /**
      * Kits que a 1ª etapa do roteiro do produto tomou, pelo apontado em cada etapa ([progress]): os concluídos e os perdidos nela,
@@ -184,18 +192,24 @@ object ReceiptPolicy {
         .filter { order.productSteps.isNotEmpty() && it.piece == order.pieces.size && it.step == 0 }.sumOf { it.amount + it.lost }
 
     /**
-     * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]), as [separations] e o apontado
-     * em cada etapa ([progress]) dela.
+     * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]), os kits mandados a terceiros
+     * ([sent]), as [separations] e o apontado em cada etapa ([progress]) dela; a OS que falta num mapa conta zero nele.
      */
     fun routed(
         orders: List<ProductionOrder>,
         received: Map<UUID, Int>,
         returned: Map<UUID, Long>,
+        sent: Map<UUID, Long>,
         separations: Map<UUID, List<Separation>>,
         progress: Map<UUID, List<StepTotal>>,
     ): Map<UUID, Long> = orders.associate { order ->
-        val taken = taken(order, progress[order.id].orEmpty())
-        order.id to routed(received[order.id] ?: 0, returned[order.id] ?: 0, separations[order.id].orEmpty(), taken)
+        order.id to routed(
+            received.getOrDefault(order.id, 0),
+            returned.getOrDefault(order.id, 0L),
+            separations.getOrDefault(order.id, emptyList()),
+            taken(order, progress.getOrDefault(order.id, emptyList())),
+            sent.getOrDefault(order.id, 0L),
+        )
     }
 
     /** Intermediário: o que o roteiro terminou ([finished]) além do que as conferências [entries] aprovaram e perderam. */
