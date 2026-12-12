@@ -4,6 +4,7 @@ import { KITS_MAX, KITS_RANGE, kits } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useNavigate, useAllowed } from "@erp/shared/session/PlantSession";
+import { quiet } from "@erp/shared/ui/forms";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths } from "../api";
 import {
@@ -72,6 +73,8 @@ function SimulationForm({ order, count, input, change, simulate }: Readonly<Form
           required
           disabled={!order}
           value={count}
+          aria-invalid={outOfRange(count) || undefined}
+          onInvalid={quiet(outOfRange(count))}
           onChange={(e) => change(e.target.value)}
         />
       </label>

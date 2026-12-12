@@ -85,11 +85,16 @@ test("Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits
   // A2-32: o zero também diz a faixa, não só o balão do navegador.
   await field("Kits para simular", "0");
   expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 kits.");
+  // Terceiro dia, Q2-05: com a frase na tela, o campo vem marcado e a bolha do navegador não abre por cima.
+  expect(kits.getAttribute("aria-invalid")).toBe("true");
+  expect(fireEvent(kits, new Event("invalid", { cancelable: true }))).toBe(false);
   await field("Kits para simular", "1000001");
   expect(kits.validity.rangeOverflow).toBe(true);
+  expect(kits.getAttribute("aria-invalid")).toBe("true");
   expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 kits.");
   await field("Kits para simular", "1000000");
   expect(kits.validity.valid).toBe(true);
+  expect(kits.getAttribute("aria-invalid")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
