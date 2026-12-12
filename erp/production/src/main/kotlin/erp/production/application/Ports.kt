@@ -172,7 +172,11 @@ interface RecountRepository {
 
     fun find(plant: PlantId, order: UUID, id: UUID): StoredRecount?
 
+    /** As correções da [revision] da conferência [receipt], da mais nova para a mais antiga: só uma não foi substituída (T2-11). */
+    fun ofRevision(plant: PlantId, order: UUID, receipt: UUID, revision: Int): List<StoredRecount>
+
     fun insert(plant: PlantId, order: UUID, id: UUID, recount: KitRecount, actor: Actor)
 
-    fun resolve(plant: PlantId, order: UUID, id: UUID, reason: String, actor: Actor)
+    /** Fecha a divergência no [state]: aplicada na conciliação ou substituída pela recontagem refeita (T2-11). */
+    fun resolve(plant: PlantId, order: UUID, id: UUID, reason: String, actor: Actor, state: RecountState)
 }

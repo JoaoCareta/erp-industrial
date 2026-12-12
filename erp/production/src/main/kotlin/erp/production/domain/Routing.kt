@@ -81,10 +81,12 @@ object RoutingProgress {
             route(index, piece.steps, order.quantity.toLong() * piece.perKit - stock.values.sum(), stock)
         }
         if (order.productSteps.isEmpty()) return pieces
-        // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam.
+        // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam. T2-09: os
+        // mandados ao terceiro na remessa por kit levam as prontas e saem dela, como as peças mandadas saem da etapa (R1-07).
         val kits = kits(order, pieces)
         val separated = minOf(SeparatedKits.of(order.separations), maxOf(0, order.quantity - kits))
-        return pieces + listOf(SeparatedKits.waiting(order, separated, route(order.pieces.size, order.productSteps, kits + separated)))
+        val start = kits - minOf(order.sentKits, kits) + separated
+        return pieces + listOf(SeparatedKits.waiting(order, separated, route(order.pieces.size, order.productSteps, start)))
     }
 
     /** Kits que as peças da OS já terminaram ([kits]), pelos apontamentos [reports]. */

@@ -10,7 +10,8 @@ import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { correctInternalEstimate, costPaths, estimateInternalCost, type Valuation } from "../api";
 
-type Props = { orderId: string; unitCode: string; canEstimate: boolean; revision: number };
+/** [onEstimated]: quem mais lê a estimativa, como a conferência do intermediário, relê depois do registro (T2-08). */
+type Props = { orderId: string; unitCode: string; canEstimate: boolean; revision: number; onEstimated?: () => void };
 type Result = ReturnType<typeof useRead<Valuation>>;
 
 /** Correção da estimativa, só do administrador e só com a OS aberta: o motivo vai para a auditoria. */
@@ -102,7 +103,13 @@ function Costed({ cost, unitCode }: Readonly<{ cost: Valuation & { estimatedUnit
   );
 }
 
-function CostBody({ orderId, unitCode, canEstimate, result }: Readonly<Omit<Props, "revision"> & { result: Result }>) {
+function CostBody({
+  orderId,
+  unitCode,
+  canEstimate,
+  onEstimated,
+  result,
+}: Readonly<Omit<Props, "revision"> & { result: Result }>) {
   const api = useApi();
   const cost = result.value;
   if (cost === "error")
@@ -132,7 +139,10 @@ function CostBody({ orderId, unitCode, canEstimate, result }: Readonly<Omit<Prop
               { name: "source", label: "Origem da estimativa", maxLength: 500, defaultValue: cost.suggestion?.source },
             ]}
             submit={(_, v) => estimateInternalCost(api, orderId, v)}
-            done={result.refresh}
+            done={() => {
+              result.refresh();
+              onEstimated?.();
+            }}
           />
         </EntryArea>
       )}
@@ -144,13 +154,19 @@ function CostBody({ orderId, unitCode, canEstimate, result }: Readonly<Omit<Prop
 }
 
 /** A diferença do fechamento alcança os consumos já vinculados e o valor do saldo remanescente. */
-export function IntermediateCost({ orderId, unitCode, canEstimate, revision }: Readonly<Props>) {
+export function IntermediateCost({ orderId, unitCode, canEstimate, revision, onEstimated }: Readonly<Props>) {
   const api = useApi();
   const result = useRead<Valuation>(api, costPaths.internalOrder(orderId), revision);
   return (
     <section className="internal-output no-print">
       <h2>Custeio da produção interna</h2>
-      <CostBody orderId={orderId} unitCode={unitCode} canEstimate={canEstimate} result={result} />
+      <CostBody
+        orderId={orderId}
+        unitCode={unitCode}
+        canEstimate={canEstimate}
+        onEstimated={onEstimated}
+        result={result}
+      />
     </section>
   );
 }

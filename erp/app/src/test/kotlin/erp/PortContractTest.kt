@@ -108,7 +108,6 @@ class PortContractTest @Autowired constructor(
         assertEquals(0L, backlog.outstandingKits(plant, order))
         assertTrue(backlog.returnedKits(plant, listOf(order)).isEmpty())
         assertTrue(backlog.partnerSteps(plant, listOf(order)).isEmpty())
-        assertTrue(backlog.sentKits(plant, listOf(order)).isEmpty())
     }
 
     /** O Cadastro só aceita trocar a unidade de um material que nunca abriu conta de estoque. */

@@ -65,11 +65,11 @@ interface ExternalLotRepository {
 
     fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
-    /** As etapas feitas por terceiros em cada uma das [orders] (R1-07): mandadas, devolvidas e perdidas por peça e etapa. */
+    /**
+     * As etapas feitas por terceiros em cada uma das [orders] (R1-07): mandadas, devolvidas e perdidas por peça e etapa, e as
+     * remessas por kit na peça -1 (T2-09).
+     */
     fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
-
-    /** Os kits mandados na remessa por kit (lotes e complementos) de cada uma das [orders] (R1-07). */
-    fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
     fun pending(plant: PlantId): List<PendingBalance>
 
@@ -260,8 +260,6 @@ class OutsourcedKits(private val lots: ExternalLotRepository) : ExternalKitBackl
     override fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = lots.returnedKits(plant, orders)
 
     override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> = lots.partnerSteps(plant, orders)
-
-    override fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = lots.sentKits(plant, orders)
 }
 
 /** Lotes pendentes por terceiro, publicados para o Painel. */

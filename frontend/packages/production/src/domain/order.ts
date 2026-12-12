@@ -71,6 +71,19 @@ export const statusLabels: Record<OrderStatus, string> = {
 export const missing = (rows: MaterialAvailability[]): DraftShortage[] =>
   rows.filter((m) => Number(m.shortage) > 0).map((m) => ({ ...m, quantity: m.shortage }));
 
+/**
+ * A falta gravada na liberação com o disponível de agora ([rows]): o estoque negativo segue no aviso e somado ao atalho da OS de
+ * subproduto, como no rascunho (terceiro dia, T2-10).
+ */
+export const releasedShortages = (
+  shortages: MaterialShortage[],
+  rows: MaterialAvailability[] | "error" | null,
+): DraftShortage[] =>
+  shortages.map((s) => ({
+    ...s,
+    available: Array.isArray(rows) ? rows.find((r) => r.materialId === s.materialId)?.available : undefined,
+  }));
+
 /** "4 PL de Placa branca pintada, 100 CX de Caixa". */
 export const shortageText = (items: MaterialShortage[]) =>
   items.map((m) => displayQuantity(m.quantity, m.unitCode) + " de " + m.name).join(", ");

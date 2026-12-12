@@ -133,6 +133,11 @@ enum class AuditedOperation(override val key: String) : Keyed {
     ORDER_RELEASE("production.release"),
     ORDER_CLOSE("production.close"),
     STAGE_REPORT_REVERSAL("production.report.reverse"),
+
+    /** A recontagem de uma conferência de kits, a divergência que a refeita substituiu e a conciliação (terceiro dia, T1-18). */
+    KIT_RECOUNT("production.recount"),
+    KIT_RECOUNT_REPLACE("production.recount.replace"),
+    KIT_RECOUNT_RESOLVE("production.recount.resolve"),
     SEPARATION_CANCEL("planning.separation.cancel"),
     STOCK_REVERSAL("stock.reverse"),
 

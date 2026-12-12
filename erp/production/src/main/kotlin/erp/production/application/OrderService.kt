@@ -189,7 +189,7 @@ class OrderService(
         val ids = reported.map { it.id }
         val separations = assembly.forOrders(plant, ids)
         val returned = external.returnedKits(plant, ids)
-        val kits = ReceiptPolicy.routed(reported, received, returned, external.sentKits(plant, ids), separations, progress)
+        val kits = ReceiptPolicy.routed(reported, received, returned, PartnerWork.sentKits(partner), separations, progress)
         return Lots(reported, progress, kits, separations, partsOf)
     }
 }

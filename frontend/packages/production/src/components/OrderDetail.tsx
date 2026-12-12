@@ -62,7 +62,8 @@ function CostAndClosure({
   reload,
   lines,
   closure,
-}: Pick<Loaded, "order" | "reload"> & Sections & { lines: number }) {
+  estimated,
+}: Pick<Loaded, "order" | "reload"> & Sections & { lines: number; estimated: () => void }) {
   const canClose = usePermission("production.close");
   const canCost = useCostsShown(order);
   const output = order.output;
@@ -75,6 +76,7 @@ function CostAndClosure({
           unitCode={output.unitCode}
           canEstimate={canClose && order.status !== "closed"}
           revision={lines}
+          onEstimated={estimated}
         />
       )}
       <EntryArea open={canClose && order.status === "released" && !!closure}>
@@ -103,7 +105,13 @@ function ExecutionSections({ order, reload, closure }: Readonly<Pick<Loaded, "or
   };
   return (
     <>
-      <CostAndClosure order={order} reload={reload} lines={lines} closure={closure} />
+      <CostAndClosure
+        order={order}
+        reload={reload}
+        lines={lines}
+        closure={closure}
+        estimated={revisions.refreshReceipts}
+      />
       <Receipts order={order} revisions={revisions} />
     </>
   );

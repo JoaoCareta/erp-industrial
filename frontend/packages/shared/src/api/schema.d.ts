@@ -5138,6 +5138,11 @@ export interface paths {
                              * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
                              */
                             produced?: number;
+                            /**
+                             * Format: int64
+                             * @description Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote
+                             */
+                            checkable?: number;
                         };
                     };
                 };
@@ -5232,6 +5237,11 @@ export interface paths {
                              * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
                              */
                             produced?: number;
+                            /**
+                             * Format: int64
+                             * @description Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote
+                             */
+                            checkable?: number;
                         };
                     };
                 };
@@ -6275,7 +6285,7 @@ export interface paths {
                 query?: {
                     /** @description Só as correções desta OS */
                     order?: string;
-                    state?: "pending" | "applied";
+                    state?: "pending" | "applied" | "replaced";
                     /** @description Valor de next da página anterior */
                     after?: string;
                 };
@@ -6349,7 +6359,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Registrar recontagem */
+        /**
+         * Registrar recontagem
+         * @description Com a divergência aberta da conferência, a recontagem refeita a substitui (a aberta passa a replaced e a retenção dela volta ao saldo); voltar ao número vigente só fecha a aberta e devolve a correção fechada (T2-11)
+         */
         put: {
             parameters: {
                 query?: never;
@@ -11561,7 +11574,7 @@ export interface components {
             /** Format: date-time */
             receivedAt?: string | null;
         };
-        /** @description Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada) */
+        /** @description Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo, T2-11) */
         Correction: {
             /** Format: uuid */
             id: string;

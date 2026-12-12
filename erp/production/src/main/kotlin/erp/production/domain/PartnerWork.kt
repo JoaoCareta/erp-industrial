@@ -35,11 +35,18 @@ object PartnerWork {
 
     /**
      * As devolvidas de cada OS ([partner], por OS) como avanço das etapas delas: somadas aos apontamentos, contam como
-     * produzidas na última etapa da peça e os kits as usam ([ProductionOrder.completedParts]).
+     * produzidas na última etapa da peça e os kits as usam ([ProductionOrder.completedParts]). A remessa por kit não é etapa.
      */
     fun progress(partner: Map<UUID, List<PartnerStep>>): List<StepTotal> = partner.flatMap { (order, steps) ->
-        steps.filter { it.returned > 0 }.map { StepTotal(order, it.pieceIndex, it.stepIndex, it.returned) }
+        steps.filter { it.returned > 0 && !wholeKit(it) }.map { StepTotal(order, it.pieceIndex, it.stepIndex, it.returned) }
     }
+
+    /** A remessa por kit chega na peça -1, o kit inteiro, como Terceiros a grava; as outras são etapas de uma peça. */
+    fun wholeKit(step: PartnerStep): Boolean = step.pieceIndex < 0
+
+    /** Os kits que a remessa por kit mandou ([ProductionOrder.sentKits]) de cada OS de [partner]. */
+    fun sentKits(partner: Map<UUID, List<PartnerStep>>): Map<UUID, Long> =
+        partner.mapValues { (_, steps) -> steps.filter(::wholeKit).sumOf { it.sent } }
 
     /** Há peças desta OS fisicamente com terceiros numa etapa: o encerramento espera a devolução ou a perda delas. */
     fun pending(order: ProductionOrder): Boolean = order.partnerSteps.any { it.sent > it.returned + it.lost }

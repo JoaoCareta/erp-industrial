@@ -15,16 +15,41 @@ import {
   type FinishedBalance,
   type ReceiptLine,
 } from "../api";
-import { lacking, pendingText } from "../domain/corrections";
+import { lacking, pendingText, retained } from "../domain/corrections";
 import { ProductionError } from "./common";
 
-/** Ajuste em kits e saldo projetado do produto depois da recontagem. */
-export function recountPreview(receipts: ReceiptLine[], available: number, receipt: string, counted: string): string {
+/** A recontagem digitada: a conferência escolhida ("id|revisão") e o total contado. */
+type Recounted = { receipt: string; counted: string };
+
+/** A divergência aberta da conferência escolhida ([receipt], "id|revisão"), que a recontagem refeita substitui (T2-11). */
+export const openDivergence = (history: Adjustment[], receipt: string) =>
+  history.find((a) => a.state === "pending" && receipt === a.receiptId + "|" + a.revision);
+
+/**
+ * Ajuste em kits e saldo projetado do produto depois da recontagem. Com a divergência [open] da conferência, a recontagem a
+ * substitui, e a retenção dela volta ao saldo antes; voltar ao número vigente só a fecha (T2-11).
+ */
+export function recountPreview(
+  receipts: ReceiptLine[],
+  available: number,
+  { receipt, counted }: Recounted,
+  open?: Adjustment,
+): string {
   const line = receipts.find((r) => receipt === r.id + "|" + r.revision);
   if (!line || !counted) return "";
   const delta = Number(counted) - line.effective;
-  const projected = available + delta;
+  const replaced = open ? "a divergência aberta (" + open.prior + " → " + open.counted + ")" : "";
+  if (open && delta === 0)
+    return (
+      "Fecha " +
+      replaced +
+      " sem mexer no saldo: a conferência segue com " +
+      kits(line.effective) +
+      ", e a retenção acaba."
+    );
+  const projected = available + (open ? retained(open) : 0) + delta;
   return (
+    (open ? "Substitui " + replaced + ". " : "") +
     "Ajuste de " +
     delta +
     " " +
@@ -38,17 +63,28 @@ export function recountPreview(receipts: ReceiptLine[], available: number, recei
  * A correção que o servidor recusaria, dita antes de confirmar: a recontagem igual à vigente ou as conferências acima do
  * [lot] da OS. Os kits com terceiros, que também saem do lote, só o servidor conhece.
  */
-export function recountRefusal(receipts: ReceiptLine[], lot: number, receipt: string, counted: string): string {
+export function recountRefusal(
+  receipts: ReceiptLine[],
+  lot: number,
+  { receipt, counted }: Recounted,
+  open?: Adjustment,
+): string {
   const line = receipts.find((r) => receipt === r.id + "|" + r.revision);
   if (!line || !counted) return "";
   const delta = Number(counted) - line.effective;
-  if (delta === 0) return "A quantidade recontada é igual à vigente desta conferência.";
+  if (delta === 0 && !open) return "A quantidade recontada é igual à vigente desta conferência.";
   const total = receipts.reduce((sum, r) => sum + r.effective, 0) + delta;
   if (total <= lot) return "";
   return "A correção passa do lote da OS: as conferências somariam " + total + " de no máximo " + lot + " kits.";
 }
 
-/** Recontagem de uma conferência de kits. Saldo insuficiente abre divergência para conciliar. */
+/** A correção fechada na lista: aplicada, ou refeita com o motivo da recontagem que a substituiu (T2-11). */
+const closedText = (a: Adjustment) => (a.state === "replaced" ? " · Refeita: " + a.resolution : " · Aplicada");
+
+/**
+ * Recontagem de uma conferência de kits. Saldo insuficiente abre divergência para conciliar; enquanto ela está aberta, a
+ * recontagem da mesma conferência a refaz (T2-11).
+ */
 export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; refresh: () => void }>) {
   const api = useApi();
   const timeZone = useTimeZone();
@@ -67,7 +103,10 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
   const receipts = lines.value;
   const available = balance.value.stock;
   const lot = balance.value.received + balance.value.remaining + (balance.value.lost ?? 0);
-  const refusal = (v: Record<string, string>) => recountRefusal(receipts, lot, v.receipt, v.counted);
+  const corrections = history.items;
+  const open = (v: Record<string, string>) => openDivergence(corrections, v.receipt);
+  const refusal = (v: Record<string, string>) =>
+    recountRefusal(receipts, lot, { receipt: v.receipt, counted: v.counted }, open(v));
   return (
     <details className="no-print">
       <summary>Corrigir conferência</summary>
@@ -86,7 +125,9 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
           { name: "counted", label: "Quantidade recontada", kind: "integer", min: "0" },
           { name: "reason", label: "Motivo da correção", maxLength: 500 },
         ]}
-        preview={(v) => refusal(v) || recountPreview(receipts, available, v.receipt, v.counted)}
+        preview={(v) =>
+          refusal(v) || recountPreview(receipts, available, { receipt: v.receipt, counted: v.counted }, open(v))
+        }
         capture={(v) => (refusal(v) ? null : v)}
         blocked={(v) => !!refusal(v)}
         submit={(key, v) => {
@@ -105,7 +146,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
           <li key={a.id}>
             {a.prior} → {a.counted} · {a.reason} ·{" "}
             <time dateTime={a.createdAt}>{formatDateTime(a.createdAt, timeZone)}</time> · {a.actor}
-            {a.state === "pending" ? <strong> Divergência aberta</strong> : " · Aplicada"}
+            {a.state === "pending" ? <strong> Divergência aberta</strong> : closedText(a)}
             {a.state === "pending" && <p>{pendingText(a)}</p>}
             <EntryArea open={a.state === "pending"}>
               <EntryForm

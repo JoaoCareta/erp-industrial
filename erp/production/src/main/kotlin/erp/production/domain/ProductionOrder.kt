@@ -122,6 +122,11 @@ data class ProductionOrder(
     val separations: List<Separation> = emptyList(),
     /** As etapas feitas por terceiros ([PartnerWork], R1-07). Não fica gravado na OS: quem lê o roteiro o traz de Terceiros. */
     val partnerSteps: List<PartnerStep> = emptyList(),
+    /**
+     * Os kits mandados na remessa por kit (lotes e complementos): levam as prontas da OS (R1-07, decisão de 11/12/2026). Como
+     * [partnerSteps], vem de Terceiros ([withPartners]).
+     */
+    val sentKits: Long = 0,
 ) {
     val status: OrderStatus
         get() = when {
@@ -144,8 +149,11 @@ data class ProductionOrder(
     /** A OS com as [separations] dela. */
     fun withSeparations(separations: List<Separation>) = copy(separations = separations)
 
-    /** A OS com as etapas que terceiros fazem nela ([partnerSteps]). */
-    fun withPartners(steps: List<PartnerStep>) = copy(partnerSteps = steps)
+    /** A OS com o que terceiros fazem nela: as etapas das peças ([partnerSteps]) e os kits da remessa por kit ([sentKits]). */
+    fun withPartners(steps: List<PartnerStep>): ProductionOrder {
+        val (kits, pieces) = steps.partition { PartnerWork.wholeKit(it) }
+        return copy(partnerSteps = pieces, sentKits = kits.sumOf { it.sent })
+    }
 
     /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)

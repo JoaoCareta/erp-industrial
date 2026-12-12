@@ -73,6 +73,16 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
         id,
     ).singleOrNull()
 
+    override fun ofRevision(plant: PlantId, order: UUID, receipt: UUID, revision: Int): List<StoredRecount> = db.query(
+        """select * from kit_correction_author where plant_id=? and order_id=? and receipt_id=? and revision=?
+        order by created_at desc,id desc""",
+        recount,
+        plant.value,
+        order,
+        receipt,
+        revision,
+    )
+
     override fun insert(plant: PlantId, order: UUID, id: UUID, recount: KitRecount, actor: Actor) {
         db.update(
             """insert into kit_correction(plant_id,order_id,id,receipt_id,revision,prior,counted,reason,actor_subject,actor_issuer,state)
@@ -82,10 +92,11 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
         )
     }
 
-    override fun resolve(plant: PlantId, order: UUID, id: UUID, reason: String, actor: Actor) {
+    override fun resolve(plant: PlantId, order: UUID, id: UUID, reason: String, actor: Actor, state: RecountState) {
         db.update(
-            """update kit_correction set state='applied',resolution=?,resolved_by=?,resolved_issuer=?,resolved_at=utc_timestamp(6)
+            """update kit_correction set state=?,resolution=?,resolved_by=?,resolved_issuer=?,resolved_at=utc_timestamp(6)
             where plant_id=? and order_id=? and id=?""",
+            state.key,
             reason,
             actor.subject,
             actor.issuer,
