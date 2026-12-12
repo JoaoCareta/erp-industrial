@@ -122,6 +122,27 @@ test("a OS impressa troca as cores do tema escuro pelas do papel, com a etiqueta
     expect(print.slice(paper, paper + 400)).toContain(variable);
   expect(print).toContain("border: 1px solid #777; background: white; color: #222;");
 });
+/**
+ * Terceiro dia, T2-05: na impressão, o quadro da liberação perde só o rótulo e os botões; a situação da reserva e o que faltou
+ * ("Reserva com falta", "Liberada com falta: 4 PL de …") saem no papel, com as datas, e o quadro não sai vazio em cima.
+ */
+test("a OS impressa diz a situação da reserva e o que faltou no quadro da liberação", async () => {
+  const css = readFileSync(resolve(__dirname, "../packages/production/src/production.css"), "utf8").replace(
+    /\s+/g,
+    " ",
+  );
+  const print = css.slice(css.indexOf("@media print {"));
+  expect(print).toContain(".order-detail .order-stage > :not(.order-log, h2, p) { display: none; }");
+  expect(print).not.toContain(".order-stage > :not(.order-log) ");
+  const short = { ...released, shortages: [{ materialId: "mdf", name: "Placa MDF", unitCode: "PL", quantity: "4" }] };
+  portal((path) => (path === base ? page([short]) : short), grants);
+  await open();
+  await click(/OS-0019/);
+  const stage = await screen.findByRole("region", { name: "Liberação da ordem" });
+  expect(within(stage).getByRole("heading", { name: "Reserva com falta" })).toBeTruthy();
+  expect(within(stage).getByText("Liberada com falta: 4 PL de Placa MDF.")).toBeTruthy();
+});
+
 test("a OS impressa lista o roteiro do produto depois das peças", async () => {
   const routed = {
     ...released,
