@@ -195,6 +195,26 @@ describe("settingChanges", () => {
     });
   });
 
+  /** Terceiro dia, Q1-05: o campo do canal mantém o "-" digitado, e a recusa diz que o negativo não vale. */
+  test("o valor negativo é recusado com a frase de percentual ou de valor, antes de qualquer outra conferência", () => {
+    expect(settingChanges(channel, ["commission"], reader({ commission: "-5" }))).toStrictEqual({
+      refused: "commission",
+      text: "Informe um percentual sem o sinal de menos.",
+    });
+    expect(settingChanges(channel, ["tax"], reader({ tax: "-0.5" }))).toStrictEqual({
+      refused: "tax",
+      text: "Informe um percentual sem o sinal de menos.",
+    });
+    expect(settingChanges(channel, ["fixed"], reader({ fixed: "-1" }))).toStrictEqual({
+      refused: "fixed",
+      text: "Informe um valor sem o sinal de menos.",
+    });
+    expect(settingChanges(channel, ["ref"], reader({ ref: "-" }))).toStrictEqual({
+      refused: "ref",
+      text: "Informe um valor sem o sinal de menos.",
+    });
+  });
+
   test("referência zero é inválida", () => {
     expect(settingChanges(channel, ["ref"], reader({ ref: "0" }))).toStrictEqual({
       refused: "ref",

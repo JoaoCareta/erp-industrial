@@ -799,6 +799,31 @@ test("o nome do canal vazio dá a frase da tela, sem a bolha do navegador", asyn
   expect(name.getAttribute("aria-invalid")).toBe("true");
   expect(api).not.toHaveBeenCalledWith(expect.stringMatching(/^costs\/channels\//), "PATCH", expect.anything());
 });
+/** Terceiro dia, Q1-05: o campo do canal mantém o "-" digitado e recusa o negativo com a frase, sem a bolha do navegador. */
+test("a taxa negativa no canal mostra o sinal digitado e recusa com a frase, marcando o campo e sem enviar", async () => {
+  const { api } = fixture();
+  await openProduct();
+  click("Configurar canais");
+  fireEvent.click(await screen.findByRole("button", { name: "Taxas de Shopee" }));
+  const form = screen.getByRole("form", { name: "Editar Taxas e imposto" });
+  const commission = () => screen.getByLabelText<HTMLInputElement>("Comissão (%)", { exact: true });
+  const patches = () => api.mock.calls.filter(([, method]) => method === "PATCH");
+  change("Comissão (%)", "-5");
+  expect(commission().value).toBe("-5");
+  fireEvent.submit(form);
+  expect((await within(form).findByRole("alert")).textContent).toBe("Informe um percentual sem o sinal de menos.");
+  expect(commission().getAttribute("aria-invalid")).toBe("true");
+  expect(patches()).toHaveLength(0);
+  change("Comissão (%)", "5");
+  expect(within(form).queryByRole("alert")).toBeNull();
+  expect(commission().getAttribute("aria-invalid")).toBe("false");
+  // O clique no botão passa pela validação do navegador: o `pattern` do campo não barra o "-" com bolha.
+  change("Taxa fixa (R$)", "-1");
+  click("Salvar");
+  expect((await within(form).findByRole("alert")).textContent).toBe("Informe um valor sem o sinal de menos.");
+  expect(screen.getByLabelText("Taxa fixa (R$)", { exact: true }).getAttribute("aria-invalid")).toBe("true");
+  expect(patches()).toHaveLength(0);
+});
 test("o nome que o servidor recusa por repetido (outro canal gravado agora) diz o motivo e marca o campo", async () => {
   const { api } = fixture();
   await openProduct();
