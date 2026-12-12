@@ -910,6 +910,46 @@ test("no perfil da unidade inteira, Lançar estoque marca os campos que exige, e
   );
 });
 
+/**
+ * Terceiro dia, T1-02: a dica do perfil da unidade inteira usa os nomes das caixas, e marcar "Corrigir conferência" marca
+ * as três que ela cita.
+ */
+test("a dica da unidade inteira cita as caixas que Corrigir conferência marca junto", async () => {
+  const orders = {
+    id: "orders",
+    name: "Ordens de produção",
+    bySector: true,
+    actions: [
+      { key: "orders.open", label: "Consultar", bySector: true, requires: [] },
+      {
+        key: "orders.correct",
+        label: "Corrigir conferência",
+        bySector: false,
+        requires: ["orders.open", "orders.data.costs", "orders.data.people"],
+      },
+    ],
+    fields: [
+      { key: "orders.data.costs", label: "Custos de produção e materiais", bySector: true, requires: ["orders.open"] },
+      { key: "orders.data.people", label: "Nomes dos responsáveis", bySector: true, requires: ["orders.open"] },
+    ],
+  };
+  renderWithPlant(<UserAdministration />, { api: server(() => ({ ...directory, modules: [orders] })) });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
+  fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
+  expect(
+    screen.getByText(
+      "Corrigir conferência e as divergências abertas pedem, na unidade inteira, Consultar, Custos de produção e " +
+        "materiais e Nomes dos responsáveis de Ordens de produção: marcar Corrigir conferência marca as três.",
+    ),
+  ).toBeDefined();
+  fireEvent.click(screen.getByLabelText("Ordens de produção · Corrigir conferência"));
+  const cited = ["Consultar", "Custos de produção e materiais", "Nomes dos responsáveis"];
+  expect(
+    cited.map((label) => screen.getByLabelText<HTMLInputElement>("Ordens de produção · " + label).checked),
+  ).toEqual([true, true, true]);
+});
+
 /** Dia na fábrica, A1-09: a equipe vale no setor dela e só oferece o que vale num setor. */
 test("a equipe oferece só os acessos que valem num setor", async () => {
   const api = server(() => wider);
