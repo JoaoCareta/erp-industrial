@@ -181,6 +181,19 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             )
         }.groupBy({ it.first }, { it.second })
 
+    /** Os kits mandados (lote e complementos) de cada OS nos lotes da remessa por kit, somados por OS. */
+    override fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select order_id,sum(sent) from (select s.order_id,s.quantity+$SUPPLIED sent from external_shipment s
+                    where s.plant_id=? and s.contract_unit='kit' and s.order_id in (${chunk.joinToString(",") { "?" }})) b
+                group by order_id""",
+                { row, _ -> row.getObject(1, UUID::class.java) to row.getLong(2) },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }.toMap()
+
     override fun pending(plant: PlantId): List<PendingBalance> = db.query(
         """select s.id,s.plant_lot_number,s.order_id,s.partner,s.contract_unit,s.quantity,$PENDING pending
         from external_shipment s where s.plant_id=? having pending>0""",

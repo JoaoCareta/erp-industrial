@@ -12,10 +12,9 @@ object LotYield {
     fun attainable(order: ProductionOrder, reports: List<StageReport>): Long {
         val lost = reports.filterNot { it.reversed }.groupBy { it.pieceIndex }.mapValues { (_, work) -> work.sumOf { it.lost.toLong() } }
         val lot = order.quantity.toLong()
-        val kits = order.pieces.withIndex().filter { (_, piece) -> piece.steps.isNotEmpty() && piece.perKit > 0 }
-            .minOfOrNull { (index, piece) ->
-                (lot * piece.perKit - (lost[index] ?: 0) - PartnerWork.lost(order, index)) / piece.perKit
-            } ?: lot
+        val kits = order.routedPieces().fold(lot) { least, (index, piece) ->
+            minOf(least, (lot * piece.perKit - lost.getOrDefault(index, 0L) - PartnerWork.lost(order, index)) / piece.perKit)
+        }
         return (kits - (lost[order.pieces.size] ?: 0)).coerceAtLeast(0)
     }
 }

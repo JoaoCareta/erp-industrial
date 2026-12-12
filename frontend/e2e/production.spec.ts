@@ -290,6 +290,7 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
     stock: 30,
     missing: null,
     estimateMissing: false,
+    produced: 150,
   });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const channel = "Loja " + order.id;
@@ -335,6 +336,7 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
     stock: 18,
     missing: null,
     estimateMissing: false,
+    produced: 150,
   });
 });
 

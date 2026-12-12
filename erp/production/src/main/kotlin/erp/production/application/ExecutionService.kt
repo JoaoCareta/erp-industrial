@@ -49,7 +49,7 @@ class ExecutionService(
         val byOrder = reports.forOpenOrders(plant)
         val open = repository.released(plant)
         val separations = assembly.forOrders(plant, open.map { it.id })
-        val released = external.routed(plant, open.map { it.withSeparations(separations[it.id].orEmpty()) })
+        val released = external.routed(plant, open.map { it.withSeparations(separations.getOrDefault(it.id, emptyList())) })
         val left = reservations.left(plant, released.map { it.id })
         val covered = reservations.covered(plant, released)
         return released.map { RoutingProgress.of(it, byOrder[it.id].orEmpty(), left[it.id].orEmpty(), covered[it.id]) }

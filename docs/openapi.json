@@ -3453,6 +3453,11 @@
                     "estimateMissing": {
                       "type": "boolean",
                       "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
+                    },
+                    "produced": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
                     }
                   }
                 }
@@ -3566,6 +3571,11 @@
                     "estimateMissing": {
                       "type": "boolean",
                       "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
+                    },
+                    "produced": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
                     }
                   }
                 }
@@ -13044,7 +13054,8 @@
           "orderId",
           "orderNumber",
           "remaining",
-          "separations"
+          "separations",
+          "held"
         ],
         "properties": {
           "orderId": {
@@ -13063,6 +13074,14 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Separation"
+            }
+          },
+          "held": {
+            "type": "object",
+            "description": "Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres (R2-06)",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
             }
           }
         }

@@ -41,7 +41,7 @@ class ReleasePreview(
      * conferir fica de fora. Uma leitura do saldo por OS liberada: são poucas abertas por subproduto.
      */
     fun open(plant: PlantId, product: UUID): List<OpenOrder> = orders.open(plant, product).map {
-        val remaining = if (it.status == OrderStatus.DRAFT) it.quantity else receipts.current(plant, it.id).remaining
+        val remaining = if (it.status == OrderStatus.DRAFT) it.quantity else receipts.current(plant, it.id).balance.remaining
         OpenOrder(it.id, it.number, it.quantity, it.status, remaining)
     }.filter { it.remaining > 0 }
 

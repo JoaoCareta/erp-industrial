@@ -230,14 +230,17 @@ data class StageTotal(
     val quantity get() = cards.fold(Quantity.ZERO) { sum, card -> sum + card.quantity }
 }
 
-/** O saldo da conferência; [estimateMissing]: falta a estimativa que a conferência do intermediário exige (A2-20). */
-data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int, val estimateMissing: Boolean) {
-    companion object {
-        /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido; o excedente conferido não deixa negativo. */
-        fun of(ordered: Int, received: Int, stock: Quantity, lost: Int = 0) =
-            FinishedBalance(received, (ordered - received - lost).coerceAtLeast(0), stock, lost, false)
-    }
-}
+/**
+ * O saldo da conferência, contado pela Produção (`ReceiptPolicy.balance`); [estimateMissing]: falta a estimativa que a conferência
+ * do intermediário exige (A2-20).
+ */
+data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int, val estimateMissing: Boolean)
+
+/**
+ * A OS na separação do Planejamento: as prontas do estoque que ela guarda, por peça cadastrada ([held], A2-26), que a separação
+ * usa primeiro, e os kits que a 1ª etapa do roteiro do produto ainda recebe da separação ([room], R2-02); sem ele, o lote.
+ */
+data class SeparableOrder(val held: Map<UUID, Long>, val room: Int)
 
 /** Consultas e bloqueio das OS da fábrica. `lock` roda na transação do chamador e precede os bloqueios de estoque. */
 interface ProductionOrders {
@@ -263,8 +266,11 @@ interface ProductionOrders {
     /** Os kits conferidos de cada OS pedida numa leitura só; a OS sem conferência fica com zero. */
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
 
-    /** As prontas do estoque que a OS aberta [id] recebeu e ainda guarda, por peça cadastrada (A2-26): a separação dela as usa. */
-    fun heldParts(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long>
+    /**
+     * As OS que a separação do Planejamento lê ([SeparableOrder]); a que falta no mapa não guarda peça nem tem kit no roteiro do
+     * produto.
+     */
+    fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder>
 
     /**
      * As peças do lote que esperam na etapa [stepIndex] da peça [pieceIndex] da OS [id], já sem as que estão com terceiros nela:
@@ -275,8 +281,11 @@ interface ProductionOrders {
 
 /** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */
 interface SeparationRoute {
-    /** Os [kits] separados cabem na 1ª etapa do produto, no que falta ao lote da OS; sem roteiro do produto, sempre. */
-    fun requireSeparable(plant: PlantId, id: UUID, kits: Int)
+    /**
+     * Os [kits] separados, com as prontas que tiram das que a OS guarda ([held], por peça), cabem na 1ª etapa do produto, no que
+     * falta ao lote da OS; sem roteiro do produto, sempre. Devolve os kits que a 1ª etapa já tomou, que a separação grava (R2-07).
+     */
+    fun requireSeparable(plant: PlantId, id: UUID, kits: Int, held: Map<UUID, Int>): Int
 
     /** A 1ª etapa do produto ainda tem parados os kits que a [separation] não entregou; sem roteiro do produto, sempre. */
     fun requireCancellable(plant: PlantId, id: UUID, separation: UUID)
@@ -342,6 +351,12 @@ interface ExternalKitBacklog {
 
     /** As etapas feitas por terceiros em cada uma das [orders] (R1-07), numa leitura; a OS sem remessa por etapa fica fora do mapa. */
     fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
+
+    /**
+     * Os kits mandados a terceiros na remessa por kit (lotes e complementos) de cada uma das [orders], numa leitura: levam as
+     * peças prontas da OS, como os conferidos (R1-07, decisão de 11/12/2026). A OS sem remessa por kit fica fora do mapa.
+     */
+    fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 }
 
 /** Campo protegido de uma tela de produção; a permissão de cada um depende da tela (`orders.data.*` ou `board.data.*`). */

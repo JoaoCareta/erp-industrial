@@ -5133,6 +5133,11 @@ export interface paths {
                             missing?: number | null;
                             /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
                             estimateMissing?: boolean;
+                            /**
+                             * Format: int64
+                             * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
+                             */
+                            produced?: number;
                         };
                     };
                 };
@@ -5222,6 +5227,11 @@ export interface paths {
                             missing?: number | null;
                             /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
                             estimateMissing?: boolean;
+                            /**
+                             * Format: int64
+                             * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
+                             */
+                            produced?: number;
                         };
                     };
                 };
@@ -12180,6 +12190,10 @@ export interface components {
             /** Format: int32 */
             remaining: number;
             separations: components["schemas"]["Separation"][];
+            /** @description Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres (R2-06) */
+            held: {
+                [key: string]: number;
+            };
         };
     };
     responses: never;

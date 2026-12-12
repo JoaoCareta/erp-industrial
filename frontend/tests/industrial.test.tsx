@@ -389,6 +389,35 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
   await screen.findByText(/Capacidade de montagem: 5/);
   expect(cancellation()).toBe(true);
 });
+test("a prévia da separação usa primeiro as peças que a OS guarda, depois as livres (R2-06)", async () => {
+  const fn = vi.fn(async (path: string) => {
+    if (path === "planning/products") return [product];
+    if (path === "stock/materials") return [material];
+    if (path.endsWith("/capacity"))
+      return { kits: 1, parts: [{ partId: "p", name: "Parede", perKit: 4, ready: 12, reserved: 8, free: 4, kits: 1 }] };
+    if (path.endsWith("/orders"))
+      return [{ orderId: "os", orderNumber: 7, remaining: 5, separations: [], held: { p: 8 } }];
+    return { asOf: "2026-11-28T12:00:00Z", rows: [] };
+  });
+  show(<PlanningPage sheet={sheet} />, fn, ["planning.write", "stock.read"]);
+  expect(await screen.findByText(/Capacidade de montagem: 1/)).toBeTruthy();
+  const cell = (label: string) => document.querySelector(`td[data-label="${label}"]`)?.textContent;
+  await field("OS da montagem", "os");
+  await field("Kits para simular", "2");
+  await send("Simular separação");
+  await screen.findByText("Capacidade depois de separar: 1 kit");
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["8→após separar 8", "4→após separar 4"]);
+  expect(screen.getByRole("button", { name: "Confirmar separação" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
+  await field("Kits para simular", "3");
+  await send("Simular separação");
+  await screen.findByText("Capacidade depois de separar: 0 kits");
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["8→após separar 12", "4→após separar 0"]);
+  fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
+  await field("Kits para simular", "5");
+  await send("Simular separação");
+  expect(await screen.findByText("Faltam 8 peças de Parede.")).toBeTruthy();
+});
 test("consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura", async () => {
   let fail = true;
   const m = mock((path) => {
@@ -638,7 +667,9 @@ test("correção identifica a conferência por data, conferente e quantidade e e
   await field("Quantidade recontada", "28");
   await screen.findByText("Ajuste de -2 kits. Falta 1 kit para conciliar.");
   // A2-27: a divergência aberta diz o que ficou retido e o que falta.
-  expect(screen.getByText(/A conferência segue com 30 kits até conciliar, e a divergência retém 2 kits/)).toBeTruthy();
+  expect(
+    screen.getByText(/A conferência segue com 30 kits até conciliar, e a divergência retém 1 kit do saldo/),
+  ).toBeTruthy();
   await field("Motivo da correção", "Recontagem");
   await send("Confirmar correção");
   await sent(m.fn, "os/corrections/", { receiptId: "rec", revision: 0, counted: 28, reason: "Recontagem" });

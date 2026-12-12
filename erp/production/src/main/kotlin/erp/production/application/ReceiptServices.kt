@@ -9,13 +9,14 @@ import erp.production.api.KitsReceived
 import erp.production.api.OrderView
 import erp.production.api.ReceiptRecounted
 import erp.production.api.RecountResolved
+import erp.production.api.StageReport
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.RoutingProgress
-import erp.production.domain.recountConflict
+import erp.production.domain.SeparatedKits
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -31,6 +32,9 @@ import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
+/** O saldo do produto sem conta de acabados na fábrica: nenhum kit cobre a divergência. */
+private val NO_KITS = KitBalance(0, 0, 0)
+
 /** Conferência física: kits acabados entram no estoque de acabados e intermediários entram no razão de materiais. */
 @Service
 class ReceiptService(
@@ -43,15 +47,18 @@ class ReceiptService(
     private val reports: StageReports,
     private val events: ApplicationEventPublisher,
 ) : KitReceiving {
-    override fun balance(plant: PlantId, order: OrderView): FinishedBalance {
+    override fun balance(plant: PlantId, order: OrderView): FinishedBalance = kits(plant, order, 0)
+
+    /** O saldo da OS de kits, sem os [lost] no roteiro do produto no que falta conferir (R2-02). */
+    private fun kits(plant: PlantId, order: OrderView, lost: Int): FinishedBalance {
         val received = receipts.received(plant, order.id)
-        return FinishedBalance.of(order.quantity, received, Quantity.of(finished.balance(plant, order.productId).available.toBigDecimal()))
+        val stock = Quantity.of(finished.balance(plant, order.productId).available.toBigDecimal())
+        return ReceiptPolicy.balance(order.quantity, received, stock, lost)
     }
 
-    private fun balance(plant: PlantId, order: ProductionOrder): FinishedBalance {
-        val output = order.output ?: return balance(plant, order.view())
-        return intermediates.balance(plant, order, output, reports.forOrder(plant, order.id))
-    }
+    private fun balance(plant: PlantId, order: ProductionOrder, reported: List<StageReport>) =
+        order.output?.let { intermediates.balance(plant, order, it, reported) }
+            ?: kits(plant, order.view(), ReceiptPolicy.lostKits(order, reported))
 
     /**
      * Para o total que o roteiro terminar, o que sobra depois da conferência desta OS: nos kits, sem os que voltaram de terceiros
@@ -69,13 +76,17 @@ class ReceiptService(
     }
 
     /** Os kits que terceiros já devolveram prontos à OS [order]. */
-    private fun returned(plant: PlantId, order: UUID): Long = external.returnedKits(plant, listOf(order))[order] ?: 0
+    private fun returned(plant: PlantId, order: UUID): Long = external.returnedKits(plant, listOf(order)).getOrDefault(order, 0L)
 
     /** A OS com as etapas feitas por terceiros (R1-07): as devolvidas na última etapa terminam kits e unidades. */
     private fun routed(plant: PlantId, id: UUID, lock: Boolean = false) = external.routed(plant, orders.aggregate(plant, id, lock))
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun current(plant: PlantId, id: UUID): FinishedBalance = balance(plant, routed(plant, id))
+    fun current(plant: PlantId, id: UUID): ReceiptTotals {
+        val order = routed(plant, id)
+        val reported = reports.forOrder(plant, order.id)
+        return ReceiptTotals(balance(plant, order, reported), RoutingProgress.finished(order, reported))
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) =
@@ -83,16 +94,17 @@ class ReceiptService(
 
     /** A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun receive(plant: PlantId, id: UUID, request: UUID, quantity: Int, lost: Int, actor: Actor, actorName: String): FinishedBalance {
+    fun receive(plant: PlantId, id: UUID, request: UUID, quantity: Int, lost: Int, actor: Actor, actorName: String): ReceiptTotals {
         val order = routed(plant, id, lock = true)
+        val recorded = reports.forOrder(plant, order.id)
+        val produced = RoutingProgress.finished(order, recorded)
         val output = order.output
         if (output == null) {
             ReceiptPolicy.requireKitEntry(quantity, lost)
-            return receiveKits(plant, order, request, quantity, actor, actorName, external = false)
+            return ReceiptTotals(receiveKits(plant, order, request, quantity, actor, actorName, external = false, recorded), produced)
         }
-        val recorded = reports.forOrder(plant, order.id)
         intermediates.receive(plant, order, output, IntermediateEntry(request, quantity, lost), recorded, actor, actorName)
-        return balance(plant, order)
+        return ReceiptTotals(balance(plant, order, recorded), produced)
     }
 
     /** Linhas conferidas da OS, com quando e quem conferiu; o autor segue a regra de pessoas de [ReceiptLine.shown]. */
@@ -112,6 +124,7 @@ class ReceiptService(
         actor: Actor,
         actorName: String,
         external: Boolean,
+        reported: List<StageReport> = reports.forOrder(plant, order.id),
     ): FinishedBalance {
         val current = balance(plant, order.view())
         val previous = receipts.quantityOf(plant, order.id, request)
@@ -128,17 +141,21 @@ class ReceiptService(
                 current.received,
                 returned(plant, order.id),
                 assembly.forOrder(plant, order.id),
-                RoutingProgress.finished(order, reports.forOrder(plant, order.id)),
+                RoutingProgress.finished(order, reported),
             )
         }
-        if (!accepted) return current
+        if (!accepted) return balance(plant, order, reported)
         receipts.insert(plant, order.id, request, quantity, actor, actorName)
-        assembly.receive(plant, order.id, request, quantity)
+        val separated = SeparatedKits.checkable(assembly.separated(plant, order), reported, quantity)
+        assembly.receive(plant, order.id, request, quantity, separated)
         finished.receive(plant, order.productId, quantity)
         if (!external) events.publishEvent(KitsReceived(plant, order.id, quantity, 0))
-        return balance(plant, order.view())
+        return balance(plant, order, reported)
     }
 }
+
+/** O saldo da conferência com o que o roteiro da OS terminou ([produced]): a OS encerrada separa dele o não produzido (R2-09). */
+data class ReceiptTotals(val balance: FinishedBalance, val produced: Long)
 
 data class ReceiptLine(
     val id: UUID,
@@ -185,6 +202,7 @@ class RecountService(
     private val finished: FinishedStock,
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
+    private val reports: StageReports,
     private val events: ApplicationEventPublisher,
 ) {
     fun history(plant: PlantId, order: UUID?, state: RecountState?, cursor: String?): Page<Correction> =
@@ -197,7 +215,7 @@ class RecountService(
     /** Os kits que as divergências abertas da OS ainda esperam no saldo do produto, o maior; nulo sem divergência aberta. */
     fun missing(plant: PlantId, id: UUID): Long? {
         val unreserved by lazy { finished.balance(plant, orders.aggregate(plant, id).productId).unreserved }
-        return recounts.page(plant, id, RecountState.PENDING, null).items.maxOfOrNull { it.recount.missing(unreserved) }
+        return recounts.page(plant, id, RecountState.PENDING, null).items.map { it.recount.missing(unreserved) }.maxOrNull()
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -223,7 +241,7 @@ class RecountService(
         recounts.insert(plant, id, key, recount, actor)
         book(plant, order, recount)
         events.publishEvent(ReceiptRecounted(plant, id, request.receiptId, request.counted))
-        return recounts.find(plant, id, key)?.view(plant, order) ?: recountConflict()
+        return stored(plant, id, key).view(plant, order)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -252,8 +270,10 @@ class RecountService(
         revise(plant, order, recount)
     }
 
+    /** O acréscimo da recontagem só vai às separações com os kits delas que já passaram pela 1ª etapa do produto (R2-07). */
     private fun revise(plant: PlantId, order: ProductionOrder, recount: KitRecount) {
-        assembly.receive(plant, order.id, recount.receiptId, recount.counted, recount.delta)
+        val separated = SeparatedKits.checkable(assembly.separated(plant, order), reports.forOrder(plant, order.id), recount.delta)
+        assembly.receive(plant, order.id, recount.receiptId, recount.counted, separated)
         receipts.revise(plant, order.id, recount.receiptId, recount.counted)
     }
 
@@ -263,7 +283,7 @@ class RecountService(
     private fun StoredRecount.view(order: OrderView, stock: Map<UUID, KitBalance>) = Correction(
         id, orderId, recount.receiptId, recount.revision, recount.prior, recount.counted,
         recount.state, recount.reason, recount.resolution, actor, createdAt,
-        order.number, order.productName, recount.missing(stock[order.productId]?.unreserved ?: 0),
+        order.number, order.productName, recount.missing(stock.getOrDefault(order.productId, NO_KITS).unreserved),
     )
 
     @Suppress("NOTHING_TO_INLINE")

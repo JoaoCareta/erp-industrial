@@ -82,20 +82,24 @@ object RoutingProgress {
         }
         if (order.productSteps.isEmpty()) return pieces
         // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam.
-        val kits = kits(order, pieces, order.separatedKits)
-        val separated = minOf(order.separatedKits, maxOf(0, order.quantity - kits))
-        return pieces + listOf(route(order.pieces.size, order.productSteps, kits, mapOf(0 to separated)))
+        val kits = kits(order, pieces)
+        val separated = minOf(SeparatedKits.of(order.separations), maxOf(0, order.quantity - kits))
+        return pieces + listOf(SeparatedKits.waiting(order, separated, route(order.pieces.size, order.productSteps, kits + separated)))
     }
+
+    /** Kits que as peças da OS já terminaram ([kits]), pelos apontamentos [reports]. */
+    internal fun kits(order: ProductionOrder, reports: List<StageReport>): Long = kits(order, balances(order, reports))
 
     /**
      * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
-     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro. Os [separated] kits
-     * separados levam primeiro as prontas da OS (A2-26), que deixam de fechar kits por aqui (A2-31).
+     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro. As prontas que as
+     * separações tiraram da OS ([SeparatedKits.held], A2-26 e R2-07) não fecham kits por aqui (A2-31).
      */
-    private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>, separated: Long = 0): Long =
+    private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>): Long =
         order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
             .minOfOrNull { (index, it) ->
-                (it.second.last().done + maxOf(0, StockParts.ready(order, index) - separated * it.first.perKit)) / it.first.perKit
+                val ready = StockParts.ready(order, index) - SeparatedKits.held(order, order.separations, index)
+                (it.second.last().done + maxOf(0, ready)) / it.first.perKit
             }
             ?: order.quantity.toLong()
 

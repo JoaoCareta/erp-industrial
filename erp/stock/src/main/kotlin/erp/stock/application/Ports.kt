@@ -214,7 +214,7 @@ interface Separations {
 
     fun touchParts(plant: PlantId, parts: List<UUID>)
 
-    fun insert(plant: PlantId, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor)
+    fun insert(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor)
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 

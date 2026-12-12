@@ -1,0 +1,312 @@
+package erp
+
+import erp.engineering.application.CatalogService
+import erp.engineering.application.SheetService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.Sheet
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.Text
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.put
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import java.util.UUID
+
+/**
+ * Dia na fábrica, rodada 2: a separação do Planejamento, o kit perdido e a conferência na OS de kit com roteiro do produto
+ * (Montagem → Embalagem). A Casinha leva 4 Paredes cortadas; peça física conta uma vez só, no Estoque, no Kanban e no
+ * Planejamento.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class KitSeparationFlowTest @Autowired constructor(
+    val mvc: MockMvc,
+    val db: JdbcTemplate,
+    val json: ObjectMapper,
+    val catalog: CatalogService,
+    val sheets: SheetService,
+) {
+    private val account = UUID.randomUUID()
+    private val group = "separation-group-$account"
+    private val plant = "separation-plant-$account"
+    private val admin = jwt().jwt { it.subject(account.toString()).issuer(System.getenv("OIDC_ISSUER")) }
+    private val units = "/api/units/$plant"
+    private val orders = "$units/production-orders"
+
+    @BeforeEach fun factory() {
+        db.createGroup(group)
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            account,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            account.toString(),
+            "Direção de teste",
+        )
+        db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group, account)
+    }
+
+    private fun item(kind: Kind, name: String): UUID =
+        catalog.save(GroupId(group), kind, ItemInput(UUID.randomUUID().toString(), name, "contagem"), null).id
+    private val house by lazy { item(Kind.PRODUCT, "Casinha") }
+    private val wall by lazy { item(Kind.PART, "Parede") }
+
+    private fun send(path: String, body: Any? = null, status: Int = 200): JsonNode {
+        val response = mvc.put(path) {
+            with(admin)
+            if (body != null) {
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(body)
+            }
+        }.andReturn().response
+        assertEquals(status, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString.ifEmpty { "null" })
+    }
+
+    private fun read(path: String): JsonNode {
+        val response = mvc.get(path) { with(admin) }.andReturn().response
+        assertEquals(200, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString)
+    }
+
+    /** A Casinha: 4 Paredes cortadas por kit, montadas e embaladas no roteiro do produto. */
+    private fun publish() {
+        val pieces = listOf(PieceLine(wall, 4, listOf(RouteStep("Corte"))))
+        val steps = listOf(RouteStep("Montagem"), RouteStep("Embalagem"))
+        val draft = sheets.create(GroupId(group), house, Sheet(pieces, emptyList(), productSteps = steps))
+        sheets.publishIn(db, plant, GroupId(group), house, draft, draft.revision, Actor("teste", "Engenharia"))
+    }
+
+    private fun released(kits: Int): UUID = UUID.randomUUID().also {
+        send("$orders/$it", mapOf("productId" to house, "version" to 1, "quantity" to kits))
+        send("$orders/$it/release")
+    }
+
+    private fun opening(quantity: Int) = send(
+        "$units/stock/parts/$wall/movements/${UUID.randomUUID()}",
+        mapOf("kind" to "opening", "quantity" to quantity, "reason" to "Contagem"),
+    )
+
+    private fun report(order: UUID, piece: Int, step: Int, done: Int, lost: Int = 0) = send(
+        "$orders/$order/reports/${UUID.randomUUID()}",
+        mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done, "lost" to lost),
+    )
+
+    private fun separation(order: UUID, key: UUID = UUID.randomUUID()) = "$units/planning/orders/$order/separations/$key"
+
+    private fun receive(order: UUID, kits: Int, status: Int = 200) =
+        send("$orders/$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to kits), status)
+
+    /** Parede no Estoque: físico, reservadas, livres e usadas na montagem; e a capacidade de montagem do Planejamento. */
+    private fun stock(): List<Long> = read("$units/stock/parts/$wall").let { detail ->
+        listOf("physical", "reserved", "free", "assembled").map { detail[it].longValue() }
+    } + read("$units/planning/products/$house/versions/1/capacity")["kits"].longValue()
+
+    /** A Montagem da OS no Kanban: disponíveis e, deles, os do estoque (a separação). */
+    private fun assembly(order: UUID): List<String> = read("$orders/$order/execution")["pieces"].values()
+        .single { it.has("product") }["steps"][0].let { step -> listOf(step["available"].stringValue(), step["fromStock"].stringValue()) }
+
+    /** A OS na separação do Planejamento. */
+    private fun choice(order: UUID): JsonNode = read("$units/planning/products/$house/versions/1/orders").values()
+        .single { it["orderId"].stringValue() == order.toString() }
+
+    /** Os kits conferidos de cada separação da OS, no Planejamento. */
+    private fun checked(order: UUID): List<Int> = choice(order)["separations"].values().map { it["consumed"].intValue() }
+
+    private fun refused(path: String, message: String) = assertEquals(Text.sentence(message), send(path, status = 409)["error"].stringValue())
+
+    /**
+     * R2-07: a OS recebeu do Estoque as 8 Paredes prontas de 2 kits e os montou e embalou; outra OS cortou 4 Paredes, livres. A
+     * separação de 1 kit tira as 4 livres (a OS não guarda mais nenhuma) e o kit entra na Montagem "do estoque". Conferir os 2
+     * kits da OS não confere a separação; cancelar depois que a Montagem tomou o kit dela é recusado; o kit dela embalado e
+     * conferido a confere. Em nenhum passo o Estoque mostra mais Paredes do que existem.
+     */
+    @Test fun aSeparationAfterTheOrdersOwnKitsTakesTheFreePartsAndReachesTheAssembly() {
+        publish()
+        opening(8)
+        val order = released(5)
+        report(released(1), 0, 0, 4)
+        assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
+        report(order, 1, 0, 2)
+        report(order, 1, 1, 2)
+        assertEquals(listOf(4L, 0L, 4L, 8L, 1L), stock())
+        val key = UUID.randomUUID()
+        send(separation(order, key), mapOf("quantity" to 1))
+        assertEquals(listOf(4L, 4L, 0L, 8L, 0L), stock())
+        assertEquals(listOf("1", "1"), assembly(order))
+        receive(order, 2)
+        assertEquals(listOf(0), checked(order))
+        assertEquals(listOf(4L, 4L, 0L, 8L, 0L), stock())
+        report(order, 1, 0, 1)
+        refused("${separation(order, key)}/cancellation", USED)
+        assertEquals(listOf("0", "0"), assembly(order))
+        report(order, 1, 1, 1)
+        receive(order, 1)
+        assertEquals(listOf(1), checked(order))
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+    }
+
+    /**
+     * R2-07, passo 4: a Montagem tomou 1 dos 2 kits que as 8 Paredes da OS fecham, e a separação de 1 kit tira as outras 4 que
+     * a OS guarda; a Montagem mostra "1 disponível · 1 do estoque". Depois que ela aponta o kit separado, cancelar é recusado.
+     */
+    @Test fun aSeparatedKitTheAssemblyTookCannotBeCancelled() {
+        publish()
+        opening(8)
+        val order = released(5)
+        report(order, 1, 0, 1)
+        assertEquals(listOf(4L, 4L, 0L, 4L, 0L), stock())
+        val key = UUID.randomUUID()
+        send(separation(order, key), mapOf("quantity" to 1))
+        assertEquals(listOf("1", "1"), assembly(order))
+        assertEquals(listOf(4L, 4L, 0L, 4L, 0L), stock())
+        report(order, 1, 0, 1)
+        assertEquals(listOf("0", "0"), assembly(order))
+        refused("${separation(order, key)}/cancellation", USED)
+        assertEquals(listOf(4L, 4L, 0L, 4L, 0L), stock())
+    }
+
+    /**
+     * R2-03: o kit perdido na Montagem ou na Embalagem leva as peças dele. As 12 Paredes que a OS de 3 kits recebeu do Estoque
+     * vão todas para "Usadas na montagem", com 1 kit perdido em cada etapa; nenhuma volta ao livre, nem como "Sobra da OS" no
+     * encerramento.
+     */
+    @Test fun aKitLostInTheProductRouteTakesItsParts() {
+        publish()
+        opening(12)
+        val order = released(3)
+        assertEquals(listOf(12L, 12L, 0L, 0L, 0L), stock())
+        report(order, 1, 0, 2, lost = 1)
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+        report(order, 1, 1, 1, lost = 1)
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+        receive(order, 1)
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+    }
+
+    /**
+     * R2-06: a OS de 2 kits recebeu do Estoque 8 das 12 Paredes e as guarda; o Planejamento diz quantas, e a separação de 1 kit
+     * as usa primeiro: as 4 livres seguem livres, e a capacidade segue em 1 kit, como a prévia mostra. A segunda separação usa
+     * as outras 4; cancelar a primeira devolve as dela à OS.
+     */
+    @Test fun theSeparationPreviewKnowsWhichPartsTheOrderHolds() {
+        publish()
+        opening(12)
+        val order = released(2)
+        assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
+        assertEquals(8L, choice(order)["held"][wall.toString()].longValue())
+        assertEquals(2, choice(order)["remaining"].intValue())
+        val first = UUID.randomUUID()
+        send(separation(order, first), mapOf("quantity" to 1))
+        assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
+        assertEquals(4L, choice(order)["held"][wall.toString()].longValue())
+        assertEquals(1, choice(order)["remaining"].intValue())
+        send(separation(order), mapOf("quantity" to 1))
+        assertEquals(listOf(0L, 0L), listOf(choice(order)["held"][wall.toString()].longValue(), choice(order)["remaining"].longValue()))
+        send("${separation(order, first)}/cancellation")
+        assertEquals(listOf(4L, 1L), listOf(choice(order)["held"][wall.toString()].longValue(), choice(order)["remaining"].longValue()))
+    }
+
+    /**
+     * R2-02: a OS de 3 kits montou os 3 e embalou 2; 1 se perdeu na Embalagem. "Por conferir" fica em 2, a recusa diz quantos
+     * kits a última etapa tem para conferir, e o Planejamento não oferece kit a separar: a Montagem já tomou o lote inteiro.
+     */
+    @Test fun aKitLostInThePackingIsNotLeftToCheckNorToSeparate() {
+        publish()
+        opening(12)
+        val order = released(3)
+        report(order, 1, 0, 3)
+        report(order, 1, 1, 2, lost = 1)
+        assertEquals(2, read("$orders/$order/finished-receipts")["remaining"].intValue())
+        assertEquals(0, choice(order)["remaining"].intValue())
+        val whole = "A etapa Montagem já tem os kits do lote inteiro desta OS."
+        assertEquals(whole, send(separation(order), mapOf("quantity" to 1), 409)["error"].stringValue())
+        val unfinished = "A conferência passa do que a última etapa do roteiro concluiu"
+        assertEquals("$unfinished: ela tem 2 kits para conferir.", receive(order, 3, 409)["error"].stringValue())
+        assertEquals(0, receive(order, 2)["remaining"].intValue())
+        assertEquals("$unfinished: ela não tem kit para conferir.", receive(order, 1, 409)["error"].stringValue())
+        assertEquals(0, choice(order)["remaining"].intValue())
+    }
+
+    /**
+     * R2-02: os kits a separar do Planejamento são os que a separação aceita. A OS de 5 kits montou 2 com as 8 Paredes que
+     * recebeu: cabem mais 3; com mais 8 Paredes e outros 2 montados, cabe 1. A recusa diz o mesmo número.
+     */
+    @Test fun theKitsToSeparateAreTheOnesTheSeparationAccepts() {
+        publish()
+        opening(8)
+        val order = released(5)
+        report(order, 1, 0, 2)
+        assertEquals(3, choice(order)["remaining"].intValue())
+        val more = send(separation(order), mapOf("quantity" to 4), 409)["error"].stringValue()
+        assertEquals("A etapa Montagem só recebe mais 3 kits nesta OS.", more)
+        send("$units/stock/parts/$wall/movements/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 8, "reason" to "Achadas"))
+        report(order, 1, 0, 2)
+        assertEquals(1, choice(order)["remaining"].intValue())
+        val one = send(separation(order), mapOf("quantity" to 2), 409)["error"].stringValue()
+        assertEquals("A etapa Montagem só recebe mais 1 kit nesta OS.", one)
+    }
+
+    /**
+     * R2-09: a OS de 4 kits encerrada com 1 conferido, 1 embalado e não conferido, 1 perdido na Embalagem e 1 parado nela. O
+     * saldo da conferência diz o que o roteiro produziu (2 embalados) além dos conferidos e dos perdidos: só 1 não foi produzido.
+     */
+    @Test fun aClosedOrderTellsTheProducedFromTheNotProduced() {
+        publish()
+        opening(16)
+        val order = released(4)
+        report(order, 1, 0, 4)
+        report(order, 1, 1, 2, lost = 1)
+        receive(order, 1)
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        val totals = read("$orders/$order/finished-receipts")
+        assertEquals(listOf(1L, 2L, 1L, 2L), listOf("received", "remaining", "lost", "produced").map { totals[it].longValue() })
+        // A encerrada sai da separação; a liberada depois dela, sem peça nem apontamento, oferece o lote inteiro.
+        assertEquals(2, choice(released(2))["remaining"].intValue())
+    }
+
+    /**
+     * R1-07, decisão de 11/12/2026: a remessa por kit leva as Paredes prontas que a OS guarda, como os kits conferidos. A OS de 3
+     * kits recebeu do Estoque as 12 Paredes; mandar 2 kits à Montagem externa passa 8 delas a "Usadas na montagem" e deixa 4
+     * reservadas. O terceiro devolve os 2, a OS monta, embala e confere o 3º e encerra: nenhuma Parede volta ao livre como
+     * "Sobra da OS".
+     */
+    @Test fun kitsSentToAPartnerTakeTheOrdersReadyParts() {
+        publish()
+        opening(12)
+        val order = released(3)
+        assertEquals(listOf(12L, 12L, 0L, 0L, 0L), stock())
+        val shipment = "$units/outsourcing/${UUID.randomUUID()}"
+        val lot = mapOf("orderId" to order, "contractUnit" to "kit", "quantity" to 2, "partner" to "Montagem externa", "unitPrice" to "2")
+        send(shipment, lot + ("date" to "2026-11-26"))
+        assertEquals(listOf(4L, 4L, 0L, 8L, 0L), stock())
+        send("$shipment/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 2, "lost" to 0, "note" to "Entregues"))
+        assertEquals(listOf(4L, 4L, 0L, 8L, 0L), stock())
+        report(order, 1, 0, 1)
+        report(order, 1, 1, 1)
+        receive(order, 1)
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+    }
+
+    private companion object {
+        const val USED = "A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
+    }
+}

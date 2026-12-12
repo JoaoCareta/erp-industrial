@@ -1,5 +1,6 @@
 package erp.stock.api
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -315,7 +316,19 @@ interface FinishedStock {
     fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Long
 }
 
-data class Separation(val id: UUID, val quantity: Int, val consumed: Int, val cancelled: Boolean) {
+/**
+ * Separação de peças para [quantity] kits de uma OS, com os [consumed] que as conferências já levaram. Ela grava o que a OS tinha
+ * quando foi feita (R2-07, fora da resposta da API): [assembledBefore], os kits que a 1ª etapa do roteiro do produto já tinha
+ * tomado, e [held], por peça, as prontas que ela tirou das que a OS guardava; o resto saiu do livre.
+ */
+data class Separation(
+    val id: UUID,
+    val quantity: Int,
+    val consumed: Int,
+    val cancelled: Boolean,
+    @get:JsonIgnore val assembledBefore: Int = 0,
+    @get:JsonIgnore val held: Map<UUID, Int> = emptyMap(),
+) {
     /** Kits separados que ainda aguardam montagem. */
     fun outstanding() = if (cancelled) 0 else quantity - consumed
 }
@@ -333,7 +346,8 @@ interface AssemblyStock {
 
     fun lockParts(plant: PlantId, parts: Collection<UUID>)
 
-    fun create(plant: PlantId, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor): Separation
+    /** Grava a [separation] da OS com as peças por kit ([parts]). */
+    fun create(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 

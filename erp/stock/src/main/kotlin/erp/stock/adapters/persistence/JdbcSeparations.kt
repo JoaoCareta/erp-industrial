@@ -17,7 +17,13 @@ import java.util.UUID
 class JdbcSeparations(private val db: JdbcTemplate) : Separations {
     private val named = NamedParameterJdbcTemplate(db)
     private val separation = RowMapper { row, _ ->
-        Separation(row.getObject("id", UUID::class.java), row.getInt("quantity"), row.getInt("consumed"), row.getBoolean("cancelled"))
+        Separation(
+            row.getObject("id", UUID::class.java),
+            row.getInt("quantity"),
+            row.getInt("consumed"),
+            row.getBoolean("cancelled"),
+            row.getInt("assembled_before"),
+        )
     }
 
     override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = named.query(
@@ -29,13 +35,24 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) }),
     ) { row, _ -> row.getObject("part_id", UUID::class.java) to AssemblyEffect(row.getLong("used"), row.getLong("reserved")) }.toMap()
 
+    /** As separações de cada OS, na ordem em que foram feitas, com as prontas que cada uma tirou da OS (`held`, R2-07). */
     override fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>> {
         if (orders.isEmpty()) return emptyMap()
+        val parameters = mapOf("plant" to plant.value, "orders" to orders)
+        val held = named.query(
+            """select order_id,separation_id,part_id,held from assembly_component
+            where plant_id=:plant and order_id in (:orders) and held>0""",
+            parameters,
+        ) { row, _ ->
+            val key = row.getObject("order_id", UUID::class.java) to row.getObject("separation_id", UUID::class.java)
+            key to (row.getObject("part_id", UUID::class.java) to row.getInt("held"))
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, parts) -> parts.toMap() }
         return named.query(
             "select * from assembly_separation_balance where plant_id=:plant and order_id in (:orders) order by created_at,id",
-            mapOf("plant" to plant.value, "orders" to orders),
+            parameters,
         ) { row, index -> row.getObject("order_id", UUID::class.java) to separation.mapRow(row, index) }
             .groupBy({ it.first }, { it.second })
+            .mapValues { (order, list) -> list.map { it.copy(held = held[order to it.id].orEmpty()) } }
     }
 
     override fun touchParts(plant: PlantId, parts: List<UUID>) {
@@ -48,24 +65,27 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         }
     }
 
-    override fun insert(plant: PlantId, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor) {
+    override fun insert(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor) {
         db.update(
-            "insert into assembly_separation(plant_id,order_id,id,quantity,actor_issuer,actor_subject) values(?,?,?,?,?,?)",
+            """insert into assembly_separation(plant_id,order_id,id,quantity,assembled_before,actor_issuer,actor_subject)
+            values(?,?,?,?,?,?,?)""",
             plant.value,
             order,
-            key,
-            quantity,
+            separation.id,
+            separation.quantity,
+            separation.assembledBefore,
             actor.issuer,
             actor.subject,
         )
         for ((part, perKit) in parts) {
             db.update(
-                "insert into assembly_component(plant_id,order_id,separation_id,part_id,per_kit) values(?,?,?,?,?)",
+                "insert into assembly_component(plant_id,order_id,separation_id,part_id,per_kit,held) values(?,?,?,?,?,?)",
                 plant.value,
                 order,
-                key,
+                separation.id,
                 part,
                 perKit,
+                separation.held[part] ?: 0,
             )
         }
     }

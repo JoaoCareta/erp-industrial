@@ -7,9 +7,11 @@ import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
+import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.production.api.PieceInput
 import erp.production.api.ProductionOrders
+import erp.production.api.SeparableOrder
 import erp.production.api.SeparationRoute
 import erp.production.domain.MaterialNeed
 import erp.production.domain.PartnerWork
@@ -63,7 +65,10 @@ private fun orderParts(completed: Map<UUID, Long>, assembled: Map<UUID, Long>, h
     }
 }
 
-/** As OS de kits com o que as peças delas leem: o avanço, os kits do roteiro, as separações e a peça de cada linha. */
+/**
+ * As OS de kits com o que as peças delas leem: o avanço, os kits que levam as peças do roteiro (com os mandados a terceiros na
+ * remessa por kit, R1-07), as separações e a peça de cada linha.
+ */
 private class Lots(
     val orders: List<ProductionOrder>,
     val progress: Map<UUID, List<StepTotal>>,
@@ -75,7 +80,7 @@ private class Lots(
 
     /** A sobra do lote da OS [id] ([ProductionOrder.leftoverParts]); a OS sem peça concluída nem recebida não tem sobra. */
     fun leftovers(id: UUID) = orders.find { it.id == id }
-        ?.let { ProductionOrder.leftoverParts(it, progress, kits, separations[id].orEmpty(), partsOf) }.orEmpty()
+        ?.let { ProductionOrder.leftoverParts(it, progress, kits, separations.getOrDefault(id, emptyList()), partsOf) }.orEmpty()
 }
 
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
@@ -122,20 +127,33 @@ class OrderService(
 
     /**
      * As peças das OS de kits ([OrderParts]): as concluídas ([ProductionOrder.completedParts]) e as que os kits montaram
-     * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS, conferidos ou, com roteiro do produto, embalados
-     * ([ReceiptPolicy.routed]), e as prontas do estoque que as OS abertas guardam ([ProductionOrder.heldParts]). Uma peça de
-     * montagem entra na última etapa; a OS de intermediário abastece só o material na conferência.
+     * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS, conferidos ou, com roteiro do produto, tomados pela
+     * 1ª etapa dele ([ReceiptPolicy.routed]), e as prontas do estoque que as OS abertas guardam ([ProductionOrder.heldParts]).
+     * Uma peça de montagem entra na última etapa; a OS de intermediário abastece só o material na conferência.
      */
     override fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts> {
         val lots = lots(group, plant)
         return orderParts(
             ProductionOrder.completedParts(lots.orders, lots.progress, lots.partsOf),
-            ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.partsOf),
+            ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.separations, lots.partsOf),
             lots.held(),
         )
     }
 
-    override fun heldParts(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).held()[id].orEmpty()
+    /**
+     * As prontas que cada OS guarda e, na OS liberada, os kits que a separação ainda leva a ela ([SeparatedKits.room]), com as
+     * etapas feitas por terceiros (R1-07).
+     */
+    override fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder> {
+        val lots = lots(group, plant)
+        val held = lots.held()
+        val reported = reports.forOpenOrders(plant)
+        return external.routed(plant, lots.orders.filter { it.status == OrderStatus.RELEASED }).associate { order ->
+            val parts = held.getOrDefault(order.id, emptyMap())
+            val separated = order.withSeparations(lots.separations[order.id].orEmpty())
+            order.id to SeparableOrder(parts, SeparatedKits.room(separated, reported[order.id].orEmpty(), parts))
+        }
+    }
 
     override fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int): Long =
         PartnerWork.waiting(external.routed(plant, aggregate(plant, id)), reports.forOrder(plant, id), pieceIndex, stepIndex)
@@ -160,7 +178,8 @@ class OrderService(
         val partsOf = { order: ProductionOrder -> legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId } }
         val ids = reported.map { it.id }
         val separations = assembly.forOrders(plant, ids)
-        val kits = ReceiptPolicy.routed(reported, received, external.returnedKits(plant, ids), separations, progress)
+        val returned = external.returnedKits(plant, ids)
+        val kits = ReceiptPolicy.routed(reported, received, returned, external.sentKits(plant, ids), separations, progress)
         return Lots(reported, progress, kits, separations, partsOf)
     }
 }
@@ -191,16 +210,12 @@ class SeparatedKitRoute(
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
 ) : SeparationRoute {
-    /** A OS com as etapas feitas por terceiros (R1-07): as devolvidas na última etapa das peças fecham kits. */
-    private fun routed(plant: PlantId, id: UUID) = external.routed(plant, orders.required(plant, id))
+    /** A OS com as separações e as etapas feitas por terceiros (R1-07): as devolvidas na última etapa das peças fecham kits. */
+    private fun routed(plant: PlantId, id: UUID) = external.routed(plant, assembly.separated(plant, orders.required(plant, id)))
 
-    override fun requireSeparable(plant: PlantId, id: UUID, kits: Int) =
-        SeparatedKits.requireSeparable(routed(plant, id), reports.forOrder(plant, id), assembly.forOrder(plant, id), kits)
+    override fun requireSeparable(plant: PlantId, id: UUID, kits: Int, held: Map<UUID, Int>) =
+        SeparatedKits.requireSeparable(routed(plant, id), reports.forOrder(plant, id), kits, held)
 
-    override fun requireCancellable(plant: PlantId, id: UUID, separation: UUID) = SeparatedKits.requireCancellable(
-        routed(plant, id),
-        reports.forOrder(plant, id),
-        assembly.forOrder(plant, id),
-        separation,
-    )
+    override fun requireCancellable(plant: PlantId, id: UUID, separation: UUID) =
+        SeparatedKits.requireCancellable(routed(plant, id), reports.forOrder(plant, id), separation)
 }
