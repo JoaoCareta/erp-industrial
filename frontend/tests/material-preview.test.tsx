@@ -92,7 +92,12 @@ test("o arquivo que não dá para ler avisa dentro da caixa da prévia, como err
   fireEvent.change(input, { target: { files: [{ name: "materiais.csv", text: async () => "code,name" }] } });
   const alert = await view.findByRole("alert");
   expect(alert.closest("details")?.textContent).toContain("Prévia de materiais");
-  expect(alert.textContent).toBe("materiais.csv: Use o cabeçalho código,descrição,unidade");
+  expect(alert.textContent).toBe("materiais.csv: Use o cabeçalho código,descrição,unidade.");
+  // Terceiro dia, Q2-01: o CSV ilegível também recusa com frase terminada em ponto.
+  fireEvent.change(input, { target: { files: [{ name: "ilegivel.csv", text: async () => header + '\n"aberta,x' }] } });
+  await waitFor(() =>
+    expect(view.getByRole("alert").textContent).toBe("ilegivel.csv: Campo entre aspas incompleto na linha 2."),
+  );
   fireEvent.change(input, { target: { files: [{ name: "materiais.csv", text: async () => header + "\nx,y" }] } });
   await waitFor(() => expect(view.getByText(COLUMNS)).toBeTruthy());
   expect(view.queryByRole("alert")).toBeNull();
