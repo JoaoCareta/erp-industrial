@@ -1281,7 +1281,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
         // Revalidação da V12: o estorno do movimento cita o material e a quantidade, sem o id do movimento; com a unidade
         // (dia na fábrica, R1-10).
-        val unitCode = db.queryForObject("select code from catalog_item where id=?", String::class.java, unit.toString())
+        val unitCode = get("/api/units/$plant/stock/materials/$material")["unitCode"].stringValue()
         assertEquals(
             listOf("Estorno do movimento de Placa de MDF: -10.000000 $unitCode"),
             db.queryForList(
@@ -2064,7 +2064,7 @@ class ProductionOrderTest @Autowired constructor(
         // Dia na fábrica, R1-10: o cancelamento diz o produto e o canal no alvo do histórico de acessos.
         val audited = "$plant/${cancelled.substringAfterLast('/')}"
         assertEquals(
-            listOf("$audited/Carrinho de madeira/Loja" to "10 kits em 2026-11-23"),
+            listOf("$audited/Carrinho de madeira/WhatsApp" to "10 kits em 2026-11-23"),
             db.queryForList("select target,reason from access_audit where action='sales.cancel' and target like ?", "$audited/%")
                 .map { it["target"] to it["reason"] },
         )
