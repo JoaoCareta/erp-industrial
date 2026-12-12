@@ -146,6 +146,22 @@ export const fromStockNote = (step: StepProgress) =>
 export const partnerNote = (step: StepProgress) =>
   !step.withPartner || step.withPartner === "0" ? "" : amount(step.withPartner) + " no terceiro";
 
+/**
+ * `4 feitas no terceiro · 1 perdida no terceiro`: o que o terceiro devolveu e perdeu na etapa (R1-07) entra no concluído e no
+ * perdido sem apontamento; é o que sobra do total depois dos apontamentos vivos (terceiro dia, Q2-06).
+ */
+export function partnerWork(step: StepProgress, reports: StageReport[]): string {
+  const live = reports.filter((r) => !r.reversed);
+  const done = Number(step.completed) - live.reduce((sum, r) => sum + r.quantity, 0);
+  const lost = Number(step.lost ?? 0) - live.reduce((sum, r) => sum + (r.lost ?? 0), 0);
+  return [
+    done > 0 ? amount(done) + " " + pluralOf(done, "feita", "feitas") + " no terceiro" : "",
+    lost > 0 ? amount(lost) + " " + pluralOf(lost, "perdida", "perdidas") + " no terceiro" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** ` + 5 excedente · segue`: o excedente concluído e o destino dele; na última etapa ele vai para o estoque. */
 export function excessNote({ excess, excessTo }: ExcessOf) {
   if (!excess) return "";

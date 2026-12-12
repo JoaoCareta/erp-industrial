@@ -999,6 +999,20 @@ test("o cartão diz quantas peças estão com o terceiro, também quando nada ma
   expect((await screen.findByRole("button", { name: cleaning })).textContent).toContain("4 no terceiro");
 });
 
+/** Terceiro dia, Q2-06: o terceiro devolve sem apontamento, e a etapa não diz que não há nada apontado. */
+test("a etapa feita no terceiro lista o que ele devolveu e perdeu, e não diz que não há apontamento (R1-07)", async () => {
+  const away = twoStepPiece(
+    { available: "0", completed: "300" },
+    { available: "0", completed: "4", lost: "1", withPartner: "5" },
+  );
+  portal((path) => (path === board ? [away] : away));
+  await click("Kanban");
+  await click(cleaning);
+  const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
+  expect(within(history).getByText("4 feitas no terceiro · 1 perdida no terceiro")).toBeTruthy();
+  expect(within(history).queryByText("Nenhum apontamento nesta etapa.")).toBeNull();
+});
+
 test("o previsto exato pede o material do excedente", async () => {
   const asked: string[] = [];
   exact = (path) => {
