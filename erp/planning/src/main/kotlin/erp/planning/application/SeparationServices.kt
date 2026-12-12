@@ -30,7 +30,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-data class AssemblyOrder(val orderId: UUID, val orderNumber: Long, val remaining: Int, val separations: List<Separation>)
+/** A OS na separação do Planejamento, com as prontas que ela guarda por peça ([held]): a separação as tira primeiro (R2-06). */
+data class AssemblyOrder(
+    val orderId: UUID,
+    val orderNumber: Long,
+    val remaining: Int,
+    val separations: List<Separation>,
+    val held: Map<UUID, Long>,
+)
 
 /** Separação de peças livres para as OS de montagem liberadas. */
 @Service
@@ -44,14 +51,16 @@ class SeparationService(
     private val events: ApplicationEventPublisher,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun choices(plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
+    fun choices(group: GroupId, plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
         val open = orders.assemblyChoices(plant, product, version)
         val ids = open.map { it.id }
         val selections = assembly.forOrders(plant, ids)
         val received = orders.receivedKits(plant, ids)
+        val held = if (open.isEmpty()) emptyMap() else orders.heldParts(group, plant)
         return open.map { order ->
             val rows = selections[order.id].orEmpty()
-            AssemblyOrder(order.id, order.number, AssemblyRules.remaining(order.quantity, received.getValue(order.id), rows), rows)
+            val remaining = AssemblyRules.remaining(order.quantity, received.getValue(order.id), rows)
+            AssemblyOrder(order.id, order.number, remaining, rows, held[order.id].orEmpty())
         }
     }
 
@@ -66,7 +75,7 @@ class SeparationService(
         selections.firstOrNull { it.id == key }?.let { return AssemblyRules.replayed(it, kits) }
         AssemblyRules.requireSeparable(order, orders.receivedKits(plant, id), selections, kits)
         val parts = parts(group, order)
-        val held = orders.heldParts(group, plant, id)
+        val held = orders.heldParts(group, plant)[id].orEmpty()
         val fromHeld = AssemblyRules.fromHeld(kits, parts, held)
         val separation = Separation(key, kits, 0, false, route.requireSeparable(plant, id, kits, fromHeld), fromHeld)
         assembly.lockParts(plant, parts.keys)

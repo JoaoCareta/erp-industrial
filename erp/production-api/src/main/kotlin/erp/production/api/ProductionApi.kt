@@ -261,8 +261,8 @@ interface ProductionOrders {
     /** Os kits conferidos de cada OS pedida numa leitura só; a OS sem conferência fica com zero. */
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
 
-    /** As prontas do estoque que a OS aberta [id] recebeu e ainda guarda, por peça cadastrada (A2-26): a separação dela as usa. */
-    fun heldParts(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long>
+    /** As prontas do estoque que cada OS aberta recebeu e ainda guarda, por peça cadastrada (A2-26): a separação dela as usa. */
+    fun heldParts(group: GroupId, plant: PlantId): Map<UUID, Map<UUID, Long>>
 }
 
 /** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */

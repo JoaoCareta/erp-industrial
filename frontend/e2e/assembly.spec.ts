@@ -37,11 +37,12 @@ test("painel abre a ficha de montagem, simula um kit e confirma a separação pe
     code: "CASA-" + suffix,
     name: productName,
   });
+  // A OS de 10 kits recebe do estoque as 20/20/10 peças dela (reserva automática, A2-26); sobram livres 6/6/4: 3 kits.
   const pieces = [];
   for (const [name, quantity, physical, reserved] of [
-    ["Casinha branca com janelas de madeira", 2, 14, 4],
-    ["Telhado vermelho", 2, 18, 4],
-    ["Base de madeira", 1, 12, 2],
+    ["Casinha branca com janelas de madeira", 2, 30, 4],
+    ["Telhado vermelho", 2, 30, 4],
+    ["Base de madeira", 1, 16, 2],
   ] as const) {
     const partId = await addCatalogItem(page.request, authorization, "part", {
       code: "PECA-" + pieces.length + "-" + suffix,
@@ -82,7 +83,10 @@ test("painel abre a ficha de montagem, simula um kit e confirma a separação pe
   await page.getByLabel("Kits para simular").fill("1");
   await button("Simular separação").click();
   const detail = page.getByRole("region", { name: "Detalhe de montagem" });
-  await expect(detail.getByText("Capacidade depois de separar: 4 kits")).toBeVisible();
+  // R2-06: a separação tira primeiro as peças que a OS guarda; as livres e a capacidade ficam como estão.
+  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 3 kits" })).toBeVisible();
+  await expect(detail.getByText("Capacidade depois de separar: 3 kits")).toBeVisible();
+  await expect(detail.locator('td[data-label="Livres"]').first()).toHaveText("6→após separar 6");
   for (const width of [320, 768, 1024]) {
     await page.setViewportSize({ width, height: 820 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -101,14 +105,16 @@ test("painel abre a ficha de montagem, simula um kit e confirma a separação pe
     });
   }
   await button("Confirmar separação").click();
-  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 4 kits" })).toBeVisible();
+  await expect(detail.getByText("Separação de 1 kit · Conferidos 0 · 1 aguardando conferência")).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 3 kits" })).toBeVisible();
   await expect(page.getByLabel("OS da montagem")).toHaveValue(orderId);
   await button("Cancelar separação").click();
   await page
     .getByRole("dialog", { name: "Cancelar separação?" })
     .getByRole("button", { name: "Liberar saldo" })
     .click();
-  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 5 kits" })).toBeVisible();
+  await expect(detail.getByText("Separação de 1 kit · Conferidos 0 · Saldo liberado")).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 3 kits" })).toBeVisible();
   await button("Abrir conferências da OS").click();
   await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();
 });

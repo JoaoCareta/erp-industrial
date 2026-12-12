@@ -1,5 +1,5 @@
 import React from "react";
-import type { Capacity } from "../domain/assembly";
+import { fromFree, type Capacity, type Held } from "../domain/assembly";
 
 function Comparison({ before, after }: Readonly<{ before: number; after: number | null }>) {
   return (
@@ -18,8 +18,12 @@ function Comparison({ before, after }: Readonly<{ before: number; after: number 
   );
 }
 
-/** Saldos reservados e livres por componente, com o efeito da separação simulada. */
-export function ComponentTable({ capacity, simulated }: Readonly<{ capacity: Capacity; simulated: number }>) {
+/** Saldos reservados e livres por componente, com o efeito da separação simulada: só as livres que ela tira mudam (R2-06). */
+export function ComponentTable({
+  capacity,
+  simulated,
+  held,
+}: Readonly<{ capacity: Capacity; simulated: number; held?: Held }>) {
   const changes = simulated > 0;
   return (
     <table className="component-table">
@@ -40,10 +44,10 @@ export function ComponentTable({ capacity, simulated }: Readonly<{ capacity: Cap
               </small>
             </th>
             <td data-label="Reservadas">
-              <Comparison before={p.reserved} after={changes ? p.reserved + simulated * p.perKit : null} />
+              <Comparison before={p.reserved} after={changes ? p.reserved + fromFree(p, simulated, held) : null} />
             </td>
             <td data-label="Livres">
-              <Comparison before={p.free} after={changes ? p.free - simulated * p.perKit : null} />
+              <Comparison before={p.free} after={changes ? p.free - fromFree(p, simulated, held) : null} />
             </td>
           </tr>
         ))}

@@ -136,7 +136,7 @@ class OrderService(
         )
     }
 
-    override fun heldParts(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).held()[id].orEmpty()
+    override fun heldParts(group: GroupId, plant: PlantId): Map<UUID, Map<UUID, Long>> = lots(group, plant).held()
 
     /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada (A2-26 (2)): vira "Sobra da OS" no estoque. */
     fun leftovers(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).leftovers(id)

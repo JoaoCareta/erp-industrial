@@ -12165,6 +12165,10 @@ export interface components {
             /** Format: int32 */
             remaining: number;
             separations: components["schemas"]["Separation"][];
+            /** @description Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres (R2-06) */
+            held: {
+                [key: string]: number;
+            };
         };
     };
     responses: never;

@@ -13015,7 +13015,8 @@
           "orderId",
           "orderNumber",
           "remaining",
-          "separations"
+          "separations",
+          "held"
         ],
         "properties": {
           "orderId": {
@@ -13034,6 +13035,14 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Separation"
+            }
+          },
+          "held": {
+            "type": "object",
+            "description": "Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres (R2-06)",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
             }
           }
         }

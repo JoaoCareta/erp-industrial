@@ -120,9 +120,12 @@ class KitSeparationFlowTest @Autowired constructor(
     private fun assembly(order: UUID): List<String> = read("$orders/$order/execution")["pieces"].values()
         .single { it.has("product") }["steps"][0].let { step -> listOf(step["available"].stringValue(), step["fromStock"].stringValue()) }
 
+    /** A OS na separação do Planejamento. */
+    private fun choice(order: UUID): JsonNode = read("$units/planning/products/$house/versions/1/orders").values()
+        .single { it["orderId"].stringValue() == order.toString() }
+
     /** Os kits conferidos de cada separação da OS, no Planejamento. */
-    private fun checked(order: UUID): List<Int> = read("$units/planning/products/$house/versions/1/orders").values()
-        .single { it["orderId"].stringValue() == order.toString() }["separations"].values().map { it["consumed"].intValue() }
+    private fun checked(order: UUID): List<Int> = choice(order)["separations"].values().map { it["consumed"].intValue() }
 
     private fun refused(path: String, message: String) = assertEquals(message, send(path, status = 409)["error"].stringValue())
 
@@ -194,6 +197,21 @@ class KitSeparationFlowTest @Autowired constructor(
         receive(order, 1)
         send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
         assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+    }
+
+    /**
+     * R2-06: a OS de 2 kits recebeu do Estoque 8 das 12 Paredes e as guarda; o Planejamento diz quantas, e a separação de 1 kit
+     * as usa primeiro: as 4 livres seguem livres, e a capacidade segue em 1 kit, como a prévia mostra.
+     */
+    @Test fun theSeparationPreviewKnowsWhichPartsTheOrderHolds() {
+        publish()
+        opening(12)
+        val order = released(2)
+        assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
+        assertEquals(8L, choice(order)["held"][wall.toString()].longValue())
+        send(separation(order, UUID.randomUUID()), mapOf("quantity" to 1))
+        assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
+        assertEquals(4L, choice(order)["held"][wall.toString()].longValue())
     }
 
     private companion object {
