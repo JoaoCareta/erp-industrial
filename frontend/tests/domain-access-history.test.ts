@@ -45,6 +45,8 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
   expect(historyLabel("account.create", modules)).toBe("Cadastrou usuário");
   expect(historyLabel("kanban.read", modules)).toBe("Kanban · Consultar");
   expect(historyLabel("kanban.cost", modules)).toBe("Kanban · Custo");
+  // Terceiro dia, Q1-10: o guard da unidade grava a chave do módulo, que não é permissão.
+  expect(historyLabel("kanban", modules)).toBe("Tentou acessar o módulo Kanban inteiro");
   expect(historyLabel("production.release", modules)).toBe("Liberou OS");
   expect(historyLabel("production.close", modules)).toBe("Encerrou OS");
   expect(historyLabel("production.report.reverse", modules)).toBe("Estornou apontamento");

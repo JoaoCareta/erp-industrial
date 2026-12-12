@@ -236,6 +236,7 @@ class SubproductSheetController(
 @RequestMapping("/api/units/{plant}/route-steps")
 @UnitRoutes(UnitModule.ENGINEERING)
 class RouteStepController(private val steps: RouteSteps) {
+    @ScopedProjection
     @GetMapping
     @RequiresAction(Permission.ENGINEERING_OPEN)
     fun list(access: PlantAccess): List<RouteSector> = steps.sectorSteps(access.plant)

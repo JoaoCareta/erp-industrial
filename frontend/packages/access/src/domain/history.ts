@@ -63,7 +63,9 @@ function catalogLabel(key: string, modules: AccessModule[]): string | undefined 
     const permission = [...module.actions, ...module.fields].find((p) => p.key === key);
     if (permission) return `${module.name} · ${permission.label}`;
   }
-  return undefined;
+  // O guard da unidade grava a chave do módulo quando a pessoa não o tem aberto inteiro (Terceiro dia, Q1-10).
+  const module = modules.find((m) => m.id === key);
+  return module && `Tentou acessar o módulo ${module.name} inteiro`;
 }
 
 /** Negativas iguais no mesmo minuto chegam somadas: "Negado (12 vezes)". */

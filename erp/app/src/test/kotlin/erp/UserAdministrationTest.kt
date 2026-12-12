@@ -424,6 +424,31 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         assertEquals(2, events.stream(AdministrationChanged::class.java).count())
     }
 
+    /** Terceiro dia, Q2-07: quem só consulta a Engenharia (sem "Nomes dos responsáveis") lê os setores do roteiro. */
+    @Test fun aProfileWithOnlyEngineeringOpenReadsTheRouteSteps() {
+        fun person(vararg keys: String): String {
+            val id = UUID.randomUUID()
+            db.update(
+                "insert into account(id,group_id,issuer,subject,name) values(?,'mundo-eduk',?,?,?)",
+                id,
+                issuer,
+                id.toString(),
+                "Pessoa",
+            )
+            db.update("insert into user_policy(plant_id,account_id) values('eduk',?)", id)
+            for (key in keys) {
+                db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values('eduk',?,?,'allow')", id, key)
+            }
+            return id.toString()
+        }
+        mvc.get("/api/units/eduk/route-steps") { with(principal(person("engineering.open"))) }.andExpect {
+            status { isOk() }
+            jsonPath("$[?(@.id == 'corte')]") { exists() }
+        }
+        assertEquals(0, db.one("select count(*) from access_audit where action='engineering'", Int::class.java))
+        mvc.get("/api/units/eduk/route-steps") { with(principal(person("orders.open"))) }.andExpect { status { isForbidden() } }
+    }
+
     @Test fun readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit() {
         fun profile(name: String) = db.one("select id from access_profile where plant_id='eduk' and name=?", UUID::class.java, name)
         mvc.get(path) { with(principal(admin)) }.andExpect {
