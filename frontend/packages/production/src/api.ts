@@ -39,6 +39,8 @@ export type ReceiptLine = {
   receivedAt: string;
 };
 export type Adjustment = Correction & {
+  receiptId?: string;
+  revision?: number;
   prior: number;
   counted: number;
   actor: string;

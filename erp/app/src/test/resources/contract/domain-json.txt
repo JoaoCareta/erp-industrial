@@ -276,7 +276,7 @@ erp.production.domain.IntermediateCheck
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","quantity":3,"lost":3}
 erp.production.domain.KitRecount
   {"receiptId":"11d668a4-56ab-3bfa-9fe3-0c2c3ff2d9d6","revision":7,"prior":7,"counted":7,"reason":"reason-a","state":"pending","resolution":"resolution-a","delta":0}
-  {"receiptId":"e04b9fcc-9eed-3743-b612-91e020420108","revision":3,"prior":3,"counted":3,"reason":"reason-b","state":"applied","resolution":"resolution-b","delta":0}
+  {"receiptId":"e04b9fcc-9eed-3743-b612-91e020420108","revision":3,"prior":3,"counted":3,"reason":"reason-b","state":"replaced","resolution":"resolution-b","delta":0}
 erp.production.domain.MaterialAvailability
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitCode":"unitCode-a","required":"7.25","available":"7.25","shortage":"7.25","spared":"7.25"}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitCode":"unitCode-b","required":"3.5","available":"3.5","shortage":"3.5","spared":"3.5"}

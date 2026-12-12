@@ -75,14 +75,20 @@ class RecountService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recount(plant: PlantId, id: UUID, key: UUID, request: RecountRequest, actor: Actor): Correction {
         val order = orders.aggregate(plant, id, lock = true)
-        recounts.find(plant, id, key)?.let {
+        val replay = recounts.find(plant, id, key)?.also {
             it.recount.requireSameRequest(request.receiptId, request.revision, request.counted, request.reason.text)
-            return it.view(plant, order)
         }
+        return (replay ?: record(plant, order, key, request, actor)).view(plant, order)
+    }
+
+    /** A recontagem nova da conferência, ou a divergência que a volta ao número vigente fechou (T2-11). */
+    private fun record(plant: PlantId, order: ProductionOrder, key: UUID, request: RecountRequest, actor: Actor): StoredRecount {
+        val id = order.id
         val lines = receipts.lines(plant, id)
         val line = line(lines, request.receiptId)
-        val capacity = order.receivable(external.outstandingKits(plant, id))
         finished.lock(plant, order.productId)
+        redo(plant, order, line, request, actor)?.let { return stored(plant, id, it.id) }
+        val capacity = order.receivable(external.outstandingKits(plant, id))
         val recount = KitRecount.open(
             line,
             request.revision,
@@ -95,7 +101,7 @@ class RecountService(
         recounts.insert(plant, id, key, recount, actor)
         book(plant, order, recount)
         events.publishEvent(ReceiptRecounted(plant, id, request.receiptId, request.counted))
-        return stored(plant, id, key).view(plant, order)
+        return stored(plant, id, key)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -107,9 +113,33 @@ class RecountService(
         if (!stored.recount.resolves(reason.text, stock.unreserved)) return stored.view(plant, order)
         finished.settle(plant, order.productId, stored.recount.removed())
         revise(plant, order, stored.recount)
-        recounts.resolve(plant, id, key, reason.text, actor)
+        recounts.resolve(plant, id, key, reason.text, actor, RecountState.APPLIED)
         events.publishEvent(RecountResolved(plant, id))
         return stored(plant, id, key).view(plant, order)
+    }
+
+    /**
+     * T2-11: a recontagem refeita substitui a divergência aberta da conferência ([replace]). A que volta ao número vigente só a
+     * fecha e devolve a fechada, também na repetição, em que a aberta já não existe; nulo quando a recontagem segue como nova.
+     */
+    private fun redo(plant: PlantId, order: ProductionOrder, line: ReceiptRevision, request: RecountRequest, actor: Actor): StoredRecount? {
+        val earlier = recounts.ofRevision(plant, order.id, request.receiptId, request.revision)
+        val open = earlier.find { it.recount.state == RecountState.PENDING }?.also { replace(plant, order, it, request.reason, actor) }
+        return closed(earlier, open, request.reason).takeIf { line.restoredBy(request.revision, request.counted) }
+    }
+
+    /** A divergência que a volta ao número vigente fecha: a [open] ou, na repetição, a que fechou com o mesmo [reason]. */
+    private fun closed(earlier: List<StoredRecount>, open: StoredRecount?, reason: Reason) =
+        open ?: earlier.firstOrNull { it.recount.resolution == reason.text }
+
+    /**
+     * A recontagem refeita substitui a divergência [open] da mesma conferência, que nunca mexeu no saldo: a retenção dela volta,
+     * e o [reason] da nova fica como a resolução dela (T2-11).
+     */
+    private fun replace(plant: PlantId, order: ProductionOrder, open: StoredRecount, reason: Reason, actor: Actor) {
+        finished.hold(plant, order.productId, -open.recount.removed())
+        recounts.resolve(plant, order.id, open.id, reason.text, actor, RecountState.REPLACED)
+        events.publishEvent(RecountResolved(plant, order.id))
     }
 
     private fun stored(plant: PlantId, id: UUID, key: UUID) = recounts.find(plant, id, key) ?: missing()

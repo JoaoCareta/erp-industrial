@@ -289,7 +289,7 @@ interface FinishedStock {
 
     fun receive(plant: PlantId, product: UUID, quantity: Int)
 
-    /** Retém os [kits] que uma recontagem reduziu e o disponível não absorve, até a resolução. */
+    /** Retém os [kits] que uma recontagem reduziu e o disponível não absorve, até a resolução; negativo, devolve (T2-11). */
     fun hold(plant: PlantId, product: UUID, kits: Int)
 
     /** Tira os [kits] que uma recontagem reduziu; recusa se o disponível não cobrir. */

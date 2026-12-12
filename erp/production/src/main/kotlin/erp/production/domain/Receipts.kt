@@ -159,6 +159,9 @@ object ReceiptPolicy {
 enum class RecountState(override val key: String) : Keyed {
     PENDING("pending"),
     APPLIED("applied"),
+
+    /** A divergência aberta que a recontagem refeita da mesma conferência substituiu, sem mexer no saldo (T2-11). */
+    REPLACED("replaced"),
     ;
 
     override fun toString() = key
@@ -198,8 +201,12 @@ data class KitRecount(
     /** Os kits que a divergência aberta ainda espera no saldo sem reserva ([unreserved]) do produto para conciliar (A2-27). */
     fun missing(unreserved: Long): Long = if (state == RecountState.PENDING) maxOf(0, removed() - unreserved) else 0
 
-    /** Devolve falso quando a recontagem já foi aplicada com a mesma resolução; a recusa diz quantos kits faltam no saldo. */
+    /**
+     * Devolve falso quando a recontagem já foi aplicada com a mesma resolução; a recusa diz quantos kits faltam no saldo, ou que
+     * a recontagem refeita já fechou a divergência (T2-11).
+     */
     fun resolves(reason: String, unreserved: Long): Boolean {
+        ensureNoConflict(state != RecountState.REPLACED) { "A recontagem foi refeita, e esta divergência já está fechada" }
         if (state == RecountState.APPLIED) {
             ensureNoConflict(reason == resolution) { RECOUNT_CONFLICT }
             return false
@@ -252,4 +259,7 @@ data class ReceiptRevision(
     val revision: Int,
     val actor: String? = null,
     val receivedAt: String? = null,
-)
+) {
+    /** A recontagem na [revision] vista que volta ao número vigente: com a divergência aberta, só a fecha (T2-11). */
+    fun restoredBy(revision: Int, counted: Int) = this.revision == revision && effective == counted
+}

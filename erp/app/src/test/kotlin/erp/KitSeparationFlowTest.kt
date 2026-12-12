@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.put
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -138,8 +139,8 @@ class KitSeparationFlowTest @Autowired constructor(
     /** Os kits conferidos de cada separação da OS, no Planejamento. */
     private fun checked(order: UUID): List<Int> = choice(order)["separations"].values().map { it["consumed"].intValue() }
 
-    private fun refused(path: String, message: String) =
-        assertEquals(Text.sentence(message), send(path, status = 409)["error"].stringValue())
+    private fun refused(path: String, message: String, body: Any? = null) =
+        assertEquals(Text.sentence(message), send(path, body, 409)["error"].stringValue())
 
     /**
      * R2-07: a OS recebeu do Estoque as 8 Paredes prontas de 2 kits e os montou e embalou; outra OS cortou 4 Paredes, livres. A
@@ -405,7 +406,64 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(0L, receive(order, 1)["checkable"].longValue())
     }
 
+    /**
+     * Terceiro dia, T2-11 (decisão do usuário: deixar refazer a recontagem): a conferência de 4 kits tem 3 vendidos. Recontada
+     * para 0 por engano, abre divergência, que retém o saldo. Recontada de novo para 4 com motivo, a divergência fecha sem mexer
+     * no saldo, e a repetição devolve o mesmo. Recontada para 2, abre outra; refeita para 3, a nova substitui a aberta e se
+     * aplica. Aplicada, a conferência segue a revisão nova, e a recontagem velha é recusada.
+     */
+    @Test fun aWrongRecountIsRedoneWhileTheDivergenceIsOpen() {
+        publish(steps = emptyList())
+        opening(16)
+        val order = released(4)
+        val receipt = UUID.randomUUID()
+        send("$orders/$order/finished-receipts/$receipt", mapOf("quantity" to 4))
+        sell(3)
+        val corrections = "$orders/$order/corrections"
+        fun recount(key: UUID, revision: Int, counted: Int, reason: String, status: Int = 200) = send(
+            "$corrections/$key",
+            mapOf("receiptId" to receipt, "revision" to revision, "counted" to counted, "reason" to reason),
+            status,
+        )
+        val wrong = UUID.randomUUID()
+        assertEquals("pending", recount(wrong, 0, 0, "Contei errado")["state"].stringValue())
+        assertEquals(3L, read("$orders/$order/finished-receipts")["missing"].longValue())
+        val back = UUID.randomUUID()
+        repeat(2) {
+            val closed = recount(back, 0, 4, "Eram 4 mesmo")
+            val shown = listOf("id", "state", "resolution").map { closed[it].stringValue() }
+            assertEquals(listOf(wrong.toString(), "replaced", "Eram 4 mesmo"), shown)
+        }
+        val totals = read("$orders/$order/finished-receipts")
+        assertEquals(listOf(true, 1L), listOf(totals["missing"].isNull, totals["stock"].longValue()))
+        refused("$corrections/$wrong/resolution", REDONE, mapOf("reason" to "Baixa"))
+        val short = UUID.randomUUID()
+        assertEquals("pending", recount(short, 0, 2, "Faltam 2")["state"].stringValue())
+        val redone = recount(UUID.randomUUID(), 0, 3, "Falta 1")
+        assertEquals(listOf("applied", "4", "3"), listOf("state", "prior", "counted").map { redone[it].asString() })
+        val states = read("$orders/corrections?order=$order")["items"].values().map { it["state"].stringValue() + " " + it["resolution"] }
+        assertEquals(listOf("applied null", "replaced \"Falta 1\"", "replaced \"Eram 4 mesmo\""), states)
+        val after = read("$orders/$order/finished-receipts")
+        assertEquals(listOf(3L, 0L), listOf(after["received"].longValue(), after["stock"].longValue()))
+        val stale = recount(UUID.randomUUID(), 0, 2, "Velha", 409)["error"].stringValue()
+        assertEquals("Esta conferência já foi corrigida; consulte a revisão atual.", stale)
+        val same = recount(UUID.randomUUID(), 1, 3, "Igual", 409)["error"].stringValue()
+        assertEquals("A quantidade recontada é igual à vigente desta conferência.", same)
+    }
+
+    /** A venda de [kits] da Casinha no WhatsApp da fábrica, que os reserva no saldo do produto. */
+    private fun sell(kits: Int) {
+        mvc.patch("$units/costs/channels/whatsapp") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"active":true}"""
+        }.andExpect { status { isOk() } }
+        val sale = mapOf("date" to "2026-12-12", "productId" to house, "quantity" to kits, "unitPrice" to "10", "channel" to "WhatsApp")
+        send("$units/sales/${UUID.randomUUID()}", sale + ("channelId" to "whatsapp"))
+    }
+
     private companion object {
+        const val REDONE = "A recontagem foi refeita, e esta divergência já está fechada"
         const val UNFINISHED = "A conferência passa do que a última etapa do roteiro concluiu"
         const val USED = "A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
     }

@@ -47,6 +47,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Perda na etapa | `StageCommand.lost`, `StageReport.lost` | Production | Sai do saldo da etapa e não segue para a próxima. Um apontamento pode ter só perda. |
 | Histórico de apontamentos | `StageReportEntry`, `HISTORY_LIMIT` | Production | Os últimos 500 apontamentos da fábrica, com OS, peça, etapa e quem apontou. |
 | Conferência de kits | `KitReceipt`, `KitRecount`; casos de uso `ReceiptService` (a de intermediário em `IntermediateReceipts`) e `RecountService` | Production | |
+| Recontagem refeita (divergência "Refeita") | `RecountState.REPLACED` (`replaced`), `kit_correction.open_revision` | Production | Enquanto a divergência de uma conferência está aberta, a nova recontagem dela a substitui: a aberta nunca mexeu no saldo e a retenção volta; voltar ao número vigente só a fecha (terceiro dia, T2-11). |
 | Intermediário | `OrderOutput`, `InternalReceipt` | Production / Stock | Material fabricado internamente, usado por outra OS. |
 | OS de subproduto | `SubproductSnapshot.production`, `ProductionSheet.output` | Engineering / Production | A OS aberta pela ficha publicada do subproduto: uma peça com o nome dele, as matérias-primas da ficha e o próprio subproduto como destino (intermediário). |
 | Movimentação / estorno | `Movement`, `Posting.Reversal` | Stock | |

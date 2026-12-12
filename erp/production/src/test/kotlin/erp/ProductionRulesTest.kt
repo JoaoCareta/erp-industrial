@@ -639,11 +639,24 @@ class ProductionRulesTest {
         )
         val applied = held.copy(state = RecountState.APPLIED, resolution = "Baixa")
         assertEquals("Baixa", applied.resolution)
-        assertEquals(listOf("pending", "applied"), RecountState.entries.map { it.key })
+        assertEquals(listOf("pending", "applied", "replaced"), RecountState.entries.map { it.key })
         assertEquals("pending", RecountState.PENDING.toString())
         assertFalse(applied.resolves("Baixa", 0))
         assertEquals(0L, applied.missing(0))
         conflict { applied.resolves("Outra", 0) }
+    }
+
+    /** Terceiro dia, T2-11: a divergência que a recontagem refeita substituiu não espera mais nada no saldo nem se concilia. */
+    @Test fun aReplacedRecountNeitherWaitsNorIsReconciled() {
+        val replaced = KitRecount(UUID.randomUUID(), 0, 12, 0, "Engano", RecountState.REPLACED, "Eram 12")
+        assertEquals(0L, replaced.missing(0))
+        assertEquals(
+            "A recontagem foi refeita, e esta divergência já está fechada",
+            conflict { replaced.resolves("Baixa", 12) }.message,
+        )
+        val line = ReceiptRevision(UUID.randomUUID(), 12, 12, 0)
+        val restored = listOf(0 to 12, 1 to 12, 0 to 10).map { (seen, counted) -> line.restoredBy(seen, counted) }
+        assertEquals(listOf(true, false, false), restored)
     }
 
     @Test fun stageLossLeavesTheStepWithoutReachingTheNextOne() {
