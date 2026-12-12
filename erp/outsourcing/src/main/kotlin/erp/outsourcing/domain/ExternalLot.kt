@@ -176,11 +176,16 @@ data class ExternalLot(
     val target: ReturnTarget? = null,
     /** A etapa da peça feita pelo terceiro (R1-07); nula em kits e nos lotes antigos por peça, que não mexem no roteiro. */
     val stepIndex: Int? = null,
+    /** O comando que liberou o lote: a última devolução ou o encerramento com a perda (Terceiro dia, Q1-11). */
+    val releaseEvent: UUID? = null,
 ) {
     val delivered get() = deliveries.sumOf { it.returned }
     val withPartner get() = quantity.toLong() - delivered - deliveries.sumOf { it.lost.toLong() } +
         supplements.sumOf { it.quantity.toLong() }
-    val pending get() = if (releaseOnCompletion) quantity.toLong() - delivered else withPartner
+    val pending get() = when {
+        releaseOnCompletion -> if (releasedOn == null) quantity.toLong() - delivered else 0L
+        else -> withPartner
+    }
     val serviceOnReturned: Money get() = unitPrice * delivered
 
     /**
@@ -221,6 +226,21 @@ data class ExternalLot(
         return maxOf(delivery.date, deliveries.filter { it.returned > 0 }.maxOfOrNull { it.date } ?: delivery.date)
     }
 
+    /**
+     * Encerra com a perda (Terceiro dia, Q1-11): o terceiro devolveu o que pôde, nada está com ele e a reposição não vem, então o
+     * lote é liberado em [on] pelas peças devolvidas e o pendente zera. A recusa diz o que falta.
+     */
+    fun closeWithLoss(on: LocalDate, event: UUID): ExternalLot {
+        ensureNoConflict(releaseOnCompletion) { "Este lote já paga só as peças devolvidas" }
+        ensureNoConflict(releasedOn == null && delivered < quantity) { "Lote encerrado" }
+        ensureNoConflict(withPartner == 0L) { "Ainda há peças com o terceiro: registre o retorno ou a perda antes de encerrar" }
+        ensureNoConflict(delivered > 0) { "Nenhuma peça voltou: não há serviço a pagar" }
+        return copy(releasedOn = on, releaseEvent = event)
+    }
+
+    /** O encerramento com a perda já foi registrado por este comando: a repetição devolve o gravado. */
+    fun hasClosed(event: UUID) = releaseEvent == event
+
     fun hasRecorded(supplement: Supplement): Boolean {
         val existing = supplements.find { it.id == supplement.id } ?: return false
         if (existing != supplement) lotConflict()
@@ -233,6 +253,7 @@ data class ExternalLot(
      */
     fun requireAccepts(supplement: Supplement, order: OrderView, waiting: (Int) -> Long) {
         ensureNoConflict(releaseOnCompletion) { "Este lote não repõe perdas: o contrato paga só as peças devolvidas" }
+        ensureNoConflict(releasedOn == null) { "Lote encerrado" }
         ensureNoConflict(supplement.date >= date) { "A data do complemento não pode ser anterior à data do envio" }
         val room = room(supplement.date, physical = false)
         ensureNoConflict(supplement.quantity <= room) { "O complemento passa das perdas a repor na data dele: até ${unit.count(room)}" }
