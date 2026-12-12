@@ -66,6 +66,15 @@ fun lotName(order: OrderView, unit: ContractUnit, pieceIndex: Int, stepIndex: In
 /** Kits que a OS ainda pode mandar a terceiros: os ainda a receber ([toReceive]) menos os que já estão com eles. */
 fun kitsRoom(toReceive: Long, withPartners: Long): Long = toReceive - withPartners
 
+/**
+ * O limite da etapa [step] da OS na recusa que começa por [over] ("Quantidade acima", "O complemento passa"): sem nenhuma peça
+ * esperando nela ([waiting]), a recusa diz isso em vez de "até 0 peças" (Terceiro dia, T1-12).
+ */
+private fun stepLimit(over: String, step: String, waiting: Long) = when {
+    waiting > 0 -> "$over do que espera na etapa $step desta OS: até ${ContractUnit.PIECE.count(waiting)}"
+    else -> "Nenhuma peça espera na etapa $step desta OS"
+}
+
 /** Pedido de envio a um terceiro. Em kits, `pieceIndex` é -1 e não há etapa; por peça, [stepIndex] é a etapa feita por ele. */
 data class Dispatch(
     val orderId: UUID,
@@ -122,9 +131,8 @@ data class Dispatch(
         }
         val limit = capacity()
         ensureNoConflict(quantity <= limit) {
-            val most = unit.count(maxOf(limit, 0))
-            step(order)?.let { "Quantidade acima do que espera na etapa $it desta OS: até $most" }
-                ?: "Quantidade acima do que a OS ainda pode mandar a terceiros: até $most"
+            step(order)?.let { stepLimit("Quantidade acima", it, limit) }
+                ?: "Quantidade acima do que a OS ainda pode mandar a terceiros: até ${unit.count(maxOf(limit, 0))}"
         }
     }
 }
@@ -231,8 +239,7 @@ data class ExternalLot(
         val step = stepIndex ?: return
         val queue = waiting(step)
         ensureNoConflict(supplement.quantity <= queue) {
-            val name = order.pieces[pieceIndex].steps[step].name
-            "O complemento passa do que espera na etapa $name desta OS: até ${unit.count(maxOf(queue, 0))}"
+            stepLimit("O complemento passa", order.pieces[pieceIndex].steps[step].name, queue)
         }
     }
 

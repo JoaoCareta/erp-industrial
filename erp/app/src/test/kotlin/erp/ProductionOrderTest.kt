@@ -1553,7 +1553,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf("Corte", "Montagem"), choice["pieces"][0]["steps"].values().map { it.stringValue() })
         // Só vai ao terceiro o que espera na etapa: nada chegou ainda à Montagem.
         val early = put(path, dispatch, 409)["error"].stringValue()
-        assertEquals("Quantidade acima do que espera na etapa Montagem desta OS: até 0 peças.", early)
+        assertEquals("Nenhuma peça espera na etapa Montagem desta OS.", early)
         put("$base/$id/reports/${UUID.randomUUID()}", work(0, 0, 400))
         val sent = put(path, dispatch)
         assertEquals("Roda · Montagem", sent["piece"].stringValue())
@@ -3320,9 +3320,9 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             put(first, input + edit, 409)
         }
-        // A1-42 e R1-07: a recusa diz o limite: as 2 kits × 4 rodas que esperavam no Corte já estão com o terceiro.
+        // A1-42, R1-07 e T1-12: nada mais espera no Corte: as 2 kits × 4 rodas que esperavam lá já estão com o terceiro.
         assertEquals(
-            "Quantidade acima do que espera na etapa Corte desta OS: até 0 peças.",
+            "Nenhuma peça espera na etapa Corte desta OS.",
             put("$root/${UUID.randomUUID()}", input, 409)["error"].stringValue(),
         )
         val receive = "$first/returns/${UUID.randomUUID()}"

@@ -108,8 +108,10 @@ class OutsourcingRulesTest {
             conflict { kits.requireFits(order(output = OrderOutput(id(), "M1", "Meio", id(), "un")), unread) }.message,
         )
         pieces.requireFits(order(output = OrderOutput(id(), "M1", "Meio", id(), "un"))) { 5 }
+        // Terceiro dia, T1-12: sem nenhuma peça esperando na etapa, a recusa diz isso, não "até 0 peças".
         val empty = conflict { pieces.requireFits(order()) { -2 } }
-        assertEquals("Quantidade acima do que espera na etapa Pintura desta OS: até 0 peças", empty.message)
+        assertEquals("Nenhuma peça espera na etapa Pintura desta OS", empty.message)
+        assertEquals("Nenhuma peça espera na etapa Pintura desta OS", conflict { pieces.requireFits(order()) { 0 } }.message)
         assertEquals(-1, kits.pieceIndex)
         assertNull(kits.stepIndex)
         assertEquals(4L, kitsRoom(9, 5))
@@ -284,9 +286,9 @@ class OutsourcingRulesTest {
             "Este lote não repõe perdas: o contrato paga só as peças devolvidas",
             conflict { lot.copy(releaseOnCompletion = false).accepts(supplement(2, 1)) }.message,
         )
-        // R1-07: a reposição sai da fila da etapa; sem peças esperando nela, a recusa diz quantas há.
+        // R1-07: a reposição sai da fila da etapa; T1-12: sem peças esperando nela, a recusa diz que nada espera.
         assertEquals(
-            "O complemento passa do que espera na etapa Pintura desta OS: até 0 peças",
+            "Nenhuma peça espera na etapa Pintura desta OS",
             conflict { lot.accepts(supplement(2, 1), waiting = 0) }.message,
         )
         lot.copy(stepIndex = null).requireAccepts(supplement(2, 1), order()) { error("o lote antigo não lê a fila da etapa") }
