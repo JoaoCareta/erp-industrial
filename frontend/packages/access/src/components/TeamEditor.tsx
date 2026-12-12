@@ -1,19 +1,16 @@
 import React, { useState } from "react";
 import { counted } from "@erp/shared/domain/plural";
-import { byName, useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
-import { useApi } from "@erp/shared/session/PlantSession";
-import { administrationPaths } from "../api";
 import {
   grantableModules,
   offeredRights,
   profileName,
   toggledIds,
   type Directory,
-  type PersonEntry,
   type Team,
   type TeamInput,
 } from "../domain/administration";
-import { EditorActions, longName, NameField, RightsPicker, type EditorProps } from "./EditorParts";
+import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
+import { usePeopleSearch } from "./usePeopleSearch";
 import { formText } from "@erp/shared/ui/forms";
 
 /** Integrantes escolhidos na lista paginada; quem está fora da página continua marcado. */
@@ -26,8 +23,7 @@ function MemberPicker({
   members: string[];
   change: (members: string[]) => void;
 }>) {
-  const [search, setSearch] = useState("");
-  const people = usePagedRead<PersonEntry>(useApi(), administrationPaths.people(useDebounced(search)), 0, byName);
+  const { search, setSearch, list: people } = usePeopleSearch();
   return (
     <fieldset className="ua-block">
       <legend>Integrantes · {counted(members.length, "pessoa", "pessoas")}</legend>
@@ -80,10 +76,12 @@ export function TeamEditor({
 }: Readonly<EditorProps<TeamInput> & { team?: Team; naming: { refused: boolean; edited: () => void } }>) {
   const [rights, setRights] = useState(team?.rights ?? []);
   const [members, setMembers] = useState(team?.memberIds ?? []);
+  const [tried, setTried] = useState(false);
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    if (longName(formText(data, "name"), TEAM)) return;
+    setTried(true);
+    if (nameProblem(formText(data, "name"), TEAM)) return;
     // Dia na fábrica, A1-09: a equipe vale no setor dela; só vai ao servidor o que vale num setor.
     const granted = offeredRights(grantableModules(directory, true), rights);
     onSave({
@@ -98,7 +96,7 @@ export function TeamEditor({
       <fieldset disabled={busy}>
         <legend>{team ? "Editar equipe" : "Criar equipe"}</legend>
         <div className="ua-grid">
-          <NameField label="Nome da equipe" of={TEAM} defaultValue={team?.name} naming={naming} />
+          <NameField label="Nome da equipe" of={TEAM} defaultValue={team?.name} naming={naming} tried={tried} />
           <label>
             {"Setor"}
             <select required name="sector" defaultValue={team?.sectorId ?? ""}>

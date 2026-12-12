@@ -1,10 +1,19 @@
 import React, { useState } from "react";
-import { inherited, isAllowed, scopedModules, setAllowed, type Directory, type Rule } from "../domain/administration";
+import {
+  inherited,
+  isAllowed,
+  scopedModules,
+  setAllowed,
+  toggledRules,
+  type Directory,
+  type Rule,
+} from "../domain/administration";
 
 /**
  * Permissões por módulo em checkboxes. Já vêm marcadas as que as equipes e o perfil da pessoa concedem naquele escopo
  * ([inherited]: na unidade inteira, só o perfil da unidade); marcar ou desmarcar grava apenas a exceção em relação a
- * eles, no escopo de todos os setores ou de um setor.
+ * eles, no escopo de todos os setores ou de um setor. A caixa marca junto o que exige e desmarca o que a exige
+ * ([toggledRules]).
  */
 export function Rules({
   directory,
@@ -78,11 +87,7 @@ export function Rules({
                             type="checkbox"
                             aria-label={module.name + " · " + option.label}
                             checked={checked(option.key)}
-                            onChange={(e) =>
-                              change(
-                                setAllowed(rules, { key: option.key, sectorId }, e.target.checked, base(option.key)),
-                              )
-                            }
+                            onChange={() => change(toggledRules(module, rules, { key: option.key, sectorId }, base))}
                           />
                           {option.label}
                         </label>

@@ -27,15 +27,6 @@ data class EffectiveModule(val moduleId: String, val access: Shown.Granted, val 
 /** Sufixo das ações anunciadas que valem na fábrica inteira. */
 private const val UNIT = ".unit"
 
-/** Módulos cujos comandos devolvem registros completos e por isso exigem todos os campos do módulo. */
-private val FULL_RECORD_MODULES = listOf(
-    Permission.SALES_OPEN,
-    Permission.PURCHASES_OPEN,
-    Permission.STOCK_OPEN,
-    Permission.OUTSOURCING_OPEN,
-    Permission.COSTS_OPEN,
-).map { it.module }
-
 /**
  * Autoridade de uma conta numa fábrica.
  * - Administrador alcança tudo, inclusive `admin.*`; ninguém mais alcança `admin.*` por regra.
@@ -122,26 +113,25 @@ data class Authority(
         return result.sorted()
     }
 
-    /** Sufixos `.unit` do módulo, anunciados só a quem o abre na fábrica inteira. */
+    /**
+     * Sufixos `.unit` do módulo, anunciados só a quem o abre na fábrica inteira. As ações das rotas sem projeção (a correção
+     * da conferência e as gravações dos módulos de registro) ganham o sufixo com tudo o que exigem na unidade inteira
+     * ([PermissionOption.requires]); o inventário de acabados em Vendas, com Vendas inteira e o lançamento de estoque.
+     */
     private fun unitWideActions(module: PermissionModule): List<String> {
         val reading = scope(module.id + ".open")
-        val result = mutableListOf<String>()
-        if (reading.unrestricted) {
-            result.add(module.id + UNIT)
-            val complete = module.fields.all { reading.allowsField(it.key) }
-            // As rotas de correção da conferência não têm projeção: exigem o módulo inteiro e a correção na unidade inteira.
-            if (complete && module.id == Permission.ORDERS_CORRECT.module && scope(Permission.ORDERS_CORRECT).unrestricted) {
-                result.add(Permission.ORDERS_CORRECT.key + UNIT)
-            }
-            if (module.id in FULL_RECORD_MODULES && complete) {
-                if (scope(module.id + ".write").unrestricted) result.add(module.id + ".write" + UNIT)
-                if (module.id == Permission.SALES_OPEN.module && scope(Permission.STOCK_WRITE).unrestricted) {
-                    result.add(module.id + "." + Permission.STOCK_WRITE.module + UNIT)
-                }
-            }
+        if (!reading.unrestricted) return emptyList()
+        val result = mutableListOf(module.id + UNIT)
+        result += module.actions.filter { it.requires.size > 1 && holdsWhole(it) }.map { it.key.key + UNIT }
+        val complete = module.fields.all { reading.allowsField(it.key) }
+        if (complete && module.id == Permission.SALES_OPEN.module && scope(Permission.STOCK_WRITE).unrestricted) {
+            result.add(module.id + "." + Permission.STOCK_WRITE.module + UNIT)
         }
         return result
     }
+
+    /** A opção vale na unidade inteira com tudo o que exige (terceiro dia, T1-06). */
+    private fun holdsWhole(option: PermissionOption) = scope(option.key).unrestricted && option.requires.all { scope(it).unrestricted }
 
     private fun dashboardFields(): List<String> {
         val dashboard = scope(Permission.DASHBOARD_OPEN)
@@ -158,7 +148,8 @@ data class Authority(
     fun summary(): List<EffectiveModule> = PermissionCatalog.modules.flatMap { module ->
         val open = scope(module.id + ".open")
         val opens = open.unrestricted || module.bySector
-        val actions = module.actions.filter { opens && scope(it.key).granted && (scope(it.key).unrestricted || it.bySector) }
+        // Terceiro dia, T1-06: a ação da unidade inteira só aparece com tudo o que exige, como a tela a oferece.
+        val actions = module.actions.filter { opens && scope(it.key).granted && (holdsWhole(it) || it.bySector) }
         actions.groupBy { reach(open, scope(it.key)) }
             .map { (reach, grouped) -> EffectiveModule(module.id, Shown.Granted(grouped.map { it.label }), Shown.Reach(reach)) }
             .ifEmpty { listOf(EffectiveModule(module.id, Shown.Granted(emptyList()), Shown.Reach(emptyList()))) }

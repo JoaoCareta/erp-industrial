@@ -13,8 +13,11 @@ export type Capability =
   | "sectors.write";
 export type Named = { id: string; name: string };
 export type Rule = { key: string; sectorId: string | null; decision: "allow" | "deny" };
-/** `bySector`: a permissão vale num setor; as demais só em todos os setores da unidade. */
-export type Permission = { key: string; label: string; bySector: boolean };
+/**
+ * `bySector`: a permissão vale num setor; as demais só em todos os setores da unidade. `requires`: as caixas do mesmo
+ * módulo que ela exige para valer, que a tela marca junto.
+ */
+export type Permission = { key: string; label: string; bySector: boolean; requires: string[] };
 /** `bySector`: o módulo abre por setor (Ordens, Kanban, Equipe, Painel); os demais só na unidade inteira. */
 export type AccessModule = Named & { bySector: boolean; actions: Permission[]; fields: Permission[] };
 export type Person = Named & {
@@ -115,16 +118,16 @@ export function toggledIds(current: string[], id: string) {
 }
 
 /**
- * A caixa [key] do [module] marcada ou desmarcada no perfil ou na equipe: a ação ou o campo vem com o Consultar do
- * módulo (`<módulo>.open`), e desmarcar o Consultar tira as ações e os campos dele (dia na fábrica, R1-02).
+ * A caixa [key] do [module] marcada ou desmarcada no perfil ou na equipe: marcar traz junto o que ela exige (`requires`:
+ * o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira, os campos dele), e desmarcar tira
+ * as caixas que a exigem (dia na fábrica, R1-02; terceiro dia, T1-06).
  */
 export function toggledRight(module: AccessModule, rights: string[], key: string) {
-  const consult = module.id + ".open";
-  const options = new Set([...module.actions, ...module.fields].map((option) => option.key));
-  options.delete(consult);
-  const next = toggledIds(rights, key);
-  if (key === consult) return next.includes(consult) ? next : next.filter((right) => !options.has(right));
-  return options.has(key) && next.includes(key) && !next.includes(consult) ? [...next, consult] : next;
+  const options = [...module.actions, ...module.fields];
+  if (rights.includes(key))
+    return rights.filter((right) => right !== key && !options.some((o) => o.key === right && o.requires.includes(key)));
+  const required = options.find((option) => option.key === key)?.requires ?? [];
+  return [...rights, key, ...required.filter((right) => !rights.includes(right))];
 }
 
 /** Módulos que se marcam em Permissões por módulo: num setor, só os que abrem por setor (revalidação R2AN03). */
@@ -190,6 +193,26 @@ export function setAllowed(
   base: boolean,
 ) {
   return applyRule(rules, scope.key, scope.sectorId, value === base ? "" : decisionOf(value));
+}
+
+/**
+ * A caixa [key] da ficha da pessoa marcada ou desmarcada no alcance [sectorId]: como no perfil ([toggledRight]), marcar
+ * traz o que ela exige e desmarcar tira o que a exige, no mesmo alcance; só muda a regra das caixas que mudaram, sobre o
+ * que o perfil e as equipes dão ([base]) (terceiro dia, T1-01).
+ */
+export function toggledRules(
+  module: AccessModule,
+  rules: Rule[],
+  scope: { key: string; sectorId: string | null },
+  base: (key: string) => boolean,
+) {
+  const { key, sectorId } = scope;
+  const keys = [...module.actions, ...module.fields].map((option) => option.key);
+  const before = keys.filter((k) => isAllowed(rules, k, sectorId, base(k)));
+  const after = toggledRight(module, before, key);
+  return keys
+    .filter((k) => before.includes(k) !== after.includes(k))
+    .reduce((next, k) => setAllowed(next, { key: k, sectorId }, after.includes(k), base(k)), rules);
 }
 
 function decisionOf(allowed: boolean) {

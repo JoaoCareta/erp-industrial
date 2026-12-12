@@ -64,8 +64,8 @@ const directory = {
       id: "board",
       name: "Kanban",
       bySector: true,
-      actions: [{ key: "board.open", label: "Consultar", bySector: true }],
-      fields: [{ key: "board.data.costs", label: "Custos", bySector: true }],
+      actions: [{ key: "board.open", label: "Consultar", bySector: true, requires: [] }],
+      fields: [{ key: "board.data.costs", label: "Custos", bySector: true, requires: ["board.open"] }],
     },
   ],
 };
@@ -275,41 +275,62 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
     ).toBe(true),
   );
 });
-/** Varredura V02: a busca de integrante que o servidor recusa mostra o motivo junto do campo, e a equipe fica de pé. */
-test("a busca de integrante recusada mostra o motivo e mantém a equipe", async () => {
+
+/**
+ * Varredura V02 e terceiro dia, T1-04: a busca de integrante acima do limite do servidor é recusada pela tela, com o motivo
+ * e o campo marcado, sem ir ao servidor nem dizer que ninguém foi encontrado; a equipe fica de pé.
+ */
+test("a busca de integrante acima do limite é recusada pela tela, sem ir ao servidor, e mantém a equipe", async () => {
   const reason = "Busque com até 100 caracteres.";
-  const api = server((path) => {
-    if (path.startsWith("user-administration/people?q=")) throw new ApiError(400, reason);
-    return directory;
-  });
+  const api = server();
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
   fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
   await screen.findByLabelText("Maria");
-  fireEvent.change(screen.getByLabelText("Buscar integrante"), { target: { value: "m".repeat(101) } });
-  expect(await screen.findByText(reason)).toBeDefined();
+  const search = screen.getByLabelText<HTMLInputElement>("Buscar integrante");
+  fireEvent.change(search, { target: { value: "m".repeat(101) } });
   expect(screen.getByRole("alert").textContent).toBe(reason);
+  expect(search.getAttribute("aria-invalid")).toBe("true");
   expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
-  expect(screen.queryByText("Lista de pessoas indisponível.")).toBeNull();
+  expect(screen.queryByText("Consultando pessoas…")).toBeNull();
   expect(screen.getByRole("button", { name: "Salvar equipe" })).toBeDefined();
-  expect((screen.getByLabelText("Buscar integrante") as HTMLInputElement).value).toHaveLength(101);
-  // Revalidação R3AN02: o campo da busca recusada fica marcado.
-  expect(screen.getByLabelText("Buscar integrante").getAttribute("aria-invalid")).toBe("true");
+  expect(search.value).toHaveLength(101);
+  await new Promise((settled) => setTimeout(settled, 350));
+  expect(api.mock.calls.filter(([path]) => String(path).includes("?q="))).toEqual([]);
+  fireEvent.change(search, { target: { value: "m".repeat(100) } });
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(search.getAttribute("aria-invalid")).toBeNull();
+  await waitFor(() =>
+    expect(api.mock.calls.map(([path]) => path)).toContain("user-administration/people?q=" + "m".repeat(100)),
+  );
 });
 
 /** Varredura V02: a busca de pessoa que o servidor recusa mostra só o motivo, sem dizer que ninguém foi encontrado. */
 test("a busca de pessoa recusada mostra o motivo e não a lista vazia", async () => {
-  const reason = "Busque com até 100 caracteres.";
+  const reason = "Busca recusada pelo servidor.";
   const api = server((path) => {
     if (path.startsWith("user-administration/people?q=m")) throw new ApiError(400, reason);
     return directory;
   });
   renderWithPlant(<UserAdministration />, { api: api });
-  fireEvent.change(await screen.findByLabelText("Buscar pessoa"), { target: { value: "m".repeat(101) } });
+  fireEvent.change(await screen.findByLabelText("Buscar pessoa"), { target: { value: "mm" } });
   expect(await screen.findByText(reason)).toBeDefined();
   expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
-  expect((screen.getByLabelText("Buscar pessoa") as HTMLInputElement).value).toHaveLength(101);
   expect(screen.getByLabelText("Buscar pessoa").getAttribute("aria-invalid")).toBe("true");
+});
+
+/** Terceiro dia, T1-04: a busca de pessoa acima do limite do servidor é recusada pela tela, sem ir ao servidor. */
+test("a busca de pessoa acima do limite é recusada pela tela, com o campo marcado, sem ir ao servidor", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api: api });
+  const search = await screen.findByLabelText<HTMLInputElement>("Buscar pessoa");
+  fireEvent.change(search, { target: { value: "  " + "m".repeat(101) + " " } });
+  expect(screen.getByRole("alert").textContent).toBe("Busque com até 100 caracteres.");
+  expect(search.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
+  expect(screen.queryByText("Consultando pessoas…")).toBeNull();
+  await new Promise((settled) => setTimeout(settled, 350));
+  expect(api.mock.calls.filter(([path]) => String(path).includes("?q="))).toEqual([]);
 });
 
 /** Dia na fábrica A1-19: o cartão da equipe diz quem está nela, em ordem de nome, como a documentação promete. */
@@ -649,7 +670,7 @@ test("num setor o módulo que só abre na unidade inteira não aparece marcado",
     id: "stock",
     name: "Estoque",
     bySector: false,
-    actions: [{ key: "stock.open", label: "Consultar", bySector: false }],
+    actions: [{ key: "stock.open", label: "Consultar", bySector: false, requires: [] }],
   };
   const profiles = [{ ...directory.profiles[0], rights: ["board.data.costs", "stock.open"] }];
   renderWithPlant(<UserAdministration />, {
@@ -672,8 +693,8 @@ test("num setor a ação que só vale na unidade inteira não aparece", async ()
     name: "Ordens de produção",
     bySector: true,
     actions: [
-      { key: "orders.open", label: "Consultar", bySector: true },
-      { key: "orders.create", label: "Criar OS", bySector: false },
+      { key: "orders.open", label: "Consultar", bySector: true, requires: [] },
+      { key: "orders.create", label: "Criar OS", bySector: false, requires: ["orders.open"] },
     ],
     fields: [],
   };
@@ -750,8 +771,8 @@ const wider = {
       name: "Ordens de produção",
       bySector: true,
       actions: [
-        { key: "orders.open", label: "Consultar", bySector: true },
-        { key: "orders.receive", label: "Conferir kits", bySector: false },
+        { key: "orders.open", label: "Consultar", bySector: true, requires: [] },
+        { key: "orders.receive", label: "Conferir kits", bySector: false, requires: ["orders.open"] },
       ],
       fields: [],
     },
@@ -759,7 +780,7 @@ const wider = {
       id: "planning",
       name: "Planejamento",
       bySector: false,
-      actions: [{ key: "planning.open", label: "Consultar", bySector: false }],
+      actions: [{ key: "planning.open", label: "Consultar", bySector: false, requires: [] }],
       fields: [],
     },
   ],
@@ -822,7 +843,7 @@ test.each([
   "em %s, marcar uma ação ou um campo marca o Consultar do módulo, e desmarcar o Consultar tira as ações e os campos",
   async (name, open) => {
     const [kanban] = directory.modules;
-    const report = { key: "board.report", label: "Apontar produção", bySector: true };
+    const report = { key: "board.report", label: "Apontar produção", bySector: true, requires: ["board.open"] };
     const api = server(() => ({ ...directory, modules: [{ ...kanban, actions: [...kanban.actions, report] }] }));
     renderWithPlant(<UserAdministration />, { api });
     fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + name }));
@@ -842,6 +863,113 @@ test.each([
     ]);
   },
 );
+
+/** Terceiro dia, T1-01: na ficha da pessoa, a ação vem com o Consultar do módulo no mesmo alcance e sai com ele. */
+test("na ficha da pessoa, a ação marca o Consultar do módulo, e desmarcar o Consultar tira a ação", async () => {
+  const api = server(() => wider);
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  const box = (label: string) => screen.getByLabelText<HTMLInputElement>("Ordens de produção · " + label);
+  const marked = () => [box("Consultar").checked, box("Conferir kits").checked];
+  fireEvent.click(box("Conferir kits"));
+  expect(marked()).toEqual([true, true]);
+  fireEvent.click(box("Consultar"));
+  expect(marked()).toEqual([false, false]);
+  fireEvent.click(box("Conferir kits"));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "PUT")?.[2]).toMatchObject({
+      rules: [
+        { key: "orders.open", sectorId: null, decision: "allow" },
+        { key: "orders.receive", sectorId: null, decision: "allow" },
+      ],
+    }),
+  );
+});
+
+/** Terceiro dia, T1-06: o Estoque do catálogo, onde lançar pede os campos do módulo na unidade inteira. */
+const stockModule = {
+  id: "stock",
+  name: "Estoque",
+  bySector: false,
+  actions: [
+    { key: "stock.open", label: "Consultar", bySector: false, requires: [] },
+    {
+      key: "stock.write",
+      label: "Lançar estoque",
+      bySector: false,
+      requires: ["stock.open", "stock.data.costs", "stock.data.people"],
+    },
+  ],
+  fields: [
+    { key: "stock.data.costs", label: "Custos de produção e materiais", bySector: false, requires: ["stock.open"] },
+    { key: "stock.data.people", label: "Nomes dos responsáveis", bySector: false, requires: ["stock.open"] },
+  ],
+};
+const stockBoxes = ["Consultar", "Lançar estoque", "Custos de produção e materiais", "Nomes dos responsáveis"];
+
+/** Terceiro dia, T1-06: a ficha nunca promete o que a tela não dá; o perfil marca junto o que a ação exige. */
+test("no perfil da unidade inteira, Lançar estoque marca os campos que exige, e desmarcar um deles o tira", async () => {
+  const api = server(() => ({ ...directory, modules: [...directory.modules, stockModule] }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
+  fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Compras e estoque" } });
+  fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
+  const box = (label: string) => screen.getByLabelText<HTMLInputElement>("Estoque · " + label);
+  const marked = () => stockBoxes.map((label) => box(label).checked);
+  fireEvent.click(box("Lançar estoque"));
+  expect(marked()).toEqual([true, true, true, true]);
+  fireEvent.click(box("Nomes dos responsáveis"));
+  expect(marked()).toEqual([true, false, true, false]);
+  fireEvent.click(box("Lançar estoque"));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
+  await waitFor(() =>
+    expect(posted(api)[0]?.[2]).toMatchObject({
+      rights: ["stock.open", "stock.data.costs", "stock.write", "stock.data.people"],
+    }),
+  );
+});
+
+/**
+ * Terceiro dia, T1-02: a dica do perfil da unidade inteira usa os nomes das caixas, e marcar "Corrigir conferência" marca
+ * as três que ela cita.
+ */
+test("a dica da unidade inteira cita as caixas que Corrigir conferência marca junto", async () => {
+  const orders = {
+    id: "orders",
+    name: "Ordens de produção",
+    bySector: true,
+    actions: [
+      { key: "orders.open", label: "Consultar", bySector: true, requires: [] },
+      {
+        key: "orders.correct",
+        label: "Corrigir conferência",
+        bySector: false,
+        requires: ["orders.open", "orders.data.costs", "orders.data.people"],
+      },
+    ],
+    fields: [
+      { key: "orders.data.costs", label: "Custos de produção e materiais", bySector: true, requires: ["orders.open"] },
+      { key: "orders.data.people", label: "Nomes dos responsáveis", bySector: true, requires: ["orders.open"] },
+    ],
+  };
+  renderWithPlant(<UserAdministration />, { api: server(() => ({ ...directory, modules: [orders] })) });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
+  fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
+  expect(
+    screen.getByText(
+      "Corrigir conferência e as divergências abertas pedem, na unidade inteira, Consultar, Custos de produção e " +
+        "materiais e Nomes dos responsáveis de Ordens de produção: marcar Corrigir conferência marca as três.",
+    ),
+  ).toBeDefined();
+  fireEvent.click(screen.getByLabelText("Ordens de produção · Corrigir conferência"));
+  const cited = ["Consultar", "Custos de produção e materiais", "Nomes dos responsáveis"];
+  expect(
+    cited.map((label) => screen.getByLabelText<HTMLInputElement>("Ordens de produção · " + label).checked),
+  ).toEqual([true, true, true]);
+});
 
 /** Dia na fábrica, A1-09: a equipe vale no setor dela e só oferece o que vale num setor. */
 test("a equipe oferece só os acessos que valem num setor", async () => {
@@ -1003,7 +1131,10 @@ test("o setor recusado fica no campo e o reenvio leva a mesma chave", async () =
   expect(keys[2]).not.toBe(keys[0]);
 });
 
-/** Revalidação R3AN03: durante o envio do setor novo o campo fica travado, e o nome digitado não se perde na resposta. */
+/**
+ * Revalidação R3AN03: durante o envio do setor novo o campo fica travado, e o nome digitado não se perde na resposta.
+ * Terceiro dia, T1-17: o botão diz "Cadastrando…" (`aria-busy`) enquanto o pedido dele não volta.
+ */
 test("o campo do setor novo fica travado enquanto o cadastro não responde", async () => {
   let answer: (value: unknown) => void = () => {};
   const api = server((path, method) => (method === "POST" ? new Promise((resolve) => (answer = resolve)) : directory));
@@ -1012,10 +1143,12 @@ test("o campo do setor novo fica travado enquanto o cadastro não responde", asy
   fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Montagem" } });
   fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
   await waitFor(() => expect((screen.getByLabelText("Novo setor") as HTMLInputElement).disabled).toBe(true));
-  expect((screen.getByRole("button", { name: "Cadastrar setor" }) as HTMLButtonElement).disabled).toBe(true);
+  const sending = screen.getByRole<HTMLButtonElement>("button", { name: "Cadastrando…" });
+  expect([sending.disabled, sending.getAttribute("aria-busy")]).toEqual([true, "true"]);
   answer(directory.sectors[0]);
   await screen.findByText("Alterações confirmadas.");
   expect((screen.getByLabelText("Novo setor") as HTMLInputElement).disabled).toBe(false);
+  expect(screen.getByRole("button", { name: "Cadastrar setor" }).getAttribute("aria-busy")).toBeNull();
 });
 
 /** Revalidação R3AN02: o nome recusado por duplicado fica marcado, e a recusa sai quando o nome muda. */
@@ -1104,6 +1237,37 @@ test.each([
     expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: save }));
     await waitFor(() => expect(posted(api)[0]?.[2]).toMatchObject({ name: long.slice(0, 128) }));
+  },
+);
+
+/**
+ * Terceiro dia, T1-03: o nome em branco ou só com espaços é recusado pela tela, com a frase do sistema e o campo marcado,
+ * como o do setor; nada da bolha do navegador ("Corresponda ao formato solicitado").
+ */
+test.each([
+  ["em branco", "equipes", "Editar equipe", "Nome da equipe", "Salvar equipe", "da equipe", ""],
+  ["só com espaços", "equipes", "Editar equipe", "Nome da equipe", "Salvar equipe", "da equipe", "    "],
+  ["em branco", "perfis", "Criar perfil", "Nome do perfil", "Salvar perfil", "do perfil", ""],
+  ["só com espaços", "perfis", "Criar perfil", "Nome do perfil", "Salvar perfil", "do perfil", "    "],
+])(
+  "o nome %s em %s é recusado pela tela, com a frase e o campo marcado",
+  async (_blank, screenName, open, label, save, of, typed) => {
+    const api = server();
+    renderWithPlant(<UserAdministration />, { api });
+    fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + screenName }));
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    if (screenName === "perfis") fireEvent.click(screen.getByLabelText("Kanban · Consultar"));
+    const name = screen.getByLabelText<HTMLInputElement>(label);
+    fireEvent.change(name, { target: { value: typed } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: save }));
+    expect(screen.getByRole("alert").textContent).toBe(`Informe o nome ${of}.`);
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(name.validity.valid).toBe(true);
+    expect(posted(api)).toEqual([]);
+    fireEvent.change(name, { target: { value: "Acabamento" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(name.getAttribute("aria-invalid")).toBeNull();
   },
 );
 
