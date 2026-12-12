@@ -86,7 +86,7 @@ class StockController(
         @RequestBody input: ReverseStock,
     ): Balance {
         inventory.requireStockEntry(access.plant, input.sourceId)
-        stock.reverse(access.group, access.plant, materialId, requestId, access.actor, input.sourceId)
+        stock.reverseEntry(access.group, access.plant, materialId, requestId, access.actor, input.sourceId)
         return shown(access, materialId)
     }
 

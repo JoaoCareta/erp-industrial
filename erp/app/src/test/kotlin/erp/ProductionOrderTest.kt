@@ -1282,21 +1282,18 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
         assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
-        // Revalidação da V12: o estorno do movimento cita o material e a quantidade, sem o id do movimento; com a unidade
-        // (dia na fábrica, R1-10).
+        // Terceiro dia, T1-15: o estorno da compra sai numa linha só no histórico, a da compra; o movimento que ela desfaz no
+        // Estoque não ganha outra.
         val unitCode = get("/api/units/$plant/stock/materials/$material")["unitCode"].stringValue()
-        assertEquals(
-            listOf("Estorno do movimento de Placa de MDF: -10.000000 $unitCode"),
-            db.queryForList(
-                "select reason from access_audit where action='stock.reverse' and target like ?",
-                String::class.java,
-                "$plant/$material/%",
-            ),
+        assertTrue(
+            db.queryForList("select reason from access_audit where action='stock.reverse' and target like ?", "$plant/$material/%")
+                .isEmpty(),
         )
-        // Dia na fábrica, R1-10: o estorno da compra diz o material no alvo e a quantidade com a unidade no motivo.
+        // Dia na fábrica, R1-10: o estorno da compra diz o material no alvo e a quantidade com a unidade no motivo; T1-15: e a
+        // data e o valor da compra estornada.
         val reversed = "$plant/${second.substringAfterLast('/')}"
         assertEquals(
-            listOf("$reversed/Placa de MDF" to "10 $unitCode de Madeireira"),
+            listOf("$reversed/Placa de MDF" to "10 $unitCode de Madeireira, compra de 2026-11-27: 140.00"),
             db.queryForList("select target,reason from access_audit where action='purchasing.reverse' and target like ?", "$reversed/%")
                 .map { it["target"] to it["reason"] },
         )
@@ -1305,7 +1302,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$first/reversal")
         val inactive = "$plant/${first.substringAfterLast('/')}"
         assertEquals(
-            listOf("$inactive/" to "10 $unitCode de Madeireira"),
+            listOf("$inactive/" to "10 $unitCode de Madeireira, compra de 2026-11-27: 100.00"),
             db.queryForList("select target,reason from access_audit where action='purchasing.reverse' and target like ?", "$inactive/%")
                 .map { it["target"] to it["reason"] },
         )
@@ -1372,6 +1369,17 @@ class ProductionOrderTest @Autowired constructor(
         put("${stock(material)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to manual.toString()))
         assertTrue(put("$path/reversal")["reversed"].booleanValue())
         balances(material, "0", "0", "0")
+        // Revalidação da V12 e R1-10: o estorno feito no Estoque cita o material e a quantidade com a unidade; o da compra fica
+        // só na linha da compra (Terceiro dia, T1-15).
+        val unitCode = get(stock(material))["unitCode"].stringValue()
+        assertEquals(
+            listOf("Estorno do movimento de Placa de MDF: -5.000000 $unitCode"),
+            db.queryForList(
+                "select reason from access_audit where action='stock.reverse' and target like ?",
+                String::class.java,
+                "$plant/$material/%",
+            ),
+        )
         // Dia na fábrica, R1-04: o estorno da compra traz a compra da entrada que desfaz, para a origem dizer a compra.
         val undone = bought["requestId"].stringValue()
         val reversal = get(stock(material))["movements"].values().single { it["sourceId"].stringValue() == undone }

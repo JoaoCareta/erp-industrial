@@ -216,6 +216,20 @@ test("o histórico mostra as alterações de Custos em campos e os estornos pelo
   );
 });
 
+/** Terceiro dia, T1-15: o preço base e o preço no canal dizem o anterior; o estorno da compra, a data e o valor dela. */
+test("o preço base e o preço no canal dizem o valor anterior, e o estorno da compra diz a data e o valor", () => {
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  expect(historyReason("product=Kit Casinha;price=100000000000 → ", names)).toBe(
+    "Produto: Kit Casinha · Preço base: R$ 1.000.000.000,00 → em branco",
+  );
+  expect(historyReason("product=Kit Casinha;channel=Loja;ref= → 19990;fixedOverride=300 → ", names)).toBe(
+    "Produto: Kit Casinha · Canal: Loja · Preço de referência: A configurar → R$ 199,90 · Taxa fixa específica: R$ 3,00 → em branco",
+  );
+  expect(
+    historyReason("1000 PL de Madeireira Paraná Ltda, compra de 2026-12-12: 40200.00", names, "purchasing.reverse"),
+  ).toBe("1000 PL de Madeireira Paraná Ltda, compra de 12/12/2026: R$ 40.200,00");
+});
+
 /** Dia na fábrica, R1-10: o estorno da compra, o cancelamento da venda, o preço e a equipe dizem o que foi mexido. */
 test("o histórico diz o material, o produto, o canal, o preço em reais e o que mudou na equipe", () => {
   const maria = "1433ce95-2b48-43dd-849f-b083b9b135ef";
