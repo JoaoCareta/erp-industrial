@@ -527,7 +527,8 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(splitReport(painting, null, 103, 2)).toEqual({ quantity: 100, lost: 0, excess: 3, excessLost: 2 });
     expect(splitReport(painting, null, 98, 4)).toEqual({ quantity: 98, lost: 2, excess: 0, excessLost: 2 });
     expect(splitReport(painting, null, 105, 0)).toEqual({ quantity: 100, lost: 0, excess: 5, excessLost: 0 });
-    expect(splitReport(painting, null, 100, 6)).toBe("Excedente acima do disponível nesta etapa (5)");
+    // Terceiro dia, T2-14: os avisos do Kanban terminam com ponto final.
+    expect(splitReport(painting, null, 100, 6)).toBe("Excedente acima do disponível nesta etapa (5).");
     expect(splitReport(step("0", "5"), null, 2, 1)).toEqual({ quantity: 0, lost: 0, excess: 2, excessLost: 1 });
     const whole = "Informe peças concluídas ou perdidas como quantidade inteira, somando até ";
     expect(splitReport(step("100"), null, 101, 0)).toBe(whole + "100 (saldo da etapa).");

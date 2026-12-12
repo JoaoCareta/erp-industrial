@@ -103,7 +103,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
     e.preventDefault();
     if (typeof split === "string") return setError(split);
     const asks = split.excess > 0 && !route.last && !subproduct;
-    if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque");
+    if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque.");
     if (typeof consumption === "string") return setError(consumption);
     if (question !== asked) {
       setAsked(question);

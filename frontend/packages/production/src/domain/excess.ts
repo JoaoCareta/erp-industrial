@@ -53,7 +53,7 @@ export function splitReport(
     excessLost: lost - lotLost,
   };
   if (counts.excess + counts.excessLost <= extra) return counts;
-  if (lot === null) return `Excedente acima do disponível nesta etapa (${extra})`;
+  if (lot === null) return `Excedente acima do disponível nesta etapa (${extra}).`;
   // Dia na fábrica, A2-17: na primeira etapa, a recusa diz antes quantas a pessoa informou e quantas a etapa tem.
   return `Você informou ${amount(total)} peças, mas só há ${amount(available)} nesta etapa (e até mais ${amount(lot)} de excedente, o lote da peça).`;
 }

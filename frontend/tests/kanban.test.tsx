@@ -846,7 +846,7 @@ test("apontar excedente fora da última etapa pergunta se segue ou vai para o es
   ).toBeTruthy();
   await click("Registrar apontamento");
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Escolha se o excedente segue para a próxima etapa ou vai para o estoque",
+    "Escolha se o excedente segue para a próxima etapa ou vai para o estoque.",
   );
   expect(bodies).toEqual([]);
   fireEvent.click(screen.getByRole("radio", { name: "Vai para o estoque" }));
