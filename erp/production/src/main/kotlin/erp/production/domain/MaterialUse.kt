@@ -18,14 +18,15 @@ import java.util.UUID
 /**
  * Baixa automática do material no apontamento (composição, 7.2). Cada insumo da peça sai na etapa marcada em "Consumido em":
  * N peças apontadas (feitas + perdidas) consomem N × o insumo por peça; a placa do corte sai por corte inteiro (decisão 2), as
- * placas que cobrem as peças já apontadas na etapa menos as que já saíram. Assim, a OS inteira consome o que reservou.
+ * placas que cobrem as peças já apontadas na etapa (lote + excedente) menos as que já saíram. Assim, a OS inteira consome o que reservou.
  *
  * O material da etapa da ficha do produto (decisão D2 do ajuste de etapas) sai no apontamento da etapa, uma vez só: na etapa da
  * peça, a quantidade por kit ÷ as peças por kit, por peça apontada; no roteiro do produto, a quantidade por kit, por kit apontado.
  * Ele não sai de novo no fim, com o item direto.
  *
- * O excedente (Decisão 2 do plano do estoque de peças) é peça de verdade: o insumo por peça e o material da etapa o contam; a
- * placa do corte conta só o lote, porque o excedente sai da sobra das placas dele; o item direto segue os kits, que ele não forma.
+ * O excedente (Decisão 2 do plano do estoque de peças, revista no terceiro dia, Q2-03) é peça de verdade: o insumo por peça, o
+ * material da etapa e a placa do corte o contam, a placa pelo corte inteiro sobre lote + excedente (o que cabe na sobra do último
+ * corte não pede placa); o item direto segue os kits, que ele não forma.
  */
 object MaterialUse {
     /** Peças apontadas numa etapa: o lote (feitas + perdidas) e o excedente (feito + perdido). */
@@ -35,10 +36,10 @@ object MaterialUse {
         operator fun plus(other: Pieces) = Pieces(lot + other.lot, excess + other.excess)
     }
 
-    /** O que as primeiras [pieces] apontadas na etapa do insumo consomem dele; a placa, só pelo lote. */
+    /** O que as primeiras [pieces] apontadas na etapa do insumo consomem dele; a placa, por lote + excedente, pelo corte inteiro. */
     private fun PieceInput.consumed(pieces: Pieces): BigDecimal = piecesPerPlate?.let { perPlate ->
         val cut = checkNotNull(platesPerCut) { "Placa do corte sem placas por corte" }.toLong()
-        (Math.ceilDiv(pieces.lot, perPlate * cut) * cut).toBigDecimal()
+        (Math.ceilDiv(pieces.all, perPlate * cut) * cut).toBigDecimal()
     } ?: (checkNotNull(perPiece) { "Insumo sem quantidade por peça" }.value * pieces.all.toBigDecimal())
 
     /** O consumo de cada material de [pieces] apontadas na etapa [stepIndex] da [piece], depois de [before] já apontadas. */
