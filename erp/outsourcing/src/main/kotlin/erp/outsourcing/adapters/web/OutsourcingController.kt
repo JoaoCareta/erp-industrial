@@ -122,5 +122,5 @@ class OutsourcingController(
     @PutMapping("/{key}/closure/{event}")
     @RequiresAction(Permission.OUTSOURCING_OPEN, Permission.OUTSOURCING_WRITE)
     fun close(access: PlantAccess, @PathVariable key: UUID, @PathVariable event: UUID): Shipment =
-        outsourcing.close(access.plant, key, event, calendar.today(access.plant))
+        outsourcing.close(access.plant, key, event, calendar.today(access.plant), access.actor)
 }

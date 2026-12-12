@@ -4,6 +4,7 @@ import erp.outsourcing.application.ExternalLotRepository
 import erp.outsourcing.application.LotLabel
 import erp.outsourcing.application.LotSummary
 import erp.outsourcing.application.PendingBalance
+import erp.outsourcing.domain.Closure
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
@@ -91,7 +92,8 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     /** Lotes filtrados por [where] (sobre `s`), com os retornos e complementos só desses lotes. */
     private fun shipments(plant: PlantId, where: String, args: List<Any>, limit: Int? = null): List<ExternalLot> {
         val heads = db.query(
-            "select s.* from external_shipment s where s.plant_id=?$where order by s.shipped desc,s.plant_lot_number desc" +
+            "select s.*,(select c.id from external_closure c where c.plant_id=s.plant_id and c.shipment_id=s.id) closure " +
+                "from external_shipment s where s.plant_id=?$where order by s.shipped desc,s.plant_lot_number desc" +
                 (if (limit == null) "" else " limit $limit"),
             { row, _ -> head(row) },
             plant.value,
@@ -131,6 +133,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             row.getObject("release_date", LocalDate::class.java), emptyList(), emptyList(), row.getLong("plant_lot_number"),
             row.getBoolean("release_on_completion"), if (material != null && unit != null) ReturnTarget(material, unit) else null,
             row.getObject("step_index", Int::class.javaObjectType), row.getObject("release_event", UUID::class.java),
+            row.getObject("closure", UUID::class.java),
         )
     }
 
@@ -219,6 +222,18 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             stock_movement_id,kit_order_id,kit_receipt_id) values(?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, shipment, delivery.id, delivery.date, delivery.returned, delivery.lost, delivery.note, actor.subject, actor.issuer,
             movement, kitOrder, delivery.kitReceiptId,
+        )
+    }
+
+    override fun insert(plant: PlantId, shipment: UUID, closure: Closure, actor: Actor) {
+        db.update(
+            "insert into external_closure(plant_id,id,shipment_id,closed_on,actor_subject,actor_issuer) values(?,?,?,?,?,?)",
+            plant.value,
+            closure.id,
+            shipment,
+            closure.on,
+            actor.subject,
+            actor.issuer,
         )
     }
 

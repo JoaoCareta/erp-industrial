@@ -2444,6 +2444,24 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(closed, put(closure))
         assertEquals(closed, get(shipment))
         assertEquals("Lote encerrado.", put("$shipment/closure/${UUID.randomUUID()}", status = 409)["error"].stringValue())
+        // O encerramento fica gravado com o autor, uma vez só por lote (outro id é recusado e nada se grava); a liberação aponta
+        // para a última devolução, como a conclusão normal (a chave estrangeira vale), e a Gestão lança o lote uma vez só.
+        val key = UUID.fromString(shipment.substringAfterLast('/'))
+        val row = db.queryForMap("select id,closed_on,actor_subject,actor_issuer from external_closure where shipment_id=?", key)
+        assertEquals(closure.substringAfterLast('/'), row["id"].toString())
+        assertEquals(closed["releasedOn"].stringValue(), row["closed_on"].toString())
+        assertEquals(account.toString(), row["actor_subject"])
+        assertEquals(System.getenv("OIDC_ISSUER"), row["actor_issuer"])
+        assertEquals(1, db.queryForObject("select count(*) from external_closure where shipment_id=?", Int::class.java, key))
+        val last = db.queryForObject(
+            "select id from external_return where shipment_id=? and returned>0 order by received desc limit 1",
+            UUID::class.java,
+            key,
+        )
+        assertEquals(last, db.queryForObject("select release_event from external_shipment where id=?", UUID::class.java, key))
+        assertEquals(1, db.queryForObject("select count(*) from outsourcing_management_posting where source_id=?", Int::class.java, key))
+        assertThrows<DataAccessException> { db.update("update external_closure set closed_on='2026-01-01' where shipment_id=?", key) }
+        assertThrows<DataAccessException> { db.update("delete from external_closure where shipment_id=?", key) }
         put("$shipment/supplements/${UUID.randomUUID()}", mapOf("date" to "2026-11-28", "quantity" to 1, "note" to "Reposição"), 409)
         val another = mapOf("date" to "2026-11-28", "returned" to 0, "lost" to 1, "note" to "Mais uma")
         put("$shipment/returns/${UUID.randomUUID()}", another, 409)

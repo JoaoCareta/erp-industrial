@@ -480,6 +480,7 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 409), race(*List(2) { putting("$lot/closure/${UUID.randomUUID()}") }.toTypedArray()))
         val shipment = UUID.fromString(lot.substringAfterLast('/'))
         assertEquals(1, count("select count(*) from external_shipment where id=? and release_event is not null", shipment))
+        assertEquals(1, count("select count(*) from external_closure where shipment_id=?", shipment))
     }
 
     @Test
