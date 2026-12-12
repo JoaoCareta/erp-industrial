@@ -306,7 +306,57 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
     }),
   );
   await waitFor(() => expect(screen.queryByLabelText("Aproveitáveis")).toBeNull());
-  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(3);
+  // Dia na fábrica, R1-09: só a confirmação da última ação fica.
+  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
+});
+
+/** Dia na fábrica, R1-09: na venda selecionada, como em Terceiros (A1-43), só a confirmação da última ação fica. */
+test("o estorno e depois a expedição da venda deixam uma confirmação só, a da expedição", async () => {
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-12-11",
+    quantity: 8,
+    unitPrice: "40.00",
+    total: "320.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 5,
+    adjusted: 0,
+    inspected: 0,
+  };
+  const shipping = { id: "ship", date: "2026-12-11", quantity: 5, adjusted: 0, inspected: 0, inspections: [] };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") {
+      if (path.includes("adjustments")) shipping.adjusted = 2;
+      else Object.assign(row, { shipped: 8, status: "shipped" });
+      return row;
+    }
+    if (path === "sales/products")
+      return [{ productId: "p", name: "Kit", balance: { physical: 30, reserved: 3, available: 27 } }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
+    return path.endsWith("/dispatches") ? [shipping] : [];
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api, actions: shipper });
+  async function enter(values: Record<string, string>, button: string) {
+    for (const [label, value] of Object.entries(values))
+      fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+    fireEvent.submit(
+      checkNotNull((await screen.findByRole("button", { name: button, hidden: true })).closest("form"), "formulário"),
+    );
+  }
+  await enter(
+    { "Data do estorno": "2026-12-11", "Kits estornados": "2", "Motivo do estorno": "Ajuste" },
+    "Reconhecer estorno",
+  );
+  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  await enter({ "Data da expedição": "2026-12-11", "Kits a expedir": "3" }, "Registrar expedição");
+  await waitFor(() => expect(screen.queryByLabelText("Kits a expedir")).toBeNull());
+  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
+  expect(
+    screen.getByRole("button", { name: "Reconhecer estorno", hidden: true }).closest("form")?.textContent,
+  ).not.toContain("Registro confirmado.");
 });
 
 test("cancela uma reserva, recupera a leitura de expedições e explica o histórico legado", async () => {
