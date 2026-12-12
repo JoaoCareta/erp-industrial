@@ -203,6 +203,19 @@ test.each([
   },
 );
 
+test("o nome do usuário acima de 128 caracteres fica inteiro no campo, marcado, e não é enviado", async () => {
+  const api = server(() => directory);
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  const name = screen.getByLabelText("Nome", { exact: true });
+  fireEvent.change(name, { target: { value: "n".repeat(129) } });
+  fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+  expect((name as HTMLInputElement).value).toHaveLength(129);
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByRole("alert").textContent).toContain("Use até 128 caracteres.");
+  expect(api.mock.calls.some(([, method]) => method === "PUT")).toBe(false);
+});
+
 test("indica o campo inválido e mantém o foco no aviso de uma edição recusada", async () => {
   const api = server((_path, method) => {
     if (method === "PUT") throw new ApiError(503);

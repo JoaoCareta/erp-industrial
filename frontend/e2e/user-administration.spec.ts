@@ -45,7 +45,7 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
   const saveChanges = page.getByRole("button", { name: "Salvar alterações", exact: true });
   await editName.fill("   ");
   await saveChanges.click();
-  await expect(page.getByText("Informe o nome do usuário.", { exact: true })).toBeInViewport();
+  await expect(page.getByText("Informe o nome do usuário. Use até 128 caracteres.", { exact: true })).toBeInViewport();
   await editName.fill(renamed);
   await page.getByLabel("Tipo de acesso").selectOption("custom");
   await page.route("**/user-administration/people/*", (route) => route.fulfill({ status: 503 }), { times: 1 });

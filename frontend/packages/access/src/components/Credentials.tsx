@@ -11,10 +11,9 @@ export function Credentials({ person, refusal }: Readonly<{ person?: Person; ref
         label="Nome"
         name="name"
         required
-        pattern=".*\S.*"
-        maxLength={128}
+        pattern="\s*\S(.{0,126}\S)?\s*"
         defaultValue={person?.name}
-        error="Informe o nome do usuário."
+        error="Informe o nome do usuário. Use até 128 caracteres."
       />
       <PersonField
         refusal={refusal}
