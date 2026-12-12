@@ -147,9 +147,11 @@ test("a compra aberta por um link que não existe avisa, e o resto de Compras fi
   expect((await screen.findByRole("alert")).textContent).toBe("Dados inválidos.");
   expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
   view.unmount();
-  renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });
+  const missing = renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });
   expect(await screen.findByText("Compra não encontrada.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
+  expect(missing.navigate).toHaveBeenCalledWith({ page: "purchases" });
+  missing.rerender(<PurchasesPage />);
   expect(await screen.findByText(/Serraria/)).toBeTruthy();
   expect(screen.queryByText("Compra não encontrada.")).toBeNull();
 });

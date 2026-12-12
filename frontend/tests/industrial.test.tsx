@@ -114,10 +114,12 @@ test("a origem de um estorno no painel abre a compra correspondente", async () =
           next: null,
         },
   );
-  show(<PurchasesPage purchaseId="invoice" />, m.fn);
+  const view = show(<PurchasesPage purchaseId="invoice" />, m.fn);
   await screen.findByText(/Serraria.*Estornada/);
   expect(screen.queryByText(/Outro fornecedor/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
+  expect(view.navigate).toHaveBeenCalledWith({ page: "purchases" });
+  view.rerender(<PurchasesPage />);
   expect(await screen.findByText(/Outro fornecedor/)).toBeTruthy();
 });
 test("terceiros exibem remessa parcial e lançam o retorno", async () => {
