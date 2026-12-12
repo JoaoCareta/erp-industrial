@@ -33,6 +33,10 @@ const historyLabels: Record<string, string> = {
   "production.release": "Liberou OS",
   "production.close": "Encerrou OS",
   "production.report.reverse": "Estornou apontamento",
+  // Terceiro dia, T1-18: a recontagem da conferência de kits, a divergência que a refeita substituiu e a conciliação.
+  "production.recount": "Corrigiu conferência",
+  "production.recount.replace": "Substituiu recontagem",
+  "production.recount.resolve": "Conciliou divergência",
   "planning.separation.cancel": "Cancelou separação",
   "stock.reverse": "Estornou movimento de estoque",
   "stock.opening-cost.change": "Alterou custo do inventário inicial",

@@ -449,7 +449,46 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals("Esta conferência já foi corrigida; consulte a revisão atual.", stale)
         val same = recount(UUID.randomUUID(), 1, 3, "Igual", 409)["error"].stringValue()
         assertEquals("A quantidade recontada é igual à vigente desta conferência.", same)
+        // T1-18: o Histórico de acessos diz a OS, a conferência e de quanto para quanto, com o motivo; a repetição não grava.
+        val number = read("$orders/$order")["number"].longValue()
+        assertEquals(
+            listOf(
+                "production.recount OS $number/4->0 kits · Contei errado",
+                "production.recount.replace OS $number/4->0 kits · Eram 4 mesmo",
+                "production.recount OS $number/4->2 kits · Faltam 2",
+                "production.recount.replace OS $number/4->2 kits · Falta 1",
+                "production.recount OS $number/4->3 kits · Falta 1",
+            ),
+            audits(order, receipt),
+        )
     }
+
+    /**
+     * Terceiro dia, T1-18: a recontagem que o saldo não cobre e a conciliação dela entram no Histórico de acessos, com a OS, a
+     * conferência (o id dela no alvo) e de quanto para quanto, e o motivo de cada uma.
+     */
+    @Test fun theRecountAndItsReconciliationGoToTheAccessHistory() {
+        publish(steps = emptyList())
+        opening(12)
+        val order = released(3)
+        val receipt = UUID.randomUUID()
+        send("$orders/$order/finished-receipts/$receipt", mapOf("quantity" to 2))
+        sell(1)
+        val correction = "$orders/$order/corrections/${UUID.randomUUID()}"
+        val held = send(correction, mapOf("receiptId" to receipt, "revision" to 0, "counted" to 0, "reason" to "Caixas vazias"))
+        assertEquals("pending", held["state"].stringValue())
+        receive(order, 1)
+        repeat(2) { send("$correction/resolution", mapOf("reason" to "Kit conferido depois")) }
+        val number = read("$orders/$order")["number"].longValue()
+        val recounted = "production.recount OS $number/2->0 kits · Caixas vazias"
+        assertEquals(listOf(recounted, "production.recount.resolve OS $number/2->0 kits · Kit conferido depois"), audits(order, receipt))
+    }
+
+    /** As correções da conferência [receipt] no Histórico de acessos, da mais antiga à mais nova: ação, alvo sem os ids e motivo. */
+    private fun audits(order: UUID, receipt: UUID): List<String> = db.queryForList(
+        "select action,target,reason from access_audit where target like ? order by id",
+        "$plant/$order/$receipt/%",
+    ).map { "${it["action"]} ${it["target"].toString().split('/').drop(3).joinToString("/")} · ${it["reason"]}" }
 
     /** A venda de [kits] da Casinha no WhatsApp da fábrica, que os reserva no saldo do produto. */
     private fun sell(kits: Int) {

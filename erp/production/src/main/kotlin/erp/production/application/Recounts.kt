@@ -1,5 +1,7 @@
 package erp.production.application
 
+import erp.access.api.AuditedOperation
+import erp.access.api.OperationAudit
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderView
 import erp.production.api.ReceiptRecounted
@@ -25,6 +27,10 @@ import java.util.UUID
 
 /** O saldo do produto sem conta de acabados na fábrica: nenhum kit cobre a divergência. */
 private val NO_KITS = KitBalance(0, 0, 0)
+
+/** A divergência que a volta ao número vigente fecha (T2-11): a [open] ou, na repetição, a que fechou com o mesmo [reason]. */
+private fun closed(earlier: List<StoredRecount>, open: StoredRecount?, reason: Reason) =
+    open ?: earlier.firstOrNull { it.recount.resolution == reason.text }
 
 /** O que a pessoa digitou numa recontagem: a conferência, a revisão que ela viu, o total contado e o motivo. */
 data class RecountRequest(val receiptId: UUID, val revision: Int, val counted: Int, val reason: Reason)
@@ -57,6 +63,7 @@ class RecountService(
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
     private val reports: StageReports,
+    private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
     fun history(plant: PlantId, order: UUID?, state: RecountState?, cursor: String?): Page<Correction> =
@@ -99,6 +106,7 @@ class RecountService(
             finished.balance(plant, order.productId).available,
         )
         recounts.insert(plant, id, key, recount, actor)
+        audit(actor, AuditedOperation.KIT_RECOUNT, plant, order, recount, request.reason.text)
         book(plant, order, recount)
         events.publishEvent(ReceiptRecounted(plant, id, request.receiptId, request.counted))
         return stored(plant, id, key)
@@ -114,6 +122,7 @@ class RecountService(
         finished.settle(plant, order.productId, stored.recount.removed())
         revise(plant, order, stored.recount)
         recounts.resolve(plant, id, key, reason.text, actor, RecountState.APPLIED)
+        audit(actor, AuditedOperation.KIT_RECOUNT_RESOLVE, plant, order, stored.recount, reason.text)
         events.publishEvent(RecountResolved(plant, id))
         return stored(plant, id, key).view(plant, order)
     }
@@ -128,10 +137,6 @@ class RecountService(
         return closed(earlier, open, request.reason).takeIf { line.restoredBy(request.revision, request.counted) }
     }
 
-    /** A divergência que a volta ao número vigente fecha: a [open] ou, na repetição, a que fechou com o mesmo [reason]. */
-    private fun closed(earlier: List<StoredRecount>, open: StoredRecount?, reason: Reason) =
-        open ?: earlier.firstOrNull { it.recount.resolution == reason.text }
-
     /**
      * A recontagem refeita substitui a divergência [open] da mesma conferência, que nunca mexeu no saldo: a retenção dela volta,
      * e o [reason] da nova fica como a resolução dela (T2-11).
@@ -139,7 +144,17 @@ class RecountService(
     private fun replace(plant: PlantId, order: ProductionOrder, open: StoredRecount, reason: Reason, actor: Actor) {
         finished.hold(plant, order.productId, -open.recount.removed())
         recounts.resolve(plant, order.id, open.id, reason.text, actor, RecountState.REPLACED)
+        audit(actor, AuditedOperation.KIT_RECOUNT_REPLACE, plant, order, open.recount, reason.text)
         events.publishEvent(RecountResolved(plant, order.id))
+    }
+
+    /**
+     * A correção no Histórico de acessos (T1-18): o alvo diz a OS pelo número, a conferência (o id, que a tela não mostra) e de
+     * quanto para quanto ("OS 1/12->0 kits"); o motivo ([why]) é o da [operation].
+     */
+    private fun audit(actor: Actor, operation: AuditedOperation, plant: PlantId, order: ProductionOrder, recount: KitRecount, why: String) {
+        val change = "OS ${order.number}/${recount.prior}->${recount.counted} kits"
+        audit.record(actor, operation, "$plant/${order.id}/${recount.receiptId}/$change", why)
     }
 
     private fun stored(plant: PlantId, id: UUID, key: UUID) = recounts.find(plant, id, key) ?: missing()
