@@ -149,7 +149,8 @@ data class ClosureEstimate(val total: Money, val unitCosts: Map<UUID, UnitCost>)
  * custo médio gravado em cada linha, a perda do encerramento ([losses], já com o custo médio do momento) e, por apontamento,
  * o que a etapa trabalhou (boas, perdidas e excedente) × os minutos por unidade dela × o R$/hora ([rates]). A linha sem custo e
  * a etapa sem R$/hora ficam fora, como na [Economy]. Na linha de peça, os minutos da etapa são do kit e se dividem pelas peças
- * por kit, como no [ExcessCost] sem a ficha da peça.
+ * por kit, como no [ExcessCost] sem a ficha da peça. A perda soma-se como a tela a mostra antes de confirmar: cada linha aos
+ * centavos, sobre o custo sem perda já aos centavos (dia na fábrica, R2-04).
  */
 object ClosureCost {
     fun of(
@@ -160,8 +161,7 @@ object ClosureCost {
         rates: Map<String, Money>,
     ): Money {
         val live = reports.filterNot { it.reversed }
-        val materials = (live.flatMap { rows[it.requestId].orEmpty() } + losses)
-            .sumOf { line -> line.unitCost?.let { line.actual.value * it.amount } ?: BigDecimal.ZERO }
+        val materials = live.flatMap { rows[it.requestId].orEmpty() }.sumOf { it.value() }
         val labor = live.sumOf { report ->
             val step = order.route(report.pieceIndex)?.getOrNull(report.stepIndex)
             val rate = step?.let { rates[it.name] } ?: return@sumOf BigDecimal.ZERO
@@ -169,6 +169,9 @@ object ClosureCost {
             val worked = (report.quantity + report.lost + report.excess + report.excessLost).toBigDecimal()
             (worked * step.minutes() * rate.amount).divide(MINUTES_PER_HOUR * perKit.toBigDecimal(), MathContext.DECIMAL128)
         }
-        return Money.of(materials + labor)
+        return losses.fold(Money.of(materials + labor)) { total, line -> total + Money.of(line.value()) }
     }
+
+    /** Quantidade × custo médio gravado; a linha sem custo fica fora. */
+    private fun ReportMaterial.value(): BigDecimal = unitCost?.let { actual.value * it.amount } ?: BigDecimal.ZERO
 }

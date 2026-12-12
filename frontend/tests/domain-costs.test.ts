@@ -29,6 +29,8 @@ import {
   percent,
   percentageOf,
   portion,
+  lineCents,
+  plusLines,
   priceOf,
   totalCents,
 } from "../packages/shared/src/format/money";
@@ -67,6 +69,16 @@ describe("formatação e unidades", () => {
     expect(currency(123456)).toBe("R$\u00a01.234,56");
     expect(currency(-5n)).toBe("-R$\u00a00,05");
     expect(percent(1550)).toBe("15,50%");
+  });
+
+  /**
+   * Dia na fábrica, R2-04: a tela soma a perda ao custo do encerramento como o servidor grava, cada linha aos centavos, e lê
+   * o custo médio com as 12 casas gravadas (com 6, 0,03 × 0,1666667 dava 0 centavo em vez de 1).
+   */
+  test("o custo do encerramento com a perda é o que o servidor grava", () => {
+    expect(plusLines("672.48", [{ quantity: "0.01", unitCost: "118.49" }])).toBe("673.66");
+    expect(lineCents("0.03", "0.1666667")).toBe(1n);
+    expect(lineCents("0.03", "0.166666")).toBe(0n);
   });
 
   test("bpsDecimal soma pontos-base no percentual decimal da API, o mesmo texto do centsDecimal da soma", () => {
