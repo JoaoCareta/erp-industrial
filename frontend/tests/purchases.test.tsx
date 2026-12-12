@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { ApiError } from "../packages/shared/src/api/http";
-import { DEFAULT_TIME_ZONE, todayIn } from "../packages/shared/src/format/dates";
+import { DEFAULT_TIME_ZONE, formatDate, todayIn } from "../packages/shared/src/format/dates";
 
 afterEach(() => {
   cleanup();
@@ -266,6 +266,26 @@ test("a data da compra começa em hoje, no calendário da fábrica, e volta a ho
   await screen.findByText("Registro confirmado.");
   expect(puts).toEqual([expect.objectContaining({ date: today })]);
   expect(await date()).toBe(today);
+});
+
+test("a data da compra vazia ou futura diz o porquê e marca o campo, sem a bolha do navegador", async () => {
+  const api = vi.fn(async (path: string) => (path === "purchases/materials" ? [material] : { items: [], next: null }));
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "Serraria");
+  await field("Quantidade comprada", "10");
+  await field("Valor total (R$)", "140");
+  const date = await screen.findByLabelText<HTMLInputElement>("Data da compra", { exact: true });
+  const attempt = async (value: string, text: string) => {
+    fireEvent.change(date, { target: { value } });
+    // O clique passa pela validação do navegador, que barra a data vazia ou fora da faixa: a recusa sai da tela (Terceiro dia, Q1-08).
+    fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(date.getAttribute("aria-invalid")).toBe("true");
+  };
+  await attempt("", "Data da compra: informe uma data.");
+  await attempt("2099-01-01", "Data da compra: informe uma data até " + formatDate(todayIn(DEFAULT_TIME_ZONE)) + ".");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
 
 test("o fornecedor acima de 160 caracteres não é cortado em silêncio: a tela diz o limite e marca o campo", async () => {

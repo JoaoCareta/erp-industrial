@@ -1,9 +1,10 @@
 import React, { useRef, useState } from "react";
 import type { PreparedSale } from "@erp/costs";
 import { parseDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
+import { todayIn } from "@erp/shared/format/dates";
 import { money, moneyText } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi } from "@erp/shared/session/PlantSession";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { formText } from "@erp/shared/ui/forms";
@@ -90,6 +91,7 @@ const draftKeyOf = (draft?: PreparedSale) =>
  */
 export function RegisterSale({ products, availability, initialDraft, onDraftConsumed, refresh }: Props) {
   const api = useApi();
+  const timeZone = useTimeZone();
   const free = useFreeSaleConfirmation();
   const channels = useRead<SalesChannel[]>(api, salesPaths.channels);
   // Sem as condições (falha de leitura) a venda segue como antes: preço digitado e sem resumo de taxas.
@@ -109,7 +111,7 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
           label="Registrar venda"
           fields={[
             { name: "productId", label: "Produto", options: products, defaultValue: draft?.productId },
-            { name: "date", label: "Data", kind: "date" },
+            { name: "date", label: "Data", kind: "date", defaultValue: todayIn(timeZone) },
             {
               name: "channel",
               label: "Canal",

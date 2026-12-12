@@ -12,8 +12,8 @@ type InputProps = {
   stored?: string;
   storedLabel?: string;
   invalid?: boolean;
-  /** O navegador recusou o campo pelo `min` ou pelo `max` antes do envio. */
-  onInvalid?: React.FormEventHandler<HTMLInputElement>;
+  /** O navegador recusou o campo (vazio, `min`, `max` ou formato) antes do envio. */
+  onInvalid?: React.FormEventHandler<HTMLInputElement | HTMLSelectElement>;
 };
 
 /** Um envio pendente com valor que saiu das opções (canal desabilitado) continua visível e reenviável. */
@@ -23,6 +23,7 @@ function EntrySelect({
   storedLabel,
   options,
   invalid,
+  onInvalid,
 }: Readonly<InputProps & { options: { value: string; label: string }[] }>) {
   const missing = stored !== undefined && stored !== "" && !options.some((o) => o.value === stored);
   return (
@@ -33,6 +34,7 @@ function EntrySelect({
         aria-invalid={invalid}
         required
         name={field.name}
+        onInvalid={onInvalid}
         defaultValue={stored ?? field.defaultValue ?? ""}
       >
         <option value="">Selecione</option>
@@ -61,7 +63,14 @@ export function EntryInput({ field, stored, storedLabel, invalid = false, onInva
   const bounds = useBounds(field);
   if (field.options)
     return (
-      <EntrySelect field={field} stored={stored} storedLabel={storedLabel} options={field.options} invalid={invalid} />
+      <EntrySelect
+        field={field}
+        stored={stored}
+        storedLabel={storedLabel}
+        options={field.options}
+        invalid={invalid}
+        onInvalid={onInvalid}
+      />
     );
   // Dinheiro e quantidade cortam a 3ª casa enquanto se digita (ADR 0016).
   if (field.kind === "money" || field.kind === "decimal")
@@ -72,6 +81,7 @@ export function EntryInput({ field, stored, storedLabel, invalid = false, onInva
           required={!field.optional}
           name={field.name}
           aria-invalid={invalid}
+          onInvalid={onInvalid}
           defaultValue={moneyText(stored ?? field.defaultValue ?? "")}
         />
       </label>

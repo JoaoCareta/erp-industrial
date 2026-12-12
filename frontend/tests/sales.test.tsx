@@ -6,6 +6,7 @@ import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
 import { ApiError } from "../packages/shared/src/api/http";
+import { DEFAULT_TIME_ZONE, formatDate, todayIn } from "../packages/shared/src/format/dates";
 
 const seller: Action[] = ["sales.read", "sales.write"];
 const shipper: Action[] = ["sales.read", "sales.write", "stock.write"];
@@ -633,7 +634,16 @@ test("a correção do inventário abaixo do comprometido diz o mínimo e marca o
 
 /** Dia na fábrica, A1-37: cada recusa de Vendas diz o número que falta, marca o campo e não envia; a do servidor tem ponto. */
 test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto", async () => {
-  const balance = { opening: 5, produced: 0, sold: 0, physical: 5, reserved: 3, available: 2, returned: 0 };
+  const balance = {
+    opening: 5,
+    opened: true,
+    produced: 0,
+    sold: 0,
+    physical: 5,
+    reserved: 3,
+    available: 2,
+    returned: 0,
+  };
   const row = {
     id: "sale",
     productId: "p",
@@ -768,6 +778,38 @@ test("o cancelamento não aceita data anterior à da venda: diz a data e marca o
     await screen.findByText("A data do cancelamento não pode ser anterior à data da venda (11/12/2026)."),
   ).toBeTruthy();
   expect(date.getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
+test("a data de Registrar venda começa em hoje; vazia ou futura, a tela diz o porquê e marca o campo, sem a bolha", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 5 } }];
+    if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  await screen.findByRole("option", { name: "Vila" });
+  for (const [label, value] of [
+    ["Produto", "p"],
+    ["Canal", "store"],
+    ["Quantidade", "1"],
+    ["Preço unitário (R$)", "12,50"],
+  ])
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  const date = screen.getByLabelText<HTMLInputElement>("Data", { exact: true });
+  const today = todayIn(DEFAULT_TIME_ZONE);
+  expect(date.value).toBe(today);
+  const attempt = async (value: string, text: string) => {
+    fireEvent.change(date, { target: { value } });
+    // O clique passa pela validação do navegador, que barra a data vazia ou fora da faixa: a recusa sai da tela (Terceiro dia, Q1-08).
+    fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(date.getAttribute("aria-invalid")).toBe("true");
+  };
+  await attempt("", "Data: informe uma data.");
+  await attempt("2099-01-01", "Data: informe uma data até " + formatDate(today) + ".");
+  fireEvent.change(date, { target: { value: today } });
+  expect(date.getAttribute("aria-invalid")).toBe("false");
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
 
