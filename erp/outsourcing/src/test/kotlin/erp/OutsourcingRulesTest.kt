@@ -1,5 +1,6 @@
 package erp
 
+import erp.outsourcing.domain.Closure
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
@@ -73,14 +74,15 @@ class OutsourcingRulesTest {
         assertEquals(
             head + """"releasedOn":"2026-11-20",""" + returned +
                 """"supplements":[{"id":"$key","date":"2026-11-12","quantity":1,"note":"Reposição"}],"lotNumber":3,""" +
-                """"releaseOnCompletion":true,"target":{"material":"$key","unit":"$key"},"stepIndex":null,"releaseEvent":null,""" +
+                """"releaseOnCompletion":true,"target":{"material":"$key","unit":"$key"},"stepIndex":null,""" +
+                """"releaseEvent":null,"closure":null,""" +
                 """"delivered":6,"pending":0,"serviceOnReturned":"9.00","withPartner":4}""",
             json.writeValueAsString(completion),
         )
         val physical = completion.copy(releasedOn = null, supplements = emptyList(), releaseOnCompletion = false, target = null)
         assertEquals(
             head + """"releasedOn":null,""" + returned + """"supplements":[],"lotNumber":3,"releaseOnCompletion":false,"target":null,""" +
-                """"stepIndex":1,"releaseEvent":null,"delivered":6,"pending":3,"serviceOnReturned":"9.00","withPartner":3}""",
+                """"stepIndex":1,"releaseEvent":null,"closure":null,"delivered":6,"pending":3,"serviceOnReturned":"9.00","withPartner":3}""",
             json.writeValueAsString(physical.copy(stepIndex = 1)),
         )
         assertEquals("kit", ContractUnit.KIT.toString())
@@ -304,14 +306,24 @@ class OutsourcingRulesTest {
         assertEquals(0L, open.withPartner)
         assertEquals(1L, open.pending)
         val event = id()
-        val closed = open.closeWithLoss(lotDay.plusDays(3), event)
-        assertEquals(lotDay.plusDays(3), closed.releasedOn)
+        val closure = open.closeWithLoss(lotDay.plusDays(3), event)
+        assertEquals(Closure(event, lotDay.plusDays(3), back[1].id), closure)
+        // O lote encerrado volta do banco liberado na data do clique, com o encerramento e a última devolução apontados.
+        val closed = open.copy(releasedOn = closure.on, releaseEvent = closure.lastReturn, closure = closure.id)
         assertTrue(closed.hasClosed(event))
         assertFalse(closed.hasClosed(id()))
         assertFalse(open.hasClosed(event))
         assertEquals(0L, closed.pending)
         assertEquals(4, closed.delivered)
         assertEquals("6.00", closed.serviceOnReturned.toString())
+    }
+
+    /** O evento que libera o lote é a última devolução que trouxe peças: a perda sem peça voltando não conta. */
+    @Test fun theClosureReleasesOnTheLastReturnThatBroughtPiecesBack() {
+        val first = Delivery(id(), lotDay.plusDays(1), 3, 0, "Primeira")
+        val onlyLoss = Delivery(id(), lotDay.plusDays(2), 0, 2, "Perdeu")
+        val closure = externalLot(5, completion = true, listOf(first, onlyLoss)).closeWithLoss(lotDay.plusDays(3), id())
+        assertEquals(first.id, closure.lastReturn)
     }
 
     @Test fun closingWithLossRefusesWhatStillNeedsTheLot() {
@@ -324,7 +336,9 @@ class OutsourcingRulesTest {
         val allLost = externalLot(5, completion = true, listOf(Delivery(id(), lotDay, 0, 5, "Tudo perdido")))
         assertEquals("Nenhuma peça voltou: não há serviço a pagar", conflict { allLost.closeWithLoss(on, id()) }.message)
         val second = Delivery(id(), lotDay.plusDays(2), 1, 0, "Segunda")
-        val closed = externalLot(5, completion = true, listOf(back, second)).closeWithLoss(on, id())
+        val open = externalLot(5, completion = true, listOf(back, second))
+        val closure = open.closeWithLoss(on, id())
+        val closed = open.copy(releasedOn = closure.on, releaseEvent = closure.lastReturn, closure = closure.id)
         assertEquals("Lote encerrado", conflict { closed.closeWithLoss(on, id()) }.message)
         // O lote que recebeu todas as peças já se encerra pela última devolução.
         val whole = externalLot(4, completion = true, listOf(Delivery(id(), lotDay, 4, 0, "Tudo")))

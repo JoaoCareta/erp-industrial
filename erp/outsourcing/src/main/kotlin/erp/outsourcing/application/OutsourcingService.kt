@@ -9,6 +9,7 @@ import erp.outsourcing.api.LotSupplemented
 import erp.outsourcing.api.PendingLot
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
+import erp.outsourcing.domain.Closure
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
@@ -77,6 +78,9 @@ interface ExternalLotRepository {
     fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, label: LotLabel, actor: Actor)
 
     fun insert(plant: PlantId, shipment: UUID, delivery: Delivery, movement: UUID?, kitOrder: UUID?, actor: Actor)
+
+    /** O encerramento com a perda, com o autor (Terceiro dia, Q1-11): uma linha só de inclusão por lote. */
+    fun insert(plant: PlantId, shipment: UUID, closure: Closure, actor: Actor)
 
     fun release(plant: PlantId, shipment: UUID, on: LocalDate, event: UUID)
 
@@ -244,16 +248,17 @@ class OutsourcingService(
     }
 
     /**
-     * Encerra o lote com a perda (Terceiro dia, Q1-11): libera em [today] pelas peças devolvidas. A repetição do mesmo comando
-     * devolve o lote como ficou, sem publicar de novo.
+     * Encerra o lote com a perda (Terceiro dia, Q1-11): grava o encerramento com o autor e libera o lote em [today], como a
+     * conclusão normal, pelas peças devolvidas. A repetição do mesmo comando devolve o lote como ficou, sem publicar de novo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun close(plant: PlantId, shipment: UUID, event: UUID, today: LocalDate): Shipment {
+    fun close(plant: PlantId, shipment: UUID, event: UUID, today: LocalDate, actor: Actor): Shipment {
         val (lot, order) = locked(plant, shipment)
         if (lot.hasClosed(event)) return Shipment.of(lot, order)
-        val closed = lot.closeWithLoss(today, event)
-        lots.release(plant, shipment, today, event)
-        events.publishEvent(LotClosed(plant, shipment, closed.delivered))
+        val closure = lot.closeWithLoss(today, event)
+        lots.insert(plant, shipment, closure, actor)
+        lots.release(plant, shipment, closure.on, closure.lastReturn)
+        events.publishEvent(LotClosed(plant, shipment, lot.delivered))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }
 

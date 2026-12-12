@@ -1,11 +1,28 @@
 -- Terceiro dia (12/12/2026, Q1-11): "Encerrar com a perda" libera o lote pelas peças devolvidas, que podem ser menos que as
--- enviadas. A visão de lançamentos da Gestão passa a lançar a soma das devolvidas do lote (nos lotes completos é igual à
--- quantidade enviada, então nada muda neles), e o saldo pendente do lote por conclusão já liberado é zero.
--- `release_event` era sempre o id da última devolução (chave estrangeira para `external_return`); no encerramento com a perda
--- é o id do comando de encerrar (que a repetição idempotente reconhece), não o de uma devolução. A chave estrangeira sai, o que
--- só afrouxa a regra (a versão anterior da API continua gravando a última devolução, ADR 0011, M5); o domínio garante a origem.
--- As visões mantêm as colunas: a leitura do Painel não muda.
-alter table external_shipment drop foreign key external_shipment_ibfk_4;
+-- enviadas. O encerramento é um registro próprio e só de inclusão, com o autor como em todo registro do módulo: um por lote
+-- (a chave única), com o id do comando de encerrar, que a repetição idempotente reconhece. O lote é liberado como na
+-- conclusão normal: `release_date` é o dia do clique e `release_event` a última devolução que trouxe peças (a chave estrangeira
+-- para `external_return` continua valendo), então o lançamento da Gestão tem o mesmo id de um lote concluído e nunca lança duas
+-- vezes. A visão de lançamentos passa a lançar a soma das devolvidas do lote (nos lotes completos é igual à quantidade enviada,
+-- então nada muda neles) e o saldo pendente do lote por conclusão já liberado é zero. Só acrescenta: a versão anterior da API
+-- continua válida (ADR 0011, M5). As visões mantêm as colunas: a leitura do Painel não muda.
+create table external_closure (
+  plant_id varchar(255) not null,
+  id uuid not null,
+  shipment_id uuid not null,
+  closed_on date not null,
+  actor_subject longtext not null,
+  actor_issuer longtext not null,
+  primary key (plant_id, id),
+  unique key ix_external_closure_shipment (plant_id, shipment_id),
+  constraint fk_external_closure_shipment foreign key (plant_id, shipment_id) references external_shipment (plant_id, id)
+) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_nopad_bin;
+
+create trigger external_closure_append_only_delete before delete on external_closure for each row
+signal sqlstate '45000' set message_text = 'Lançamento só aceita inclusão; corrija por estorno';
+
+create trigger external_closure_append_only_update before update on external_closure for each row
+signal sqlstate '45000' set message_text = 'Lançamento só aceita inclusão; corrija por estorno';
 
 create or replace view outsourcing_management_posting as
 select s.plant_id,'outsourcing' as metric,s.release_event as id,s.id as source_id,cast(null as uuid) as dispatch_id,'release' as kind,

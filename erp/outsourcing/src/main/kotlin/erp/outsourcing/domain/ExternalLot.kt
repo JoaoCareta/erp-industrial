@@ -150,6 +150,9 @@ data class ReturnTarget(val material: UUID, val unit: UUID) {
     }
 }
 
+/** O encerramento com a perda de um lote: o comando [id], o dia do clique e a última devolução que trouxe peças, que o libera. */
+data class Closure(val id: UUID, val on: LocalDate, val lastReturn: UUID)
+
 private const val LOT_CONFLICT = "Confira a remessa, a data e a quantidade pendente"
 
 fun lotConflict(): Nothing = conflict(LOT_CONFLICT)
@@ -176,8 +179,10 @@ data class ExternalLot(
     val target: ReturnTarget? = null,
     /** A etapa da peça feita pelo terceiro (R1-07); nula em kits e nos lotes antigos por peça, que não mexem no roteiro. */
     val stepIndex: Int? = null,
-    /** O comando que liberou o lote: a última devolução ou o encerramento com a perda (Terceiro dia, Q1-11). */
+    /** A última devolução, que liberou o lote (ADR 0011, M5); no encerramento com a perda, a última que trouxe peças. */
     val releaseEvent: UUID? = null,
+    /** O comando que encerrou o lote com a perda (Terceiro dia, Q1-11), gravado em `external_closure` com o autor. */
+    val closure: UUID? = null,
 ) {
     val delivered get() = deliveries.sumOf { it.returned }
     val withPartner get() = quantity.toLong() - delivered - deliveries.sumOf { it.lost.toLong() } +
@@ -230,16 +235,16 @@ data class ExternalLot(
      * Encerra com a perda (Terceiro dia, Q1-11): o terceiro devolveu o que pôde, nada está com ele e a reposição não vem, então o
      * lote é liberado em [on] pelas peças devolvidas e o pendente zera. A recusa diz o que falta.
      */
-    fun closeWithLoss(on: LocalDate, event: UUID): ExternalLot {
+    fun closeWithLoss(on: LocalDate, event: UUID): Closure {
         ensureNoConflict(releaseOnCompletion) { "Este lote já paga só as peças devolvidas" }
         ensureNoConflict(releasedOn == null && delivered < quantity) { "Lote encerrado" }
         ensureNoConflict(withPartner == 0L) { "Ainda há peças com o terceiro: registre o retorno ou a perda antes de encerrar" }
         ensureNoConflict(delivered > 0) { "Nenhuma peça voltou: não há serviço a pagar" }
-        return copy(releasedOn = on, releaseEvent = event)
+        return Closure(event, on, deliveries.last { it.returned > 0 }.id)
     }
 
     /** O encerramento com a perda já foi registrado por este comando: a repetição devolve o gravado. */
-    fun hasClosed(event: UUID) = releaseEvent == event
+    fun hasClosed(event: UUID) = closure == event
 
     fun hasRecorded(supplement: Supplement): Boolean {
         val existing = supplements.find { it.id == supplement.id } ?: return false
