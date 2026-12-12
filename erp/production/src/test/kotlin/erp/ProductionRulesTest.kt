@@ -467,6 +467,8 @@ class ProductionRulesTest {
         val used = conflict { SeparatedKits.requireCancellable(separated, cut + assembled, two.id) }
         assertEquals("A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar", used.message)
         SeparatedKits.requireCancellable(routed.withSeparations(listOf(later)), cut + assembled, later.id)
+        // O kit separado perdido na Montagem também foi tomado por ela (R2-03).
+        conflict { SeparatedKits.requireCancellable(separated, listOf(StageReport(id(), 1, 0, 0, emptyList(), null, now, 1)), two.id) }
         // Só os kits separados que a 1ª etapa tomou e nenhuma conferência levou podem conferir a separação.
         assertEquals(0, SeparatedKits.checkable(separated, emptyList(), 2))
         assertEquals(1, SeparatedKits.checkable(separated, listOf(report(1, 0, 1)), 2))

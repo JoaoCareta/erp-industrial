@@ -139,8 +139,8 @@ class StockPartsRulesTest {
     }
 
     /**
-     * A2-30 e R2-07 (dia na fábrica): com roteiro do produto, o kit que a 1ª etapa dele tomou leva as peças, embalado ou não,
-     * conferido ou não; corrigir a conferência para menos não as devolve, nem a separação depois dele. Sem roteiro do produto, o
+     * A2-30, R2-07 e R2-03 (dia na fábrica): com roteiro do produto, o kit que a 1ª etapa dele tomou, concluído ou perdido nela,
+     * leva as peças, embalado ou não, conferido ou não; corrigir a conferência para menos não as devolve, nem a separação depois dele. Sem roteiro do produto, o
      * kit se forma na conferência: os conferidos sem os de terceiros e os das separações.
      */
     @Test fun packedKitsTakeTheirPartsWhetherCheckedOrNot() {
@@ -158,6 +158,8 @@ class StockPartsRulesTest {
         val steps = listOf(StepTotal(order.id, 0, 2, 30), StepTotal(order.id, 1, 0, 25), StepTotal(order.id, 1, 1, 20))
         assertEquals(25L, ReceiptPolicy.taken(packing, steps + StepTotal(order.id, 0, 1, 50)))
         assertEquals(0L, ReceiptPolicy.taken(order, steps))
+        // R2-03: o kit perdido na 1ª etapa do roteiro do produto também levou as peças.
+        assertEquals(27L, ReceiptPolicy.taken(packing, listOf(StepTotal(order.id, 1, 0, 25, lost = 2), StepTotal(order.id, 1, 1, 20, 3))))
         val progress = mapOf(order.id to steps)
         assertEquals(mapOf(order.id to 25L), ReceiptPolicy.routed(listOf(packing), mapOf(order.id to 10), emptyMap(), emptyMap(), progress))
         assertEquals(mapOf(order.id to 10L), ReceiptPolicy.routed(listOf(order), mapOf(order.id to 10), emptyMap(), emptyMap(), progress))

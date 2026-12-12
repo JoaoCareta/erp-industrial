@@ -56,7 +56,7 @@ object SeparatedKits {
     /** A 1ª etapa do roteiro do produto ([steps]) com os kits [entering] das separações que ainda esperam nela ("N do estoque"). */
     internal fun waiting(order: ProductionOrder, entering: Long, steps: List<StepBalance>): List<StepBalance> {
         val first = steps.first()
-        val waiting = entering - used(order.separations, first.done).values.sum()
+        val waiting = entering - used(order.separations, taken(first)).values.sum()
         return listOf(first.copy(fromStock = waiting.coerceIn(0, maxOf(0, first.available)))) + steps.drop(1)
     }
 
@@ -65,7 +65,7 @@ object SeparatedKits {
      * fecham e as separações dela já trouxeram. Devolve os kits que a 1ª etapa já tomou; sem roteiro do produto, zero.
      */
     fun requireSeparable(order: ProductionOrder, reports: List<StageReport>, kits: Int, held: Map<UUID, Int>): Int {
-        val taken = entry(order, reports)?.done?.toInt() ?: return 0
+        val taken = entry(order, reports)?.let(::taken)?.toInt() ?: return 0
         val after = order.withSeparations(order.separations + Separation(UUID(0, 0), kits, 0, false, taken, held))
         val room = maxOf(0, order.quantity - RoutingProgress.kits(after, reports) - of(order.separations))
         ensureNoConflict(room >= kits) {
@@ -86,7 +86,7 @@ object SeparatedKits {
     fun requireCancellable(order: ProductionOrder, reports: List<StageReport>, id: UUID) {
         val entry = entry(order, reports) ?: return
         val after = entry(order.withSeparations(order.separations.map { if (it.id == id) it.copy(cancelled = true) else it }), reports)
-        ensureNoConflict((used(order.separations, entry.done)[id] ?: 0) == 0L && (after?.available ?: 0) >= 0) {
+        ensureNoConflict((used(order.separations, taken(entry))[id] ?: 0) == 0L && (after?.available ?: 0) >= 0) {
             "A etapa ${order.productSteps.first().name} já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
         }
     }
@@ -97,10 +97,13 @@ object SeparatedKits {
      */
     fun checkable(order: ProductionOrder, reports: List<StageReport>, kits: Int): Int {
         val entry = entry(order, reports) ?: return kits
-        val used = used(order.separations, entry.done)
+        val used = used(order.separations, taken(entry))
         val open = order.separations.filterNot { it.cancelled }.sumOf { maxOf(0, (used[it.id] ?: 0) - it.consumed) }
         return minOf(kits.toLong(), open).toInt()
     }
+
+    /** Os kits que a 1ª etapa do produto ([step]) tomou: os concluídos e os perdidos nela (R2-03). */
+    private fun taken(step: StepBalance) = step.done + step.lost
 
     /** A 1ª etapa do roteiro do produto; nula sem ele. */
     private fun entry(order: ProductionOrder, reports: List<StageReport>) =
@@ -136,11 +139,11 @@ object ReceiptPolicy {
     )
 
     /**
-     * Kits que a 1ª etapa do roteiro do produto tomou, pelo apontado em cada etapa ([progress]); sem roteiro do produto, nenhum:
-     * o kit se forma na conferência.
+     * Kits que a 1ª etapa do roteiro do produto tomou, pelo apontado em cada etapa ([progress]): os concluídos e os perdidos nela,
+     * que levam as peças junto (R2-03); sem roteiro do produto, nenhum: o kit se forma na conferência.
      */
-    fun taken(order: ProductionOrder, progress: List<StepTotal>): Long =
-        progress.filter { order.productSteps.isNotEmpty() && it.piece == order.pieces.size && it.step == 0 }.sumOf { it.amount }
+    fun taken(order: ProductionOrder, progress: List<StepTotal>): Long = progress
+        .filter { order.productSteps.isNotEmpty() && it.piece == order.pieces.size && it.step == 0 }.sumOf { it.amount + it.lost }
 
     /**
      * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]), as [separations] e o apontado

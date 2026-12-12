@@ -142,7 +142,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     }
 
     override fun assemblyProgress(plant: PlantId): List<StepTotal> = db.query(
-        """select r.order_id,r.piece_index,r.step_index,sum(r.quantity) as amount from production_stage_report r
+        """select r.order_id,r.piece_index,r.step_index,sum(r.quantity) as amount,sum(r.lost) as lost from production_stage_report r
             join production_order o on o.id=r.order_id and o.plant_id=r.plant_id where r.plant_id=? and o.stock_output is null
             and ${live("r")} group by r.order_id,r.piece_index,r.step_index""",
         { row, _ ->
@@ -151,6 +151,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
                 row.getInt("piece_index"),
                 row.getInt("step_index"),
                 row.getLong("amount"),
+                row.getLong("lost"),
             )
         },
         plant.value,

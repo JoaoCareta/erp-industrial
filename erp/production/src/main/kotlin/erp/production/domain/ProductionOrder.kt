@@ -27,8 +27,8 @@ import erp.stock.api.WaitingReservation
 import java.time.Instant
 import java.util.UUID
 
-/** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
-data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
+/** Progresso de uma linha do roteiro: OS, peça, etapa, quantidade apontada e perdida ([lost]). */
+data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long, val lost: Long = 0)
 
 /**
  * Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). Na prévia da

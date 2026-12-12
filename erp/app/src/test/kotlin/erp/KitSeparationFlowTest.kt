@@ -177,6 +177,25 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(listOf(4L, 4L, 0L, 4L, 0L), stock())
     }
 
+    /**
+     * R2-03: o kit perdido na Montagem ou na Embalagem leva as peças dele. As 12 Paredes que a OS de 3 kits recebeu do Estoque
+     * vão todas para "Usadas na montagem", com 1 kit perdido em cada etapa; nenhuma volta ao livre, nem como "Sobra da OS" no
+     * encerramento.
+     */
+    @Test fun aKitLostInTheProductRouteTakesItsParts() {
+        publish()
+        opening(12)
+        val order = released(3)
+        assertEquals(listOf(12L, 12L, 0L, 0L, 0L), stock())
+        report(order, 1, 0, 2, lost = 1)
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+        report(order, 1, 1, 1, lost = 1)
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+        receive(order, 1)
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+    }
+
     private companion object {
         const val USED = "A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
     }
