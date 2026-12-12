@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../packages/access/src/domain/actionLabels";
-import { fromSearch, toSearch } from "../packages/app/src/navigation";
+import { fromSearch, toSearch, useRoute } from "../packages/app/src/navigation";
 import { ApiError, apiUrl, createHttpClient } from "../packages/shared/src/api/http";
 import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/commands/useIdempotentCommand";
 import {
@@ -129,6 +129,22 @@ describe("datas no fuso da fábrica", () => {
     expect([withinYear("2025-03-10", "2026-03-10"), withinYear("2025-03-10", "2026-03-11")]).toEqual([true, false]);
     expect([withinYear("2024-02-29", "2025-02-28"), withinYear("2024-02-29", "2025-03-01")]).toEqual([true, false]);
   });
+});
+
+/**
+ * A tela proibida que a estação troca pela primeira liberada: o efeito que redireciona pode rodar depois de um clique no
+ * menu; aí a tela clicada fica, e o endereço também.
+ */
+test("o redirecionamento atrasado não desfaz a tela que o menu abriu", () => {
+  const view = renderHook(() => useRoute());
+  const team: Route = { page: "team" };
+  act(() => view.result.current.navigate({ page: "orders" }));
+  act(() => view.result.current.replace(team, { page: "kanban" }));
+  expect(view.result.current.route).toEqual({ page: "orders" });
+  expect(window.location.search).toBe("?page=orders");
+  act(() => view.result.current.replace({ page: "orders" }, { page: "kanban" }));
+  expect(view.result.current.route).toEqual({ page: "kanban", orderId: undefined, stage: undefined });
+  expect(window.location.search).toBe("?page=kanban");
 });
 
 test("dinheiro preserva centavos além do inteiro seguro", () => {

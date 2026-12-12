@@ -66,7 +66,7 @@ export function PlantWorkspace({
   session: PlantSession;
   route: Route;
   /** Troca a rota pedida pela aberta, inclusive no endereço, sem entrada nova no histórico. */
-  redirect: (route: Route) => void;
+  redirect: (from: Route, to: Route) => void;
   controls: React.ReactNode;
 }>) {
   const { plant, api: rootApi, accountId } = session;
@@ -78,7 +78,7 @@ export function PlantWorkspace({
   // endereço, para o link compartilhado abrir o que se vê.
   useEffect(() => {
     const opened = allowedRoute(route, plant);
-    if (opened && toSearch(opened) !== toSearch(route)) redirect(opened);
+    if (opened && toSearch(opened) !== toSearch(route)) redirect(route, opened);
   }, [route, plant, redirect]);
   const entries = visibleMenu(plant);
   const page = current && menuPage(current);

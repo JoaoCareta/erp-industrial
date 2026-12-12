@@ -75,8 +75,12 @@ export function useRoute() {
     if (search !== window.location.search) window.history.pushState(null, "", search);
     setRoute(next);
   }, []);
-  /** A tela que a estação abriu no lugar da pedida (proibida): o endereço passa a ser o dela, sem entrada nova no histórico. */
-  const replace = useCallback((next: Route) => {
+  /**
+   * A tela que a estação abriu no lugar da pedida ([from], proibida): o endereço passa a ser o dela, sem entrada nova no
+   * histórico. Se o endereço já pede outra tela (um clique no menu chegou antes do efeito que redireciona), nada muda.
+   */
+  const replace = useCallback((from: Route, next: Route) => {
+    if (toSearch(fromSearch(window.location.search)) !== toSearch(from)) return;
     window.history.replaceState(null, "", toSearch(next));
     setRoute(next);
   }, []);
