@@ -147,8 +147,8 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
             productName: "Kit",
             status: "released",
             pieces: [
-              { name: "Roda", registered: true },
-              { name: "Eixo", registered: false },
+              { name: "Roda", registered: true, steps: ["Corte", "Pintura"] },
+              { name: "Eixo", registered: false, steps: ["Corte"] },
             ],
             kits: true,
           },
@@ -166,7 +166,9 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
     await screen.findByText(/Peças da OS sem vínculo com o cadastro não vão a terceiros: OS-0007 · Eixo/),
   ).toBeTruthy();
   expect(screen.queryByRole("option", { name: /Eixo/ })).toBeNull();
-  await field("OS e serviço", "os|0");
+  // R1-07: a remessa por peça escolhe a etapa que o terceiro faz.
+  expect(screen.getByRole("option", { name: "OS-0007 · Kit · Roda · Pintura por peça" })).toBeTruthy();
+  await field("OS e serviço", "os|0|1");
   await field("Terceiro", "Oficina");
   await field("Data de envio", "2026-11-27");
   await field("Quantidade enviada", "100");
@@ -175,6 +177,7 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   await sent(m.fn, "outsourcing/", {
     orderId: "os",
     pieceIndex: 0,
+    stepIndex: 1,
     partner: "Oficina",
     date: "2026-11-27",
     quantity: 100,

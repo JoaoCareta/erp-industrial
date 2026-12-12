@@ -9,6 +9,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.production.api.PartnerStep
 import erp.production.api.StageReport
 import erp.production.api.routeAt
 import erp.shared.kernel.Caps
@@ -45,8 +46,11 @@ data class MaterialAvailability(
     val spared: Quantity = Quantity.ZERO,
 )
 
-/** Uma OS aberta de um subproduto, para a faixa de falta avisar dela antes de oferecer outra (dia na fábrica, A2-14). */
-data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus)
+/**
+ * Uma OS aberta de um subproduto, para a faixa de falta avisar dela antes de oferecer outra (dia na fábrica, A2-14), com o que
+ * ela ainda entrega ([remaining]): a em rascunho, o lote; a liberada, o que resta a conferir (R2-05).
+ */
+data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus, val remaining: Int)
 
 /**
  * Linha de material da ficha publicada, antes de multiplicar pelo lote. Na placa do corte das peças (composição, decisão 2),
@@ -116,6 +120,8 @@ data class ProductionOrder(
      * gravadas na OS: quem lê o roteiro as traz do Estoque ([withSeparations]).
      */
     val separations: List<Separation> = emptyList(),
+    /** As etapas feitas por terceiros ([PartnerWork], R1-07). Não fica gravado na OS: quem lê o roteiro o traz de Terceiros. */
+    val partnerSteps: List<PartnerStep> = emptyList(),
 ) {
     val status: OrderStatus
         get() = when {
@@ -137,6 +143,9 @@ data class ProductionOrder(
 
     /** A OS com as [separations] dela. */
     fun withSeparations(separations: List<Separation>) = copy(separations = separations)
+
+    /** A OS com as etapas que terceiros fazem nela ([partnerSteps]). */
+    fun withPartners(steps: List<PartnerStep>) = copy(partnerSteps = steps)
 
     /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
@@ -186,13 +195,15 @@ data class ProductionOrder(
 
     /**
      * Decide o encerramento. Devolve falso quando a OS já foi encerrada com o mesmo motivo (repetição idempotente).
-     * O custo total só existe para intermediários, e kits ainda com terceiros impedem o encerramento.
+     * O custo total só existe para intermediários, e kits ou peças ainda com terceiros ([PartnerWork.pending]) impedem o
+     * encerramento.
      */
     fun close(reason: String, totalCost: String?, externalKits: Long): Boolean {
         if (!producesIntermediate) ensure(totalCost == null) { "O custo final informado exige uma OS de intermediário" }
         if (closureReason == reason) return false
         ensureNoConflict(status == OrderStatus.RELEASED) { "A OS deve estar liberada" }
         ensureNoConflict(externalKits <= 0) { "Há kits desta OS aguardando entrega de terceiros" }
+        ensureNoConflict(!PartnerWork.pending(this)) { "Há peças desta OS com terceiros" }
         return true
     }
 

@@ -12,7 +12,7 @@ import {
 import { editPublishedSheet, firstSheet, requireSectors, type EditableSheet, type Snapshot } from "../domain/sheet";
 import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
-import { DRAFT_SAVED, sheetPublished, type Run } from "./useRun";
+import { DRAFT_SAVED, NO_OUTCOME, refusedNear, sheetPublished, type Outcome, type Run } from "./useRun";
 
 /** [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). */
 type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number; rounded?: boolean };
@@ -32,9 +32,9 @@ export function useProductSheet(initialProduct: string, run: Run) {
   const [versions, setVersions] = useState<number[] | null>(initialProduct ? [] : null);
   const [view, setView] = useState<Snapshot | null>(null);
   // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
-  const [saved, setSaved] = useState("");
+  const [saved, setSaved] = useState<Outcome>(NO_OUTCOME);
   const change = (next: EditableSheet | null) => {
-    setSaved("");
+    setSaved(NO_OUTCOME);
     setSheet(next);
   };
   const resumable = draft && draft.baseVersion === view?.version ? draft : null;
@@ -86,17 +86,19 @@ export function useProductSheet(initialProduct: string, run: Run) {
       await loadDraft(product, resumable.baseVersion);
     });
   const submit = (publish: boolean) =>
-    void run(async () => {
-      if (!sheet) return;
-      if (publish) requireSectors(sheet);
-      const next = await persist(sheet);
-      if (!publish) return setSaved(DRAFT_SAVED);
-      const version = await publishDraft(api, product, next);
-      setDraft(null);
-      setSheet(null);
-      setSaved(sheetPublished(version));
-      await showLatest(product);
-    });
+    void run(
+      refusedNear(setSaved, async () => {
+        if (!sheet) return;
+        if (publish) requireSectors(sheet);
+        const next = await persist(sheet);
+        if (!publish) return setSaved({ text: DRAFT_SAVED });
+        const version = await publishDraft(api, product, next);
+        setDraft(null);
+        setSheet(null);
+        setSaved({ text: sheetPublished(version) });
+        await showLatest(product);
+      }),
+    );
   const consult = (version: number) =>
     run(async () => {
       setView(await productVersion(api, product, version));

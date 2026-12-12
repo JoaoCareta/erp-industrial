@@ -25,6 +25,7 @@ class ReleasePreview(
     private val catalog: ProductionCatalog,
     private val stock: AvailableMaterials,
     private val stockParts: OrderStockParts,
+    private val receipts: ReceiptService,
 ) {
     /** A prévia da OS [id]; a já liberada não recebe peças de novo e mostra o necessário inteiro diante do livre. */
     fun availability(group: GroupId, plant: PlantId, id: UUID): List<MaterialAvailability> =
@@ -34,9 +35,15 @@ class ReleasePreview(
     fun availability(group: GroupId, plant: PlantId, product: UUID, version: Int, quantity: Int): List<MaterialAvailability> =
         availability(group, plant, catalog.sheet(group, product, version).draftOrder(ProductionOrder.lot(quantity)))
 
-    /** As OS abertas do subproduto [product]: a faixa de falta avisa delas antes de oferecer outra (dia na fábrica, A2-14). */
-    fun open(plant: PlantId, product: UUID): List<OpenOrder> =
-        orders.open(plant, product).map { OpenOrder(it.id, it.number, it.quantity, it.status) }
+    /**
+     * As OS abertas do subproduto [product] que ainda entregam, com quanto: a faixa de falta avisa delas antes de oferecer outra
+     * (dia na fábrica, A2-14 e R2-05). A em rascunho entrega o lote; a liberada, o que resta a conferir; a que não tem mais nada a
+     * conferir fica de fora. Uma leitura do saldo por OS liberada: são poucas abertas por subproduto.
+     */
+    fun open(plant: PlantId, product: UUID): List<OpenOrder> = orders.open(plant, product).map {
+        val remaining = if (it.status == OrderStatus.DRAFT) it.quantity else receipts.current(plant, it.id).balance.remaining
+        OpenOrder(it.id, it.number, it.quantity, it.status, remaining)
+    }.filter { it.remaining > 0 }
 
     private fun availability(group: GroupId, plant: PlantId, order: ProductionOrder): List<MaterialAvailability> {
         val parts = if (order.status == OrderStatus.DRAFT) stockParts.preview(group, plant, order) else emptyList()

@@ -114,8 +114,8 @@ class OrderLifecycle(
     }
 
     /**
-     * Encerra a OS: devolve ao estoque as peças do estoque que sobraram e lança a sobra do lote ([OrderStockParts.giveBack],
-     * A2-26 (2)), baixa a perda de cada material conferido ([losses], Economia) com o custo médio do momento, grava as perdas,
+     * Encerra a OS, recusada com kits ou peças ainda com terceiros (R1-07): devolve ao estoque as peças do estoque que
+     * sobraram e lança a sobra do lote ([OrderStockParts.giveBack], A2-26 (2)), baixa a perda de cada material conferido ([losses], Economia) com o custo médio do momento, grava as perdas,
      * devolve a reserva restante (a sobra) e cancela separações abertas. Intermediários registram o custo final: o informado
      * ou, sem ele, o que o ERP calcula com a perda do encerramento ([ClosureCost], dia na fábrica, A2-23). A repetição (o mesmo
      * motivo) não baixa de novo.
@@ -130,7 +130,7 @@ class OrderLifecycle(
         reading: RecordScope,
         losses: List<Consumption> = emptyList(),
     ): OrderView {
-        val order = orders.required(plant, id, lock = true)
+        val order = external.routed(plant, orders.required(plant, id, lock = true))
         val typed = order.finalCost(reading, totalCost)
         val lost = priced(reading.group, plant, ClosureMaterials.of(order, losses))
         finalCost(plant, order, typed, lost)?.let { costs.finalize(plant, id, it) }

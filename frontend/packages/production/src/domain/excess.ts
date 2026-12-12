@@ -87,6 +87,10 @@ export function cardCount(card: Card): string {
 export const fromStockNote = (step: StepProgress) =>
   !step.fromStock || step.fromStock === "0" ? "" : amount(step.fromStock) + " do estoque";
 
+/** `4 no terceiro`: as peças do lote com terceiros nesta etapa (R1-07), já fora do disponível. */
+export const partnerNote = (step: StepProgress) =>
+  !step.withPartner || step.withPartner === "0" ? "" : amount(step.withPartner) + " no terceiro";
+
 /** ` + 5 excedente · segue`: o excedente concluído e o destino dele; na última etapa ele vai para o estoque. */
 export function excessNote({ excess, excessTo }: ExcessOf) {
   if (!excess) return "";

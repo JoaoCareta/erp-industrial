@@ -56,7 +56,9 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
     actions: ["engineering.edit", "engineering.publish", "costs.read"],
     api: async <T,>(path: string, method?: string, data?: unknown) => {
       if (method && method !== "GET") {
-        write(path, method, JSON.parse(toJson(data)));
+        // O teste faz o servidor recusar devolvendo o erro na escrita.
+        const refused: unknown = write(path, method, JSON.parse(toJson(data)));
+        if (refused instanceof Error) throw refused;
         // A publicação devolve o número da versão publicada.
         return (path.endsWith("/publication") ? 2 : { id: "draft", revision: 1 }) as T;
       }
@@ -393,15 +395,25 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tem
   });
 });
 
+/**
+ * Dia na fábrica, R2-01: publicar com etapa sem setor marca o "Setor" dela, põe o foco nele e diz o pedido no próprio cartão,
+ * e não no topo da página; nada é enviado. Escolhido o setor, a marca sai e a ficha publica.
+ */
 test("a etapa sem setor pede setor e a ficha só publica com setor", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
   expect(card("corte").getByRole("option", { name: "Escolha o setor" })).toBeTruthy();
+  const sector = () => card("corte").getByLabelText("Setor");
+  expect(sector().getAttribute("aria-invalid")).toBe("false");
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
-  expect(screen.getByText("Escolha o setor da etapa corte")).toBeTruthy();
+  expect(card("corte").getByRole("alert").textContent).toBe("Escolha o setor da etapa corte");
+  expect(screen.getAllByText("Escolha o setor da etapa corte")).toHaveLength(1);
+  expect(sector().getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(sector());
   expect(write).not.toHaveBeenCalled();
   fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value: "estampa" } });
+  expect(card("corte").queryByRole("alert")).toBeNull();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
@@ -411,6 +423,21 @@ test("a etapa sem setor pede setor e a ficha só publica com setor", async () =>
     productSteps: [],
   });
   expect(write).toHaveBeenCalledWith("products/kit/drafts/draft/publication", "POST", { revision: 1 });
+});
+
+/** Dia na fábrica, R2-01: a recusa do servidor ao publicar fica ao lado dos botões, com o visual de erro, e não no topo. */
+test("a recusa ao publicar a ficha aparece ao lado dos botões", async () => {
+  const write = await openProduct(true, routed.slice(0, 1));
+  fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value: "estampa" } });
+  const message = "Publique a ficha da peça Telhado antes de publicar o produto";
+  write.mockImplementation((path: string) => (path.endsWith("/publication") ? new Error(message) : undefined));
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  const refusal = screen.getByText(message);
+  expect(screen.getAllByText(message)).toHaveLength(1);
+  expect(refusal.closest("form")).toBe(button("Publicar ficha").closest("form"));
+  expect(refusal.closest("p")?.className).toBe("field-refusal");
 });
 
 test("o cartão mostra os campos do setor da etapa e envia só os preenchidos no rascunho", async () => {

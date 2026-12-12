@@ -154,6 +154,8 @@ data class StageProgress(
     val excess: Quantity = Quantity.ZERO,
     /** As peças do estoque que a OS recebeu nesta etapa; já estão em [available]. */
     val fromStock: Quantity = Quantity.ZERO,
+    /** As peças do lote que estão com terceiros nesta etapa (dia na fábrica, R1-07); já saíram de [available]. */
+    val withPartner: Quantity = Quantity.ZERO,
 )
 
 /**
@@ -261,8 +263,8 @@ interface ProductionOrders {
 
     fun lock(plant: PlantId, id: UUID): OrderView
 
-    /** Kits já conferidos da OS, depois das recontagens aplicadas. */
-    fun receivedKits(plant: PlantId, order: UUID): Int
+    /** Kits já conferidos da OS, depois das recontagens aplicadas: a leitura de várias com uma só. */
+    fun receivedKits(plant: PlantId, order: UUID): Int = receivedKits(plant, listOf(order)).getValue(order)
 
     /** Os kits conferidos de cada OS pedida numa leitura só; a OS sem conferência fica com zero. */
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
@@ -272,6 +274,12 @@ interface ProductionOrders {
      * produto.
      */
     fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder>
+
+    /**
+     * As peças do lote que esperam na etapa [stepIndex] da peça [pieceIndex] da OS [id], já sem as que estão com terceiros nela:
+     * o que a remessa por etapa ainda pode mandar (dia na fábrica, R1-07). A etapa fora do roteiro da peça é recusada.
+     */
+    fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int): Long
 }
 
 /** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */
@@ -327,15 +335,24 @@ fun interface StageTotals {
     fun rows(plant: PlantId): List<StageTotal>
 }
 
-/** Implementado pela Terceirização: kits da OS ainda com terceiros e kits que eles já devolveram prontos. */
+/**
+ * A etapa [stepIndex] da peça [pieceIndex] feita por terceiros (dia na fábrica, R1-07): as peças [sent] da fila dela (lotes e
+ * complementos), as [returned], que contam como concluídas nela, e as [lost] lá, que contam como perda dela.
+ */
+data class PartnerStep(val pieceIndex: Int, val stepIndex: Int, val sent: Long, val returned: Long, val lost: Long)
+
+/** Implementado pela Terceirização: kits da OS ainda com terceiros, kits que eles já devolveram prontos e etapas que eles fazem. */
 interface ExternalKitBacklog {
     fun outstandingKits(plant: PlantId, order: UUID): Long
 
-    /** Kits devolvidos prontos por terceiros, que entram na conferência sem passar pelo roteiro interno. */
-    fun returnedKits(plant: PlantId, order: UUID): Long
-
-    /** [returnedKits] de cada uma das [orders] numa leitura; a OS sem devolução fica fora do mapa. */
+    /**
+     * Os kits devolvidos prontos por terceiros, que entram na conferência sem passar pelo roteiro interno, de cada uma das
+     * [orders] numa leitura; a OS sem devolução fica fora do mapa.
+     */
     fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
+
+    /** As etapas feitas por terceiros em cada uma das [orders] (R1-07), numa leitura; a OS sem remessa por etapa fica fora do mapa. */
+    fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
 }
 
 /** Campo protegido de uma tela de produção; a permissão de cada um depende da tela (`orders.data.*` ou `board.data.*`). */

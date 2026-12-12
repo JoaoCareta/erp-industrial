@@ -14,6 +14,7 @@ import erp.production.api.ProductionOrders
 import erp.production.api.SeparableOrder
 import erp.production.api.SeparationRoute
 import erp.production.domain.MaterialNeed
+import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.SeparatedKits
@@ -118,8 +119,6 @@ class OrderService(
     @Transactional(propagation = Propagation.MANDATORY)
     override fun lock(plant: PlantId, id: UUID): OrderView = aggregate(plant, id, lock = true).view()
 
-    override fun receivedKits(plant: PlantId, order: UUID): Int = receipts.received(plant, order)
-
     override fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int> =
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
@@ -138,25 +137,38 @@ class OrderService(
         )
     }
 
-    /** As prontas que cada OS guarda e, na OS liberada, os kits que a separação ainda leva a ela ([SeparatedKits.room]). */
+    /**
+     * As prontas que cada OS guarda e, na OS liberada, os kits que a separação ainda leva a ela ([SeparatedKits.room]), com as
+     * etapas feitas por terceiros (R1-07).
+     */
     override fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder> {
         val lots = lots(group, plant)
         val held = lots.held()
         val reported = reports.forOpenOrders(plant)
-        return lots.orders.filter { it.status == OrderStatus.RELEASED }.associate { order ->
+        return external.routed(plant, lots.orders.filter { it.status == OrderStatus.RELEASED }).associate { order ->
             val parts = held[order.id].orEmpty()
             val separated = order.withSeparations(lots.separations[order.id].orEmpty())
             order.id to SeparableOrder(parts, SeparatedKits.room(separated, reported[order.id].orEmpty(), parts))
         }
     }
 
+    override fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int): Long =
+        PartnerWork.waiting(external.routed(plant, aggregate(plant, id)), reports.forOrder(plant, id), pieceIndex, stepIndex)
+
     /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada (A2-26 (2)): vira "Sobra da OS" no estoque. */
     fun leftovers(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).leftovers(id)
 
+    /**
+     * O avanço das OS de kits, com as devolvidas de terceiros como concluídas na etapa delas (R1-07): na última etapa, contam
+     * como produzidas e os kits as usam. Terceiros é lido pelas OS abertas e pelas que já têm apontamento ou conferência.
+     */
     private fun lots(group: GroupId, plant: PlantId): Lots {
-        val progress = reports.assemblyProgress(plant).groupBy { it.order }
+        val steps = reports.assemblyProgress(plant)
         val received = receipts.received(plant)
-        val holding = orders.released(plant).filter { it.stockParts.isNotEmpty() }.map { it.id }
+        val open = orders.released(plant)
+        val partner = external.partnerSteps(plant, (steps.map { it.order } + received.keys + open.map { it.id }).toSet())
+        val progress = (steps + PartnerWork.progress(partner)).groupBy { it.order }
+        val holding = open.filter { it.stockParts.isNotEmpty() }.map { it.id }
         val reported = orders.assemblyOrders(plant, progress.keys + received.keys + holding)
         val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
             .associateBy { SheetVersion(it.product.productId, it.product.version) }
@@ -188,11 +200,18 @@ class StockOrderNumbers(private val orders: OrderRepository) : OrderNumbers {
 
 /** A separação do Planejamento na OS com roteiro do produto ([SeparatedKits], A2-31), sobre os apontamentos da OS. */
 @Service
-class SeparatedKitRoute(private val orders: OrderRepository, private val reports: StageReports, private val assembly: AssemblyStock) :
-    SeparationRoute {
+class SeparatedKitRoute(
+    private val orders: OrderRepository,
+    private val reports: StageReports,
+    private val assembly: AssemblyStock,
+    private val external: ExternalKitBacklog,
+) : SeparationRoute {
+    /** A OS com as separações e as etapas feitas por terceiros (R1-07): as devolvidas na última etapa das peças fecham kits. */
+    private fun routed(plant: PlantId, id: UUID) = external.routed(plant, assembly.separated(plant, orders.required(plant, id)))
+
     override fun requireSeparable(plant: PlantId, id: UUID, kits: Int, held: Map<UUID, Int>) =
-        SeparatedKits.requireSeparable(assembly.separated(plant, orders.required(plant, id)), reports.forOrder(plant, id), kits, held)
+        SeparatedKits.requireSeparable(routed(plant, id), reports.forOrder(plant, id), kits, held)
 
     override fun requireCancellable(plant: PlantId, id: UUID, separation: UUID) =
-        SeparatedKits.requireCancellable(assembly.separated(plant, orders.required(plant, id)), reports.forOrder(plant, id), separation)
+        SeparatedKits.requireCancellable(routed(plant, id), reports.forOrder(plant, id), separation)
 }

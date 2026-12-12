@@ -15,6 +15,7 @@ import erp.outsourcing.application.Shipment
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
+import erp.outsourcing.domain.PieceService
 import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Page
@@ -36,6 +37,8 @@ import java.util.UUID
 data class ShipmentInput(
     val orderId: UUID,
     val pieceIndex: JsonNode? = null,
+    /** A etapa da peça feita pelo terceiro (R1-07), exigida na remessa por peça. */
+    val stepIndex: JsonNode? = null,
     val partner: String,
     val date: LocalDate,
     val quantity: JsonNode,
@@ -88,7 +91,10 @@ class OutsourcingController(
         val dispatch = Dispatch.of(
             input.orderId,
             ContractUnit.parse(input.contractUnit),
-            input.pieceIndex?.integerAtLeast(0, "Selecione a peça"),
+            PieceService(
+                input.pieceIndex?.integerAtLeast(0, "Selecione a peça"),
+                input.stepIndex?.integerAtLeast(0, "Selecione a etapa feita pelo terceiro"),
+            ),
             Text.clean(input.partner),
             access.day(input.date),
             input.quantity.integerAtLeast(1),

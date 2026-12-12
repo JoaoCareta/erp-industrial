@@ -4297,7 +4297,7 @@
     },
     "/api/units/{plant}/production-orders/open": {
       "get": {
-        "summary": "As OS abertas (em rascunho ou liberadas) de um subproduto, da mais nova para a mais antiga: a faixa \"Faltam materiais\" avisa delas antes de oferecer outra OS de subproduto. Exige orders.open na unidade inteira.",
+        "summary": "As OS abertas (em rascunho ou liberadas) de um subproduto que ainda entregam, com quanto, da mais nova para a mais antiga: a faixa \"Faltam materiais\" avisa delas e desconta o que entregam antes de oferecer outra OS de subproduto; a liberada com tudo conferido fica de fora. Exige orders.open na unidade inteira.",
         "parameters": [
           {
             "name": "plant",
@@ -8661,6 +8661,11 @@
             "type": "string",
             "pattern": "^[0-9]+$",
             "description": "Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos."
+          },
+          "withPartner": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07)."
           }
         }
       },
@@ -9192,7 +9197,8 @@
           "id",
           "number",
           "quantity",
-          "status"
+          "status",
+          "remaining"
         ],
         "properties": {
           "id": {
@@ -9207,6 +9213,11 @@
             "type": "integer",
             "format": "int32",
             "description": "O lote da OS, na unidade do subproduto."
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32",
+            "description": "O que a OS ainda entrega, na unidade do subproduto: em rascunho, o lote; liberada, o que resta a conferir."
           },
           "status": {
             "type": "string",
@@ -11484,6 +11495,10 @@
           "pieceIndex": {
             "type": "integer"
           },
+          "stepIndex": {
+            "type": "integer",
+            "description": "Etapa da peça feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07)."
+          },
           "partner": {
             "type": "string"
           },
@@ -12370,7 +12385,8 @@
         "type": "object",
         "required": [
           "name",
-          "registered"
+          "registered",
+          "steps"
         ],
         "properties": {
           "name": {
@@ -12379,6 +12395,13 @@
           "registered": {
             "type": "boolean",
             "description": "A peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Etapas da peça na OS, na ordem do roteiro; a remessa por peça escolhe a que o terceiro faz (dia na fábrica, R1-07)."
           }
         }
       },

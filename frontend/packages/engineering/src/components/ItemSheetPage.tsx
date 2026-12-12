@@ -33,7 +33,7 @@ function ItemPublished<E, S, V extends { version: number; sheet: S }>(
   if (sheet) return null;
   return (
     <>
-      {state.saved && <StatusLine>{state.saved}</StatusLine>}
+      {state.saved.text && <StatusLine refusal={state.saved.refusal}>{state.saved.text}</StatusLine>}
       {view && (
         <React.Fragment key={view.version}>
           {published}

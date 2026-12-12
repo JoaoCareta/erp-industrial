@@ -49,6 +49,7 @@ internal data class StepBalance(
     val excessDone: Long = 0,
     val excessLost: Long = 0,
     val fromStock: Long = 0,
+    val withPartner: Long = 0,
 )
 
 /**
@@ -56,7 +57,7 @@ internal data class StepBalance(
  * a primeira etapa de cada peça recebe o lote inteiro. O roteiro do produto, quando existe, é o último trecho (índice igual
  * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um. O apontamento
  * estornado não conta nos saldos nem no consumo. As peças do estoque ([StockParts]) saem do lote da primeira etapa e entram na
- * etapa delas; as prontas contam direto nos kits.
+ * etapa delas; as prontas contam direto nos kits. As etapas feitas por terceiros seguem o [PartnerWork] (R1-07).
  */
 object RoutingProgress {
     /** Saldos de cada etapa de cada peça e, por último, do roteiro do produto, pela ordem do roteiro. */
@@ -67,12 +68,10 @@ object RoutingProgress {
             var arriving: Long? = null
             return steps.indices.map { stepIndex ->
                 val work = byStep[index to stepIndex].orEmpty()
-                val done = work.sumOf { it.quantity.toLong() }
-                val discarded = work.sumOf { it.lost.toLong() }
                 val fromStock = stock[stepIndex] ?: 0
-                val lot = StepBalance(received + fromStock - done - discarded, done, discarded, fromStock = fromStock)
+                val lot = PartnerWork.lot(order, index, stepIndex, received + fromStock, work, fromStock)
                 ExcessRules.balance(lot, work, arriving).also {
-                    received = done
+                    received = lot.done
                     arriving = ExcessRules.following(work)
                 }
             }
@@ -163,6 +162,7 @@ object RoutingProgress {
                         planned = PlannedMaterials.plan(order, reports, pieceIndex, stepIndex, step.available, step.excessAvailable),
                         excess = Quantity.of(step.excessAvailable.toBigDecimal()),
                         fromStock = Quantity.of(step.fromStock.toBigDecimal()),
+                        withPartner = Quantity.of(step.withPartner.toBigDecimal()),
                     )
                 },
                 product = piece == null,
