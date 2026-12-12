@@ -11057,6 +11057,8 @@ export interface components {
             orderNumber?: number | null;
             /** @description A compra que gerou a entrada; nula na entrada manual */
             purchase?: components["schemas"]["StockPurchaseOrigin"] | null;
+            /** @description No estorno, a compra da entrada que ele desfaz, para a origem dizer a compra em qualquer página */
+            sourcePurchase?: components["schemas"]["StockPurchaseOrigin"] | null;
         };
         StockPurchaseOrigin: {
             /**

@@ -361,6 +361,39 @@ describe("estoque", () => {
     expect(labels.get("r")).toBe("Entrada · às t2");
   });
 
+  /** Dia na fábrica, R1-04: o estorno de uma compra aponta para a compra, nesta página ou em outra. */
+  test("a origem do estorno de uma compra é a compra, com o fornecedor e a data da compra", () => {
+    const purchase = { id: "p1", supplier: "Madeireira Paraná Ltda", date: "2026-12-11" };
+    const sourcePurchase = { ...purchase, id: "p2", date: "2026-12-10" };
+    const labels = stockOriginLabels(
+      [
+        {
+          requestId: "e",
+          kind: "reversal",
+          sourceId: "r",
+          sourceKind: "receipt",
+          sourceAt: "t0",
+          quantity: "-1",
+          occurredAt: "t1",
+        },
+        { requestId: "r", kind: "receipt", sourceId: null, purchase, quantity: "1", occurredAt: "t0" },
+        {
+          requestId: "x",
+          kind: "reversal",
+          sourceId: "o",
+          sourceKind: "receipt",
+          sourceAt: "t2",
+          sourcePurchase,
+          quantity: "-1",
+          occurredAt: "t3",
+        },
+      ],
+      (instant) => "às " + instant,
+    );
+    expect(labels.get("r")).toBe("Compra · Madeireira Paraná Ltda · 11/12/2026");
+    expect(labels.get("o")).toBe("Compra · Madeireira Paraná Ltda · 10/12/2026");
+  });
+
   test("intenções de estoque guardadas", () => {
     const entry = { requestId: "r1", quantity: "1.5", unitId: "u1", sourceId: "s1", extra: 1 };
     expect(parseStockIntent({ ...entry, kind: "opening" })).toStrictEqual({

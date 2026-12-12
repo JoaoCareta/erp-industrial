@@ -4,9 +4,11 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.KitBalance
+import erp.stock.api.Movement
 import erp.stock.api.MovementKind
 import erp.stock.api.PriceInUse
 import erp.stock.api.PriceSource
+import erp.stock.api.PurchaseOrigin
 import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -315,6 +318,28 @@ class StockDomainTest {
     }
 
     /** Preço total, 11/12/2026: o físico ao preço em uso, em centavos; sem preço ou com o custo calculado, nenhum valor. */
+    /** Dia na fábrica, R1-04: o estorno de uma compra traz a compra da entrada que desfaz, como a própria entrada. */
+    @Test fun aPurchaseReversalNamesThePurchaseOfTheEntryItUndoes() {
+        fun movement(kind: MovementKind, source: Movement? = null) =
+            Movement(UUID.randomUUID(), q("1"), Instant.EPOCH, kind, source?.requestId, null, null, sourceKind = source?.kind)
+        val entry = movement(MovementKind.RECEIPT)
+        val manual = movement(MovementKind.RECEIPT)
+        val elsewhere = movement(MovementKind.RECEIPT)
+        val page = listOf(
+            entry,
+            manual,
+            movement(MovementKind.REVERSAL, entry),
+            movement(MovementKind.REVERSAL, elsewhere),
+            movement(MovementKind.REVERSAL, movement(MovementKind.OPENING)),
+        )
+        assertEquals(setOf(entry.requestId, manual.requestId, elsewhere.requestId), purchasedEntries(page))
+        val bought = PurchaseOrigin(UUID.randomUUID(), "Madeireira", LocalDate.parse("2026-12-11"))
+        val other = bought.copy(id = UUID.randomUUID())
+        val shown = page.withPurchases(mapOf(entry.requestId to bought, elsewhere.requestId to other))
+        assertEquals(listOf(bought, null, null, null, null), shown.map { it.purchase })
+        assertEquals(listOf(null, null, bought, other, null), shown.map { it.sourcePurchase })
+    }
+
     @Test fun theStockValueIsThePhysicalAtThePriceInUse() {
         val typed = PriceInUse(Money.of(BigDecimal("117.10")), PriceSource.TYPED, LocalDate.parse("2026-12-10"))
         assertEquals(Money.of(BigDecimal("351.30")), StockValue.of(q("3"), typed))

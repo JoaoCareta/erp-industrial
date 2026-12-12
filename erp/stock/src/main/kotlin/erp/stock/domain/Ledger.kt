@@ -7,7 +7,9 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
+import erp.stock.api.Movement
 import erp.stock.api.MovementKind
+import erp.stock.api.PurchaseOrigin
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -151,3 +153,14 @@ private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
 fun requireLedgerQuantity(quantity: BigDecimal) = ensureNoConflict(quantity.fitsMaterialLedger()) {
     "Informe uma quantidade positiva com até 12 dígitos inteiros e seis casas decimais"
 }
+
+/**
+ * As entradas cuja compra o extrato mostra (Dia na fábrica, A1-23 e R1-04): as entradas da página e as que os estornos da
+ * página desfazem, mesmo quando a entrada está em outra página.
+ */
+fun purchasedEntries(movements: List<Movement>): Set<UUID> = movements.filter { it.kind == MovementKind.RECEIPT }.map { it.requestId }
+    .toSet() + movements.filter { it.sourceKind == MovementKind.RECEIPT }.mapNotNull { it.sourceId }
+
+/** O extrato com a compra de cada entrada ([bought]) e, no estorno, a compra da entrada que ele desfaz. */
+fun List<Movement>.withPurchases(bought: Map<UUID, PurchaseOrigin>) =
+    map { movement -> movement.copy(purchase = bought[movement.requestId], sourcePurchase = movement.sourceId?.let(bought::get)) }

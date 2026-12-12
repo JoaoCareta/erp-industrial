@@ -1360,6 +1360,11 @@ class ProductionOrderTest @Autowired constructor(
         put("${stock(material)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to manual.toString()))
         assertTrue(put("$path/reversal")["reversed"].booleanValue())
         balances(material, "0", "0", "0")
+        // Dia na fábrica, R1-04: o estorno da compra traz a compra da entrada que desfaz, para a origem dizer a compra.
+        val undone = bought["requestId"].stringValue()
+        val reversal = get(stock(material))["movements"].values().single { it["sourceId"].stringValue() == undone }
+        assertEquals(listOf(id, "Ferragens Silva"), listOf("id", "supplier").map { reversal["sourcePurchase"][it].stringValue() })
+        assertTrue(reversal["purchase"].isNull)
     }
 
     /** Caracterização (0.6): o estorno da compra não deixa o disponível do material negativo; a compra segue ativa. */
