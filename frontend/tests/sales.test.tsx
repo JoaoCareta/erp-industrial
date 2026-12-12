@@ -1,6 +1,6 @@
 import React from "react";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, test, vi } from "vitest";
 import { SalesPage } from "../packages/sales/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
@@ -630,6 +630,82 @@ test("a correção do inventário abaixo do comprometido diz o mínimo e marca o
       reason: "Contagem errada",
     }),
   );
+});
+
+/** Terceiro dia, Q1-07: o disponível de acabados é relido ao voltar o foco e a cada 30 s, sem recarregar a página. */
+describe("o estoque de acabados aberto na tela", () => {
+  const stock = (available: number) => ({
+    opening: 0,
+    produced: available,
+    sold: 0,
+    physical: available,
+    reserved: 0,
+    disputed: 0,
+    available,
+    returned: 0,
+  });
+
+  async function mount(failing = () => false) {
+    let available = 2;
+    const puts: unknown[] = [];
+    const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+      if (method === "PUT") return void puts.push(body);
+      if (path === "sales/products" && failing()) throw new Error("fora do ar");
+      if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: stock(available) }];
+      if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+      return path === "sales" ? { items: [], next: null } : [];
+    });
+    renderWithPlant(<SalesPage />, { api, actions: seller });
+    await screen.findByRole("option", { name: "Vila" });
+    for (const [label, value] of [
+      ["Produto", "p"],
+      ["Canal", "store"],
+      ["Quantidade", "8"],
+      ["Preço unitário (R$)", "12,50"],
+    ])
+      fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+    const shown = () =>
+      within(screen.getByRole("row", { name: /Vila/ }))
+        .getAllByRole("cell")
+        .at(-1)?.textContent;
+    expect(shown()).toBe("2");
+    return { puts, shown, restock: () => (available = 20) };
+  }
+
+  async function sellsAfter(reread: () => void | Promise<void>) {
+    const { puts, shown, restock } = await mount();
+    restock();
+    await act(async () => reread());
+    await waitFor(() => expect(shown()).toBe("20"));
+    // O formulário e o que foi digitado seguem de pé, e a venda de 8 kits passa sem recarregar a página.
+    expect((screen.getByLabelText("Quantidade", { exact: true }) as HTMLInputElement).value).toBe("8");
+    fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+    await screen.findByText("Registro confirmado.");
+    expect(puts).toEqual([expect.objectContaining({ quantity: 8 })]);
+  }
+
+  test("relê ao voltar o foco para a janela", () => sellsAfter(() => void window.dispatchEvent(new Event("focus"))));
+
+  test("uma releitura que falha deixa a tela e o que foi digitado como estavam", async () => {
+    let down = false;
+    const { shown } = await mount(() => down);
+    down = true;
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    expect(screen.queryByText("Não foi possível carregar os dados.")).toBeNull();
+    expect(shown()).toBe("2");
+    expect((screen.getByLabelText("Quantidade", { exact: true }) as HTMLInputElement).value).toBe("8");
+  });
+
+  test("relê a cada 30 s", () => {
+    const timers = vi.spyOn(window, "setInterval");
+    return sellsAfter(() => {
+      const [tick] = checkNotNull(
+        timers.mock.calls.find(([, ms]) => ms === 30_000),
+        "leitura a cada 30 s",
+      );
+      (tick as () => void)();
+    }).finally(() => timers.mockRestore());
+  });
 });
 
 /** Terceiro dia, Q1-06: o inventário inicial registrado com 0 também conta como registrado, e a tela diz o porquê. */

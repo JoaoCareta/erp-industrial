@@ -15,6 +15,7 @@ import { RegisterSale, type DraftProps } from "./RegisterSale";
 import { SaleList } from "./SaleList";
 import { saleStatus } from "../domain/shipping";
 import { SaleOperations } from "./SaleOperations";
+import { useFinishedProducts } from "./useFinishedProducts";
 import { useSalesAccess } from "./useSalesAccess";
 import "../sales.css";
 
@@ -128,7 +129,7 @@ type Props = DraftProps & { saleId?: string; dispatchId?: string };
 /** Estoque de acabados, vendas e operações da venda selecionada. Um rascunho vindo de Custos preenche a venda. */
 export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }: Readonly<Props>) {
   const api = useApi();
-  const products = useRead<FinishedProduct[]>(api, salesPaths.products);
+  const products = useFinishedProducts();
   const [query, setQuery] = useState("");
   const searched = useDebounced(query.trim());
   const sales = usePagedRead<Sale>(api, salesPaths.sales(searched));
