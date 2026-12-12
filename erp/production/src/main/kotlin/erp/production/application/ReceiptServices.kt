@@ -101,7 +101,7 @@ class ReceiptService(
         val output = order.output
         if (output == null) {
             ReceiptPolicy.requireKitEntry(quantity, lost)
-            return ReceiptTotals(receiveKits(plant, order, request, quantity, actor, actorName, external = false, recorded), produced)
+            return ReceiptTotals(receiveKits(plant, order, request, quantity, actor, actorName, external = false), produced)
         }
         intermediates.receive(plant, order, output, IntermediateEntry(request, quantity, lost), recorded, actor, actorName)
         return ReceiptTotals(balance(plant, order, recorded), produced)
@@ -124,8 +124,8 @@ class ReceiptService(
         actor: Actor,
         actorName: String,
         external: Boolean,
-        reported: List<StageReport> = reports.forOrder(plant, order.id),
     ): FinishedBalance {
+        val reported = reports.forOrder(plant, order.id)
         val current = balance(plant, order.view())
         val previous = receipts.quantityOf(plant, order.id, request)
         val accepted = ReceiptPolicy.acceptsKits(

@@ -120,12 +120,11 @@ export function toggledIds(current: string[], id: string) {
  */
 export function toggledRight(module: AccessModule, rights: string[], key: string) {
   const consult = module.id + ".open";
-  const options = [...module.actions, ...module.fields]
-    .map((option) => option.key)
-    .filter((option) => option !== consult);
+  const options = new Set([...module.actions, ...module.fields].map((option) => option.key));
+  options.delete(consult);
   const next = toggledIds(rights, key);
-  if (key === consult) return next.includes(consult) ? next : next.filter((right) => !options.includes(right));
-  return options.includes(key) && next.includes(key) && !next.includes(consult) ? [...next, consult] : next;
+  if (key === consult) return next.includes(consult) ? next : next.filter((right) => !options.has(right));
+  return options.has(key) && next.includes(key) && !next.includes(consult) ? [...next, consult] : next;
 }
 
 /** Módulos que se marcam em Permissões por módulo: num setor, só os que abrem por setor (revalidação R2AN03). */
