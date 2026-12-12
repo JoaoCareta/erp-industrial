@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import {
   atMost,
   available,
+  committedOpening,
+  coversSales,
   firstOf,
   notBefore,
   openingTaken,
@@ -71,4 +73,26 @@ test("a inspeção cabe nos kits estornados ainda não inspecionados, contando o
   );
   // As inspeções antigas podem passar dos estornados: o que cabe nunca fica negativo.
   expect(withinAdjusted(1, 3)({ good: "1", damaged: "0" })?.text).toMatch(/^A inspeção cabe até 0 kits/);
+});
+
+/** Dia na fábrica, R1-08: a correção do inventário não fica abaixo do que as vendas já comprometem dele. */
+test("a correção abaixo do comprometido diz o mínimo; no mínimo, ou sem venda, segue", () => {
+  const balance = { opening: 5, physical: 5, reserved: 3, disputed: 0 };
+  expect(committedOpening(balance)).toBe(3);
+  expect(committedOpening({ opening: 10, physical: 8, reserved: 4, disputed: 2 })).toBe(8);
+  const check = coversSales(
+    new Map([
+      ["p", committedOpening(balance)],
+      ["one", 1],
+    ]),
+  );
+  expect(check({ productId: "p", quantity: "2" })).toEqual({
+    name: "quantity",
+    text: "As vendas já comprometem 3 kits: o saldo inicial correto é de no mínimo 3.",
+  });
+  expect(check({ productId: "p", quantity: "3" })).toBeNull();
+  expect(check({ productId: "one", quantity: "0" })?.text).toBe(
+    "As vendas já comprometem 1 kit: o saldo inicial correto é de no mínimo 1.",
+  );
+  expect(check({ productId: "other", quantity: "0" })).toBeNull();
 });

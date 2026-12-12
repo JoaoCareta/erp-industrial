@@ -8,7 +8,7 @@ import { useApi } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { registerOpening, salesPaths, type FinishedProduct, type Sale } from "../api";
-import { openingTaken } from "../domain/refusals";
+import { committedOpening, openingTaken } from "../domain/refusals";
 import { OpeningCorrection } from "./OpeningCorrection";
 import { RegisterSale, type DraftProps } from "./RegisterSale";
 import { SaleList } from "./SaleList";
@@ -88,7 +88,13 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
           />
         </details>
       )}
-      {canCorrectOpening && <OpeningCorrection options={options} refresh={refresh} />}
+      {canCorrectOpening && (
+        <OpeningCorrection
+          options={options}
+          committed={new Map(products.map((p) => [p.productId, committedOpening(p.balance)]))}
+          refresh={refresh}
+        />
+      )}
     </>
   );
 }

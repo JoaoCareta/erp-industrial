@@ -539,6 +539,44 @@ test("o filtro sem resultado diz que nenhuma venda foi encontrada", async () => 
   expect(screen.queryByText("Nenhuma venda registrada.")).toBeNull();
 });
 
+/** Dia na fábrica, R1-08: como as outras recusas de Vendas, a da correção diz o número, marca o campo e não envia. */
+test("a correção do inventário abaixo do comprometido diz o mínimo e marca o saldo inicial correto", async () => {
+  const balance = {
+    opening: 5,
+    produced: 0,
+    sold: 0,
+    physical: 5,
+    reserved: 3,
+    disputed: 0,
+    available: 2,
+    returned: 0,
+  };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return {};
+    if (path === "sales/products") return [{ productId: "p", name: "Quebra-cabeça Mapa do Brasil", balance }];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: ["sales.read", "admin.open"] });
+  fireEvent.click(await screen.findByText("Corrigir inventário inicial"));
+  const values = { "Produto da correção": "p", "Saldo inicial correto": "2", "Motivo da correção": "Contagem errada" };
+  for (const [label, value] of Object.entries(values))
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Corrigir inventário" }));
+  expect(
+    await screen.findByText("As vendas já comprometem 3 kits: o saldo inicial correto é de no mínimo 3."),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Saldo inicial correto").getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+  fireEvent.change(screen.getByLabelText("Saldo inicial correto"), { target: { value: "3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Corrigir inventário" }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith("sales/products/p/opening/correction", "PUT", {
+      quantity: 3,
+      reason: "Contagem errada",
+    }),
+  );
+});
+
 /** Dia na fábrica, A1-37: cada recusa de Vendas diz o número que falta, marca o campo e não envia; a do servidor tem ponto. */
 test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto", async () => {
   const balance = { opening: 5, produced: 0, sold: 0, physical: 5, reserved: 3, available: 2, returned: 0 };

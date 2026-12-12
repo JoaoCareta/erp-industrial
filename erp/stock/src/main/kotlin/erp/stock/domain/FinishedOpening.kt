@@ -8,11 +8,14 @@ object FinishedOpening {
     /** O inventário inicial é registrado uma única vez; repetir a mesma requisição ([same]) é aceito. */
     fun registered(opened: Boolean, same: () -> Boolean) = ensureNoConflict(opened || same()) { "Inventário inicial já registrado" }
 
-    /** O físico com a nova abertura ainda cobre o que as vendas reservam e as recontagens retêm. */
+    /**
+     * O físico com a nova abertura ainda cobre o que as vendas reservam e as recontagens retêm; a recusa diz o mínimo da
+     * abertura (Dia na fábrica, R1-08).
+     */
     fun requireCorrectable(current: KitBalance, opening: Int) {
-        val after = current.copy(opening = opening.toLong())
-        ensureNoConflict(after.physical - after.reserved - after.disputed >= 0) {
-            "As vendas já comprometem mais kits do que a correção deixa"
+        val least = current.opening - (current.physical - current.reserved - current.disputed)
+        ensureNoConflict(opening >= least) {
+            "As vendas já comprometem $least ${if (least == 1L) "kit" else "kits"}: o saldo inicial correto é de no mínimo $least"
         }
     }
 
