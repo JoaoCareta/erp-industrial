@@ -147,12 +147,26 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     done();
     inform(props.confirmation ?? "Registro confirmado.");
   }
+  /** A recusa que a tela dá antes de enviar: o decimal, o texto e a conferência do formulário ([Props.check]). */
+  const screenRefusal = (base: Raw) =>
+    decimalRefusal(fieldsAt(fields, base), base) ?? textRefusal(fieldsAt(fields, base), base) ?? props.check?.(base);
+  /**
+   * O navegador barra o envio pelo `min` e pelo `max` do campo antes do `onSubmit`, só com a bolha dele. Quando a tela sabe a
+   * recusa desse mesmo campo (a data antes da venda, os kits acima do que cabe), ela sai no lugar da bolha, com o porquê e o
+   * campo marcado (Terceiro dia, T1-11).
+   */
+  const explain = (e: React.FormEvent<HTMLInputElement>) => {
+    const { form, name } = e.currentTarget;
+    const refusal = form && screenRefusal(read(form, shownFields));
+    if (refusal?.name !== name) return;
+    e.preventDefault();
+    refuse(refusal);
+  };
   async function send(form: HTMLFormElement) {
     const intent = pending ?? createIntent(props, read(form, shownFields));
     if (intent === null) return inform("");
     const base = intent.payload ?? intent.values;
-    const refusal =
-      decimalRefusal(fieldsAt(fields, base), base) ?? textRefusal(fieldsAt(fields, base), base) ?? props.check?.(base);
+    const refusal = screenRefusal(base);
     if (refusal) return refuse(refusal);
     // Sem recusa, todo decimal converte: o `null` de convertEntry seria a mesma recusa.
     const converted = convertEntry(fieldsAt(fields, base), base);
@@ -191,6 +205,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
                 stored={pending?.values[f.name]}
                 storedLabel={pending?.payload?.[f.name]}
                 invalid={invalid === f.name}
+                onInvalid={explain}
               />
               {shown?.after === f.name && (
                 <label>

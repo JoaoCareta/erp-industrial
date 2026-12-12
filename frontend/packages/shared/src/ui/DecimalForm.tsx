@@ -6,7 +6,7 @@ const FORMAT = "Informe uma quantidade positiva com até 12 dígitos inteiros e 
 
 /**
  * Formulário de uma quantidade decimal positiva, que corta a 3ª casa enquanto se digita. Envia o texto canônico, nunca um
- * número de ponto flutuante. O zero é recusado com o texto do mínimo de Compras, e a recusa avisa [refused], que tira a
+ * número de ponto flutuante. O zero é recusado com o texto do mínimo da quantidade de Compras, e a recusa avisa [refused], que tira a
  * mensagem da ação anterior (Dia na fábrica, A1-28).
  */
 export function DecimalForm({
@@ -30,7 +30,7 @@ export function DecimalForm({
     if (decimal === null) {
       refused?.();
       const zero = parseDecimal(input) !== null;
-      return setError(zero ? label + ": informe um valor a partir de 0,01." : decimalRefusal(input, FORMAT));
+      return setError(zero ? label + ": informe uma quantidade a partir de 0,01." : decimalRefusal(input, FORMAT));
     }
     submit(decimal);
   }

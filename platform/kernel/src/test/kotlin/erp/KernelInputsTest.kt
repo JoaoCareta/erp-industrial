@@ -195,6 +195,8 @@ class KernelInputsTest {
         assertEquals("x".repeat(Search.MAX), Search.of("x".repeat(Search.MAX)))
         assertEquals("Busque com até 100 caracteres", assertThrows<DomainError.Invalid> { Search.of("x".repeat(Search.MAX + 1)) }.message)
         assertEquals("%50\\% a\\_b c\\\\d%", Search.contains("50% a_b c\\d"))
+        // Terceiro dia, T1-08: o banco compara sem caixa e sem acento ("sao jorge" acha "São Jorge").
+        assertEquals("supplier collate utf8mb4_unicode_ci like ?", Search.like("supplier"))
         assertEquals(500, IN_CHUNK)
     }
 }

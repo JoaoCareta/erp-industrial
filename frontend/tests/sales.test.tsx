@@ -697,6 +697,49 @@ test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto"
   expect(await screen.findByText("Operação recusada. Saldo de acabados insuficiente.")).toBeTruthy();
 });
 
+test("os kits em disputa por recontagem aparecem no estoque de acabados, e a venda recusada cita a disputa", async () => {
+  const balance = {
+    opening: 10,
+    produced: 19,
+    sold: 21,
+    returned: 1,
+    physical: 9,
+    reserved: 0,
+    disputed: 12,
+    available: 0,
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Kit Casinha", balance }];
+    if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  const table = await screen.findByRole("table", { name: "Estoque de acabados" });
+  const headers = within(table)
+    .getAllByRole("columnheader")
+    .map((h) => h.textContent);
+  const cells = within(table)
+    .getAllByRole("cell")
+    .map((c) => c.textContent);
+  expect(cells[headers.indexOf("Em disputa por recontagem") - 1]).toBe("12");
+  await screen.findByRole("option", { name: "Loja" });
+  for (const [label, value] of Object.entries({
+    Produto: "p",
+    Canal: "store",
+    Quantidade: "1",
+    "Preço unitário (R$)": "40",
+    Data: "2026-11-27",
+  }))
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+  expect(
+    await screen.findByText(
+      "Saldo de acabados insuficiente: disponível 0 kits; 12 kits em disputa aguardam a recontagem da produção.",
+    ),
+  ).toBeTruthy();
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
 test("o cancelamento não aceita data anterior à da venda: diz a data e marca o campo", async () => {
   const row = {
     id: "c",
@@ -719,16 +762,57 @@ test("o cancelamento não aceita data anterior à da venda: diz a data e marca o
   const date = await screen.findByLabelText("Data do cancelamento");
   expect(date.getAttribute("min")).toBe("2026-12-11");
   fireEvent.change(date, { target: { value: "2026-12-10" } });
-  fireEvent.submit(
-    checkNotNull(
-      screen.getByRole("button", { name: "Confirmar cancelamento", hidden: true }).closest("form"),
-      "formulário",
-    ),
-  );
+  // O clique passa pela validação do navegador, que barra a data antes do mínimo: a recusa sai da tela (Terceiro dia, T1-11).
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelamento", hidden: true }));
   expect(
     await screen.findByText("A data do cancelamento não pode ser anterior à data da venda (11/12/2026)."),
   ).toBeTruthy();
   expect(date.getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
+test("a expedição e o estorno acima do que cabe dizem o porquê e marcam o campo, sem a bolha do navegador", async () => {
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-12-11",
+    quantity: 8,
+    unitPrice: "40.00",
+    total: "320.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 5,
+    adjusted: 0,
+    inspected: 0,
+  };
+  const shipping = { id: "ship", date: "2026-12-11", quantity: 5, adjusted: 2, inspected: 0, inspections: [] };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 0 } }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
+    return path.endsWith("/dispatches") ? [shipping] : [];
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api, actions: seller });
+  async function refused(button: string, values: Record<string, string>, field: string, text: string) {
+    for (const [label, value] of Object.entries(values))
+      fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+    // O clique passa pela validação do navegador, que barra o número acima do `max` antes do envio.
+    fireEvent.click(screen.getByRole("button", { name: button, hidden: true }));
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.getByLabelText(field, { exact: true }).getAttribute("aria-invalid")).toBe("true");
+  }
+  await refused(
+    "Registrar expedição",
+    { "Data da expedição": "2026-12-11", "Kits a expedir": "4" },
+    "Kits a expedir",
+    "A expedição cabe até 3 kits: 8 vendidos, 5 já expedidos.",
+  );
+  await refused(
+    "Reconhecer estorno",
+    { "Data do estorno": "2026-12-11", "Kits estornados": "4", "Motivo do estorno": "Devolução" },
+    "Kits estornados",
+    "O estorno cabe até 3 kits: 5 expedidos, 2 já estornados.",
+  );
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
 

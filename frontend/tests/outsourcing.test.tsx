@@ -124,8 +124,8 @@ test("o retorno antes do envio ou acima do que está com o terceiro é recusado 
       fireEvent.change(screen.getByLabelText("Devolvidas"), { target: { value: returned } });
       fireEvent.change(screen.getByLabelText("Perda confirmada"), { target: { value: lost } });
       fireEvent.change(screen.getByLabelText("Observação"), { target: { value: "Conferido" } });
-      // O navegador já barra a data antes do mínimo do campo; o envio direto prova a conferência da tela.
-      fireEvent.submit(date.form ?? date);
+      // O clique passa pela validação do navegador, que barra a data antes do mínimo: a recusa sai da tela (Terceiro dia, T1-11).
+      fireEvent.click(screen.getByRole("button", { name: "Registrar retorno ou perda" }));
     });
   await send("2026-12-01", "1", "0");
   expect(screen.getByText("A data do retorno não pode ser anterior à data do envio (02/12/2026).")).toBeTruthy();
@@ -133,6 +133,27 @@ test("o retorno antes do envio ou acima do que está com o terceiro é recusado 
   await send("2026-12-05", "1", "1");
   expect(screen.getByText("Devolvidas e perdas passam do que está com o terceiro: até 1 kit.")).toBeTruthy();
   expect(screen.getByLabelText("Devolvidas").getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
+test("o complemento acima das perdas a repor diz o limite e marca o campo, sem a bolha do navegador", async () => {
+  const open = { ...lot, releaseOnCompletion: true, pending: 2, withPartner: 1 };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") throw new Error("não envia");
+    if (path === "outsourcing/summary") return [];
+    if (path.startsWith("outsourcing/")) return open;
+    return path === "outsourcing" ? { items: [open], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage lotId="lot" />, { api, actions: ["outsourcing.write"] });
+  const quantity = await screen.findByLabelText("Quantidade de reposição");
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText("Data do complemento"), { target: { value: "2026-12-05" } });
+    fireEvent.change(quantity, { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Motivo do complemento"), { target: { value: "Quebra" } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar complemento", hidden: true }));
+  });
+  expect(screen.getByText("O complemento passa das perdas a repor: até 1 kit.")).toBeTruthy();
+  expect(quantity.getAttribute("aria-invalid")).toBe("true");
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
 

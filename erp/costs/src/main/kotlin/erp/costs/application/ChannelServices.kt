@@ -118,9 +118,10 @@ class SalesChannelService(
         val item = catalog.product(group, product)
         SalesChannels.requireBasePrice(cents)
         plants.lock(plant)
-        if (channels.basePrice(plant, product) == cents) return cents
+        val before = channels.basePrice(plant, product)
+        if (before == cents) return cents
         channels.storeBasePrice(group, plant, product, cents)
-        audit.record(actor, AuditedOperation.BASE_PRICE_CHANGE, "$plant/$product", SalesChannels.auditedBasePrice(item.name, cents))
+        audit.record(actor, AuditedOperation.BASE_PRICE_CHANGE, "$plant/$product", SalesChannels.auditedBasePrice(item.name, before, cents))
         events.publishEvent(BasePriceChanged(plant, product))
         return cents
     }
@@ -153,7 +154,7 @@ class SalesChannelService(
         // O canal inicial ainda sem linha gravada ganha a sua antes da condição do produto, que a referencia.
         channels.store(plant, channel)
         channels.storeListing(group, plant, product, updated)
-        audit.record(actor, AuditedOperation.LISTING_CHANGE, "$plant/$product/$channelId", change.audited(item.name, channel.name))
+        audit.record(actor, AuditedOperation.LISTING_CHANGE, "$plant/$product/$channelId", change.audited(item.name, channel))
         events.publishEvent(ListingChanged(plant, product, channelId))
         return updated
     }

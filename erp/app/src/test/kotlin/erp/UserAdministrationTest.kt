@@ -173,6 +173,11 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.items[0].id") { value(ids.last().toString()) }
             jsonPath("$.next") { value(null) }
         }
+        // Terceiro dia, T1-08: a busca não diferencia acento ("pagina" acha "Página").
+        mvc.get("$path/people?q=zz~pagina 001") { with(principal(admin)) }.andExpect {
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].id") { value(ids.first().toString()) }
+        }
         mvc.get("$path/people?q=ninguem") { with(principal(admin)) }.andExpect { jsonPath("$.items") { isEmpty() } }
         mvc.get("$path/people?after=x") { with(principal(admin)) }.andExpect { status { isBadRequest() } }
         mvc.get("$path/people/${ids.first()}") { with(principal(admin)) }.andExpect {

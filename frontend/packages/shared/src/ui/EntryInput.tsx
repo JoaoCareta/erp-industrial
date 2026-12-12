@@ -7,7 +7,14 @@ import type { EntryField } from "./EntryForm";
 
 const FIRST_DAY = "2000-01-01";
 
-type InputProps = { field: EntryField; stored?: string; storedLabel?: string; invalid?: boolean };
+type InputProps = {
+  field: EntryField;
+  stored?: string;
+  storedLabel?: string;
+  invalid?: boolean;
+  /** O navegador recusou o campo pelo `min` ou pelo `max` antes do envio. */
+  onInvalid?: React.FormEventHandler<HTMLInputElement>;
+};
 
 /** Um envio pendente com valor que saiu das opções (canal desabilitado) continua visível e reenviável. */
 function EntrySelect({
@@ -50,7 +57,7 @@ function useBounds(field: EntryField): { min?: string; max?: string } {
 /** Inteiro usa o teclado numérico; os demais seguem o tipo do campo. */
 const inputType = (kind: EntryField["kind"]) => (kind === "integer" ? "number" : (kind ?? "text"));
 
-export function EntryInput({ field, stored, storedLabel, invalid = false }: Readonly<InputProps>) {
+export function EntryInput({ field, stored, storedLabel, invalid = false, onInvalid }: Readonly<InputProps>) {
   const bounds = useBounds(field);
   if (field.options)
     return (
@@ -81,6 +88,7 @@ export function EntryInput({ field, stored, storedLabel, invalid = false }: Read
         min={bounds.min}
         max={bounds.max}
         aria-invalid={invalid}
+        onInvalid={onInvalid}
         defaultValue={stored ?? field.defaultValue ?? ""}
       />
     </label>

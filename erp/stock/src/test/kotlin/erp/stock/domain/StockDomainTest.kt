@@ -46,6 +46,10 @@ class StockDomainTest {
         val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("10"), null)
         val reversal = Posting.Reversal(id(), receipt.requestId)
         assertEquals(setOf(reversal.request, receipt.requestId), reversal.keys())
+        // Terceiro dia, T1-15: o estorno pedido por Compras não vai ao histórico pelo Estoque; a entrada nunca vai.
+        assertEquals(receipt.requestId, reversal.auditedSource())
+        assertNull(reversal.copy(audited = false).auditedSource())
+        assertNull(Posting.Incoming(receipt.requestId, MovementKind.RECEIPT, q("1"), unit).auditedSource())
         assertEquals(setOf(receipt.requestId), Posting.Incoming(receipt.requestId, MovementKind.RECEIPT, q("1"), unit).keys())
         val summed = { physical: String, movements: Long ->
             MaterialLedger(account, listOf(receipt), q(physical), movements, q("0")) { q("0") }

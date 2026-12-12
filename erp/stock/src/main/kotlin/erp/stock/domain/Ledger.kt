@@ -48,6 +48,9 @@ sealed interface Posting {
     /** As chaves cujos lançamentos o livro-razão consulta: a do pedido e, no estorno, a do movimento de origem. */
     fun keys(): Set<UUID>
 
+    /** O movimento estornado que o Estoque registra no histórico de acessos; nulo fora do estorno auditado (Terceiro dia, T1-15). */
+    fun auditedSource(): UUID? = null
+
     data class Incoming(override val request: UUID, val kind: MovementKind, val quantity: Quantity, val unit: UUID) : Posting {
         init {
             require(kind == MovementKind.OPENING || kind == MovementKind.RECEIPT)
@@ -56,8 +59,14 @@ sealed interface Posting {
         override fun keys() = setOf(request)
     }
 
-    data class Reversal(override val request: UUID, val source: UUID) : Posting {
+    /**
+     * Estorno do movimento [source]. Sem [audited], quem o pede registra o próprio estorno no histórico de acessos (a compra
+     * estornada sai numa linha só, Terceiro dia, T1-15), e o Estoque não registra o do movimento.
+     */
+    data class Reversal(override val request: UUID, val source: UUID, val audited: Boolean = true) : Posting {
         override fun keys() = setOf(request, source)
+
+        override fun auditedSource() = source.takeIf { audited }
     }
 }
 

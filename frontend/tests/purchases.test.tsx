@@ -147,9 +147,11 @@ test("a compra aberta por um link que não existe avisa, e o resto de Compras fi
   expect((await screen.findByRole("alert")).textContent).toBe("Dados inválidos.");
   expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
   view.unmount();
-  renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });
+  const missing = renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });
   expect(await screen.findByText("Compra não encontrada.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
+  expect(missing.navigate).toHaveBeenCalledWith({ page: "purchases" });
+  missing.rerender(<PurchasesPage />);
   expect(await screen.findByText(/Serraria/)).toBeTruthy();
   expect(screen.queryByText("Compra não encontrada.")).toBeNull();
 });
@@ -190,7 +192,7 @@ test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo mar
   await field("Quantidade comprada", "0");
   await field("Valor total (R$)", "10");
   fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
-  expect(await screen.findByText("Quantidade comprada: informe um valor a partir de 0,01.")).toBeTruthy();
+  expect(await screen.findByText("Quantidade comprada: informe uma quantidade a partir de 0,01.")).toBeTruthy();
   expect(screen.getByLabelText("Quantidade comprada").getAttribute("aria-invalid")).toBe("true");
   expect(amount().getAttribute("aria-invalid")).toBe("false");
   expect(puts).toEqual([]);

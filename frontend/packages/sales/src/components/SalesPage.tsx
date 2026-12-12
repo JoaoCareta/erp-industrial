@@ -26,9 +26,11 @@ const columns = [
   "Devolvido aproveitável",
   "Físico",
   "Reservado à venda",
+  "Em disputa por recontagem",
   "Disponível",
 ];
 
+/** O físico menos o reservado e os kits em disputa por recontagem dá o disponível (Terceiro dia, T1-16). */
 function FinishedStock({ products }: Readonly<{ products: FinishedProduct[] }>) {
   return (
     <div className="industrial-table">
@@ -45,9 +47,11 @@ function FinishedStock({ products }: Readonly<{ products: FinishedProduct[] }>) 
           {products.map(({ productId, name, balance: b }) => (
             <tr key={productId}>
               <th>{name}</th>
-              {[b.opening, b.produced, b.sold, b.returned, b.physical, b.reserved, b.available].map((n, i) => (
-                <td key={columns[i + 1]}>{n}</td>
-              ))}
+              {[b.opening, b.produced, b.sold, b.returned, b.physical, b.reserved, b.disputed, b.available].map(
+                (n, i) => (
+                  <td key={columns[i + 1]}>{n}</td>
+                ),
+              )}
             </tr>
           ))}
         </tbody>
@@ -67,7 +71,7 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
       {canSell && (
         <RegisterSale
           products={options}
-          availability={new Map(products.map((p) => [p.productId, p.balance.available]))}
+          availability={new Map(products.map((p) => [p.productId, p.balance]))}
           initialDraft={initialDraft}
           onDraftConsumed={onDraftConsumed}
           refresh={refresh}

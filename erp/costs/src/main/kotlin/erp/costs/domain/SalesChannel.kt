@@ -109,10 +109,20 @@ data class ChannelChange(val name: String? = null, val active: Boolean? = null, 
 }
 
 data class ListingChange(val ref: Replacement<Long?>? = null, val fixedOverride: Replacement<Long?>? = null) {
-    /** O que o histórico de acessos registra: o produto e o canal pelo nome e os campos enviados ([auditedFields]). */
-    fun audited(product: String, channel: String) =
-        auditedFields("product" to product, "channel" to channel, "ref" to ref, "fixedOverride" to fixedOverride)
+    /**
+     * O que o histórico de acessos registra: o produto e o canal pelo nome e os campos enviados ([auditedFields]), cada um com o
+     * valor que tinha no canal [before] (Terceiro dia, T1-15).
+     */
+    fun audited(product: String, before: ChannelSettings) = auditedFields(
+        "product" to product,
+        "channel" to before.name,
+        "ref" to ref?.let { swap(before.ref, it.value) },
+        "fixedOverride" to fixedOverride?.let { swap(before.fixedOverride, it.value) },
+    )
 }
+
+/** A troca de um valor para o histórico: `antes → depois`, vazio no lado sem valor, como a ficha da pessoa grava. */
+private fun swap(before: Long?, after: Long?) = "${before ?: ""} → ${after ?: ""}"
 
 /**
  * Alteração para o histórico de acessos: `chave=valor;...`, só os campos enviados, com o valor gravado (pontos-base,
@@ -181,8 +191,11 @@ object SalesChannels {
         return name
     }
 
-    /** O preço base para o histórico de acessos, em campos como [ChannelChange.audited]; vazio quando apagado. */
-    fun auditedBasePrice(product: String, cents: Long?) = auditedFields("product" to product, "price" to Replacement(cents))
+    /**
+     * O preço base para o histórico de acessos, em campos como [ChannelChange.audited]: o anterior ([before]) e o novo, vazio no
+     * lado sem preço (Terceiro dia, T1-15).
+     */
+    fun auditedBasePrice(product: String, before: Long?, cents: Long?) = auditedFields("product" to product, "price" to swap(before, cents))
 
     /** Preço base positivo, em centavos, até o teto; nulo apaga. */
     fun requireBasePrice(cents: Long?) =
