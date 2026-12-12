@@ -145,6 +145,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         val dispatch = mapOf(
             "orderId" to id,
             "pieceIndex" to 0,
+            "stepIndex" to 0,
             "quantity" to 1,
             "date" to "2026-12-08",
             "partner" to "Pintura",

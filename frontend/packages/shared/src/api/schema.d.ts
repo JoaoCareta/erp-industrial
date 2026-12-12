@@ -10560,6 +10560,8 @@ export interface components {
             excess: string;
             /** @description Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos. */
             fromStock: string;
+            /** @description Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07). */
+            withPartner?: string;
         };
         PlannedMaterial: {
             /** Format: uuid */
@@ -11627,6 +11629,8 @@ export interface components {
             /** Format: uuid */
             orderId: string;
             pieceIndex?: number;
+            /** @description Etapa da peça feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07). */
+            stepIndex?: number;
             partner: string;
             /** Format: date */
             date: string;
@@ -11944,6 +11948,8 @@ export interface components {
             name: string;
             /** @description A peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
             registered: boolean;
+            /** @description Etapas da peça na OS, na ordem do roteiro; a remessa por peça escolhe a que o terceiro faz (dia na fábrica, R1-07). */
+            steps: string[];
         };
         DispatchOrder: {
             /** Format: uuid */

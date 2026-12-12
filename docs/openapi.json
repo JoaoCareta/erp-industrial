@@ -8651,6 +8651,11 @@
             "type": "string",
             "pattern": "^[0-9]+$",
             "description": "Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos."
+          },
+          "withPartner": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07)."
           }
         }
       },
@@ -11474,6 +11479,10 @@
           "pieceIndex": {
             "type": "integer"
           },
+          "stepIndex": {
+            "type": "integer",
+            "description": "Etapa da peça feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07)."
+          },
           "partner": {
             "type": "string"
           },
@@ -12360,7 +12369,8 @@
         "type": "object",
         "required": [
           "name",
-          "registered"
+          "registered",
+          "steps"
         ],
         "properties": {
           "name": {
@@ -12369,6 +12379,13 @@
           "registered": {
             "type": "boolean",
             "description": "A peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Etapas da peça na OS, na ordem do roteiro; a remessa por peça escolhe a que o terceiro faz (dia na fábrica, R1-07)."
           }
         }
       },

@@ -101,7 +101,6 @@ describe("movimentos de peças", () => {
       excess: "Excedente da OS",
       allocate: "Reserva automática para OS",
       giveBack: "Devolução da OS",
-      partner: "Devolução do terceiro",
       leftover: "Sobra da OS",
     });
     expect(manualMoves).toEqual([
@@ -128,7 +127,6 @@ describe("movimentos de peças", () => {
     expect(moveTitle({ kind: "allocate", orderNumber: 12 })).toBe("Reserva automática para OS-0012");
     expect(moveTitle({ kind: "excess", orderNumber: 7 })).toBe("Excedente da OS-0007");
     expect(moveTitle({ kind: "giveBack", orderNumber: 10345 })).toBe("Devolução da OS-10345");
-    expect(moveTitle({ kind: "partner", orderNumber: 21 })).toBe("Devolução do terceiro · OS-0021");
     expect(moveTitle({ kind: "leftover", orderNumber: 1 })).toBe("Sobra da OS-0001");
     expect(moveTitle({ kind: "reversal", orderNumber: 3 })).toBe("Estorno · OS-0003");
     expect(moveTitle({ kind: "allocate" })).toBe("Reserva automática para OS");
@@ -249,31 +247,33 @@ describe("remessas", () => {
       "kits",
     ]);
     const pieces = [
-      { name: "Lateral", registered: true },
-      { name: "Fundo", registered: false },
-      { name: "Tampo", registered: true },
+      { name: "Lateral", registered: true, steps: ["Corte", "Pintura"] },
+      { name: "Fundo", registered: false, steps: ["Corte"] },
+      { name: "Tampo", registered: true, steps: ["Corte"] },
     ];
     const orders = [{ id: "o1", number: 7, productName: "Kit", pieces, kits: true }];
-    // C4: a peça da OS sem vínculo com o cadastro sai das escolhas, sem mudar o índice das demais.
+    // C4: a peça da OS sem vínculo com o cadastro sai das escolhas, sem mudar o índice das demais. R1-07: por peça, uma
+    // escolha por etapa da peça, a que o terceiro faz.
     expect(serviceOptions(orders, (n) => "OS-" + n)).toEqual([
       { value: "o1|kit", label: "OS-7 · Kit · Montagem por kit" },
-      { value: "o1|0", label: "OS-7 · Kit · Lateral por peça" },
-      { value: "o1|2", label: "OS-7 · Kit · Tampo por peça" },
+      { value: "o1|0|0", label: "OS-7 · Kit · Lateral · Corte por peça" },
+      { value: "o1|0|1", label: "OS-7 · Kit · Lateral · Pintura por peça" },
+      { value: "o1|2|0", label: "OS-7 · Kit · Tampo · Corte por peça" },
     ]);
     // A1-42: a OS de subproduto não produz kits e não oferece a montagem por kit.
     const plate = {
       id: "o2",
       number: 8,
       productName: "Placa pintada",
-      pieces: [{ name: "Placa", registered: true }],
+      pieces: [{ name: "Placa", registered: true, steps: ["Pintura"] }],
       kits: false,
     };
     expect(serviceOptions([plate], (n) => "OS-" + n)).toEqual([
-      { value: "o2|0", label: "OS-8 · Placa pintada · Placa por peça" },
+      { value: "o2|0|0", label: "OS-8 · Placa pintada · Placa · Pintura por peça" },
     ]);
     expect(unregisteredPieces(orders, (n) => "OS-" + n)).toEqual(["OS-7 · Fundo"]);
     expect(serviceOf("o1|kit")).toStrictEqual({ orderId: "o1", contractUnit: "kit" });
-    expect(serviceOf("o1|2")).toStrictEqual({ orderId: "o1", pieceIndex: 2 });
+    expect(serviceOf("o1|2|1")).toStrictEqual({ orderId: "o1", pieceIndex: 2, stepIndex: 1 });
   });
 
   test("totais, perdas e conclusão", () => {

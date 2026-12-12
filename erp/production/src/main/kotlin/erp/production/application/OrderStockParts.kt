@@ -1,6 +1,7 @@
 package erp.production.application
 
 import erp.engineering.api.ProductionCatalog
+import erp.production.api.ExternalKitBacklog
 import erp.production.api.StageReport
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
@@ -35,6 +36,7 @@ class OrderStockParts(
     private val reservations: StockReservations,
     private val entries: PartStockEntries,
     private val catalog: ProductionCatalog,
+    private val external: ExternalKitBacklog,
     private val clock: Clock,
 ) : PartDemand {
     /**
@@ -61,7 +63,7 @@ class OrderStockParts(
     /**
      * As OS liberadas e abertas que podem receber a peça [part] parada em [stage] (cadastrada, com a etapa na rota e lote
      * não iniciado), travadas em ordem de liberação, com o que cada uma pede relido depois da trava: uma leitura das OS, a
-     * trava e uma leitura dos apontamentos.
+     * trava, uma leitura dos apontamentos e uma de Terceiros (a peça mandada da 1ª etapa já iniciou o lote, R1-07).
      */
     @Transactional(propagation = MANDATORY)
     override fun lockNeeds(plant: PlantId, part: UUID, stage: String?): List<StockNeed> {
@@ -69,7 +71,7 @@ class OrderStockParts(
         fun needs(order: ProductionOrder, reports: List<StageReport>) = PartNeeds.of(order, reports, wanted).filter { it.partId == part }
         val candidates = orders.released(plant).filter { needs(it, emptyList()).isNotEmpty() }
         if (candidates.isEmpty()) return emptyList()
-        val locked = stockParts.lockReleased(plant, candidates.map { it.id })
+        val locked = external.routed(plant, stockParts.lockReleased(plant, candidates.map { it.id }))
         val reported = reports.forOpenOrders(plant)
         return locked.flatMap { needs(it, reported[it.id].orEmpty()) }
     }

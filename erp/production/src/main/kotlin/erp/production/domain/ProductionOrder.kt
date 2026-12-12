@@ -9,6 +9,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.production.api.PartnerStep
 import erp.production.api.StageReport
 import erp.production.api.routeAt
 import erp.shared.kernel.Caps
@@ -116,6 +117,8 @@ data class ProductionOrder(
      * gravado na OS: quem lê o roteiro o traz do Estoque ([withSeparations]).
      */
     val separatedKits: Long = 0,
+    /** As etapas feitas por terceiros ([PartnerWork], R1-07). Não fica gravado na OS: quem lê o roteiro o traz de Terceiros. */
+    val partnerSteps: List<PartnerStep> = emptyList(),
 ) {
     val status: OrderStatus
         get() = when {
@@ -137,6 +140,9 @@ data class ProductionOrder(
 
     /** A OS com os kits das [separations] dela ([separatedKits]). */
     fun withSeparations(separations: List<Separation>) = copy(separatedKits = SeparatedKits.of(separations))
+
+    /** A OS com as etapas que terceiros fazem nela ([partnerSteps]). */
+    fun withPartners(steps: List<PartnerStep>) = copy(partnerSteps = steps)
 
     /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
@@ -186,13 +192,15 @@ data class ProductionOrder(
 
     /**
      * Decide o encerramento. Devolve falso quando a OS já foi encerrada com o mesmo motivo (repetição idempotente).
-     * O custo total só existe para intermediários, e kits ainda com terceiros impedem o encerramento.
+     * O custo total só existe para intermediários, e kits ou peças ainda com terceiros ([PartnerWork.pending]) impedem o
+     * encerramento.
      */
     fun close(reason: String, totalCost: String?, externalKits: Long): Boolean {
         if (!producesIntermediate) ensure(totalCost == null) { "O custo final informado exige uma OS de intermediário" }
         if (closureReason == reason) return false
         ensureNoConflict(status == OrderStatus.RELEASED) { "A OS deve estar liberada" }
         ensureNoConflict(externalKits <= 0) { "Há kits desta OS aguardando entrega de terceiros" }
+        ensureNoConflict(!PartnerWork.pending(this)) { "Há peças desta OS com terceiros" }
         return true
     }
 

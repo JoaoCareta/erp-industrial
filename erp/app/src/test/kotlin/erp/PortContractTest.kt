@@ -100,10 +100,14 @@ class PortContractTest @Autowired constructor(
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
 
-    /** Produção encerra a OS quando a Terceirização responde zero; OS sem remessa não tem kit com terceiro. */
+    /**
+     * Produção encerra a OS quando a Terceirização responde zero; OS sem remessa não tem kit com terceiro nem etapa feita por
+     * terceiro (R1-07).
+     */
     @Test fun externalBacklogIsZeroWithoutShipments() {
         assertEquals(0L, backlog.outstandingKits(plant, order))
-        assertEquals(0L, backlog.returnedKits(plant, order))
+        assertTrue(backlog.returnedKits(plant, listOf(order)).isEmpty())
+        assertTrue(backlog.partnerSteps(plant, listOf(order)).isEmpty())
     }
 
     /** O Cadastro só aceita trocar a unidade de um material que nunca abriu conta de estoque. */

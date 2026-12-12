@@ -190,6 +190,8 @@ class PartStockTest @Autowired constructor(
         for (step in 0..1) put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 30))
         move(chalet, "opening", 20)
         put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 10))
+        // O Kanban lê a OS com a separação dela.
+        assertTrue(get("/api/units/$plant/production-orders/kanban").values().any { it["orderId"].stringValue() == "$id" })
         // A montagem lançada à mão conta como montada, e o estorno dela devolve; o inventário fica em "ajustes".
         move(chalet, "assembly", 4)
         val mistake = UUID.randomUUID()
