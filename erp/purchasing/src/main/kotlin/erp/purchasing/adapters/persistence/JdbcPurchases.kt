@@ -62,7 +62,7 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         val (sql, args) = FilteredQuery("select * from material_purchase where plant_id=?", plant.value)
             .and("id=?", query.id)
             .and("material_id=?", query.material)
-            .and("lower(supplier) like ?", query.supplier?.let { Search.contains(it.lowercase()) })
+            .and(Search.like("supplier"), query.supplier?.let(Search::contains))
             .and("purchase_date>=?", query.from)
             .and("purchase_date<=?", query.until)
             .andAll("(purchase_date,created_at,id)<(?,?,?)", after)
@@ -71,12 +71,12 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         return Page.ofKeyed(rows) { bought, created -> listOf(bought.date, created, bought.id) }
     }
 
-    /** O fornecedor filtra como no histórico ([page]): sem diferenciar caixa e com `%` e `_` tratados como texto. */
+    /** O fornecedor filtra como no histórico ([page]): sem diferenciar caixa nem acento e com `%` e `_` tratados como texto. */
     override fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate, supplier: String?): List<Purchase> {
-        val pattern = supplier?.let { Search.contains(it.lowercase()) }
+        val pattern = supplier?.let(Search::contains)
         return db.query(
             """select * from material_purchase where plant_id=? and material_id=? and purchase_date between ? and ?
-            and (? is null or lower(supplier) like ?) order by purchase_date desc,created_at desc,id desc""",
+            and (? is null or ${Search.like("supplier")}) order by purchase_date desc,created_at desc,id desc""",
             purchase,
             plant.value,
             material,

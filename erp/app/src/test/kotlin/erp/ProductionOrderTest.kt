@@ -2898,7 +2898,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(saved, get(sales)["items"].single())
         // P5.1: busca no servidor por canal, data (dois formatos) e nome do produto; venda aberta por link pelo id.
         val name = get("$sales/products").single()["name"].stringValue()
-        for (found in listOf("mercado", "2026-11", "27/11/2026", name.takeLast(4).uppercase())) {
+        // Terceiro dia, T1-08: o canal não diferencia acento, como o produto ("mércado" acha "Mercado Livre").
+        for (found in listOf("mercado", "mércado", "2026-11", "27/11/2026", name.takeLast(4).uppercase())) {
             assertEquals(saved, get("$sales?q=$found")["items"].single(), found)
         }
         for (missing in listOf("shopee", "2026-12", "_")) assertTrue(get("$sales?q=$missing")["items"].isEmpty, missing)
@@ -3073,6 +3074,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier= Sul\u200B ")["amount"].stringValue())
         // Volta ao 10/10, 3.10: o filtro roda no banco sem diferenciar caixa, e `%` é texto, não curinga.
         assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=madeiras sul")["amount"].stringValue())
+        // Terceiro dia, T1-08: nem acento ("madeirás" acha "Madeiras").
+        assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=madeirás sul")["amount"].stringValue())
         assertTrue(get("$sum&from=2026-11-27&until=2026-11-27&supplier=%25")["average"].isNull)
         get("$sum&supplier=${"x".repeat(101)}", 400)
         for (filter in listOf("from=2026-11-28", "until=2026-11-26", "supplier=Nenhum")) assertTrue(get("$sum&$filter")["average"].isNull)
@@ -3082,7 +3085,7 @@ class ProductionOrderTest @Autowired constructor(
         val bought = get(path)["items"].single()
         assertEquals(key.toString(), bought["id"].stringValue())
         assertFalse(bought["reversed"].booleanValue())
-        for (filter in listOf("id=$key", "materialId=$material", "supplier=sul", "from=2026-11-27", "until=2026-11-27")) {
+        for (filter in listOf("id=$key", "materialId=$material", "supplier=sul", "supplier=súl", "from=2026-11-27", "until=2026-11-27")) {
             assertEquals(bought, get("$path?$filter")["items"].single(), filter)
         }
         for (filter in listOf(
@@ -3349,6 +3352,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(lot, get("$root?q=$number")["items"].single())
         assertEquals("Roda · Corte", lot["piece"].stringValue())
         assertEquals(lot, get("$root?q=RODA")["items"].single())
+        // Terceiro dia, T1-08: sem diferenciar acento.
+        assertEquals(lot, get("$root?q=rodá")["items"].single())
     }
 
     @Test fun migratedPieceLotsRetainTheirOriginalLossAndSettlementMethod() {

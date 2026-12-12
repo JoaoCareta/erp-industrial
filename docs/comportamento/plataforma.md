@@ -63,7 +63,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 |---|---|---|
 | Página de no máximo 100 itens; `next` é o cursor da última linha mostrada (chaves separadas por `~`) e é nulo na última página. | — | `KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists()` |
 | `pageCursor`: cursor com outro número de partes ou que não converte. | 400 "Página inválida" | `KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists()`, `UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone()` |
-| `Search.of`: texto limpo, vazio vira nulo, até 100 caracteres; `Search.contains` escapa `%`, `_` e `\`. | 400 "Busque com até 100 caracteres" | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
+| `Search.of`: texto limpo, vazio vira nulo, até 100 caracteres; `Search.contains` escapa `%`, `_` e `\`; `Search.like` compara no banco sem caixa nem acento (`collate utf8mb4_unicode_ci`), nas buscas de Compras, Vendas, Terceiros e Pessoas (Terceiro dia, T1-08). | 400 "Busque com até 100 caracteres" | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
 | `IN_CHUNK`: listas `in (...)` em lotes de 500 parâmetros. | — | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
 
 ### JSON (`ValueJson.kt`, `Shown.kt`)

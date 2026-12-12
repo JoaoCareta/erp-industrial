@@ -48,14 +48,17 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         val where = StringBuilder()
         val args = mutableListOf<Any>()
         if (search != null) {
-            // Mesma busca da tela: OS (rótulo de OrderLabel), lote, terceiro e peça ou produto do kit, gravados no envio.
+            // Mesma busca da tela: OS (rótulo de OrderLabel), lote, terceiro e peça ou produto do kit, gravados no envio, sem
+            // diferenciar caixa nem acento.
             // O `if` evita que o lpad corte um número com mais dígitos que o rótulo.
             val digits = OrderLabel.DIGITS
             where.append(
-                """ and lower(concat_ws(' ',concat('OS-',if(length(s.order_number)<$digits,lpad(s.order_number,$digits,'0'),s.order_number)),
-                s.plant_lot_number,s.partner,s.lot_name)) like ?""",
+                " and " + Search.like(
+                    """concat_ws(' ',concat('OS-',if(length(s.order_number)<$digits,lpad(s.order_number,$digits,'0'),s.order_number)),
+                    s.plant_lot_number,s.partner,s.lot_name)""",
+                ),
             )
-            args.add(Search.contains(search.lowercase()))
+            args.add(Search.contains(search))
         }
         if (after != null) {
             where.append(" and (s.shipped,s.plant_lot_number)<(?,?)")

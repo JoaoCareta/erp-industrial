@@ -49,12 +49,12 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         return Page.ofKeyed(rows) { sale, created -> listOf(sale.date, created, sale.id) }
     }
 
-    /** A busca casa o canal ou a data (nos dois formatos) com o texto, ou um dos produtos cujo nome casa. */
+    /** A busca casa o canal (sem caixa nem acento) ou a data (nos dois formatos) com o texto, ou um dos produtos cujo nome casa. */
     private fun SaleSearch.condition() =
-        "(lower(channel) like ? or date_format(sale_date,'%Y-%m-%d') like ? or date_format(sale_date,'%d/%m/%Y') like ?" +
+        "(${Search.like("channel")} or date_format(sale_date,'%Y-%m-%d') like ? or date_format(sale_date,'%d/%m/%Y') like ?" +
             products.joinToString("") { " or product_id=?" } + ")"
 
-    private fun SaleSearch.values(): List<Any> = Search.contains(text.lowercase()).let { listOf(it, it, it) } + products
+    private fun SaleSearch.values(): List<Any> = Search.contains(text).let { listOf(it, it, it) } + products
 
     override fun find(plant: PlantId, id: UUID, lock: Boolean): Sale? = db.query(
         "select * from product_sale where plant_id=? and request_id=?" + if (lock) " for update" else "",
