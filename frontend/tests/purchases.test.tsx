@@ -190,7 +190,7 @@ test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo mar
   await field("Quantidade comprada", "0");
   await field("Valor total (R$)", "10");
   fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
-  expect(await screen.findByText("Quantidade comprada: informe um valor a partir de 0,01.")).toBeTruthy();
+  expect(await screen.findByText("Quantidade comprada: informe uma quantidade a partir de 0,01.")).toBeTruthy();
   expect(screen.getByLabelText("Quantidade comprada").getAttribute("aria-invalid")).toBe("true");
   expect(amount().getAttribute("aria-invalid")).toBe("false");
   expect(puts).toEqual([]);

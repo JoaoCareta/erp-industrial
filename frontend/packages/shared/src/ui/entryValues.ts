@@ -30,6 +30,8 @@ export type Raw = Record<string, string>;
 
 const decimalError = "Informe um número com até 12 dígitos inteiros e duas casas decimais.";
 const isDecimal = (field: EntryField) => field.kind === "decimal" || field.kind === "money";
+/** O campo em reais pede "um valor"; o decimal, "uma quantidade" (Terceiro dia, T1-07). */
+const minimumOf = (field: EntryField) => (field.kind === "money" ? "um valor" : "uma quantidade");
 const decimalOf = (field: EntryField, text: string) => (field.optional && text === "" ? "" : parseDecimal(text));
 /** O decimal abaixo do `min` do campo, como o valor total zero de uma compra. */
 const belowMin = (field: EntryField, decimal: string) =>
@@ -48,7 +50,7 @@ export function decimalRefusal(fields: EntryField[], raw: Raw): EntryRefusal | n
     if (belowMin(field, decimal))
       return {
         name: field.name,
-        text: field.label + ": informe um valor a partir de " + moneyText(field.min ?? "") + ".",
+        text: field.label + ": informe " + minimumOf(field) + " a partir de " + moneyText(field.min ?? "") + ".",
       };
   }
   return null;

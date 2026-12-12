@@ -686,7 +686,7 @@ test("a entrada recusada na tela tira a confirmação anterior e diz o mínimo c
   // Dia na fábrica, A1-28: a recusa seguinte fica sozinha, com o texto do mínimo de Compras e o campo marcado.
   enter("Quantidade de entrada", "0");
   click("Registrar entrada");
-  expect(screen.getByRole("alert").textContent).toBe("Quantidade de entrada: informe um valor a partir de 0,01.");
+  expect(screen.getByRole("alert").textContent).toBe("Quantidade de entrada: informe uma quantidade a partir de 0,01.");
   expect(screen.getByLabelText("Quantidade de entrada").getAttribute("aria-invalid")).toBe("true");
   expect(screen.queryByText("Movimento registrado.")).toBeNull();
 });
