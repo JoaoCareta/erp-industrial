@@ -121,11 +121,22 @@ object SeparatedKits {
 
     /**
      * Os kits de cada separação ativa que a 1ª etapa do produto tomou dos [taken] e que nenhuma conferência nem perda levou
-     * (R2-07, decisão de 11/12/2026): as peças deles já são usadas na montagem.
+     * (R2-07, decisão de 11/12/2026): as peças deles já são usadas na montagem, e a OS não encerra com eles ([requireClosable]).
      */
     fun open(separations: List<Separation>, taken: Long): Map<UUID, Long> {
         val used = used(separations, taken)
         return separations.filterNot { it.cancelled }.associate { it.id to maxOf(0, used.getOrDefault(it.id, 0L) - it.consumed) }
+    }
+
+    /** O encerramento espera cada kit separado que a 1ª etapa do produto tomou: conferido ou com a perda apontada (R2-07). */
+    fun requireClosable(order: ProductionOrder, reports: List<StageReport>) {
+        val open = entry(order, reports)?.let { open(order.separations, taken(it)).values.sum() } ?: 0
+        ensureNoConflict(open == 0L) {
+            when (open) {
+                1L -> "Há 1 kit separado desta OS no roteiro sem conferência: confira-o ou aponte a perda"
+                else -> "Há $open kits separados desta OS no roteiro sem conferência: confira-os ou aponte a perda"
+            }
+        }
     }
 
     /**

@@ -559,6 +559,25 @@ class ProductionRulesTest {
         assertEquals(1L, ReceiptPolicy.routed(received = 3, returned = 0, listOf(six), taken = 0, sent = 0))
     }
 
+    /**
+     * R2-07, decisão de 11/12/2026 (opção (b)): o encerramento é recusado enquanto a 1ª etapa do roteiro do produto tiver kits
+     * separados que nenhuma conferência nem perda levou; a recusa diz quantos e o que fazer. Sem roteiro do produto, nada a
+     * esperar.
+     */
+    @Test fun anUncheckedSeparatedKitInTheRouteHoldsTheClosure() {
+        val routed = released.copy(quantity = 3, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        fun montagem(done: Int, lost: Int = 0) = listOf(StageReport(id(), 1, 0, done, emptyList(), null, now, lost))
+        val two = Separation(id(), 2, 0, cancelled = false)
+        val both = conflict { SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), montagem(2)) }
+        assertEquals("Há 2 kits separados desta OS no roteiro sem conferência: confira-os ou aponte a perda", both.message)
+        val lost = routed.withSeparations(listOf(two.copy(consumed = 1, lost = 1)))
+        val one = conflict { SeparatedKits.requireClosable(lost, montagem(1, lost = 1)) }
+        assertEquals("Há 1 kit separado desta OS no roteiro sem conferência: confira-o ou aponte a perda", one.message)
+        SeparatedKits.requireClosable(routed.withSeparations(listOf(two.copy(consumed = 2, lost = 1))), montagem(1, lost = 1))
+        SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), emptyList())
+        SeparatedKits.requireClosable(released.withSeparations(listOf(two)), emptyList())
+    }
+
     @Test fun recountIsAppliedOrHeldByTheAvailableBalance() {
         val line = ReceiptRevision(UUID.randomUUID(), 10, 8, 2)
         val raised = KitRecount.open(line, 2, 9, "Achados", receivedTotal = 8, capacity = 10, available = 0)

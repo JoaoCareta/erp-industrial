@@ -24,6 +24,7 @@ import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.production.domain.ReportMaterials
+import erp.production.domain.SeparatedKits
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
@@ -135,6 +136,7 @@ class OrderLifecycle(
         val lost = priced(reading.group, plant, ClosureMaterials.of(order, losses))
         finalCost(plant, order, typed, lost)?.let { costs.finalize(plant, id, it) }
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
+        SeparatedKits.requireClosable(assembly.separated(plant, order), reports.forOrder(plant, id))
         stockParts.giveBack(reading.group, plant, order, lots.leftovers(reading.group, plant, id), actor)
         writeOff(reading.group, plant, order, lost, actor)
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })

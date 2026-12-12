@@ -208,6 +208,29 @@ class KitSeparationFlowTest @Autowired constructor(
     }
 
     /**
+     * R2-07, decisão de 11/12/2026 (opção (b)): a Montagem tomou os 2 kits separados. Enquanto há kit separado no roteiro sem
+     * conferência, o encerramento é recusado e diz quantos e o que fazer; conferido um e apontada a perda do outro na
+     * Embalagem, a OS encerra sem devolver Parede ao livre.
+     */
+    @Test fun anUncheckedSeparatedKitInTheRouteHoldsTheClosure() {
+        publish()
+        opening(8)
+        val order = released(2)
+        send(separation(order), mapOf("quantity" to 2))
+        report(order, 1, 0, 2)
+        val closure = "$orders/$order/closure"
+        val reason = mapOf("reason" to "Lote encerrado")
+        fun refusal() = send(closure, reason, 409)["error"].stringValue()
+        assertEquals(Text.sentence("Há 2 kits separados desta OS no roteiro sem conferência: confira-os ou aponte a perda"), refusal())
+        report(order, 1, 1, 1)
+        receive(order, 1)
+        assertEquals(Text.sentence("Há 1 kit separado desta OS no roteiro sem conferência: confira-o ou aponte a perda"), refusal())
+        report(order, 1, 1, 0, lost = 1)
+        send(closure, reason)
+        assertEquals(listOf(0L, 0L, 0L, 8L, 0L), stock())
+    }
+
+    /**
      * R2-03: o kit perdido na Montagem ou na Embalagem leva as peças dele. As 12 Paredes que a OS de 3 kits recebeu do Estoque
      * vão todas para "Usadas na montagem", com 1 kit perdido em cada etapa; nenhuma volta ao livre, nem como "Sobra da OS" no
      * encerramento.
