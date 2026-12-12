@@ -843,6 +843,29 @@ test.each([
   },
 );
 
+/** Terceiro dia, T1-01: na ficha da pessoa, a ação vem com o Consultar do módulo no mesmo alcance e sai com ele. */
+test("na ficha da pessoa, a ação marca o Consultar do módulo, e desmarcar o Consultar tira a ação", async () => {
+  const api = server(() => wider);
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  const box = (label: string) => screen.getByLabelText<HTMLInputElement>("Ordens de produção · " + label);
+  const marked = () => [box("Consultar").checked, box("Conferir kits").checked];
+  fireEvent.click(box("Conferir kits"));
+  expect(marked()).toEqual([true, true]);
+  fireEvent.click(box("Consultar"));
+  expect(marked()).toEqual([false, false]);
+  fireEvent.click(box("Conferir kits"));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "PUT")?.[2]).toMatchObject({
+      rules: [
+        { key: "orders.open", sectorId: null, decision: "allow" },
+        { key: "orders.receive", sectorId: null, decision: "allow" },
+      ],
+    }),
+  );
+});
+
 /** Terceiro dia, T1-06: o Estoque do catálogo, onde lançar pede os campos do módulo na unidade inteira. */
 const stockModule = {
   id: "stock",

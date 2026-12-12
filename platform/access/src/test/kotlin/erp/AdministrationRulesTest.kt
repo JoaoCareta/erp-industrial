@@ -31,6 +31,7 @@ import erp.access.domain.citedSectors
 import erp.access.domain.emailInUse
 import erp.access.domain.identityInUse
 import erp.access.domain.identityRefused
+import erp.access.domain.inheritedRight
 import erp.access.domain.loginInUse
 import erp.access.domain.personChanges
 import erp.access.domain.profileRules
@@ -42,6 +43,7 @@ import erp.access.domain.ruleChanges
 import erp.access.domain.staleRecord
 import erp.access.domain.teamChanges
 import erp.access.domain.validatePermissionKey
+import erp.access.domain.validateRuleRequirements
 import erp.access.domain.validateRules
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ParameterKind
@@ -228,6 +230,56 @@ class AdministrationRulesTest {
             "Marque Custos de produção e materiais e Nomes dos responsáveis em Ordens de produção para Corrigir conferência",
             corrector.message,
         )
+    }
+
+    /**
+     * Terceiro dia, T1-01: na ficha da pessoa, a regra que deixa uma ação ou um campo valendo sem o que ele exige, no mesmo
+     * alcance, é recusada como no perfil; o que já faltava antes da gravação (um perfil antigo, a ficha legada) não a impede.
+     */
+    @Test fun personalRulesComeWithWhatTheyRequireInTheirScope() {
+        val nothing = { _: String, _: String? -> false }
+        fun allow(key: String, sector: String? = null) = PersonRule(key, sector, Decision.ALLOW)
+        fun deny(key: String, sector: String? = null) = PersonRule(key, sector, Decision.DENY)
+        fun refusal(rules: List<PersonRule>, inherited: (String, String?) -> Boolean = nothing, prior: List<PersonRule> = emptyList()) =
+            assertThrows<DomainError.Invalid> { validateRuleRequirements(rules, prior, inherited) }.message
+        // O Sérgio: Conferir kits na unidade inteira sem o Consultar de Ordens.
+        assertEquals("Marque Consultar em Ordens de produção para Conferir kits", refusal(listOf(allow("orders.receive"))))
+        validateRuleRequirements(listOf(allow("orders.open"), allow("orders.receive")), emptyList(), nothing)
+        val supervisor = AdminProfile(id(), "Supervisor", "", "unit", setOf("orders.open"), 1)
+        validateRuleRequirements(listOf(allow("orders.receive")), emptyList(), inheritedRight(supervisor, emptyList()))
+        // Negar o que uma ação herdada exige a deixaria sem valer; negar as duas, não.
+        val stock = setOf("stock.open", "stock.write", "stock.data.costs", "stock.data.people")
+        val keeper = inheritedRight(AdminProfile(id(), "Estoque", "", "unit", stock, 1), emptyList())
+        assertEquals("Marque Nomes dos responsáveis em Estoque para Lançar estoque", refusal(listOf(deny("stock.data.people")), keeper))
+        validateRuleRequirements(listOf(deny("stock.data.people"), deny("stock.write")), emptyList(), keeper)
+        // Num setor, a consulta vem da equipe do setor ou do perfil por setor com equipe nele; a negação da unidade vale nele.
+        val painting = AdminTeam(id(), "Pintura", "pintura", setOf("board.open"), emptySet(), 1)
+        val member = inheritedRight(null, listOf(painting))
+        validateRuleRequirements(listOf(allow("board.report", "pintura")), emptyList(), member)
+        assertEquals("Marque Consultar em Kanban para Apontar produção", refusal(listOf(allow("board.report", "corte")), member))
+        assertEquals(
+            "Marque Consultar em Kanban para Apontar produção",
+            refusal(listOf(allow("board.report", "pintura"), deny("board.open")), member),
+        )
+        val production = AdminProfile(id(), "Produção", "", "sectors", setOf("board.open"), 1)
+        val withTeam = inheritedRight(production, listOf(painting.copy(rights = emptySet())))
+        validateRuleRequirements(listOf(allow("board.report", "pintura")), emptyList(), withTeam)
+        assertEquals(
+            "Marque Consultar em Kanban para Apontar produção",
+            refusal(listOf(allow("board.report", "pintura")), inheritedRight(production, emptyList())),
+        )
+        // No setor só conta o que vale num setor; o que faltava antes da gravação não a impede.
+        val old = inheritedRight(AdminProfile(id(), "Antigo", "", "unit", setOf("stock.open", "stock.write"), 1), listOf(painting))
+        validateRuleRequirements(listOf(allow("board.report", "pintura")), emptyList(), old)
+        validateRuleRequirements(listOf(allow("orders.receive"), allow("board.open")), listOf(allow("orders.receive")), nothing)
+        assertEquals(
+            "Marque Consultar em Ordens de produção para Conferir kits",
+            refusal(listOf(allow("orders.receive")), nothing, listOf(allow("board.report"))),
+        )
+        // O administrador alcança tudo: as regras dele não pedem nada.
+        val rules = listOf(allow("orders.receive"))
+        PersonInput("Ana", administrator = true, rules = rules).validateRequirements(emptyList(), nothing)
+        invalid { PersonInput("Ana", rules = rules).validateRequirements(emptyList(), nothing) }
     }
 
     /** Dia na fábrica, R1-03: no histórico, a regra do perfil por setor vale nos setores das equipes, não na unidade inteira. */

@@ -56,6 +56,11 @@ class PersonInput(
         validateRules(rules, sectors)
     }
 
+    /** Terceiro dia, T1-01: as regras com o que cada ação e cada campo exigem ([validateRuleRequirements]); o administrador tem tudo. */
+    fun validateRequirements(prior: List<PersonRule>, inherited: (String, String?) -> Boolean) {
+        if (!administrator) validateRuleRequirements(rules, prior, inherited)
+    }
+
     /** Uma conta nova nasce com login e senha temporária. */
     fun requireCredentials() = ensure(trimmedLogin.isNotEmpty() && temporaryPassword != null) {
         "Informe um login e uma senha temporária entre $PASSWORD_MIN e $PASSWORD_MAX caracteres"

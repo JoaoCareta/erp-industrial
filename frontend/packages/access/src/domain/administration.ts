@@ -195,6 +195,26 @@ export function setAllowed(
   return applyRule(rules, scope.key, scope.sectorId, value === base ? "" : decisionOf(value));
 }
 
+/**
+ * A caixa [key] da ficha da pessoa marcada ou desmarcada no alcance [sectorId]: como no perfil ([toggledRight]), marcar
+ * traz o que ela exige e desmarcar tira o que a exige, no mesmo alcance; só muda a regra das caixas que mudaram, sobre o
+ * que o perfil e as equipes dão ([base]) (terceiro dia, T1-01).
+ */
+export function toggledRules(
+  module: AccessModule,
+  rules: Rule[],
+  scope: { key: string; sectorId: string | null },
+  base: (key: string) => boolean,
+) {
+  const { key, sectorId } = scope;
+  const keys = [...module.actions, ...module.fields].map((option) => option.key);
+  const before = keys.filter((k) => isAllowed(rules, k, sectorId, base(k)));
+  const after = toggledRight(module, before, key);
+  return keys
+    .filter((k) => before.includes(k) !== after.includes(k))
+    .reduce((next, k) => setAllowed(next, { key: k, sectorId }, after.includes(k), base(k)), rules);
+}
+
 function decisionOf(allowed: boolean) {
   return allowed ? "allow" : "deny";
 }

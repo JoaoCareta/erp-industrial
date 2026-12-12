@@ -4,6 +4,7 @@ import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
 import erp.access.domain.MembershipChange
 import erp.access.domain.PersonInput
+import erp.access.domain.inheritedRight
 import erp.access.domain.personChanges
 import erp.access.domain.personId
 import erp.access.domain.replayedCreation
@@ -61,12 +62,18 @@ class PersonAdministrationService(
         disableLogin.invoke()
     }
 
-    /** Valida a ficha contra os setores, as equipes e o perfil da fábrica e devolve a pessoa atual, se existir. */
+    /**
+     * Valida a ficha contra os setores, as equipes e o perfil da fábrica e devolve a pessoa atual, se existir; as regras vêm
+     * com o que exigem, sobre o que o perfil e as equipes já dão (terceiro dia, T1-01).
+     */
     private fun validated(plant: PlantId, id: UUID, input: PersonInput): AdminPerson? {
         input.validate(gate.sectorIds(plant))
-        if (!teams.teams(plant).map { it.id }.containsAll(input.teamIds)) notFound("Equipe não encontrada")
-        input.profileId?.let { requireProfile(plant, it) }
-        return existing(plant, id)
+        val all = teams.teams(plant)
+        if (!all.map { it.id }.containsAll(input.teamIds)) notFound("Equipe não encontrada")
+        val profile = input.profileId?.let { requireProfile(plant, it) }
+        val existing = existing(plant, id)
+        input.validateRequirements(existing?.rules.orEmpty(), inheritedRight(profile, all.filter { it.id in input.teamIds }))
+        return existing
     }
 
     private fun requireProfile(plant: PlantId, profile: UUID) = profiles.profile(plant, profile) ?: notFound("Perfil não encontrado")

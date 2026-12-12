@@ -45,6 +45,40 @@ fun validateRequirements(rights: Collection<String>) {
     }
 }
 
+/**
+ * Terceiro dia, T1-01: na ficha da pessoa, as exigências do perfil ([validateRequirements]) valem no alcance de cada regra
+ * (a unidade inteira ou um setor): a regra não deixa uma ação ou um campo valendo sem o que ele exige. [inherited] diz o
+ * que vale no alcance sem regra pessoal ([inheritedRight]); o que já faltava com as regras de antes ([prior]), como um
+ * perfil antigo ou a ficha legada materializada, não é desta gravação e não a impede.
+ */
+fun validateRuleRequirements(rules: List<PersonRule>, prior: List<PersonRule>, inherited: (String, String?) -> Boolean) {
+    for (sector in rules.map { it.sectorId }.distinct()) {
+        val before = unmetIn(prior, sector, inherited)
+        val refusal = unmetIn(rules, sector, inherited).firstOrNull { it !in before }
+        ensure(refusal == null) { refusal.orEmpty() }
+    }
+}
+
+/** As recusas do que vale no [sector] sem o que exige; num setor, só o que vale num setor, como a tela o mostra. */
+private fun unmetIn(rules: List<PersonRule>, sector: String?, inherited: (String, String?) -> Boolean): List<String> {
+    fun granted(key: String): Boolean {
+        val rule = rules.find { it.key == key && it.sectorId == sector } ?: rules.find { it.key == key && it.sectorId == null }
+        return rule?.let { it.decision == Decision.ALLOW } ?: inherited(key, sector)
+    }
+    return PermissionCatalog.keys.filter { (sector == null || PermissionCatalog.bySector(it)) && granted(it) }
+        .mapNotNull { PermissionCatalog.unmet(it, ::granted) }
+}
+
+/**
+ * O que vale para a pessoa sem regra pessoal, como a [Authority] decide: o perfil da unidade inteira em qualquer alcance;
+ * num setor, também as equipes dela nesse setor e, com equipe nele, o perfil por setor.
+ */
+fun inheritedRight(profile: AdminProfile?, teams: List<AdminTeam>): (String, String?) -> Boolean = { key, sector ->
+    val rights = profile?.rights.orEmpty()
+    profile?.scope == ProfileScope.UNIT.key && key in rights ||
+        teams.any { it.sectorId == sector && (key in it.rights || key in rights) }
+}
+
 /** Mudanças de regra para auditoria: cada escopo alterado com a decisão anterior e a nova (`inherit` quando ausente). */
 fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<String, String>> {
     val previous = before.associate { (it.key to it.sectorId) to it.decision }

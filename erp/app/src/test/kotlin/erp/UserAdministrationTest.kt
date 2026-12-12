@@ -562,6 +562,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"admin.open","decision":"allow"}]"""), 400)
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"board.open","sectorId":"inexistente","decision":"allow"}]"""), 400)
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"board.open","decision":"maybe"}]"""), 400)
+        // Terceiro dia, T1-01: a ação sem o Consultar do módulo no mesmo alcance não vale e é recusada.
+        attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"orders.receive","decision":"allow"}]"""), 400)
         attempt(admin, base.replace("\"teamIds\":[]", """ "teamIds":["${UUID.randomUUID()}"]"""), 404)
         verifyNoInteractions(identity)
     }
