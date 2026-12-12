@@ -11395,6 +11395,7 @@ export interface components {
             reserved?: number;
             /** Format: int64 */
             returned?: number;
+            opened?: boolean;
             /** Format: int64 */
             physical?: number;
         };

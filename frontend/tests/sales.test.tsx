@@ -632,6 +632,29 @@ test("a correção do inventário abaixo do comprometido diz o mínimo e marca o
   );
 });
 
+/** Terceiro dia, Q1-06: o inventário inicial registrado com 0 também conta como registrado, e a tela diz o porquê. */
+test("o inventário inicial de saldo 0 já registrado é recusado com a frase e o campo marcado", async () => {
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") throw new ApiError(409, "Inventário inicial já registrado");
+    if (path === "sales/products")
+      return [{ productId: "p", name: "Vila", balance: { opening: 0, opened: true, physical: 0, available: 0 } }];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: shipper });
+  fireEvent.change(await screen.findByLabelText("Produto do inventário", { exact: true }), { target: { value: "p" } });
+  fireEvent.change(screen.getByLabelText("Saldo inicial", { exact: true }), { target: { value: "4" } });
+  fireEvent.submit(
+    checkNotNull(screen.getByRole("button", { name: "Registrar inventário", hidden: true }).closest("form"), "form"),
+  );
+  expect(
+    await screen.findByText(
+      "O inventário inicial deste produto já foi registrado (0 kits); a correção é com a administração.",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Produto do inventário", { exact: true }).getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
 /** Dia na fábrica, A1-37: cada recusa de Vendas diz o número que falta, marca o campo e não envia; a do servidor tem ponto. */
 test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto", async () => {
   const balance = {

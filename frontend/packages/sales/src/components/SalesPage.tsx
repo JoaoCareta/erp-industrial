@@ -87,7 +87,7 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
               { name: "productId", label: "Produto do inventário", options },
               { name: "quantity", label: "Saldo inicial", kind: "integer", min: "0" },
             ]}
-            check={openingTaken(new Map(products.map((p) => [p.productId, p.balance.opening])))}
+            check={openingTaken(new Map(products.map((p) => [p.productId, p.balance])))}
             submit={(id, v) => registerOpening(api, id, String(v.productId), v.quantity)}
             done={refresh}
           />
