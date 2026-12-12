@@ -267,8 +267,11 @@ interface ProductionOrders {
 
 /** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */
 interface SeparationRoute {
-    /** Os [kits] separados cabem na 1ª etapa do produto, no que falta ao lote da OS; sem roteiro do produto, sempre. */
-    fun requireSeparable(plant: PlantId, id: UUID, kits: Int)
+    /**
+     * Os [kits] separados, com as prontas que tiram das que a OS guarda ([held], por peça), cabem na 1ª etapa do produto, no que
+     * falta ao lote da OS; sem roteiro do produto, sempre. Devolve os kits que a 1ª etapa já tomou, que a separação grava (R2-07).
+     */
+    fun requireSeparable(plant: PlantId, id: UUID, kits: Int, held: Map<UUID, Int>): Int
 
     /** A 1ª etapa do produto ainda tem parados os kits que a [separation] não entregou; sem roteiro do produto, sempre. */
     fun requireCancellable(plant: PlantId, id: UUID, separation: UUID)

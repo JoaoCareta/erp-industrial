@@ -123,15 +123,15 @@ class OrderService(
 
     /**
      * As peças das OS de kits ([OrderParts]): as concluídas ([ProductionOrder.completedParts]) e as que os kits montaram
-     * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS, conferidos ou, com roteiro do produto, embalados
-     * ([ReceiptPolicy.routed]), e as prontas do estoque que as OS abertas guardam ([ProductionOrder.heldParts]). Uma peça de
-     * montagem entra na última etapa; a OS de intermediário abastece só o material na conferência.
+     * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS, conferidos ou, com roteiro do produto, tomados pela
+     * 1ª etapa dele ([ReceiptPolicy.routed]), e as prontas do estoque que as OS abertas guardam ([ProductionOrder.heldParts]).
+     * Uma peça de montagem entra na última etapa; a OS de intermediário abastece só o material na conferência.
      */
     override fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts> {
         val lots = lots(group, plant)
         return orderParts(
             ProductionOrder.completedParts(lots.orders, lots.progress, lots.partsOf),
-            ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.partsOf),
+            ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.separations, lots.partsOf),
             lots.held(),
         )
     }
@@ -178,13 +178,9 @@ class StockOrderNumbers(private val orders: OrderRepository) : OrderNumbers {
 @Service
 class SeparatedKitRoute(private val orders: OrderRepository, private val reports: StageReports, private val assembly: AssemblyStock) :
     SeparationRoute {
-    override fun requireSeparable(plant: PlantId, id: UUID, kits: Int) =
-        SeparatedKits.requireSeparable(orders.required(plant, id), reports.forOrder(plant, id), assembly.forOrder(plant, id), kits)
+    override fun requireSeparable(plant: PlantId, id: UUID, kits: Int, held: Map<UUID, Int>) =
+        SeparatedKits.requireSeparable(assembly.separated(plant, orders.required(plant, id)), reports.forOrder(plant, id), kits, held)
 
-    override fun requireCancellable(plant: PlantId, id: UUID, separation: UUID) = SeparatedKits.requireCancellable(
-        orders.required(plant, id),
-        reports.forOrder(plant, id),
-        assembly.forOrder(plant, id),
-        separation,
-    )
+    override fun requireCancellable(plant: PlantId, id: UUID, separation: UUID) =
+        SeparatedKits.requireCancellable(assembly.separated(plant, orders.required(plant, id)), reports.forOrder(plant, id), separation)
 }

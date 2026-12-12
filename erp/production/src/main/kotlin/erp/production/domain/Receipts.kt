@@ -17,33 +17,89 @@ private const val NOT_FINISHED = "A conferência passa do que a última etapa do
 /**
  * A separação do Planejamento na OS com roteiro do produto (A2-31): os kits separados entram na 1ª etapa dele
  * ([RoutingProgress.balances]), passam pelo roteiro como os da OS e só chegam à conferência embalados. Sem roteiro do produto, a
- * separação monta o kit e ele vai direto à conferência ([ReceiptPolicy.unchecked]).
+ * separação monta o kit e ele vai direto à conferência ([ReceiptPolicy.unchecked]). A separação grava o que a OS tinha quando foi
+ * feita (R2-07): as prontas que tirou dela ([Separation.held]) e os kits que a 1ª etapa já tinha tomado
+ * ([Separation.assembledBefore]); a OS lê as separações dela em [ProductionOrder.separations].
  */
 object SeparatedKits {
     /** Os kits das [separations]: a ativa inteira, a cancelada no que chegou a conferir. */
-    fun of(separations: List<Separation>): Long = separations.sumOf { (if (it.cancelled) it.consumed else it.quantity).toLong() }
+    fun of(separations: List<Separation>): Long = separations.sumOf { kits(it) }
 
-    /** Os [kits] novos cabem na 1ª etapa do produto: o lote menos o que as peças da OS e as [separations] já trouxeram. */
-    fun requireSeparable(order: ProductionOrder, reports: List<StageReport>, separations: List<Separation>, kits: Int) {
-        val before = entry(order.withSeparations(separations), reports)?.fromStock ?: return
-        val after = entry(order.withSeparations(separations + Separation(UUID(0, 0), kits, 0, false)), reports)?.fromStock ?: return
-        ensureNoConflict(after - before == kits.toLong()) {
+    private fun kits(separation: Separation) = (if (separation.cancelled) separation.consumed else separation.quantity).toLong()
+
+    /**
+     * Os kits de cada uma das [separations] que a 1ª etapa do roteiro do produto já tomou, dos [taken] por ela (R2-07): ela toma
+     * primeiro os kits separados que esperam nela, mas só os que tomou depois de a separação existir, na ordem das separações.
+     */
+    fun used(separations: List<Separation>, taken: Long): Map<UUID, Long> {
+        var end = 0L
+        return separations.filter { kits(it) > 0 }.associate { separation ->
+            val start = maxOf(separation.assembledBefore.toLong(), end)
+            end = start + kits(separation)
+            separation.id to (taken - start).coerceIn(0, kits(separation))
+        }
+    }
+
+    /**
+     * As prontas da peça [index] da OS que as [separations] tiraram dela (R2-07): as da ativa, e as dos kits que a cancelada
+     * conferiu. Elas não fecham kits da OS nem ficam guardadas para ela; a OS antiga sem a peça gravada não tem.
+     */
+    fun held(order: ProductionOrder, separations: List<Separation>, index: Int): Long {
+        val piece = order.pieces[index]
+        val part = piece.partId ?: return 0
+        return separations.sumOf {
+            val held = (it.held[part] ?: 0).toLong()
+            if (it.cancelled) minOf(held, it.consumed.toLong() * piece.perKit) else held
+        }
+    }
+
+    /** A 1ª etapa do roteiro do produto ([steps]) com os kits [entering] das separações que ainda esperam nela ("N do estoque"). */
+    internal fun waiting(order: ProductionOrder, entering: Long, steps: List<StepBalance>): List<StepBalance> {
+        val first = steps.first()
+        val waiting = entering - used(order.separations, first.done).values.sum()
+        return listOf(first.copy(fromStock = waiting.coerceIn(0, maxOf(0, first.available)))) + steps.drop(1)
+    }
+
+    /**
+     * Os [kits] novos, com as prontas [held] que tiram da OS, cabem na 1ª etapa do produto: no lote, além do que as peças da OS
+     * fecham e as separações dela já trouxeram. Devolve os kits que a 1ª etapa já tomou; sem roteiro do produto, zero.
+     */
+    fun requireSeparable(order: ProductionOrder, reports: List<StageReport>, kits: Int, held: Map<UUID, Int>): Int {
+        val taken = entry(order, reports)?.done?.toInt() ?: return 0
+        val after = order.withSeparations(order.separations + Separation(UUID(0, 0), kits, 0, false, taken, held))
+        val room = maxOf(0, order.quantity - RoutingProgress.kits(after, reports) - of(order.separations))
+        ensureNoConflict(room >= kits) {
             val step = "A etapa ${order.productSteps.first().name}"
-            when (val room = after - before) {
+            when (room) {
                 0L -> "$step já tem os kits do lote inteiro desta OS"
                 1L -> "$step só recebe mais 1 kit nesta OS"
                 else -> "$step só recebe mais $room kits nesta OS"
             }
         }
+        return taken
     }
 
-    /** Cancelar a separação [id] tira da 1ª etapa do produto os kits que ela ainda não entregou: a etapa precisa tê-los parados. */
-    fun requireCancellable(order: ProductionOrder, reports: List<StageReport>, separations: List<Separation>, id: UUID) {
-        val after = separations.map { if (it.id == id) it.copy(cancelled = true) else it }
-        val entry = entry(order.withSeparations(after), reports) ?: return
-        ensureNoConflict(entry.available >= 0) {
+    /**
+     * Cancelar a separação [id] da [order] tira da 1ª etapa do produto os kits que ela ainda não entregou: a etapa não pode ter
+     * tomado nenhum kit dela (R2-07) e precisa ter os outros parados.
+     */
+    fun requireCancellable(order: ProductionOrder, reports: List<StageReport>, id: UUID) {
+        val entry = entry(order, reports) ?: return
+        val after = entry(order.withSeparations(order.separations.map { if (it.id == id) it.copy(cancelled = true) else it }), reports)
+        ensureNoConflict((used(order.separations, entry.done)[id] ?: 0) == 0L && (after?.available ?: 0) >= 0) {
             "A etapa ${order.productSteps.first().name} já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
         }
+    }
+
+    /**
+     * Dos [kits] de uma conferência (ou do acréscimo da recontagem), os que podem ser das separações da [order]: sem roteiro do
+     * produto, todos; com ele, só os kits separados que a 1ª etapa já tomou e nenhuma conferência levou (R2-07).
+     */
+    fun checkable(order: ProductionOrder, reports: List<StageReport>, kits: Int): Int {
+        val entry = entry(order, reports) ?: return kits
+        val used = used(order.separations, entry.done)
+        val open = order.separations.filterNot { it.cancelled }.sumOf { maxOf(0, (used[it.id] ?: 0) - it.consumed) }
+        return minOf(kits.toLong(), open).toInt()
     }
 
     /** A 1ª etapa do roteiro do produto; nula sem ele. */
@@ -70,22 +126,24 @@ object ReceiptPolicy {
     /**
      * Kits que o roteiro da própria OS montou, e cujas peças saem do estoque de peças: os conferidos ([received]) sem os que
      * voltaram de terceiros ([returned]) e os que as [separations] montaram, que saem por elas; e, com roteiro do produto, os que
-     * a última etapa dele embalou ([packed]), conferidos ou não: a conferência corrigida para menos devolve o kit a "por
-     * conferir", e as peças dele não voltam a ser soltas (A2-30). Dos embalados saem os que vieram das separações, que levam as
-     * peças delas (A2-31).
+     * a 1ª etapa dele tomou ([taken]), conferidos ou não: o kit montado não volta a ser peças soltas, nem a conferência corrigida
+     * para menos as devolve (A2-30, R2-07). Dos tomados saem os das separações ([SeparatedKits.used]), que levam as peças delas.
      */
-    fun routed(received: Int, returned: Long, separations: List<Separation>, packed: Long): Long =
-        maxOf(0, received - returned - separations.sumOf { it.consumed.toLong() }, packed - SeparatedKits.of(separations))
+    fun routed(received: Int, returned: Long, separations: List<Separation>, taken: Long): Long = maxOf(
+        0,
+        received - returned - separations.sumOf { it.consumed.toLong() },
+        taken - SeparatedKits.used(separations, taken).values.sum(),
+    )
 
     /**
-     * Kits que a última etapa do roteiro do produto terminou, pelo concluído em cada etapa ([progress]); sem roteiro do produto,
-     * nenhum: o kit se forma na conferência.
+     * Kits que a 1ª etapa do roteiro do produto tomou, pelo apontado em cada etapa ([progress]); sem roteiro do produto, nenhum:
+     * o kit se forma na conferência.
      */
-    fun packed(order: ProductionOrder, progress: List<StepTotal>): Long =
-        progress.filter { it.piece == order.pieces.size && it.step == order.productSteps.lastIndex }.sumOf { it.amount }
+    fun taken(order: ProductionOrder, progress: List<StepTotal>): Long =
+        progress.filter { order.productSteps.isNotEmpty() && it.piece == order.pieces.size && it.step == 0 }.sumOf { it.amount }
 
     /**
-     * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]), as [separations] e o concluído
+     * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]), as [separations] e o apontado
      * em cada etapa ([progress]) dela.
      */
     fun routed(
@@ -95,8 +153,8 @@ object ReceiptPolicy {
         separations: Map<UUID, List<Separation>>,
         progress: Map<UUID, List<StepTotal>>,
     ): Map<UUID, Long> = orders.associate { order ->
-        val packed = packed(order, progress[order.id].orEmpty())
-        order.id to routed(received[order.id] ?: 0, returned[order.id] ?: 0, separations[order.id].orEmpty(), packed)
+        val taken = taken(order, progress[order.id].orEmpty())
+        order.id to routed(received[order.id] ?: 0, returned[order.id] ?: 0, separations[order.id].orEmpty(), taken)
     }
 
     /** Intermediário: o que o roteiro terminou ([finished]) além do que as conferências [entries] aprovaram e perderam. */

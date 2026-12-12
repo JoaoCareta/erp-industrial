@@ -296,9 +296,9 @@ class AssemblyStockService(private val separations: Separations) : AssemblyStock
     override fun lockParts(plant: PlantId, parts: Collection<UUID>) = separations.touchParts(plant, parts.sorted())
 
     @Transactional(propagation = MANDATORY)
-    override fun create(plant: PlantId, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor): Separation {
-        separations.insert(plant, order, key, quantity, parts, actor)
-        return Separation(key, quantity, 0, false)
+    override fun create(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation {
+        separations.insert(plant, order, separation, parts, actor)
+        return separation
     }
 
     @Transactional(propagation = MANDATORY)

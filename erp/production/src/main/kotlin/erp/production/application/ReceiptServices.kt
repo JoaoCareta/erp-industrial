@@ -15,6 +15,7 @@ import erp.production.domain.ReceiptPolicy
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.RoutingProgress
+import erp.production.domain.SeparatedKits
 import erp.production.domain.recountConflict
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
@@ -127,7 +128,8 @@ class ReceiptService(
         }
         if (!accepted) return current
         receipts.insert(plant, order.id, request, quantity, actor, actorName)
-        assembly.receive(plant, order.id, request, quantity)
+        val separated = SeparatedKits.checkable(assembly.separated(plant, order), reports.forOrder(plant, order.id), quantity)
+        assembly.receive(plant, order.id, request, quantity, separated)
         finished.receive(plant, order.productId, quantity)
         if (!external) events.publishEvent(KitsReceived(plant, order.id, quantity, 0))
         return balance(plant, order.view())
@@ -179,6 +181,7 @@ class RecountService(
     private val finished: FinishedStock,
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
+    private val reports: StageReports,
     private val events: ApplicationEventPublisher,
 ) {
     fun history(plant: PlantId, order: UUID?, state: RecountState?, cursor: String?): Page<Correction> =
@@ -246,8 +249,10 @@ class RecountService(
         revise(plant, order, recount)
     }
 
+    /** O acréscimo da recontagem só vai às separações com os kits delas que já passaram pela 1ª etapa do produto (R2-07). */
     private fun revise(plant: PlantId, order: ProductionOrder, recount: KitRecount) {
-        assembly.receive(plant, order.id, recount.receiptId, recount.counted, recount.delta)
+        val separated = SeparatedKits.checkable(assembly.separated(plant, order), reports.forOrder(plant, order.id), recount.delta)
+        assembly.receive(plant, order.id, recount.receiptId, recount.counted, separated)
         receipts.revise(plant, order.id, recount.receiptId, recount.counted)
     }
 

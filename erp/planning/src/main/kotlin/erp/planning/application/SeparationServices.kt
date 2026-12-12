@@ -55,19 +55,24 @@ class SeparationService(
         }
     }
 
-    /** O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. */
+    /**
+     * O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. A separação tira
+     * primeiro as prontas que a OS guarda, depois as livres, e grava as que tirou da OS (R2-07).
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun separate(group: GroupId, plant: PlantId, id: UUID, key: UUID, kits: Int, actor: Actor): Separation {
         val order = orders.lock(plant, id)
         val selections = assembly.forOrder(plant, id)
         selections.firstOrNull { it.id == key }?.let { return AssemblyRules.replayed(it, kits) }
         AssemblyRules.requireSeparable(order, orders.receivedKits(plant, id), selections, kits)
-        route.requireSeparable(plant, id, kits)
         val parts = parts(group, order)
+        val held = orders.heldParts(group, plant, id)
+        val fromHeld = AssemblyRules.fromHeld(kits, parts, held)
+        val separation = Separation(key, kits, 0, false, route.requireSeparable(plant, id, kits, fromHeld), fromHeld)
         assembly.lockParts(plant, parts.keys)
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
-        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), orders.heldParts(group, plant, id))
-        return assembly.create(plant, id, key, kits, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
+        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held)
+        return assembly.create(plant, id, separation, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
 
     /** A peça de cada linha da OS, por kit; a OS antiga sem a peça gravada a lê da ficha publicada. */

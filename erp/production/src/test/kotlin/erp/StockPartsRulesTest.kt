@@ -70,9 +70,9 @@ class StockPartsRulesTest {
     }
 
     /**
-     * A2-26 (dia na fábrica): as prontas que a OS aberta recebeu do estoque ficam com ela até os kits do roteiro as levarem,
-     * depois do concluído na última etapa, ou a separação dela usá-las primeiro; a peça parada numa etapa não conta, e a OS
-     * encerrada não guarda nada.
+     * A2-26 e R2-07 (dia na fábrica): as prontas que a OS aberta recebeu do estoque ficam com ela até os kits do roteiro as
+     * levarem, depois do concluído na última etapa, ou a separação dela tirá-las da OS (as que ela gravou); a peça parada numa
+     * etapa não conta, e a OS encerrada não guarda nada.
      */
     @Test fun anOpenOrderHoldsTheReadyPartsItsKitsHaveNotTaken() {
         val received = order.copy(stockParts = listOf(stock(3, 5), stock(1, 4)))
@@ -84,9 +84,12 @@ class StockPartsRulesTest {
         assertEquals(mapOf(part to 3L), held(received, 97))
         assertEquals(mapOf(part to 0L), held(received, 100))
         // A separação aberta de 2 kits e a cancelada que já montou 1 usam 3 das 5; a cancelada sem montar devolve as dela.
-        val separated = listOf(Separation(UUID.randomUUID(), 2, 0, false), Separation(UUID.randomUUID(), 4, 1, true))
+        val open = Separation(UUID.randomUUID(), 2, 0, false, held = mapOf(part to 2))
+        val separated = listOf(open, Separation(UUID.randomUUID(), 4, 1, true, held = mapOf(part to 4)))
         assertEquals(mapOf(part to 2L), held(received, 0, separated))
-        assertEquals(mapOf(part to 0L), held(received, 0, separated + Separation(UUID.randomUUID(), 9, 0, false)))
+        assertEquals(mapOf(part to 0L), held(received, 0, separated + Separation(UUID.randomUUID(), 9, 0, false, held = mapOf(part to 2))))
+        // A separação que tirou as peças do livre não leva as que a OS guarda (R2-07).
+        assertEquals(mapOf(part to 5L), held(received, 0, listOf(Separation(UUID.randomUUID(), 2, 0, false))))
         assertEquals(emptyMap<UUID, Long>(), held(order, 0))
         assertNull(held(received.copy(closedAt = now), 0))
     }
@@ -105,7 +108,7 @@ class StockPartsRulesTest {
         assertEquals(emptyMap<UUID, Long>(), left(received, 100))
         assertEquals(mapOf(part to 5L), left(order, 90))
         assertEquals(mapOf(part to 3L), left(received, 97, listOf(Separation(UUID.randomUUID(), 2, 0, false))))
-        assertEquals(mapOf(part to 2L), left(received, 97, listOf(Separation(UUID.randomUUID(), 2, 1, false))))
+        assertEquals(mapOf(part to 2L), left(received, 97, listOf(Separation(UUID.randomUUID(), 2, 1, false, held = mapOf(part to 2)))))
     }
 
     /**
@@ -117,7 +120,7 @@ class StockPartsRulesTest {
         val received = order.copy(pieces = listOf(panel, box), stockParts = listOf(stock(3, 5)))
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 1, 95), StepTotal(received.id, 0, 2, 90)))
         fun assembled(on: ProductionOrder, kits: Long) =
-            ProductionOrder.assembledParts(listOf(on), progress, mapOf(on.id to kits)) { emptyList() }
+            ProductionOrder.assembledParts(listOf(on), progress, mapOf(on.id to kits), emptyMap()) { emptyList() }
         assertEquals(mapOf(part to 40L), assembled(received, 40))
         assertEquals(mapOf(part to 95L), assembled(received, 100))
         assertEquals(emptyMap<UUID, Long>(), assembled(received, 0))
@@ -125,7 +128,7 @@ class StockPartsRulesTest {
         // Sem apontamento, só as prontas do estoque; cada peça conta só os apontamentos dela, e a de zero por kit não entra.
         assertEquals(
             mapOf(part to 5L),
-            ProductionOrder.assembledParts(listOf(received), emptyMap(), mapOf(received.id to 40L)) {
+            ProductionOrder.assembledParts(listOf(received), emptyMap(), mapOf(received.id to 40L), emptyMap()) {
                 emptyList()
             },
         )
@@ -136,27 +139,27 @@ class StockPartsRulesTest {
     }
 
     /**
-     * A2-30 (dia na fábrica): com roteiro do produto, o kit embalado leva as peças, conferido ou não; corrigir a conferência para
-     * menos não as devolve, nem a separação depois dele. Sem roteiro do produto, o kit se forma na conferência: os conferidos
-     * sem os de terceiros e os das separações.
+     * A2-30 e R2-07 (dia na fábrica): com roteiro do produto, o kit que a 1ª etapa dele tomou leva as peças, embalado ou não,
+     * conferido ou não; corrigir a conferência para menos não as devolve, nem a separação depois dele. Sem roteiro do produto, o
+     * kit se forma na conferência: os conferidos sem os de terceiros e os das separações.
      */
     @Test fun packedKitsTakeTheirPartsWhetherCheckedOrNot() {
-        fun routed(received: Int, packed: Long, returned: Long = 0, separations: List<Separation> = emptyList()) =
-            ReceiptPolicy.routed(received, returned, separations, packed)
-        assertEquals(19L, routed(received = 0, packed = 19))
-        assertEquals(19L, routed(received = 8, packed = 19))
+        fun routed(received: Int, taken: Long, returned: Long = 0, separations: List<Separation> = emptyList()) =
+            ReceiptPolicy.routed(received, returned, separations, taken)
+        assertEquals(19L, routed(received = 0, taken = 19))
+        assertEquals(19L, routed(received = 8, taken = 19))
         val separated = listOf(Separation(UUID.randomUUID(), 6, 5, false))
-        // A2-31: os 6 kits separados passam pelo roteiro do produto; dos 19 embalados, só 13 levam peças da OS.
-        assertEquals(13L, routed(received = 0, packed = 19, returned = 2, separations = separated))
-        assertEquals(10L, routed(received = 17, packed = 3, returned = 2, separations = separated))
-        assertEquals(3L, routed(received = 10, packed = 0, returned = 2, separations = separated))
-        assertEquals(0L, routed(received = 4, packed = 0, returned = 2, separations = separated))
+        // A2-31: os 6 kits separados passam pelo roteiro do produto; dos 19 que a Montagem tomou, só 13 levam peças da OS.
+        assertEquals(13L, routed(received = 0, taken = 19, returned = 2, separations = separated))
+        assertEquals(10L, routed(received = 17, taken = 3, returned = 2, separations = separated))
+        assertEquals(3L, routed(received = 10, taken = 0, returned = 2, separations = separated))
+        assertEquals(0L, routed(received = 4, taken = 0, returned = 2, separations = separated))
         val packing = order.copy(productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
         val steps = listOf(StepTotal(order.id, 0, 2, 30), StepTotal(order.id, 1, 0, 25), StepTotal(order.id, 1, 1, 20))
-        assertEquals(20L, ReceiptPolicy.packed(packing, steps + StepTotal(order.id, 0, 1, 50)))
-        assertEquals(0L, ReceiptPolicy.packed(order, steps))
+        assertEquals(25L, ReceiptPolicy.taken(packing, steps + StepTotal(order.id, 0, 1, 50)))
+        assertEquals(0L, ReceiptPolicy.taken(order, steps))
         val progress = mapOf(order.id to steps)
-        assertEquals(mapOf(order.id to 20L), ReceiptPolicy.routed(listOf(packing), mapOf(order.id to 10), emptyMap(), emptyMap(), progress))
+        assertEquals(mapOf(order.id to 25L), ReceiptPolicy.routed(listOf(packing), mapOf(order.id to 10), emptyMap(), emptyMap(), progress))
         assertEquals(mapOf(order.id to 10L), ReceiptPolicy.routed(listOf(order), mapOf(order.id to 10), emptyMap(), emptyMap(), progress))
         assertEquals(mapOf(order.id to 0L), ReceiptPolicy.routed(listOf(order), emptyMap(), emptyMap(), emptyMap(), emptyMap()))
     }
