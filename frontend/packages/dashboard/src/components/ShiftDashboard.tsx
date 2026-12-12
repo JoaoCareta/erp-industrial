@@ -22,6 +22,32 @@ function PeriodResult({ value, reload }: Readonly<{ value: ShiftEvent[] | "error
   return <PeriodEvents events={value} />;
 }
 
+type ManagementProps = {
+  metrics: ReturnType<typeof dashboardAccess>["metrics"];
+  query: string;
+  refresh: number;
+  /** O período recusado: a Gestão não consulta e diz que espera um válido. */
+  waiting: boolean;
+};
+
+/** Os indicadores de Gestão do período ([query]); com o período recusado, a Gestão diz que espera um (Terceiro dia, T1-14). */
+function Management({ metrics, query, refresh, waiting }: Readonly<ManagementProps>) {
+  return (
+    <>
+      <h2>Gestão</h2>
+      {waiting ? (
+        <p>Os indicadores da Gestão aguardam um período válido.</p>
+      ) : (
+        <div className="shift-grid">
+          {metrics.map((metric) => (
+            <ManagementIndicator key={metric} metric={metric} query={query} refresh={refresh} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** O que falta nas datas antes de consultar. */
 const periodProblem = (ordered: boolean) => (ordered ? "O período máximo é de 1 ano." : "Confira as datas do período.");
 
@@ -42,7 +68,8 @@ export function ShiftDashboard() {
   const valid = ordered && withinYear(from, until);
   const query = new URLSearchParams({ from, until }).toString();
   const result = useRead<ShiftEvent[]>(api, valid && !periodNotice ? "dashboard?" + query : null, refresh);
-  // O período que o servidor recusa (fora de 2000 a 2100) mostra o motivo junto das datas; o painel fica de pé.
+  // O período que o servidor recusa (fora de 2000 a 2100) mostra o motivo junto das datas; o painel fica de pé. As datas
+  // ficam marcadas e a Gestão diz que espera um período válido, em vez de sumir (Terceiro dia, T1-14).
   const notice = valid ? result.refusal : periodProblem(ordered);
   return (
     <div className="shift-dashboard">
@@ -63,6 +90,7 @@ export function ShiftDashboard() {
               <input
                 type="date"
                 value={from}
+                aria-invalid={Boolean(notice)}
                 onInput={(e) => setFrom(e.currentTarget.value)}
                 onChange={(e) => setFrom(e.target.value)}
               />
@@ -72,6 +100,7 @@ export function ShiftDashboard() {
               <input
                 type="date"
                 value={until}
+                aria-invalid={Boolean(notice)}
                 onInput={(e) => setUntil(e.currentTarget.value)}
                 onChange={(e) => setUntil(e.target.value)}
               />
@@ -81,19 +110,10 @@ export function ShiftDashboard() {
           {notice ? (
             <p role={result.refusal ? "alert" : undefined}>{notice}</p>
           ) : (
-            <>
-              <PeriodResult value={result.value} reload={result.reload} />
-              {visible.length > 0 && (
-                <>
-                  <h2>Gestão</h2>
-                  <div className="shift-grid">
-                    {visible.map((metric) => (
-                      <ManagementIndicator key={metric} metric={metric} query={query} refresh={refresh} />
-                    ))}
-                  </div>
-                </>
-              )}
-            </>
+            <PeriodResult value={result.value} reload={result.reload} />
+          )}
+          {visible.length > 0 && (
+            <Management metrics={visible} query={query} refresh={refresh} waiting={Boolean(notice)} />
           )}
         </>
       )}
