@@ -34,3 +34,6 @@ data class LotDispatched(override val plant: PlantId, val shipmentId: UUID, val 
 
 /** Um complemento repôs perdas de um lote com o terceiro. */
 data class LotSupplemented(override val plant: PlantId, val shipmentId: UUID, val quantity: Int) : PlantEvent
+
+/** O lote foi encerrado com a perda: liberado pelas [returned] peças devolvidas, sem repor o que se perdeu. */
+data class LotClosed(override val plant: PlantId, val shipmentId: UUID, val returned: Int) : PlantEvent

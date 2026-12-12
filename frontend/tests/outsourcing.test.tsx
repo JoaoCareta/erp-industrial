@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { OutsourcingPage } from "../packages/outsourcing/src";
 import { ApiError } from "../packages/shared/src/api/http";
@@ -226,4 +226,90 @@ test("cada registro deixa uma confirmação só: a remessa não repete a do form
   expect(await screen.findByText("Complemento do lote 1 registrado.")).toBeTruthy();
   expect(screen.queryByText("Retorno do lote 1 registrado.")).toBeNull();
   expect(screen.queryByText("Registro confirmado.")).toBeNull();
+});
+
+/** Terceiro dia, Q1-11: 5 kits a R$ 0,80, 4 voltaram e 1 se perdeu; nada com o terceiro e a reposição não vem. */
+const withLoss = {
+  ...lot,
+  quantity: 5,
+  unitPrice: "0.80",
+  delivered: 4,
+  pending: 1,
+  withPartner: 0,
+  releaseOnCompletion: true,
+  serviceOnReturned: "3.20",
+  deliveries: [
+    { id: "d1", date: "2026-12-03", returned: 3, lost: 1, note: "Quebra" },
+    { id: "d2", date: "2026-12-04", returned: 1, lost: 0, note: "Última" },
+  ],
+  supplements: [],
+};
+
+const closing = (shown: object, writes = true) => {
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return { ...shown, pending: 0, releasedOn: "2026-12-12" };
+    if (path === "outsourcing/summary") return [];
+    if (path.startsWith("outsourcing/")) return shown;
+    return path === "outsourcing" ? { items: [shown], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage lotId="lot" />, { api, actions: writes ? ["outsourcing.write"] : [] });
+  return api;
+};
+
+test("encerrar com a perda: confirma dizendo o valor das devolvidas e envia o encerramento do lote", async () => {
+  const api = closing(withLoss);
+  fireEvent.click(await screen.findByRole("button", { name: "Encerrar com a perda" }));
+  expect(screen.getByRole("heading", { name: "Encerrar o lote 1 com a perda?", hidden: true })).toBeTruthy();
+  expect(screen.getByText(/O lote será liberado pelo que voltou: 4 kits · R\$ 3,20\./)).toBeTruthy();
+  expect(screen.getByText(/Não voltou 1 kit, e a reposição não virá/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Manter lote aberto", hidden: true }));
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+  fireEvent.click(screen.getByRole("button", { name: "Encerrar com a perda" }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar encerramento", hidden: true }));
+  });
+  expect(api).toHaveBeenCalledWith(expect.stringMatching(/^outsourcing\/lot\/closure\/[0-9a-f-]{36}$/), "PUT");
+  expect(await screen.findByText("Lote 1 encerrado com a perda.")).toBeTruthy();
+});
+
+test("encerrar com a perda só aparece com a regra valendo e a permissão de escrita", async () => {
+  const hidden = [
+    { shown: { ...withLoss, withPartner: 1 }, writes: true },
+    { shown: { ...withLoss, delivered: 0, deliveries: [], serviceOnReturned: "0.00" }, writes: true },
+    { shown: { ...withLoss, releasedOn: "2026-12-12", pending: 0 }, writes: true },
+    { shown: { ...withLoss, releaseOnCompletion: false }, writes: true },
+    { shown: { ...withLoss, delivered: 5 }, writes: true },
+    { shown: withLoss, writes: false },
+  ];
+  for (const { shown, writes } of hidden) {
+    closing(shown, writes);
+    expect(await screen.findByText("Detalhe do lote")).toBeTruthy();
+    await vi.waitFor(() => expect(screen.getByText("Entregas recebidas")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Encerrar com a perda" })).toBeNull();
+    cleanup();
+  }
+});
+
+test("encerrar com a perda recusado pelo servidor mostra o motivo, e o lote encerrado diz o valor liberado", async () => {
+  const refused = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") throw new ApiError(409, "Lote encerrado");
+    if (path === "outsourcing/summary") return [];
+    if (path.startsWith("outsourcing/")) return withLoss;
+    return path === "outsourcing" ? { items: [withLoss], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage lotId="lot" />, { api: refused, actions: ["outsourcing.write"] });
+  fireEvent.click(await screen.findByRole("button", { name: "Encerrar com a perda" }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar encerramento", hidden: true }));
+  });
+  expect(await screen.findByText("Encerramento recusado. Lote encerrado.")).toBeTruthy();
+  cleanup();
+  closing({ ...withLoss, pending: 0, releasedOn: "2026-12-12" });
+  expect(await screen.findByText("Encerrado com a perda: R$ 3,20 liberados em 12/12/2026")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Encerrar com a perda" })).toBeNull();
+  expect(screen.queryByText("Repor perdas do lote 1")).toBeNull();
+  cleanup();
+  // Sem permissão de valores, o lote diz só que o serviço foi liberado.
+  closing({ ...withLoss, pending: 0, releasedOn: "2026-12-12", unitPrice: null, serviceOnReturned: null });
+  expect(await screen.findByText("Encerrado com a perda: serviço liberado em 12/12/2026")).toBeTruthy();
 });

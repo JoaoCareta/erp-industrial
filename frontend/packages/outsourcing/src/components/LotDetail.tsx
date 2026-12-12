@@ -8,6 +8,7 @@ import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { registerReturn, registerSupplement } from "../api";
 import {
+  canCloseWithLoss,
   completion,
   lost,
   paymentText,
@@ -17,6 +18,7 @@ import {
   type ContractUnit,
   type Shipment,
 } from "../domain/lots";
+import { CloseWithLoss } from "./CloseWithLoss";
 
 export function LotQuantities({
   unit,
@@ -184,6 +186,9 @@ export function LotDetail({
             done={refresh}
           />
         </details>
+      </EntryArea>
+      <EntryArea open={canWrite && canCloseWithLoss(lot)}>
+        <CloseWithLoss lot={lot} refresh={refresh} focus={focus} />
       </EntryArea>
     </article>
   );

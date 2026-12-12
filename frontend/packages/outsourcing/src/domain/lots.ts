@@ -133,13 +133,44 @@ export function completion(lot: Shipment): string {
   return shareOf(lot.delivered, lot.quantity);
 }
 
+/** O lote liberado antes de voltar tudo: encerrado com a perda (Terceiro dia, Q1-11). */
+const closedWithLoss = (lot: Shipment) => lot.releasedOn !== null && lot.delivered < lot.quantity;
+
+/**
+ * "Encerrar com a perda" vale para o lote por conclusão ainda aberto em que nada está com o terceiro e ao menos uma peça voltou
+ * (Terceiro dia, Q1-11); é a regra de `ExternalLot.closeWithLoss`, que o servidor confere.
+ */
+export const canCloseWithLoss = (lot: Shipment) =>
+  lot.releaseOnCompletion &&
+  lot.releasedOn === null &&
+  lot.withPartner === 0 &&
+  lot.delivered > 0 &&
+  lot.delivered < lot.quantity;
+
+/** O que a confirmação diz: o que volta, o valor liberado (quando visível) e o que não volta e deixa de poder voltar. */
+export function closingText(lot: Shipment): string {
+  const unit = (n: number) => n + " " + unitOf(lot.contractUnit, n);
+  const value = lot.serviceOnReturned == null ? "" : " · " + money(lot.serviceOnReturned);
+  return (
+    "O lote será liberado pelo que voltou: " +
+    unit(lot.delivered) +
+    value +
+    ". " +
+    (lot.pending === 1 ? "Não voltou " : "Não voltaram ") +
+    unit(lot.pending) +
+    ", e a reposição não virá. Depois de encerrar, o lote não recebe retorno nem complemento."
+  );
+}
+
 /** Pagamento: valor integral liberado na conclusão, ou serviço pago sobre as peças devolvidas. Sem valor visível, só a data. */
 export function paymentText(lot: Shipment): string | null {
   if (lot.releasedOn) {
-    const amount = lot.unitPrice == null ? null : priceOf(lot.unitPrice, lot.quantity);
-    return (
-      (amount === null ? "Serviço liberado" : currency(amount) + " liberados") + " em " + formatDate(lot.releasedOn)
-    );
+    const paid = closedWithLoss(lot);
+    const units = paid ? lot.delivered : lot.quantity;
+    const amount = lot.unitPrice == null ? null : priceOf(lot.unitPrice, units);
+    const when = " em " + formatDate(lot.releasedOn);
+    if (amount === null) return paid ? "Encerrado com a perda: serviço liberado" + when : "Serviço liberado" + when;
+    return (paid ? "Encerrado com a perda: " : "") + currency(amount) + " liberados" + when;
   }
   if (lot.releaseOnCompletion) return "A liberação aguarda a conclusão do lote.";
   if (lot.serviceOnReturned == null) return null;
