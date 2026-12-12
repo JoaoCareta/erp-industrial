@@ -77,8 +77,14 @@ class PlanningRulesTest {
         assertFalse(available.needsRestock(physical = BigDecimal("1"), available = BigDecimal("6"), consumed = BigDecimal("1")))
         val physical = RestockQuery.of(day, day, "physical", null, null)
         assertNull(physical.offset)
-        assertTrue(physical.needsRestock(physical = BigDecimal("3"), available = BigDecimal("9"), consumed = BigDecimal("3")))
-        assertFalse(physical.needsRestock(physical = BigDecimal("4"), available = BigDecimal("0"), consumed = BigDecimal("3")))
+        // Terceiro dia, T2-02: sem limite, a regra do Resumo semanal e do Painel: repõe só com o saldo abaixo do consumo do
+        // período, e 0 contra 0 é saldo suficiente. Com limite, o saldo igual ou abaixo dele: o consumo digitado como limite
+        // reproduz a planilha (0 contra 0 repõe).
+        assertTrue(physical.needsRestock(physical = BigDecimal("2.99"), available = BigDecimal("9"), consumed = BigDecimal("3")))
+        assertFalse(physical.needsRestock(physical = BigDecimal("3"), available = BigDecimal("0"), consumed = BigDecimal("3.00")))
+        assertFalse(physical.needsRestock(physical = BigDecimal.ZERO, available = BigDecimal.ZERO, consumed = BigDecimal.ZERO))
+        val sheet = RestockQuery.of(day, day, "physical", BigDecimal.ZERO, null)
+        assertTrue(sheet.needsRestock(physical = BigDecimal.ZERO, available = BigDecimal.ONE, consumed = BigDecimal.ZERO))
         assertEquals(
             Instant.parse("2026-11-19T23:59:59.999999Z") to Instant.parse("2026-11-20T23:59:59.999999Z"),
             physical.window(ZoneOffset.UTC),

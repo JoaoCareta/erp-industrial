@@ -7430,7 +7430,7 @@ export interface paths {
                     until: string;
                     basis?: string;
                     material: string;
-                    /** @description Omitir para comparar com o consumo do período, inclusive na igualdade. */
+                    /** @description Omitir para repor só com o saldo abaixo do consumo do período (0 contra 0 é saldo suficiente); informado, repõe com o saldo igual ou abaixo dele. */
                     threshold?: number;
                     /** @description Deslocamento de simulação em minutos. Sem ele, vale o calendário da fábrica (America/Sao_Paulo por padrão). */
                     offset?: number;

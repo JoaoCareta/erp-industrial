@@ -40,9 +40,15 @@ class RestockQuery private constructor(
     fun window(zone: ZoneId): Pair<Instant, Instant> = from.atStartOfDay(zone).toInstant().minusNanos(MICROSECOND_NANOS) to
         until.plusDays(1).atStartOfDay(zone).toInstant().minusNanos(MICROSECOND_NANOS)
 
-    /** Precisa repor quando o saldo da base não passa do limite informado ou, sem ele, do consumo do período. */
-    fun needsRestock(physical: BigDecimal, available: BigDecimal, consumed: BigDecimal): Boolean =
-        (if (basis == RestockBasis.AVAILABLE) available else physical) <= (threshold ?: consumed)
+    /**
+     * Precisa repor quando o saldo da base não passa do limite informado ou, sem ele, fica abaixo do consumo do período, a regra
+     * do Resumo semanal e do Painel: 0 contra 0 é saldo suficiente (terceiro dia, T2-02, decisão do usuário). O consumo
+     * digitado como limite reproduz a planilha (aba 9, F:G), em que a igualdade repõe.
+     */
+    fun needsRestock(physical: BigDecimal, available: BigDecimal, consumed: BigDecimal): Boolean {
+        val balance = if (basis == RestockBasis.AVAILABLE) available else physical
+        return threshold?.let { balance <= it } ?: (balance < consumed)
+    }
 
     companion object {
         /** [offset] em minutos, como o navegador informa. */
