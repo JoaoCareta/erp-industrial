@@ -19,9 +19,15 @@ def check_order_pdf(path: Path, order_number: str) -> None:
         width, height = float(page.mediabox.width), float(page.mediabox.height)
         assert abs(width - 595) < 2 and abs(height - 842) < 2, f"Page {number} is not A4: {width} × {height}"
         text = compact(page.extract_text())
-        assert heading in text, f"Missing order or V1 heading on page {number}"
-        assert compact("Peça Por kit No lote Roteiro Assinatura") in text, f"Missing routing columns on page {number}"
+        # A tabela do roteiro começa onde a fonte do sistema a deixa: a página só com o cabeçalho da OS não a tem.
+        if compact("Peça Por kit No lote Roteiro Assinatura") in text:
+            assert heading in text, f"Missing order or V1 heading on page {number}"
+        else:
+            assert compact(f"{order_number}") in text and compact("Ficha técnica V1") in text, (
+                f"Missing order number or V1 on page {number}"
+            )
         texts.append(text)
+    assert any(compact("Peça Por kit No lote Roteiro Assinatura") in text for text in texts), "No routing table printed"
 
     all_text = "\n".join(texts)
     for line in (
