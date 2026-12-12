@@ -10822,6 +10822,9 @@
             "type": "integer",
             "format": "int64"
           },
+          "opened": {
+            "type": "boolean"
+          },
           "physical": {
             "type": "integer",
             "format": "int64"

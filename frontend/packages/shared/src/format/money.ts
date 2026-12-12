@@ -107,14 +107,16 @@ export const discounted = (cents: number, bps: number) => portion(cents, WHOLE_B
 
 /**
  * Texto de um campo em reais: ponto vira vírgula, só dígitos e uma vírgula, no máximo [places] casas (duas; quatro na
- * quantidade de matéria-prima da ficha, ADR 0018).
+ * quantidade de matéria-prima da ficha, ADR 0018). O "-" é cortado em todo campo, menos nos que pedem [keepSign] e
+ * recusam o negativo com a frase (os do canal de venda, Terceiro dia, Q1-05).
  */
-export function moneyText(raw: string, places = CENT_DIGITS): string {
+export function moneyText(raw: string, places = CENT_DIGITS, keepSign = false): string {
+  const sign = keepSign && raw.trimStart().startsWith("-") ? "-" : "";
   const [whole, ...rest] = raw
     .replaceAll(".", ",")
     .replace(/[^\d,]/g, "")
     .split(",");
-  return rest.length ? whole + "," + rest.join("").slice(0, places) : whole;
+  return sign + (rest.length ? whole + "," + rest.join("").slice(0, places) : whole);
 }
 
 /** Rascunho de um campo em reais enquanto se digita: `10,` vira `10.` e a vírgula final continua na tela. */

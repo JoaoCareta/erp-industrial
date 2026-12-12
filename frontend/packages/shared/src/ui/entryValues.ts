@@ -78,6 +78,26 @@ export function textRefusal(fields: EntryField[], raw: Raw): EntryRefusal | null
   return null;
 }
 
+/**
+ * O que o navegador barra pelo `required`, `min` e `max` do campo, dito pela tela: a bolha dele não marca o campo nem diz a
+ * data ou o número que cabe (Terceiro dia, T1-11 e Q1-08). Sem violação, ou com outra (formato), não há recusa.
+ */
+export function boundsRefusal(
+  field: EntryField,
+  v: Pick<ValidityState, "valueMissing" | "rangeOverflow" | "rangeUnderflow">,
+  min = "",
+  max = "",
+): EntryRefusal | null {
+  const date = field.kind === "date";
+  const what = date ? "uma data" : "um número";
+  const shown = (bound: string) => (date ? formatDate(bound) : bound);
+  let text = "";
+  if (v.valueMissing) text = field.options ? "escolha uma opção" : "informe " + what;
+  else if (v.rangeOverflow) text = "informe " + what + " até " + shown(max);
+  else if (v.rangeUnderflow) text = "informe " + what + " a partir de " + shown(min);
+  return text ? { name: field.name, text: field.label + ": " + text + "." } : null;
+}
+
 /** Converte os textos do formulário. Devolve `null` quando um decimal é inválido. */
 export function convertEntry(fields: EntryField[], raw: Raw): EntryValues | null {
   const values: EntryValues = {};

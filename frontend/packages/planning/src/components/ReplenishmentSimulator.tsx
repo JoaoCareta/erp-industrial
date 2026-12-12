@@ -28,13 +28,18 @@ export function ReplenishmentSimulator() {
   const [path, setPath] = useState<string | null>(null);
   const [threshold, setThreshold] = useState<string | null>(null);
   const result = useRead<ReplenishmentResult>(api, path);
+  // A recusa do servidor vale para o período simulado: mudar uma data a tira e a marca das datas sai (Terceiro dia, Q2-02).
+  const [edited, setEdited] = useState(false);
+  const refused = result.refusal !== null && !edited;
   return (
     <section>
       <h2>Reposição de matéria-prima</h2>
       <form
         className="replenishment-form"
+        onChange={() => setEdited(true)}
         onSubmit={(e) => {
           e.preventDefault();
+          setEdited(false);
           const query = new URLSearchParams(
             Array.from(new FormData(e.currentTarget), ([k, v]) => [k, typeof v === "string" ? v : ""]),
           );
@@ -59,10 +64,10 @@ export function ReplenishmentSimulator() {
           </select>
         </label>
         <label>
-          De <input name="from" defaultValue={week.from} type="date" required />
+          De <input name="from" defaultValue={week.from} type="date" required aria-invalid={refused || undefined} />
         </label>
         <label>
-          Até <input name="until" defaultValue={week.until} type="date" required />
+          Até <input name="until" defaultValue={week.until} type="date" required aria-invalid={refused || undefined} />
         </label>
         <label>
           Saldo de referência{" "}
@@ -77,11 +82,10 @@ export function ReplenishmentSimulator() {
         <button type="submit">Simular reposição</button>
       </form>
       {materials.value === "error" && <ReadError retry={materials.reload} />}
-      {result.value === "error" ? (
+      {result.value === "error" && !(edited && result.refusal !== null) && (
         <ReadError retry={result.reload} refusal={result.refusal} />
-      ) : (
-        result.value && <Result value={result.value} threshold={threshold} />
       )}
+      {result.value && result.value !== "error" && <Result value={result.value} threshold={threshold} />}
     </section>
   );
 }

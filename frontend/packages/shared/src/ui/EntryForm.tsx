@@ -7,6 +7,7 @@ import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
 import {
   convertEntry,
+  boundsRefusal,
   decimalRefusal,
   sentence,
   textRefusal,
@@ -44,6 +45,15 @@ function parser(fields: Fields) {
       ? (raw as Intent)
       : null;
 }
+
+const attr = (control: Element, name: string) => control.getAttribute(name) ?? undefined;
+
+/** O primeiro campo que o navegador barra; lê `validity`, porque `:invalid` e `checkValidity` disparam outro `invalid`. */
+const firstInvalid = (form: HTMLFormElement) =>
+  Array.from(form.elements).find(
+    (el): el is HTMLInputElement | HTMLSelectElement =>
+      (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) && !el.validity.valid,
+  );
 
 function read(form: HTMLFormElement, fields: EntryField[]): Raw {
   const data = new FormData(form);
@@ -151,16 +161,22 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const screenRefusal = (base: Raw) =>
     decimalRefusal(fieldsAt(fields, base), base) ?? textRefusal(fieldsAt(fields, base), base) ?? props.check?.(base);
   /**
-   * O navegador barra o envio pelo `min` e pelo `max` do campo antes do `onSubmit`, só com a bolha dele. Quando a tela sabe a
-   * recusa desse mesmo campo (a data antes da venda, os kits acima do que cabe), ela sai no lugar da bolha, com o porquê e o
-   * campo marcado (Terceiro dia, T1-11).
+   * O navegador barra o envio (campo vazio, `min`, `max`, formato) antes do `onSubmit`, só com a bolha do primeiro campo
+   * inválido. Quando a tela sabe a recusa desse campo (a data antes da venda, os kits acima do que cabe, a data vazia),
+   * ela sai no lugar da bolha, com o porquê, o campo marcado e o foco nele (Terceiro dia, T1-11 e Q1-08).
    */
-  const explain = (e: React.FormEvent<HTMLInputElement>) => {
-    const { form, name } = e.currentTarget;
-    const refusal = form && screenRefusal(read(form, shownFields));
-    if (refusal?.name !== name) return;
+  const explain = (e: React.FormEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { form } = e.currentTarget;
+    const lead = form && firstInvalid(form);
+    const field = shownFields.find((f) => f.name === lead?.name);
+    if (!form || !lead || !field) return;
+    const own = screenRefusal(read(form, shownFields));
+    const refusal =
+      own?.name === field.name ? own : boundsRefusal(field, lead.validity, attr(lead, "min"), attr(lead, "max"));
+    if (!refusal) return;
     e.preventDefault();
     refuse(refusal);
+    lead.focus();
   };
   async function send(form: HTMLFormElement) {
     const intent = pending ?? createIntent(props, read(form, shownFields));

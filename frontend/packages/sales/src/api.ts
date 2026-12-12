@@ -7,6 +7,8 @@ export type FinishedProduct = {
   name: string;
   balance: {
     opening: number;
+    /** O inventário inicial já foi registrado, mesmo com 0 kits. */
+    opened: boolean;
     produced: number;
     sold: number;
     physical: number;

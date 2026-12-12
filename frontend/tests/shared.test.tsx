@@ -85,6 +85,16 @@ describe("decimal", () => {
   });
 });
 
+/** Terceiro dia, Q1-05: o "-" só é mantido onde o campo pede (o canal, que recusa o negativo com frase); o padrão o corta. */
+test("o texto em reais corta o sinal de menos, a não ser que o campo peça para mantê-lo na frente", () => {
+  expect(moneyText("-5")).toBe("5");
+  expect(moneyText("-5", 2, true)).toBe("-5");
+  expect(moneyText("  -0,5", 2, true)).toBe("-0,5");
+  expect(moneyText("5-", 2, true)).toBe("5");
+  expect(moneyText("-", 2, true)).toBe("-");
+  expect(moneyText("-1.234", 2, true)).toBe("-1,23");
+});
+
 describe("preço em uso", () => {
   test("mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado", () => {
     const price = { unitPrice: "1234.5", source: "purchase", date: "2026-12-05" } as const;

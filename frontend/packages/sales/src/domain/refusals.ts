@@ -16,17 +16,20 @@ export const available = (count: number, disputed = 0) =>
     : "") +
   ".";
 
-/** O inventário inicial é lançado uma vez por produto; o que já tem saldo inicial só se corrige pela administração. */
+/**
+ * O inventário inicial é lançado uma vez por produto, mesmo com 0 kits ([opened] vem do servidor, não do saldo); o que já
+ * foi registrado só se corrige pela administração (Terceiro dia, Q1-06).
+ */
 export const openingTaken =
-  (openings: Map<string, number>): Check =>
+  (openings: Map<string, { opened: boolean; opening: number }>): Check =>
   (values) => {
-    const opening = openings.get(values.productId) ?? 0;
-    return opening > 0
+    const taken = openings.get(values.productId);
+    return taken?.opened
       ? {
           name: "productId",
           text:
             "O inventário inicial deste produto já foi registrado (" +
-            kits(opening) +
+            kits(taken.opening) +
             "); a correção é com a administração.",
         }
       : null;

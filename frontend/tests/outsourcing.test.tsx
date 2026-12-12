@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { OutsourcingPage } from "../packages/outsourcing/src";
 import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { DEFAULT_TIME_ZONE, formatDate, todayIn } from "../packages/shared/src/format/dates";
 
 const lot = {
   id: "lot",
@@ -133,6 +134,31 @@ test("o retorno antes do envio ou acima do que está com o terceiro é recusado 
   await send("2026-12-05", "1", "1");
   expect(screen.getByText("Devolvidas e perdas passam do que está com o terceiro: até 1 kit.")).toBeTruthy();
   expect(screen.getByLabelText("Devolvidas").getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
+test("a data do retorno vazia ou futura diz o porquê e marca o campo, sem a bolha do navegador", async () => {
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") throw new Error("não envia");
+    if (path === "outsourcing/summary") return [];
+    return path === "outsourcing" ? { items: [lot], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage />, { api, actions: ["outsourcing.write"] });
+  const date = await screen.findByLabelText<HTMLInputElement>("Data do retorno");
+  fireEvent.change(screen.getByLabelText("Devolvidas"), { target: { value: "1" } });
+  fireEvent.change(screen.getByLabelText("Perda confirmada"), { target: { value: "0" } });
+  fireEvent.change(screen.getByLabelText("Observação"), { target: { value: "Conferido" } });
+  const attempt = async (value: string, text: string) => {
+    await act(async () => {
+      fireEvent.change(date, { target: { value } });
+      // O clique passa pela validação do navegador, que barra a data vazia ou fora da faixa: a recusa sai da tela (Terceiro dia, Q1-08).
+      fireEvent.click(screen.getByRole("button", { name: "Registrar retorno ou perda" }));
+    });
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(date.getAttribute("aria-invalid")).toBe("true");
+  };
+  await attempt("", "Data do retorno: informe uma data.");
+  await attempt("2099-01-01", "Data do retorno: informe uma data até " + formatDate(todayIn(DEFAULT_TIME_ZONE)) + ".");
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
 
