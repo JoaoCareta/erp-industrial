@@ -17,7 +17,6 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
-import erp.production.domain.recountConflict
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -32,6 +31,9 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
+
+/** O saldo do produto sem conta de acabados na fábrica: nenhum kit cobre a divergência. */
+private val NO_KITS = KitBalance(0, 0, 0)
 
 /** Conferência física: kits acabados entram no estoque de acabados e intermediários entram no razão de materiais. */
 @Service
@@ -54,7 +56,7 @@ class ReceiptService(
         return FinishedBalance.of(order.quantity, received, stock, lost)
     }
 
-    private fun balance(plant: PlantId, order: ProductionOrder, reported: List<StageReport> = reports.forOrder(plant, order.id)) =
+    private fun balance(plant: PlantId, order: ProductionOrder, reported: List<StageReport>) =
         order.output?.let { intermediates.balance(plant, order, it, reported) }
             ?: kits(plant, order.view(), ReceiptPolicy.lostKits(order, reported))
 
@@ -74,7 +76,7 @@ class ReceiptService(
     }
 
     /** Os kits que terceiros já devolveram prontos à OS [order]. */
-    private fun returned(plant: PlantId, order: UUID): Long = external.returnedKits(plant, listOf(order))[order] ?: 0
+    private fun returned(plant: PlantId, order: UUID): Long = external.returnedKits(plant, listOf(order)).getOrDefault(order, 0L)
 
     /** A OS com as etapas feitas por terceiros (R1-07): as devolvidas na última etapa terminam kits e unidades. */
     private fun routed(plant: PlantId, id: UUID, lock: Boolean = false) = external.routed(plant, orders.aggregate(plant, id, lock))
@@ -213,7 +215,7 @@ class RecountService(
     /** Os kits que as divergências abertas da OS ainda esperam no saldo do produto, o maior; nulo sem divergência aberta. */
     fun missing(plant: PlantId, id: UUID): Long? {
         val unreserved by lazy { finished.balance(plant, orders.aggregate(plant, id).productId).unreserved }
-        return recounts.page(plant, id, RecountState.PENDING, null).items.maxOfOrNull { it.recount.missing(unreserved) }
+        return recounts.page(plant, id, RecountState.PENDING, null).items.map { it.recount.missing(unreserved) }.maxOrNull()
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -239,7 +241,7 @@ class RecountService(
         recounts.insert(plant, id, key, recount, actor)
         book(plant, order, recount)
         events.publishEvent(ReceiptRecounted(plant, id, request.receiptId, request.counted))
-        return recounts.find(plant, id, key)?.view(plant, order) ?: recountConflict()
+        return stored(plant, id, key).view(plant, order)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -281,7 +283,7 @@ class RecountService(
     private fun StoredRecount.view(order: OrderView, stock: Map<UUID, KitBalance>) = Correction(
         id, orderId, recount.receiptId, recount.revision, recount.prior, recount.counted,
         recount.state, recount.reason, recount.resolution, actor, createdAt,
-        order.number, order.productName, recount.missing(stock[order.productId]?.unreserved ?: 0),
+        order.number, order.productName, recount.missing(stock.getOrDefault(order.productId, NO_KITS).unreserved),
     )
 
     @Suppress("NOTHING_TO_INLINE")

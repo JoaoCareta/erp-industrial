@@ -71,8 +71,8 @@ data class FinishedTotals(
     val stock: BigDecimal,
     val lost: Int,
     val missing: Long?,
-    val estimateMissing: Boolean = false,
-    val produced: Long = 0,
+    val estimateMissing: Boolean,
+    val produced: Long,
 ) {
     constructor(totals: ReceiptTotals, missing: Long?) : this(
         totals.balance.received,

@@ -3,7 +3,6 @@ package erp.production.domain
 import erp.production.api.OrderStatus
 import erp.production.api.StageReport
 import erp.shared.kernel.Keyed
-import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -111,7 +110,7 @@ object SeparatedKits {
 
     /** As prontas que a separação de [kits] tira da OS: das que ela guarda ([held]), até as dos kits, por peça. */
     private fun fromHeld(order: ProductionOrder, kits: Int, held: Map<UUID, Long>): Map<UUID, Int> = order.pieces
-        .mapNotNull { piece -> piece.partId?.let { it to minOf(held[it] ?: 0, kits.toLong() * piece.perKit).toInt() } }.toMap()
+        .mapNotNull { piece -> piece.partId?.let { it to minOf(held.getOrDefault(it, 0L), kits.toLong() * piece.perKit).toInt() } }.toMap()
 
     /**
      * Cancelar a separação [id] da [order] tira da 1ª etapa do produto os kits que ela ainda não entregou: a etapa não pode ter
@@ -119,8 +118,9 @@ object SeparatedKits {
      */
     fun requireCancellable(order: ProductionOrder, reports: List<StageReport>, id: UUID) {
         val entry = entry(order, reports) ?: return
-        val after = entry(order.withSeparations(order.separations.map { if (it.id == id) it.copy(cancelled = true) else it }), reports)
-        ensureNoConflict((used(order.separations, taken(entry))[id] ?: 0) == 0L && (after?.available ?: 0) >= 0) {
+        val cancelled = order.withSeparations(order.separations.map { if (it.id == id) it.copy(cancelled = true) else it })
+        val after = RoutingProgress.balances(cancelled, reports)[order.pieces.size].first()
+        ensureNoConflict(used(order.separations, taken(entry)).getOrDefault(id, 0L) == 0L && after.available >= 0) {
             "A etapa ${order.productSteps.first().name} já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
         }
     }
@@ -132,7 +132,7 @@ object SeparatedKits {
     fun checkable(order: ProductionOrder, reports: List<StageReport>, kits: Int): Int {
         val entry = entry(order, reports) ?: return kits
         val used = used(order.separations, taken(entry))
-        val open = order.separations.filterNot { it.cancelled }.sumOf { maxOf(0, (used[it.id] ?: 0) - it.consumed) }
+        val open = order.separations.filterNot { it.cancelled }.sumOf { maxOf(0, used.getOrDefault(it.id, 0L) - it.consumed) }
         return minOf(kits.toLong(), open).toInt()
     }
 
@@ -349,5 +349,3 @@ data class ReceiptRevision(
     val actor: String? = null,
     val receivedAt: String? = null,
 )
-
-fun recountConflict(): Nothing = conflict(RECOUNT_CONFLICT)

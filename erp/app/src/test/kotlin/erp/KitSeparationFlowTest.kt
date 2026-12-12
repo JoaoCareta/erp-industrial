@@ -201,7 +201,8 @@ class KitSeparationFlowTest @Autowired constructor(
 
     /**
      * R2-06: a OS de 2 kits recebeu do Estoque 8 das 12 Paredes e as guarda; o Planejamento diz quantas, e a separação de 1 kit
-     * as usa primeiro: as 4 livres seguem livres, e a capacidade segue em 1 kit, como a prévia mostra.
+     * as usa primeiro: as 4 livres seguem livres, e a capacidade segue em 1 kit, como a prévia mostra. A segunda separação usa
+     * as outras 4; cancelar a primeira devolve as dela à OS.
      */
     @Test fun theSeparationPreviewKnowsWhichPartsTheOrderHolds() {
         publish()
@@ -210,10 +211,15 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
         assertEquals(8L, choice(order)["held"][wall.toString()].longValue())
         assertEquals(2, choice(order)["remaining"].intValue())
-        send(separation(order, UUID.randomUUID()), mapOf("quantity" to 1))
+        val first = UUID.randomUUID()
+        send(separation(order, first), mapOf("quantity" to 1))
         assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
         assertEquals(4L, choice(order)["held"][wall.toString()].longValue())
         assertEquals(1, choice(order)["remaining"].intValue())
+        send(separation(order), mapOf("quantity" to 1))
+        assertEquals(listOf(0L, 0L), listOf(choice(order)["held"][wall.toString()].longValue(), choice(order)["remaining"].longValue()))
+        send("${separation(order, first)}/cancellation")
+        assertEquals(listOf(4L, 1L), listOf(choice(order)["held"][wall.toString()].longValue(), choice(order)["remaining"].longValue()))
     }
 
     /**
@@ -270,6 +276,8 @@ class KitSeparationFlowTest @Autowired constructor(
         send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
         val totals = read("$orders/$order/finished-receipts")
         assertEquals(listOf(1L, 2L, 1L, 2L), listOf("received", "remaining", "lost", "produced").map { totals[it].longValue() })
+        // A encerrada sai da separação; a liberada depois dela, sem peça nem apontamento, oferece o lote inteiro.
+        assertEquals(2, choice(released(2))["remaining"].intValue())
     }
 
     private companion object {

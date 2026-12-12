@@ -26,7 +26,6 @@ import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
-import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
@@ -573,7 +572,6 @@ class ProductionRulesTest {
         assertFalse(applied.resolves("Baixa", 0))
         assertEquals(0L, applied.missing(0))
         conflict { applied.resolves("Outra", 0) }
-        conflict { recountConflict() }
     }
 
     @Test fun stageLossLeavesTheStepWithoutReachingTheNextOne() {

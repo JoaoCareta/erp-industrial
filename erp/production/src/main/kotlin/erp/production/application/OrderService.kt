@@ -77,7 +77,7 @@ private class Lots(
 
     /** A sobra do lote da OS [id] ([ProductionOrder.leftoverParts]); a OS sem peça concluída nem recebida não tem sobra. */
     fun leftovers(id: UUID) = orders.find { it.id == id }
-        ?.let { ProductionOrder.leftoverParts(it, progress, kits, separations[id].orEmpty(), partsOf) }.orEmpty()
+        ?.let { ProductionOrder.leftoverParts(it, progress, kits, separations.getOrDefault(id, emptyList()), partsOf) }.orEmpty()
 }
 
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
@@ -146,7 +146,7 @@ class OrderService(
         val held = lots.held()
         val reported = reports.forOpenOrders(plant)
         return external.routed(plant, lots.orders.filter { it.status == OrderStatus.RELEASED }).associate { order ->
-            val parts = held[order.id].orEmpty()
+            val parts = held.getOrDefault(order.id, emptyMap())
             val separated = order.withSeparations(lots.separations[order.id].orEmpty())
             order.id to SeparableOrder(parts, SeparatedKits.room(separated, reported[order.id].orEmpty(), parts))
         }
