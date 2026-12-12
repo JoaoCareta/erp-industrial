@@ -14,17 +14,30 @@ const activeOptions = (items: Item[]) =>
 
 type TextInputProps = { label: string; value: string; max: number; set: (text: string) => void; invalid?: boolean };
 
-/** Os tetos repetem os do servidor (`CatalogRules`). */
+/** O que barra o campo, no tom da regra do servidor ("Informe código de até 40 caracteres…"); vazio quando vale. */
+export function textRefusal(label: string, value: string, max: number): string {
+  const field = label.toLowerCase();
+  if (!value.trim()) return "Informe " + field + ".";
+  if (value.length > max) return "Informe " + field + " de até " + max + " caracteres (tem " + value.length + ").";
+  return "";
+}
+
+/**
+ * Os tetos repetem os do servidor (`CatalogRules`). Só espaços ou acima do teto, o navegador barra o envio com a mensagem
+ * acima, e não com o balão genérico do formato; o texto colado longo não é cortado calado, fica marcado.
+ */
 export function TextInput({ label, value, max, set, invalid = false }: Readonly<TextInputProps>) {
+  const input = useRef<HTMLInputElement>(null);
+  const refusal = textRefusal(label, value, max);
+  useEffect(() => input.current?.setCustomValidity(refusal), [refusal]);
   return (
     <label>
       {label}{" "}
       <input
+        ref={input}
         required
-        pattern=".*\S.*"
-        maxLength={max}
         value={value}
-        aria-invalid={invalid}
+        aria-invalid={invalid || (value !== "" && refusal !== "")}
         onChange={(e) => set(e.target.value)}
       />
     </label>
@@ -192,11 +205,13 @@ export function useSaveFeedback() {
   return { feedback, saving, send, clear: () => setFeedback(null) };
 }
 
+/** O item fora de uso (Ativo desmarcado) aparece apagado e com "inativo", sem precisar abri-lo. */
 export function CatalogEntry({ item, selected, open }: Readonly<{ item: Item; selected: boolean; open: () => void }>) {
   return (
     <li>
-      <button aria-pressed={selected} onClick={open}>
+      <button aria-pressed={selected} className={item.value.active ? undefined : "catalog-inactive"} onClick={open}>
         {item.value.code} · {item.value.name}
+        {!item.value.active && " · inativo"}
       </button>
     </li>
   );

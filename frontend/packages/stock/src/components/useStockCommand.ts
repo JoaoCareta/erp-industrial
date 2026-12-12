@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useIdempotentCommand, type Outcome } from "@erp/shared/commands/useIdempotentCommand";
 import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
+import { sentence } from "@erp/shared/ui/entryValues";
 import { sendStockIntent } from "../api";
 import { parseStockIntent, type Balance, type Movement, type Operation } from "../domain/movements";
 
@@ -9,10 +10,10 @@ function outcomeNotice(outcome: Outcome<Balance>): string {
     case "confirmed":
       return "Movimento registrado.";
     case "refused":
-      return (
-        "O estoque mudou ou o lançamento foi recusado. " +
-        (outcome.error.serverMessage ?? "Confira o extrato atualizado.")
-      );
+      // Dia na fábrica, A1-25: o motivo do servidor vem sozinho, como frase; sem ele, o aviso genérico.
+      return outcome.error.serverMessage
+        ? sentence(outcome.error.serverMessage)
+        : "O estoque mudou ou o lançamento foi recusado. Confira o extrato atualizado.";
     case "unconfirmed":
       return "Não foi possível confirmar o lançamento. Reenvie para verificar o resultado.";
     default:
@@ -46,5 +47,15 @@ export function useStockCommand(materialId: string, unitId: string, balance: Bal
     if (outcome.status === "confirmed" || outcome.status === "refused") setSource(null);
     if (outcome.status !== "busy") setNotice(outcomeNotice(outcome));
   }
-  return { open: confirmed ? null : pending, pending, busy: command.busy, notice, source, confirm: setSource, send };
+  const clear = () => setNotice("");
+  return {
+    open: confirmed ? null : pending,
+    pending,
+    busy: command.busy,
+    notice,
+    source,
+    confirm: setSource,
+    send,
+    clear,
+  };
 }

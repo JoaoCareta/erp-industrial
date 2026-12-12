@@ -131,7 +131,7 @@ class EngineeringTest @Autowired constructor(
         val product = item(Kind.PRODUCT)
         publishRequest(product, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Furação")))), emptyList())).andExpect {
             status { isConflict() }
-            jsonPath("$.error") { value("Escolha o setor da etapa Furação") }
+            jsonPath("$.error") { value("Escolha o setor da etapa Furação.") }
         }
         val other = item(Kind.PRODUCT, ItemInput("OUTRO", "Outro"))
         publishRequest(other, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Furação", "inexistente")))), emptyList()))
@@ -159,7 +159,7 @@ class EngineeringTest @Autowired constructor(
                 content = node.toString()
             }.andExpect {
                 status { isBadRequest() }
-                jsonPath("$.error") { value(endsWith("use nomes de etapa com até 80 caracteres")) }
+                jsonPath("$.error") { value(endsWith("use nomes de etapa com até 80 caracteres.")) }
             }
         }
     }
@@ -180,7 +180,7 @@ class EngineeringTest @Autowired constructor(
         publishRequest(a, sheet(outB, outA)).andExpect { status { isOk() } }
         publishRequest(b, sheet(outA, outB)).andExpect {
             status { isConflict() }
-            jsonPath("$.error") { value("A ficha forma um ciclo com outra ficha publicada") }
+            jsonPath("$.error") { value("A ficha forma um ciclo com outra ficha publicada.") }
         }
     }
 
@@ -234,11 +234,11 @@ class EngineeringTest @Autowired constructor(
         remove("part/${spare.id}", leader).andExpect { status { isForbidden() } }
         remove("part/${part.id}", actor).andExpect {
             status { isConflict() }
-            jsonPath("$.error") { value("part está em uma ficha técnica. Desative o cadastro em vez de excluí-lo") }
+            jsonPath("$.error") { value("part está em uma ficha técnica. Desative o cadastro em vez de excluí-lo.") }
         }
         remove("category/${category.id}", actor).andExpect {
             status { isConflict() }
-            jsonPath("$.error") { value("category já foi usado em outros registros. Desative o cadastro em vez de excluí-lo") }
+            jsonPath("$.error") { value("category já foi usado em outros registros. Desative o cadastro em vez de excluí-lo.") }
         }
         remove("unit/${spare.id}", actor).andExpect { status { isNotFound() } }
         val before = db.one("select count(*) from access_audit where action='engineering.catalog.remove'", Int::class.java)
@@ -397,11 +397,11 @@ class EngineeringTest @Autowired constructor(
             request.contentType = MediaType.APPLICATION_JSON
             request.content = json.writeValueAsString(body)
         }
-        fun refused(result: ResultActionsDsl, message: String = "Informe no máximo 2 casas decimais") = result.andExpect {
+        fun refused(result: ResultActionsDsl, message: String = "Informe no máximo 2 casas decimais.") = result.andExpect {
             status { isBadRequest() }
             jsonPath("$.error") { value(message) }
         }
-        refused(mvc.post(path) { send(this, sheet("0.00375")) }, "Informe no máximo 4 casas decimais")
+        refused(mvc.post(path) { send(this, sheet("0.00375")) }, "Informe no máximo 4 casas decimais.")
         val draft: Draft = json.readValue(post("products/${product.id}/drafts", sheet("0.0037")))
         refused(mvc.put("$path/${draft.id}") { send(this, EditRequest(1, sheet("0.0037", "1.125"))) })
         sheets.create(GroupId("mundo-eduk"), product.id, sheet("0.00375"))

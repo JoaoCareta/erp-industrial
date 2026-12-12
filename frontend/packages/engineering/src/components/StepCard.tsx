@@ -1,10 +1,10 @@
-import React, { useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
+import React, { useContext, useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Catalog, Kind } from "../domain/catalog";
 import { withSector } from "../domain/sectorFields";
 import type { RouteStep } from "../domain/sheet";
 import { OutsideParameters } from "./OutsideParameters";
 import { SectorFields } from "./SectorFields";
-import { SectorSteps } from "./SectorSteps";
+import { SectorCheck, SectorSteps } from "./SectorSteps";
 
 type Props = {
   step: RouteStep;
@@ -20,16 +20,18 @@ type Props = {
 
 /**
  * Cartão de uma etapa: o setor que a executa e os campos que esse setor cadastrou; o que está gravado e o setor não tem
- * fica em "Fora do setor". Etapa sem setor não publica.
+ * fica em "Fora do setor". Etapa sem setor não publica: pedida a publicação, o "Setor" fica marcado com o pedido logo abaixo.
  */
 export function StepCard({ step, handle, update, remove, all, onCatalog, children }: Readonly<Props>) {
   const sectors = useContext(SectorSteps);
   const sector = sectors.find((s) => s.id === step.sectorId);
+  const refusal = useContext(SectorCheck) && !step.sectorId ? "Escolha o setor da etapa " + step.name : "";
+  const hint = useId();
   return (
     <li>
       <fieldset className="route-step">
         <legend>
-          <button type="button" title="Arraste ou use as setas do teclado" {...handle}>
+          <button type="button" title="Arraste ou use as setas ↑ e ↓ do teclado para mudar a ordem" {...handle}>
             {step.name}
           </button>
         </legend>
@@ -39,6 +41,9 @@ export function StepCard({ step, handle, update, remove, all, onCatalog, childre
         <label>
           Setor{" "}
           <select
+            data-sector
+            aria-invalid={refusal !== ""}
+            aria-describedby={refusal ? hint : undefined}
             value={step.sectorId ?? ""}
             onChange={(e) => update(withSector(step, e.target.value || null, sectors))}
           >
@@ -51,6 +56,11 @@ export function StepCard({ step, handle, update, remove, all, onCatalog, childre
             ))}
           </select>
         </label>
+        {refusal && (
+          <small id={hint} role="alert" className="field-refusal">
+            {refusal}
+          </small>
+        )}
         <SectorFields step={step} sector={sector} update={update} all={all} onCatalog={onCatalog}>
           {children}
         </SectorFields>

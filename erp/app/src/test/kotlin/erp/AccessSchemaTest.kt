@@ -1,13 +1,17 @@
 package erp
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.core.io.ClassPathResource
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.init.DatabasePopulatorUtils
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 import java.util.UUID
@@ -35,6 +39,46 @@ class AccessSchemaTest @Autowired constructor(private val db: JdbcTemplate) {
             assertEquals(1, grant())
             assertThrows<DuplicateKeyException> { grant() }
         }
+    }
+
+    /**
+     * Dia na fábrica, A1-10: o estorno do apontamento ganhou caixa própria. Quem tinha "Corrigir conferência" na unidade
+     * inteira (regra pessoal sem setor ou perfil da unidade) recebe "Estornar apontamento" na unidade inteira, com a mesma
+     * decisão; a correção num setor não valia e não é copiada. Rodar de novo não muda nada, e os perfis de demonstração da
+     * unidade que corrigem a conferência também estornam.
+     */
+    @Test fun whoCorrectedReceiptsKeepsReversingReports() {
+        val account = UUID.randomUUID()
+        db.update(
+            "insert into account (id,group_id,issuer,subject,name) values (?,'mundo-eduk','fixture',?,'Teste')",
+            account,
+            account.toString(),
+        )
+        db.update("insert into user_policy(plant_id,account_id) values('eduk',?)", account)
+        for (sector in listOf(null, "corte")) {
+            db.update(
+                "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values('eduk',?,'orders.correct',?,'deny')",
+                account,
+                sector,
+            )
+        }
+        val correction = ResourceDatabasePopulator(ClassPathResource("db/platform/V9__access_add_board_reverse.sql"))
+        repeat(2) { DatabasePopulatorUtils.execute(correction, checkNotNull(db.dataSource)) }
+        val rules = db.queryForList(
+            """select concat(coalesce(sector_id,'unidade'),':',decision) from person_rule
+                where account_id=? and permission_key='board.reverse'""",
+            String::class.java,
+            account,
+        )
+        assertEquals(listOf("unidade:deny"), rules)
+        fun holders(key: String) = db.queryForList(
+            """select r.profile_id from access_profile_right r join access_profile f on f.id=r.profile_id and f.scope='unit'
+                where r.permission_key=? order by r.profile_id""",
+            String::class.java,
+            key,
+        )
+        assertTrue(holders("orders.correct").isNotEmpty())
+        assertEquals(holders("orders.correct"), holders("board.reverse"))
     }
 
     @Test fun aStockAccountNeverPointsToAMaterialOfAnotherGroup() {

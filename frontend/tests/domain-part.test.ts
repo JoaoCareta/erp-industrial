@@ -120,10 +120,10 @@ describe("ficha da peça no editor", () => {
       minutesPerCut: 57.01,
     });
     expect(opened.lines[1].perPiece).toBe("0.0038");
-    const typed = "Informe no máximo 2 casas decimais";
+    const typed = "Informe no máximo 2 casas decimais.";
     for (const perPiece of ["0,00375", "1.0000001"]) {
       const lines = [editor.lines[0], { ...editor.lines[1], perPiece }];
-      expect(() => toPartSheet({ ...editor, lines })).toThrow("Informe no máximo 4 casas decimais");
+      expect(() => toPartSheet({ ...editor, lines })).toThrow("Informe no máximo 4 casas decimais.");
     }
     const painted = [editor.lines[0], { ...editor.lines[1], perPiece: "0,0037" }];
     expect(toJson(toPartSheet({ ...editor, lines: painted }))).toContain('"perPiece":0.0037');

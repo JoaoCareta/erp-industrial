@@ -32,21 +32,30 @@ function AccessIcon({ denied }: Readonly<{ denied: boolean }>) {
   );
 }
 
+/**
+ * O acesso por módulo: o servidor manda uma linha por conjunto de setores onde as ações valem, então a negação num setor
+ * aparece como uma ação com menos setores (dia na fábrica, A1-14); as linhas do mesmo módulo ficam sob o nome dele.
+ */
 function EffectiveAccess({ person, directory }: Readonly<{ person: Person; directory: Directory }>) {
-  if (!person.effective) return <p>Resumo de acesso indisponível.</p>;
-  if (!person.effective.length) return <p>Nenhuma permissão concedida.</p>;
+  const effective = person.effective;
+  if (!effective) return <p>Resumo de acesso indisponível.</p>;
+  if (!effective.length) return <p>Nenhuma permissão concedida.</p>;
   return (
     <dl className="ua-effective">
-      {person.effective.map((rule) => (
-        <div key={rule.moduleId + "|" + rule.scope}>
-          <dt>{directory.modules.find((module) => module.id === rule.moduleId)?.name ?? rule.moduleId}</dt>
-          <dd>
-            <AccessIcon denied={rule.access === "Sem acesso"} />
-            <span>
-              {rule.access}
-              {rule.scope && <small>{rule.scope}</small>}
-            </span>
-          </dd>
+      {[...new Set(effective.map((rule) => rule.moduleId))].map((moduleId) => (
+        <div key={moduleId}>
+          <dt>{directory.modules.find((module) => module.id === moduleId)?.name ?? moduleId}</dt>
+          {effective
+            .filter((rule) => rule.moduleId === moduleId)
+            .map((rule) => (
+              <dd key={rule.scope}>
+                <AccessIcon denied={rule.access === "Sem acesso"} />
+                <span>
+                  {rule.access}
+                  {rule.scope && <small>{rule.scope}</small>}
+                </span>
+              </dd>
+            ))}
         </div>
       ))}
     </dl>

@@ -6,13 +6,17 @@ export type StepParameter = components["schemas"]["StepParameter"];
 /** O que a baixa automática leva de um material se todo o disponível da etapa for apontado (Economia). */
 export type PlannedMaterial = components["schemas"]["PlannedMaterial"];
 
-/** Campos da etapa liberados pelo perfil (`fields`) e se o setor pode apontá-la (`canReport`). */
+/**
+ * Campos da etapa liberados pelo perfil (`fields`), se o setor pode apontá-la (`canReport`) e estornar o apontamento dela
+ * (`canReverse`).
+ */
 export type StepProgress = {
   stepIndex: number;
   name: string;
   completed: string;
   available: string;
   canReport?: boolean;
+  canReverse?: boolean;
   fields?: { label: string; value: string }[];
   /** Setor gravado na etapa; omitido na etapa antiga, que resolve o setor pelo nome. */
   sectorId?: string;
@@ -22,6 +26,8 @@ export type StepProgress = {
   excess?: string;
   /** Peças do estoque que a OS recebeu nesta etapa, já contadas em `available`. */
   fromStock?: string;
+  /** Peças do lote com terceiros nesta etapa (Dia na fábrica, R1-07), já fora de `available`. */
+  withPartner?: string;
 };
 /** Destino do excedente concluído: segue para a próxima etapa ou entra no estoque de peças daquela etapa. */
 export type ExcessTo = "next" | "stock";
@@ -131,10 +137,18 @@ const SHARE_DIGITS = 3;
 /** A base decimal das casas. */
 const TEN = 10n;
 
+/** O real acima de duas vezes o previsto pede confirmação (A2-16). */
+const DOUBLE = 2n;
+
+/** Uma quantidade com ponto em milionésimos, as casas do razão, sem ponto flutuante. */
+function micros(quantity: string): bigint {
+  const [whole, fraction = ""] = quantity.split(".");
+  return BigInt(whole + fraction.padEnd(LEDGER_DIGITS, "0").slice(0, LEDGER_DIGITS));
+}
+
 /** `quantity × pieces ÷ available` truncado a três casas, sem ponto flutuante. */
 function share(quantity: string, pieces: number, available: string): string {
-  const [whole, fraction = ""] = quantity.split(".");
-  const scaled = BigInt(whole + fraction.padEnd(LEDGER_DIGITS, "0").slice(0, LEDGER_DIGITS));
+  const scaled = micros(quantity);
   const units =
     (scaled * BigInt(pieces) * TEN ** BigInt(SHARE_DIGITS)) / (TEN ** BigInt(LEDGER_DIGITS) * BigInt(available));
   const digits = units.toString().padStart(SHARE_DIGITS + 1, "0");
@@ -153,6 +167,26 @@ export function prefilledConsumption(step: StepProgress, pieces: number): Planne
     unitCode,
     planned: typedDecimal(share(quantity, pieces, available)),
   }));
+}
+
+/**
+ * Dia na fábrica, A2-16: o consumo real acima do dobro do previsto pede confirmação antes de gravar, sem bloquear: "2 GL de
+ * Tinta é mais que o dobro do previsto, 0,03 GL. Confirma?". O material sem previsto (o incluído) não tem com o que comparar.
+ */
+export function overrunQuestion(lines: { name: string; unitCode: string; planned?: string; real: string }[]): string {
+  const over = lines.flatMap(({ name, unitCode, planned, real }) => {
+    const typed = parseDecimal(real);
+    if (!planned || typed === null || micros(typed) <= DOUBLE * micros(planned)) return [];
+    return [
+      displayQuantity(typed, unitCode) +
+        " de " +
+        name +
+        " é mais que o dobro do previsto, " +
+        displayQuantity(planned, unitCode) +
+        ".",
+    ];
+  });
+  return over.length ? over.join(" ") + " Confirma?" : "";
 }
 
 /** O consumo real digitado de cada material, zero incluído, ou a recusa do primeiro valor fora do formato. */

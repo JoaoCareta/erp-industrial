@@ -11,6 +11,8 @@ export type FinishedProduct = {
     sold: number;
     physical: number;
     reserved: number;
+    /** Kits retidos por recontagem pendente. */
+    disputed: number;
     available: number;
     returned: number;
   };
@@ -37,7 +39,8 @@ export type Sale = {
 export type SalesChannel = { id: string; name: string };
 export type ProductChannelTerms = components["schemas"]["ProductChannelTerms"];
 export type SaleChannelTerms = components["schemas"]["SaleChannelTerms"];
-export type Dispatch = { id: string; date: string; quantity: number; adjusted: number; inspected: number };
+export type Dispatch = components["schemas"]["SaleDispatch"];
+export type Inspection = components["schemas"]["SaleInspection"];
 
 const sale = (id: string) => urlPath("sales", id);
 const dispatch = (saleId: string, dispatchId: string) => sale(saleId) + "/" + urlPath("dispatches", dispatchId);
@@ -76,3 +79,13 @@ export const adjust = (api: ApiClient, ref: DispatchRef, id: string, body: Entry
 
 export const inspect = (api: ApiClient, ref: DispatchRef, id: string, body: EntryValues) =>
   api(dispatch(ref.saleId, ref.dispatchId) + "/" + urlPath("inspections", id), "PUT", body);
+
+export type InspectionRef = DispatchRef & { inspectionId: string };
+
+/** Estorna a inspeção lançada errada (Dia na fábrica, A1-36). */
+export const reverseInspection = (api: ApiClient, ref: InspectionRef, id: string, body: EntryValues) =>
+  api(
+    dispatch(ref.saleId, ref.dispatchId) + "/" + urlPath("inspections", ref.inspectionId, "reversals", id),
+    "PUT",
+    body,
+  );

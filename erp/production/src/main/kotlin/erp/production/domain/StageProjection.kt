@@ -4,17 +4,21 @@ import erp.access.api.RecordScope
 import erp.production.api.Execution
 import erp.production.api.OrderView
 import erp.production.api.ProtectedField
+import erp.production.api.StageReport
 import erp.production.api.StageSectors
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.forbidden
+import erp.shared.kernel.notFound
+import java.util.UUID
 
 /**
  * Recorte de OS e execuções pelos setores que uma pessoa alcança num módulo (`orders`, `board` ou `dashboard`). O setor
  * da etapa é o gravado nela ([StageSectors.resolve]); etapas cujo setor não é resolvido só aparecem para quem tem a fábrica
  * inteira. O roteiro do produto é recortado como o das peças.
  * [field] decide um campo protegido (`costs`, `people`...) no setor da etapa, ou na fábrica inteira com setor nulo.
- * [mayReport], quando informado, marca as etapas visíveis que a pessoa não pode apontar.
+ * [mayReport], quando informado, marca as etapas visíveis que a pessoa não pode apontar, e [mayReverse], as que ela não
+ * estorna.
  */
 class StageProjection(
     private val sectors: StageSectors,
@@ -22,6 +26,7 @@ class StageProjection(
     private val allowed: (String) -> Boolean,
     private val field: (ProtectedField, String?) -> Boolean,
     private val mayReport: ((String?) -> Boolean)? = null,
+    private val mayReverse: ((String?) -> Boolean)? = null,
 ) {
     fun sector(stage: String, sectorId: String?): String? = sectors.resolve(stage, sectorId)
 
@@ -94,7 +99,8 @@ class StageProjection(
             if (steps.isEmpty()) return@mapNotNull piece.takeIf { it.product }?.copy(steps = steps, includesLastStep = false)
             for (step in steps) visible[piece.pieceIndex to step.stepIndex] = sector(step.name, step.sectorId)
             val available = steps.map { step ->
-                if (mayReport?.invoke(sector(step.name, step.sectorId)) == false) step.copy(canReport = false) else step
+                val sector = sector(step.name, step.sectorId)
+                step.copy(canReport = marked(mayReport, sector, step.canReport), canReverse = marked(mayReverse, sector, step.canReverse))
             }
             piece.copy(steps = available, includesLastStep = (steps.last() == piece.steps.last()).takeUnless { it })
         }
@@ -119,8 +125,21 @@ class StageProjection(
         )
     }
 
+    /** Falso quando [check] nega o [sector]; senão, o que a etapa já dizia. */
+    private fun marked(check: ((String?) -> Boolean)?, sector: String?, current: Boolean?): Boolean? {
+        if (check?.invoke(sector) == false) return false
+        return current
+    }
+
     companion object {
         /** Quem lê e aponta na fábrica inteira: aponta qualquer etapa e qualquer material da OS. */
         fun wholePlant(reading: RecordScope, writing: RecordScope) = reading.unrestricted && writing.unrestricted
     }
+}
+
+/** O setor da etapa do apontamento [report] de [order] (dia na fábrica, A2-15): onde o estorno dele vale. */
+fun StageSectors.ofReport(order: OrderView, reports: List<StageReport>, report: UUID): String? {
+    val target = reports.find { it.requestId == report } ?: notFound("Apontamento ausente nesta OS")
+    val step = order.route(target.pieceIndex)?.getOrNull(target.stepIndex) ?: notFound("OS ausente nesta unidade")
+    return resolve(step.name, step.sectorId)
 }

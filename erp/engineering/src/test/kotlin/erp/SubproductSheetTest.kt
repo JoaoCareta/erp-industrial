@@ -181,6 +181,24 @@ class SubproductSheetTest {
     }
 
     /**
+     * Dia na fábrica, A2-25: cada matéria-prima da ficha do subproduto sai na etapa marcada em "Consumido em", como os insumos
+     * da peça; sem etapa marcada, na primeira. A etapa marcada tem de ser do roteiro.
+     */
+    @Test fun eachRawMaterialIsConsumedInTheStepMarkedForIt() {
+        val route = listOf(RouteStep("Lixamento"), RouteStep("Pintura"))
+        val marked = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15").copy(step = "Pintura")), route)
+        val inputs = listOf(
+            PublishedInput(raw.id, "Lixamento", Quantity.of(BigDecimal.ONE)),
+            PublishedInput(paint.id, "Pintura", Quantity.of("0.15".toBigDecimal())),
+        )
+        assertEquals(inputs, snapshot(marked).production(1, "PL").pieces.single().inputs)
+        assertEquals(
+            "Matéria-prima 2: em Consumido em, escolha uma etapa do roteiro",
+            problem(marked.copy(materials = listOf(line(raw, "1"), line(paint, "0.15").copy(step = "Corte")))),
+        )
+    }
+
+    /**
      * Composição, 6.1: a OS de subproduto lê a ficha publicada como uma ficha de produção, sem produto de mentira: uma peça
      * só, com o nome do subproduto, 1 por unidade e as etapas dele, sem peça cadastrada; as matérias-primas por unidade; os
      * minutos por unidade; e o próprio subproduto como saída, na unidade dele.

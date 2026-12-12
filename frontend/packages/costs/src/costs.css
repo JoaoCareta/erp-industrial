@@ -91,6 +91,14 @@
   margin: 0.4rem 0;
   font-size: 1.8rem;
 }
+/* O resultado negativo (prejuízo) com o destaque de alerta do Estoque negativo. */
+.price-loss {
+  color: var(--accent);
+}
+.price-loss + p {
+  font-weight: 700;
+  color: var(--accent);
+}
 .price-use {
   margin-top: 1rem;
 }

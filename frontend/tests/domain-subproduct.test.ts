@@ -23,7 +23,7 @@ const pintura = (minutes: number) => ({
   parameters: [{ kind: "time" as const, name: "Tempo da etapa", minutes }],
 });
 const editor: EditableSubproduct = {
-  lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0,15" }],
+  lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0,15", step: "" }],
   steps: [{ name: "lixamento", sectorId: null, parameters: [] }, pintura(7.5)],
 };
 const sent = (sheet: EditableSubproduct) => JSON.parse(toJson(toSubproductSheet(sheet))) as unknown;
@@ -31,7 +31,7 @@ const sent = (sheet: EditableSubproduct) => JSON.parse(toJson(toSubproductSheet(
 describe("ficha do subproduto no editor", () => {
   test("começa com uma matéria-prima em branco e sem etapas", () => {
     expect(firstSubproduct()).toEqual({
-      lines: [{ key: 1, materialId: "", unitId: "", perUnit: "1" }],
+      lines: [{ key: 1, materialId: "", unitId: "", perUnit: "1", step: "" }],
       steps: [],
     });
   });
@@ -39,8 +39,8 @@ describe("ficha do subproduto no editor", () => {
   test("abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome", () => {
     expect(editSubproduct(published, [{ id: "pint", name: "Pintura", cutting: false, parameters: [] }])).toEqual({
       lines: [
-        { key: 1, materialId: "mdf", unitId: "pl", perUnit: "1" },
-        { key: 2, materialId: "tinta", unitId: "l", perUnit: "0.15" },
+        { key: 1, materialId: "mdf", unitId: "pl", perUnit: "1", step: "" },
+        { key: 2, materialId: "tinta", unitId: "l", perUnit: "0.15", step: "" },
       ],
       steps: [pintura(10)],
     });
@@ -80,12 +80,12 @@ describe("ficha do subproduto no editor", () => {
       { id: "pint", name: "Pintura", cutting: false, parameters: [] },
     ]);
     expect(opened).toEqual({
-      lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0.0038" }],
+      lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0.0038", step: "" }],
       steps: [pintura(1.01)],
     });
-    const typed = "Informe no máximo 2 casas decimais";
+    const typed = "Informe no máximo 2 casas decimais.";
     const perUnit = (text: string) => ({ ...editor, lines: [{ ...editor.lines[0], perUnit: text }] });
-    expect(() => toSubproductSheet(perUnit("0,00375"))).toThrow("Informe no máximo 4 casas decimais");
+    expect(() => toSubproductSheet(perUnit("0,00375"))).toThrow("Informe no máximo 4 casas decimais.");
     expect(toJson(toSubproductSheet(perUnit("0,0037")))).toContain('"perUnit":0.0037');
     expect(() => toSubproductSheet({ ...editor, steps: [pintura(7.125)] })).toThrow(typed);
   });

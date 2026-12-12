@@ -12,6 +12,7 @@ import erp.purchasing.domain.PurchaseOrder
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Text
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -27,6 +28,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.event.ApplicationEvents
 import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request.RequestPostProcessor
@@ -151,11 +153,11 @@ class MaterialPriceTest @Autowired constructor(
         for (text in listOf("1.001", "-1", "1,5", 40)) price(material, text, 400)
         // Revalidação R3B: acima do teto, o motivo diz o teto, como a tela.
         assertEquals(
-            "Informe o preço por unidade de até R$ 1.000.000.000,00",
+            "Informe o preço por unidade de até R$ 1.000.000.000,00.",
             price(material, "99999999999999", 400)["error"].stringValue(),
         )
         assertEquals(shown("40.00", "typed", today), inUse(material))
-        assertEquals("Material ausente", price(UUID.randomUUID(), "1", 404)["error"].stringValue())
+        assertEquals("Material ausente.", price(UUID.randomUUID(), "1", 404)["error"].stringValue())
     }
 
     /**
@@ -215,7 +217,7 @@ class MaterialPriceTest @Autowired constructor(
                 ),
                 400,
             )
-            assertEquals(PurchaseOrder.ZERO_AMOUNT, refusal["error"].stringValue())
+            assertEquals(Text.sentence(PurchaseOrder.ZERO_AMOUNT), refusal["error"].stringValue())
         }
         assertTrue(get("$units/purchases/summary?materialId=$material")["average"].isNull)
         purchase(material, "2026-11-27", "0.01")
@@ -264,5 +266,27 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals(shown("35.90", "typed", "1999-12-31"), inUse(opened))
         purchase(opened, "2000-01-01")
         assertEquals(shown("10.00", "purchase", "2000-01-01"), inUse(opened))
+    }
+
+    /**
+     * Dia na fábrica, A1-24: o preço digitado não conta como uso. O material só com preço sai do cadastro e leva o preço junto;
+     * o que foi comprado continua recusado.
+     */
+    @Test fun aMaterialWithOnlyATypedPriceIsDeletedWithItsPrice() {
+        val remove = { material: UUID, status: Int ->
+            val response = mvc.delete("$units/catalog/material/$material") { with(admin) }.andReturn().response
+            assertEquals(status, response.status, response.contentAsString)
+            response.contentAsString
+        }
+        val priced = material()
+        price(priced, "7.90")
+        remove(priced, 204)
+        val left = "select count(*) from material_price where material_id=?"
+        assertEquals(0, db.queryForObject(left, Int::class.java, priced))
+        val bought = material()
+        price(bought, "7.90")
+        purchase(bought, today.toString())
+        assertTrue(remove(bought, 409).contains("já foi usado em outros registros"))
+        assertEquals(1, db.queryForObject(left, Int::class.java, bought))
     }
 }

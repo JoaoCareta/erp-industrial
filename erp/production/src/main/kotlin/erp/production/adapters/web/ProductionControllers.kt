@@ -10,7 +10,6 @@ import erp.access.api.UnitRoutes
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.Execution
-import erp.production.api.FinishedBalance
 import erp.production.api.OrderView
 import erp.production.application.BoardPreview
 import erp.production.application.Correction
@@ -20,12 +19,14 @@ import erp.production.application.OrderService
 import erp.production.application.ProductionVisibility
 import erp.production.application.ReceiptLine
 import erp.production.application.ReceiptService
+import erp.production.application.ReceiptTotals
 import erp.production.application.RecountRequest
 import erp.production.application.RecountService
-import erp.production.application.ReportReversals
 import erp.production.application.StageReportEntry
+import erp.production.domain.ClosureEstimate
 import erp.production.domain.RecountState
 import erp.shared.kernel.Caps
+import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
@@ -49,6 +50,14 @@ data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity:
 /** O encerramento com a perda de cada material conferido, `{materialId, quantity}` (Economia). */
 data class CloseOrder(val reason: String, val totalCost: String? = null, val materials: List<JsonNode> = emptyList())
 
+/**
+ * O custo calculado do encerramento, o custo médio de cada material, em texto decimal como o dinheiro do contrato, e o serviço
+ * dos terceiros que já está no total.
+ */
+data class ClosureCostView(val total: Money, val unitCosts: Map<UUID, String>, val service: Money) {
+    constructor(estimate: ClosureEstimate) : this(estimate.total, estimate.unitCosts.mapValues { it.value.toString() }, estimate.service)
+}
+
 /** O apontamento que o estorno desfaz. */
 data class ReportReversal(val reportId: UUID)
 
@@ -56,10 +65,27 @@ data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
 
 /**
  * O saldo da conferência como a tela sempre o recebeu: o estoque vai como número JSON, com a escala que o razão devolve,
- * e não como o texto da `Quantity`.
+ * e não como o texto da `Quantity`. [missing] são os kits que a divergência aberta da OS ainda espera no saldo; nulo sem
+ * divergência aberta (A2-27). [produced] é o que o roteiro da OS terminou (R2-09).
  */
-data class FinishedTotals(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int) {
-    constructor(balance: FinishedBalance) : this(balance.received, balance.remaining, balance.stock.value, balance.lost)
+data class FinishedTotals(
+    val received: Int,
+    val remaining: Int,
+    val stock: BigDecimal,
+    val lost: Int,
+    val missing: Long?,
+    val estimateMissing: Boolean,
+    val produced: Long,
+) {
+    constructor(totals: ReceiptTotals, missing: Long?) : this(
+        totals.balance.received,
+        totals.balance.remaining,
+        totals.balance.stock.value,
+        totals.balance.lost,
+        missing,
+        totals.balance.estimateMissing,
+        totals.produced,
+    )
 }
 
 data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: JsonNode, val reason: String)
@@ -128,6 +154,16 @@ class ProductionOrderController(
         )
     }
 
+    /** O custo que o encerramento do intermediário calcula, para quem vê o custo das OS conferir e ajustar (dia na fábrica, A2-24). */
+    @ScopedProjection
+    @GetMapping("/{id}/closure-cost")
+    fun closureCost(@PathVariable plant: String, @PathVariable id: UUID): ClosureCostView {
+        val actor = currentActor()
+        val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
+        authorizer.require(actor, Permission.ORDERS_CLOSE, PlantId(plant))
+        return ClosureCostView(lifecycle.closureCost(PlantId(plant), id, reading))
+    }
+
     @ScopedProjection
     @PutMapping("/{id}/release")
     fun release(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody(required = false) input: ReleaseOrder?): OrderView {
@@ -142,11 +178,7 @@ class ProductionOrderController(
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
 @UnitRoutes(UnitModule.ORDERS)
-class ExecutionController(
-    private val visibility: ProductionVisibility,
-    private val execution: ExecutionService,
-    private val reversals: ReportReversals,
-) {
+class ExecutionController(private val visibility: ProductionVisibility, private val execution: ExecutionService) {
     @ScopedProjection
     @GetMapping("/kanban")
     fun board(@PathVariable plant: String): List<Execution> = visibility.board(currentActor(), PlantId(plant))
@@ -170,11 +202,15 @@ class ExecutionController(
         @RequestBody input: ReportInput,
     ): Execution = visibility.report(currentActor(), PlantId(plant), id, requestId, input.command())
 
-    /** Estorno do apontamento errado; sem projeção, como a recontagem: unidade inteira com todos os campos. */
+    /** Estorno do apontamento errado, no setor da etapa (dia na fábrica, A2-15), recortado como o apontamento. */
+    @ScopedProjection
     @PutMapping("/{id}/report-reversals/{requestId}")
-    @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)
-    fun reverse(access: PlantAccess, @PathVariable id: UUID, @PathVariable requestId: UUID, @RequestBody input: ReportReversal): Execution =
-        reversals.reverse(access.group, access.plant, id, requestId, input.reportId, access.actor, access.actorName)
+    fun reverse(
+        @PathVariable plant: String,
+        @PathVariable id: UUID,
+        @PathVariable requestId: UUID,
+        @RequestBody input: ReportReversal,
+    ): Execution = visibility.reverse(currentActor(), PlantId(plant), id, requestId, input.reportId)
 }
 
 /** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */
@@ -193,7 +229,8 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
     @ScopedProjection
     @GetMapping("/{id}/finished-receipts")
     @RequiresAction(Permission.ORDERS_OPEN)
-    fun balance(access: PlantAccess, @PathVariable id: UUID): FinishedTotals = FinishedTotals(receipts.current(access.plant, id))
+    fun balance(access: PlantAccess, @PathVariable id: UUID): FinishedTotals =
+        FinishedTotals(receipts.current(access.plant, id), recounts.missing(access.plant, id))
 
     @ScopedProjection
     @PutMapping("/{id}/finished-receipts/{requestId}")
@@ -213,6 +250,7 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
             access.actor,
             access.actorName,
         ),
+        recounts.missing(access.plant, id),
     )
 
     @ScopedProjection

@@ -87,6 +87,16 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         )
     }
 
+    override fun byMovements(plant: PlantId, movements: Collection<UUID>): List<Purchase> =
+        movements.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                "select * from material_purchase where plant_id=? and movement_id in (${chunk.joinToString(",") { "?" }})",
+                purchase,
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }
+
     override fun find(plant: PlantId, id: UUID): Purchase? =
         db.query("select * from material_purchase where plant_id=? and id=?", purchase, plant.value, id).singleOrNull()
 

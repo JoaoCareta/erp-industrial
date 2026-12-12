@@ -5,11 +5,31 @@ import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand"
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
 import { productionPaths, receiveKits, type FinishedBalance } from "../api";
+import { receiptNote } from "../domain/corrections";
 import { parseReceipt, type ReceiptIntent } from "../domain/intents";
 import { focusOnMount } from "@erp/shared/ui/forms";
 import { ProductionError } from "./common";
 
 type Props = { orderId: string; canReceive: boolean; closed?: boolean; onReceived?: () => void };
+
+/**
+ * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro e não produzido (R2-09): somam o
+ * lote com os recebidos.
+ */
+function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
+  const unreceived = Math.max(0, (totals.produced ?? totals.received) - totals.received);
+  const rows: [string, number][] = [
+    ["Produzidos e não recebidos", unreceived],
+    ["Perdidos no roteiro", totals.lost ?? 0],
+    ["Kits não produzidos", Math.max(0, totals.remaining - unreceived)],
+  ];
+  return rows.map(([label, value]) => (
+    <div key={label}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  ));
+}
 
 function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: boolean }>) {
   return (
@@ -20,10 +40,14 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
           <dt>Recebidos desta OS</dt>
           <dd>{totals.received}</dd>
         </div>
-        <div>
-          <dt>{closed ? "Kits não produzidos" : "Por conferir"}</dt>
-          <dd>{totals.remaining}</dd>
-        </div>
+        {closed ? (
+          <ClosedTotals totals={totals} />
+        ) : (
+          <div>
+            <dt>Por conferir</dt>
+            <dd>{totals.remaining}</dd>
+          </div>
+        )}
         <div>
           <dt>Saldo do produto na fábrica</dt>
           <dd>{kits(totals.stock)}</dd>
@@ -103,7 +127,7 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
       setAmount("");
       setEditing(false);
       onReceived?.();
-      setMessage("Entrada confirmada de " + kits(Number(intent.quantity)) + ".");
+      setMessage("Entrada confirmada de " + kits(Number(intent.quantity)) + "." + receiptNote(outcome.result.missing));
     } else if (outcome.status === "refused") {
       balance.refresh();
       setMessage("Entrada recusada. " + refusalDetail(outcome.error, "Confira o saldo e a permissão de conferência."));

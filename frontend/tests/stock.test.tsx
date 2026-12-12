@@ -171,7 +171,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
   expect(photos).toBe(2);
 });
 
-test("mostra a conferência, a OS e o responsável pela entrada de produção interna", async () => {
+test("mostra a OS pelo número e o responsável pela entrada de produção interna, sem identificador interno", async () => {
   portal((path) =>
     path === "stock/materials"
       ? [material]
@@ -184,6 +184,7 @@ test("mostra a conferência, a OS e o responsável pela entrada de produção in
               requestId: "movimento",
               kind: "internal",
               orderId: "os-10",
+              orderNumber: 5,
               receiptId: "lote-60",
               actorName: "Líder de corte",
               occurredAt: "2026-11-28T12:00:00Z",
@@ -194,9 +195,11 @@ test("mostra a conferência, a OS e o responsável pela entrada de produção in
         },
   );
   await openStock();
-  const row = checkNotNull((await screen.findByText("Produção interna")).closest("tr"), "linha do extrato");
+  const row = checkNotNull((await screen.findByText(/^Produção interna/)).closest("tr"), "linha do extrato");
   expect(screen.getByText("Nenhuma ficha vigente usa esta matéria-prima.")).toBeTruthy();
-  expect(within(row).getByText("OS os-10 · Conferência lote-60 · Líder de corte")).toBeTruthy();
+  // Dia na fábrica, A1-45: a OS pelo número, como a fábrica a conhece; nem a OS nem a conferência pelo identificador.
+  expect(within(row).getAllByRole("cell")[1].textContent).toBe("Produção interna · OS-0005 · Líder de corte");
+  expect(row.textContent).not.toMatch(/os-10|lote-60/);
   expect(within(row).queryByRole("button")).toBeNull();
 });
 
@@ -206,6 +209,7 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
     kind: "consumption",
     sourceId: null,
     orderId: "order-id",
+    orderNumber: 1,
     reportId: "report-id",
     quantity: "-12",
     occurredAt: "2026-11-27T14:05:00Z",
@@ -223,11 +227,55 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
   );
   await openStock();
   const row = checkNotNull((await screen.findByRole("cell", { name: "-12 PL" })).closest("tr"), "linha do extrato");
-  expect(within(row).getByText("Consumo da produção")).toBeTruthy();
+  // Dia na fábrica, A1-29: a baixa diz qual OS consumiu.
+  expect(within(row).getAllByRole("cell")[1].textContent).toBe("Consumo da produção · OS-0001");
   expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
   expect(screen.getByText("88 PL")).toBeTruthy();
   expect(screen.getByText("18 PL")).toBeTruthy();
   expect(screen.getByText("70 PL")).toBeTruthy();
+});
+
+test("a entrada que veio de compra diz a compra e abre Compras no lugar do Estornar; a manual continua estornável", async () => {
+  const bought = {
+    requestId: "bought",
+    kind: "receipt",
+    sourceId: null,
+    quantity: "20",
+    occurredAt: "2026-12-11T17:33:00Z",
+    purchase: { id: "p1", supplier: "Ferragens Silva", date: "2026-12-09" },
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [material];
+    if (path.endsWith("/photo")) return { dataUrl: null };
+    return { ...balance, movements: [...balance.movements, bought], movementCount: 2 };
+  });
+  const { navigate } = renderWithPlant(<StockPage materialId={material.id} />, {
+    api,
+    actions: ["stock.write", "purchases.read"],
+  });
+  // Dia na fábrica, A1-23: a data da compra (09/12), não a hora do lançamento (11/12).
+  const row = checkNotNull(
+    (await screen.findByText("Compra · Ferragens Silva · 09/12/2026")).closest("tr"),
+    "linha da compra",
+  );
+  expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
+  fireEvent.click(within(row).getByRole("button", { name: "Abrir compra" }));
+  expect(navigate).toHaveBeenCalledWith({ page: "purchases", purchaseId: "p1" });
+  const opening = checkNotNull(screen.getByText("Inventário inicial").closest("tr"), "linha da abertura");
+  expect(within(opening).getByRole("button", { name: "Estornar" })).toBeTruthy();
+});
+
+test("sem acesso a Compras, a entrada da compra diz a compra, sem Estornar e sem abrir Compras", async () => {
+  const bought = { ...balance.movements[0], requestId: "bought", kind: "receipt" };
+  const purchase = { id: "p1", supplier: "Ferragens Silva", date: "2026-12-09" };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [material];
+    if (path.endsWith("/photo")) return { dataUrl: null };
+    return { ...balance, movements: [{ ...bought, purchase }] };
+  });
+  renderWithPlant(<StockPage materialId={material.id} />, { api, actions: ["stock.write"] });
+  const row = checkNotNull((await screen.findByText(/^Compra · Ferragens Silva/)).closest("tr"), "linha da compra");
+  expect(within(row).queryByRole("button")).toBeNull();
 });
 
 test("material com disponível negativo mostra Estoque negativo em destaque", async () => {
@@ -250,6 +298,7 @@ test("o extrato nomeia a devolução de apontamento", async () => {
     kind: "return",
     sourceId: "consumption-id",
     orderId: "order-id",
+    orderNumber: 12,
     reportId: "report-id",
     quantity: "12",
     occurredAt: "2026-11-27T14:10:00Z",
@@ -258,8 +307,9 @@ test("o extrato nomeia a devolução de apontamento", async () => {
     path === "stock/materials" ? [material] : { ...balance, movements: [...balance.movements, returned] },
   );
   await openStock();
-  const row = checkNotNull((await screen.findByText("Devolução de apontamento")).closest("tr"), "linha do extrato");
+  const row = checkNotNull((await screen.findByText(/^Devolução de apontamento/)).closest("tr"), "linha do extrato");
   expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
+  expect(within(row).getByText(/^Devolução de apontamento · OS-0012/)).toBeTruthy();
 });
 
 test("encerramento identifica a OS e a quantidade liberada no extrato", async () => {
@@ -336,7 +386,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
   for (const invalid of ["0", "1000000000000"]) {
     enter("Quantidade de entrada", invalid);
     click("Registrar entrada");
-    expect(screen.getByRole("alert").textContent).toContain("quantidade positiva");
+    expect(screen.getByRole("alert").textContent).toMatch(/quantidade positiva|a partir de 0,01/);
   }
   // ADR 0016: a quantidade digitada tem no máximo duas casas; o campo corta a 3ª enquanto se digita, sem sinal.
   for (const [typed, kept] of [
@@ -441,6 +491,25 @@ test("conflito descarta a tentativa recusada e consulta o saldo atualizado", asy
   // "100 PL" nas três linhas já prova que releu), então a conta não é exata.
   await waitFor(() => expect(reads).toBeGreaterThanOrEqual(2));
   await waitFor(() => expect(screen.getAllByText("100 PL")).toHaveLength(3));
+});
+
+test("o estorno recusado pela reserva mostra a frase do servidor, com ponto, sem outra frase colada", async () => {
+  const refusal = "Não dá para estornar 100 PL: 20 PL estão reservadas para a OS-0001 (disponível: 80 PL)";
+  portal((path, init) => {
+    if (path === "stock/materials") return [material];
+    if (init.method === "PUT") return Response.json({ error: refusal }, { status: 409 });
+    return balance;
+  });
+  await openStock();
+  const opening = checkNotNull(
+    (await screen.findByRole("cell", { name: "Inventário inicial" })).closest("tr"),
+    "linha da abertura",
+  );
+  fireEvent.click(within(opening).getByRole("button", { name: "Estornar" }));
+  click("Confirmar estorno");
+  // Dia na fábrica, A1-25: antes, "O estoque mudou ou o lançamento foi recusado. Saldo disponível insuficiente".
+  expect(await screen.findByText(refusal + ".")).toBeTruthy();
+  expect(screen.queryByText(/estoque mudou/)).toBeNull();
 });
 
 test("consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada", async () => {
@@ -603,6 +672,25 @@ test("UI-EST abrir 100 placas atualiza os saldos e o extrato do material", async
   expect(put).toHaveBeenCalledTimes(1);
 });
 
+test("a entrada recusada na tela tira a confirmação anterior e diz o mínimo como Compras", async () => {
+  portal((path, init) => {
+    if (path === "stock/materials") return [material];
+    if (init.method === "PUT") return { ...balance, movementCount: 2 };
+    return balance;
+  });
+  await openStock();
+  await screen.findByLabelText("Quantidade de entrada");
+  enter("Quantidade de entrada", "5");
+  click("Registrar entrada");
+  expect(await screen.findByText("Movimento registrado.")).toBeTruthy();
+  // Dia na fábrica, A1-28: a recusa seguinte fica sozinha, com o texto do mínimo de Compras e o campo marcado.
+  enter("Quantidade de entrada", "0");
+  click("Registrar entrada");
+  expect(screen.getByRole("alert").textContent).toBe("Quantidade de entrada: informe um valor a partir de 0,01.");
+  expect(screen.getByLabelText("Quantidade de entrada").getAttribute("aria-invalid")).toBe("true");
+  expect(screen.queryByText("Movimento registrado.")).toBeNull();
+});
+
 test("extrato anda pelas páginas antigas e um lançamento volta para a mais recente", async () => {
   const older = { ...balance.movements[0], requestId: "old", quantity: "7.000000", kind: "receipt" };
   portal((path, init) => {
@@ -733,6 +821,7 @@ const chaleDetail = {
   ...unstaged,
   stageNames: [],
   showsCosts: false,
+  offered: 100,
 };
 
 type Sent = { path: string; method?: string; body?: unknown }[];
@@ -820,6 +909,30 @@ test("aba Peças filtra pelo produto e mostra em estoque, reservadas e livres", 
   expect(screen.queryByText("Estornar movimento")).toBeNull();
 });
 
+test("a peça com saldo negativo traz o aviso na lista e no detalhe", async () => {
+  const negative = { ...chale, physical: -1, reserved: 0, free: -1 };
+  const api = partsApi([], [{ ...partRows[0], ...negative }, partRows[1]], { ...chaleDetail, ...negative });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  const warning = "Saldo negativo em Chalé A Branca. Confira as conferências, as separações e as perdas.";
+  expect((await screen.findByRole("alert")).textContent).toBe(warning);
+  click("Ver Chalé A Branca");
+  await screen.findByText(/Produzidas nas OS 300/);
+  expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([warning, warning]);
+});
+
+test("as livres concluídas no lote de uma OS aberta dizem que entram na oferta quando ela for encerrada", async () => {
+  await openChale(partsApi([], partRows, { ...chaleDetail, offered: 30 }), ["stock.read"]);
+  expect(
+    screen.getByText(
+      "A reserva automática oferece às OS 30 de 100 livres: só as que vieram de inventário, ajuste, excedente ou sobra de OS encerrada e ainda não foram dadas a uma OS; as concluídas no lote de uma OS aberta ficam com ela e entram na oferta quando ela for encerrada. A separação do Planejamento usa todas as livres.",
+    ),
+  ).toBeTruthy();
+  cleanup();
+  await openChale(partsApi(), ["stock.read"]);
+  expect(screen.queryByText(/A reserva automática oferece/)).toBeNull();
+});
+
 test("administrador e responsável do estoque lançam peças; quem só consulta não lança", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent), ["stock.read", "admin.open"]);
@@ -881,12 +994,13 @@ test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
   await screen.findByRole("cell", { name: "Chalé A Branca · Corte" });
   expect(screen.getByRole("columnheader", { name: "Custo médio" })).toBeTruthy();
   expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "R$\u00a04,00", "Ver"]);
-  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$\u00a02,50", ""]);
+  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$\u00a02,50", "Ver"]);
   expect(cellsOf("Casinha Branca")).toEqual(["Casinha Branca", "250", "40", "210", "sem custo", "Ver"]);
   enter("Produto", "carro");
   expect(screen.queryByRole("cell", { name: "Chalé A Branca · Corte" })).toBeNull();
   enter("Produto", "");
-  click("Ver Chalé A Branca");
+  // A2-28: a sub-linha da etapa também tem "Ver", que abre o detalhe da peça com o saldo de cada etapa.
+  click("Ver Chalé A Branca · Corte");
   expect(await screen.findByText(/Corte: Em estoque 10 · Reservadas 0 · Livres 10/)).toBeTruthy();
 });
 
@@ -926,7 +1040,7 @@ test("custo com três casas tem a 3ª cortada enquanto se digita", async () => {
   expect(screen.getByLabelText<HTMLInputElement>("Custo unitário (R$)").value).toBe("2,55");
   enter("Motivo", "Contagem");
   await act(async () => click("Lançar movimento"));
-  expect(screen.queryByText("Informe no máximo 2 casas decimais")).toBeNull();
+  expect(screen.queryByText("Informe no máximo 2 casas decimais.")).toBeNull();
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(JSON.stringify(sent[0])).toContain('"unitCost":"2.55"');
 });
@@ -949,6 +1063,32 @@ test("histórico da peça anda pelas páginas e volta à mais recente", async ()
   click("Mais recentes");
   expect(await screen.findByText(/Contagem de 05\/12/)).toBeTruthy();
   expect(screen.queryByText(/Contagem antiga/)).toBeNull();
+});
+
+test("histórico da peça diz quando, quem e o que o estorno desfez", async () => {
+  const undo = {
+    ...chaleLoss,
+    id: "7a1d1f0e-0000-4000-8000-000000000004",
+    kind: "reversal",
+    quantity: 3,
+    reason: "Lançado a mais",
+    origin: "7a1d1f0e-0000-4000-8000-000000000005",
+    originKind: "gain",
+    createdAt: "2026-12-11T13:30:00Z",
+    actorName: "Ana",
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [];
+    if (path === "stock/parts") return partRows;
+    if (path === "stock/parts/chale") return { ...chaleDetail, history: { items: [undo, chaleLoss], next: null } };
+    throw Error(path);
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  const line = await screen.findByText(/Lançado a mais/);
+  expect(line.textContent).toMatch(/^11\/12\/2026,? 10:30 · Ana · Estorno de ajuste para mais · 3 · Lançado a mais$/);
+  expect(screen.getByText(/Quebra no corte/).textContent).toBe("Perda confirmada · 5 · Quebra no corte");
 });
 
 test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {

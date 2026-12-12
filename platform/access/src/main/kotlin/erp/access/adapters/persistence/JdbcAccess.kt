@@ -15,6 +15,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Limits
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import erp.shared.web.ClientAddress
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
@@ -80,14 +81,16 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
     }
 
     override fun history(group: GroupId, plant: PlantId, before: Long?, limit: Int): List<AuditEntry> = db.query(
-        """select id,occurred_at,actor_name,action,target,result,reason,ip,occurrences,last_at from access_audit
-        where (plant_id=? or (plant_id is null and group_id=?)) and id<?
+        """select id,occurred_at,actor_name,action,target,result,reason,ip,occurrences,last_at,
+        exists(select 1 from account a where a.issuer=access_audit.issuer and a.subject=access_audit.actor
+        and a.removed_at is not null) as actor_removed
+        from access_audit where (plant_id=? or (plant_id is null and group_id=?)) and id<?
         order by id desc limit ?""",
         { row, _ ->
             AuditEntry(
                 row.getLong("id"),
                 row.getObject("occurred_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC),
-                row.getString("actor_name"),
+                row.getString("actor_name")?.let { Shown.Account(it, row.getBoolean("actor_removed")) },
                 row.getString("action"),
                 row.getString("target"),
                 row.getString("result"),

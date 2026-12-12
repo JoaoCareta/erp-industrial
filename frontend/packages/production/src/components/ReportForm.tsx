@@ -1,7 +1,15 @@
 import React, { useState } from "react";
 import { parseDecimal, typedDecimal } from "@erp/shared/domain/decimal";
-import { excessRoute, refusedCounts, splitReport, type CountField, type ReportCounts } from "../domain/excess";
 import {
+  countLabels,
+  excessRoute,
+  refusedCounts,
+  splitReport,
+  type CountField,
+  type ReportCounts,
+} from "../domain/excess";
+import {
+  overrunQuestion,
   prefilledConsumption,
   typedConsumption,
   type Consumption,
@@ -60,9 +68,12 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
   const [edited, setEdited] = useState<Record<string, string>>({});
   const [added, setAdded] = useState<string[]>([]);
   const [error, setError] = useState("");
+  /** A pergunta do consumo acima do dobro do previsto já feita: enviar de novo, sem mudar nada, confirma. */
+  const [asked, setAsked] = useState("");
   const [choice, setChoice] = useState<ExcessTo | null>(null);
   const lot = lotAt(piece, step);
-  const split = splitReport(step, lot, Number(pieces || 0), Number(losses || 0));
+  const split = splitReport({ ...step, kits: !!piece.product }, lot, Number(pieces || 0), Number(losses || 0));
+  const labels = countLabels(piece);
   const counts = typeof split === "string" ? null : split;
   const route = excessRoute(piece, step);
   const estimate = prefilledConsumption(step, counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : 0);
@@ -83,6 +94,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
   ];
   const sent = lines.filter((line) => line.materialId in edited || added.includes(line.materialId));
   const consumption = typedConsumption(sent);
+  const question = typeof consumption === "string" ? "" : overrunQuestion(sent);
   const { counted, refused } = marked(error, { split, consumption, typed: { pieces, losses }, sent });
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -90,14 +102,25 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
     const asks = split.excess > 0 && !route.last && !subproduct;
     if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque");
     if (typeof consumption === "string") return setError(consumption);
+    if (question !== asked) {
+      setAsked(question);
+      return setError(question);
+    }
     const excessTo = split.excess > 0 && !route.last ? (choice ?? "next") : undefined;
     save(excessTo ? { ...split, excessTo } : split, consumption);
   }
   return (
     // O aviso do envio anterior some quando a pessoa corrige qualquer campo.
-    <form className="report-form" onSubmit={submit} onChange={() => setError("")}>
+    <form
+      className="report-form"
+      onSubmit={submit}
+      onChange={() => {
+        setError("");
+        setAsked("");
+      }}
+    >
       <label>
-        Peças concluídas{" "}
+        {labels.done}{" "}
         <input
           type="number"
           min="0"
@@ -108,7 +131,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
         />
       </label>
       <label>
-        Peças perdidas{" "}
+        {labels.lost}{" "}
         <input
           type="number"
           min="0"
@@ -133,7 +156,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
         include={(materialId) => setAdded([...added, materialId])}
       />
       {error && <p role="alert">{error}</p>}
-      <button type="submit">Registrar apontamento</button>
+      <button type="submit">{asked ? "Confirmar apontamento" : "Registrar apontamento"}</button>
     </form>
   );
 }

@@ -23,8 +23,19 @@ object AssemblyRules {
         order.status == OrderStatus.RELEASED && order.output == null && kits <= remaining(order.quantity, received, separations),
     ) { "Confira o saldo a separar da OS" }
 
-    /** Cada peça do kit precisa de saldo livre para os [kits]; a recusa nomeia a primeira que falta. */
-    fun requireFree(kits: Int, parts: List<KitPart>, balances: Map<UUID, PartBalance>) = parts.forEach { part ->
-        ensureNoConflict((balances[part.partId]?.free ?: 0) >= kits.toLong() * part.perKit) { "Saldo livre insuficiente para ${part.name}" }
+    /**
+     * As prontas que a OS guarda ([held], A2-26) que a separação de [kits] tira dela, por peça do kit ([parts], as peças por kit):
+     * a separação usa primeiro essas, depois as livres (R2-07).
+     */
+    fun fromHeld(kits: Int, parts: Map<UUID, Int>, held: Map<UUID, Long>): Map<UUID, Int> =
+        parts.mapValues { (part, perKit) -> minOf(held[part] ?: 0, kits.toLong() * perKit).toInt() }.filterValues { it > 0 }
+
+    /**
+     * Cada peça do kit precisa, para os [kits], do saldo livre mais as prontas que a própria OS guarda ([held], A2-26); a recusa
+     * nomeia a primeira que falta.
+     */
+    fun requireFree(kits: Int, parts: List<KitPart>, balances: Map<UUID, PartBalance>, held: Map<UUID, Long>) = parts.forEach { part ->
+        val usable = (balances[part.partId]?.free ?: 0) + (held[part.partId] ?: 0)
+        ensureNoConflict(usable >= kits.toLong() * part.perKit) { "Saldo livre insuficiente para ${part.name}" }
     }
 }

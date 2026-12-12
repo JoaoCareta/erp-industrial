@@ -49,6 +49,13 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         plant.value,
     )
 
+    override fun open(plant: PlantId, product: UUID): List<ProductionOrder> = db.query(
+        "select * from production_order where plant_id=? and product_id=? and closed_at is null order by plant_number desc",
+        order,
+        plant.value,
+        product,
+    )
+
     override fun assemblyChoices(plant: PlantId, product: UUID, version: Int): List<ProductionOrder> = db.query(
         """select * from production_order where plant_id=? and released_at is not null and closed_at is null and stock_output is null
             and product_id=? and version=? order by plant_number desc""",

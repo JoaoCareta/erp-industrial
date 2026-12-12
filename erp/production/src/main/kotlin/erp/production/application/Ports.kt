@@ -49,6 +49,9 @@ interface OrderRepository {
 
     fun released(plant: PlantId): List<ProductionOrder>
 
+    /** As OS abertas (em rascunho ou liberadas) de [product], da mais nova para a mais antiga. */
+    fun open(plant: PlantId, product: UUID): List<ProductionOrder>
+
     /** As liberadas e abertas de [product] na [version] que ainda entregam kits, da mais nova para a mais antiga. */
     fun assemblyChoices(plant: PlantId, product: UUID, version: Int): List<ProductionOrder>
 

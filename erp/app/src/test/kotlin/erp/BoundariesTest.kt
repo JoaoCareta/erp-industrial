@@ -536,7 +536,7 @@ class BoundariesTest {
         /**
          * A conta de saldo (físico, reservado, recebido, perdido, encomendado...) é regra de negócio: em `application`, o
          * serviço não subtrai saldos, chama a regra com nome do domínio ou do tipo da `api` (`MaterialLedger.available`,
-         * `KitBalance.unreserved`, `FinishedBalance.of`, `ProductionOrder.receivable`). Vale também o nome com prefixo ou
+         * `KitBalance.unreserved`, `ReceiptPolicy.balance`, `ProductionOrder.receivable`). Vale também o nome com prefixo ou
          * sufixo (`totalReceived`, `reservedKits`), o `minus` escrito por extenso e a soma (`sumOf { }`) seguida de subtração.
          */
         fun balancesAreCountedInTheDomain(files: List<File>): List<String> =

@@ -75,7 +75,7 @@ class PlanningController(
     @GetMapping("/products/{product}/versions/{version}/orders")
     @RequiresAction(Permission.PLANNING_OPEN)
     fun choices(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): List<AssemblyOrder> =
-        separations.choices(access.plant, product, version)
+        separations.choices(access.group, access.plant, product, version)
 
     @ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}")

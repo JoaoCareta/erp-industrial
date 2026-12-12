@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { LastAction } from "@erp/shared/ui/EntryArea";
 import { orderNumber } from "@erp/production";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -16,7 +17,6 @@ import {
 } from "../domain/lots";
 import { LotDetail, LotQuantities } from "./LotDetail";
 import "../lots.css";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 /** Totais de todos os lotes, somados pelo servidor: a lista ao lado mostra só uma página. */
 function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
@@ -56,6 +56,8 @@ function useLots(lotId: string | undefined) {
     summary,
     shipments,
     rows,
+    /** A busca rodou e não achou lote; a recusada não diz que nenhum foi encontrado. */
+    empty: rows.length === 0 && shipments.refusal === null,
     query,
     search: setQuery,
     select: setSelected,
@@ -75,23 +77,49 @@ function Unregistered({ orders }: Readonly<{ orders: SourceOrder[] }>) {
   return <p>Peças da OS sem vínculo com o cadastro não vão a terceiros: {pieces.join(", ")}.</p>;
 }
 
+/**
+ * A página de lotes: o lote aberto fica marcado. A busca sem resultado diz que nenhum lote foi encontrado mesmo com um lote
+ * aberto fora da página (Dia na fábrica, A1-42); a recusada ([empty] falso) mostra só o motivo, junto do campo.
+ */
+function LotNav({
+  rows,
+  opened,
+  open,
+  empty,
+  children,
+}: Readonly<{
+  rows: Shipment[];
+  opened?: string;
+  open: (id: string) => void;
+  empty: boolean;
+  children: React.ReactNode;
+}>) {
+  return (
+    <nav aria-label="Lotes de terceiros">
+      {rows.map((s) => (
+        <button type="button" key={s.id} aria-pressed={opened === s.id} onClick={() => open(s.id)}>
+          <strong>Lote {s.lotNumber}</strong>
+          <span>
+            {s.piece} · {s.partner}
+          </span>
+        </button>
+      ))}
+      {empty && <p>Nenhum lote encontrado.</p>}
+      {children}
+    </nav>
+  );
+}
+
 /** Lotes enviados a terceiros, com remessa, retorno, perda e complemento idempotentes. */
 export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const orders = useRead<SourceOrder[]>(api, canWrite ? outsourcingPaths.orders : null);
   const sourceOrders = Array.isArray(orders.value) ? orders.value : [];
-  const { summary, shipments, rows, query, search, select, lot, refresh } = useLots(lotId);
-  const [confirmation, setConfirmation] = useState("");
+  const { summary, shipments, rows, empty, query, search, select, lot, refresh } = useLots(lotId);
   const heading = useRef<HTMLHeadingElement>(null);
-  /**
-   * Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. Cada tentativa começa com
-   * `confirmed("")`: a confirmação anterior some, e só fica a mensagem da última ação.
-   */
-  const confirmed = (message: string) => {
-    setConfirmation(message);
-    if (message) heading.current?.focus();
-  };
+  /** Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. */
+  const focus = () => heading.current?.focus();
   if (orders.value === "error" || shipments.items === "error" || summary.value === "error")
     return (
       <ReadError
@@ -103,42 +131,23 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
       />
     );
   if (!shipments.items || !summary.value) return <p>Consultando remessas…</p>;
+  // Só a confirmação da última ação fica, a do formulário que registrou (Dia na fábrica, A1-43).
   return (
-    <>
+    <LastAction>
       <Overview summary={summary.value} />
       <section className="lot-section">
         <h2 ref={heading} tabIndex={-1}>
           Detalhe do lote
         </h2>
-        {confirmation && <StatusLine>{confirmation}</StatusLine>}
         <label>
-          Pesquisar OS, peça ou terceiro <input value={query} onChange={(e) => search(e.target.value)} />
+          Pesquisar OS, peça ou terceiro {/* A busca recusada fica marcada, junto do motivo (Dia na fábrica, R1-11). */}
+          <input aria-invalid={shipments.refusal !== null} value={query} onChange={(e) => search(e.target.value)} />
         </label>
         <div className="lot-layout">
-          <nav aria-label="Lotes de terceiros">
-            {rows.map((s) => (
-              <button
-                type="button"
-                key={s.id}
-                aria-pressed={lot?.id === s.id}
-                onClick={() => {
-                  select(s.id);
-                  setConfirmation("");
-                }}
-              >
-                <strong>Lote {s.lotNumber}</strong>
-                <span>
-                  {s.piece} · {s.partner}
-                </span>
-              </button>
-            ))}
+          <LotNav rows={rows} opened={lot?.id} open={select} empty={empty}>
             {shipments.nav}
-          </nav>
-          {lot ? (
-            <LotDetail key={lot.id} lot={lot} refresh={refresh} confirmed={confirmed} />
-          ) : (
-            shipments.refusal === null && <p>Nenhum lote encontrado.</p>
-          )}
+          </LotNav>
+          {lot && <LotDetail key={lot.id} lot={lot} refresh={refresh} focus={focus} />}
         </div>
       </section>
       {canWrite && (
@@ -155,17 +164,17 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
               { name: "quantity", label: "Quantidade enviada", kind: "integer", min: "1" },
               { name: "unitPrice", label: "Valor unitário do serviço", kind: "money" },
             ]}
+            confirmation="Remessa registrada."
             submit={async (id, { piece, ...v }) => {
-              confirmed("");
               await dispatchLot(api, id, { ...v, ...serviceOf(String(piece)) });
               select(id);
               search("");
-              confirmed("Remessa registrada.");
+              focus();
             }}
             done={refresh}
           />
         </details>
       )}
-    </>
+    </LastAction>
   );
 }

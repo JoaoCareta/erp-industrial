@@ -18,7 +18,7 @@ test("resume só as taxas configuradas e o líquido, arredondando cada percentua
     "Líquido por unidade: R$\u00a010,00",
   );
   expect(feeSummary(channel({ commission: 10000, fixed: 500, payment: null, tax: null }), "1")).toBe(
-    "Comissão 100,00%: R$\u00a01,00 · Taxa fixa: R$\u00a05,00 · Líquido por unidade: R$\u00a0-5,00",
+    "Comissão 100,00%: R$\u00a01,00 · Taxa fixa: R$\u00a05,00 · Líquido por unidade: -R$\u00a05,00",
   );
   expect(feeSummary(channel(null), "10")).toBeNull();
   expect(feeSummary(channel({ commission: 1, fixed: 1, payment: 1, tax: 1 }), null)).toBeNull();

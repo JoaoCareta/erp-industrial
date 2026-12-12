@@ -49,6 +49,7 @@ internal data class StepBalance(
     val excessDone: Long = 0,
     val excessLost: Long = 0,
     val fromStock: Long = 0,
+    val withPartner: Long = 0,
 )
 
 /**
@@ -56,7 +57,7 @@ internal data class StepBalance(
  * a primeira etapa de cada peça recebe o lote inteiro. O roteiro do produto, quando existe, é o último trecho (índice igual
  * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um. O apontamento
  * estornado não conta nos saldos nem no consumo. As peças do estoque ([StockParts]) saem do lote da primeira etapa e entram na
- * etapa delas; as prontas contam direto nos kits.
+ * etapa delas; as prontas contam direto nos kits. As etapas feitas por terceiros seguem o [PartnerWork] (R1-07).
  */
 object RoutingProgress {
     /** Saldos de cada etapa de cada peça e, por último, do roteiro do produto, pela ordem do roteiro. */
@@ -67,12 +68,10 @@ object RoutingProgress {
             var arriving: Long? = null
             return steps.indices.map { stepIndex ->
                 val work = byStep[index to stepIndex].orEmpty()
-                val done = work.sumOf { it.quantity.toLong() }
-                val discarded = work.sumOf { it.lost.toLong() }
                 val fromStock = stock[stepIndex] ?: 0
-                val lot = StepBalance(received + fromStock - done - discarded, done, discarded, fromStock = fromStock)
+                val lot = PartnerWork.lot(order, index, stepIndex, received + fromStock, work, fromStock)
                 ExcessRules.balance(lot, work, arriving).also {
-                    received = done
+                    received = lot.done
                     arriving = ExcessRules.following(work)
                 }
             }
@@ -82,16 +81,26 @@ object RoutingProgress {
             route(index, piece.steps, order.quantity.toLong() * piece.perKit - stock.values.sum(), stock)
         }
         if (order.productSteps.isEmpty()) return pieces
-        return pieces + listOf(route(order.pieces.size, order.productSteps, kits(order, pieces)))
+        // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam.
+        val kits = kits(order, pieces)
+        val separated = minOf(SeparatedKits.of(order.separations), maxOf(0, order.quantity - kits))
+        return pieces + listOf(SeparatedKits.waiting(order, separated, route(order.pieces.size, order.productSteps, kits + separated)))
     }
+
+    /** Kits que as peças da OS já terminaram ([kits]), pelos apontamentos [reports]. */
+    internal fun kits(order: ProductionOrder, reports: List<StageReport>): Long = kits(order, balances(order, reports))
 
     /**
      * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
-     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro.
+     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro. As prontas que as
+     * separações tiraram da OS ([SeparatedKits.held], A2-26 e R2-07) não fecham kits por aqui (A2-31).
      */
     private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>): Long =
         order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
-            .minOfOrNull { (index, it) -> (it.second.last().done + StockParts.ready(order, index)) / it.first.perKit }
+            .minOfOrNull { (index, it) ->
+                val ready = StockParts.ready(order, index) - SeparatedKits.held(order, order.separations, index)
+                (it.second.last().done + maxOf(0, ready)) / it.first.perKit
+            }
             ?: order.quantity.toLong()
 
     /**
@@ -153,6 +162,7 @@ object RoutingProgress {
                         planned = PlannedMaterials.plan(order, reports, pieceIndex, stepIndex, step.available, step.excessAvailable),
                         excess = Quantity.of(step.excessAvailable.toBigDecimal()),
                         fromStock = Quantity.of(step.fromStock.toBigDecimal()),
+                        withPartner = Quantity.of(step.withPartner.toBigDecimal()),
                     )
                 },
                 product = piece == null,

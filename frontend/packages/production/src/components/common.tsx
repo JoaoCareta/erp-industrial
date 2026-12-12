@@ -65,7 +65,8 @@ export function MaterialTotals({
   perKit,
   unit = "kit",
   closed,
-}: Readonly<{ material: MaterialUse; perKit?: string; unit?: string; closed?: ClosedTotals }>) {
+  rounding,
+}: Readonly<{ material: MaterialUse; perKit?: string; unit?: string; closed?: ClosedTotals; rounding?: string }>) {
   const { name, unitCode, initial, consumed, remaining, automatic = "0", adjusted = consumed, shortage } = material;
   return (
     <div className="order-material">
@@ -116,6 +117,7 @@ export function MaterialTotals({
           </div>
         )}
       </dl>
+      {rounding && <p className="order-material-note">{rounding}</p>}
     </div>
   );
 }

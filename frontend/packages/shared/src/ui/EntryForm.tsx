@@ -5,11 +5,20 @@ import { useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { usePlantSession } from "../session/PlantSession";
 import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
-import { convertEntry, decimalRefusal, type EntryField, type EntryValues, type Raw } from "./entryValues";
+import {
+  convertEntry,
+  decimalRefusal,
+  sentence,
+  textRefusal,
+  type EntryField,
+  type EntryRefusal,
+  type EntryValues,
+  type Raw,
+} from "./entryValues";
 import { formText } from "./forms";
 import { StatusLine } from "./StatusLine";
 
-export type { EntryField, EntryValues } from "./entryValues";
+export type { EntryField, EntryRefusal, EntryValues } from "./entryValues";
 
 /** `payload`: carga congelada no primeiro envio por `capture`; `draftKey`: rascunho que originou a entrada. */
 type Intent = { id: string; values: Raw; payload?: Raw; draftKey?: string };
@@ -61,6 +70,13 @@ type Props = {
    * reenvio de um comando pendente nunca fica barrado.
    */
   blocked?: (values: Raw) => boolean;
+  /**
+   * A recusa que a tela já sabe dar antes de enviar, com o número que falta (o disponível, o que cabe na remessa, a data
+   * mínima): o campo [EntryRefusal.name] fica marcado, o motivo aparece e nada é enviado.
+   */
+  check?: (values: Raw) => EntryRefusal | null;
+  /** A confirmação do registro, como "Remessa registrada."; sem ela, "Registro confirmado.". */
+  confirmation?: string;
   /** Identifica o rascunho que preencheu o formulário: `onDraftConfirmed` só roda para um comando nascido dele. */
   draftKey?: string;
   onDraftConfirmed?: () => void;
@@ -129,13 +145,14 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     setValues({});
     if (props.draftKey !== undefined && intent.draftKey === props.draftKey) props.onDraftConfirmed?.();
     done();
-    inform("Registro confirmado.");
+    inform(props.confirmation ?? "Registro confirmado.");
   }
   async function send(form: HTMLFormElement) {
     const intent = pending ?? createIntent(props, read(form, shownFields));
     if (intent === null) return inform("");
     const base = intent.payload ?? intent.values;
-    const refusal = decimalRefusal(fieldsAt(fields, base), base);
+    const refusal =
+      decimalRefusal(fieldsAt(fields, base), base) ?? textRefusal(fieldsAt(fields, base), base) ?? props.check?.(base);
     if (refusal) return refuse(refusal);
     // Sem recusa, todo decimal converte: o `null` de convertEntry seria a mesma recusa.
     const converted = convertEntry(fieldsAt(fields, base), base);
@@ -145,7 +162,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
     if (outcome.status === "confirmed") confirmed(form, intent);
     else if (outcome.status === "refused") {
-      announce(refused + refusalDetail(outcome.error, refusedHint), true);
+      announce(refused + sentence(refusalDetail(outcome.error, refusedHint)), true);
       done();
     } else if (outcome.status === "unconfirmed") inform("Resultado pendente. Reenvie para consultar a mesma operação.");
   }

@@ -100,7 +100,7 @@ function fixture(
       }
       const { commission, payment, tax } = { ...row.rates, ...body.rates };
       if ((commission ?? 0) + (payment ?? 0) + (tax ?? 0) > WHOLE_BPS)
-        throw new ApiError(400, "Comissão, pagamento e imposto somam no máximo 100%");
+        throw new ApiError(400, "Comissão, pagamento e imposto somam no máximo 100%.");
       Object.assign(row, { ...body, rates: { ...row.rates, ...body.rates } });
       return structuredClone(path.startsWith("costs/channels/") ? { ...row, ref: null, fixedOverride: null } : row);
     }
@@ -145,6 +145,60 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
     unitPrice: "25.20",
     referencePrice: "28.00",
   });
+});
+/** Dia na fábrica, A1-34: sem o custo calculado, o resumo manda calcular o custo na aba dele, com o link que a abre. */
+test("sem custo calculado, o resumo do canal leva à aba Custo do produto", async () => {
+  fixture();
+  await openProduct();
+  await chooseChannel("site");
+  const summary = screen.getByRole("region", { name: "Resumo por unidade" });
+  expect(within(summary).getByText(/para estimar o resultado/).textContent).toBe(
+    "Calcule o custo na aba Custo do produto para estimar o resultado.",
+  );
+  fireEvent.click(within(summary).getByRole("button", { name: "Abrir a aba Custo do produto" }));
+  expect(
+    within(screen.getByRole("group", { name: "Seções da ficha" }))
+      .getByRole("button", { name: "Custo do produto" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByLabelText("R$/hora em Corte")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
+  click("Calcular custo");
+  await screen.findAllByText("R$ 6,16");
+  click("Preços por canal");
+  expect(within(summary).queryByRole("button", { name: "Abrir a aba Custo do produto" })).toBeNull();
+});
+/** Dia na fábrica, A1-33: o resultado negativo é prejuízo, com o destaque de alerta e o sinal antes do "R$". */
+test("o resultado negativo aparece como venda com prejuízo, em destaque e com o sinal antes do R$", async () => {
+  fixture();
+  await openProduct();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
+  click("Calcular custo");
+  await screen.findByText("R$ 6,16");
+  await chooseChannel("site");
+  change("Preço final (R$)", "5");
+  // 5,00 − 6,16 − (3% de 5,00 + 11% de 5,00 = 0,70) = −1,86.
+  const result = await screen.findByText("-R$ 1,86");
+  expect(result.classList.contains("price-loss")).toBe(true);
+  expect(screen.getByText("Venda com prejuízo: -37,20% de margem sobre a venda")).toBeTruthy();
+  change("Preço final (R$)", "50");
+  expect((await screen.findByText("R$ 36,84")).classList.contains("price-loss")).toBe(false);
+  expect(screen.queryByText(/prejuízo/)).toBeNull();
+});
+/** Dia na fábrica, A1-32: o serviço externo acima do teto diz o limite e marca o campo, como os outros valores em reais. */
+test("o serviço externo acima do teto diz o limite, marca o campo e não envia a simulação", async () => {
+  const { api } = fixture();
+  await openProduct();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
+  const external = () => screen.getByLabelText("Serviço externo por kit (R$)");
+  fireEvent.change(external(), { target: { value: "1000000000,01" } });
+  fireEvent.click(button("Calcular custo"));
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe um valor de até R$ 1.000.000.000,00.");
+  expect(external().getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith("costs/products/p/versions/1/simulation", "POST", expect.anything());
+  fireEvent.change(external(), { target: { value: "5" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(external().getAttribute("aria-invalid")).toBe("false");
 });
 
 const change = (label: string, value: string) =>
@@ -256,7 +310,7 @@ test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, refer
   change("Imposto (%)", "10,01");
   fireEvent.submit(form);
   expect((await within(form).findByRole("alert")).textContent).toBe(
-    "Comissão, pagamento e imposto somam no máximo 100%",
+    "Comissão, pagamento e imposto somam no máximo 100%.",
   );
   change("Comissão (%)", "101");
   fireEvent.submit(form);
@@ -518,6 +572,20 @@ test("a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o
 });
 
 /** O R$/hora salvo na ficha do produto vale para a fábrica: a lista de etapas mostra o novo valor sem sair da tela. */
+/**
+ * Pedido do usuário (U1, 11/12/2026): o botão fica ao lado do último campo, na linha `row pricing-fields` (alinhada pelo pé,
+ * o topo do botão no topo do campo, não no do rótulo), e a confirmação ou a recusa ficam abaixo, fora da linha.
+ */
+test("Salvar R$/hora das etapas fica na linha dos campos, ao lado do último", async () => {
+  fixture();
+  await openProduct();
+  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
+  const save = within(form).getByRole("button", { name: "Salvar R$/hora das etapas" });
+  const row = checkNotNull(save.closest(".row.pricing-fields"), "linha dos campos");
+  const labels = within(form).getAllByLabelText(/\(R\$\/hora\)$/);
+  expect(labels.every((input) => row.contains(input))).toBe(true);
+  expect(checkNotNull(labels.at(-1), "último campo").closest("label")?.nextElementSibling).toBe(save);
+});
 test("o R$/hora salvo no custo do produto aparece na hora em R$/hora das etapas", async () => {
   fixture();
   await openProduct();
@@ -680,15 +748,29 @@ test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal 
   await screen.findByRole("button", { name: "Adicionar canal" });
   click("Adicionar canal");
   const name = () => screen.getByLabelText("Nome do canal");
+  // Dia na fábrica, A1-31: o nome igual só no acento ("Shópee") é o mesmo canal, como no servidor (`Text.key`).
   for (const [typed, text] of [
     ["   ", "Informe o nome do canal."],
     ["Shopee", "Já existe um canal com esse nome."],
+    ["Shópee", "Já existe um canal com esse nome."],
   ]) {
     change("Nome do canal", typed);
     click("Adicionar e habilitar");
     expect(screen.getByRole("alert").textContent).toBe(text);
     expect(name().getAttribute("aria-invalid")).toBe("true");
   }
+});
+test("o nome que o servidor recusa por repetido (outro canal gravado agora) diz o motivo e marca o campo", async () => {
+  const { api } = fixture();
+  await openProduct();
+  click("Configurar canais");
+  await screen.findByRole("button", { name: "Adicionar canal" });
+  click("Adicionar canal");
+  api.mockRejectedValueOnce(new ApiError(409, "Nome de canal já cadastrado"));
+  change("Nome do canal", "Feira");
+  click("Adicionar e habilitar");
+  expect((await screen.findByRole("alert")).textContent).toBe("Já existe um canal com esse nome.");
+  expect(screen.getByLabelText("Nome do canal").getAttribute("aria-invalid")).toBe("true");
 });
 test("corrigido o preço base, a recusa e a marca do campo saem antes de salvar de novo", async () => {
   fixture();

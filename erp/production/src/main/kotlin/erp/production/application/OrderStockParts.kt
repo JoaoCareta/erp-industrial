@@ -1,6 +1,7 @@
 package erp.production.application
 
 import erp.engineering.api.ProductionCatalog
+import erp.production.api.ExternalKitBacklog
 import erp.production.api.StageReport
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
@@ -35,6 +36,7 @@ class OrderStockParts(
     private val reservations: StockReservations,
     private val entries: PartStockEntries,
     private val catalog: ProductionCatalog,
+    private val external: ExternalKitBacklog,
     private val clock: Clock,
 ) : PartDemand {
     /**
@@ -61,7 +63,7 @@ class OrderStockParts(
     /**
      * As OS liberadas e abertas que podem receber a peça [part] parada em [stage] (cadastrada, com a etapa na rota e lote
      * não iniciado), travadas em ordem de liberação, com o que cada uma pede relido depois da trava: uma leitura das OS, a
-     * trava e uma leitura dos apontamentos.
+     * trava, uma leitura dos apontamentos e uma de Terceiros (a peça mandada da 1ª etapa já iniciou o lote, R1-07).
      */
     @Transactional(propagation = MANDATORY)
     override fun lockNeeds(plant: PlantId, part: UUID, stage: String?): List<StockNeed> {
@@ -69,7 +71,7 @@ class OrderStockParts(
         fun needs(order: ProductionOrder, reports: List<StageReport>) = PartNeeds.of(order, reports, wanted).filter { it.partId == part }
         val candidates = orders.released(plant).filter { needs(it, emptyList()).isNotEmpty() }
         if (candidates.isEmpty()) return emptyList()
-        val locked = stockParts.lockReleased(plant, candidates.map { it.id })
+        val locked = external.routed(plant, stockParts.lockReleased(plant, candidates.map { it.id }))
         val reported = reports.forOpenOrders(plant)
         return locked.flatMap { needs(it, reported[it.id].orEmpty()) }
     }
@@ -106,18 +108,24 @@ class OrderStockParts(
 
     /**
      * No encerramento, com a OS travada e antes do material (OS → peças → materiais): devolve ao estoque as peças recebidas
-     * que ainda esperam na etapa ([StockParts.leftovers]), na etapa de onde vieram, pelo custo da reserva. A chave de cada
-     * devolução sai da OS e do movimento que reservou a peça. Sem peças do estoque, nem lê os apontamentos.
+     * que ainda esperam na etapa ([StockParts.leftovers]), na etapa de onde vieram, pelo custo da reserva, e lança na pronta a
+     * sobra do lote ([leftovers], peça → quantidade; A2-26 (2)). A chave de cada devolução sai da OS e do movimento que
+     * reservou a peça; a da sobra, da OS e da peça.
      */
-    fun giveBack(group: GroupId, plant: PlantId, order: ProductionOrder, actor: Actor) {
-        if (order.stockParts.isEmpty()) return
-        val parts = StockParts.leftovers(order, reports.forOrder(plant, order.id, emptyMap()))
-        if (parts.isEmpty()) return
+    fun giveBack(group: GroupId, plant: PlantId, order: ProductionOrder, leftovers: Map<UUID, Long>, actor: Actor) {
+        val left = leftovers.map { (part, quantity) ->
+            StockedParts(UUID.nameUUIDFromBytes("leftover:${order.id}:$part".toByteArray()), order.id, part, null, quantity.toInt(), null)
+        }
+        entries.giveBack(group, plant, returned(group, plant, order), actor, left)
+    }
+
+    /** As peças recebidas que ainda esperam na etapa; sem peças do estoque, nem lê os apontamentos. */
+    private fun returned(group: GroupId, plant: PlantId, order: ProductionOrder): List<StockedParts> {
+        if (order.stockParts.isEmpty()) return emptyList()
         val legacy by lazy { catalog.sheet(group, order.productId, order.version).pieces.map { it.partId } }
-        val returned = parts.map { (part, quantity) ->
+        return StockParts.leftovers(order, reports.forOrder(plant, order.id, emptyMap())).map { (part, quantity) ->
             val id = UUID.nameUUIDFromBytes("giveBack:${order.id}:${part.movementId}".toByteArray())
             StockedParts(id, order.id, order.partOf(part.pieceIndex) { legacy }, StockParts.stage(order, part), quantity, part.unitCost)
         }
-        entries.giveBack(group, plant, returned, actor)
     }
 }

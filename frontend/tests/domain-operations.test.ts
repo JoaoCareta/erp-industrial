@@ -13,6 +13,7 @@ import {
 import {
   limitingParts,
   missingText,
+  separationChecks,
   separationState,
   shortages,
   type Part,
@@ -37,11 +38,13 @@ import {
   stockStageLabel,
 } from "../packages/stock/src/domain/partStages";
 import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
+import { lacking, pendingText, receiptNote } from "../packages/production/src/domain/corrections";
 import {
   canReverse as canReverseStock,
   movementTitles,
   originLabels as stockOriginLabels,
   parseStockIntent,
+  purchaseLabel,
   STOCK_READ_ERROR,
   type Movement,
 } from "../packages/stock/src/domain/movements";
@@ -80,8 +83,17 @@ describe("montagem", () => {
     expect(missingText(1)).toBe("Falta 1 peça");
     expect(missingText(2)).toBe("Faltam 2 peças");
     expect(missingText(0)).toBe("Faltam 0 peças");
-    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: false })).toBe("3 aguardando conferência");
-    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: true })).toBe("Saldo liberado");
+    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: false, lost: 0 })).toBe(
+      "3 aguardando conferência",
+    );
+    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: true, lost: 0 })).toBe("Saldo liberado");
+    // R2-03: o kit perdido no roteiro do produto sai da separação, mas não como conferido.
+    expect(separationChecks({ id: "s", quantity: 5, consumed: 2, cancelled: false, lost: 0 })).toBe("Conferidos 2");
+    const lost = { id: "s", quantity: 5, consumed: 3, cancelled: false, lost: 1 };
+    expect([separationChecks(lost), separationState(lost)]).toEqual([
+      "Conferidos 2 · Perdidos no roteiro 1",
+      "2 aguardando conferência",
+    ]);
   });
 });
 
@@ -99,6 +111,7 @@ describe("movimentos de peças", () => {
       excess: "Excedente da OS",
       allocate: "Reserva automática para OS",
       giveBack: "Devolução da OS",
+      leftover: "Sobra da OS",
     });
     expect(manualMoves).toEqual([
       { value: "opening", label: "Inventário inicial" },
@@ -124,9 +137,18 @@ describe("movimentos de peças", () => {
     expect(moveTitle({ kind: "allocate", orderNumber: 12 })).toBe("Reserva automática para OS-0012");
     expect(moveTitle({ kind: "excess", orderNumber: 7 })).toBe("Excedente da OS-0007");
     expect(moveTitle({ kind: "giveBack", orderNumber: 10345 })).toBe("Devolução da OS-10345");
+    expect(moveTitle({ kind: "leftover", orderNumber: 1 })).toBe("Sobra da OS-0001");
     expect(moveTitle({ kind: "reversal", orderNumber: 3 })).toBe("Estorno · OS-0003");
     expect(moveTitle({ kind: "allocate" })).toBe("Reserva automática para OS");
     expect(moveTitle({ kind: "opening", orderNumber: null })).toBe("Inventário inicial");
+  });
+
+  test("o estorno diz qual movimento desfez (A2-28)", () => {
+    expect(moveTitle({ kind: "reversal", originKind: "gain" })).toBe("Estorno de ajuste para mais");
+    expect(moveTitle({ kind: "reversal", originKind: "excess", orderNumber: 19 })).toBe(
+      "Estorno de excedente da OS-0019",
+    );
+    expect(moveTitle({ kind: "loss", originKind: "gain" })).toBe("Perda confirmada");
   });
 
   test("rótulo da peça mostra a etapa ou pronta", () => {
@@ -235,20 +257,33 @@ describe("remessas", () => {
       "kits",
     ]);
     const pieces = [
-      { name: "Lateral", registered: true },
-      { name: "Fundo", registered: false },
-      { name: "Tampo", registered: true },
+      { name: "Lateral", registered: true, steps: ["Corte", "Pintura"] },
+      { name: "Fundo", registered: false, steps: ["Corte"] },
+      { name: "Tampo", registered: true, steps: ["Corte"] },
     ];
-    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces }];
-    // C4: a peça da OS sem vínculo com o cadastro sai das escolhas, sem mudar o índice das demais.
+    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces, kits: true }];
+    // C4: a peça da OS sem vínculo com o cadastro sai das escolhas, sem mudar o índice das demais. R1-07: por peça, uma
+    // escolha por etapa da peça, a que o terceiro faz.
     expect(serviceOptions(orders, (n) => "OS-" + n)).toEqual([
       { value: "o1|kit", label: "OS-7 · Kit · Montagem por kit" },
-      { value: "o1|0", label: "OS-7 · Kit · Lateral por peça" },
-      { value: "o1|2", label: "OS-7 · Kit · Tampo por peça" },
+      { value: "o1|0|0", label: "OS-7 · Kit · Lateral · Corte por peça" },
+      { value: "o1|0|1", label: "OS-7 · Kit · Lateral · Pintura por peça" },
+      { value: "o1|2|0", label: "OS-7 · Kit · Tampo · Corte por peça" },
+    ]);
+    // A1-42: a OS de subproduto não produz kits e não oferece a montagem por kit.
+    const plate = {
+      id: "o2",
+      number: 8,
+      productName: "Placa pintada",
+      pieces: [{ name: "Placa", registered: true, steps: ["Pintura"] }],
+      kits: false,
+    };
+    expect(serviceOptions([plate], (n) => "OS-" + n)).toEqual([
+      { value: "o2|0|0", label: "OS-8 · Placa pintada · Placa · Pintura por peça" },
     ]);
     expect(unregisteredPieces(orders, (n) => "OS-" + n)).toEqual(["OS-7 · Fundo"]);
     expect(serviceOf("o1|kit")).toStrictEqual({ orderId: "o1", contractUnit: "kit" });
-    expect(serviceOf("o1|2")).toStrictEqual({ orderId: "o1", pieceIndex: 2 });
+    expect(serviceOf("o1|2|1")).toStrictEqual({ orderId: "o1", pieceIndex: 2, stepIndex: 1 });
   });
 
   test("totais, perdas e conclusão", () => {
@@ -298,6 +333,11 @@ describe("estoque", () => {
     const kinds = ["opening", "receipt", "reversal", "consumption", "internal"] as const;
     expect(kinds.map((kind) => canReverseStock(movement("r1", kind)))).toEqual([true, true, false, false, false]);
     expect(canReverseStock({ ...movement("r2", "receipt"), reversed: true })).toBe(false);
+    // Dia na fábrica, A1-23: a entrada que veio de compra se estorna em Compras.
+    const purchase = { id: "p1", supplier: "Ferragens Silva", date: "2026-12-09" };
+    expect(canReverseStock({ ...movement("r3", "receipt"), purchase })).toBe(false);
+    expect(canReverseStock({ ...movement("r4", "receipt"), purchase: null })).toBe(true);
+    expect(purchaseLabel(purchase)).toBe("Compra · Ferragens Silva · 09/12/2026");
   });
 
   test("rótulo da origem de um estorno vem do servidor quando a origem está em outra página", () => {
@@ -329,6 +369,39 @@ describe("estoque", () => {
     expect(labels.get("o")).toBe("Entrada · às t0");
     expect(labels.get("e")).toBe("Estorno · às t1");
     expect(labels.get("r")).toBe("Entrada · às t2");
+  });
+
+  /** Dia na fábrica, R1-04: o estorno de uma compra aponta para a compra, nesta página ou em outra. */
+  test("a origem do estorno de uma compra é a compra, com o fornecedor e a data da compra", () => {
+    const purchase = { id: "p1", supplier: "Madeireira Paraná Ltda", date: "2026-12-11" };
+    const sourcePurchase = { ...purchase, id: "p2", date: "2026-12-10" };
+    const labels = stockOriginLabels(
+      [
+        {
+          requestId: "e",
+          kind: "reversal",
+          sourceId: "r",
+          sourceKind: "receipt",
+          sourceAt: "t0",
+          quantity: "-1",
+          occurredAt: "t1",
+        },
+        { requestId: "r", kind: "receipt", sourceId: null, purchase, quantity: "1", occurredAt: "t0" },
+        {
+          requestId: "x",
+          kind: "reversal",
+          sourceId: "o",
+          sourceKind: "receipt",
+          sourceAt: "t2",
+          sourcePurchase,
+          quantity: "-1",
+          occurredAt: "t3",
+        },
+      ],
+      (instant) => "às " + instant,
+    );
+    expect(labels.get("r")).toBe("Compra · Madeireira Paraná Ltda · 11/12/2026");
+    expect(labels.get("o")).toBe("Compra · Madeireira Paraná Ltda · 10/12/2026");
   });
 
   test("intenções de estoque guardadas", () => {
@@ -380,5 +453,32 @@ describe("plural", () => {
     expect(counted(1, "pessoa", "pessoas")).toBe("1 pessoa");
     expect(counted(0, "pessoa", "pessoas")).toBe("0 pessoas");
     expect(counted(2, "livre", "livres")).toBe("2 livres");
+  });
+});
+/** A2-27 (dia na fábrica): a divergência aberta diz o que ficou retido e o que falta, com o verbo no número certo. */
+describe("divergência aberta", () => {
+  test("diz o que falta, na prévia, na linha da correção e na conferência que entra", () => {
+    expect(lacking(1)).toBe("Falta 1 kit");
+    expect(lacking(3)).toBe("Faltam 3 kits");
+    // R2-08: retém o que o saldo cobre da redução; retido e falta somam a redução.
+    expect(pendingText({ prior: 11, counted: 5, missing: 1 })).toBe(
+      "A conferência segue com 11 kits até conciliar, e a divergência retém 5 kits do saldo do produto. " +
+        "Falta 1 kit no saldo para conciliar.",
+    );
+    expect(pendingText({ prior: 11, counted: 0, missing: 1 })).toBe(
+      "A conferência segue com 11 kits até conciliar, e a divergência retém 10 kits do saldo do produto. " +
+        "Falta 1 kit no saldo para conciliar.",
+    );
+    expect(pendingText({ prior: 3, counted: 0, missing: 3 })).toBe(
+      "A conferência segue com 3 kits até conciliar, e o saldo do produto não tem kit para a divergência reter. " +
+        "Faltam 3 kits no saldo para conciliar.",
+    );
+    expect(pendingText({ prior: 11, counted: 5, missing: 0 })).toContain("O saldo já cobre a divergência: concilie.");
+    expect(receiptNote(null)).toBe("");
+    expect(receiptNote(undefined)).toBe("");
+    expect(receiptNote(0)).toBe(" A entrada cobre a divergência aberta desta OS: concilie em Corrigir conferência.");
+    expect(receiptNote(2)).toBe(
+      " A divergência aberta desta OS ainda retém os kits do produto. Faltam 2 kits para conciliar.",
+    );
   });
 });

@@ -147,7 +147,7 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
         mvc.get("/api/tenant") { header("X-Forwarded-Host", "LOCALHOST:18080, proxy.interno") }.andExpect { status { isOk() } }
         mvc.get("/api/tenant") { header("Host", "outra-empresa.example") }.andExpect {
             status { isNotFound() }
-            jsonPath("$.error") { value("Empresa não encontrada") }
+            jsonPath("$.error") { value("Empresa não encontrada.") }
         }
         // Com um cliente só, qualquer endereço leva a ele: não há outro a revelar.
         db.update("delete from tenant where group_id<>'mundo-eduk'")

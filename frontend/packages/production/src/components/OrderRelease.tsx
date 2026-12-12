@@ -1,12 +1,13 @@
 import React, { useRef, useState } from "react";
 import { ApiError, refusalDetail, Status } from "@erp/shared/api/http";
 import { formatDateTime } from "@erp/shared/format/dates";
+import { useRead } from "@erp/shared/reads/useRead";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useAllowed, useApi, useNavigate, usePermission, useTimeZone } from "@erp/shared/session/PlantSession";
 import { focusOnMount } from "@erp/shared/ui/forms";
-import { releaseOrder } from "../api";
-import { lotUnit, releaseHeading, releaseText, type Order } from "../domain/order";
+import { productionPaths, releaseOrder } from "../api";
+import { lotUnit, missing, releaseHeading, releaseText, type MaterialAvailability, type Order } from "../domain/order";
 
 function releaseFailure(error: unknown): string {
   if (error instanceof ApiError && error.status === Status.CONFLICT)
@@ -16,7 +17,10 @@ function releaseFailure(error: unknown): string {
   return "Não foi possível confirmar a liberação. Tente novamente para conferir o resultado.";
 }
 
-/** "Liberar mesmo assim" (composição, 5.5a): depois da recusa por falta, libera reservando só o disponível. */
+/**
+ * "Liberar mesmo assim" (composição, 5.5a): libera reservando só o disponível; com a falta já na tela, na primeira
+ * confirmação (dia na fábrica, A2-29), e, sem ela, depois da recusa por falta.
+ */
 function ReleaseAnyway({ busy, release }: Readonly<{ busy: boolean; release: () => void }>) {
   const [confirm, setConfirm] = useState(false);
   if (!confirm)
@@ -33,6 +37,16 @@ function ReleaseAnyway({ busy, release }: Readonly<{ busy: boolean; release: () 
       </button>
     </>
   );
+}
+
+/**
+ * Se a confirmação oferece "Liberar mesmo assim": depois da recusa por falta ([refused]) ou, dia na fábrica, A2-29, com a
+ * falta que a faixa "Faltam materiais" mostra, lida ao abrir a confirmação.
+ */
+function useReleaseAnyway(order: Order, open: boolean, refused: boolean) {
+  const path = open && order.materials.length > 0 ? productionPaths.materials(order.id) : null;
+  const rows = useRead<MaterialAvailability[]>(useApi(), path).value;
+  return refused || (Array.isArray(rows) && missing(rows).length > 0);
 }
 
 function History({ order }: Readonly<{ order: Order }>) {
@@ -88,6 +102,7 @@ export function OrderRelease({
   const sending = useRef(false);
   const [error, setError] = useState("");
   const [short, setShort] = useState(false);
+  const anyway = useReleaseAnyway(order, confirm, short);
   const amount = integerFormat.format(order.quantity) + " " + lotUnit(order);
   async function release(withShortage = false) {
     if (sending.current) return;
@@ -123,7 +138,7 @@ export function OrderRelease({
               {order.materials.length ? "Confirmar a reserva" : "Confirmar a liberação"} para {amount}?
             </p>
             {error && <p role="alert">{error}</p>}
-            {short && <ReleaseAnyway busy={busy} release={() => void release(true)} />}
+            {anyway && <ReleaseAnyway busy={busy} release={() => void release(true)} />}
             <div className="row">
               <button
                 type="button"

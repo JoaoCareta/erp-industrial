@@ -15,6 +15,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.Text
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -183,9 +184,24 @@ class ProductOfPartsFlowTest @Autowired constructor(
         assertEquals(404, missing.response.status)
     }
 
+    /**
+     * A versão publicada mostra o calculado do kit como o rascunho mostrava: os materiais que vêm das fichas das peças
+     * congeladas nela (a placa pintada por kit, 1/33 + 2/49) e os minutos por etapa, sem peça pendente. Versão ausente: 404.
+     */
+    @Test fun thePublishedVersionShowsTheKitCalculatedFromThePartSheets() {
+        assertEquals(1, publishPlan())
+        val preview = read("$units/products/${product.id}/versions/1/preview")
+        val materials = preview["materials"].values().map { line -> listOf("name", "perKit").map { line[it].stringValue() } }
+        assertEquals(listOf(listOf("Caixa", "1"), listOf("Placa branca pintada", "0.071119")), materials)
+        assertEquals("0.3", preview["stageMinutes"]["Corte Laser"].stringValue())
+        assertEquals(0, preview["pending"].size())
+        val missing = mvc.get("$units/products/${product.id}/versions/99/preview") { with(admin) }.andReturn()
+        assertEquals(404, missing.response.status)
+    }
+
     private fun refused(response: MockHttpServletResponse, status: Int, message: String) {
         assertEquals(status, response.status, response.contentAsString)
-        assertEquals(message, json.readTree(response.contentAsString)["error"].stringValue())
+        assertEquals(Text.sentence(message), json.readTree(response.contentAsString)["error"].stringValue())
     }
 
     /**

@@ -4,13 +4,16 @@ import erp.access.adapters.OwnInstallation
 import erp.access.application.DirectoryIdentity
 import erp.access.application.TenantRepository
 import erp.access.domain.TenantRealm
-import erp.access.domain.identityInUse
+import erp.access.domain.emailInUse
 import erp.access.domain.identityRefused
+import erp.access.domain.identityTaken
+import erp.access.domain.loginInUse
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.web.DirectoryStatus
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
+import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.io.IOException
@@ -88,8 +91,16 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
 
     private fun send(request: HttpRequest.Builder, accepted: Set<Int>): HttpResponse<String> {
         val response = exchange(request)
-        if (response.statusCode() !in accepted) refuse(response.statusCode())
+        if (response.statusCode() !in accepted) throw refusal(response.statusCode(), reasons(response.body()))
         return response
+    }
+
+    /** As mensagens da recusa do diretório, em minúsculas: a principal e a de cada campo; vazio quando não é JSON. */
+    private fun reasons(body: String): String = try {
+        val reply = json.readTree(body)
+        (listOf(reply) + reply.path("errors")).joinToString(" ") { it.path("errorMessage").asString("") }.lowercase()
+    } catch (_: JacksonException) {
+        ""
     }
 
     private fun token(issuer: String): String {
@@ -139,8 +150,10 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
     private fun resumed(issuer: String, bearer: String, login: String, accountId: UUID): String {
         val existing =
             send(request(users(issuer) + "?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(HTTP_OK))
-        val match = json.readTree(existing.body()).singleOrNull()?.takeIf { it.correlates(login, accountId) }
-            ?: identityInUse()
+        val found = json.readTree(existing.body())
+        // Dia na fábrica A1-13: nenhum usuário com o login, então o 409 da criação veio do e-mail.
+        if (found.isEmpty) throw emailInUse()
+        val match = found.singleOrNull()?.takeIf { it.correlates(login, accountId) } ?: throw loginInUse()
         return match.path("id").asString("").ifBlank { unavailable() }
     }
 
@@ -179,14 +192,20 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
     }
 }
 
-private fun unavailable(): Nothing = throw DomainError.Unavailable("Diretório de identidades indisponível")
+private const val UNAVAILABLE = "Diretório de identidades indisponível"
 
-/** Status fora dos aceitos: 400 é cadastro recusado, 409 é login ou e-mail em uso e o resto, diretório indisponível. */
-private fun refuse(status: Int): Nothing {
-    if (status == HTTP_BAD_REQUEST) identityRefused()
-    if (status == HTTP_CONFLICT) identityInUse()
-    unavailable()
-}
+private fun unavailable(): Nothing = throw DomainError.Unavailable(UNAVAILABLE)
+
+/**
+ * Status fora dos aceitos: 400 é cadastro recusado; 409, login ou e-mail em uso, dizendo qual quando as [reasons] do
+ * diretório ("User exists with same email", "usernameExistsMessage") citam um só dos dois; o resto, diretório indisponível.
+ */
+private fun refusal(status: Int, reasons: String): DomainError = REFUSALS[status]?.invoke(reasons) ?: DomainError.Unavailable(UNAVAILABLE)
+
+private val REFUSALS: Map<Int, (String) -> DomainError> = mapOf(
+    HTTP_BAD_REQUEST to { _ -> identityRefused() },
+    HTTP_CONFLICT to { reasons -> identityTaken(reasons) },
+)
 
 /** O login achado é o desta conta: o mesmo usuário e o atributo de correlação com o id dela. */
 private fun JsonNode.correlates(login: String, accountId: UUID): Boolean = path("username").asString("").equals(login, ignoreCase = true) &&

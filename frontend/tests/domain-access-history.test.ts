@@ -84,6 +84,10 @@ test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
   expect(historyTarget(`eduk/${person}`, known)).toBe("Maria");
   expect(historyTarget("eduk/b-setor-limpeza", known)).toBe("B Setor Limpeza");
   expect(historyTarget(`eduk/${person}/stock.open/*`, known)).toBe("Maria · Estoque · Consultar · toda a unidade");
+  // Dia na fábrica, R1-03: a regra do perfil por setor vale nos setores das equipes da pessoa, não na unidade inteira.
+  expect(historyTarget(`eduk/${profile}/stock.open/@teams`, known)).toBe(
+    "Produção · Estoque · Consultar · só nos setores das equipes da pessoa",
+  );
   expect(historyTarget(`eduk/${person}/stock.open/b-setor-limpeza`, known)).toBe(
     "Maria · Estoque · Consultar · B Setor Limpeza",
   );
@@ -131,6 +135,21 @@ test("o histórico mostra quantidade, data, OS e cadastro como o resto da tela",
   expect(historyTarget(`eduk/catalog/part/${product}`, names)).toBe("Peça");
 });
 
+/** Dia na fábrica, A1-46: a correção da estimativa diz a OS e os valores em reais; a taxa do canal não vira "preço de referência". */
+test("a correção da estimativa diz a OS e os valores em reais, e a alteração no canal diz preço ou taxa", () => {
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  const order = "00000000-0000-0000-0000-00000000dead";
+  const estimate = "costs.estimate.correct";
+  expect(historyTarget(`eduk/${order}/OS 5/48.2->0`, names, estimate)).toBe("OS-0005 · R$ 48,20 → R$ 0,00");
+  // O registro antigo, sem a OS, também mostra os valores em reais.
+  expect(historyTarget(`eduk/${order}/0->42.35`, names, estimate)).toBe("R$ 0,00 → R$ 42,35");
+  expect(historyTarget(`eduk/${order}/5->6`, names)).toBe("5 → 6");
+  expect(historyLabel("costs.listing.change", [])).toBe("Alterou preço ou taxa do produto no canal");
+  expect(historyReason("product=Kit Casinha;channel=Marketplace;fixedOverride=300", names)).toBe(
+    "Produto: Kit Casinha · Canal: Marketplace · Taxa fixa específica: R$ 3,00",
+  );
+});
+
 /** Revalidação da V12: o perfil e o setor excluídos vêm nomeados pelo servidor; o que existe vale pelo diretório. */
 test("o histórico nomeia o perfil e o setor já excluídos pelo que o servidor manda", () => {
   const gone = "cf18840e-de1b-424e-976e-8ee66447bce8";
@@ -146,6 +165,33 @@ test("o histórico nomeia o perfil e o setor já excluídos pelo que o servidor 
   expect(historyTarget(`eduk/${gone}`, names)).toBe("RA Perfil Temp");
   expect(historyTarget("eduk/ra-setor-lista-2", names)).toBe("RA Setor Lista 2");
   expect(historyTarget("eduk/corte", names)).toBe("Corte");
+});
+
+/** Dia na fábrica A1-20: "Alterou usuário" diz o que mudou na ficha, com as equipes e o perfil pelo nome. */
+test("o histórico diz o que mudou na ficha da pessoa", () => {
+  const profile = "50103867-f029-11f1-8000-000000000001";
+  const names: HistoryNames = {
+    plant: "eduk",
+    cited: {},
+    teams: [
+      { id: "t1", name: "Pintura" },
+      { id: "t2", name: "Corte" },
+    ],
+    profiles: [{ id: profile, name: "Produção" }],
+    sectors: [],
+    modules: [],
+  };
+  expect(historyReason("login=julia → julia.costa;email= → julia.costa@x.example", names)).toBe(
+    "Login: julia → julia.costa · E-mail: (vazio) → julia.costa@x.example",
+  );
+  expect(historyReason(`teams=t1 → t1,t2;profile=- → ${profile};administrator=false → true`, names)).toBe(
+    "Equipes: Pintura → Pintura, Corte · Perfil: sem perfil → Produção · Tipo de acesso: Personalizado → Administrador",
+  );
+  expect(historyReason("teams=t2 → ;administrator=true → false", names)).toBe(
+    "Equipes: Corte → (vazio) · Tipo de acesso: Administrador → Personalizado",
+  );
+  // O servidor codifica o "%" e o ";" do texto, que separa os campos; a tela os devolve.
+  expect(historyReason("name=Ana %3B Bia 100%25 → Ana", names)).toBe("Nome: Ana ; Bia 100% → Ana");
 });
 
 /** Revalidação da V12: canal, condição do produto, preço base, R$/hora e estornos chegam legíveis, com R$ e % da tela. */
@@ -168,4 +214,43 @@ test("o histórico mostra as alterações de Custos em campos e os estornos pelo
   expect(historyReason("Estorno do apontamento de 4 em Corte na OS 12", names)).toBe(
     "Estorno do apontamento de 4 em Corte na OS-0012",
   );
+});
+
+/** Dia na fábrica, R1-10: o estorno da compra, o cancelamento da venda, o preço e a equipe dizem o que foi mexido. */
+test("o histórico diz o material, o produto, o canal, o preço em reais e o que mudou na equipe", () => {
+  const maria = "1433ce95-2b48-43dd-849f-b083b9b135ef";
+  const ana = "2433ce95-2b48-43dd-849f-b083b9b135ef";
+  const names: HistoryNames = {
+    plant: "eduk",
+    cited: { [maria]: "Maria", [ana]: "Ana" },
+    teams: [],
+    profiles: [],
+    sectors: [
+      { id: "pintura", name: "Pintura" },
+      { id: "lixamento", name: "Lixamento" },
+    ],
+    modules: [],
+  };
+  const id = "00000000-0000-0000-0000-00000000dead";
+  expect(historyTarget(`eduk/${id}/Placa MDF 3 mm crua`, names, "purchasing.reverse")).toBe("Placa MDF 3 mm crua");
+  expect(historyReason("1000.000000 PL de Madeireira Paraná Ltda", names, "purchasing.reverse")).toBe(
+    "1000 PL de Madeireira Paraná Ltda",
+  );
+  expect(historyReason("Estorno do movimento de Placa MDF 3 mm crua: -1000.000000 PL", names)).toBe(
+    "Estorno do movimento de Placa MDF 3 mm crua: -1000 PL",
+  );
+  expect(historyTarget(`eduk/${id}/Quebra-cabeça Mapa do Brasil/Loja própria`, names, "sales.cancel")).toBe(
+    "Quebra-cabeça Mapa do Brasil · Loja própria",
+  );
+  expect(historyReason("Lixa grão 120: 1.20 -> 1.00", names, "purchasing.price.change")).toBe(
+    "Lixa grão 120: R$ 1,20 → R$ 1,00",
+  );
+  expect(historyReason("Placa: 1: sem preço -> 2.00", names, "purchasing.price.change")).toBe(
+    "Placa: 1: sem preço → R$ 2,00",
+  );
+  expect(historyReason("sector=pintura → lixamento", names, "team.update")).toBe("Setor: Pintura → Lixamento");
+  expect(historyReason(`name=Pintura de apoio → Apoio;members=${maria} → ${ana},${maria}`, names)).toBe(
+    "Nome: Pintura de apoio → Apoio · Integrantes: Maria → Ana, Maria",
+  );
+  expect(historyReason(`members= → ${maria}`, names)).toBe("Integrantes: (vazio) → Maria");
 });

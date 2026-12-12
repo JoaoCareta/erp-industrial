@@ -514,7 +514,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/report-reversals/{requestId}": {
       "put": {
-        "summary": "Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo.",
+        "summary": "Estornar um apontamento errado, com board.reverse (Estornar apontamento) no setor da etapa do apontamento, para quem vê a etapa nesse setor no Kanban (board.open) ou em Ordens (orders.open); a resposta vem recortada pela leitura dessa tela, como a do apontamento. As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo.",
         "parameters": [
           {
             "name": "plant",
@@ -574,7 +574,7 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente nesta unidade ou apontamento ausente nesta OS"
+            "description": "OS ausente nesta unidade (ou fora do alcance de leitura no setor da etapa) ou apontamento ausente nesta OS"
           },
           "409": {
             "description": "OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro, excedente do apontamento já saiu do estoque ou chave reutilizada com outros dados"
@@ -1241,7 +1241,7 @@
             "description": "Material ou movimento de origem ausente"
           },
           "409": {
-            "description": "Conflito com o histórico ou com a chave do lançamento"
+            "description": "Conflito com o histórico ou com a chave do lançamento; a entrada que veio de compra se estorna em Compras"
           }
         }
       }
@@ -2341,6 +2341,59 @@
         }
       }
     },
+    "/api/units/{plant}/products/{product}/versions/{version}/preview": {
+      "get": {
+        "summary": "Calcular o kit da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Os materiais e os minutos do kit da versão, como o rascunho os mostrava; pending sempre vazio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KitPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Versão publicada ausente"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/products/{product}/versions/{version}": {
       "get": {
         "summary": "Consultar composição e roteiro históricos",
@@ -3390,6 +3443,21 @@
                     "lost": {
                       "type": "integer",
                       "format": "int32"
+                    },
+                    "missing": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
+                    },
+                    "estimateMissing": {
+                      "type": "boolean",
+                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
+                    },
+                    "produced": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
                     }
                   }
                 }
@@ -3493,6 +3561,21 @@
                     "lost": {
                       "type": "integer",
                       "format": "int32"
+                    },
+                    "missing": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
+                    },
+                    "estimateMissing": {
+                      "type": "boolean",
+                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
+                    },
+                    "produced": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
                     }
                   }
                 }
@@ -3827,6 +3910,71 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/{id}/closure-cost": {
+      "get": {
+        "summary": "Custo que o encerramento do intermediário calcula, sem a perda do encerramento, e o custo médio de cada material da OS",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Material baixado ao custo gravado, minutos × R$/hora das etapas e serviço reconhecido dos terceiros; só para quem vê o custo das OS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "total",
+                    "unitCosts",
+                    "service"
+                  ],
+                  "properties": {
+                    "total": {
+                      "type": "string"
+                    },
+                    "unitCosts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "service": {
+                      "type": "string",
+                      "description": "Serviço reconhecido dos lotes de terceiro da OS (preço unitário × devolvidas), já somado em total"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica ou sem o custo das OS"
+          },
+          "404": {
+            "description": "OS ausente ou que não abastece um intermediário"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/{id}/closure": {
       "put": {
         "summary": "Encerrar a OS, baixar a perda conferida de cada material e liberar a reserva restante",
@@ -4148,6 +4296,51 @@
           },
           "404": {
             "description": "OS ausente nesta unidade, ou leitura só de alguns setores"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/production-orders/open": {
+      "get": {
+        "summary": "As OS abertas (em rascunho ou liberadas) de um subproduto que ainda entregam, com quanto, da mais nova para a mais antiga: a faixa \"Faltam materiais\" avisa delas e desconta o que entregam antes de oferecer outra OS de subproduto; a liberada com tudo conferido fica de fora. Exige orders.open na unidade inteira.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenOrder"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida na fábrica inteira"
           }
         }
       }
@@ -6802,6 +6995,107 @@
         }
       }
     },
+    "/api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}": {
+      "put": {
+        "summary": "Estornar a inspeção física lançada errada com sales.read e stock.write",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dispatch",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "inspection",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "reason"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/units/{plant}/outsourcing/{key}/supplements/{event}": {
       "put": {
         "summary": "Registrar complemento físico de um lote de montagem",
@@ -7513,6 +7807,7 @@
           "admin.unit",
           "board.open",
           "board.report",
+          "board.reverse",
           "board.unit",
           "costs.open",
           "costs.read",
@@ -7593,6 +7888,7 @@
           "orders.data.people",
           "board.open",
           "board.report",
+          "board.reverse",
           "board.data.costs",
           "board.data.prices",
           "board.data.margin",
@@ -7775,9 +8071,10 @@
           "sectorId": {"type": "string"},
           "revision": {"type": "integer", "minimum": 0},
           "rights": {"type": "array", "items": {"type": "string"}},
-          "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}}
+          "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+          "memberNames": {"type": "array", "items": {"type": "string"}, "description": "Nomes dos integrantes, na ordem de memberIds."}
         },
-        "required": ["id", "name", "sectorId", "revision", "rights", "memberIds"]
+        "required": ["id", "name", "sectorId", "revision", "rights", "memberIds", "memberNames"]
       },
       "CreateDirectoryTeam": {
         "type": "object",
@@ -7901,7 +8198,10 @@
           "unitCost": {"type": "string", "description": "Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs"},
           "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"},
           "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS do movimento de sistema; ausente nos manuais"},
-          "reversible": {"type": "boolean", "description": "O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS"}
+          "reversible": {"type": "boolean", "description": "O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS"},
+          "createdAt": {"type": "string", "format": "date-time", "description": "Quando o movimento foi lançado, em UTC"},
+          "actorName": {"type": "string", "description": "Quem lançou; ausente sem stock.data.people e no movimento de sistema sem conta"},
+          "originKind": {"type": "string", "description": "No estorno, o tipo do movimento que ele desfaz; ausente nos demais"}
         },
         "required": [
           "id",
@@ -8330,6 +8630,10 @@
             "type": "boolean",
             "description": "Falso quando a ação de apontar está bloqueada neste setor."
           },
+          "canReverse": {
+            "type": "boolean",
+            "description": "Falso quando a pessoa vê a etapa mas não estorna o apontamento dela: Estornar apontamento (board.reverse) fora do setor da etapa. Omitido nas demais."
+          },
           "lost": {
             "type": "string",
             "pattern": "^[0-9]+$",
@@ -8362,6 +8666,11 @@
             "type": "string",
             "pattern": "^[0-9]+$",
             "description": "Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos."
+          },
+          "withPartner": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07)."
           }
         }
       },
@@ -8884,6 +9193,43 @@
           "spared": {
             "type": "string",
             "description": "O que as peças livres do estoque que a OS receberia na liberação poupam deste material; zero sem peças e na OS já liberada."
+          }
+        }
+      },
+      "OpenOrder": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "quantity",
+          "status",
+          "remaining"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "O lote da OS, na unidade do subproduto."
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32",
+            "description": "O que a OS ainda entrega, na unidade do subproduto: em rascunho, o lote; liberada, o que resta a conferir."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "released"
+            ]
           }
         }
       },
@@ -9591,7 +9937,19 @@
           },
           "reversed": {"type": "boolean", "description": "Já estornado, mesmo com o estorno em outra página"},
           "sourceKind": {"type": "string", "nullable": true, "enum": ["opening", "receipt", "reversal", "consumption", "internal"], "description": "Tipo da origem de um estorno"},
-          "sourceAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Instante da origem de um estorno"}
+          "sourceAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Instante da origem de um estorno"},
+          "orderNumber": {"type": "integer", "format": "int64", "nullable": true, "description": "Número da OS de orderId, para a tela dizer OS-0001"},
+          "purchase": {"allOf": [{"$ref": "#/components/schemas/StockPurchaseOrigin"}], "nullable": true, "description": "A compra que gerou a entrada; nula na entrada manual"},
+          "sourcePurchase": {"allOf": [{"$ref": "#/components/schemas/StockPurchaseOrigin"}], "nullable": true, "description": "No estorno, a compra da entrada que ele desfaz, para a origem dizer a compra em qualquer página"}
+        }
+      },
+      "StockPurchaseOrigin": {
+        "type": "object",
+        "required": ["id", "supplier", "date"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid", "description": "Abre a compra em Compras"},
+          "supplier": {"type": "string"},
+          "date": {"type": "string", "format": "date", "description": "Data da compra, não a do lançamento"}
         }
       },
       "StockStatement": {
@@ -10136,6 +10494,10 @@
             "maximum": 1000000000000,
             "exclusiveMaximum": true,
             "description": "Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela"
+          },
+          "step": {
+            "type": "string",
+            "description": "Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira"
           }
         },
         "required": [
@@ -10901,6 +11263,7 @@
       },
       "Correction": {
         "type": "object",
+        "description": "Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada)",
         "properties": {
           "id": {
             "type": "string",
@@ -10942,6 +11305,18 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         },
         "required": [
@@ -10954,7 +11329,10 @@
           "state",
           "reason",
           "actor",
-          "createdAt"
+          "createdAt",
+          "orderNumber",
+          "productName",
+          "missing"
         ]
       },
       "Recount": {
@@ -11122,6 +11500,10 @@
           },
           "pieceIndex": {
             "type": "integer"
+          },
+          "stepIndex": {
+            "type": "integer",
+            "description": "Etapa da peça feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07)."
           },
           "partner": {
             "type": "string"
@@ -11455,7 +11837,7 @@
           "assembled": {
             "type": "integer",
             "format": "int64",
-            "description": "Usadas na montagem: consumidas pelas separações, as que a conferência baixa dos kits montados pelo roteiro da própria OS e as baixas manuais de montagem, líquidas dos estornos delas"
+            "description": "Usadas na montagem: consumidas pelas separações, as dos kits que o roteiro da própria OS montou (conferidos ou, com roteiro do produto, embalados) e as baixas manuais de montagem, líquidas dos estornos delas"
           },
           "physical": {
             "type": "integer",
@@ -11463,11 +11845,17 @@
           },
           "reserved": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e os kits delas ainda não levaram"
           },
           "free": {
             "type": "integer",
             "format": "int64"
+          },
+          "offered": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS aberta ficam de fora até o encerramento dela, quando entram como sobra da OS"
           },
           "usedIn": {
             "type": "array",
@@ -11499,7 +11887,8 @@
           "averageCost",
           "stages",
           "stageNames",
-          "showsCosts"
+          "showsCosts",
+          "offered"
         ]
       },
       "PartCapacity": {
@@ -12002,7 +12391,8 @@
         "type": "object",
         "required": [
           "name",
-          "registered"
+          "registered",
+          "steps"
         ],
         "properties": {
           "name": {
@@ -12011,6 +12401,13 @@
           "registered": {
             "type": "boolean",
             "description": "A peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Etapas da peça na OS, na ordem do roteiro; a remessa por peça escolhe a que o terceiro faz (dia na fábrica, R1-07)."
           }
         }
       },
@@ -12020,7 +12417,8 @@
           "id",
           "number",
           "productName",
-          "pieces"
+          "pieces",
+          "kits"
         ],
         "properties": {
           "id": {
@@ -12039,6 +12437,10 @@
             "items": {
               "$ref": "#/components/schemas/DispatchPiece"
             }
+          },
+          "kits": {
+            "type": "boolean",
+            "description": "A OS produz kits; a de subproduto não, e só manda peças a terceiros."
           }
         }
       },
@@ -12258,7 +12660,8 @@
           "date",
           "quantity",
           "adjusted",
-          "inspected"
+          "inspected",
+          "inspections"
         ],
         "properties": {
           "id": {
@@ -12279,7 +12682,58 @@
           },
           "inspected": {
             "type": "integer",
+            "format": "int32",
+            "description": "Kits inspecionados, sem as inspeções estornadas"
+          },
+          "inspections": {
+            "type": "array",
+            "description": "Inspeções da remessa; a estornada traz reversedOn",
+            "items": {
+              "$ref": "#/components/schemas/SaleInspection"
+            }
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Quando a remessa foi registrada; nulo nas gravadas antes de 11/12/2026"
+          }
+        }
+      },
+      "SaleInspection": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "good",
+          "damaged",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "good": {
+            "type": "integer",
             "format": "int32"
+          },
+          "damaged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reversedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Data do estorno da inspeção"
           }
         }
       },
@@ -12574,7 +13028,8 @@
           "id",
           "quantity",
           "consumed",
-          "cancelled"
+          "cancelled",
+          "lost"
         ],
         "properties": {
           "id": {
@@ -12587,10 +13042,16 @@
           },
           "consumed": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "Kits que saíram da separação: os conferidos e os perdidos no roteiro do produto (lost)."
           },
           "cancelled": {
             "type": "boolean"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Dos consumidos, os perdidos no roteiro do produto (R2-03): a separação os dá por consumidos."
           }
         }
       },
@@ -12600,7 +13061,8 @@
           "orderId",
           "orderNumber",
           "remaining",
-          "separations"
+          "separations",
+          "held"
         ],
         "properties": {
           "orderId": {
@@ -12619,6 +13081,14 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Separation"
+            }
+          },
+          "held": {
+            "type": "object",
+            "description": "Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres (R2-06)",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
             }
           }
         }

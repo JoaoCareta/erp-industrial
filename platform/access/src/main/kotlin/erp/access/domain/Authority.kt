@@ -74,6 +74,18 @@ data class Authority(
 
     private fun everywhere(key: String) = permitted(key, null) && sectors.all { permitted(key, it.id) }
 
+    /**
+     * A chave vale no [sector] pela concessão do próprio setor: a regra pessoal dele ou, sem regra pessoal da fábrica inteira,
+     * a equipe ou o perfil do setor; na conta legada, a ação antiga no setor. O administrador vale na fábrica inteira.
+     */
+    private fun bySector(key: String, sector: String): Boolean {
+        if (administrator) return false
+        if (!managed) return PermissionCatalog.legacy(key) to sector in old
+        val local = personal.find { it.key == key && it.sectorId == sector }
+        return local?.let { it.decision == Decision.ALLOW }
+            ?: (personal.none { it.key == key && it.sectorId == null } && key to sector in inherited)
+    }
+
     fun scope(permission: Permission): RecordScope = scope(permission.key)
 
     /** Escopo de uma chave vinda do banco ou de uma rota antiga; o código usa a versão tipada. */
@@ -82,7 +94,7 @@ data class Authority(
         val known = key in PermissionCatalog.keys
         val everywhere = known && everywhere(key)
         val allowed = if (known) sectors.filter { permitted(key, it.id) }.map { it.id }.toSet() else emptySet()
-        return RecordScope(group, everywhere, allowed, !managed) { field, sector ->
+        return RecordScope(group, everywhere, allowed, !managed, { field, sector -> bySector(field, sector) }) { field, sector ->
             field in PermissionCatalog.keys && field.startsWith(key.substringBefore('.') + ".data.") &&
                 (if (sector == null) everywhere(field) else permitted(field, sector))
         }
@@ -138,13 +150,25 @@ data class Authority(
             .map { it.key }
     }
 
-    /** O que a ficha mostra por módulo: as ações que a pessoa usa e onde valem; o módulo que ela não abre fica sem acesso. */
-    fun summary(): List<EffectiveModule> = PermissionCatalog.modules.map { module ->
-        val scope = scope(module.id + ".open")
-        val opens = scope.unrestricted || module.bySector
-        val reach = if (scope.unrestricted) null else sectors.filter { opens && it.id in scope.sectors }.map { it.name }
+    /**
+     * O que a ficha mostra por módulo: as ações que a pessoa usa, uma linha por conjunto de setores onde valem, então a
+     * negação num setor aparece (dia na fábrica, A1-14: "Consultar · A, B" e "Apontar produção · B"); as ações que valem
+     * nos mesmos setores ficam juntas. O módulo que ela não abre fica numa linha sem acesso.
+     */
+    fun summary(): List<EffectiveModule> = PermissionCatalog.modules.flatMap { module ->
+        val open = scope(module.id + ".open")
+        val opens = open.unrestricted || module.bySector
         val actions = module.actions.filter { opens && scope(it.key).granted && (scope(it.key).unrestricted || it.bySector) }
-        EffectiveModule(module.id, Shown.Granted(actions.map { it.label }), Shown.Reach(reach))
+        actions.groupBy { reach(open, scope(it.key)) }
+            .map { (reach, grouped) -> EffectiveModule(module.id, Shown.Granted(grouped.map { it.label }), Shown.Reach(reach)) }
+            .ifEmpty { listOf(EffectiveModule(module.id, Shown.Granted(emptyList()), Shown.Reach(emptyList()))) }
+    }
+
+    /** Onde a ação vale dentro do módulo aberto: a unidade inteira (nulo) ou os nomes dos setores. */
+    private fun reach(open: RecordScope, action: RecordScope): List<String>? = if (open.unrestricted && action.unrestricted) {
+        null
+    } else {
+        sectors.filter { open.allows(it.id) && action.allows(it.id) }.map { it.name }
     }
 
     /**

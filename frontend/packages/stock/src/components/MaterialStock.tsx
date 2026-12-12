@@ -76,7 +76,7 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
   const balance = stock.value && stock.value !== "error" ? stock.value : null;
   // Um lançamento devolve a página mais recente: quem estava numa página antiga volta para ela.
   const current = { setValue: (b: Balance) => (after ? setCursors([]) : stock.setValue(b)), refresh: stock.refresh };
-  const { open, pending, busy, notice, source, confirm, send } = useStockCommand(
+  const { open, pending, busy, notice, source, confirm, send, clear } = useStockCommand(
     material.id,
     material.unitId,
     balance,
@@ -113,6 +113,7 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
             formatDate={formatDate}
             send={(operation) => void send(operation)}
             cancel={() => confirm(null)}
+            refused={clear}
           />
         </section>
       )}

@@ -44,7 +44,11 @@ const availability = [
   },
 ];
 
+/** As OS abertas da placa pintada que o servidor devolve para a faixa de falta (dia na fábrica, A2-14). */
+let opened: object[] = [];
+
 afterEach(() => {
+  opened = [];
   cleanup();
   sessionStorage.clear();
   vi.unstubAllGlobals();
@@ -62,6 +66,7 @@ function portal(
     "production-orders/products": [kit, painted(1), painted(2)],
     "production-orders/kits": shown,
     "production-orders/kits/materials": rows,
+    "production-orders/open?productId=pintada": opened,
     "production-orders/kits/execution": { reports: [], materials: [] },
     "production-orders/kits/consumption": { saving: null, excess: null, net: null, materials: [] },
     "production-orders/kits/finished-receipts": { received: 0, remaining: 100, stock: 0 },
@@ -150,4 +155,35 @@ test("a OS de subproduto mostra o por unidade na unidade do subproduto, e não p
   const pieces = screen.getByRole("region", { name: "Peças e roteiro" });
   expect(within(pieces).getByText(/1 por PL/)).toBeTruthy();
   expect(screen.queryByText(/por kit/i)).toBeNull();
+});
+
+/**
+ * Dia na fábrica, A2-14 e R2-05: com OS da placa pintada que ainda entrega, a faixa avisa de cada uma, com o link e quanto ela
+ * ainda entrega, antes de oferecer outra; "Criar outra" sugere o que falta depois delas (4 − 1 − 2 = 1 PL). Coberta a falta
+ * pelas OS abertas, o atalho some. A OS com tudo conferido o servidor já não lista.
+ */
+test("a faixa de falta avisa das OS abertas do subproduto, com link, antes de oferecer outra", async () => {
+  opened = [
+    { id: "pintura-2", number: 4, quantity: 2, status: "draft", remaining: 2 },
+    { id: "pintura-1", number: 3, quantity: 6, status: "released", remaining: 1 },
+  ];
+  portal(order);
+  const materials = await openOrder();
+  const shortage = await within(materials).findByRole("region", { name: "Faltam materiais" });
+  const running = "Já há OS-0003 em andamento, que ainda entrega 1 PL";
+  expect(await within(shortage).findByRole("button", { name: running })).toBeTruthy();
+  expect(within(shortage).getByRole("button", { name: "Já há OS-0004 de 2 PL em rascunho" })).toBeTruthy();
+  expect(within(shortage).getByText(/3,5 PL de Placa branca pintada/)).toBeTruthy();
+  expect(within(shortage).getByRole("button", { name: "Criar outra OS de subproduto (1 PL)" })).toBeTruthy();
+  fireEvent.click(within(shortage).getByRole("button", { name: running }));
+  expect(window.location.search).toBe("?page=order&orderId=pintura-1");
+  cleanup();
+  window.history.replaceState(null, "", "/");
+  opened = [{ id: "pintura-1", number: 3, quantity: 6, status: "released", remaining: 4 }];
+  portal(order);
+  const covered = await within(await openOrder()).findByRole("region", { name: "Faltam materiais" });
+  expect(
+    await within(covered).findByRole("button", { name: "Já há OS-0003 em andamento, que ainda entrega 4 PL" }),
+  ).toBeTruthy();
+  expect(within(covered).queryByRole("button", { name: /Criar/ })).toBeNull();
 });

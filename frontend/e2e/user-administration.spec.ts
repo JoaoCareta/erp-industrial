@@ -37,7 +37,7 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
   await page.getByLabel("Nome", { exact: true }).fill(name);
   await page.getByLabel("Login", { exact: true }).fill(login);
   await page.getByLabel(/Senha temporária/).fill(initial);
-  await page.getByRole("checkbox", { name: "Administrador", exact: true }).check();
+  await page.getByLabel("Tipo de acesso").selectOption("admin");
   await page.getByRole("button", { name: "Salvar usuário", exact: true }).click();
   await expect(detail.getByRole("heading", { name, exact: true })).toBeVisible();
   await detail.getByRole("button", { name: "Editar usuário" }).click();
@@ -45,7 +45,7 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
   const saveChanges = page.getByRole("button", { name: "Salvar alterações", exact: true });
   await editName.fill("   ");
   await saveChanges.click();
-  await expect(page.getByText("Informe o nome do usuário.", { exact: true })).toBeInViewport();
+  await expect(page.getByText("Informe o nome do usuário. Use até 128 caracteres.", { exact: true })).toBeInViewport();
   await editName.fill(renamed);
   await page.getByLabel("Tipo de acesso").selectOption("custom");
   await page.route("**/user-administration/people/*", (route) => route.fulfill({ status: 503 }), { times: 1 });
@@ -74,9 +74,9 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
     await expect(other.getByRole("button", { name: "Cadastrar usuário", exact: true })).toBeVisible();
     const operatorSession = await other.evaluate(() => performance.timeOrigin);
     await page.getByRole("button", { name: "Editar usuário", exact: true }).click();
-    const role = page.getByRole("checkbox", { name: "Administrador", exact: true });
-    await expect(role).toBeChecked();
-    await role.uncheck();
+    const role = page.getByLabel("Tipo de acesso");
+    await expect(role).toHaveValue("admin");
+    await role.selectOption("custom");
     await page.getByRole("button", { name: "Salvar alterações", exact: true }).click();
     await expect(page.getByRole("button", { name: "Editar usuário", exact: true })).toBeVisible();
     await other.bringToFront();

@@ -5,20 +5,19 @@ import { money } from "@erp/shared/format/money";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
+import { LastAction } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { registerOpening, salesPaths, type FinishedProduct, type Sale, type SaleStatus } from "../api";
+import { registerOpening, salesPaths, type FinishedProduct, type Sale } from "../api";
+import { committedOpening, openingTaken } from "../domain/refusals";
 import { OpeningCorrection } from "./OpeningCorrection";
 import { RegisterSale, type DraftProps } from "./RegisterSale";
+import { SaleList } from "./SaleList";
+import { saleStatus } from "../domain/shipping";
 import { SaleOperations } from "./SaleOperations";
 import { useSalesAccess } from "./useSalesAccess";
+import "../sales.css";
 
-const statuses: Record<SaleStatus, string> = {
-  confirmed: "Confirmada",
-  shipped: "Expedida",
-  cancelled: "Cancelada",
-  legacy: "Venda histórica",
-};
 const columns = [
   "Produto",
   "Inicial",
@@ -68,6 +67,7 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
       {canSell && (
         <RegisterSale
           products={options}
+          availability={new Map(products.map((p) => [p.productId, p.balance.available]))}
           initialDraft={initialDraft}
           onDraftConsumed={onDraftConsumed}
           refresh={refresh}
@@ -83,27 +83,28 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
               { name: "productId", label: "Produto do inventário", options },
               { name: "quantity", label: "Saldo inicial", kind: "integer", min: "0" },
             ]}
+            check={openingTaken(new Map(products.map((p) => [p.productId, p.balance.opening])))}
             submit={(id, v) => registerOpening(api, id, String(v.productId), v.quantity)}
             done={refresh}
           />
         </details>
       )}
-      {canCorrectOpening && <OpeningCorrection options={options} refresh={refresh} />}
+      {canCorrectOpening && (
+        <OpeningCorrection
+          options={options}
+          committed={new Map(products.map((p) => [p.productId, committedOpening(p.balance)]))}
+          refresh={refresh}
+        />
+      )}
     </>
   );
 }
-
-/** `10 × R$ 5,00 = R$ 50,00` com o preço à vista; sem ele, `1 kit` ou `10 kits`. */
-const amount = (s: Sale) =>
-  s.unitPrice != null && s.total != null
-    ? s.quantity + " × " + money(s.unitPrice) + " = " + money(s.total)
-    : kits(s.quantity);
 
 function SaleDetail({ sale, name }: Readonly<{ sale: Sale; name?: string }>) {
   return (
     <>
       <h2>
-        {name} · {statuses[sale.status]}
+        {name} · {saleStatus(sale)}
       </h2>
       <p>
         {sale.channel} · {formatDate(sale.date)} · {kits(sale.quantity)}
@@ -125,7 +126,8 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
   const api = useApi();
   const products = useRead<FinishedProduct[]>(api, salesPaths.products);
   const [query, setQuery] = useState("");
-  const sales = usePagedRead<Sale>(api, salesPaths.sales(useDebounced(query.trim())));
+  const searched = useDebounced(query.trim());
+  const sales = usePagedRead<Sale>(api, salesPaths.sales(searched));
   const [selected, setSelected] = useState(saleId);
   // A venda aberta vem pelo id: um link do Painel pode apontar para fora da página consultada.
   const chosen = useRead<Sale>(api, selected ? salesPaths.sale(selected) : null);
@@ -138,8 +140,9 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
   if (!products.value || !sales.items) return <p>Consultando vendas…</p>;
   const names = new Map(products.value.map((p) => [p.productId, p.name]));
   const detail = chosen.value === "error" ? null : chosen.value;
+  // As ações de Vendas são da mesma tela: só a confirmação da última fica, como em Terceiros (Dia na fábrica, R1-09).
   return (
-    <>
+    <LastAction>
       <FinishedStock products={products.value} />
       <SaleForms
         products={products.value}
@@ -149,17 +152,18 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
       />
       <h2>Histórico de vendas</h2>
       <label>
-        Filtrar por produto, canal ou data <input value={query} onChange={(e) => setQuery(e.target.value)} />
+        Filtrar por produto, canal ou data{" "}
+        {/* A busca recusada fica marcada, junto do motivo (Dia na fábrica, R1-11). */}
+        <input aria-invalid={sales.refusal !== null} value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
-      <ul>
-        {sales.items.map((s) => (
-          <li key={s.id}>
-            <button type="button" aria-pressed={s.id === selected} onClick={() => setSelected(s.id)}>
-              {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {amount(s)}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <SaleList
+        sales={sales.items}
+        names={names}
+        selected={selected}
+        select={setSelected}
+        searched={searched}
+        refused={sales.refusal !== null}
+      />
       {sales.nav}
       {detail && (
         <section aria-label="Venda selecionada">
@@ -176,6 +180,6 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
           )}
         </section>
       )}
-    </>
+    </LastAction>
   );
 }

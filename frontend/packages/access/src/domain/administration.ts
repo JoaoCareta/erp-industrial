@@ -30,7 +30,14 @@ export type Person = Named & {
 };
 /** Linha da lista paginada de pessoas; a ficha completa vem de `people/{id}`. */
 export type PersonEntry = Named & Pick<Person, "login" | "administrator" | "teamIds" | "profileId">;
-export type Team = Named & { sectorId: string; rights: string[]; revision: number; memberIds: string[] };
+/** `memberNames`: os nomes dos integrantes, que o cartão da equipe lista. */
+export type Team = Named & {
+  sectorId: string;
+  rights: string[];
+  revision: number;
+  memberIds: string[];
+  memberNames: string[];
+};
 /** `unit`: vale na unidade inteira; `sectors`: só nos setores das equipes da pessoa. */
 export type ProfileScope = "unit" | "sectors";
 export type Profile = Named & {
@@ -107,13 +114,39 @@ export function toggledIds(current: string[], id: string) {
   return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
 }
 
+/**
+ * A caixa [key] do [module] marcada ou desmarcada no perfil ou na equipe: a ação ou o campo vem com o Consultar do
+ * módulo (`<módulo>.open`), e desmarcar o Consultar tira as ações e os campos dele (dia na fábrica, R1-02).
+ */
+export function toggledRight(module: AccessModule, rights: string[], key: string) {
+  const consult = module.id + ".open";
+  const options = new Set([...module.actions, ...module.fields].map((option) => option.key));
+  options.delete(consult);
+  const next = toggledIds(rights, key);
+  if (key === consult) return next.includes(consult) ? next : next.filter((right) => !options.has(right));
+  return options.has(key) && next.includes(key) && !next.includes(consult) ? [...next, consult] : next;
+}
+
 /** Módulos que se marcam em Permissões por módulo: num setor, só os que abrem por setor (revalidação R2AN03). */
 export function scopedModules(directory: Directory, sectorId: string | null): AccessModule[] {
-  const modules = directory.modules.filter((m) => m.id !== "admin" && (sectorId === null || m.bySector));
-  if (sectorId === null) return modules;
-  // Revalidação R3AN01: num setor, também só as ações e os campos que valem no setor.
+  return grantableModules(directory, sectorId !== null);
+}
+
+/**
+ * Módulos e opções que se concedem; [inSector] (regra num setor, perfil por setor ou equipe) deixa só o que vale num setor
+ * (revalidação R3AN01; dia na fábrica, A1-09).
+ */
+export function grantableModules(directory: Directory, inSector: boolean): AccessModule[] {
+  const modules = directory.modules.filter((m) => m.id !== "admin" && (!inSector || m.bySector));
+  if (!inSector) return modules;
   const local = (options: Permission[]) => options.filter((option) => option.bySector);
   return modules.map((m) => ({ ...m, actions: local(m.actions), fields: local(m.fields) }));
+}
+
+/** Só as chaves de [rights] que [modules] oferecem: a que a tela não mostra não vai ao servidor. */
+export function offeredRights(modules: AccessModule[], rights: string[]) {
+  const offered = new Set(modules.flatMap((m) => [...m.actions, ...m.fields]).map((option) => option.key));
+  return rights.filter((key) => offered.has(key));
 }
 
 /** Replaces the rule for one permission within one sector scope; an empty decision inherits. */

@@ -39,6 +39,28 @@ export const bpsDecimal = (...bps: readonly number[]) => centsDecimal(bps.reduce
 /** A soma, em centavos, de valores em reais vindos da API. */
 export const totalCents = (values: readonly string[]) => values.reduce((sum, value) => sum + minorUnits(value), 0n);
 
+/** Casas com que [lineCents] lê quantidade e custo: as 12 do custo médio gravado (`UNIT_COST_SCALE`), como o servidor. */
+const LINE_PLACES = 12;
+const LINE_SCALE = BigInt("1" + "0".repeat(LINE_PLACES));
+/** O decimal canônico em milionésimos, sem ponto flutuante. */
+const lineUnits = (value: string) => {
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole) * LINE_SCALE + BigInt(fraction.padEnd(LINE_PLACES, "0").slice(0, LINE_PLACES));
+};
+
+/** `quantidade × custo unitário` em centavos, a metade para cima: o valor de uma linha de material. */
+export const lineCents = (quantity: string, unitCost: string) =>
+  rounded(lineUnits(quantity) * lineUnits(unitCost), (LINE_SCALE * LINE_SCALE) / 100n);
+
+/**
+ * O [total] em reais mais o valor de cada linha ([lineCents]), como o decimal da API, sem separador de milhar: o custo do
+ * encerramento do intermediário com a perda digitada (dia na fábrica, A2-24).
+ */
+export function plusLines(total: string, lines: readonly { quantity: string; unitCost: string }[]): string {
+  const units = lines.reduce((sum, line) => sum + lineCents(line.quantity, line.unitCost), minorUnits(total));
+  return String(units / 100n) + "." + String(units % 100n).padStart(CENT_DIGITS, "0");
+}
+
 /** O valor de [units] unidades a [unitPrice] cada, em centavos. */
 export const priceOf = (unitPrice: string, units: number) => minorUnits(unitPrice) * BigInt(units);
 
@@ -49,13 +71,14 @@ export const netOf = (cents: number | bigint, fees: readonly bigint[]) =>
 /** O símbolo do real, com espaço que não quebra: o "R$" não fica no fim de uma linha e o valor no começo da outra. */
 const CURRENCY = "R$\u00a0";
 
-/** `R$ 1.234,50`. */
-export function money(value: string): string {
-  return CURRENCY + formatCents(minorUnits(value));
+/** Centavos como a tela os mostra: `R$ 1.234,50`; o negativo leva o sinal antes do símbolo, `-R$ 24,62`. */
+export function currency(cents: number | bigint): string {
+  const units = BigInt(cents);
+  return units < 0n ? "-" + CURRENCY + formatCents(-units) : CURRENCY + formatCents(units);
 }
 
-/** Centavos como a tela os mostra: `R$ 1.234,50`. */
-export const currency = (cents: number | bigint) => CURRENCY + formatCents(BigInt(cents));
+/** `R$ 1.234,50`, com o negativo como em [currency]. */
+export const money = (value: string) => currency(minorUnits(value));
 
 /** Pontos-base como a tela os mostra: `15,50%`. */
 export const percent = (bps: number | bigint) => formatCents(BigInt(bps)) + "%";

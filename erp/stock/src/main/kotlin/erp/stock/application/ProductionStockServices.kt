@@ -220,7 +220,7 @@ class ReservationService(
 
 @Service
 class FinishedStockService(private val accounts: FinishedAccounts) : FinishedStock {
-    override fun balance(plant: PlantId, product: UUID): KitBalance = accounts.balance(plant, product) ?: KitBalance(0, 0, 0)
+    override fun balance(plant: PlantId, product: UUID): KitBalance = balances(plant, listOf(product)).getValue(product)
 
     override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> =
         accounts.balances(plant, products).let { found -> products.associateWith { found[it] ?: KitBalance(0, 0, 0) } }
@@ -259,6 +259,10 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
     override fun inspectReturn(plant: PlantId, product: UUID, good: Int) =
         FinishedDebit.returned(accounts.inspectReturn(plant, product, good))
 
+    @Transactional(propagation = MANDATORY)
+    override fun reverseInspection(plant: PlantId, product: UUID, good: Int) =
+        FinishedDebit.inspectionReversed(accounts.reverseInspection(plant, product, good))
+
     /** O inventário inicial é registrado uma única vez; repetir a mesma requisição é aceito. */
     @Transactional(propagation = MANDATORY)
     override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean {
@@ -292,9 +296,9 @@ class AssemblyStockService(private val separations: Separations) : AssemblyStock
     override fun lockParts(plant: PlantId, parts: Collection<UUID>) = separations.touchParts(plant, parts.sorted())
 
     @Transactional(propagation = MANDATORY)
-    override fun create(plant: PlantId, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor): Separation {
-        separations.insert(plant, order, key, quantity, parts, actor)
-        return Separation(key, quantity, 0, false)
+    override fun create(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation {
+        separations.insert(plant, order, separation, parts, actor)
+        return separation
     }
 
     @Transactional(propagation = MANDATORY)
@@ -302,6 +306,9 @@ class AssemblyStockService(private val separations: Separations) : AssemblyStock
 
     @Transactional(propagation = MANDATORY)
     override fun close(plant: PlantId, order: UUID) = separations.cancelAll(plant, order)
+
+    @Transactional(propagation = MANDATORY)
+    override fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>) = separations.lose(plant, order, lost)
 
     @Transactional(propagation = MANDATORY)
     override fun receive(plant: PlantId, order: UUID, receipt: UUID, quantity: Int, changeInReceipt: Int) {

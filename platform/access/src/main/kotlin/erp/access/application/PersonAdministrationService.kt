@@ -4,6 +4,7 @@ import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
 import erp.access.domain.MembershipChange
 import erp.access.domain.PersonInput
+import erp.access.domain.personChanges
 import erp.access.domain.personId
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
@@ -88,7 +89,8 @@ class PersonAdministrationService(
         gate.logProfile(actor, plant, id, prior?.profileId, input.profileId)
         gate.logRules(actor, plant, id, prior?.rules.orEmpty(), input.rules)
         gate.logAdministrator(actor, plant, id, prior?.administrator == true, input.administrator)
-        gate.done(actor, if (prior == null) AuditAction.ACCOUNT_CREATE else AuditAction.ACCOUNT_UPDATE, plant, id)
+        val action = if (prior == null) AuditAction.ACCOUNT_CREATE else AuditAction.ACCOUNT_UPDATE
+        gate.done(actor, action, plant, id, prior?.let { personChanges(it, input) }.orEmpty())
         val person = gate.person(plant, id)
         directory()
         return person

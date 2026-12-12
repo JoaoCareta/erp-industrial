@@ -2,13 +2,19 @@ import { formatDate } from "@erp/shared/format/dates";
 import { currency, money, priceOf } from "@erp/shared/format/money";
 import { pluralOf } from "@erp/shared/domain/plural";
 import { shareOf } from "@erp/shared/format/quantity";
+import { firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
-/** `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
+/**
+ * `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. `steps`: as etapas da peça
+ * na OS, uma das quais o terceiro faz (Dia na fábrica, R1-07). `kits`: a OS produz kits; a de subproduto não, e só manda
+ * peças (A1-42).
+ */
 export type SourceOrder = {
   id: string;
   number: number;
   productName: string;
-  pieces: { name: string; registered: boolean }[];
+  pieces: { name: string; registered: boolean; steps: string[] }[];
+  kits: boolean;
 };
 export type ContractUnit = "piece" | "kit";
 export type Shipment = {
@@ -38,16 +44,21 @@ const unitWords: Record<ContractUnit, readonly [string, string]> = { piece: ["pe
 export const unitOf = (unit: ContractUnit, count: number) => pluralOf(count, ...unitWords[unit]);
 
 /**
- * Serviço da remessa: `orderId|kit` para montagem por kit ou `orderId|índice` para uma peça.
- * O valor volta ao servidor como `contractUnit` ou `pieceIndex`.
+ * Serviço da remessa: `orderId|kit` para montagem por kit ou `orderId|peça|etapa` para a etapa de uma peça que o terceiro
+ * faz (R1-07). O valor volta ao servidor como `contractUnit` ou `pieceIndex` e `stepIndex`.
  */
 export function serviceOptions(orders: SourceOrder[], label: (number: number) => string) {
   return orders.flatMap((o) => {
     const order = label(o.number) + " · " + o.productName;
     return [
-      { value: o.id + "|kit", label: order + " · Montagem por kit" },
+      ...(o.kits ? [{ value: o.id + "|kit", label: order + " · Montagem por kit" }] : []),
       ...o.pieces.flatMap((p, i) =>
-        p.registered ? [{ value: o.id + "|" + i, label: order + " · " + p.name + " por peça" }] : [],
+        p.registered
+          ? p.steps.map((step, s) => ({
+              value: [o.id, i, s].join("|"),
+              label: order + " · " + p.name + " · " + step + " por peça",
+            }))
+          : [],
       ),
     ];
   });
@@ -58,9 +69,35 @@ export function unregisteredPieces(orders: SourceOrder[], label: (number: number
   return orders.flatMap((o) => o.pieces.filter((p) => !p.registered).map((p) => label(o.number) + " · " + p.name));
 }
 
-export function serviceOf(choice: string): { orderId: string; contractUnit?: "kit"; pieceIndex?: number } {
-  const [orderId, index] = choice.split("|");
-  return index === "kit" ? { orderId, contractUnit: "kit" } : { orderId, pieceIndex: Number(index) };
+/**
+ * O retorno não vem antes do envio nem passa do que está com o terceiro, como o servidor recusa (A1-42); o servidor ainda
+ * confere o saldo de cada dia no retorno retroativo.
+ */
+export const returnCheck = (lot: Shipment) =>
+  firstOf(notBefore("date", "do retorno", lot.date, "do envio"), (values) =>
+    Number(values.returned) + Number(values.lost) > lot.withPartner
+      ? {
+          name: "returned",
+          text:
+            "Devolvidas e perdas passam do que está com o terceiro: até " +
+            lot.withPartner +
+            " " +
+            unitOf(lot.contractUnit, lot.withPartner) +
+            ".",
+        }
+      : null,
+  );
+
+export function serviceOf(choice: string): {
+  orderId: string;
+  contractUnit?: "kit";
+  pieceIndex?: number;
+  stepIndex?: number;
+} {
+  const [orderId, index, step] = choice.split("|");
+  return index === "kit"
+    ? { orderId, contractUnit: "kit" }
+    : { orderId, pieceIndex: Number(index), stepIndex: Number(step) };
 }
 
 /** Totais de uma unidade de contrato somando todos os lotes da fábrica (servidor). */

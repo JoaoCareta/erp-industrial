@@ -1,9 +1,11 @@
-import React from "react";
+import React, { useRef, useState } from "react";
+import { pluralOf } from "@erp/shared/domain/plural";
 import { kits } from "@erp/shared/format/quantity";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { cancelSeparation, separate } from "../api";
-import { separationState, type AssemblyOrder } from "../domain/assembly";
+import { separationChecks, separationState, type AssemblyOrder, type Separation } from "../domain/assembly";
 
 type Props = {
   order: AssemblyOrder;
@@ -13,6 +15,62 @@ type Props = {
   cancelled: () => void;
   done: () => void;
 };
+
+type CancelProps = { orderId: string; separation: Separation; cancelled: () => void; done: () => void };
+
+/**
+ * "Cancelar separação" pede confirmação antes de liberar o saldo (A2-32): "Liberar saldo" envia, "Manter separação" não. O envio
+ * confirmado volta ao formulário, que segue o caminho de sempre (como a venda grátis).
+ */
+function CancelSeparation({ orderId, separation: s, cancelled, done }: Readonly<CancelProps>) {
+  const api = useApi();
+  const [form, setForm] = useState<HTMLFormElement | null>(null);
+  const confirmed = useRef(false);
+  const left = s.quantity - s.consumed;
+  return (
+    <>
+      <div
+        onSubmitCapture={(e) => {
+          if (confirmed.current) {
+            confirmed.current = false;
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          setForm(e.target as HTMLFormElement);
+        }}
+      >
+        <EntryForm
+          command={"planning.cancel:" + s.id}
+          label="Cancelar separação"
+          fields={[]}
+          submit={async () => {
+            await cancelSeparation(api, orderId, s.id);
+            cancelled();
+          }}
+          done={done}
+        />
+      </div>
+      {form && (
+        <ConfirmDialog
+          title="Cancelar separação?"
+          confirm="Liberar saldo"
+          cancel="Manter separação"
+          onConfirm={() => {
+            confirmed.current = true;
+            form.requestSubmit();
+          }}
+          close={() => setForm(null)}
+        >
+          {"As peças de " +
+            kits(left) +
+            pluralOf(left, " ainda não conferido", " ainda não conferidos") +
+            " voltam ao saldo livre."}
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
 
 /** Confirmação da separação simulada e cancelamento do saldo ainda não conferido. */
 export function Separations({ order, simulated, separated, cancelled, done }: Readonly<Props>) {
@@ -38,18 +96,9 @@ export function Separations({ order, simulated, separated, cancelled, done }: Re
         <ul>
           {order.separations.map((s) => (
             <li key={s.id}>
-              Separação de {kits(s.quantity)} · Conferidos {s.consumed} · {separationState(s)}
+              Separação de {kits(s.quantity)} · {separationChecks(s)} · {separationState(s)}
               {canWrite && !s.cancelled && s.quantity > s.consumed && (
-                <EntryForm
-                  command={"planning.cancel:" + s.id}
-                  label="Cancelar separação"
-                  fields={[]}
-                  submit={async () => {
-                    await cancelSeparation(api, orderId, s.id);
-                    cancelled();
-                  }}
-                  done={done}
-                />
+                <CancelSeparation orderId={orderId} separation={s} cancelled={cancelled} done={done} />
               )}
             </li>
           ))}

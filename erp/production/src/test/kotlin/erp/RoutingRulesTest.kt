@@ -13,6 +13,7 @@ import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageTotal
 import erp.production.domain.IntermediateCheck
+import erp.production.domain.LotYield
 import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
@@ -240,6 +241,21 @@ class RoutingRulesTest {
         assertEquals(4L, RoutingProgress.finished(kit.copy(productSteps = emptyList()), painted))
     }
 
+    /**
+     * Dia na fábrica, A2-20: o que o roteiro ainda entrega é o lote menos o que se perdeu nele. A peça perdida tira o kit que
+     * ela faria (vale a peça mais atrasada), o kit perdido no roteiro do produto conta uma vez, e o estornado não conta.
+     */
+    @Test fun theLotLostInTheRouteIsNoLongerAttainable() {
+        assertEquals(10L, LotYield.attainable(kit, painted))
+        val lostPieces = listOf(report(0, 0, 5, lost = 3), report(1, 0, 5))
+        assertEquals(8L, LotYield.attainable(kit, lostPieces))
+        val lostKits = lostPieces + report(2, 0, 4, lost = 1) + report(2, 1, 2, lost = 1)
+        assertEquals(6L, LotYield.attainable(kit, lostKits))
+        assertEquals(8L, LotYield.attainable(kit, lostPieces + report(2, 0, 4, lost = 1).copy(reversed = true)))
+        val single = order.copy(quantity = 16, pieces = listOf(OrderPiece("Placa pintada", 1, listOf(RouteStep("Pintura")))))
+        assertEquals(15L, LotYield.attainable(single, listOf(report(0, 0, 15, lost = 1))))
+    }
+
     @Test fun acceptsProductStepReportsWithinBalance() {
         val work = RoutingProgress.of(kit, painted)
         assertTrue(RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 3, emptyList(), lost = 1)))
@@ -344,9 +360,9 @@ class RoutingRulesTest {
      */
     @Test fun reversalCountsOnlyWhatTheOrderOwnConferenceTookFromTheRoute() {
         val painting = reports[1]
-        val returned = { finished: Long -> ReceiptPolicy.unchecked(2, 2, emptyList(), finished) }
+        val returned = { finished: Long -> ReceiptPolicy.unchecked(order, 2, 2, emptyList(), finished) }
         assertTrue(RoutingProgress.acceptsReversal(order, reports, emptyMap(), UUID.randomUUID(), painting.requestId, returned))
-        val checked = { finished: Long -> ReceiptPolicy.unchecked(2, 0, emptyList(), finished) }
+        val checked = { finished: Long -> ReceiptPolicy.unchecked(order, 2, 0, emptyList(), finished) }
         assertEquals(
             "As peças deste apontamento já seguiram no roteiro",
             refusal { RoutingProgress.acceptsReversal(order, reports, emptyMap(), UUID.randomUUID(), painting.requestId, checked) },

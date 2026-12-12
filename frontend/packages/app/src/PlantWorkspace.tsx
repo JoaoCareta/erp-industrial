@@ -1,9 +1,10 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { PreparedSale } from "@erp/costs";
 import { plantClient } from "@erp/shared/api/http";
 import type { Route } from "@erp/shared/navigation/routes";
 import { PlantSessionContext, type PlantSession } from "@erp/shared/session/PlantSession";
 import { allowedRoute, menu, menuPage, visibleMenu } from "./menu";
+import { toSearch } from "./navigation";
 import { PageContent } from "./pages";
 import { UnsavedDialog, useUnsavedEdits } from "./ReloadGuard";
 
@@ -59,10 +60,13 @@ function usePreparedSale(navigate: PlantSession["navigate"]) {
 export function PlantWorkspace({
   session,
   route,
+  redirect,
   controls,
 }: Readonly<{
   session: PlantSession;
   route: Route;
+  /** Troca a rota pedida pela aberta, inclusive no endereço, sem entrada nova no histórico. */
+  redirect: (from: Route, to: Route) => void;
   controls: React.ReactNode;
 }>) {
   const { plant, api: rootApi, accountId } = session;
@@ -70,6 +74,12 @@ export function PlantWorkspace({
   const api = useMemo(() => plantClient(rootApi, plant.id), [rootApi, plant.id]);
   const value = useMemo(() => ({ plant, accountId, api, navigate }), [plant, accountId, api, navigate]);
   const current = allowedRoute(route, plant);
+  // Dia na fábrica A1-16: a tela proibida (pelo endereço ou por uma revogação) dá lugar à primeira liberada também no
+  // endereço, para o link compartilhado abrir o que se vê.
+  useEffect(() => {
+    const opened = allowedRoute(route, plant);
+    if (opened && toSearch(opened) !== toSearch(route)) redirect(route, opened);
+  }, [route, plant, redirect]);
   const entries = visibleMenu(plant);
   const page = current && menuPage(current);
   const label = menu.find((entry) => entry.page === page)?.label;

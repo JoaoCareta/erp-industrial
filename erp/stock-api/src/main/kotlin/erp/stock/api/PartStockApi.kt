@@ -12,16 +12,19 @@ data class PartBalance(val physical: Long = 0, val reserved: Long = 0) {
     val free: Long get() = physical - reserved
 }
 
-/** Implementado pela Produção: por peça cadastrada, as que as OS concluíram e as que a conferência delas já montou em kits. */
+/** Implementado pela Produção: por peça cadastrada, as que as OS concluíram e as que os kits delas já levaram. */
 fun interface CompletedParts {
     fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts>
 }
 
 /**
- * As peças de uma peça cadastrada nas OS: as [completed] na última etapa do roteiro e as [assembled] nos kits que a conferência
- * recebeu do roteiro da própria OS, que saem do estoque de peças.
+ * As peças de uma peça cadastrada nas OS: as [completed] na última etapa do roteiro e as [assembled] nos kits do roteiro da
+ * própria OS, conferidos ou, com roteiro do produto, embalados, que saem do estoque de peças; as [held], prontas do estoque
+ * que as OS abertas receberam e os kits delas ainda não levaram, reservadas para elas; e as [separated], dos kits separados que
+ * a 1ª etapa do roteiro do produto tomou sem conferência nem perda: saem da reserva da separação para as usadas na montagem,
+ * como as do kit mandado ao terceiro (R2-07, decisão de 11/12/2026).
  */
-data class OrderParts(val completed: Long = 0, val assembled: Long = 0)
+data class OrderParts(val completed: Long = 0, val assembled: Long = 0, val held: Long = 0, val separated: Long = 0)
 
 /**
  * Implementado pela Produção (ADR 0002): o número de cada OS da fábrica entre [ids], para o extrato do material e o histórico
@@ -71,8 +74,11 @@ interface PartStockEntries {
      */
     fun reverse(group: GroupId, plant: PlantId, completed: Map<UUID, Long>, excess: StockedParts?, reversal: UUID, actor: Actor)
 
-    /** Devolve no encerramento da OS as [parts] do estoque que ela não usou (`GIVE_BACK`, pelo custo da reserva); publica [PartMoved]. */
-    fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor)
+    /**
+     * No encerramento da OS, devolve as [parts] do estoque que ela não usou (`GIVE_BACK`, pelo custo da reserva) e lança a sobra
+     * do lote, as [leftovers] (`LEFTOVER`, na pronta), que a reserva automática passa a oferecer; publica [PartMoved].
+     */
+    fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor, leftovers: List<StockedParts> = emptyList())
 
     /** Reserva às [needs], na ordem delas, o oferecível de cada peça·etapa (`ALLOCATE`); devolve as peças de cada OS. */
     fun offer(group: GroupId, plant: PlantId, needs: List<StockNeed>, actor: Actor): Map<UUID, List<StockPart>>

@@ -29,13 +29,15 @@ test("a busca recusada mostra o motivo do servidor junto do campo, e Terceiros f
   const long = "x".repeat(101);
   const api = vi.fn(async (path: string) => {
     if (path === "outsourcing/summary") return [];
-    if (path.startsWith("outsourcing?q=")) throw new ApiError(400, "Busque com até 100 caracteres");
+    if (path.startsWith("outsourcing?q=")) throw new ApiError(400, "Busque com até 100 caracteres.");
     return path === "outsourcing" ? { items: [], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage />, { api, actions: ["outsourcing.write"] });
   fireEvent.change(await screen.findByLabelText("Pesquisar OS, peça ou terceiro"), { target: { value: long } });
-  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres.");
   expect(screen.getByLabelText<HTMLInputElement>("Pesquisar OS, peça ou terceiro").value).toBe(long);
+  // Dia na fábrica, R1-11: a busca recusada fica marcada, como em Compras.
+  expect(screen.getByLabelText("Pesquisar OS, peça ou terceiro").getAttribute("aria-invalid")).toBe("true");
   expect(screen.getByRole("heading", { name: "Serviços de terceiros" })).toBeTruthy();
   expect(screen.getByText("Nova remessa")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
@@ -52,7 +54,7 @@ test("a remessa recusada depois de uma gravada tira a confirmação anterior: s�
       return {};
     }
     if (path === "outsourcing/summary") return [];
-    if (path === "outsourcing/orders") return [{ id: "os", number: 10, productName: "Vila", pieces: [] }];
+    if (path === "outsourcing/orders") return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true }];
     if (path.startsWith("outsourcing/")) return lot;
     return path.startsWith("outsourcing") ? { items: [], next: null } : [];
   });
@@ -91,4 +93,90 @@ test("o lote de 1 kit diz cada número no singular", async () => {
       .closest("li")
       ?.querySelector("strong")?.textContent,
   ).toBe("1 kit");
+});
+
+test("a busca sem resultado diz que nenhum lote foi encontrado, mesmo com um lote aberto", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "outsourcing/summary") return [];
+    if (path.startsWith("outsourcing?q=")) return { items: [], next: null };
+    if (path === "outsourcing/lot") return lot;
+    return path === "outsourcing" ? { items: [lot], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage lotId="lot" />, { api, actions: ["outsourcing.write"] });
+  fireEvent.change(await screen.findByLabelText("Pesquisar OS, peça ou terceiro"), { target: { value: "zzz" } });
+  const list = screen.getByRole("navigation", { name: "Lotes de terceiros" });
+  await vi.waitFor(() => expect(list.textContent).toContain("Nenhum lote encontrado."));
+  expect(list.querySelector("button")).toBeNull();
+});
+
+test("o retorno antes do envio ou acima do que está com o terceiro é recusado no campo, com a data e o limite", async () => {
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") throw new Error("não envia");
+    if (path === "outsourcing/summary") return [];
+    return path === "outsourcing" ? { items: [lot], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage />, { api, actions: ["outsourcing.write"] });
+  const date = await screen.findByLabelText<HTMLInputElement>("Data do retorno");
+  expect(date.min).toBe("2026-12-02");
+  const send = (day: string, returned: string, lost: string) =>
+    act(async () => {
+      fireEvent.change(date, { target: { value: day } });
+      fireEvent.change(screen.getByLabelText("Devolvidas"), { target: { value: returned } });
+      fireEvent.change(screen.getByLabelText("Perda confirmada"), { target: { value: lost } });
+      fireEvent.change(screen.getByLabelText("Observação"), { target: { value: "Conferido" } });
+      // O navegador já barra a data antes do mínimo do campo; o envio direto prova a conferência da tela.
+      fireEvent.submit(date.form ?? date);
+    });
+  await send("2026-12-01", "1", "0");
+  expect(screen.getByText("A data do retorno não pode ser anterior à data do envio (02/12/2026).")).toBeTruthy();
+  expect(date.getAttribute("aria-invalid")).toBe("true");
+  await send("2026-12-05", "1", "1");
+  expect(screen.getByText("Devolvidas e perdas passam do que está com o terceiro: até 1 kit.")).toBeTruthy();
+  expect(screen.getByLabelText("Devolvidas").getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
+test("cada registro deixa uma confirmação só: a remessa não repete a do formulário e o complemento tira a do retorno", async () => {
+  const open = {
+    ...lot,
+    contractUnit: "piece",
+    releaseOnCompletion: true,
+    withPartner: 2,
+    pending: 3,
+    supplements: [],
+  };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return {};
+    if (path === "outsourcing/summary") return [];
+    if (path === "outsourcing/orders") return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true }];
+    if (path.startsWith("outsourcing/")) return open;
+    return path === "outsourcing" ? { items: [open], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage lotId="lot" />, { api, actions: ["outsourcing.write"] });
+  const fill = (values: Record<string, string>) => {
+    for (const [label, value] of Object.entries(values))
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  };
+  fireEvent.click(await screen.findByText("Nova remessa"));
+  await act(async () => {
+    fill({ "OS e serviço": "os|kit", Terceiro: "Montadora", "Data de envio": "2026-12-10" });
+    fill({ "Quantidade enviada": "1", "Valor unitário do serviço": "4,50" });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar remessa" }));
+  });
+  expect(await screen.findAllByText("Remessa registrada.")).toHaveLength(1);
+  expect(screen.queryByText("Registro confirmado.")).toBeNull();
+  await act(async () => {
+    fill({ "Data do retorno": "2026-12-05", Devolvidas: "1", "Perda confirmada": "0", Observação: "Parcial" });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar retorno ou perda" }));
+  });
+  expect(await screen.findByText("Retorno do lote 1 registrado.")).toBeTruthy();
+  expect(screen.queryByText("Remessa registrada.")).toBeNull();
+  fireEvent.click(screen.getByText("Repor perdas do lote 1"));
+  await act(async () => {
+    fill({ "Data do complemento": "2026-12-06", "Quantidade de reposição": "1", "Motivo do complemento": "Reposição" });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar complemento" }));
+  });
+  expect(await screen.findByText("Complemento do lote 1 registrado.")).toBeTruthy();
+  expect(screen.queryByText("Retorno do lote 1 registrado.")).toBeNull();
+  expect(screen.queryByText("Registro confirmado.")).toBeNull();
 });

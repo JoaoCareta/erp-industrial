@@ -10,16 +10,19 @@ import erp.production.api.StageSectors
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
+import erp.shared.kernel.notFound
 
 /**
  * Tela de produção: a chave da rota, as permissões de consultar e apontar e os campos protegidos que ela tem. O apontamento
- * só existe no Kanban: a tela de Ordens não tem permissão de apontar.
+ * só existe no Kanban: a tela de Ordens não tem permissão de apontar. Os campos de [bySector] só aparecem a quem os recebeu
+ * no setor da etapa ([RecordScope.grantsFieldIn]).
  */
 enum class ProductionView(
     override val key: String,
     val open: Permission,
     val report: Permission?,
     val fields: Map<ProtectedField, Permission>,
+    private val bySector: Set<ProtectedField> = emptySet(),
 ) : Keyed {
     ORDERS(
         "orders",
@@ -37,22 +40,45 @@ enum class ProductionView(
             ProtectedField.MARGIN to Permission.BOARD_MARGIN,
             ProtectedField.PEOPLE to Permission.BOARD_PEOPLE,
         ),
+        // Dia na fábrica, A2-21: o preço de referência e as comissões ficam com quem trabalha no setor; a fábrica inteira os
+        // vê em Custos e preços.
+        setOf(ProtectedField.PRICES, ProtectedField.MARGIN),
     ),
     ;
 
     override fun toString() = key
 
-    /** O recorte da tela pelo alcance de leitura [scope]; com [write], marca as etapas que a pessoa não pode apontar. */
-    fun projection(sectors: StageSectors, scope: RecordScope, write: RecordScope? = null) = StageProjection(
+    /**
+     * O recorte da tela pelo alcance de leitura [scope]; com [write], marca as etapas que a pessoa não pode apontar, e com
+     * [reverse], as que ela não estorna.
+     */
+    fun projection(sectors: StageSectors, scope: RecordScope, write: RecordScope? = null, reverse: RecordScope? = null) = StageProjection(
         sectors,
         scope.unrestricted,
         { scope.allows(it) },
-        { field, sector -> fields[field]?.let { scope.allowsField(it, sector) } == true },
+        { field, sector -> shows(scope, field, sector) },
         write?.let { grant -> { sector -> grant.reaches(sector) } },
+        reverse?.let { grant -> { sector -> grant.reaches(sector) } },
     )
+
+    private fun shows(scope: RecordScope, field: ProtectedField, sector: String?): Boolean {
+        val permission = fields[field] ?: return false
+        if (field !in bySector) return scope.allowsField(permission, sector)
+        return sector != null && scope.grantsFieldIn(permission, sector)
+    }
 
     companion object {
         fun parse(text: String): ProductionView = ensureNotNull(keyed<ProductionView>(text)) { "Tela de produção desconhecida" }
+
+        /**
+         * Dia na fábrica, A2-15: a tela em que a pessoa vê a etapa do [sector] do estorno, o Kanban ([board]) antes de Ordens
+         * ([orders]); quem não a vê em nenhuma recebe a OS como inexistente.
+         */
+        fun reversal(board: RecordScope, orders: RecordScope, sector: String?): ProductionView = when {
+            board.reaches(sector) -> BOARD
+            orders.reaches(sector) -> ORDERS
+            else -> notFound("OS ausente nesta unidade")
+        }
     }
 }
 

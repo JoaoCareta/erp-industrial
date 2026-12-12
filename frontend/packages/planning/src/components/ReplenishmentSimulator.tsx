@@ -8,12 +8,14 @@ import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths, type ReplenishmentResult } from "../api";
 
-function Result({ value }: Readonly<{ value: ReplenishmentResult }>) {
+/** Sem limite digitado, o limite é o consumo do período; "Repor" e "Saldo suficiente" como no resumo semanal (A2-32). */
+function Result({ value, threshold }: Readonly<{ value: ReplenishmentResult; threshold: string | null }>) {
   const shown = (quantity: string) => displayQuantity(quantity, value.unit);
   return (
     <p>
       Consumo no período: {shown(value.consumed)} · Físico: {shown(value.physical)} · Disponível:{" "}
-      {shown(value.available)} · {value.reorder ? "Repor" : "Acima do limite"}
+      {shown(value.available)} · Limite: {threshold ? shown(threshold) : "consumo do período"} ·{" "}
+      {value.reorder ? "Repor" : "Saldo suficiente"}
     </p>
   );
 }
@@ -24,6 +26,7 @@ export function ReplenishmentSimulator() {
   const week = currentWeek(useTimeZone());
   const materials = useRead<{ id: string; name: string }[]>(api, planningPaths.stockMaterials);
   const [path, setPath] = useState<string | null>(null);
+  const [threshold, setThreshold] = useState<string | null>(null);
   const result = useRead<ReplenishmentResult>(api, path);
   return (
     <section>
@@ -35,9 +38,10 @@ export function ReplenishmentSimulator() {
           const query = new URLSearchParams(
             Array.from(new FormData(e.currentTarget), ([k, v]) => [k, typeof v === "string" ? v : ""]),
           );
-          const threshold = moneyValue(query.get("threshold") ?? "");
-          if (threshold) query.set("threshold", threshold);
+          const typed = moneyValue(query.get("threshold") ?? "");
+          if (typed) query.set("threshold", typed);
           else query.delete("threshold");
+          setThreshold(typed || null);
           setPath(planningPaths.replenishment(query));
         }}
       >
@@ -76,7 +80,7 @@ export function ReplenishmentSimulator() {
       {result.value === "error" ? (
         <ReadError retry={result.reload} refusal={result.refusal} />
       ) : (
-        result.value && <Result value={result.value} />
+        result.value && <Result value={result.value} threshold={threshold} />
       )}
     </section>
   );

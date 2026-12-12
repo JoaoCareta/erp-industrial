@@ -9,6 +9,7 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.notFound
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -22,7 +23,11 @@ enum class SaleStatus(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-private const val SALE_CONFLICT = "Confira a data, a quantidade e a situação da venda"
+/** `1 estornado`, `2 estornados`: a quantidade nas recusas de Vendas, no singular com 1. */
+internal fun counted(count: Number, one: String, many: String) = "$count " + if (count.toLong() == 1L) one else many
+
+/** `1 kit`, `6 kits`. */
+internal fun kits(count: Number) = counted(count, "kit", "kits")
 
 /**
  * Venda de kits acabados. A confirmação reserva o saldo de acabados até a expedição ou o cancelamento.
@@ -53,16 +58,24 @@ data class Sale(
             "Chave já utilizada em outra venda"
         }
 
-    fun requireDispatchable(on: LocalDate, kits: Int) =
-        ensureNoConflict(status == SaleStatus.CONFIRMED && on >= date && kits <= quantity - shipped) { SALE_CONFLICT }
+    /** Cada recusa diz o motivo e o número que falta (Dia na fábrica, A1-37). */
+    fun requireDispatchable(on: LocalDate, count: Int) {
+        ensureNoConflict(status == SaleStatus.CONFIRMED) { "Só a venda confirmada pode ser expedida" }
+        ensureNoConflict(on >= date) { "A data da expedição não pode ser anterior à data da venda" }
+        ensureNoConflict(count <= quantity - shipped) {
+            "A expedição cabe até ${kits(quantity - shipped)}: ${counted(quantity, "vendido", "vendidos")}, " +
+                counted(shipped, "já expedido", "já expedidos")
+        }
+    }
 
     /** Devolve falso quando a venda já foi cancelada na mesma data. */
     fun cancels(on: LocalDate, cancelledOn: LocalDate?): Boolean {
         if (status == SaleStatus.CANCELLED) {
-            ensureNoConflict(cancelledOn == on) { SALE_CONFLICT }
+            ensureNoConflict(cancelledOn == on) { "A venda já foi cancelada em outra data" }
             return false
         }
-        ensureNoConflict(on >= date && shipped == 0) { SALE_CONFLICT }
+        ensureNoConflict(on >= date) { "A data do cancelamento não pode ser anterior à data da venda" }
+        ensureNoConflict(shipped == 0) { "A venda já tem expedição: reconheça um estorno em vez de cancelar" }
         return true
     }
 
@@ -116,7 +129,19 @@ data class Sale(
     }
 }
 
-data class SaleDispatch(val id: UUID, val date: LocalDate, val quantity: Int, val adjusted: Int, val inspected: Int)
+/**
+ * [recordedAt]: quando a remessa foi registrada, para separar duas do mesmo dia; nulo nas gravadas antes de existir.
+ * [inspected] não conta as inspeções estornadas, que seguem em [inspections] com a data do estorno.
+ */
+data class SaleDispatch(
+    val id: UUID,
+    val date: LocalDate,
+    val quantity: Int,
+    val adjusted: Int,
+    val inspected: Int,
+    val recordedAt: Instant? = null,
+    val inspections: List<Inspection> = emptyList(),
+)
 
 enum class ReturnKind(override val key: String) : Keyed {
     ADJUSTMENT("adjustment"),
@@ -137,12 +162,31 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
     /** Devolve falso numa repetição idêntica do mesmo evento. */
     fun accepts(shipment: SaleDispatch, previous: ReturnRecord?): Boolean {
         if (previous != null) {
-            ensureNoConflict(previous == this) { SALE_CONFLICT }
+            ensureNoConflict(previous == this) { "Chave já utilizada em outro lançamento" }
             return false
         }
-        val already = if (kind == ReturnKind.INSPECTION) shipment.inspected else shipment.adjusted
-        ensureNoConflict(date >= shipment.date && quantity <= shipment.quantity - already) { SALE_CONFLICT }
+        ensureNoConflict(date >= shipment.date) { "A data não pode ser anterior à data da expedição" }
+        if (kind == ReturnKind.INSPECTION) requireInspectable(shipment) else requireAdjustable(shipment)
         return true
+    }
+
+    /** Dia na fábrica, A1-36: a inspeção física cabe só nos kits estornados da remessa que ainda não foram inspecionados. */
+    private fun requireInspectable(shipment: SaleDispatch) {
+        ensureNoConflict(shipment.adjusted > 0) {
+            "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física"
+        }
+        // As inspeções gravadas antes desta regra podem passar dos estornados: o que cabe nunca fica negativo.
+        val room = (shipment.adjusted - shipment.inspected).coerceAtLeast(0)
+        ensureNoConflict(quantity <= room) {
+            "A inspeção cabe até ${kits(room)}: " +
+                "${counted(shipment.adjusted, "estornado", "estornados")} nesta expedição, " +
+                counted(shipment.inspected, "já inspecionado", "já inspecionados")
+        }
+    }
+
+    private fun requireAdjustable(shipment: SaleDispatch) = ensureNoConflict(quantity <= shipment.quantity - shipment.adjusted) {
+        "O estorno cabe até ${kits(shipment.quantity - shipment.adjusted)}: ${counted(shipment.quantity, "expedido", "expedidos")}, " +
+            counted(shipment.adjusted, "já estornado", "já estornados")
     }
 
     companion object {
@@ -152,7 +196,7 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
         /** A inspeção separa os kits bons, que voltam ao estoque, dos avariados; juntos somam a devolução. */
         fun inspection(date: LocalDate, good: Int, damaged: Int, reason: String): ReturnRecord {
             val quantity = good.toLong() + damaged
-            ensure(quantity in 1..Int.MAX_VALUE.toLong()) { "Quantidade devolvida inválida" }
+            ensure(quantity in 1..Int.MAX_VALUE.toLong()) { "Informe ao menos 1 kit aproveitável ou avariado" }
             return ReturnRecord(ReturnKind.INSPECTION, date, quantity.toInt(), damaged, Text.clean(reason))
         }
     }
@@ -161,5 +205,5 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
 /** A expedição [id] desta venda, entre as dela; outra chave é ausente. */
 fun List<SaleDispatch>.shipment(id: UUID): SaleDispatch = find { it.id == id } ?: notFound("Expedição ausente nesta venda")
 
-fun requireSameDispatch(existing: SaleDispatch, on: LocalDate, kits: Int) =
-    ensureNoConflict(existing.date == on && existing.quantity == kits) { SALE_CONFLICT }
+fun requireSameDispatch(existing: SaleDispatch, on: LocalDate, count: Int) =
+    ensureNoConflict(existing.date == on && existing.quantity == count) { "Chave já utilizada em outra expedição" }

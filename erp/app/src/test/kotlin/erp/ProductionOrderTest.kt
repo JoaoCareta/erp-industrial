@@ -29,6 +29,7 @@ import erp.purchasing.api.PurchaseReversed
 import erp.sales.api.SaleCancelled
 import erp.sales.api.SaleConfirmed
 import erp.sales.api.SaleDispatched
+import erp.sales.api.SaleInspectionReversed
 import erp.sales.api.SaleReturned
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
@@ -58,6 +59,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
@@ -140,6 +142,12 @@ class ProductionOrderTest @Autowired constructor(
     private fun open(material: UUID, quantity: String = "100") =
         put("${stock(material)}/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to quantity))
     private fun parts(part: UUID) = "/api/units/$plant/stock/parts/$part"
+
+    /** As etapas de uma peça da OS em [order] ("$base/{id}"), como o Kanban as lê. */
+    private fun stepsOf(order: String, piece: Int = 0) = get("$order/execution")["pieces"][piece]["steps"]
+
+    /** Disponível, concluído, perdido e com terceiros de uma etapa (R1-07). */
+    private fun JsonNode.counts() = listOf("available", "completed", "lost", "withPartner").map { this[it].stringValue() }
 
     /** Lançamento manual de peça no Estoque, como administrador. */
     private fun movePart(part: UUID, kind: String, quantity: Any, reason: String = "Inventário", status: Int = 200) =
@@ -579,6 +587,10 @@ class ProductionOrderTest @Autowired constructor(
         val commercial = get("$base/kanban", actor = operator).toString()
         assertTrue(commercial.contains("Comissão · Loja"), commercial)
         assertTrue(commercial.contains("8%"), commercial)
+        // Dia na fábrica, A2-21: o preço e a comissão saem no Kanban só pela concessão do setor; o admin, que tem a fábrica
+        // inteira, os vê em Custos e preços.
+        val whole = get("$base/kanban").toString()
+        assertFalse(whole.contains("55,90") || whole.contains("Comissão"), whole)
         assertFalse(get("$path/execution", actor = operator).toString().contains("55,90"))
         val key = UUID.randomUUID()
         put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1), 403, operator)
@@ -588,6 +600,10 @@ class ProductionOrderTest @Autowired constructor(
             member,
         )
         put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1), 403, operator)
+        // Com a Montagem à vista, o preço do Corte fica só no cartão do Corte.
+        val steps = get("$base/kanban", actor = operator).single()["pieces"][0]["steps"].values().associateBy { it["name"].stringValue() }
+        assertTrue(steps.getValue("Corte")["fields"].toString().contains("55,90"))
+        assertFalse(steps.getValue("Montagem").toString().contains("55,90"))
         db.update("delete from person_rule where plant_id=? and account_id=? and sector_id='assembly'", plant, member)
         val result = put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1), 200, operator)
         assertFalse(result["reports"].single().has("actor"))
@@ -670,6 +686,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(id.toString(), movement["orderId"].stringValue())
         assertEquals(receipt.toString(), movement["receiptId"].stringValue())
         assertEquals("Direção de teste", movement["actorName"].stringValue())
+        // Dia na fábrica, A1-45: o extrato traz o número da OS, para a tela não mostrar o identificador interno.
+        assertEquals(get(path)["number"].longValue(), movement["orderNumber"].longValue())
         put("${stock(plates)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to movement["requestId"].stringValue()), 409)
         publish(plates to "1")
         val mountable = get("/api/units/$plant/dashboard/current/assembly")["rows"].single()
@@ -689,9 +707,11 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
         val physical = get(stock(plates))
         val closure = mapOf("reason" to "Lote encerrado", "totalCost" to "300.00")
+        // Sem material nem R$/hora o custo calculado é zero, e o intermediário já consumido pede o apurado (dia na fábrica, A2-23).
         put("$path/closure", mapOf("reason" to "Sem custo final"), 400)
         put("$path/closure", closure)
         put("$path/closure", closure)
+        // A repetição com outro valor é recusada, mesmo com a OS já encerrada.
         put("$path/closure", closure + ("totalCost" to "299.00"), 409)
         assertEquals(physical, get(stock(plates)))
         val valued = get(costs)
@@ -821,10 +841,12 @@ class ProductionOrderTest @Autowired constructor(
             "select target,reason from access_audit where action='costs.estimate.correct' and target like ?",
             "%/${first.substringAfterLast('/')}/%",
         )
+        // A1-46: o alvo diz a OS pelo número, antes da troca de valores.
+        val number = get(first)["number"].longValue()
         assertEquals(
-            listOf("0.03->0.05" to "Digitei 0,03"),
+            listOf("OS $number/0.03->0.05" to "Digitei 0,03"),
             audited.map {
-                it["target"].toString().substringAfterLast('/') to it["reason"]
+                it["target"].toString().split('/').takeLast(2).joinToString("/") to it["reason"]
             },
         )
         val unestimated = "$base/${UUID.randomUUID()}"
@@ -873,7 +895,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/release")
         finishRouting(path)
         val refused = put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2), 409)
-        assertEquals("A unidade de estoque difere da unidade da ficha publicada", refused["error"].stringValue())
+        assertEquals("A unidade de estoque difere da unidade da ficha publicada.", refused["error"].stringValue())
     }
 
     /** Etapas 4: a OS gravada com o roteiro em texto (formato antigo) continua apontando e aparecendo nas leituras. */
@@ -970,7 +992,10 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     /** Operador com as [keys] só no [sector] da fábrica. */
-    private fun sectorOperator(sector: String, vararg keys: String): RequestPostProcessor {
+    private fun sectorOperator(sector: String, vararg keys: String) = operator(*keys.map { it to sector }.toTypedArray())
+
+    /** Conta gerenciada com as [rules] (chave → setor) liberadas. */
+    private fun operator(vararg rules: Pair<String, String>): RequestPostProcessor {
         val member = UUID.randomUUID()
         db.update(
             "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
@@ -978,10 +1003,10 @@ class ProductionOrderTest @Autowired constructor(
             group,
             System.getenv("OIDC_ISSUER"),
             member.toString(),
-            "Operador de $sector",
+            "Operador",
         )
         db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
-        for (key in keys) {
+        for ((key, sector) in rules) {
             db.update(
                 "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",
                 plant,
@@ -1055,6 +1080,37 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/reports/${UUID.randomUUID()}", work(pieces.size, 0, 1), 403, cutter)
         val packer = sectorOperator("acabamento", "board.open", "board.report")
         put("$path/reports/${UUID.randomUUID()}", work(pieces.size, 0, 1), actor = packer)
+    }
+
+    /**
+     * Dia na fábrica, A2-15: o encarregado estorna o apontamento errado nas etapas do setor dele com "Estornar apontamento"
+     * (board.reverse), sem Ordens na unidade inteira. Fora do setor, a etapa vem marcada sem estorno e o servidor recusa; quem
+     * não vê a OS recebe a OS como inexistente; quem só aponta não estorna.
+     */
+    @Test fun aSectorLeaderReversesOnlyTheReportsOfHisSector() {
+        db.update("insert into sector(plant_id,id,name) values(?,'corte','Corte'),(?,'pintura','Pintura')", plant, plant)
+        val steps = listOf(RouteStep("Corte", "corte"), RouteStep("Pintura", "pintura"))
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, steps)), emptyList()))
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+        val path = "$base/${UUID.randomUUID()}"
+        put(path, command(kits = 10))
+        put("$path/release")
+        val (cut, paint) = UUID.randomUUID() to UUID.randomUUID()
+        put("$path/reports/$cut", work(0, 0, 4))
+        put("$path/reports/$paint", work(0, 1, 2))
+        fun reverse(report: UUID, status: Int, actor: RequestPostProcessor) =
+            put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report), status, actor)
+        reverse(paint, 403, sectorOperator("pintura", "board.open", "board.report"))
+        reverse(cut, 404, sectorOperator("pintura", "board.reverse"))
+        val leader = operator("board.open" to "corte", "board.open" to "pintura", "board.reverse" to "pintura")
+        val board = get("$path/execution?view=board", actor = leader)["pieces"][0]["steps"]
+        assertEquals(listOf(false, true), board.values().map { it["canReverse"]?.booleanValue() ?: true })
+        reverse(cut, 403, leader)
+        val reversed = reverse(paint, 200, leader)
+        val undone = reversed["reports"].values().filter { it["reversed"]?.booleanValue() == true }
+        assertEquals(listOf(paint.toString()), undone.map { it["requestId"].stringValue() })
+        val completed = get("$path/execution?view=board")["pieces"][0]["steps"].values().map { it["completed"].stringValue() }
+        assertEquals(listOf("4", "0"), completed)
     }
 
     @Test fun cuttingTheVillageConsumesTwelveWhitePlatesOnce() {
@@ -1150,7 +1206,8 @@ class ProductionOrderTest @Autowired constructor(
         val material = plate()
         publish(material to "0.30")
         open(material)
-        val order = "$base/${UUID.randomUUID()}"
+        val id = UUID.randomUUID()
+        val order = "$base/$id"
         put(order, command())
         put("$order/release")
         put("$order/reports/${UUID.randomUUID()}", work(quantity = 1, material = material, used = "12"))
@@ -1172,12 +1229,22 @@ class ProductionOrderTest @Autowired constructor(
         )
         val adjustment = "$order/corrections/${UUID.randomUUID()}"
         val input = mapOf("receiptId" to original, "revision" to 0, "counted" to 28, "reason" to "Recontagem física")
-        assertEquals("pending", put(adjustment, input)["state"].stringValue())
+        val pending = put(adjustment, input)
+        assertEquals("pending", pending["state"].stringValue())
+        // A2-27: a divergência diz a OS, o produto e quantos kits ainda faltam no saldo, e a recusa de conciliar também.
+        assertEquals(listOf("1", "1"), listOf(pending["missing"].asText(), get(receipts)["missing"].asText()))
+        val listed = get("$base/corrections?order=$id&state=pending")["items"].single()
+        val named = listOf(listed["orderNumber"].asText(), listed["productName"].asText())
+        assertEquals(listOf(get(order)["number"].asText(), "Carrinho de madeira"), named)
         assertEquals(0, get(receipts)["stock"].intValue())
         put("$committedSale/dispatches/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "quantity" to 29), 409)
-        put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"), 409)
-        put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        assertEquals(
+            "Para conciliar, o saldo do produto precisa cobrir 2 kits e cobre 1: falta 1 kit.",
+            put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"), 409)["error"].stringValue(),
+        )
+        assertEquals("0", put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))["missing"].asText())
         put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"))
+        assertTrue(get(receipts)["missing"].isNull)
         put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"))
         assertEquals(29, get(receipts)["received"].intValue())
         put("$order/closure", mapOf("reason" to "Lote encerrado"))
@@ -1215,14 +1282,32 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
         assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
-        // Revalidação da V12: o estorno do movimento cita o material e a quantidade, sem o id do movimento.
+        // Revalidação da V12: o estorno do movimento cita o material e a quantidade, sem o id do movimento; com a unidade
+        // (dia na fábrica, R1-10).
+        val unitCode = get("/api/units/$plant/stock/materials/$material")["unitCode"].stringValue()
         assertEquals(
-            listOf("Estorno do movimento de Placa de MDF: -10.000000"),
+            listOf("Estorno do movimento de Placa de MDF: -10.000000 $unitCode"),
             db.queryForList(
                 "select reason from access_audit where action='stock.reverse' and target like ?",
                 String::class.java,
                 "$plant/$material/%",
             ),
+        )
+        // Dia na fábrica, R1-10: o estorno da compra diz o material no alvo e a quantidade com a unidade no motivo.
+        val reversed = "$plant/${second.substringAfterLast('/')}"
+        assertEquals(
+            listOf("$reversed/Placa de MDF" to "10 $unitCode de Madeireira"),
+            db.queryForList("select target,reason from access_audit where action='purchasing.reverse' and target like ?", "$reversed/%")
+                .map { it["target"] to it["reason"] },
+        )
+        // O material desativado depois da compra sai do alvo; a compra e o motivo continuam no histórico.
+        db.update("update item set active=false where id=?", material)
+        put("$first/reversal")
+        val inactive = "$plant/${first.substringAfterLast('/')}"
+        assertEquals(
+            listOf("$inactive/" to "10 $unitCode de Madeireira"),
+            db.queryForList("select target,reason from access_audit where action='purchasing.reverse' and target like ?", "$inactive/%")
+                .map { it["target"] to it["reason"] },
         )
     }
 
@@ -1241,18 +1326,57 @@ class ProductionOrderTest @Autowired constructor(
             "supplier" to "Madeireira",
         )
         for ((quantity, error) in listOf(
-            "1.125" to "Informe no máximo 2 casas decimais",
-            "1.1234567" to "Informe no máximo 2 casas decimais",
-            "1,5" to "Informe uma quantidade com até duas casas decimais",
-            "0" to "Informe uma quantidade positiva",
-            "-1" to "Informe uma quantidade positiva",
-            "-1.125" to "Informe uma quantidade positiva",
+            "1.125" to "Informe no máximo 2 casas decimais.",
+            "1.1234567" to "Informe no máximo 2 casas decimais.",
+            "1,5" to "Informe uma quantidade com até duas casas decimais.",
+            "0" to "Informe uma quantidade positiva.",
+            "-1" to "Informe uma quantidade positiva.",
+            "-1.125" to "Informe uma quantidade positiva.",
         )) {
             assertEquals(error, put("$path/${UUID.randomUUID()}", row + ("quantity" to quantity), 400)["error"].stringValue(), quantity)
         }
         put("$path/${UUID.randomUUID()}", row + ("quantity" to 1), 400)
         put("$path/${UUID.randomUUID()}", row + ("quantity" to "1.12"))
         balances(material, "1.12", "0", "1.12")
+    }
+
+    /**
+     * Dia na fábrica, A1-23: no extrato do Estoque, a entrada da compra diz a compra, o fornecedor e a data da compra, e só se
+     * estorna em Compras, que desfaz a compra junto; a entrada manual continua estornável no Estoque.
+     */
+    @Test fun aPurchaseEntryNamesItsPurchaseInTheStockAndIsReversedOnlyInPurchasing() {
+        val material = plate()
+        val path = "/api/units/$plant/purchases/${UUID.randomUUID()}"
+        val purchase = mapOf(
+            "materialId" to material,
+            "unitId" to unit,
+            "quantity" to "20",
+            "amount" to "248.00",
+            "date" to "2026-11-26",
+            "supplier" to "Ferragens Silva",
+        )
+        val id = put(path, purchase)["id"].stringValue()
+        val manual = UUID.randomUUID()
+        put("${stock(material)}/receipts/$manual", mapOf("quantity" to "5", "unitId" to unit))
+        val movements = get(stock(material))["movements"].values()
+        val bought = movements.single { !it["purchase"].isNull }
+        assertEquals(
+            listOf(id, "Ferragens Silva", "2026-11-26"),
+            listOf("id", "supplier", "date").map {
+                bought["purchase"][it].stringValue()
+            },
+        )
+        assertTrue(movements.single { it["requestId"].stringValue() == manual.toString() }["purchase"].isNull)
+        val refused = put("${stock(material)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to bought["requestId"].stringValue()), 409)
+        assertEquals("Esta entrada veio de uma compra: estorne a compra em Compras.", refused["error"].stringValue())
+        put("${stock(material)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to manual.toString()))
+        assertTrue(put("$path/reversal")["reversed"].booleanValue())
+        balances(material, "0", "0", "0")
+        // Dia na fábrica, R1-04: o estorno da compra traz a compra da entrada que desfaz, para a origem dizer a compra.
+        val undone = bought["requestId"].stringValue()
+        val reversal = get(stock(material))["movements"].values().single { it["sourceId"].stringValue() == undone }
+        assertEquals(listOf(id, "Ferragens Silva"), listOf("id", "supplier").map { reversal["sourcePurchase"][it].stringValue() })
+        assertTrue(reversal["purchase"].isNull)
     }
 
     /** Caracterização (0.6): o estorno da compra não deixa o disponível do material negativo; a compra segue ativa. */
@@ -1275,7 +1399,13 @@ class ProductionOrderTest @Autowired constructor(
         val order = "$base/${UUID.randomUUID()}"
         put(order, command(kits = 10))
         put("$order/release")
-        assertEquals("Saldo disponível insuficiente", put("$purchase/reversal", status = 409)["error"].stringValue())
+        // Dia na fábrica, A1-25: a recusa diz o que está reservado, para qual OS, e o disponível.
+        val code = get("/api/units/$plant/stock/materials/$material")["unitCode"].stringValue()
+        val number = "OS-" + get(order)["number"].longValue().toString().padStart(4, '0')
+        assertEquals(
+            "Não dá para estornar 10 $code: 3 $code estão reservadas para a $number (disponível: 7 $code).",
+            put("$purchase/reversal", status = 409)["error"].stringValue(),
+        )
         balances(material, "10", "3", "7")
         assertFalse(get(path)["items"].single()["reversed"].booleanValue())
     }
@@ -1284,7 +1414,7 @@ class ProductionOrderTest @Autowired constructor(
     @Test fun purchaseHistorySearchesSuppliersWithUpTo100Characters() {
         val path = "/api/units/$plant/purchases"
         assertTrue(get("$path?supplier=${"x".repeat(100)}")["items"].isEmpty)
-        assertEquals("Busque com até 100 caracteres", get("$path?supplier=${"x".repeat(101)}", 400)["error"].stringValue())
+        assertEquals("Busque com até 100 caracteres.", get("$path?supplier=${"x".repeat(101)}", 400)["error"].stringValue())
     }
 
     /** OS de kits com 30 conferidos, 29 vendidos e uma recontagem para 28 retida por falta de saldo. */
@@ -1331,10 +1461,10 @@ class ProductionOrderTest @Autowired constructor(
         pendingRecount()
         val sales = "/api/units/$plant/sales"
         val sale = saleOf("date" to "2026-11-27", "productId" to product, "quantity" to 1, "unitPrice" to "10", "channel" to "Loja")
-        assertEquals("Saldo de acabados insuficiente", put("$sales/${UUID.randomUUID()}", sale, 409)["error"].stringValue())
+        assertEquals("Saldo de acabados insuficiente.", put("$sales/${UUID.randomUUID()}", sale, 409)["error"].stringValue())
         val committed = get(sales)["items"].single()["id"].stringValue()
         assertEquals(
-            "Saldo físico comprometido pela recontagem",
+            "Saldo físico comprometido pela recontagem.",
             put("$sales/$committed/dispatches/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "quantity" to 29), 409)["error"]
                 .stringValue(),
         )
@@ -1360,16 +1490,13 @@ class ProductionOrderTest @Autowired constructor(
         put(order, command(kits = 10))
         put("$order/release")
         assertEquals(
-            "Informe um número inteiro a partir de 1",
+            "Informe um número inteiro a partir de 1.",
             put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 0), 400)["error"].stringValue(),
         )
     }
 
-    /** Volta ao 10/10, 3.9: a lista de envios lê as OS da página de uma vez; o envio procura só o material com o nome da peça. */
+    /** Volta ao 10/10, 3.9: a lista de envios lê as OS da página de uma vez. */
     @Test fun outsourcingListReadsThePageOrdersAtOnce() {
-        val intermediate = item(Kind.MATERIAL, "roda", category, unit)
-        item(Kind.MATERIAL, "Tampa", category, unit)
-        open(intermediate, "10")
         publish()
         val ids = (1..3).map {
             UUID.randomUUID().also { id ->
@@ -1384,6 +1511,7 @@ class ProductionOrderTest @Autowired constructor(
                     mapOf(
                         "orderId" to id,
                         "pieceIndex" to 0,
+                        "stepIndex" to 0,
                         "quantity" to 10,
                         "date" to "2026-11-27",
                         "partner" to "Pintura",
@@ -1398,12 +1526,14 @@ class ProductionOrderTest @Autowired constructor(
             listed.associate { it["orderId"].stringValue() to it["number"].longValue() },
         )
         put("${lots[1]}/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 4, "lost" to 0, "note" to "Parcial"))
-        balances(intermediate, "14", "0", "14")
+        assertEquals(listOf("390", "4", "0", "6"), stepsOf("$base/${ids[1]}")[0].counts())
     }
 
+    /**
+     * R1-07: o terceiro faz uma etapa da peça. As peças mandadas saem do disponível da etapa e as devolvidas contam como
+     * concluídas nela (seguem no roteiro); nada entra no estoque de peças, e o lote guarda o serviço.
+     */
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding(events: ApplicationEvents) {
-        val intermediate = item(Kind.MATERIAL, "Roda", category, unit)
-        open(intermediate, "10")
         publish()
         val id = UUID.randomUUID()
         put("$base/$id", command())
@@ -1412,43 +1542,98 @@ class ProductionOrderTest @Autowired constructor(
         val dispatch = mapOf(
             "orderId" to id,
             "pieceIndex" to 0,
+            "stepIndex" to 1,
             "quantity" to 100,
             "date" to "2026-11-27",
             "partner" to "Pintura",
             "unitPrice" to "2.00",
         )
-        assertEquals(id.toString(), get("/api/units/$plant/outsourcing/orders").single()["id"].stringValue())
+        val choice = get("/api/units/$plant/outsourcing/orders").single()
+        assertEquals(id.toString(), choice["id"].stringValue())
+        assertEquals(listOf("Corte", "Montagem"), choice["pieces"][0]["steps"].values().map { it.stringValue() })
+        // Só vai ao terceiro o que espera na etapa: nada chegou ainda à Montagem.
+        val early = put(path, dispatch, 409)["error"].stringValue()
+        assertEquals("Quantidade acima do que espera na etapa Montagem desta OS: até 0 peças.", early)
+        put("$base/$id/reports/${UUID.randomUUID()}", work(0, 0, 400))
+        val sent = put(path, dispatch)
+        assertEquals("Roda · Montagem", sent["piece"].stringValue())
         put(path, dispatch)
-        put(path, dispatch)
+        assertEquals(listOf("300", "0", "0", "100"), stepsOf("$base/$id")[1].counts())
         val first = "$path/returns/${UUID.randomUUID()}"
         val body = mapOf("date" to "2026-11-27", "returned" to 60, "lost" to 0, "note" to "Entrega parcial")
         assertEquals(40, put(first, body)["withPartner"].intValue())
         assertEquals(40, put(first, body)["withPartner"].intValue())
+        assertEquals(listOf("300", "60", "0", "40"), stepsOf("$base/$id")[1].counts())
         val openService = get("/api/units/$plant/dashboard/current/outsourcing")["rows"].single()
         assertEquals("peça", openService["unit"].stringValue())
         assertEquals(40, openService["pending"].intValue())
         assertTrue(openService["lots"].single()["lotNumber"].longValue() > 0)
-        balances(intermediate, "70", "0", "70")
-        assertEquals(2, get(stock(intermediate))["movements"].size())
+        assertTrue(get(parts(wheel))["history"]["items"].isEmpty)
         put("$path/returns/${UUID.randomUUID()}", body, 409)
         val partial = put("$path/returns/${UUID.randomUUID()}", body + mapOf("returned" to 35, "lost" to 5))
         assertEquals(0, partial["withPartner"].intValue())
         assertEquals(5, partial["pending"].intValue())
-        balances(intermediate, "105", "0", "105")
+        assertEquals(listOf("300", "95", "5", "0"), stepsOf("$base/$id")[1].counts())
         val replacement = "$path/supplements/${UUID.randomUUID()}"
         val supply = mapOf("date" to "2026-11-28", "quantity" to 5, "note" to "Complemento")
         put(replacement, supply + ("quantity" to 6), 409)
         put(replacement, supply + ("date" to "2026-11-26"), 409)
         put(replacement, supply)
         put(replacement, supply + ("quantity" to 1), 409)
+        // A reposição sai da fila da etapa: as 5 peças vão ao terceiro e voltam concluídas.
+        assertEquals(listOf("295", "95", "5", "5"), stepsOf("$base/$id")[1].counts())
         val final = put("$path/returns/${UUID.randomUUID()}", body + mapOf("date" to "2026-11-28", "returned" to 5))
         assertEquals(0, final["pending"].intValue())
         assertEquals("2026-11-28", final["releasedOn"].stringValue())
-        balances(intermediate, "110", "0", "110")
+        assertEquals(listOf("295", "100", "5", "0"), stepsOf("$base/$id")[1].counts())
+        assertTrue(get(parts(wheel))["history"]["items"].isEmpty)
         // Fatos só quando grava: repetições e recusas não publicam.
         assertEquals(listOf(100), events.stream(LotDispatched::class.java).map { it.quantity }.toList())
         assertEquals(listOf(60 to 0, 35 to 5, 5 to 0), events.stream(LotReturned::class.java).map { it.returned to it.lost }.toList())
         assertEquals(listOf(5), events.stream(LotSupplemented::class.java).map { it.quantity }.toList())
+    }
+
+    /**
+     * R1-07, o roteiro do achado: 5 kits (20 rodas) cortados; 4 vão ao terceiro na Montagem e saem do disponível dela (o
+     * Kanban diz quantas estão com ele); com peças no terceiro a OS não encerra e o Corte não se estorna; a reposição sai da
+     * fila da etapa, e a Montagem termina com 19 concluídas e 1 perdida, nunca acima do lote.
+     */
+    @Test fun thePartnerDoesOneStepOfThePieceAndTheOrderNeverGoesAboveTheLot() {
+        publish()
+        val id = UUID.randomUUID()
+        val order = "$base/$id"
+        put(order, command(kits = 5))
+        put("$order/release")
+        val cut = UUID.randomUUID()
+        put("$order/reports/$cut", work(0, 0, 20))
+        val root = "/api/units/$plant/outsourcing"
+        val dispatch = mapOf(
+            "orderId" to id,
+            "pieceIndex" to 0,
+            "stepIndex" to 1,
+            "quantity" to 21,
+            "date" to "2026-11-27",
+            "partner" to "Pintura",
+            "unitPrice" to "1.00",
+        )
+        val over = put("$root/${UUID.randomUUID()}", dispatch, 409)["error"].stringValue()
+        assertEquals("Quantidade acima do que espera na etapa Montagem desta OS: até 20 peças.", over)
+        val lot = "$root/${UUID.randomUUID()}"
+        put(lot, dispatch + ("quantity" to 4))
+        val board = get("$base/kanban").single { it["orderId"].stringValue() == id.toString() }
+        assertEquals(listOf("16", "0", "0", "4"), board["pieces"][0]["steps"][1].counts())
+        put("$order/reports/${UUID.randomUUID()}", work(0, 1, 17), 409)
+        put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut), 409)
+        val closure = mapOf("reason" to "Lote encerrado")
+        assertEquals("Há peças desta OS com terceiros.", put("$order/closure", closure, 409)["error"].stringValue())
+        put("$lot/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 2, "lost" to 1, "note" to "Parcial"))
+        put("$lot/supplements/${UUID.randomUUID()}", mapOf("date" to "2026-11-28", "quantity" to 1, "note" to "Reposição"))
+        put("$lot/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-28", "returned" to 2, "lost" to 0, "note" to "Final"))
+        assertEquals(listOf("15", "4", "1", "0"), stepsOf(order)[1].counts())
+        put("$order/reports/${UUID.randomUUID()}", work(0, 1, 16), 409)
+        put("$order/reports/${UUID.randomUUID()}", work(0, 1, 15))
+        assertEquals(listOf("0", "19", "1", "0"), stepsOf(order)[1].counts())
+        assertEquals("closed", put("$order/closure", closure)["status"].stringValue())
     }
 
     @Test fun currentDashboardExplainsStagesAndRollingMaterialShortages() {
@@ -1581,6 +1766,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("0", stages.single { it["stage"].isNull }["quantity"].stringValue())
     }
 
+    /**
+     * A OS de 10 kits recebe da reserva automática 20 rodas e 10 telhados, reservados para ela (A2-26); o resto do inventário
+     * fica livre e é a capacidade dividida entre os dois produtos. A separação da OS usa primeiro as peças dela.
+     */
     @Test fun separationMovesSharedCapacityAndReceiptConsumesItOnce(events: ApplicationEvents) {
         val roof = item(Kind.PART, "Telhado")
         val other = item(Kind.PRODUCT, "Outra casa")
@@ -1591,7 +1780,7 @@ class ProductionOrderTest @Autowired constructor(
         }
         val planning = "/api/units/$plant/planning"
         fun opening(part: UUID, count: Int) = movePart(part, "opening", count, "Estoque conferido")
-        opening(wheel, 10)
+        opening(wheel, 30)
         val id = UUID.randomUUID()
         put("$base/$id", command(10))
         put("$base/$id/release")
@@ -1599,24 +1788,24 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(10, get(selections).single()["remaining"].intValue())
         val path = "$planning/orders/$id/separations/${UUID.randomUUID()}"
         put(path, mapOf("quantity" to 1), 409)
-        opening(roof, 10)
+        opening(roof, 20)
         val dashboard = "/api/units/$plant/dashboard/current/assembly"
         fun capacities() = get(dashboard)["rows"].toList().map { it["kits"].intValue() }
         assertEquals(listOf(5, 5), capacities())
         val confirmed = put(path, mapOf("quantity" to 1))
         assertEquals(confirmed, put(path, mapOf("quantity" to 1)))
         put(path, mapOf("quantity" to 2), 409)
-        assertEquals(listOf(4, 4), capacities())
+        assertEquals(listOf(5, 5), capacities())
         val receipt = UUID.randomUUID()
         put("$base/$id/finished-receipts/$receipt", mapOf("quantity" to 1))
         put("$base/$id/finished-receipts/$receipt", mapOf("quantity" to 1))
         val capacity = "$planning/products/$product/versions/1/capacity"
         val part = get(capacity)["parts"].first()
-        assertEquals(listOf(8, 0, 8), listOf("ready", "reserved", "free").map { part[it].intValue() })
+        assertEquals(listOf(28, 18, 10), listOf("ready", "reserved", "free").map { part[it].intValue() })
         assertEquals(1, get(selections).single()["separations"].single()["consumed"].intValue())
         val corrected = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 0, "reason" to "Conferência")
         put("$base/$id/corrections/${UUID.randomUUID()}", corrected)
-        assertEquals(2, get(capacity)["parts"].first()["reserved"].intValue())
+        assertEquals(20, get(capacity)["parts"].first()["reserved"].intValue())
         put("$path/cancellation")
         put("$path/cancellation")
         assertEquals(listOf(5, 5), capacities())
@@ -1645,7 +1834,12 @@ class ProductionOrderTest @Autowired constructor(
     fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
         publish()
         val planning = "/api/units/$plant/planning"
-        movePart(wheel, "opening", 4)
+        // As 4 rodas livres são do lote de outra OS: a reserva automática não as dá às duas que disputam (ADR 0017, A2-26).
+        val lot = "$base/${UUID.randomUUID()}"
+        put(lot, command(1))
+        put("$lot/release")
+        put("$lot/reports/${UUID.randomUUID()}", work(quantity = 4))
+        put("$lot/reports/${UUID.randomUUID()}", work(step = 1, quantity = 4))
         val orders = List(2) { UUID.randomUUID() }
         orders.forEach {
             put("$base/$it", command(1))
@@ -1734,16 +1928,18 @@ class ProductionOrderTest @Autowired constructor(
         val receipt = UUID.randomUUID()
         put("$order/finished-receipts/$receipt", mapOf("quantity" to 2))
         assertEquals(listOf(4, 4, 0), totals())
+        // A2-26: as 12 rodas do inventário foram dadas à OS liberada, e a separação dela as usa primeiro; o que a separação
+        // cancelada não montou volta a ficar reservado para a OS, não ao livre.
         assertEquals(1, put("$second/cancellation")["consumed"].intValue())
-        assertEquals(listOf(4, 0, 4), totals())
+        assertEquals(listOf(4, 4, 0), totals())
         put(
             "$order/corrections/${UUID.randomUUID()}",
             mapOf("receiptId" to receipt, "revision" to 0, "counted" to 0, "reason" to "Recontagem"),
         )
-        assertEquals(listOf(12, 4, 8), totals())
+        assertEquals(listOf(12, 12, 0), totals())
         put("$prefix/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
-        assertEquals(listOf(4, 0, 4), totals())
+        assertEquals(listOf(4, 4, 0), totals())
     }
 
     @Test fun capacityUsesFreePartsAndIgnoresReplayedAssembly() {
@@ -1805,7 +2001,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("33.33", result["price"].stringValue())
         simulate(body + ("margin" to "85"), 400)
         // ADR 0016: comissão, imposto e margem digitados têm no máximo duas casas.
-        assertEquals("Informe no máximo 2 casas decimais", simulate(body + ("commission" to "10.125"), 400)["error"].stringValue())
+        assertEquals("Informe no máximo 2 casas decimais.", simulate(body + ("commission" to "10.125"), 400)["error"].stringValue())
     }
 
     @Test fun costsUsePublishedTimesAndRoundAfterSumming() {
@@ -1920,11 +2116,12 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(2, totals("2026-11-24", "2026-11-26")["entries"].size())
         stock(listOf(20, 0, 20))
         val inspection = "$dispatch/inspections/${UUID.randomUUID()}"
-        val returned = mapOf("date" to "2026-11-27", "good" to 8, "damaged" to 2, "reason" to "Inspeção")
+        // Dia na fábrica, A1-36: a inspeção cabe só nos 2 kits estornados.
+        val returned = mapOf("date" to "2026-11-27", "good" to 1, "damaged" to 1, "reason" to "Inspeção")
         put(inspection, returned)
         put(inspection, returned)
         put("$dispatch/inspections/${UUID.randomUUID()}", returned, 409)
-        stock(listOf(28, 0, 28))
+        stock(listOf(21, 0, 21))
         assertEquals("0.00", totals("2026-11-27")["total"].stringValue())
         put("$sale/cancellation", mapOf("date" to "2026-11-24"), 409)
         val cancelled = "$sales/${UUID.randomUUID()}"
@@ -1932,8 +2129,15 @@ class ProductionOrderTest @Autowired constructor(
         val cancellation = mapOf("date" to "2026-11-23")
         put("$cancelled/cancellation", cancellation)
         put("$cancelled/cancellation", cancellation)
+        // Dia na fábrica, R1-10: o cancelamento diz o produto e o canal no alvo do histórico de acessos.
+        val audited = "$plant/${cancelled.substringAfterLast('/')}"
+        assertEquals(
+            listOf("$audited/Carrinho de madeira/WhatsApp" to "10 kits em 2026-11-23"),
+            db.queryForList("select target,reason from access_audit where action='sales.cancel' and target like ?", "$audited/%")
+                .map { it["target"] to it["reason"] },
+        )
         put("$cancelled/dispatches/${UUID.randomUUID()}", shipped, 409)
-        stock(listOf(28, 0, 28))
+        stock(listOf(21, 0, 21))
         assertEquals("0.00", totals("2026-11-23")["total"].stringValue())
         get("$dashboard?from=2026-11-24&until=2026-11-23", 400)
     }
@@ -1970,6 +2174,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("A reserva de kits é menor que a venda cancelada", cancel.message)
         val inspect = assertThrows<DomainError.Conflict> { transactions.execute { finished.inspectReturn(factory, product, 1) } }
         assertEquals("A devolução passa dos kits vendidos", inspect.message)
+        val reverse = assertThrows<DomainError.Conflict> { transactions.execute { finished.reverseInspection(factory, product, 1) } }
+        assertEquals("Os kits aproveitáveis da inspeção já saíram do disponível de acabados", reverse.message)
         assertEquals(
             listOf(0L, 0L, 0L),
             db.queryForList("select sale_reserved,sold,sale_returned from finished_stock where plant_id=? and product_id=?", plant, product)
@@ -2001,10 +2207,100 @@ class ProductionOrderTest @Autowired constructor(
         put(sale, saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40"))
         val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
         put(dispatch, mapOf("date" to "2026-11-24", "quantity" to 10))
+        put("$dispatch/adjustments/${UUID.randomUUID()}", mapOf("date" to "2026-11-26", "quantity" to 10, "reason" to "Devolução"))
         val returned = mapOf("date" to "2026-11-27", "good" to 8, "damaged" to 0, "reason" to "Inspeção")
         val inspections = List(2) { "$dispatch/inspections/${UUID.randomUUID()}" to returned }
         assertEquals(listOf(200, 409), raced(*inspections.toTypedArray()))
         assertEquals(listOf(28, 0, 28), kits(sales))
+    }
+
+    /** Dia na fábrica, A1-36: dois estornos da mesma inspeção ao mesmo tempo tiram os kits dela uma vez só. */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}")
+    fun competingReversalsOfAnInspectionTakeItsKitsOnce() {
+        val sales = "/api/units/$plant/sales"
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        val sale = "$sales/${UUID.randomUUID()}"
+        put(sale, saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40"))
+        val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
+        put(dispatch, mapOf("date" to "2026-11-24", "quantity" to 10))
+        put("$dispatch/adjustments/${UUID.randomUUID()}", mapOf("date" to "2026-11-26", "quantity" to 10, "reason" to "Devolução"))
+        val inspection = "$dispatch/inspections/${UUID.randomUUID()}"
+        put(inspection, mapOf("date" to "2026-11-27", "good" to 8, "damaged" to 0, "reason" to "Inspeção"))
+        assertEquals(listOf(28, 0, 28), kits(sales))
+        val reversal = mapOf("date" to "2026-11-28", "reason" to "Lançada errada")
+        val same = "$inspection/reversals/${UUID.randomUUID()}" to reversal
+        assertEquals(listOf(200, 200), raced(same, same))
+        assertEquals(listOf(20, 0, 20), kits(sales))
+        val again = "$dispatch/inspections/${UUID.randomUUID()}"
+        put(again, mapOf("date" to "2026-11-28", "good" to 8, "damaged" to 0, "reason" to "Inspeção certa"))
+        val reversals = List(2) { "$again/reversals/${UUID.randomUUID()}" to reversal }
+        assertEquals(listOf(200, 409), raced(*reversals.toTypedArray()))
+        assertEquals(listOf(20, 0, 20), kits(sales))
+    }
+
+    /**
+     * Dia na fábrica, A1-36: a inspeção física cabe só nos kits estornados da remessa, e a lançada errada é estornada: os
+     * kits aproveitáveis saem do estoque de acabados, a remessa volta a aceitar inspeção e a mesma chave não grava de novo.
+     */
+    @Test fun aMistakenInspectionIsReversedAndItsKitsLeaveTheFinishedStock(events: ApplicationEvents) {
+        val sales = "/api/units/$plant/sales"
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 10))
+        val sale = "$sales/${UUID.randomUUID()}"
+        put(sale, saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 8, "channel" to "Loja", "unitPrice" to "40"))
+        val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
+        put(dispatch, mapOf("date" to "2026-11-24", "quantity" to 5))
+        val returned = mapOf("date" to "2026-11-25", "good" to 2, "damaged" to 1, "reason" to "Teste sem estorno")
+        assertEquals(
+            "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física.",
+            put("$dispatch/inspections/${UUID.randomUUID()}", returned, 409)["error"].asString(),
+        )
+        put("$dispatch/adjustments/${UUID.randomUUID()}", mapOf("date" to "2026-11-25", "quantity" to 3, "reason" to "Devolução"))
+        val inspection = UUID.randomUUID()
+        put("$dispatch/inspections/$inspection", returned)
+        assertEquals(listOf(7, 3, 4), kits(sales))
+        val reversal = "$dispatch/inspections/$inspection/reversals/${UUID.randomUUID()}"
+        val body = mapOf("date" to "2026-11-26", "reason" to "Os kits não voltaram")
+        put(reversal, body + ("date" to "2026-11-24"), 409)
+        put(reversal, body + ("reason" to " "), 400)
+        put("$dispatch/inspections/${UUID.randomUUID()}/reversals/${UUID.randomUUID()}", body, 404)
+        assertEquals(0, put(reversal, body)["inspected"].intValue())
+        put(reversal, body)
+        assertEquals(
+            "Esta inspeção já foi estornada.",
+            put("$dispatch/inspections/$inspection/reversals/${UUID.randomUUID()}", body, 409)["error"].asString(),
+        )
+        assertEquals(listOf(5, 3, 2), kits(sales))
+        val shipment = get("$sale/dispatches").values().single()
+        assertEquals(0, shipment["inspected"].intValue())
+        assertEquals(
+            listOf(inspection.toString(), "2", "1", "Teste sem estorno", "2026-11-26"),
+            shipment["inspections"].values().single().let { i ->
+                listOf("id", "good", "damaged", "reason", "reversedOn").map { i[it].asString() }
+            },
+        )
+        // A remessa volta a aceitar a inspeção certa; os kits dela vendidos de novo não saem por estorno.
+        val right = UUID.randomUUID()
+        put("$dispatch/inspections/$right", returned + mapOf("good" to 3, "damaged" to 0, "reason" to "Inspeção certa"))
+        put(
+            "$sales/${UUID.randomUUID()}",
+            saleOf(
+                "date" to "2026-11-26",
+                "productId" to product,
+                "quantity" to 5,
+                "channel" to "Loja",
+                "unitPrice" to "40",
+            ),
+        )
+        assertEquals(
+            "O estorno tira 3 kits aproveitáveis do estoque de acabados; disponível: 0 kits.",
+            put("$dispatch/inspections/$right/reversals/${UUID.randomUUID()}", body, 409)["error"].asString(),
+        )
+        assertEquals(listOf(3), events.stream(SaleInspectionReversed::class.java).map { it.quantity }.toList())
+        val refused =
+            assertThrows<DataAccessException> { db.update("delete from sale_inspection_reversal where inspection_id=?", inspection) }
+        assertTrue(refused.mostSpecificCause.message.orEmpty().contains("Lançamento só aceita inclusão; corrija por estorno"))
     }
 
     /** FA1: a venda cancelada (só a que nada expediu) sai de "Kits vendidos"; a que segue confirmada continua. */
@@ -2162,6 +2458,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(0, receipt["withPartner"].intValue())
         assertEquals(0, receipt["pending"].intValue())
         assertEquals("16.00", receipt["serviceOnReturned"].stringValue())
+        // R1-07: o lote antigo sem etapa nem material só fecha o saldo dele; o roteiro da OS não muda.
+        assertEquals(listOf("40", "0", "0", "0"), stepsOf("$base/$order")[0].counts())
         put(
             "$path/supplements/${UUID.randomUUID()}",
             mapOf("date" to "2026-11-27", "quantity" to 2, "note" to "Reposição"),
@@ -2456,10 +2754,12 @@ class ProductionOrderTest @Autowired constructor(
         val credit = mapOf("date" to next, "quantity" to 3, "reason" to "Acordo comercial")
         put("$dispatch/$first/inspections/${UUID.randomUUID()}", inspection + ("good" to 2), 409)
         put("$dispatch/$first/adjustments/${UUID.randomUUID()}", credit, 409)
+        put("$dispatch/$first/inspections/${UUID.randomUUID()}", inspection, 409)
+        put("$dispatch/$first/adjustments/${UUID.randomUUID()}", credit + mapOf("date" to day, "quantity" to 2))
         put("$dispatch/$first/inspections/${UUID.randomUUID()}", inspection)
         put("$dispatch/$second/adjustments/${UUID.randomUUID()}", credit)
         val perDispatch = get(dispatch).associate { it["id"].stringValue() to (it["inspected"].intValue() to it["adjusted"].intValue()) }
-        assertEquals(mapOf(first to (2 to 0), second to (0 to 3)), perDispatch)
+        assertEquals(mapOf(first to (2 to 2), second to (0 to 3)), perDispatch)
         val posting = get("/api/units/$plant/dashboard/management/sales?from=$next&until=$next")
         assertEquals("-30.00", posting["total"].stringValue())
         assertEquals(second, posting["entries"].single()["dispatchId"].stringValue())
@@ -2496,15 +2796,15 @@ class ProductionOrderTest @Autowired constructor(
         val adjustment = "$dispatch/adjustments/${UUID.randomUUID()}"
         val inspection = "$dispatch/inspections/${UUID.randomUUID()}"
         grant("sales.read", true)
-        grant("stock.write", true)
-        put(adjustment, credit, 403, session)
-        put(inspection, inspect, actor = session)
-        grant("stock.write", false)
         grant("sales.write", true)
-        put("$dispatch/inspections/${UUID.randomUUID()}", inspect, 403, session)
+        put(inspection, inspect, 403, session)
         put(adjustment, credit, actor = session)
-        grant("sales.read", false)
+        grant("sales.write", false)
+        grant("stock.write", true)
         put("$dispatch/adjustments/${UUID.randomUUID()}", credit, 403, session)
+        put(inspection, inspect, actor = session)
+        grant("sales.read", false)
+        put("$dispatch/inspections/${UUID.randomUUID()}", inspect, 403, session)
         val shipment = get("$sale/dispatches").single()
         assertEquals(1, shipment["adjusted"].intValue())
         assertEquals(1, shipment["inspected"].intValue())
@@ -2545,6 +2845,10 @@ class ProductionOrderTest @Autowired constructor(
         put("$other/cancellation", mapOf("date" to "2026-11-25"))
         put("$other/cancellation", mapOf("date" to "2026-11-26"), 409)
         get("/api/units/$plant/dashboard/management/unknown?from=2026-11-24&until=2026-11-24", 400)
+        // Dia na fábrica, A1-40: cada remessa diz quando foi registrada, para separar duas do mesmo dia.
+        val shipments = get("$sale/dispatches").values()
+        assertEquals(listOf(2, 8), shipments.map { it["quantity"].asInt() })
+        assertTrue(shipments.all { Instant.parse(it["recordedAt"].asString()) <= Instant.now() })
         // Fatos só quando grava: recusas não publicam; estorno e inspeção publicam o mesmo fato.
         assertEquals(listOf(2, 8), events.stream(SaleDispatched::class.java).map { it.quantity }.toList())
         assertEquals(listOf(2, 1), events.stream(SaleReturned::class.java).map { it.quantity }.toList())
@@ -2844,7 +3148,7 @@ class ProductionOrderTest @Autowired constructor(
         publish()
         for (reason in listOf("​⁠", " ", "x".repeat(Reason.MAX_LENGTH + 1))) {
             val error = movePart(wheel, "opening", 1, reason, 400)["error"].stringValue()
-            assertEquals("Informe um motivo de até ${Reason.MAX_LENGTH} caracteres", error)
+            assertEquals("Informe um motivo de até ${Reason.MAX_LENGTH} caracteres.", error)
         }
         assertEquals(0, get(parts(wheel))["history"]["items"].size())
         assertEquals("Abertura", movePart(wheel, "opening", 1, "  Abertura​ ")["history"]["items"].single()["reason"].stringValue())
@@ -2857,7 +3161,7 @@ class ProductionOrderTest @Autowired constructor(
         get("$costs/products/$product/versions/2/stages", 404)
         val id = UUID.randomUUID()
         put("$base/$id", command())
-        val notIntermediate = "A OS não abastece um intermediário"
+        val notIntermediate = "A OS não abastece um intermediário."
         assertEquals(notIntermediate, get("$costs/internal-orders/$id", 404)["error"].stringValue())
         val estimate = mapOf("unitCost" to "1.00", "source" to "Ensaio")
         assertEquals(notIntermediate, put("$costs/internal-orders/$id/estimate", estimate, 404)["error"].stringValue())
@@ -2923,6 +3227,7 @@ class ProductionOrderTest @Autowired constructor(
         db.update("update product_sale set adjusted=adjusted where request_id=?", id)
     }
 
+    /** A1-41 e R1-07: o lote antigo, que fixou um material no envio, continua devolvendo para ele, sem mexer no roteiro da OS. */
     @Test fun returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing() {
         val material = item(Kind.MATERIAL, "RODA", category, unit)
         open(material, "10")
@@ -2930,18 +3235,24 @@ class ProductionOrderTest @Autowired constructor(
         val order = UUID.randomUUID()
         put("$base/$order", command())
         put("$base/$order/release")
-        val shipment = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        val key = UUID.randomUUID()
+        val shipment = "/api/units/$plant/outsourcing/$key"
         put(
             shipment,
             mapOf(
                 "orderId" to order,
                 "pieceIndex" to 0,
+                "stepIndex" to 0,
                 "quantity" to 10,
                 "date" to "2026-11-27",
                 "partner" to "Oficina",
                 "unitPrice" to "1",
             ),
         )
+        db.rewritingLedger("external_shipment") {
+            val legacy = "update external_shipment set material_id=?,material_unit=?,step_index=null where plant_id=? and id=?"
+            db.update(legacy, material, unit, plant, key)
+        }
         val receipt = "$shipment/returns/${UUID.randomUUID()}"
         val body = mapOf("date" to "2026-11-27", "returned" to 6, "lost" to 0, "note" to "Parcial")
         put(receipt, body)
@@ -2949,6 +3260,8 @@ class ProductionOrderTest @Autowired constructor(
         put("$shipment/returns/${UUID.randomUUID()}", body + mapOf("returned" to 0, "lost" to 4))
         balances(material, "16", "0", "16")
         assertEquals(2, get(stock(material))["movements"].size())
+        assertEquals(listOf("400", "0", "0", "0"), stepsOf("$base/$order")[0].counts())
+        assertTrue(get(parts(wheel))["history"]["items"].isEmpty)
     }
 
     @Test fun externalShipmentRejectsExcessAndConflictingReplays() {
@@ -2957,16 +3270,26 @@ class ProductionOrderTest @Autowired constructor(
         put("$base/$id", command(kits = 2))
         val root = "/api/units/$plant/outsourcing"
         val first = "$root/${UUID.randomUUID()}"
-        val input =
-            mapOf("orderId" to id, "pieceIndex" to 0, "quantity" to 8, "date" to "2026-11-27", "partner" to "Empresa", "unitPrice" to "10")
+        val input = mapOf(
+            "orderId" to id,
+            "pieceIndex" to 0,
+            "stepIndex" to 0,
+            "quantity" to 8,
+            "date" to "2026-11-27",
+            "partner" to "Empresa",
+            "unitPrice" to "10",
+        )
         put(first, input, 409)
         put("$base/$id/release")
         put(first, input - "pieceIndex", 400)
+        assertEquals("Selecione a etapa feita pelo terceiro.", put(first, input - "stepIndex", 400)["error"].stringValue())
         put(first, input + ("contractUnit" to "metre"), 400)
         for (edit in listOf(
             mapOf("quantity" to 0),
             mapOf("pieceIndex" to -1),
             mapOf("pieceIndex" to 1),
+            mapOf("stepIndex" to -1),
+            mapOf("stepIndex" to 2),
             mapOf("quantity" to 1.5),
             mapOf("quantity" to 2147483648L),
             mapOf("partner" to ""),
@@ -2975,39 +3298,39 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             put(first, input + edit, 400)
         }
-        // C4: a peça só vai ao terceiro depois de cadastrada como material, que recebe as peças devolvidas.
-        assertEquals(
-            "Cadastre o material Roda antes de enviar a peça ao terceiro: é ele que recebe as peças devolvidas",
-            put(first, input, 409)["error"].stringValue(),
-        )
-        assertTrue(get(root)["items"].isEmpty)
-        item(Kind.MATERIAL, "Roda", category, unit)
         // C4: peça da OS sem vínculo com o cadastro (OS antiga) não vai ao terceiro e fica fora das escolhas.
         val linked = db.queryForObject("select pieces from production_order where id=?", String::class.java, id)
         db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where id=?", id)
         assertEquals(
-            "A peça Roda desta OS não está ligada a uma peça cadastrada: só peças do cadastro vão a terceiros",
+            "A peça Roda desta OS não está ligada a uma peça cadastrada: só peças do cadastro vão a terceiros.",
             put(first, input, 409)["error"].stringValue(),
         )
         fun registered() = get("$root/orders").single { it["id"].stringValue() == id.toString() }["pieces"][0]["registered"].booleanValue()
         assertFalse(registered())
         db.update("update production_order set pieces=? where id=?", linked, id)
         assertTrue(registered())
+        assertTrue(get("$root/orders").single { it["id"].stringValue() == id.toString() }["kits"].booleanValue())
         put(first, input)
         for (edit in listOf(
             mapOf("quantity" to 7),
             mapOf("date" to "2026-11-28"),
             mapOf("partner" to "Diferente"),
             mapOf("unitPrice" to "9"),
+            mapOf("stepIndex" to 1),
         )) {
             put(first, input + edit, 409)
         }
-        put("$root/${UUID.randomUUID()}", input, 409)
+        // A1-42 e R1-07: a recusa diz o limite: as 2 kits × 4 rodas que esperavam no Corte já estão com o terceiro.
+        assertEquals(
+            "Quantidade acima do que espera na etapa Corte desta OS: até 0 peças.",
+            put("$root/${UUID.randomUUID()}", input, 409)["error"].stringValue(),
+        )
         val receive = "$first/returns/${UUID.randomUUID()}"
         val body = mapOf("date" to "2026-11-27", "returned" to 8, "lost" to 0, "note" to "Retorno")
         put(receive, body + ("note" to ""), 400)
         put(receive, body + ("returned" to 0), 400)
-        put(receive, body + ("date" to "2026-11-26"), 409)
+        val early = put(receive, body + ("date" to "2026-11-26"), 409)["error"].stringValue()
+        assertEquals("A data do retorno não pode ser anterior à data do envio.", early)
         put("$root/${UUID.randomUUID()}/returns/${UUID.randomUUID()}", body, 404)
         put(receive, body)
         put(receive, body + ("note" to "Outro"), 409)
@@ -3016,9 +3339,8 @@ class ProductionOrderTest @Autowired constructor(
         // A busca acha o lote pela OS (como a tela mostra) e pela peça, gravadas no envio.
         val number = "OS-" + get("$base/$id")["number"].longValue().toString().padStart(4, '0')
         assertEquals(lot, get("$root?q=$number")["items"].single())
-        assertEquals(lot, get("$root?q=" + lot["piece"].stringValue().uppercase())["items"].single())
-        item(Kind.MATERIAL, "RODA", category, unit)
-        put("$root/${UUID.randomUUID()}", input, 409)
+        assertEquals("Roda · Corte", lot["piece"].stringValue())
+        assertEquals(lot, get("$root?q=RODA")["items"].single())
     }
 
     @Test fun migratedPieceLotsRetainTheirOriginalLossAndSettlementMethod() {
@@ -3031,12 +3353,12 @@ class ProductionOrderTest @Autowired constructor(
         val input = mapOf(
             "orderId" to order,
             "pieceIndex" to 0,
+            "stepIndex" to 0,
             "quantity" to 2,
             "date" to "2026-11-26",
             "partner" to "Oficina",
             "unitPrice" to "2",
         )
-        item(Kind.MATERIAL, "Roda", category, unit)
         put(lot, input)
         db.rewritingLedger("external_shipment") {
             db.update("update external_shipment set release_on_completion=false where plant_id=? and id=?", plant, key)
@@ -3181,10 +3503,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("0", get("$local&offset=0")["consumed"].stringValue())
         assertEquals("0", check(date.plusDays(1), date.plusDays(2))["consumed"].stringValue())
         assertEquals("0", check(date.minusDays(2), date.minusDays(1))["consumed"].stringValue())
-        check(date.plusDays(1), date, 400)
+        assertEquals("A data final vem antes da inicial.", check(date.plusDays(1), date, 400)["error"].stringValue())
         // ADR 0016: o limite digitado no simulador tem no máximo duas casas.
         assertEquals("12", get("$local&threshold=12.5")["consumed"].stringValue())
-        assertEquals("Informe no máximo 2 casas decimais", get("$local&threshold=12.125", 400)["error"].stringValue())
+        assertEquals("Informe no máximo 2 casas decimais.", get("$local&threshold=12.125", 400)["error"].stringValue())
     }
 
     @Test fun replenishmentWithoutOffsetUsesTheFactoryCalendar() {
@@ -3310,7 +3632,7 @@ class ProductionOrderTest @Autowired constructor(
         // ADR 0016: o ajuste digitado tem no máximo duas casas, perda ou sobra.
         for (typed in listOf("1.125", "-1.125")) {
             val refused = put(report, work() + ("consumption" to mapOf("materialId" to plates, "quantity" to typed)), 400)
-            assertEquals("Informe no máximo 2 casas decimais", refused["error"].stringValue())
+            assertEquals("Informe no máximo 2 casas decimais.", refused["error"].stringValue())
         }
         put(report, work(material = UUID.randomUUID()), 409)
         // Composição, 7.3: a sobra é o ajuste negativo; na OS sem baixa automática não há do que descontar.
@@ -3455,6 +3777,10 @@ class ProductionOrderTest @Autowired constructor(
             report,
         )
         assertEquals(consumption.toString(), returned["sourceId"].stringValue())
+        // Dia na fábrica, A1-29: a baixa e a devolução dizem a OS pelo número.
+        val orderNumber = get(path)["number"].longValue()
+        val numbered = get(stock(plates))["movements"].values().filter { it["kind"].stringValue() in setOf("consumption", "return") }
+        assertEquals(listOf(orderNumber, orderNumber), numbered.map { it["orderNumber"].longValue() })
         val audited = db.queryForList(
             "select reason from access_audit where action='production.report.reverse' and target=?",
             String::class.java,
@@ -3465,7 +3791,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf("Estorno do apontamento de 4 em Corte na OS $number"), audited)
         assertEquals(1, events.stream(StageReportReversed::class.java).filter { it.reportId == report }.count())
         val twice = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report), 409)
-        assertEquals("Apontamento já estornado", twice["error"].stringValue())
+        assertEquals("Apontamento já estornado.", twice["error"].stringValue())
         put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to UUID.randomUUID()), 404)
         val shift = get("/api/units/$plant/dashboard?$ANY_YEAR").filter { it["kind"].stringValue() == "stage" }
         assertEquals(listOf(-4, 4), shift.map { it["quantity"].stringValue().toBigDecimal().toInt() }.sorted())
@@ -3493,12 +3819,12 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/reports/${UUID.randomUUID()}", work(material = plates, used = "12"))
         val loss = { material: UUID, quantity: String -> mapOf("materialId" to material, "quantity" to quantity) }
         val closure = mapOf("reason" to "Fim do lote", "materials" to listOf(loss(plates, "1"), loss(glue, "7")))
-        for ((typed, message) in listOf("0.125" to "Informe no máximo 2 casas decimais", "0" to "Informe uma perda positiva")) {
+        for ((typed, message) in listOf("0.125" to "Informe no máximo 2 casas decimais.", "0" to "Informe uma perda positiva.")) {
             val refused = put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to listOf(loss(plates, typed))), 400)
             assertEquals(message, refused["error"].stringValue())
         }
         val twice = put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to List(2) { loss(plates, "1") }), 409)
-        assertEquals("Material repetido no encerramento", twice["error"].stringValue())
+        assertEquals("Material repetido no encerramento.", twice["error"].stringValue())
         put("$path/closure", mapOf("reason" to "Fim do lote", "materials" to listOf(loss(UUID.randomUUID(), "1"))), 409)
         balances(plates, "88", "18", "70")
 
@@ -3606,7 +3932,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/reports/$cut", work(quantity = 4))
         val newer = UUID.randomUUID().also { put("$path/reports/$it", work(quantity = 2)) }
         val older = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut), 409)
-        assertEquals("Estorne antes os apontamentos mais recentes desta etapa", older["error"].stringValue())
+        assertEquals("Estorne antes os apontamentos mais recentes desta etapa.", older["error"].stringValue())
         put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to newer))
         val reversed = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut))
         assertEquals("0", reversed["pieces"][0]["steps"][0]["completed"].stringValue())
@@ -3634,7 +3960,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         val separated = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to assembled[1]), 409)
-        assertEquals("As peças deste apontamento já seguiram no roteiro", separated["error"].stringValue())
+        assertEquals("As peças deste apontamento já seguiram no roteiro.", separated["error"].stringValue())
         val last = UUID.randomUUID().also { put("$path/reports/$it", work(step = 1, quantity = 4)) }
         val statuses = raced(
             "$path/report-reversals/${UUID.randomUUID()}" to mapOf("reportId" to last),

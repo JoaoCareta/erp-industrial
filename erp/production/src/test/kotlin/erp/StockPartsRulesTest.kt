@@ -10,6 +10,7 @@ import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
+import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.production.domain.StockParts
@@ -70,6 +71,48 @@ class StockPartsRulesTest {
     }
 
     /**
+     * A2-26 e R2-07 (dia na fábrica): as prontas que a OS aberta recebeu do estoque ficam com ela até os kits do roteiro as
+     * levarem, depois do concluído na última etapa, ou a separação dela tirá-las da OS (as que ela gravou); a peça parada numa
+     * etapa não conta, e a OS encerrada não guarda nada.
+     */
+    @Test fun anOpenOrderHoldsTheReadyPartsItsKitsHaveNotTaken() {
+        val received = order.copy(stockParts = listOf(stock(3, 5), stock(1, 4)))
+        val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
+        fun held(on: ProductionOrder, kits: Long, separated: List<Separation> = emptyList()) =
+            ProductionOrder.heldParts(listOf(on), progress, mapOf(on.id to kits), mapOf(on.id to separated)) { emptyList() }[on.id]
+        assertEquals(mapOf(part to 5L), held(received, 0))
+        assertEquals(mapOf(part to 5L), held(received, 95))
+        assertEquals(mapOf(part to 3L), held(received, 97))
+        assertEquals(mapOf(part to 0L), held(received, 100))
+        // A separação aberta de 2 kits e a cancelada que já montou 1 usam 3 das 5; a cancelada sem montar devolve as dela.
+        val open = Separation(UUID.randomUUID(), 2, 0, false, held = mapOf(part to 2))
+        val separated = listOf(open, Separation(UUID.randomUUID(), 4, 1, true, held = mapOf(part to 4)))
+        assertEquals(mapOf(part to 2L), held(received, 0, separated))
+        assertEquals(mapOf(part to 0L), held(received, 0, separated + Separation(UUID.randomUUID(), 9, 0, false, held = mapOf(part to 2))))
+        // A separação que tirou as peças do livre não leva as que a OS guarda (R2-07).
+        assertEquals(mapOf(part to 5L), held(received, 0, listOf(Separation(UUID.randomUUID(), 2, 0, false))))
+        assertEquals(emptyMap<UUID, Long>(), held(order, 0))
+        assertNull(held(received.copy(closedAt = now), 0))
+    }
+
+    /**
+     * A2-26 (2), decisão de 11/12: no encerramento, sobram do lote as concluídas na última etapa que os kits do roteiro não
+     * levaram e as prontas do estoque que a OS ainda guardava; a separação em aberto, que o encerramento cancela, não usa nada.
+     */
+    @Test fun closingLeavesWhatTheKitsDidNotTake() {
+        val received = order.copy(stockParts = listOf(stock(3, 5)))
+        val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
+        fun left(on: ProductionOrder, kits: Long, separated: List<Separation> = emptyList()) =
+            ProductionOrder.leftoverParts(on, progress, mapOf(on.id to kits), separated) { emptyList() }
+        assertEquals(mapOf(part to 100L), left(received, 0))
+        assertEquals(mapOf(part to 3L), left(received, 97))
+        assertEquals(emptyMap<UUID, Long>(), left(received, 100))
+        assertEquals(mapOf(part to 5L), left(order, 90))
+        assertEquals(mapOf(part to 3L), left(received, 97, listOf(Separation(UUID.randomUUID(), 2, 0, false))))
+        assertEquals(mapOf(part to 2L), left(received, 97, listOf(Separation(UUID.randomUUID(), 2, 1, false, held = mapOf(part to 2)))))
+    }
+
+    /**
      * Defeito do manual: a conferência baixa as peças dos kits que o roteiro da OS montou, até o que a peça tem na OS (o concluído
      * na última etapa mais as prontas do estoque, que seguem no saldo pronto); o resto fica livre. A peça sem roteiro não entra.
      */
@@ -78,7 +121,7 @@ class StockPartsRulesTest {
         val received = order.copy(pieces = listOf(panel, box), stockParts = listOf(stock(3, 5)))
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 1, 95), StepTotal(received.id, 0, 2, 90)))
         fun assembled(on: ProductionOrder, kits: Long) =
-            ProductionOrder.assembledParts(listOf(on), progress, mapOf(on.id to kits)) { emptyList() }
+            ProductionOrder.assembledParts(listOf(on), progress, mapOf(on.id to kits), emptyMap()) { emptyList() }
         assertEquals(mapOf(part to 40L), assembled(received, 40))
         assertEquals(mapOf(part to 95L), assembled(received, 100))
         assertEquals(emptyMap<UUID, Long>(), assembled(received, 0))
@@ -86,7 +129,7 @@ class StockPartsRulesTest {
         // Sem apontamento, só as prontas do estoque; cada peça conta só os apontamentos dela, e a de zero por kit não entra.
         assertEquals(
             mapOf(part to 5L),
-            ProductionOrder.assembledParts(listOf(received), emptyMap(), mapOf(received.id to 40L)) {
+            ProductionOrder.assembledParts(listOf(received), emptyMap(), mapOf(received.id to 40L), emptyMap()) {
                 emptyList()
             },
         )
@@ -94,9 +137,86 @@ class StockPartsRulesTest {
         val pieces =
             listOf(panel, panel.copy(name = "Tampa", partId = lid), panel.copy(name = "Reserva", perKit = 0, partId = UUID.randomUUID()))
         assertEquals(mapOf(part to 40L, lid to 0L), assembled(received.copy(pieces = pieces), 40))
+    }
+
+    /**
+     * A2-30, R2-07 e R2-03 (dia na fábrica): com roteiro do produto, o kit que a 1ª etapa dele tomou, concluído ou perdido nela,
+     * leva as peças, embalado ou não, conferido ou não; corrigir a conferência para menos não as devolve, nem a separação depois dele. Sem roteiro do produto, o
+     * kit se forma na conferência: os conferidos sem os de terceiros e os das separações.
+     */
+    @Test fun packedKitsTakeTheirPartsWhetherCheckedOrNot() {
+        fun routed(received: Int, taken: Long, returned: Long = 0, separations: List<Separation> = emptyList()) =
+            ReceiptPolicy.routed(received, returned, separations, taken, sent = 0)
+        assertEquals(19L, routed(received = 0, taken = 19))
+        assertEquals(19L, routed(received = 8, taken = 19))
         val separated = listOf(Separation(UUID.randomUUID(), 6, 5, false))
-        assertEquals(3L, ReceiptPolicy.routed(10, 2, separated))
-        assertEquals(0L, ReceiptPolicy.routed(4, 2, separated))
+        // A2-31: os 6 kits separados passam pelo roteiro do produto; dos 19 que a Montagem tomou, só 13 levam peças da OS.
+        assertEquals(13L, routed(received = 0, taken = 19, returned = 2, separations = separated))
+        assertEquals(10L, routed(received = 17, taken = 3, returned = 2, separations = separated))
+        assertEquals(3L, routed(received = 10, taken = 0, returned = 2, separations = separated))
+        assertEquals(0L, routed(received = 4, taken = 0, returned = 2, separations = separated))
+        val packing = order.copy(productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        val steps = listOf(StepTotal(order.id, 0, 2, 30), StepTotal(order.id, 1, 0, 25), StepTotal(order.id, 1, 1, 20))
+        assertEquals(25L, ReceiptPolicy.taken(packing, steps + StepTotal(order.id, 0, 1, 50)))
+        assertEquals(0L, ReceiptPolicy.taken(order, steps))
+        // R2-03: o kit perdido na 1ª etapa do roteiro do produto também levou as peças.
+        assertEquals(27L, ReceiptPolicy.taken(packing, listOf(StepTotal(order.id, 1, 0, 25, lost = 2), StepTotal(order.id, 1, 1, 20, 3))))
+        val progress = mapOf(order.id to steps)
+        fun routed(on: ProductionOrder, received: Map<UUID, Int>, progress: Map<UUID, List<StepTotal>>) =
+            ReceiptPolicy.routed(listOf(on), received, emptyMap(), emptyMap(), emptyMap(), progress)
+        assertEquals(mapOf(order.id to 25L), routed(packing, mapOf(order.id to 10), progress))
+        assertEquals(mapOf(order.id to 10L), routed(order, mapOf(order.id to 10), progress))
+        assertEquals(mapOf(order.id to 0L), routed(order, emptyMap(), emptyMap()))
+    }
+
+    /**
+     * R2-07, decisão de 11/12/2026 (opção (b)): as peças dos kits separados que a Montagem tomou sem conferência nem perda saem
+     * da reserva da separação para as usadas ([ProductionOrder.separatedParts]), como as do kit mandado ao terceiro.
+     */
+    @Test fun separatedKitsTheRouteTookUseTheirParts() {
+        val packing = order.copy(productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        // A Montagem tomou 5 dos 6 kits separados: 2 conferidos e 1 perdido saíram da separação; 2 ficam abertos, de 1 Painel.
+        val separation = Separation(UUID.randomUUID(), 6, 3, false, lost = 1)
+        val progress = mapOf(packing.id to listOf(StepTotal(packing.id, 1, 0, 4, lost = 1)))
+        val separations = mapOf(packing.id to listOf(separation))
+        assertEquals(mapOf(part to 2L), ProductionOrder.separatedParts(listOf(packing), progress, separations) { emptyList() })
+        assertEquals(mapOf(separation.id to 2L), SeparatedKits.open(listOf(separation), taken = 5))
+        assertEquals(emptyMap<UUID, Long>(), ProductionOrder.separatedParts(listOf(order), progress, separations) { emptyList() })
+    }
+
+    /**
+     * R1-07, decisão de 11/12/2026: os kits mandados a terceiros na remessa por kit (lotes e complementos) levam as peças prontas
+     * da OS como os conferidos. Os que voltaram e foram conferidos contam uma vez só, entre os mandados, e os montados com as
+     * peças de uma separação saem por ela.
+     */
+    @Test fun kitsSentToAPartnerTakeTheOrdersPartsLikeCheckedOnes() {
+        fun routed(received: Int, returned: Long, sent: Long) = ReceiptPolicy.routed(
+            listOf(order),
+            mapOf(order.id to received),
+            mapOf(order.id to returned),
+            mapOf(order.id to sent),
+            emptyMap(),
+            emptyMap(),
+        )[order.id]
+        assertEquals(10L, routed(received = 6, returned = 0, sent = 4))
+        assertEquals(10L, routed(received = 10, returned = 4, sent = 4))
+        assertEquals(4L, routed(received = 0, returned = 0, sent = 4))
+        // Dos 5 mandados, os 4 que o terceiro devolveu montados com as peças da separação saem por ela; com roteiro do produto,
+        // os mandados somam-se aos que a Montagem tomou.
+        val separated = listOf(Separation(UUID.randomUUID(), 6, 5, false))
+        assertEquals(1L, ReceiptPolicy.routed(received = 5, returned = 4, separated, taken = 0, sent = 5))
+        assertEquals(5L, ReceiptPolicy.routed(received = 3, returned = 2, emptyList(), taken = 3, sent = 2))
+        // 95 concluídas e 5 prontas do estoque: 90 kits conferidos deixam 10 de sobra; com 10 kits no terceiro, nada sobra
+        // nem fica guardado.
+        val received = order.copy(stockParts = listOf(stock(3, 5)))
+        val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
+        fun kits(sent: Long) =
+            ReceiptPolicy.routed(listOf(received), mapOf(received.id to 90), emptyMap(), mapOf(received.id to sent), emptyMap(), progress)
+        fun left(sent: Long) = ProductionOrder.leftoverParts(received, progress, kits(sent), emptyList()) { emptyList() }
+        assertEquals(mapOf(part to 10L), left(sent = 0))
+        assertEquals(emptyMap<UUID, Long>(), left(sent = 10))
+        val held = ProductionOrder.heldParts(listOf(received), progress, kits(10), emptyMap()) { emptyList() }
+        assertEquals(mapOf(part to 0L), held[received.id])
     }
 
     @Test fun needIsTheLotNotYetStarted() {

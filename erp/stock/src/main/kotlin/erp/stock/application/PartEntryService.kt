@@ -34,6 +34,11 @@ const val EXCESS_REVERSAL_REASON = "Estorno do apontamento"
 /** Motivo gravado na devolução das peças do estoque que a OS não usou. */
 const val GIVE_BACK_REASON = "Devolução no encerramento da OS"
 
+/** Motivo gravado na sobra do lote que o encerramento da OS devolve à oferta (A2-26 (2)). */
+const val LEFTOVER_REASON = "Sobra do lote no encerramento da OS"
+
+private val CLOSURE_REASONS = mapOf(PartMoveKind.GIVE_BACK to GIVE_BACK_REASON, PartMoveKind.LEFTOVER to LEFTOVER_REASON)
+
 /** Motivo gravado na reserva automática da peça para uma OS. */
 const val AUTO_RESERVATION_REASON = "Reserva automática para a OS"
 
@@ -76,26 +81,27 @@ class PartEntryService(
     }
 
     /**
-     * Um `GIVE_BACK` por devolução, com a etapa, a OS e o custo da reserva; trava as peças uma vez, em ordem. A entrada não
-     * tira do livre, que não decide.
+     * Um `GIVE_BACK` por devolução, com a etapa, a OS e o custo da reserva, e um `LEFTOVER` por sobra do lote; trava as peças
+     * uma vez, em ordem. A entrada não tira do livre, que não decide.
      */
     @Transactional(propagation = MANDATORY)
-    override fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor) {
-        if (parts.isEmpty()) return
-        val ids = parts.map { it.partId }.distinct()
+    override fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor, leftovers: List<StockedParts>) {
+        val entries = parts.map { it to PartMoveKind.GIVE_BACK } + leftovers.map { it to PartMoveKind.LEFTOVER }
+        if (entries.isEmpty()) return
+        val ids = entries.map { it.first.partId }.distinct()
         assembly.lockParts(plant, ids)
-        val known = movements.forMoves(plant, parts.map { it.request }, ids).toMutableList()
-        val moved = parts.mapNotNull { returned ->
-            giveBack(plant, returned, known, actor)?.let { PartMoved(plant, group, it.partId, it.stage) }
+        val known = movements.forMoves(plant, entries.map { it.first.request }, ids).toMutableList()
+        val moved = entries.mapNotNull { entry ->
+            enter(plant, entry, known, actor)?.let { PartMoved(plant, group, it.partId, it.stage) }
         }
         moved.distinct().forEach(events::publishEvent)
     }
 
-    /** O `GIVE_BACK` de [returned] sobre os movimentos [known], que ganham o novo; nulo na repetição. */
-    private fun giveBack(plant: PlantId, returned: StockedParts, known: MutableList<PartEvent>, actor: Actor): PartEvent? {
-        val move = with(returned) {
-            PartMove(request, partId, PartMoveKind.GIVE_BACK, quantity, GIVE_BACK_REASON, null, stage, unitCost, orderId)
-        }
+    /** O movimento da [entry] (as peças e o tipo) sobre os movimentos [known], que ganham o novo; nulo na repetição. */
+    private fun enter(plant: PlantId, entry: Pair<StockedParts, PartMoveKind>, known: MutableList<PartEvent>, actor: Actor): PartEvent? {
+        val (returned, kind) = entry
+        val reason = CLOSURE_REASONS.getValue(kind)
+        val move = with(returned) { PartMove(request, partId, kind, quantity, reason, null, stage, unitCost, orderId) }
         val (event, isNew) = PartLedger(known.toList()).move(move, PartBalance())
         if (!isNew) return null
         movements.insert(plant, event, actor)

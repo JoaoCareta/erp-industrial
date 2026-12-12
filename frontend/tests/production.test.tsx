@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -104,6 +106,22 @@ test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais d
   expect(document.querySelector(".print-materials")).toBeNull();
   expect(screen.queryByText("Recebimento de kits")).toBeNull();
 });
+/**
+ * Dia na fábrica, A2-13: na impressão, a OS sai em folha branca. As cores do tema escuro viram as do papel na folha inteira
+ * (o lote, as datas e os materiais deixam de ser caixas azul-escuras) e a etiqueta da situação fica legível, com borda.
+ */
+test("a OS impressa troca as cores do tema escuro pelas do papel, com a etiqueta da situação legível", () => {
+  const css = readFileSync(resolve(__dirname, "../packages/production/src/production.css"), "utf8").replace(
+    /\s+/g,
+    " ",
+  );
+  const print = css.slice(css.indexOf("@media print {"));
+  const paper = print.indexOf("body:has(.order-detail) { background: white; color: black; --canvas: white;");
+  expect(paper).toBeGreaterThan(-1);
+  for (const variable of ["--panel: white;", "--panel-inset: white;", "--text: #111;", "--muted: #333;"])
+    expect(print.slice(paper, paper + 400)).toContain(variable);
+  expect(print).toContain("border: 1px solid #777; background: white; color: #222;");
+});
 test("a OS impressa lista o roteiro do produto depois das peças", async () => {
   const routed = {
     ...released,
@@ -170,6 +188,7 @@ async function costedOrder(
     (path, init) => {
       const body = init.body && JSON.parse(String(init.body));
       if (path === base) return page([order]);
+      if (path.endsWith("/closure-cost")) return { total: "280.00", unitCosts: { mdf: "5" }, service: "12.50" };
       if (path.endsWith("/estimate")) {
         expect(body).toEqual({ unitCost: "4", source: "Ensaio de corte" });
         estimated = true;
@@ -216,6 +235,47 @@ test("registra a estimativa do custeio, confere 58 placas e registra a avaria", 
   });
 });
 
+/**
+ * Dia na fábrica, A2-20: quem confere sem ver custos sabe antes que falta a estimativa e quem a registra, em vez de só ter a
+ * recusa depois. Registrada a estimativa, o aviso some. Quem vê custos lê o mesmo aviso, além do bloco do custeio.
+ */
+test("a conferência do intermediário avisa antes que falta a estimativa de custo e quem a registra", async () => {
+  const warning =
+    "Falta a estimativa de custo desta OS, e sem ela a conferência é recusada. Quem a registra é Custos, no Custeio da produção interna.";
+  let missing = true;
+  const order = {
+    ...released,
+    output: { materialId: "mdf", materialCode: "PL-MDF", materialName: "Placa", unitId: "pl", unitCode: "PL" },
+  };
+  const balance = () => ({ received: 0, lost: 0, stock: 0, remaining: 100, estimateMissing: missing });
+  const valuation = { estimateSource: null, estimatedUnitCost: null, provisionalValue: "0.00", received: 0, lost: 0 };
+  const reply = (path: string) => {
+    if (path === base) return page([order]);
+    if (path.startsWith("costs/internal-orders/")) return { ...valuation, adjustment: "0.00", consumptions: [] };
+    if (path.includes("/finished-receipts")) return balance();
+    if (path.endsWith("/receipt-lines")) return [];
+    return order;
+  };
+  portal(reply, [...grants, "production.receive"]);
+  await open();
+  await click(/Carrinho de madeira/);
+  expect(await screen.findByText(warning)).toBeTruthy();
+  cleanup();
+  missing = false;
+  portal(reply, [...grants, "production.receive"]);
+  await open();
+  await click(/Carrinho de madeira/);
+  await screen.findByLabelText("Unidades aprovadas");
+  expect(screen.queryByText(warning)).toBeNull();
+  cleanup();
+  missing = true;
+  portal(reply, [...grants, "production.receive", "costs.read"]);
+  await open();
+  await click(/Carrinho de madeira/);
+  expect(await screen.findByText(warning)).toBeTruthy();
+  expect(await screen.findByText("Estimativa aguardando registro.")).toBeTruthy();
+});
+
 test("consulta a diferença do custeio no encerramento da produção conferida", async () => {
   await costedOrder({ estimated: true, checked: true });
   await enter("Motivo do encerramento", "Fim do lote");
@@ -229,14 +289,27 @@ test("a fila de divergências abre a OS correspondente", async () => {
   portal(
     (path) =>
       path === base + "/corrections?state=pending"
-        ? page([{ id: "question", orderId: draft.id, state: "pending", reason: "Conferir expedição" }])
+        ? page([
+            {
+              id: "question",
+              orderId: draft.id,
+              orderNumber: 19,
+              productName: product.name,
+              prior: 30,
+              counted: 28,
+              missing: 1,
+              state: "pending",
+              reason: "Conferir expedição",
+            },
+          ])
         : path === base
           ? page([draft])
           : draft,
     [...grants, "production.correct"],
   );
   await open();
-  await screen.findByText("Conferir expedição");
+  // A2-27: a fila diz a OS, o produto e a quantidade, não só o motivo.
+  await screen.findByText("OS-0019 · " + product.name + " · 30 → 28 kits · Conferir expedição");
   await click("Conferir divergência");
   expect(await screen.findByRole("heading", { name: product.name })).toBeTruthy();
 });
@@ -556,6 +629,28 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
 });
 
+test("a OS encerrada separa o não produzido do produzido e não recebido (R2-09)", async () => {
+  portal(
+    (path) => {
+      if (path === base) return page([released]);
+      if (path.endsWith("/finished-receipts")) return { received: 8, remaining: 11, stock: 0, lost: 1, produced: 19 };
+      if (path.endsWith("/receipt-lines")) return [];
+      if (path.includes("/corrections?")) return page([]);
+      return { ...released, status: "closed", closureReason: "Lote encerrado" };
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  const totals = await screen.findByRole("region", { name: "Conferência de acabados" });
+  const value = (label: string) => within(totals).getByText(label).nextElementSibling?.textContent;
+  await within(totals).findByText("Recebidos desta OS");
+  expect(
+    ["Recebidos desta OS", "Produzidos e não recebidos", "Perdidos no roteiro", "Kits não produzidos"].map(value),
+  ).toEqual(["8", "11", "1", "0"]);
+  expect(within(totals).queryByText("Por conferir")).toBeNull();
+});
+
 test("a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira", async () => {
   const handler: Handler = (path) =>
     path === base
@@ -567,6 +662,11 @@ test("a correção da conferência e a fila de divergências só aparecem a quem
               {
                 id: "question",
                 orderId: released.id,
+                orderNumber: 19,
+                productName: product.name,
+                prior: 30,
+                counted: 28,
+                missing: 1,
                 state: "pending",
                 reason: "Conferir expedição",
                 createdAt: "2026-11-27T12:00:00Z",
@@ -588,12 +688,12 @@ test("a correção da conferência e a fila de divergências só aparecem a quem
   expect(screen.queryByText("Consultando conferências…") ?? screen.queryByText("Corrigir conferência")).toBeNull();
   await open();
   await screen.findByText("OS-0019");
-  expect(screen.queryByText("Conferir expedição")).toBeNull();
+  expect(screen.queryByText(/Conferir expedição/)).toBeNull();
   cleanup();
   sessionStorage.clear();
   portal(handler, [...sector, "orders.correct.unit"], true);
   await open();
-  expect(await screen.findByText("Conferir expedição")).toBeTruthy();
+  expect(await screen.findByText(/Conferir expedição/)).toBeTruthy();
   await click(/OS-0019/);
   expect(await screen.findByText("Corrigir conferência")).toBeTruthy();
 });
@@ -659,8 +759,38 @@ test("a OS em rascunho mostra o poupado pelas peças do estoque ao lado do neces
   expect(within(materials).getByText("20 PL")).toBeTruthy();
 });
 
+/**
+ * A placa do corte é reservada por corte inteiro, 2 placas por corte: 0,75 PL por kit × 20 kits dá 15, e a OS reserva 16. A
+ * linha do material diz por quê; a Caixa, que não é placa do corte, não ganha a nota mesmo com o necessário acima da conta.
+ */
+test("o necessário arredondado para cortes inteiros diz isso na linha do material, no rascunho e na OS liberada", async () => {
+  const plate = { materialId: "mdf", name: "Placa de MDF", unitCode: "PL", perKit: "0.75", required: "16" };
+  const box = { materialId: "cx", name: "Caixa", unitCode: "CX", perKit: "1", required: "21" };
+  const inputs = [{ materialId: "mdf", step: "Corte", piecesPerPlate: 16, platesPerCut: 2 }];
+  const cut = { ...draft, quantity: 20, materials: [plate, box], pieces: [{ ...draft.pieces[0], inputs }] };
+  availability = [
+    { ...covered[0], required: "16" },
+    { ...covered[0], materialId: "cx", name: "Caixa", unitCode: "CX", required: "21" },
+  ];
+  portal((path) => (path === base ? page([cut]) : cut));
+  await open();
+  await click(/OS-0019/);
+  const materials = await screen.findByRole("region", { name: "Materiais da ordem" });
+  const note = "Necessário arredondado para cortes inteiros, de 2 PL cada.";
+  expect(await within(materials).findByText(note)).toBeTruthy();
+  expect(within(materials).getAllByText(/arredondado para cortes inteiros/)).toHaveLength(1);
+  cleanup();
+  progress = { reports: [], materials: [{ ...idle.materials[0], initial: "16", remaining: "16" }] };
+  const live = { ...cut, status: "released", releasedAt: "2026-11-27T14:00:00Z", materials: [plate] };
+  portal((path) => (path === base ? page([live]) : live));
+  await open();
+  await click(/OS-0019/);
+  const reserved = await screen.findByRole("region", { name: "Materiais da ordem" });
+  expect(await within(reserved).findByText(note)).toBeTruthy();
+});
+
+/** Sem falta na tela, a falta só aparece na recusa do servidor (o saldo mudou), que então oferece liberar mesmo assim. */
 test("a liberação recusada por falta oferece liberar mesmo assim e a OS mostra a falta", async () => {
-  availability = short;
   const bodies: unknown[] = [];
   const withShortage = {
     ...released,
@@ -688,6 +818,34 @@ test("a liberação recusada por falta oferece liberar mesmo assim e a OS mostra
   expect(await screen.findByText("Liberada", { exact: true })).toBeTruthy();
   expect(screen.getByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
   expect(bodies).toEqual([null, { withShortage: true }]);
+});
+
+/**
+ * Dia na fábrica, A2-29: com a falta já na faixa "Faltam materiais", a primeira confirmação oferece "Liberar mesmo assim",
+ * sem passar pela recusa do servidor; "Confirmar liberação" continua para quem esperar o saldo.
+ */
+test("com a falta conhecida, a primeira confirmação já oferece liberar mesmo assim", async () => {
+  availability = short;
+  const bodies: unknown[] = [];
+  portal(
+    (path, init) => {
+      if (path === base) return page([draft]);
+      if (init.method !== "PUT") return draft;
+      bodies.push(init.body === undefined ? null : JSON.parse(String(init.body)));
+      return { ...released, shortages: [{ materialId: "mdf", name: "Placa de MDF", unitCode: "PL", quantity: "24" }] };
+    },
+    ["production.read", "production.release"],
+  );
+  await open();
+  await click(/OS-0019/);
+  await screen.findByRole("region", { name: "Faltam materiais" });
+  await click("Liberar OS");
+  const confirm = screen.getByRole("group", { name: "Confirmar reserva dos materiais" });
+  expect(within(confirm).getByRole("button", { name: "Confirmar liberação" })).toBeTruthy();
+  fireEvent.click(await within(confirm).findByRole("button", { name: "Liberar mesmo assim" }));
+  await click("Confirmar liberação com falta");
+  expect(await screen.findByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
+  expect(bodies).toEqual([{ withShortage: true }]);
 });
 
 const costed = {
@@ -739,7 +897,7 @@ test("o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Con
   expect(within(table).getByText("12 PL")).toBeTruthy();
   expect(within(table).getByText("11,5 PL")).toBeTruthy();
   expect(within(table).getByText("-0,5 PL")).toBeTruthy();
-  expect(within(table).getByText("R$ -20,00")).toBeTruthy();
+  expect(within(table).getByText("-R$ 20,00")).toBeTruthy();
 });
 
 test("economia líquida negativa aparece como Excesso líquido em vermelho", async () => {
@@ -782,7 +940,7 @@ test("material com parte sem custo mostra o R$ e avisa a parte sem custo", async
   await openReleased();
   fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
   const table = await screen.findByRole("table", { name: "Consumo da ordem" });
-  expect(within(table).getByText("R$ -20,00 (parte sem custo)")).toBeTruthy();
+  expect(within(table).getByText("-R$ 20,00 (parte sem custo)")).toBeTruthy();
 });
 
 test("material sem custo mostra sem custo", async () => {
@@ -817,7 +975,7 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
   await enter("Perda de Placa de MDF", "1,555");
   expect(screen.getByLabelText<HTMLInputElement>("Perda de Placa de MDF").value).toBe("1,55");
   expect(row?.textContent).toContain("28,45 PL");
-  expect(screen.queryByText("Informe no máximo 2 casas decimais")).toBeNull();
+  expect(screen.queryByText("Informe no máximo 2 casas decimais.")).toBeNull();
   await enter("Motivo do encerramento", "Fim do turno");
   expect(bodies).toEqual([]);
   await enter("Perda de Placa de MDF", "1.5");
@@ -833,16 +991,68 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
   );
 });
 
-test("a OS de intermediário continua pedindo o custo total", async () => {
+/**
+ * Dia na fábrica, A2-23 e A2-24: o encerramento do intermediário traz o custo que o ERP calcula (R$ 280,00, com os R$ 12,50 de
+ * serviço dos terceiros à parte no texto, R1-07) e a perda digitada entra nele pelo custo médio (2 PL a R$ 5,00); sem
+ * alteração, a tela não manda o valor e o servidor grava a conta exata dele.
+ */
+test("o encerramento do intermediário traz o custo calculado com a perda, e sem alteração o servidor grava o calculado", async () => {
   await costedOrder(
     { estimated: true, checked: true },
-    { reason: "Fim do lote", totalCost: "290", materials: [{ materialId: "mdf", quantity: "2" }] },
+    { reason: "Fim do lote", materials: [{ materialId: "mdf", quantity: "2" }] },
   );
-  await enter("Motivo do encerramento", "Fim do lote");
-  await enter("Custo total apurado (R$)", "290");
+  const cost = await screen.findByLabelText<HTMLInputElement>("Custo total apurado (R$)");
+  await waitFor(() => expect(cost.value).toBe("280,00"));
+  expect(cost.closest(".closure-cost")?.textContent).toContain("serviço reconhecido dos terceiros (R$\u00a012,50).");
   await enter("Perda de Placa de MDF", "2");
+  expect(cost.value).toBe("290,00");
+  await enter("Motivo do encerramento", "Fim do lote");
   await click("Confirmar encerramento");
   await screen.findByRole("heading", { name: "OS encerrada" });
+});
+
+test("quem vê custos ajusta o custo calculado do intermediário", async () => {
+  await costedOrder(
+    { estimated: true, checked: true },
+    { reason: "Fim do lote", totalCost: "295", materials: [{ materialId: "mdf", quantity: "2" }] },
+  );
+  await enter("Motivo do encerramento", "Fim do lote");
+  await enter("Custo total apurado (R$)", "295");
+  await enter("Perda de Placa de MDF", "2");
+  expect(screen.getByLabelText<HTMLInputElement>("Custo total apurado (R$)").value).toBe("295");
+  await click("Confirmar encerramento");
+  await screen.findByRole("heading", { name: "OS encerrada" });
+});
+
+/** Dia na fábrica, A2-23: o PCP, com "Encerrar OS" e sem custos, encerra a OS de intermediário sem ver nem informar o custo. */
+test("o PCP sem custos encerra a OS de intermediário e o ERP grava o custo calculado", async () => {
+  economy = costed;
+  const order = {
+    ...released,
+    output: { materialId: "pl", materialCode: "PL-B", materialName: "Placa branca", unitId: "pl", unitCode: "PL" },
+  };
+  const bodies: unknown[] = [];
+  const asked: string[] = [];
+  portal(
+    (path, init) => {
+      asked.push(path);
+      if (path === base) return page([order]);
+      if (path.endsWith("/closure")) bodies.push(JSON.parse(String(init.body)));
+      if (path.includes("/finished-receipts")) return { received: 0, lost: 0, stock: 0, remaining: 0 };
+      if (path.endsWith("/receipt-lines")) return [];
+      return order;
+    },
+    [...grants, "production.receive", "production.close"],
+  );
+  await open();
+  await click(/Carrinho de madeira/);
+  fireEvent.click(await screen.findByText("Encerrar OS"));
+  expect(screen.getByText("O ERP calcula e grava o custo apurado desta OS ao encerrar.")).toBeTruthy();
+  expect(screen.queryByLabelText("Custo total apurado (R$)")).toBeNull();
+  await enter("Motivo do encerramento", "Fim do lote");
+  await click("Confirmar encerramento");
+  await waitFor(() => expect(bodies).toEqual([{ reason: "Fim do lote" }]));
+  expect(asked.some((path) => path.endsWith("/closure-cost"))).toBe(false);
 });
 
 /** Estoque de peças: a OS que recebeu peças do estoque mostra quantas e, para quem vê custos, o valor delas. */
@@ -936,7 +1146,7 @@ test("o aviso do estorno de uma peça fica no singular", async () => {
   expect(await screen.findByText("O estorno devolve 1 peça à etapa e o consumo ao estoque.")).toBeTruthy();
 });
 
-test("sem orders.correct a OS lista os apontamentos sem Estornar", async () => {
+test("sem Estornar apontamento a OS lista os apontamentos sem Estornar", async () => {
   progress = painting;
   portal((path) => (path === base ? page([released]) : path.endsWith("/receipt-lines") ? [] : released));
   await open();
@@ -993,6 +1203,28 @@ test("a recusa da conferência anterior some enquanto a nova entrada grava", asy
   await act(async () => answer(new Response(JSON.stringify({ received: 5, remaining: 95, stock: 5 }))));
   expect(await screen.findByText("Entrada confirmada de 5 kits.")).toBeTruthy();
 });
+/** A2-27 (dia na fábrica): a conferência que entra com divergência aberta na OS diz se a cobriu. */
+test("a conferência que cobre a divergência aberta diz isso", async () => {
+  portal(
+    (path, init) => {
+      if (path === base) return page([released]);
+      if (path === base + "/" + released.id) return released;
+      if (init.method === "PUT") return { received: 6, remaining: 94, stock: 0, missing: 0 };
+      return { received: 5, remaining: 95, stock: 0, missing: 1 };
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  await click("Conferir kits");
+  await enter("Kits conferidos", "1");
+  await click("Confirmar entrada");
+  expect(
+    await screen.findByText(
+      "Entrada confirmada de 1 kit. A entrada cobre a divergência aberta desta OS: concilie em Corrigir conferência.",
+    ),
+  ).toBeTruthy();
+});
 
 /** Varredura V15: o lote da Nova OS para no teto do servidor, o aviso fala em kits e a recusa da prévia fica junto do campo. */
 test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto do campo", async () => {
@@ -1008,6 +1240,42 @@ test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto d
   await enter("Quantidade de kits", "1000001");
   expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
   expect(screen.getByRole("button", { name: "Criar OS" })).toBeTruthy();
+});
+
+/**
+ * Dia na fábrica, A2-12: o campo numérico aceita "1e3", mas a OS conta kits inteiros: "1e3" e "2.5" têm o aviso dos outros
+ * valores inválidos, a prévia não vai ao servidor com eles e Criar OS não cria.
+ */
+test("a quantidade da Nova OS escrita com expoente ou decimal tem o aviso de kits e não vai ao servidor", async () => {
+  const reads: string[] = [];
+  const posts: string[] = [];
+  portal((path, init) => {
+    reads.push(path);
+    if (init.method === "PUT" || init.method === "POST") posts.push(path);
+    return path === base ? page([]) : path === catalog ? [product] : draft;
+  });
+  await newOrder();
+  for (const typed of ["1e3", "2.5"]) {
+    await enter("Quantidade de kits", typed);
+    expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
+    fireEvent.submit(checkNotNull(screen.getByRole("button", { name: "Criar OS" }).closest("form"), "formulário"));
+  }
+  expect(reads.some((path) => path.includes("quantity=1e3") || path.includes("quantity=2.5"))).toBe(false);
+  expect(posts).toEqual([]);
+});
+
+/** Dia na fábrica, A2-12: liberada com falta, o título do bloco não diz "Reserva confirmada" acima de "Liberada com falta". */
+test("a OS liberada com falta tem o título Reserva com falta, e não Reserva confirmada", async () => {
+  const withShortage = {
+    ...released,
+    shortages: [{ materialId: "mdf", name: "Placa de MDF", unitCode: "PL", quantity: "24" }],
+  };
+  portal((path) => (path === base ? page([withShortage]) : withShortage));
+  await open();
+  await click(/OS-0019/);
+  expect(await screen.findByRole("heading", { name: "Reserva com falta" })).toBeTruthy();
+  expect(screen.queryByText("Reserva confirmada")).toBeNull();
+  expect(screen.getByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
 });
 
 /** Varredura V02: a OS que o servidor recusa (id inexistente) mostra o motivo, com a tela de pé e o caminho de volta. */

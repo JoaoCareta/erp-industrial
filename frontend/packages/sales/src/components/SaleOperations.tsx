@@ -1,74 +1,17 @@
 import { counted } from "@erp/shared/domain/plural";
 import { kits } from "@erp/shared/format/quantity";
 import React, { useState } from "react";
-import { formatDate } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi } from "@erp/shared/session/PlantSession";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
-import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { adjust, cancelSale, inspect, salesPaths, ship, type Dispatch, type Sale } from "../api";
+import { cancelSale, salesPaths, ship, type Dispatch, type Sale } from "../api";
+import { atMost, firstOf, notBefore } from "../domain/refusals";
+import { DispatchOperations } from "./DispatchOperations";
+import { count, date } from "./fields";
+import { shipmentLabel } from "../domain/shipping";
 import { useSalesAccess } from "./useSalesAccess";
-
-const count = (name: string, label: string, min = "0", max?: number): EntryField => ({
-  name,
-  label,
-  kind: "integer",
-  min,
-  max: max?.toString(),
-});
-const date = (label: string): EntryField => ({ name: "date", label, kind: "date" });
-const reason = (label: string): EntryField => ({ name: "reason", label, maxLength: 500 });
-
-function DispatchOperations({ sale, dispatch, done }: Readonly<{ sale: Sale; dispatch: Dispatch; done: () => void }>) {
-  const api = useApi();
-  const { canSell, canOpen: canInspect } = useSalesAccess();
-  return (
-    <>
-      <p>
-        {counted(dispatch.quantity, "expedido", "expedidos")} · {counted(dispatch.adjusted, "estornado", "estornados")}{" "}
-        · {counted(dispatch.inspected, "inspecionado", "inspecionados")}
-      </p>
-      {canSell && (
-        <EntryArea key={"adjust:" + dispatch.id} open={dispatch.adjusted < dispatch.quantity}>
-          <details>
-            <summary>Estorno comercial</summary>
-            <EntryForm
-              command={"sales.adjust:" + sale.id + ":" + dispatch.id}
-              label="Reconhecer estorno"
-              fields={[
-                date("Data do estorno"),
-                count("quantity", "Kits estornados", "1", dispatch.quantity - dispatch.adjusted),
-                reason("Motivo do estorno"),
-              ]}
-              submit={(id, v) => adjust(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
-              done={done}
-            />
-          </details>
-        </EntryArea>
-      )}
-      {canInspect && (
-        <EntryArea key={"inspect:" + dispatch.id} open={dispatch.inspected < dispatch.quantity}>
-          <details>
-            <summary>Inspeção física da devolução</summary>
-            <EntryForm
-              command={"sales.inspect:" + sale.id + ":" + dispatch.id}
-              label="Registrar inspeção"
-              fields={[
-                date("Data da inspeção"),
-                count("good", "Aproveitáveis"),
-                count("damaged", "Avariados"),
-                reason("Motivo da inspeção"),
-              ]}
-              submit={(id, v) => inspect(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
-              done={done}
-            />
-          </details>
-        </EntryArea>
-      )}
-    </>
-  );
-}
 
 /**
  * Expedição, cancelamento antes da saída, estorno comercial e inspeção física por expedição. A última expedição, o
@@ -85,6 +28,7 @@ export function SaleOperations({
 }>) {
   const api = useApi();
   const { canSell } = useSalesAccess();
+  const timeZone = useTimeZone();
   const shipments = useRead<Dispatch[]>(api, salesPaths.dispatches(sale.id));
   const [active, setActive] = useState(dispatchId ?? "");
   if (shipments.value === "error") return <ReadError retry={shipments.reload} />;
@@ -101,7 +45,25 @@ export function SaleOperations({
           <EntryForm
             command={"sales.ship:" + sale.id}
             label="Registrar expedição"
-            fields={[date("Data da expedição"), count("quantity", "Kits a expedir", "1", sale.quantity - sale.shipped)]}
+            fields={[
+              date("Data da expedição", sale.date),
+              count("quantity", "Kits a expedir", "1", sale.quantity - sale.shipped),
+            ]}
+            check={firstOf(
+              notBefore("date", "da expedição", sale.date, "da venda"),
+              atMost(
+                "quantity",
+                sale.quantity - sale.shipped,
+                (n) =>
+                  "A expedição cabe até " +
+                  kits(n) +
+                  ": " +
+                  counted(sale.quantity, "vendido", "vendidos") +
+                  ", " +
+                  counted(sale.shipped, "já expedido", "já expedidos") +
+                  ".",
+              ),
+            )}
             submit={(id, v) => ship(api, sale.id, id, v)}
             done={done}
           />
@@ -111,7 +73,8 @@ export function SaleOperations({
               <EntryForm
                 command={"sales.cancel:" + sale.id}
                 label="Confirmar cancelamento"
-                fields={[date("Data do cancelamento")]}
+                fields={[date("Data do cancelamento", sale.date)]}
+                check={notBefore("date", "do cancelamento", sale.date, "da venda")}
                 submit={(_, v) => cancelSale(api, sale.id, v)}
                 done={done}
               />
@@ -126,7 +89,7 @@ export function SaleOperations({
             <select value={dispatch.id} onChange={(e) => setActive(e.target.value)}>
               {shipments.value.map((d) => (
                 <option value={d.id} key={d.id}>
-                  {formatDate(d.date)} · {kits(d.quantity)}
+                  {shipmentLabel(d, timeZone)}
                 </option>
               ))}
             </select>

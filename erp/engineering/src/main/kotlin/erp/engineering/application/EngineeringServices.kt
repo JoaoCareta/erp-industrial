@@ -211,8 +211,6 @@ class PublishedSheets(
 class MaterialReferences(private val materials: MaterialReferenceRepository, private val catalog: CatalogService) : StockCatalog {
     override fun list(group: GroupId): List<MaterialReference> = materials.active(group)
 
-    override fun named(group: GroupId, names: Collection<String>): List<MaterialReference> = materials.named(group, names)
-
     override fun find(group: GroupId, id: UUID): MaterialReference? = materials.active(group, id)
 
     override fun lockForReceipt(group: GroupId, id: UUID): MaterialReference? = materials.lockActive(group, id)

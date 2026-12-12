@@ -131,13 +131,6 @@ data class StageReport(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
 )
 
-/** Rótulo da OS na tela e na busca: `OS-0007`, com ao menos [DIGITS] dígitos. */
-object OrderLabel {
-    const val DIGITS = 4
-
-    fun of(number: Long) = "OS-" + number.toString().padStart(DIGITS, '0')
-}
-
 /** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
 data class PreviewField(val label: Shown.Label, val value: Shown)
 
@@ -151,6 +144,8 @@ data class StageProgress(
     val completed: Quantity,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
+    /** Falso na etapa visível cujo apontamento a pessoa não estorna (Estornar apontamento fora do setor dela). */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReverse: Boolean? = null,
     val lost: Quantity = Quantity.ZERO,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val parameters: List<StepParameter> = emptyList(),
@@ -159,6 +154,8 @@ data class StageProgress(
     val excess: Quantity = Quantity.ZERO,
     /** As peças do estoque que a OS recebeu nesta etapa; já estão em [available]. */
     val fromStock: Quantity = Quantity.ZERO,
+    /** As peças do lote que estão com terceiros nesta etapa (dia na fábrica, R1-07); já saíram de [available]. */
+    val withPartner: Quantity = Quantity.ZERO,
 )
 
 /**
@@ -233,13 +230,17 @@ data class StageTotal(
     val quantity get() = cards.fold(Quantity.ZERO) { sum, card -> sum + card.quantity }
 }
 
-data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int = 0) {
-    companion object {
-        /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido; o excedente conferido não deixa negativo. */
-        fun of(ordered: Int, received: Int, stock: Quantity, lost: Int = 0) =
-            FinishedBalance(received, (ordered - received - lost).coerceAtLeast(0), stock, lost)
-    }
-}
+/**
+ * O saldo da conferência, contado pela Produção (`ReceiptPolicy.balance`); [estimateMissing]: falta a estimativa que a conferência
+ * do intermediário exige (A2-20).
+ */
+data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int, val estimateMissing: Boolean)
+
+/**
+ * A OS na separação do Planejamento: as prontas do estoque que ela guarda, por peça cadastrada ([held], A2-26), que a separação
+ * usa primeiro, e os kits que a 1ª etapa do roteiro do produto ainda recebe da separação ([room], R2-02); sem ele, o lote.
+ */
+data class SeparableOrder(val held: Map<UUID, Long>, val room: Int)
 
 /** Consultas e bloqueio das OS da fábrica. `lock` roda na transação do chamador e precede os bloqueios de estoque. */
 interface ProductionOrders {
@@ -259,11 +260,35 @@ interface ProductionOrders {
 
     fun lock(plant: PlantId, id: UUID): OrderView
 
-    /** Kits já conferidos da OS, depois das recontagens aplicadas. */
-    fun receivedKits(plant: PlantId, order: UUID): Int
+    /** Kits já conferidos da OS, depois das recontagens aplicadas: a leitura de várias com uma só. */
+    fun receivedKits(plant: PlantId, order: UUID): Int = receivedKits(plant, listOf(order)).getValue(order)
 
     /** Os kits conferidos de cada OS pedida numa leitura só; a OS sem conferência fica com zero. */
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
+
+    /**
+     * As OS que a separação do Planejamento lê ([SeparableOrder]); a que falta no mapa não guarda peça nem tem kit no roteiro do
+     * produto.
+     */
+    fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder>
+
+    /**
+     * As peças do lote que esperam na etapa [stepIndex] da peça [pieceIndex] da OS [id], já sem as que estão com terceiros nela:
+     * o que a remessa por etapa ainda pode mandar (dia na fábrica, R1-07). A etapa fora do roteiro da peça é recusada.
+     */
+    fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int): Long
+}
+
+/** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */
+interface SeparationRoute {
+    /**
+     * Os [kits] separados, com as prontas que tiram das que a OS guarda ([held], por peça), cabem na 1ª etapa do produto, no que
+     * falta ao lote da OS; sem roteiro do produto, sempre. Devolve os kits que a 1ª etapa já tomou, que a separação grava (R2-07).
+     */
+    fun requireSeparable(plant: PlantId, id: UUID, kits: Int, held: Map<UUID, Int>): Int
+
+    /** A 1ª etapa do produto ainda tem parados os kits que a [separation] não entregou; sem roteiro do produto, sempre. */
+    fun requireCancellable(plant: PlantId, id: UUID, separation: UUID)
 }
 
 /** Conferência de kits acabados, compartilhada com as entregas de terceiros. */
@@ -307,15 +332,31 @@ fun interface StageTotals {
     fun rows(plant: PlantId): List<StageTotal>
 }
 
-/** Implementado pela Terceirização: kits da OS ainda com terceiros e kits que eles já devolveram prontos. */
+/**
+ * A etapa [stepIndex] da peça [pieceIndex] feita por terceiros (dia na fábrica, R1-07): as peças [sent] da fila dela (lotes e
+ * complementos), as [returned], que contam como concluídas nela, as [lost] lá, que contam como perda dela, e o [service]
+ * reconhecido dos lotes (preço unitário × devolvidas, como o lote o mostra), que entra no custo apurado do intermediário.
+ */
+data class PartnerStep(val pieceIndex: Int, val stepIndex: Int, val sent: Long, val returned: Long, val lost: Long, val service: Money)
+
+/** Implementado pela Terceirização: kits da OS ainda com terceiros, kits que eles já devolveram prontos e etapas que eles fazem. */
 interface ExternalKitBacklog {
     fun outstandingKits(plant: PlantId, order: UUID): Long
 
-    /** Kits devolvidos prontos por terceiros, que entram na conferência sem passar pelo roteiro interno. */
-    fun returnedKits(plant: PlantId, order: UUID): Long
-
-    /** [returnedKits] de cada uma das [orders] numa leitura; a OS sem devolução fica fora do mapa. */
+    /**
+     * Os kits devolvidos prontos por terceiros, que entram na conferência sem passar pelo roteiro interno, de cada uma das
+     * [orders] numa leitura; a OS sem devolução fica fora do mapa.
+     */
     fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
+
+    /** As etapas feitas por terceiros em cada uma das [orders] (R1-07), numa leitura; a OS sem remessa por etapa fica fora do mapa. */
+    fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
+
+    /**
+     * Os kits mandados a terceiros na remessa por kit (lotes e complementos) de cada uma das [orders], numa leitura: levam as
+     * peças prontas da OS, como os conferidos (R1-07, decisão de 11/12/2026). A OS sem remessa por kit fica fora do mapa.
+     */
+    fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 }
 
 /** Campo protegido de uma tela de produção; a permissão de cada um depende da tela (`orders.data.*` ou `board.data.*`). */
@@ -354,6 +395,9 @@ fun interface StageHourlyRates {
 /** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */
 interface InternalCostGate {
     fun requireEstimate(plant: PlantId, order: UUID)
+
+    /** A OS já tem a estimativa que a conferência exige (dia na fábrica, A2-20: a tela avisa antes de recusar). */
+    fun hasEstimate(plant: PlantId, order: UUID): Boolean
 
     fun finalize(plant: PlantId, order: UUID, total: Money)
 }

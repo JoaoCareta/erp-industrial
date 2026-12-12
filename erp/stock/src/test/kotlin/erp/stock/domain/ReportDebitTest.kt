@@ -45,8 +45,9 @@ class ReportDebitTest {
     @Test fun aMaterialWithoutAccountIsRefusedWithWhatIsMissing() {
         val lines = listOf(line(plate, "4"), line(box, "1.5", "Caixa", "CX")).sortedByDescending { it.materialId }
         val refused = assertThrows<DomainError.Conflict> { consumable(lines, emptyMap(), emptyMap()) }
-        val expected = listOf(plate to "4 PL de Placa branca pintada", box to "1,5 CX de Caixa").sortedBy { it.first }.map { it.second }
-        assertEquals("Faltam ${expected.joinToString(" e ")} para apontar", refused.message)
+        // Na ordem das linhas do apontamento, como a faixa "Faltam materiais".
+        val expected = mapOf(plate to "4 PL de Placa branca pintada", box to "1,5 CX de Caixa")
+        assertEquals("Faltam ${lines.joinToString(" e ") { expected.getValue(it.materialId) }} para apontar", refused.message)
         val one = assertThrows<DomainError.Conflict> { consumable(listOf(line(box, "1", "Caixa", "CX")), emptyMap(), emptyMap()) }
         assertEquals("Falta 1 CX de Caixa para apontar", one.message)
         assertEquals(listOf(plate), consumable(listOf(line(plate, "4")), free(plate to "-3"), emptyMap()).map { it.materialId })

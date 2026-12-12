@@ -32,19 +32,20 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
+| Toda recusa vai à tela como frase: a mensagem do domínio (e as fixas abaixo) ganha ponto final quando não termina com ".", "!" ou "?" (`Text.sentence`; Dia na fábrica, R1-11). O domínio e os testes de domínio seguem com a mensagem sem o ponto; quem confere o `error` da resposta HTTP confere a frase com ponto. A tela também termina com ponto as recusas que ela mesma dá (casas decimais, "Entre novamente.", "Acesso negado.") | "Login em uso" → 409 "Login em uso." | `WebErrorsTest#everyRefusalEndsWithAFullStop()`; `KernelInputsTest#aRefusalEndsWithAFullStop()`; `ui.test.tsx › entrada indisponível e conta suspensa`; `shared.test.tsx › o número bem formado com mais de 2 casas recebe a mesma recusa do servidor` |
 | `DomainError.Invalid` (também `ensure`, `ensureNotNull`) vira 400 com `{"error": mensagem}`. | 400 + mensagem do domínio | `UserAdministrationTest#anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams()` |
 | `DomainError.NotFound` (`notFound`) vira 404 com a mensagem. | 404 | `TenantIsolationTest#theLoginPageFindsTheClientByItsAddressAndRevealsNoOther()` |
 | `DomainError.Conflict` (`conflict`, `ensureNoConflict`) vira 409 com a mensagem. | 409 | `UserAdministrationTest#anAdministratorCannotResetAnotherAdministratorsPassword()` |
 | `DomainError.Unavailable` vira 503 com a mensagem. | 503 | `FoundationRulesTest#unavailableDependencyAnswers503WithMessage()` |
 | `DomainError.Forbidden` vira 403 **sem corpo**: a negativa não revela se a unidade, o recurso ou a ação existem. | 403 vazio | `JourneyTest#sectorAndSuspension()` |
-| `IllegalArgumentException`, `HttpMessageNotReadableException` e `MethodArgumentTypeMismatchException` viram 400 com a mensagem fixa, sem o texto da biblioteca (auditoria 2.16 e 3.7). | 400 "Dados inválidos" | `WebErrorsTest#malformedInputGetsAFixedMessage()` |
+| `IllegalArgumentException`, `HttpMessageNotReadableException` e `MethodArgumentTypeMismatchException` viram 400 com a mensagem fixa, sem o texto da biblioteca (auditoria 2.16 e 3.7). | 400 "Dados inválidos." | `WebErrorsTest#malformedInputGetsAFixedMessage()` |
 | `server.error.include-message=never`: erros não tratados não expõem a mensagem. | 500 sem mensagem | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
 
 ### Entradas e valores do kernel (`shared/kernel`)
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
-| `Text.clean`: NFKC, remove controle e invisíveis (`\p{Cc}\p{Cf}`), apara as pontas; `Text.of` exige 1..max; `Text.key` compara sem caixa e sem acento. | 400 com a mensagem do chamador | `KernelInputsTest#textDropsControlAndInvisibleCharactersAndLimitsLength()` |
+| `Text.clean`: NFKC, menos o "ª" e o "º", que ficam como digitados ("2ª conferência", A2-27), remove controle e invisíveis (`\p{Cc}\p{Cf}`), apara as pontas; `Text.of` exige 1..max; `Text.key` compara sem caixa e sem acento ("2ª" e "2a" dão a mesma chave). | 400 com a mensagem do chamador | `KernelInputsTest#textDropsControlAndInvisibleCharactersAndLimitsLength()` |
 | `Login`: `[a-z0-9._-]{3,64}`. | — (mensagem do chamador) | `KernelInputsTest#loginsAreLowercaseAsciiOnly()` |
 | `BusinessDate.of`: data entre 01/01/2000 e hoje no fuso da fábrica. | 400 "Informe uma data entre 01/01/2000 e hoje" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
 | `BusinessDate.period`: período entre 2000 e 2100 e de no máximo 1 ano. | 400 "Informe um período entre 2000 e 2100" / "O período máximo é de 1 ano" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
@@ -73,7 +74,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 | Enums trafegam pelo `toString` (chave `Keyed`), na leitura e na escrita. | — | `DomainJsonContractTest#domainJsonMatchesTheRecordedContract()` |
 | `Shown` é escrito em português: `Reais` → `R$ 1.234,50` (pt-BR, `#,##0.00`), `Percent` → `12,5%`, `Plain` → o texto, `Label` → o rótulo do campo (`Comissão · Loja`). | — | `ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands()`; `ValueJsonTest#fieldLabelsAreWrittenHere()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
 | Na tela, `money()` e `currency()` escrevem o real como `R$ 1.234,50` com espaço que não quebra (U+00A0) entre o símbolo e o valor: numa tela estreita o `R$` não fica no fim de uma linha e o valor no começo da outra (validação de 11/12). | — | `shared.test.tsx › dinheiro preserva centavos além do inteiro seguro`; `domain-costs.test.ts › valores em reais e percentuais` |
-| Limites de leitura (auditoria 2.13): documento 4 MiB, texto 1 MiB, número 40 dígitos, aninhamento 64, nome 256. | 400 "Dados inválidos" | `ValueJsonTest#jsonReadingHasLimits()` |
+| Limites de leitura (auditoria 2.13): documento 4 MiB, texto 1 MiB, número 40 dígitos, aninhamento 64, nome 256. | 400 "Dados inválidos." | `ValueJsonTest#jsonReadingHasLimits()` |
 | Corpo recusado não é lido além de 1 MB (`server.tomcat.max-swallow-size`, auditoria 4.5). O teste fixa a configuração: o MockMvc não passa pelo Tomcat. | — | `PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders()` |
 
 ### Migrações (`Migrations.kt`, ADR 0011)

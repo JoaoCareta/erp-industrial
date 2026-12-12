@@ -4,6 +4,7 @@ import { blankPiece, isPiece, type EditableSheet, type Piece, type MaterialLine 
 import { RouteEditor } from "./RouteEditor";
 import { SheetForm } from "./SheetForm";
 import { SheetLineFields } from "./SheetLineFields";
+import type { Outcome } from "./useRun";
 
 type Props = {
   sheet: EditableSheet;
@@ -13,6 +14,8 @@ type Props = {
   submit: (publish: boolean) => void;
   cancel: () => void;
   onCatalog: (kind: Kind) => void;
+  /** A confirmação ou a recusa do último envio, abaixo dos botões. */
+  saved: Outcome;
 };
 
 /** Legendas numeradas por tipo: "Peça 1", "Item direto 1", na ordem da composição. */
@@ -22,13 +25,14 @@ function legends(sheet: EditableSheet): string[] {
   return sheet.lines.map(({ item }) => (isPiece(item) ? "Peça " + ++pieces : "Item direto " + ++materials));
 }
 
-export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, onCatalog }: Readonly<Props>) {
+export function SheetEditor(props: Readonly<Props>) {
+  const { sheet, all, canPublish, change, submit, cancel, onCatalog, saved } = props;
   const focusLine = useRef<number | null>(null);
   const titles = legends(sheet);
   const replace = (key: number, item: Piece | MaterialLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === key ? { key, item } : line)) });
   return (
-    <SheetForm canPublish={canPublish} submit={submit} cancel={cancel}>
+    <SheetForm canPublish={canPublish} submit={submit} cancel={cancel} saved={saved}>
       <h3>Composição do produto</h3>
       {sheet.lines.map(({ key, item }, index) => (
         <SheetLineFields

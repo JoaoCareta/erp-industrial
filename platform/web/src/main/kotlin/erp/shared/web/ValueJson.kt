@@ -59,13 +59,14 @@ class ReadLimits : BeanFactoryPostProcessor {
         StreamReadConstraints.overrideDefaultStreamReadConstraints(READ_LIMITS)
 }
 
-private const val REAIS = "#,##0.00"
+/** O real com o sinal do negativo antes do símbolo: `R$ 1.234,50` e `-R$ 24,62`, como a tela escreve. */
+private const val REAIS = "R$ #,##0.00;-R$ #,##0.00"
 private val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
 
 /** Escreve o campo mostrado em português: `R$ 1.234,50`, `12,5%`, um rótulo da tela ou o próprio texto. */
 object ShownText : ValueSerializer<Shown>() {
     fun text(value: Shown): String = when (value) {
-        is Shown.Reais -> "R$ " + DecimalFormat(REAIS, DecimalFormatSymbols(PT_BR)).format(value.money.amount)
+        is Shown.Reais -> DecimalFormat(REAIS, DecimalFormatSymbols(PT_BR)).format(value.money.amount)
         is Shown.Percent -> value.points.plain().replace('.', ',') + "%"
         is Shown.Plain -> value.text
         is Shown.Account -> if (value.removed) "${value.name} (Removido)" else value.name

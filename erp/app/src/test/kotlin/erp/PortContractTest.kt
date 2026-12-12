@@ -36,6 +36,7 @@ import erp.stock.api.PartDemand
 import erp.stock.api.PartStock
 import erp.stock.api.PartStockEntries
 import erp.stock.api.PricesInUse
+import erp.stock.api.PurchaseOrigins
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockPart
 import erp.stock.api.StockReservations
@@ -85,6 +86,7 @@ class PortContractTest @Autowired constructor(
     private val available: AvailableMaterials,
     private val waiting: WaitingOrders,
     private val numbers: OrderNumbers,
+    private val origins: PurchaseOrigins,
     private val reservations: StockReservations,
     private val negative: NegativeStock,
     private val partEntries: PartStockEntries,
@@ -98,10 +100,15 @@ class PortContractTest @Autowired constructor(
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
 
-    /** Produção encerra a OS quando a Terceirização responde zero; OS sem remessa não tem kit com terceiro. */
+    /**
+     * Produção encerra a OS quando a Terceirização responde zero; OS sem remessa não tem kit com terceiro nem etapa feita por
+     * terceiro (R1-07).
+     */
     @Test fun externalBacklogIsZeroWithoutShipments() {
         assertEquals(0L, backlog.outstandingKits(plant, order))
-        assertEquals(0L, backlog.returnedKits(plant, order))
+        assertTrue(backlog.returnedKits(plant, listOf(order)).isEmpty())
+        assertTrue(backlog.partnerSteps(plant, listOf(order)).isEmpty())
+        assertTrue(backlog.sentKits(plant, listOf(order)).isEmpty())
     }
 
     /** O Cadastro só aceita trocar a unidade de um material que nunca abriu conta de estoque. */
@@ -118,6 +125,12 @@ class PortContractTest @Autowired constructor(
 
     /** O Estoque mostra a OS da reserva liberada e da peça reservada pelo número: a OS de outra fábrica fica fora do mapa. */
     @Test fun anOrderOfAnotherPlantHasNoNumber() = assertTrue(numbers.numbers(plant, setOf(order)).isEmpty())
+
+    /** Dia na fábrica, A1-23: a entrada sem compra (ou de outra fábrica) fica fora do mapa; sem entradas, nada se consulta. */
+    @Test fun aMovementWithoutPurchaseHasNoOrigin() {
+        assertTrue(origins.of(plant, setOf(UUID.randomUUID())).isEmpty())
+        assertTrue(origins.of(plant, emptySet()).isEmpty())
+    }
 
     /** A Produção mostra a falta que resta pelo reservado (composição, 5.7): a OS sem reserva fica fora do mapa. */
     @Test fun anOrderWithoutReservationIsLeftOutOfTheReserved() = assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())

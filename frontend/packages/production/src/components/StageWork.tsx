@@ -22,6 +22,8 @@ type StepProps = Omit<Props, "back"> & {
   work: Execution;
   step: StepProgress;
   perKit: number;
+  /** O cartão anda em kits (o roteiro do produto), não em peças. */
+  product: boolean;
   feedback: Feedback;
   setFeedback: (feedback: Feedback) => void;
   update: (work: Execution) => void;
@@ -31,6 +33,27 @@ type StepProps = Omit<Props, "back"> & {
 const quiet: Feedback = { notice: "", error: "" };
 
 /**
+ * O custo, o preço e as comissões da OS que a concessão libera: valores da OS, num bloco à parte, e não parâmetros da etapa
+ * (dia na fábrica, A2-21).
+ */
+function OrderValues({ fields = [] }: Readonly<{ fields?: NonNullable<StepProgress["fields"]> }>) {
+  if (!fields.length) return null;
+  return (
+    <section className="order-values" aria-label="Valores da OS">
+      <span className="order-label">Valores da OS</span>
+      <dl className="work-totals">
+        {fields.map((field) => (
+          <div key={field.label}>
+            <dt>{field.label}</dt>
+            <dd>{field.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/**
  * Saldo da etapa e apontamento; a mensagem do resultado fica junto do formulário. A mensagem vive
  * em `StageWork` porque a recusa recarrega a etapa e desmonta esta seção enquanto consulta.
  */
@@ -38,6 +61,7 @@ function StepSection({
   work,
   step,
   perKit,
+  product,
   target,
   canReport,
   command,
@@ -77,23 +101,20 @@ function StepSection({
             <dd>{integerFormat.format(BigInt(step.excess ?? "0"))}</dd>
           </div>
         )}
-        {step.fields?.map((field) => (
-          <div key={field.label}>
-            <dt>{field.label}</dt>
-            <dd>{field.value}</dd>
-          </div>
-        ))}
         <StepParametersView
           parameters={step.parameters ?? []}
           materials={work.materials}
+          planned={step.planned}
           cardQuantity={Number(target.finished ? step.completed : step.available)}
           perKit={perKit}
+          product={product}
         />
         <div>
           <dt>Apontadas nesta etapa</dt>
           <dd>{integerFormat.format(BigInt(step.completed))}</dd>
         </div>
       </dl>
+      <OrderValues fields={step.fields} />
       {notice && <StatusLine>{notice}</StatusLine>}
       {error && <p role="alert">{error}</p>}
       {canReport && step.canReport !== false && (
@@ -150,6 +171,7 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
           work={work}
           step={step}
           perKit={perKitOf(piece, work.quantity)}
+          product={!!piece.product}
           update={read.setValue}
           reload={read.refresh}
         />

@@ -190,6 +190,8 @@ class PartStockTest @Autowired constructor(
         for (step in 0..1) put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 30))
         move(chalet, "opening", 20)
         put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 10))
+        // O Kanban lê a OS com a separação dela.
+        assertTrue(get("/api/units/$plant/production-orders/kanban").values().any { it["orderId"].stringValue() == "$id" })
         // A montagem lançada à mão conta como montada, e o estorno dela devolve; o inventário fica em "ajustes".
         move(chalet, "assembly", 4)
         val mistake = UUID.randomUUID()
@@ -203,6 +205,46 @@ class PartStockTest @Autowired constructor(
         val (produced, adjusted, assembled, physical) = balance(detail, *fields)
         assertEquals(listOf(30L, 20L, 4L, 46L, 10L, 36L), balance(detail, *fields))
         assertEquals(physical, produced + adjusted - assembled)
+    }
+
+    /**
+     * A2-30 (dia na fábrica): o kit que a Embalagem terminou leva as peças, conferido ou não. A conferência corrigida para menos
+     * devolve o kit a "por conferir": as peças não voltam ao livre nem à capacidade, a separação de outra OS não as toma, a da
+     * própria OS não cabe no roteiro do produto (A2-31), e conferir de novo não deixa o saldo negativo.
+     */
+    @Test fun finishedKitsKeepTheirPartsWhenTheConferenceIsCorrectedDown() {
+        val steps = listOf(RouteStep("Montagem"), RouteStep("Embalagem"))
+        val pieces = listOf(PieceLine(chalet, 4, listOf(RouteStep("Corte"))))
+        val draft = sheets.create(GroupId(group), village, Sheet(pieces, emptyList(), productSteps = steps))
+        sheets.publishIn(db, plant, GroupId(group), village, draft, draft.revision, Actor("teste", "Engenharia"))
+        val orders = "/api/units/$plant/production-orders"
+        val (first, second) = List(2) { UUID.randomUUID() }
+        for (id in listOf(first, second)) {
+            put("$orders/$id", mapOf("productId" to village, "version" to 1, "quantity" to if (id == first) 5 else 1))
+            put("$orders/$id/release")
+        }
+        for ((piece, step, quantity) in listOf(Triple(0, 0, 20), Triple(1, 0, 5), Triple(1, 1, 5))) {
+            put("$orders/$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to quantity))
+        }
+        val capacity = "/api/units/$plant/planning/products/$village/versions/1/capacity"
+        fun stock() = balance(get("$parts/$chalet"), "assembled", "physical", "free") + get(capacity)["kits"].longValue()
+        val packed = listOf(20L, 0L, 0L, 0L)
+        assertEquals(packed, stock())
+        val receipt = UUID.randomUUID()
+        put("$orders/$first/finished-receipts/$receipt", mapOf("quantity" to 5))
+        assertEquals(packed, stock())
+        val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 2, "reason" to "Recontagem")
+        put("$orders/$first/corrections/${UUID.randomUUID()}", recount)
+        assertEquals(packed, stock())
+        val separations = "/api/units/$plant/planning/orders"
+        put("$separations/$second/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
+        put("$orders/$second/closure", mapOf("reason" to "Sem peças"))
+        move(chalet, "gain", 4)
+        put("$separations/$first/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
+        val gained = listOf(20L, 4L, 4L, 1L)
+        assertEquals(gained, stock())
+        put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 3))
+        assertEquals(gained, stock())
     }
 
     @Test fun historyIsPagedAndMarksReversals() {
@@ -219,6 +261,24 @@ class PartStockTest @Autowired constructor(
         get("$parts/$chalet?after=x", 400)
         // Um segundo estorno da mesma origem conflita.
         move(chalet, "reversal", 2, origin = reserve, status = 409)
+    }
+
+    /** A2-28 (dia na fábrica): cada linha diz quando e quem lançou, e o estorno diz o que desfez; a pessoa só com `stock.data.people`. */
+    @Test fun historySaysWhenWhoAndWhatAReversalUndid() {
+        val gain = UUID.randomUUID()
+        move(chalet, "gain", 3, gain)
+        val (undo, done) = put(
+            "$parts/$chalet/movements/${UUID.randomUUID()}",
+            mapOf("kind" to "reversal", "quantity" to 3, "reason" to "Lançado a mais", "origin" to gain),
+            actor = person("stock.open", "stock.write", "stock.data.people"),
+        )["history"]["items"].toList()
+        assertEquals(listOf("gain", null), listOf(undo["originKind"]?.stringValue(), done["originKind"]?.stringValue()))
+        assertEquals(listOf("Pessoa", "Direção de teste"), listOf(undo, done).map { it["actorName"].stringValue() })
+        val at = java.time.Instant.parse(undo["createdAt"].stringValue())
+        assertTrue(java.time.Duration.between(at, java.time.Instant.now()).abs() < java.time.Duration.ofMinutes(5), at.toString())
+        val hidden = get("$parts/$chalet", actor = person("stock.open"))["history"]["items"].toList()
+        assertEquals(listOf(false, false), hidden.map { it.has("actorName") })
+        assertEquals(listOf(true, true), hidden.map { it.has("createdAt") })
     }
 
     @Test fun replayingAMoveAnswersTheSameAndPublishesOnce(events: ApplicationEvents) {

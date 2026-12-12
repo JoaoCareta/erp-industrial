@@ -44,3 +44,10 @@ sealed interface Shown {
         data class Commission(val channel: String) : Label
     }
 }
+
+/** Rótulo da OS na tela, na busca e nas mensagens: `OS-0007`, com ao menos [DIGITS] dígitos. */
+object OrderLabel {
+    const val DIGITS = 4
+
+    fun of(number: Long) = "OS-" + number.toString().padStart(DIGITS, '0')
+}

@@ -112,7 +112,7 @@ class OutdatedProductsFlowTest @Autowired constructor(
         assertEquals(BigDecimal("0.6"), kit.kitMaterials().single().perKit.stripTrailingZeros())
         assertEquals(1, sheets.version(group, village.id, 1).snapshot.partSheets.single().version)
         val stale = republish(village, 1, 409)
-        assertEquals("A versão 1 não é mais a última do produto; recarregue a ficha", json.readTree(stale)["error"].stringValue())
+        assertEquals("A versão 1 não é mais a última do produto; recarregue a ficha.", json.readTree(stale)["error"].stringValue())
         republish(house, 9, 404)
         republish(house, 1, 403, leader)
         assertEquals(listOf("Casinha V1 usa a V1"), outdated())

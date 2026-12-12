@@ -11,6 +11,7 @@ import erp.planning.domain.KitPart
 import erp.planning.domain.RestockQuery
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
+import erp.production.api.SeparationRoute
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -29,12 +30,23 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-data class AssemblyOrder(val orderId: UUID, val orderNumber: Long, val remaining: Int, val separations: List<Separation>)
+/**
+ * A OS na separação do Planejamento, com as prontas que ela guarda por peça ([held]): a separação as tira primeiro (R2-06). Os
+ * kits a separar ([remaining]) são os que a separação aceita (R2-02).
+ */
+data class AssemblyOrder(
+    val orderId: UUID,
+    val orderNumber: Long,
+    val remaining: Int,
+    val separations: List<Separation>,
+    val held: Map<UUID, Long>,
+)
 
 /** Separação de peças livres para as OS de montagem liberadas. */
 @Service
 class SeparationService(
     private val orders: ProductionOrders,
+    private val route: SeparationRoute,
     private val sheets: ProductionCatalog,
     private val partStock: PartStock,
     private val assembly: AssemblyStock,
@@ -42,18 +54,24 @@ class SeparationService(
     private val events: ApplicationEventPublisher,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun choices(plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
+    fun choices(group: GroupId, plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
         val open = orders.assemblyChoices(plant, product, version)
         val ids = open.map { it.id }
         val selections = assembly.forOrders(plant, ids)
         val received = orders.receivedKits(plant, ids)
+        val separable = if (open.isEmpty()) emptyMap() else orders.separable(group, plant)
         return open.map { order ->
             val rows = selections[order.id].orEmpty()
-            AssemblyOrder(order.id, order.number, AssemblyRules.remaining(order.quantity, received.getValue(order.id), rows), rows)
+            val known = separable[order.id]
+            val remaining = minOf(AssemblyRules.remaining(order.quantity, received.getValue(order.id), rows), known?.room ?: order.quantity)
+            AssemblyOrder(order.id, order.number, remaining, rows, known?.held.orEmpty())
         }
     }
 
-    /** O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. */
+    /**
+     * O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. A separação tira
+     * primeiro as prontas que a OS guarda, depois as livres, e grava as que tirou da OS (R2-07).
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun separate(group: GroupId, plant: PlantId, id: UUID, key: UUID, kits: Int, actor: Actor): Separation {
         val order = orders.lock(plant, id)
@@ -61,10 +79,13 @@ class SeparationService(
         selections.firstOrNull { it.id == key }?.let { return AssemblyRules.replayed(it, kits) }
         AssemblyRules.requireSeparable(order, orders.receivedKits(plant, id), selections, kits)
         val parts = parts(group, order)
+        val held = orders.separable(group, plant)[id]?.held.orEmpty()
+        val fromHeld = AssemblyRules.fromHeld(kits, parts, held)
+        val separation = Separation(key, kits, 0, false, route.requireSeparable(plant, id, kits, fromHeld), fromHeld)
         assembly.lockParts(plant, parts.keys)
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
-        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys))
-        return assembly.create(plant, id, key, kits, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
+        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held)
+        return assembly.create(plant, id, separation, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
 
     /** A peça de cada linha da OS, por kit; a OS antiga sem a peça gravada a lê da ficha publicada. */
@@ -78,6 +99,7 @@ class SeparationService(
         orders.lock(plant, id)
         val row = assembly.forOrder(plant, id).find { it.id == key } ?: notFound("Separação ausente nesta OS")
         if (!row.cancelled) {
+            route.requireCancellable(plant, id, key)
             assembly.cancel(plant, id, key, actor)
             audit.record(actor, AuditedOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} kits")
             events.publishEvent(SeparationCancelled(plant, id))

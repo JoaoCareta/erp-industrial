@@ -10,7 +10,9 @@ import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
+import erp.production.api.PartnerStep
 import erp.production.api.StageReport
+import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitRecount
@@ -22,15 +24,19 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.ReportMaterial
 import erp.production.domain.RoutingProgress
+import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
-import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
+import erp.shared.kernel.UnitCost
 import erp.stock.api.Separation
+import erp.stock.api.StockPart
 import erp.stock.api.WaitingReservation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -61,8 +67,8 @@ class ProductionRulesTest {
 
     @Test fun theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits() {
         val ten = Quantity.of(BigDecimal.TEN)
-        assertEquals(FinishedBalance(6, 3, ten, 1), FinishedBalance.of(10, 6, ten, 1))
-        assertEquals(FinishedBalance(6, 4, Quantity.of(BigDecimal.ONE)), FinishedBalance.of(10, 6, Quantity.of(BigDecimal.ONE)))
+        assertEquals(FinishedBalance(6, 3, ten, 1, false), ReceiptPolicy.balance(10, 6, ten, 1))
+        assertEquals(FinishedBalance(12, 0, ten, 0, false), ReceiptPolicy.balance(10, 12, ten, 0))
         assertEquals(7L, released.receivable(withPartners = 3))
     }
 
@@ -105,15 +111,110 @@ class ProductionRulesTest {
         val sees = reading(costs = true)
         assertEquals(Money.of("12.30".toBigDecimal()), intermediate.finalCost(sees, "12.3"))
         assertEquals("100000000000.00", intermediate.finalCost(sees, "100000000000").toString())
-        for (bad in listOf(null, "1.234", "100000000000.01")) {
+        for (bad in listOf("1.234", "100000000000.01")) {
             assertEquals(
                 "Informe o custo total apurado da OS em reais, até R$ 100 bilhões",
                 assertThrows<DomainError.Invalid> { intermediate.finalCost(sees, bad) }.message,
             )
         }
-        assertThrows<DomainError.Forbidden> { intermediate.finalCost(reading(costs = false), null) }
+        // Dia na fábrica, A2-23: sem o valor, o ERP calcula ([ClosureCost]); quem não vê custos encerra sem informá-lo.
+        assertNull(intermediate.finalCost(sees, null))
+        assertNull(intermediate.finalCost(reading(costs = false), null))
+        assertThrows<DomainError.Forbidden> { intermediate.finalCost(reading(costs = false), "12.3") }
         assertNull(released.finalCost(reading(costs = false), "12.3"))
         assertNull(released.finalCost(sees, null))
+    }
+
+    /**
+     * Dia na fábrica, A2-23 e A2-24: o custo apurado do intermediário é o material baixado nos apontamentos vivos pelo custo
+     * gravado, a perda do encerramento e, por etapa, o que ela trabalhou (boas e perdidas) × os minutos por unidade × o
+     * R$/hora. As contas do testador: OS-0002, 16 PL × R$ 41,20 + 0,0592 GL × R$ 117,10 + 40 min a R$ 38,55/h ≈ R$ 691,83;
+     * OS-0003, 6 PL × R$ 69,50 + 0,03 GL × R$ 98,40 + 3,5 FL × R$ 1,20 (0,5 de perda no encerramento) + 9 min a R$ 32,00/h + 12
+     * min a R$ 38,55/h ≈ R$ 436,66.
+     */
+    @Test fun theIntermediateCostIsTheMaterialTheLossAndTheMinutesOfTheRoute() {
+        val (plate, paint, sandpaper) = Triple(id(), id(), id())
+        fun step(name: String, minutes: String) =
+            RouteStep(name, parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = minutes.toBigDecimal())))
+        fun line(material: UUID, actual: String, cost: String) =
+            ReportMaterial(material, q(actual), q(actual), UnitCost.of(cost.toBigDecimal()))
+        fun work(step: Int, quantity: Int, lost: Int = 0, reversed: Boolean = false) =
+            StageReport(id(), 0, step, quantity, emptyList(), null, now, lost = lost, reversed = reversed)
+        val rates = mapOf("Lixamento" to Money.of("32".toBigDecimal()), "Pintura" to Money.of("38.55".toBigDecimal()))
+        val second = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = listOf(step("Pintura", "2.5")))
+        val (undone, six, ten) = Triple(work(0, 8, reversed = true), work(0, 6), work(0, 9, lost = 1))
+        val painted = mapOf(
+            undone.requestId to listOf(line(plate, "8", "41.20")),
+            six.requestId to listOf(line(plate, "6", "41.20")),
+            ten.requestId to listOf(line(plate, "10", "41.20"), line(paint, "0.0592", "117.10")),
+        )
+        assertEquals("691.83", ClosureCost.of(second, listOf(undone, six, ten), painted, emptyList(), rates).toString())
+        val third = intermediate.copy(
+            quantity = 6,
+            pieces = emptyList(),
+            productSteps = listOf(step("Lixamento", "1.5"), step("Pintura", "2")),
+        )
+        val (sanded, varnished) = work(0, 6) to work(1, 6)
+        val used = mapOf(
+            sanded.requestId to listOf(line(plate, "6", "69.50"), line(sandpaper, "3", "1.20")),
+            varnished.requestId to listOf(line(paint, "0.03", "98.40")),
+        )
+        val loss = listOf(line(sandpaper, "0.5", "1.20"))
+        assertEquals("436.66", ClosureCost.of(third, listOf(sanded, varnished), used, loss, rates).toString())
+    }
+
+    /**
+     * Os ramos do custo apurado: a linha sem custo médio fica fora; o apontamento de etapa fora do roteiro, de peça que não existe
+     * ou de etapa sem R$/hora não soma minutos; na peça, os minutos da etapa são do kit e se dividem pelas peças por kit (4 × 3
+     * min × R$ 38,55/h ÷ 2 = R$ 3,855), mais 1 × R$ 10,00 de material: R$ 13,86.
+     */
+    @Test fun theClosureCostLeavesOutWhatHasNoPriceOrRoute() {
+        val (plate, glue) = id() to id()
+        fun step(name: String) = RouteStep(name, parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = BigDecimal(3))))
+        val order = intermediate.copy(
+            quantity = 4,
+            pieces = listOf(OrderPiece("Placa", 2, listOf(step("Pintura"), step("Secagem")))),
+            productSteps = emptyList(),
+        )
+        val reports = listOf(0 to 0, 0 to 1, 0 to 5, 9 to 0).map { (piece, step) ->
+            StageReport(id(), piece, step, 4, emptyList(), null, now)
+        }
+        val rows = mapOf(
+            reports.first().requestId to
+                listOf(ReportMaterial(plate, q("1"), q("1"), UnitCost.of(BigDecimal.TEN)), ReportMaterial(glue, q("2"), q("2"), null)),
+        )
+        val rates = mapOf("Pintura" to Money.of("38.55".toBigDecimal()))
+        assertEquals("13.86", ClosureCost.of(order, reports, rows, listOf(ReportMaterial(glue, q("1"), q("1"), null)), rates).toString())
+    }
+
+    /**
+     * Dia na fábrica, R2-04: o encerramento grava o que a tela mostrou. Sem perda, R$ 672,48 (672,4849 baixado); a perda de
+     * 0,01 de Tinta acrílica branca a R$ 118,49 vale R$ 1,18, e o custo fica R$ 673,66, não os R$ 673,67 da soma sem arredondar.
+     */
+    @Test fun theClosureLossAddsInCentsAsTheScreenShowsIt() {
+        val (plate, paint) = id() to id()
+        val painted = StageReport(id(), 0, 0, 14, emptyList(), null, now)
+        val rows = mapOf(painted.requestId to listOf(ReportMaterial(plate, q("1"), q("1"), UnitCost.of("672.4849".toBigDecimal()))))
+        val loss = listOf(ReportMaterial(paint, q("0.01"), q("0.01"), UnitCost.of("118.49".toBigDecimal())))
+        val order = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = emptyList())
+        assertEquals("672.48", ClosureCost.of(order, listOf(painted), rows, emptyList(), emptyMap()).toString())
+        assertEquals("673.66", ClosureCost.of(order, listOf(painted), rows, loss, emptyMap()).toString())
+    }
+
+    /**
+     * Dia na fábrica, R1-07 (decisão de 11/12): o serviço reconhecido dos lotes de terceiro da OS entra inteiro no custo apurado.
+     * Os R$ 672,48 do R2-04 com R$ 7,50 de pintura terceirizada (3 peças devolvidas a R$ 2,50) e R$ 2,00 de lixa (1 a R$ 2,00)
+     * dão R$ 681,98.
+     */
+    @Test fun theRecognizedServiceOfThePartnersEntersTheClosureCost() {
+        val painted = StageReport(id(), 0, 0, 14, emptyList(), null, now)
+        val rows = mapOf(painted.requestId to listOf(ReportMaterial(id(), q("1"), q("1"), UnitCost.of("672.4849".toBigDecimal()))))
+        val painting = PartnerStep(0, 1, 4, 3, 1, Money.of("7.50".toBigDecimal()))
+        val sanding = PartnerStep(0, 2, 1, 1, 0, Money.of(BigDecimal(2)))
+        val order = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = emptyList())
+            .withPartners(listOf(painting, sanding))
+        assertEquals("9.50", ClosureCost.service(order).toString())
+        assertEquals("681.98", ClosureCost.of(order, listOf(painted), rows, emptyList(), emptyMap()).toString())
     }
 
     /**
@@ -327,8 +428,11 @@ class ProductionRulesTest {
             unchecked = { unchecked },
         )
         assertTrue(accepts(4, unchecked = 4))
-        assertEquals("A conferência passa do que a última etapa do roteiro concluiu", conflict { accepts(5, unchecked = 4) }.message)
-        conflict { accepts(1, unchecked = 0) }
+        // R2-02: a recusa diz quantos kits a última etapa ainda tem para conferir.
+        val unfinished = "A conferência passa do que a última etapa do roteiro concluiu: ela"
+        assertEquals("$unfinished tem 4 kits para conferir", conflict { accepts(5, unchecked = 4) }.message)
+        assertEquals("$unfinished tem 1 kit para conferir", conflict { accepts(2, unchecked = 1) }.message)
+        assertEquals("$unfinished não tem kit para conferir", conflict { accepts(1, unchecked = 0) }.message)
         assertTrue(accepts(5, unchecked = 0, external = true))
         val checks = listOf(IntermediateCheck(UUID.randomUUID(), 2, 1))
         assertTrue(ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 1, 1, checks, finished = 5))
@@ -371,8 +475,107 @@ class ProductionRulesTest {
     @Test fun uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally() {
         // Separação cancelada conta só o que chegou a montar: 6 + (5 + 3) - (10 - 4) = 8.
         val separations = listOf(Separation(id(), 5, 2, cancelled = false), Separation(id(), 4, 3, cancelled = true))
-        assertEquals(8L, ReceiptPolicy.unchecked(received = 10, returned = 4, separations, finished = 6))
-        assertEquals(6L, ReceiptPolicy.unchecked(received = 0, returned = 0, emptyList(), finished = 6))
+        assertEquals(8L, ReceiptPolicy.unchecked(released, received = 10, returned = 4, separations, finished = 6))
+        assertEquals(6L, ReceiptPolicy.unchecked(released, received = 0, returned = 0, emptyList(), finished = 6))
+    }
+
+    /**
+     * A2-31 e R2-07 (dia na fábrica): com roteiro do produto, os kits separados entram na 1ª etapa dele e a conferência só aceita
+     * os que a última etapa terminou; a separação só cabe no que falta ao lote e só se cancela enquanto a 1ª etapa não tomou os
+     * kits dela, os que ela tomou depois de a separação existir. Sem roteiro do produto, a separação conta como kit montado.
+     */
+    @Test fun separatedKitsGoThroughTheProductRoute() {
+        val routed = released.copy(quantity = 5, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        fun report(piece: Int, step: Int, quantity: Int) = StageReport(id(), piece, step, quantity, emptyList(), null, now)
+        val two = Separation(id(), 2, 0, cancelled = false)
+        val separated = routed.withSeparations(listOf(two))
+        val first = RoutingProgress.balances(separated, emptyList())[1][0]
+        assertEquals(listOf(2L, 2L), listOf(first.available, first.fromStock))
+        val took = RoutingProgress.balances(separated, listOf(report(1, 0, 1)))[1][0]
+        assertEquals(listOf(1L, 1L), listOf(took.available, took.fromStock))
+        // A separação leva as prontas que tirou da OS (A2-26, R2-07): elas não fecham kits de novo.
+        val part = id()
+        val given = routed.copy(pieces = listOf(routed.pieces[0].copy(partId = part)), stockParts = listOf(StockPart(id(), 0, 1, 4, null)))
+        val moved = RoutingProgress.balances(given.withSeparations(listOf(two.copy(held = mapOf(part to 4)))), emptyList())[1][0]
+        assertEquals(listOf(2L, 2L), listOf(moved.available, moved.fromStock))
+        val free = RoutingProgress.balances(given.withSeparations(listOf(two)), emptyList())[1][0]
+        assertEquals(listOf(4L, 2L), listOf(free.available, free.fromStock))
+        assertEquals(0L, ReceiptPolicy.unchecked(routed, received = 0, returned = 0, listOf(two), finished = 0))
+        assertEquals(2L, ReceiptPolicy.unchecked(released, received = 0, returned = 0, listOf(two), finished = 0))
+        // Os kits que a 1ª etapa tomou depois da separação são dela e levam as peças dela, não as da OS.
+        assertEquals(0L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 2, sent = 0))
+        assertEquals(1L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 3, sent = 0))
+        val later = two.copy(assembledBefore = 2)
+        assertEquals(2L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(later), taken = 2, sent = 0))
+        assertEquals(mapOf(later.id to 1L), SeparatedKits.used(listOf(later), taken = 3))
+        // As casinhas cortadas já fecham 4 dos 5 kits (2 por kit): cabe separar só 1.
+        val cut = listOf(report(0, 0, 8))
+        assertEquals(0, SeparatedKits.requireSeparable(routed, cut, 1, emptyMap()))
+        val full = conflict { SeparatedKits.requireSeparable(routed, cut, 2, emptyMap()) }
+        assertEquals("A etapa Montagem só recebe mais 1 kit nesta OS", full.message)
+        assertEquals(0, SeparatedKits.requireSeparable(released, cut, 2, emptyMap()))
+        val whole = conflict { SeparatedKits.requireSeparable(routed, cut + report(0, 0, 2), 1, emptyMap()) }
+        assertEquals("A etapa Montagem já tem os kits do lote inteiro desta OS", whole.message)
+        // A separação grava os kits que a Montagem já tomou; a que tira as prontas da OS não ocupa vaga a mais no lote.
+        assertEquals(1, SeparatedKits.requireSeparable(routed, cut + report(1, 0, 1), 1, emptyMap()))
+        SeparatedKits.requireSeparable(given, emptyList(), 5, mapOf(part to 4))
+        SeparatedKits.requireCancellable(separated, emptyList(), two.id)
+        val assembled = listOf(report(1, 0, 2))
+        val used = conflict { SeparatedKits.requireCancellable(separated, cut + assembled, two.id) }
+        assertEquals("A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar", used.message)
+        SeparatedKits.requireCancellable(routed.withSeparations(listOf(later)), cut + assembled, later.id)
+        // O kit separado perdido na Montagem também foi tomado por ela (R2-03).
+        conflict { SeparatedKits.requireCancellable(separated, listOf(StageReport(id(), 1, 0, 0, emptyList(), null, now, 1)), two.id) }
+        // Só os kits separados que a 1ª etapa tomou e nenhuma conferência levou podem conferir a separação.
+        assertEquals(0, SeparatedKits.checkable(separated, emptyList(), 2))
+        assertEquals(1, SeparatedKits.checkable(separated, listOf(report(1, 0, 1)), 2))
+        assertEquals(-1, SeparatedKits.checkable(separated, emptyList(), -1))
+        assertEquals(2, SeparatedKits.checkable(released.withSeparations(listOf(two)), emptyList(), 2))
+    }
+
+    /**
+     * R2-03, decisão de 11/12/2026 (opção (b)): a perda no roteiro do produto sai primeiro dos kits da própria OS que a 1ª etapa
+     * tomou sem conferência e, depois, dos separados, que a separação dá por consumidos; o estorno da perda os devolve. O kit
+     * separado perdido não conta como conferido da separação.
+     */
+    @Test fun aSeparatedKitLostInTheRouteIsConsumedByTheSeparation() {
+        val routed = released.copy(quantity = 3, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        fun montagem(done: Int, lost: Int = 0) = listOf(StageReport(id(), 1, 0, done, emptyList(), null, now, lost))
+        val two = Separation(id(), 2, 0, cancelled = false)
+        // A Montagem tomou os 2 kits separados e perdeu 1: a separação o dá por consumido, uma vez só.
+        val separated = routed.withSeparations(listOf(two))
+        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(separated, montagem(1, lost = 1), received = 0, returned = 0))
+        val consumed = routed.withSeparations(listOf(two.copy(consumed = 1, lost = 1)))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, montagem(1, lost = 1), received = 0, returned = 0))
+        // O estorno da perda devolve o kit à separação.
+        assertEquals(mapOf(two.id to 0), SeparatedKits.lost(consumed, montagem(2), received = 0, returned = 0))
+        // A perda sai primeiro do kit da própria OS que a Montagem tomou sem conferência; conferido ele, ela é do separado.
+        val later = routed.withSeparations(listOf(two.copy(assembledBefore = 1)))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(later, montagem(2, lost = 1), received = 0, returned = 0))
+        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(later, montagem(2, lost = 1), received = 1, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(released.withSeparations(listOf(two)), emptyList(), 0, returned = 0))
+        // Dos 3 kits que as conferências e a perda levaram da separação de 6, 1 é o perdido: só 2 conferidos são dela.
+        val six = Separation(id(), 6, 3, cancelled = false, lost = 1)
+        assertEquals(1L, ReceiptPolicy.routed(received = 3, returned = 0, listOf(six), taken = 0, sent = 0))
+    }
+
+    /**
+     * R2-07, decisão de 11/12/2026 (opção (b)): o encerramento é recusado enquanto a 1ª etapa do roteiro do produto tiver kits
+     * separados que nenhuma conferência nem perda levou; a recusa diz quantos e o que fazer. Sem roteiro do produto, nada a
+     * esperar.
+     */
+    @Test fun anUncheckedSeparatedKitInTheRouteHoldsTheClosure() {
+        val routed = released.copy(quantity = 3, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        fun montagem(done: Int, lost: Int = 0) = listOf(StageReport(id(), 1, 0, done, emptyList(), null, now, lost))
+        val two = Separation(id(), 2, 0, cancelled = false)
+        val both = conflict { SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), montagem(2)) }
+        assertEquals("Há 2 kits separados desta OS no roteiro sem conferência: confira-os ou aponte a perda", both.message)
+        val lost = routed.withSeparations(listOf(two.copy(consumed = 1, lost = 1)))
+        val one = conflict { SeparatedKits.requireClosable(lost, montagem(1, lost = 1)) }
+        assertEquals("Há 1 kit separado desta OS no roteiro sem conferência: confira-o ou aponte a perda", one.message)
+        SeparatedKits.requireClosable(routed.withSeparations(listOf(two.copy(consumed = 2, lost = 1))), montagem(1, lost = 1))
+        SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), emptyList())
+        SeparatedKits.requireClosable(released.withSeparations(listOf(two)), emptyList())
     }
 
     @Test fun recountIsAppliedOrHeldByTheAvailableBalance() {
@@ -414,14 +617,23 @@ class ProductionRulesTest {
         conflict { held.requireSameRequest(line.id, 2, 5, "Outra") }
 
         assertTrue(held.resolves("Baixa", unreserved = 3))
-        conflict { held.resolves("Baixa", unreserved = 2) }
+        // A2-27: a divergência aberta diz quantos kits ainda faltam no saldo, e a recusa de conciliar também.
+        assertEquals(listOf(4L, 1L, 0L, 0L), listOf(-1L, 2L, 3L, 9L).map { held.missing(it) })
+        assertEquals(
+            "Para conciliar, o saldo do produto precisa cobrir 3 kits e cobre 2: falta 1 kit",
+            conflict { held.resolves("Baixa", unreserved = 2) }.message,
+        )
+        assertEquals(
+            "Para conciliar, o saldo do produto precisa cobrir 3 kits e cobre 0: faltam 3 kits",
+            conflict { held.resolves("Baixa", unreserved = 0) }.message,
+        )
         val applied = held.copy(state = RecountState.APPLIED, resolution = "Baixa")
         assertEquals("Baixa", applied.resolution)
         assertEquals(listOf("pending", "applied"), RecountState.entries.map { it.key })
         assertEquals("pending", RecountState.PENDING.toString())
         assertFalse(applied.resolves("Baixa", 0))
+        assertEquals(0L, applied.missing(0))
         conflict { applied.resolves("Outra", 0) }
-        conflict { recountConflict() }
     }
 
     @Test fun stageLossLeavesTheStepWithoutReachingTheNextOne() {

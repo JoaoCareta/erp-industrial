@@ -115,7 +115,8 @@ test("o painel usa o dia da fábrica e descarta valores e movimentos de um perí
 
 test("preenchimento automático aplica as duas datas e mantém o período ao atualizar", async () => {
   const api = vi.fn<(path: string) => Promise<unknown[]>>(async () => []);
-  renderWithPlant(<ShiftDashboard />, { api, actions: [] });
+  // Com algum movimento liberado: sem nenhum, o período nem mostra as datas (Dia na fábrica, A1-44).
+  renderWithPlant(<ShiftDashboard />, { api, actions: ["purchases.read"] });
   for (const [label, value] of [
     ["Início do período", "2026-01-01"],
     ["Fim do período", "2026-01-31"],
@@ -228,7 +229,7 @@ test("os movimentos mostram a data no formato do Brasil e a compra em reais", ()
   const purchases = checkNotNull(screen.getByText(/^Compras líquidas/).closest("details"), "grupo de compras");
   expect(within(purchases).getByText("10/12/2026")).toBeTruthy();
   expect(within(purchases).getByText(/Casinha · R\$ 3,00/)).toBeTruthy();
-  expect(within(purchases).getByText(/Casinha · R\$ -1\.234,50/)).toBeTruthy();
+  expect(within(purchases).getByText(/Casinha · -R\$ 1\.234,50/)).toBeTruthy();
   expect(within(purchases).queryByText(/2026-12-10|3\.00 R\$/)).toBeNull();
   view.unmount();
 });
@@ -265,7 +266,7 @@ test("os movimentos de um kit e de uma peça falam no singular", () => {
 
 /** Varredura V02: o período que o servidor recusa mostra o motivo junto das datas, e o painel fica de pé. */
 test("o período recusado mostra o motivo do servidor junto das datas", async () => {
-  const reason = "Informe um período entre 2000 e 2100";
+  const reason = "Informe um período entre 2000 e 2100.";
   const api = vi.fn(async (path: string) => {
     if (path === "dashboard/changes") return new Promise(() => {});
     if (path.includes("from=1999-01-01")) throw new ApiError(400, reason);

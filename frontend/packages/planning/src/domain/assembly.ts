@@ -8,8 +8,16 @@ export type Part = {
   kits: number;
 };
 export type Capacity = { kits: number; parts: Part[] };
-export type Separation = { id: string; quantity: number; consumed: number; cancelled: boolean };
-export type AssemblyOrder = { orderId: string; orderNumber: number; remaining: number; separations: Separation[] };
+export type Separation = { id: string; quantity: number; consumed: number; cancelled: boolean; lost: number };
+/** As prontas do estoque que a OS guarda, por peça cadastrada. */
+export type Held = Record<string, number>;
+export type AssemblyOrder = {
+  orderId: string;
+  orderNumber: number;
+  remaining: number;
+  separations: Separation[];
+  held: Held;
+};
 export type PublishedSheet = { productId: string; version: number; name: string };
 
 /** Componentes que limitam a capacidade: os que montam exatamente a capacidade da ficha. */
@@ -17,14 +25,30 @@ export function limitingParts(capacity: Capacity): string[] {
   return capacity.parts.filter((part) => part.kits === capacity.kits).map((part) => part.name);
 }
 
-/** Peças que faltariam para separar `kits` kits com o saldo livre atual. */
-export function shortages(capacity: Capacity, kits: number): { part: Part; missing: number }[] {
+/** Peças livres que a separação de `kits` tira do componente: antes delas vão as que a OS guarda (`held`, R2-06). */
+export function fromFree(part: Part, kits: number, held: Held = {}): number {
+  return Math.max(0, kits * part.perKit - (held[part.partId] ?? 0));
+}
+
+/** Peças que faltariam para separar `kits` kits com as que a OS guarda e o saldo livre atual. */
+export function shortages(capacity: Capacity, kits: number, held: Held = {}): { part: Part; missing: number }[] {
   return capacity.parts
-    .filter((p) => p.free < kits * p.perKit)
-    .map((part) => ({ part, missing: kits * part.perKit - part.free }));
+    .filter((p) => p.free < fromFree(p, kits, held))
+    .map((part) => ({ part, missing: fromFree(part, kits, held) - part.free }));
+}
+
+/** Kits montáveis com o livre que sobra depois de separar `kits`: é a capacidade que a ficha mostra depois de confirmar. */
+export function capacityAfter(capacity: Capacity, kits: number, held: Held = {}): number {
+  return Math.max(0, Math.min(...capacity.parts.map((p) => Math.floor((p.free - fromFree(p, kits, held)) / p.perKit))));
 }
 
 export const missingText = (missing: number) => (missing === 1 ? "Falta 1 peça" : "Faltam " + missing + " peças");
+
+/** Kits conferidos de uma separação e os perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */
+export function separationChecks(s: Separation): string {
+  const checked = "Conferidos " + (s.consumed - s.lost);
+  return s.lost ? checked + " · Perdidos no roteiro " + s.lost : checked;
+}
 
 /** Situação de uma separação: saldo liberado ou kits ainda por conferir. */
 export function separationState(s: Separation): string {

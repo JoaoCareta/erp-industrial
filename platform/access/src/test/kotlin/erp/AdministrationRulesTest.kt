@@ -28,14 +28,19 @@ import erp.access.domain.TeamInput
 import erp.access.domain.changed
 import erp.access.domain.citedIds
 import erp.access.domain.citedSectors
+import erp.access.domain.emailInUse
 import erp.access.domain.identityInUse
 import erp.access.domain.identityRefused
+import erp.access.domain.loginInUse
+import erp.access.domain.personChanges
+import erp.access.domain.profileRules
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireFreeLogin
 import erp.access.domain.requireRevision
 import erp.access.domain.requireSectorUnused
 import erp.access.domain.ruleChanges
 import erp.access.domain.staleRecord
+import erp.access.domain.teamChanges
 import erp.access.domain.validatePermissionKey
 import erp.access.domain.validateRules
 import erp.shared.kernel.DomainError
@@ -155,8 +160,18 @@ class AdministrationRulesTest {
 
     @Test fun profilesNeedANameAKnownScopeAndValidRights() {
         ProfileInput(" Líder ", " ", ProfileScope.UNIT.key, setOf(key)).validate()
-        ProfileInput("L", "d".repeat(255), ProfileScope.SECTORS.key).validate()
+        ProfileInput("L", "d".repeat(255), ProfileScope.SECTORS.key, setOf("board.open")).validate()
         invalid { ProfileInput(" ", scope = "unit").validate() }
+        // Dia na fábrica, A1-11: perfil sem nenhum acesso não serve a ninguém.
+        val empty = assertThrows<DomainError.Invalid> { ProfileInput("Vazio", scope = "unit").validate() }
+        assertEquals("Marque ao menos um acesso", empty.message)
+        // Dia na fábrica, A1-09: num perfil por setor só entra o que vale num setor; na unidade inteira, tudo.
+        ProfileInput("Encarregado", scope = "sectors", rights = setOf("board.open", "board.reverse")).validate()
+        ProfileInput("Supervisor", scope = "unit", rights = setOf("orders.open", "orders.receive")).validate()
+        val unitOnly = assertThrows<DomainError.Invalid> {
+            ProfileInput("Encarregado", scope = "sectors", rights = setOf("orders.open", "orders.receive")).validate()
+        }
+        assertEquals("Conferir kits vale só em todos os setores da unidade", unitOnly.message)
         invalid { ProfileInput("N".repeat(129), scope = "unit").validate() }
         invalid { ProfileInput("Líder", "d".repeat(256), "unit").validate() }
         invalid { ProfileInput("Líder", scope = "planta").validate() }
@@ -172,6 +187,54 @@ class AdministrationRulesTest {
         assertFalse(profile.replays(ProfileInput("Líder", "Turno", "unit", setOf(other))))
     }
 
+    /** Dia na fábrica, R1-02: no perfil e na equipe, toda ação e todo campo vêm com a consulta do módulo; sem ela, nada abre. */
+    @Test fun actionsAndFieldsComeWithTheConsultationOfTheirModule() {
+        val profile = assertThrows<DomainError.Invalid> {
+            ProfileInput("Troca de alcance", scope = "sectors", rights = setOf("dashboard.open", "board.report")).validate()
+        }
+        assertEquals("Marque Consultar em Kanban para Apontar produção", profile.message)
+        ProfileInput("Troca de alcance", scope = "sectors", rights = setOf("dashboard.open", "board.open", "board.report")).validate()
+        val named = assertThrows<DomainError.Invalid> {
+            ProfileInput("Remessas", scope = "unit", rights = setOf("outsourcing.write")).validate()
+        }
+        assertEquals("Marque Consultar remessas em Terceiros para Movimentar remessas", named.message)
+        val team = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("board.reverse")).validate(sectors) }
+        assertEquals("Marque Consultar em Kanban para Estornar apontamento", team.message)
+        TeamInput("Montagem", "corte", setOf("board.open", "board.reverse", "board.data.costs")).validate(sectors)
+        val field = assertThrows<DomainError.Invalid> {
+            ProfileInput("Custos", scope = "unit", rights = setOf("stock.data.costs")).validate()
+        }
+        assertEquals("Marque Consultar em Estoque para Custos de produção e materiais", field.message)
+        val teamField = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("board.data.people")).validate(sectors) }
+        assertEquals("Marque Consultar em Kanban para Nomes dos responsáveis", teamField.message)
+    }
+
+    /** Dia na fábrica, R1-03: no histórico, a regra do perfil por setor vale nos setores das equipes, não na unidade inteira. */
+    @Test fun theHistoryRecordsTheScopeOfAProfileRule() {
+        val reverse = setOf("board.open", "board.reverse")
+        assertEquals(
+            listOf("board.open/@teams" to "inherit → allow", "board.reverse/@teams" to "inherit → allow"),
+            ruleChanges(emptyList(), profileRules(ProfileScope.SECTORS.key, reverse)),
+        )
+        assertEquals(
+            listOf("board.open/*" to "allow → inherit", "board.open/@teams" to "inherit → allow"),
+            ruleChanges(
+                AdminProfile(UUID.randomUUID(), "Turno", "", ProfileScope.UNIT.key, setOf("board.open"), 1).rules(),
+                profileRules(ProfileScope.SECTORS.key, setOf("board.open")),
+            ),
+        )
+    }
+
+    /** Dia na fábrica, R1-10: "Alterou equipe" diz o que mudou: nome, setor e integrantes, só o que mudou. */
+    @Test fun aTeamEditRecordsWhatChanged() {
+        val first = UUID.randomUUID()
+        val saved = AdminTeam(team, "Pintura de apoio", "pintura", setOf(key), setOf(first), 3)
+        val moved = TeamInput(" Pintura de apoio ", "lixamento", setOf(other), setOf(first))
+        assertEquals("sector=pintura → lixamento", teamChanges(saved, moved))
+        assertEquals("name=Pintura de apoio → Apoio 10%25%3B;members=$first → ", teamChanges(saved, TeamInput("Apoio 10%;", "pintura")))
+        assertEquals("", teamChanges(null, TeamInput("Nova", "corte")))
+    }
+
     @Test fun teamsBelongToASectorOfThePlant() {
         TeamInput(" Corte A ", "corte", setOf(key)).validate(sectors)
         TeamInput("T", "corte").validate(sectors)
@@ -180,6 +243,8 @@ class AdministrationRulesTest {
         invalid { TeamInput("T".repeat(129), "corte").validate(sectors) }
         invalid { TeamInput("Corte A", "solda").validate(sectors) }
         invalid { TeamInput("Corte A", "corte", setOf("admin.users")).validate(sectors) }
+        // Dia na fábrica, A1-09: a equipe vale no setor dela; o que só vale na unidade inteira não entra.
+        invalid { TeamInput("Corte A", "corte", setOf("orders.receive")).validate(sectors) }
 
         val member = UUID.randomUUID()
         val saved = AdminTeam(team, "Corte A", "corte", setOf(key), setOf(member), 1)
@@ -201,8 +266,13 @@ class AdministrationRulesTest {
 
     /** Volta ao 10/10, 9.4: o adaptador do diretório só traduz o status; a recusa e a mensagem têm nome aqui. */
     @Test fun directoryRefusalsHaveNames() {
-        assertEquals("Login ou e-mail em uso", assertThrows<DomainError.Conflict> { identityInUse() }.message)
-        assertEquals("Cadastro recusado pelo diretório", assertThrows<DomainError.Invalid> { identityRefused() }.message)
+        assertEquals(
+            listOf("Login em uso", "E-mail em uso", "Login ou e-mail em uso"),
+            listOf(loginInUse(), emailInUse(), identityInUse()).map {
+                it.message
+            },
+        )
+        assertEquals("Cadastro recusado pelo diretório", identityRefused().message)
     }
 
     /** Volta ao 10/10, 2.1: o nome da equipe é único no setor, e a própria equipe não conflita com ela mesma. */
@@ -291,7 +361,7 @@ class AdministrationRulesTest {
     @Test fun directoryTravelsWithTeamsSectorsModulesAndProfiles() {
         val view = DirectoryView(
             listOf(Capability.PEOPLE_WRITE),
-            listOf(AdminTeam(uuid(1), "Corte A", "corte", setOf("planning.open"), setOf(uuid(2)), 3)),
+            listOf(AdminTeam(uuid(1), "Corte A", "corte", setOf("planning.open"), setOf(uuid(2)), 3, listOf("Ana"))),
             listOf(PlantSector("corte", "Corte", cutting = true, parameters = listOf(SectorParameter(ParameterKind.NUMBER, "Espessura")))),
             PermissionCatalog.modules.filter { it.id == "planning" },
             listOf(AdminProfile(uuid(3), "Líder", "Turno", "unit", setOf("planning.open"), 2, members = 5)),
@@ -301,7 +371,7 @@ class AdministrationRulesTest {
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
                 """"memberIds":["${uuid(
                     2,
-                )}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
+                )}"],"revision":3,"memberNames":["Ana"]}],"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
                 """"parameters":[{"kind":"number","name":"Espessura"}]}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[""" +
                 """{"key":"planning.open","label":"Consultar","bySector":false},""" +
@@ -359,11 +429,27 @@ class AdministrationRulesTest {
         )
     }
 
+    /** Dia na fábrica A1-20: "Alterou usuário" grava o que mudou na ficha, com o `%` e o `;` do texto codificados. */
+    @Test fun anEditRecordsWhatChangedInThePersonRecord() {
+        val prior = AdminPerson(uuid(1), "Júlia", "julia", false, 2, setOf(uuid(2)), emptyList(), emptyList())
+        val promoted =
+            PersonInput("Júlia", "julia.costa", true, setOf(uuid(3), uuid(2)), profileId = uuid(4), email = "julia.costa@x.example")
+        assertEquals(
+            "login=julia → julia.costa;email= → julia.costa@x.example;teams=${uuid(2)} → ${uuid(2)},${uuid(3)};" +
+                "profile=- → ${uuid(4)};administrator=false → true",
+            personChanges(prior, promoted),
+        )
+        val renamed = PersonInput(" Júlia ; Costa 100% ", teamIds = emptySet(), email = "")
+        assertEquals("name=Júlia → Júlia %3B Costa 100%25;teams=${uuid(2)} → ", personChanges(prior, renamed))
+        // Login e e-mail em branco ou nulos numa edição mantêm os atuais: só as regras mudaram, e a ficha não.
+        assertEquals("", personChanges(prior, PersonInput("Júlia", "", teamIds = setOf(uuid(2)))))
+    }
+
     @Test fun auditHistoryTravelsWithEveryColumnAndTheNextCursor() {
         val entry = AuditEntry(
             7,
             Instant.parse("2026-12-03T11:30:00Z"),
-            "Ana",
+            Shown.Account("Ana", removed = true),
             AuditAction.ACCOUNT_CREATE.key,
             "bia",
             "allowed",
@@ -373,10 +459,17 @@ class AdministrationRulesTest {
             Instant.parse("2026-12-03T11:31:00Z"),
         )
         assertEquals(
-            """{"entries":[{"id":7,"at":"2026-12-03T11:30:00Z","actorName":"Ana","action":"account.create","target":"bia",""" +
-                """"result":"allowed","reason":"Novo turno","ip":"10.0.0.1","occurrences":2,"lastAt":"2026-12-03T11:31:00Z"}],"next":6,""" +
-                """"names":{"00000000-0000-0000-0000-000000000005":"Bia"}}""",
-            json.writeValueAsString(AuditPage(listOf(entry), 6, mapOf(uuid(5).toString() to "Bia"))),
+            """{"entries":[{"id":7,"at":"2026-12-03T11:30:00Z","actorName":"Ana (Removido)","action":"account.create",""" +
+                """"target":"bia","result":"allowed","reason":"Novo turno","ip":"10.0.0.1","occurrences":2,""" +
+                """"lastAt":"2026-12-03T11:31:00Z"}],"next":6,"names":{"00000000-0000-0000-0000-000000000005":"Bia (Removido)",""" +
+                """"00000000-0000-0000-0000-000000000006":"Perfil antigo"}}""",
+            json.writeValueAsString(
+                AuditPage(
+                    listOf(entry),
+                    6,
+                    mapOf(uuid(5).toString() to Shown.Account("Bia", removed = true), uuid(6).toString() to Shown.Plain("Perfil antigo")),
+                ),
+            ),
         )
         // Varredura V12: a página leva o nome de quem o alvo ou o motivo citam pelo id, para a tela não mostrar o id.
         val cited = listOf(
@@ -392,7 +485,9 @@ class AdministrationRulesTest {
             entry.copy(action = AuditAction.ACCESS_RULE.key, target = "eduk/${uuid(5)}/stock.open/*"),
             entry.copy(action = AuditAction.ACCOUNT_CREATE.key, target = "eduk/corte"),
         )
-        assertEquals(setOf("acabamento", "pintura"), citedSectors(sectors))
+        // Dia na fábrica, R1-03: os setores das equipes do perfil por setor não são um setor citado.
+        val teams = entry.copy(action = AuditAction.ACCESS_RULE.key, target = "eduk/${uuid(5)}/stock.open/@teams")
+        assertEquals(setOf("acabamento", "pintura"), citedSectors(sectors + teams))
         assertEquals("account.create", AuditAction.ACCOUNT_CREATE.toString())
     }
 
@@ -526,6 +621,10 @@ class AdministrationRulesTest {
         input.requireFreeName(uuid(2), emptyList())
         val taken = assertThrows<DomainError.Conflict> { input.requireFreeName(uuid(2), profiles) }
         assertEquals("Já existe um perfil com esse nome", taken.message)
+        // Dia na fábrica, A1-12: como setor e equipe, o nome não distingue acento nem espaço repetido.
+        for (same in listOf("Lider", " LÍDER ", "Líder")) {
+            assertThrows<DomainError.Conflict> { ProfileInput(same, scope = "unit").requireFreeName(uuid(2), profiles) }
+        }
     }
 
     @Test fun onlyTheOwnerResetsAnAdministratorsPasswordAndALoginIsUnique() {

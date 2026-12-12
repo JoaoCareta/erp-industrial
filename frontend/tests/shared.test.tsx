@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../packages/access/src/domain/actionLabels";
-import { fromSearch, toSearch } from "../packages/app/src/navigation";
+import { fromSearch, toSearch, useRoute } from "../packages/app/src/navigation";
 import { ApiError, apiUrl, createHttpClient } from "../packages/shared/src/api/http";
 import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/commands/useIdempotentCommand";
 import {
@@ -18,6 +18,7 @@ import {
   typedDecimal,
   typedNumber,
 } from "../packages/shared/src/domain/decimal";
+import { timeName } from "../packages/shared/src/domain/parameters";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money, moneyText } from "../packages/shared/src/format/money";
@@ -38,7 +39,7 @@ describe("decimal", () => {
     expect(parsePositiveDecimal("0.00")).toBeNull();
   });
   test("o número bem formado com mais de 2 casas recebe a mesma recusa do servidor", () => {
-    expect(TYPED_DECIMALS_REFUSAL).toBe("Informe no máximo 2 casas decimais");
+    expect(TYPED_DECIMALS_REFUSAL).toBe("Informe no máximo 2 casas decimais.");
     for (const extra of ["0,125", " 1.0001 ", "-0.125"]) expect(hasExtraPlaces(extra)).toBe(true);
     for (const fine of ["0,12", "1", "abc", "1,", "1e-7"]) expect(hasExtraPlaces(fine)).toBe(false);
     expect(decimalRefusal("0,125", "Informe uma quantidade")).toBe(TYPED_DECIMALS_REFUSAL);
@@ -63,7 +64,7 @@ describe("decimal", () => {
   /** ADR 0018: 1 GL de tinta rende 270 placas, 0,0037 GL por placa; a quinta casa tem a recusa do servidor. */
   test("a quantidade de matéria-prima da ficha aceita quatro casas e recusa a quinta", () => {
     expect(SHEET_QUANTITY_DIGITS).toBe(4);
-    expect(SHEET_QUANTITY_REFUSAL).toBe("Informe no máximo 4 casas decimais");
+    expect(SHEET_QUANTITY_REFUSAL).toBe("Informe no máximo 4 casas decimais.");
     expect(parsePositiveDecimal("0,0037", SHEET_QUANTITY_DIGITS)).toBe("0.0037");
     expect(parsePositiveDecimal("0,00375", SHEET_QUANTITY_DIGITS)).toBeNull();
     expect(parsePositiveDecimal("0,0037")).toBeNull();
@@ -130,9 +131,25 @@ describe("datas no fuso da fábrica", () => {
   });
 });
 
+/**
+ * A tela proibida que a estação troca pela primeira liberada: o efeito que redireciona pode rodar depois de um clique no
+ * menu; aí a tela clicada fica, e o endereço também.
+ */
+test("o redirecionamento atrasado não desfaz a tela que o menu abriu", () => {
+  const view = renderHook(() => useRoute());
+  const team: Route = { page: "team" };
+  act(() => view.result.current.navigate({ page: "orders" }));
+  act(() => view.result.current.replace(team, { page: "kanban" }));
+  expect(view.result.current.route).toEqual({ page: "orders" });
+  expect(window.location.search).toBe("?page=orders");
+  act(() => view.result.current.replace({ page: "orders" }, { page: "kanban" }));
+  expect(view.result.current.route).toEqual({ page: "kanban", orderId: undefined, stage: undefined });
+  expect(window.location.search).toBe("?page=kanban");
+});
+
 test("dinheiro preserva centavos além do inteiro seguro", () => {
   expect(money("12.5")).toBe("R$\u00a012,50");
-  expect(money("-0.05")).toBe("R$\u00a0-0,05");
+  expect(money("-0.05")).toBe("-R$\u00a00,05");
   expect(money("90071992547409.99")).toBe("R$\u00a090.071.992.547.409,99");
 });
 
@@ -273,7 +290,7 @@ test("a mensagem do domínio vem só do corpo do contrato; o corpo padrão do se
   reply(409, { error: "Saldo insuficiente." });
   await expect(api("x")).rejects.toMatchObject({ status: 409, message: "Saldo insuficiente." });
   reply(403, { timestamp: "2026-12-02T13:25:09Z", status: 403, error: "Forbidden", path: "/api/me/context" });
-  await expect(api("x")).rejects.toMatchObject({ status: 403, message: "Acesso negado", serverMessage: undefined });
+  await expect(api("x")).rejects.toMatchObject({ status: 403, message: "Acesso negado.", serverMessage: undefined });
   vi.restoreAllMocks();
 });
 
@@ -336,4 +353,11 @@ test("toda tabela rola na própria caixa e a célula não parte palavra", () => 
     .filter((file) => flat(file).includes("<table"));
   expect(tables.length).toBeGreaterThan(10);
   expect(tables.filter((file) => !boxes.test(flat(file)))).toEqual([]);
+});
+
+test("o nome do Tempo perde a unidade escrita no cadastro do setor, e só ela", () => {
+  expect(timeName("Tempo (min por peça)")).toBe("Tempo");
+  expect(timeName("Secagem (minutos) ")).toBe("Secagem");
+  expect(timeName("Secagem (forno)")).toBe("Secagem (forno)");
+  expect(timeName("(min)")).toBe("(min)");
 });

@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { rateKeys, type Channel, type WriteChannel } from "../domain/pricing";
+import { ApiError, Status } from "@erp/shared/api/http";
+import { channelNameKey, rateKeys, type Channel, type WriteChannel } from "../domain/pricing";
 import { ChannelEditor } from "./ChannelEditor";
 
 type Props = { channels: Channel[]; write: WriteChannel; busy: boolean };
@@ -90,14 +91,16 @@ function NewChannel({ id, channels, busy, add, cancel }: Readonly<NewProps>) {
   useEffect(() => input.current?.focus(), []);
   async function submit() {
     const trimmed = name.trim();
-    const taken = channels.some((c) => c.name.toLocaleLowerCase("pt-BR") === trimmed.toLocaleLowerCase("pt-BR"));
+    const taken = channels.some((c) => channelNameKey(c.name) === channelNameKey(trimmed));
     if (!trimmed) return setError(NAME_MISSING);
     if (taken) return setError(NAME_TAKEN);
     setError("");
     try {
       await add(trimmed);
-    } catch {
-      setError("Não foi possível adicionar o canal.");
+    } catch (error) {
+      // O 409 é o nome que outro canal gravou depois da leitura da lista: a mesma recusa, com o campo marcado.
+      const repeated = error instanceof ApiError && error.status === Status.CONFLICT;
+      setError(repeated ? NAME_TAKEN : "Não foi possível adicionar o canal.");
     }
   }
   return (

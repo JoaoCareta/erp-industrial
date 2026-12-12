@@ -1,0 +1,4 @@
+/* A venda cancelada no histórico: a descrição riscada e a situação dita ao lado (Dia na fábrica, A1-35). */
+.sale-cancelled > span {
+  text-decoration: line-through;
+}

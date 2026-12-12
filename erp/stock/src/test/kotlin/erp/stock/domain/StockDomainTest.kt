@@ -4,9 +4,11 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.KitBalance
+import erp.stock.api.Movement
 import erp.stock.api.MovementKind
 import erp.stock.api.PriceInUse
 import erp.stock.api.PriceSource
+import erp.stock.api.PurchaseOrigin
 import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -48,7 +51,10 @@ class StockDomainTest {
             MaterialLedger(account, listOf(receipt), q(physical), movements, q("0")) { q("0") }
         }
         assertEquals(-q("10"), summed("10", 1).post(reversal, unit))
-        assertEquals("Saldo disponível insuficiente", assertThrows<DomainError.Conflict> { summed("4", 3).post(reversal, unit) }.message)
+        assertEquals(
+            "Não dá para estornar 10 PL: o disponível é 4 PL",
+            assertThrows<DomainError.Conflict> { summed("4", 3).post(reversal, unit) }.message,
+        )
         val opening = Posting.Incoming(id(), MovementKind.OPENING, q("1"), unit)
         assertEquals(q("1"), MaterialLedger(account, emptyList(), q("0"), 0, q("0")) { q("0") }.post(opening, unit))
         assertThrows<DomainError.Conflict> { MaterialLedger(account, emptyList(), q("0"), 2, q("0")) { q("0") }.post(opening, unit) }
@@ -72,14 +78,23 @@ class StockDomainTest {
         assertEquals("A devolução passa dos kits vendidos", assertThrows<DomainError.Conflict> { FinishedDebit.returned(false) }.message)
     }
 
-    /** Volta ao 10/10, 4.5: a correção do inventário inicial não tira kits comprometidos e só vale depois do registro. */
+    /**
+     * Volta ao 10/10, 4.5: a correção do inventário inicial não tira kits comprometidos e só vale depois do registro; a
+     * recusa diz o mínimo (Dia na fábrica, R1-08).
+     */
     @Test fun theOpeningCorrectionKeepsWhatSalesAndRecountsHold() {
         // Físico 10 - 3 + 1 = 8 com abertura 10; reservado 4 e disputado 2 pedem ao menos abertura 8.
         val current = KitBalance(opening = 10, produced = 0, sold = 3, disputed = 2, reserved = 4, returned = 1)
         FinishedOpening.requireCorrectable(current, 8)
         assertEquals(
-            "As vendas já comprometem mais kits do que a correção deixa",
+            "As vendas já comprometem 8 kits: o saldo inicial correto é de no mínimo 8",
             assertThrows<DomainError.Conflict> { FinishedOpening.requireCorrectable(current, 7) }.message,
+        )
+        assertEquals(
+            "As vendas já comprometem 1 kit: o saldo inicial correto é de no mínimo 1",
+            assertThrows<DomainError.Conflict> {
+                FinishedOpening.requireCorrectable(KitBalance(opening = 5, produced = 0, sold = 0, reserved = 1), 0)
+            }.message,
         )
         FinishedOpening.corrected(true)
         assertEquals(
@@ -177,9 +192,20 @@ class StockDomainTest {
         assertEquals("Faltam 0,000001 PL de Placa branca pintada para reservar", refused(line(second, "3.000001")))
         assertEquals("Falta 1 PL de Placa branca pintada para reservar", refused(line(first, "6"), line(first, "5")))
         assertEquals(
-            "Faltam 2 PL de Caixa e 4 PL de Placa branca pintada para reservar",
+            "Faltam 4 PL de Placa branca pintada e 2 PL de Caixa para reservar",
             refused(line(second, "7"), line(first, "12", name = "Caixa")),
         )
+    }
+
+    /**
+     * Dia na fábrica, A2-12: a recusa lista o que falta como a faixa "Faltam materiais", na ordem da OS e uma vez por material
+     * (as linhas do mesmo material somadas), separado por vírgula e o último por "e"; nunca "a e b e c".
+     */
+    @Test fun theRefusalListsTheShortagesOncePerMaterialInTheOrderOfTheOrder() {
+        val (first, second, third) = listOf(id(), id(), id()).sorted()
+        val lines = listOf(line(third, "16", name = "Lixa"), line(first, "6"), line(third, "4", name = "Lixa"))
+        val refusal = assertThrows<DomainError.Conflict> { reservable(lines + line(second, "20", name = "Manual"), emptyMap()) }.message
+        assertEquals("Faltam 20 PL de Lixa, 6 PL de Placa branca pintada e 20 PL de Manual para reservar", refusal)
     }
 
     /**
@@ -237,7 +263,50 @@ class StockDomainTest {
         val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("2"), null)
         val reversal = Posting.Reversal(id(), receipt.requestId)
         val refused = MaterialLedger(account, listOf(receipt), q("-3"), 4, q("0")) { q("0") }
-        assertEquals("Saldo disponível insuficiente", assertThrows<DomainError.Conflict> { refused.post(reversal, unit) }.message)
+        assertEquals(
+            "Não dá para estornar 2 PL: o disponível é -3 PL",
+            assertThrows<DomainError.Conflict> { refused.post(reversal, unit) }.message,
+        )
+    }
+
+    /** Dia na fábrica, A1-23: a entrada que veio de uma compra se estorna em Compras, que desfaz a compra junto. */
+    @Test fun aPurchaseEntryIsReversedOnlyInPurchasing() {
+        requireManualEntry(purchased = false)
+        assertEquals(
+            "Esta entrada veio de uma compra: estorne a compra em Compras",
+            assertThrows<DomainError.Conflict> { requireManualEntry(purchased = true) }.message,
+        )
+    }
+
+    /**
+     * Dia na fábrica, A1-25: o estorno recusado pela reserva diz quanto se pediu, quanto está reservado e para qual OS, e o
+     * disponível; a OS que a Produção não numerou fica fora da lista, e as OS vão em ordem (R1-06).
+     */
+    @Test fun aReversalRefusedByTheReserveSaysWhatIsHeldAndForWhichOrder() {
+        val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("200"), null)
+        val reversal = Posting.Reversal(id(), receipt.requestId)
+        val refusal = { reserved: String, holders: List<Holding> ->
+            val ledger = MaterialLedger(account, listOf(receipt), q("200"), 1, q(reserved), { holders }) { q("0") }
+            assertThrows<DomainError.Conflict> { ledger.post(reversal, unit) }.message
+        }
+        assertEquals(
+            "Não dá para estornar 200 PL: 20 PL estão reservadas para a OS-0001 (disponível: 180 PL)",
+            refusal("20", listOf(Holding(1, q("20")))),
+        )
+        assertEquals(
+            "Não dá para estornar 200 PL: 30,5 PL estão reservadas para as OS-0001 e OS-0012 (disponível: 169,5 PL)",
+            refusal("30.5", listOf(Holding(1, q("20")), Holding(12, q("10.5")), Holding(null, q("0")))),
+        )
+        assertEquals(
+            "Não dá para estornar 200 PL: 1 PL está reservada para a OS-0007 (disponível: 199 PL)",
+            refusal("1", listOf(Holding(7, q("1")), Holding(null, q("0")))),
+        )
+        assertEquals("Não dá para estornar 200 PL: 1 PL está reservada (disponível: 199 PL)", refusal("1", emptyList()))
+        // Dia na fábrica, R1-06: as OS vão em ordem, com vírgula e "e" só antes da última.
+        assertEquals(
+            "Não dá para estornar 200 PL: 21 PL estão reservadas para as OS-0001, OS-0003 e OS-0005 (disponível: 179 PL)",
+            refusal("21", listOf(Holding(5, q("7")), Holding(1, q("7")), Holding(3, q("7")))),
+        )
     }
 
     /**
@@ -260,6 +329,28 @@ class StockDomainTest {
         // "Liberar mesmo assim" não recusa: o material negativo só fica de fora da reserva.
         val negative = mapOf(material to ReservableAccount(unit, BigDecimal("-1")))
         assertEquals(emptyList<ReservationLine>(), reservable(listOf(line(material, "1")), negative, partial = true))
+    }
+
+    /** Dia na fábrica, R1-04: o estorno de uma compra traz a compra da entrada que desfaz, como a própria entrada. */
+    @Test fun aPurchaseReversalNamesThePurchaseOfTheEntryItUndoes() {
+        fun movement(kind: MovementKind, source: Movement? = null) =
+            Movement(UUID.randomUUID(), q("1"), Instant.EPOCH, kind, source?.requestId, null, null, sourceKind = source?.kind)
+        val entry = movement(MovementKind.RECEIPT)
+        val manual = movement(MovementKind.RECEIPT)
+        val elsewhere = movement(MovementKind.RECEIPT)
+        val page = listOf(
+            entry,
+            manual,
+            movement(MovementKind.REVERSAL, entry),
+            movement(MovementKind.REVERSAL, elsewhere),
+            movement(MovementKind.REVERSAL, movement(MovementKind.OPENING)),
+        )
+        assertEquals(setOf(entry.requestId, manual.requestId, elsewhere.requestId), purchasedEntries(page))
+        val bought = PurchaseOrigin(UUID.randomUUID(), "Madeireira", LocalDate.parse("2026-12-11"))
+        val other = bought.copy(id = UUID.randomUUID())
+        val shown = page.withPurchases(mapOf(entry.requestId to bought, elsewhere.requestId to other))
+        assertEquals(listOf(bought, null, null, null, null), shown.map { it.purchase })
+        assertEquals(listOf(null, null, bought, other, null), shown.map { it.sourcePurchase })
     }
 
     /** Preço total, 11/12/2026: o físico ao preço em uso, em centavos; sem preço ou com o custo calculado, nenhum valor. */

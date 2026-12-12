@@ -10,11 +10,12 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
-import erp.production.api.OrderLabel
+import erp.production.api.PartnerStep
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
+import erp.shared.kernel.OrderLabel
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Search
@@ -124,6 +125,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             Money.of(row.getBigDecimal("unit_price")), stored<ContractUnit>(row.getString("contract_unit")),
             row.getObject("release_date", LocalDate::class.java), emptyList(), emptyList(), row.getLong("plant_lot_number"),
             row.getBoolean("release_on_completion"), if (material != null && unit != null) ReturnTarget(material, unit) else null,
+            row.getObject("step_index", Int::class.javaObjectType),
         )
     }
 
@@ -141,13 +143,6 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         order,
     )
 
-    override fun returnedKits(plant: PlantId, order: UUID): Long = db.one(
-        "select coalesce(sum(returned),0) from external_return where plant_id=? and kit_order_id=? and kit_receipt_id is not null",
-        Long::class.java,
-        plant.value,
-        order,
-    )
-
     override fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = orders.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
             """select kit_order_id,sum(returned) from external_return where plant_id=?
@@ -158,13 +153,46 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         )
     }.toMap()
 
-    override fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long = db.one(
-        "select coalesce(sum($PENDING),0) from external_shipment s where s.plant_id=? and s.order_id=? and s.piece_index=?",
-        Long::class.java,
-        plant.value,
-        order,
-        pieceIndex,
-    )
+    /**
+     * As mandadas (lote e complementos), devolvidas e perdidas de cada etapa feita por terceiros e o serviço reconhecido (preço
+     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS, peça e etapa.
+     */
+    override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select order_id,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost,sum(service) service
+                from (select s.order_id,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,$DELIVERED returned,$LOST lost,
+                    s.unit_price*$DELIVERED service
+                    from external_shipment s where s.plant_id=? and s.step_index is not null
+                    and s.order_id in (${chunk.joinToString(",") { "?" }})) b
+                group by order_id,piece_index,step_index""",
+                { row, _ ->
+                    row.getObject("order_id", UUID::class.java) to PartnerStep(
+                        row.getInt("piece_index"),
+                        row.getInt("step_index"),
+                        row.getLong("sent"),
+                        row.getLong("returned"),
+                        row.getLong("lost"),
+                        Money.of(row.getBigDecimal("service")),
+                    )
+                },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }.groupBy({ it.first }, { it.second })
+
+    /** Os kits mandados (lote e complementos) de cada OS nos lotes da remessa por kit, somados por OS. */
+    override fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select order_id,sum(sent) from (select s.order_id,s.quantity+$SUPPLIED sent from external_shipment s
+                    where s.plant_id=? and s.contract_unit='kit' and s.order_id in (${chunk.joinToString(",") { "?" }})) b
+                group by order_id""",
+                { row, _ -> row.getObject(1, UUID::class.java) to row.getLong(2) },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }.toMap()
 
     override fun pending(plant: PlantId): List<PendingBalance> = db.query(
         """select s.id,s.plant_lot_number,s.order_id,s.partner,s.contract_unit,s.quantity,$PENDING pending
@@ -183,13 +211,12 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         plant.value,
     )
 
-    override fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, label: LotLabel, target: ReturnTarget?, actor: Actor) {
+    override fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, label: LotLabel, actor: Actor) {
         db.update(
             """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,actor_subject,
-            actor_issuer,material_id,material_unit,contract_unit,order_number,lot_name) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            actor_issuer,contract_unit,order_number,lot_name,step_index) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, id, dispatch.orderId, dispatch.pieceIndex, dispatch.partner, dispatch.date, dispatch.quantity,
-            dispatch.unitPrice.amount, actor.subject, actor.issuer, target?.material, target?.unit, dispatch.unit.key,
-            label.orderNumber, label.name,
+            dispatch.unitPrice.amount, actor.subject, actor.issuer, dispatch.unit.key, label.orderNumber, label.name, dispatch.stepIndex,
         )
     }
 

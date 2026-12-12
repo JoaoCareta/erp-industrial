@@ -1,12 +1,13 @@
 import React, { type ReactNode } from "react";
 import { hasPendingCommand } from "@erp/shared/commands/useIdempotentCommand";
-import { integerFormat } from "@erp/shared/format/quantity";
+import { integerFormat, kits } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useAllowed, useApi, useCommandKey, useNavigate, usePermission } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber } from "../domain/execution";
-import { lotUnit, statusLabels, type Correction, type Order } from "../domain/order";
+import type { Correction } from "../domain/corrections";
+import { lotUnit, statusLabels, type Order } from "../domain/order";
 import { ProductionError } from "./common";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
@@ -23,7 +24,7 @@ function OpenCorrections() {
       <ul>
         {open.map((c) => (
           <li key={c.id}>
-            {c.reason}
+            {[orderNumber(c.orderNumber), c.productName, c.prior + " → " + kits(c.counted), c.reason].join(" · ")}
             <button onClick={() => navigate(routes.order(c.orderId))}>Conferir divergência</button>
           </li>
         ))}

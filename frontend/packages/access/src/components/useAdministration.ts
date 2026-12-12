@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ApiError, type ApiClient } from "@erp/shared/api/http";
+import { ApiError, Status, type ApiClient } from "@erp/shared/api/http";
 import { saveDirectoryEntry } from "../api";
 import {
   administrationError,
@@ -26,10 +26,27 @@ export type DirectoryCommand = {
 
 type Entry = { id: string; body?: object; revision?: number };
 
-/** [kind] quando o servidor recusou o nome (duplicado ou inválido), e não a ficha desatualizada ou outro dado. */
-function nameRefusal(error: unknown, kind: DirectoryKind) {
-  const named = error instanceof ApiError && error.refused && /\bnome\b/i.test(error.serverMessage ?? "");
-  return named ? kind : null;
+/** Campo do formulário que a recusa do servidor cita, pelo texto dela (o `name` do campo). */
+const citedFields: [RegExp, string][] = [
+  [/\bnome\b/i, "name"],
+  [/\blogin\b/i, "login"],
+  [/e-mail/i, "email"],
+];
+
+/**
+ * Campos que o servidor recusou (duplicado, em uso ou inválido), e não a ficha desatualizada: "Login ou e-mail em uso"
+ * marca os dois; a recusa da senha cita o login só para dizer que a senha não pode ser igual a ele (dia na fábrica, A1-13).
+ */
+function refusedFields(error: unknown) {
+  const message = error instanceof ApiError && error.refused ? (error.serverMessage ?? "") : "";
+  if (/senha/i.test(message)) return ["password"];
+  return citedFields.filter(([cites]) => cites.test(message)).map(([, field]) => field);
+}
+
+/** A recusa de validação se corrige no formulário; recarregar os cadastros só ajuda no conflito de revisão e afins. */
+function correctable(error: unknown, fields: string[]) {
+  const status = error instanceof ApiError ? error.status : undefined;
+  return fields.length > 0 || status === Status.BAD_REQUEST || status === Status.UNPROCESSABLE;
 }
 
 /** New entries use the client id; edits and deletions send the revision the screen showed. */
@@ -48,8 +65,10 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fault, setFault] = useState(false);
-  // Cadastro cujo nome o servidor recusou (duplicado ou inválido): o campo fica marcado até o nome mudar (revalidação R3AN02).
-  const [refusedName, setRefusedName] = useState<DirectoryKind | null>(null);
+  // Campos que o servidor recusou num cadastro: ficam marcados até um deles mudar (revalidação R3AN02, dia na fábrica A1-13).
+  const [refused, setRefused] = useState<{ kind: DirectoryKind; fields: string[] } | null>(null);
+  // A falha que recarregar os cadastros pode resolver (revisão, cadastro sumido, servidor fora); a de validação, não.
+  const [reloadable, setReloadable] = useState(false);
   // Chave de reenvio da criação: a mesma até o servidor confirmar, para o reenvio devolver o que ela gravou.
   const createId = useRef(crypto.randomUUID());
   const pending = useRef(false);
@@ -65,6 +84,14 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setMessage("");
     setFault(false);
   }
+  /** O comando falhou: o aviso, os campos recusados e se recarregar os cadastros ajuda. */
+  function refuse(error: unknown, kind: DirectoryKind, mode: DirectoryCommand["mode"]) {
+    const fields = refusedFields(error);
+    setFault(true);
+    setReloadable(!correctable(error, fields));
+    setMessage(administrationError(error, kind, mode === "delete" ? mode : undefined));
+    setRefused(fields.length ? { kind, fields } : null);
+  }
   /** Envia o comando; responde se o servidor confirmou. */
   async function submit({ kind, mode, item, data }: DirectoryCommand) {
     if (pending.current) return false;
@@ -75,7 +102,7 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setBusy(true);
     setFault(false);
     setMessage("");
-    setRefusedName(null);
+    setRefused(null);
     try {
       const saved = await saveDirectoryEntry(api, { kind, mode, id, body, revision });
       if (mode === "create") createId.current = crypto.randomUUID();
@@ -87,22 +114,25 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
       refresh();
       return true;
     } catch (error) {
-      setFault(true);
-      setMessage(administrationError(error, kind, mode === "delete" ? mode : undefined));
-      setRefusedName(nameRefusal(error, kind));
+      refuse(error, kind, mode);
       return false;
     } finally {
       pending.current = false;
       setBusy(false);
     }
   }
-  /** O nome recusado de [kind] mudou: a marca do campo e a recusa saem. */
-  function edited(kind: DirectoryKind) {
-    if (refusedName !== kind) return;
-    setRefusedName(null);
+  /** O campo recusado [field] de [kind] mudou: a marca dos campos e a recusa saem. */
+  function edited(kind: DirectoryKind, field = "name") {
+    if (refused?.kind !== kind || !refused.fields.includes(field)) return;
+    setRefused(null);
     setFault(false);
     setMessage("");
   }
+  /** Os campos de [kind] que o servidor recusou e como avisar que um deles mudou. */
+  const refusal = (kind: DirectoryKind) => ({
+    fields: refused?.kind === kind ? refused.fields : [],
+    edited: (field: string) => edited(kind, field),
+  });
   return {
     screen,
     personId,
@@ -114,7 +144,9 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     busy,
     message,
     fault,
-    refusedName,
+    reloadable: fault && reloadable,
+    refusedName: refused?.fields.includes("name") ? refused.kind : null,
+    refusal,
     edited,
     open,
     select,

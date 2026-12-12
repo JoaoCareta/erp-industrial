@@ -6,6 +6,8 @@ import erp.access.api.Permission
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
+import erp.access.api.auditSegment
+import erp.engineering.api.StockCatalog
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.purchasing.api.PurchaseRecorded
@@ -25,6 +27,8 @@ import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
 import erp.stock.api.PriceInUse
+import erp.stock.api.PurchaseOrigin
+import erp.stock.api.PurchaseOrigins
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -57,6 +61,17 @@ interface PurchaseRepository {
     fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate, supplier: String?): List<Purchase>
 
     fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
+
+    /** As compras cuja entrada no estoque está entre [movements], em lotes. */
+    fun byMovements(plant: PlantId, movements: Collection<UUID>): List<Purchase>
+}
+
+/** A compra de cada entrada que o extrato do Estoque mostra (Dia na fábrica, A1-23). */
+@Service
+class StockPurchaseOrigins(private val purchases: PurchaseRepository) : PurchaseOrigins {
+    @Transactional(readOnly = true)
+    override fun of(plant: PlantId, movements: Collection<UUID>): Map<UUID, PurchaseOrigin> =
+        purchases.byMovements(plant, movements).associate { it.movementId to PurchaseOrigin(it.id, it.supplier, it.date) }
 }
 
 /** O preço digitado de cada matéria-prima, um por fábrica. */
@@ -75,6 +90,7 @@ class PurchaseService(
     private val purchases: PurchaseRepository,
     private val prices: MaterialPriceRepository,
     private val stock: MaterialStock,
+    private val catalog: StockCatalog,
     private val plants: PlantLock,
     private val calendar: PlantDirectory,
     private val audit: OperationAudit,
@@ -165,12 +181,14 @@ class PurchaseService(
         plants.lock(plant)
         val purchase = stored(plant, id)
         if (!purchase.reversed) {
-            stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
+            val balance = stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
+            // O histórico de acessos não lê o catálogo: o alvo leva o nome do material (dia na fábrica, R1-10).
+            val material = catalog.find(group, purchase.materialId)?.name.orEmpty()
             audit.record(
                 actor,
                 AuditedOperation.PURCHASE_REVERSAL,
-                "$plant/$id",
-                "${purchase.quantity.value.toPlainString()} de ${purchase.supplier}",
+                "$plant/$id/${auditSegment(material)}",
+                purchase.reversalReason(balance.unitCode),
             )
             events.publishEvent(PurchaseReversed(plant, id))
         }

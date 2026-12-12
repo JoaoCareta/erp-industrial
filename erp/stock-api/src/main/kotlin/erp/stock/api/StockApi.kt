@@ -1,5 +1,6 @@
 package erp.stock.api
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -49,7 +50,24 @@ data class Movement(
     /** Tipo e instante do movimento de origem de um estorno, para o rótulo da origem em qualquer página. */
     val sourceKind: MovementKind? = null,
     val sourceAt: Instant? = null,
+    /** O número da OS de [orderId] ([OrderNumbers]), para a tela dizer `OS-0001` e nunca o identificador. */
+    val orderNumber: Long? = null,
+    /** A compra que gerou a entrada ([PurchaseOrigins]); nula na entrada manual e nos outros movimentos. */
+    val purchase: PurchaseOrigin? = null,
+    /** No estorno, a compra da entrada que ele desfaz, para a origem dizer a compra em qualquer página (dia na fábrica, R1-04). */
+    val sourcePurchase: PurchaseOrigin? = null,
 )
+
+/** A compra de uma entrada do estoque: [id] abre a compra em Compras; [date] é a data da compra, não a do lançamento. */
+data class PurchaseOrigin(val id: UUID, val supplier: String, val date: LocalDate)
+
+/**
+ * Implementado por Compras (ADR 0002): a compra que gerou cada entrada entre [movements] (a chave do movimento no Estoque).
+ * A entrada manual e a de outra fábrica ficam fora do mapa (Dia na fábrica, A1-23).
+ */
+fun interface PurchaseOrigins {
+    fun of(plant: PlantId, movements: Collection<UUID>): Map<UUID, PurchaseOrigin>
+}
 
 /** A reserva que a OS [orderId] devolveu ao livre, com o [number] da OS para a tela ([OrderNumbers]). */
 data class ReservationRelease(val orderId: UUID, val quantity: Quantity, val number: Long? = null)
@@ -288,6 +306,9 @@ interface FinishedStock {
 
     fun inspectReturn(plant: PlantId, product: UUID, good: Int)
 
+    /** Tira os [good] kits que uma inspeção estornada tinha devolvido; recusa se o disponível não cobrir. */
+    fun reverseInspection(plant: PlantId, product: UUID, good: Int)
+
     /** Devolve falso quando a mesma requisição já tinha aberto o estoque com a mesma quantidade. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
 
@@ -295,7 +316,21 @@ interface FinishedStock {
     fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Long
 }
 
-data class Separation(val id: UUID, val quantity: Int, val consumed: Int, val cancelled: Boolean) {
+/**
+ * Separação de peças para [quantity] kits de uma OS, com os [consumed] que saíram dela: os que as conferências levaram e os
+ * [lost], perdidos no roteiro do produto (R2-03, decisão de 11/12/2026). Ela grava o que a OS tinha quando foi feita (R2-07,
+ * fora da resposta da API): [assembledBefore], os kits que a 1ª etapa do roteiro do produto já tinha tomado, e [held], por
+ * peça, as prontas que ela tirou das que a OS guardava; o resto saiu do livre.
+ */
+data class Separation(
+    val id: UUID,
+    val quantity: Int,
+    val consumed: Int,
+    val cancelled: Boolean,
+    @get:JsonIgnore val assembledBefore: Int = 0,
+    @get:JsonIgnore val held: Map<UUID, Int> = emptyMap(),
+    val lost: Int = 0,
+) {
     /** Kits separados que ainda aguardam montagem. */
     fun outstanding() = if (cancelled) 0 else quantity - consumed
 }
@@ -313,11 +348,15 @@ interface AssemblyStock {
 
     fun lockParts(plant: PlantId, parts: Collection<UUID>)
 
-    fun create(plant: PlantId, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor): Separation
+    /** Grava a [separation] da OS com as peças por kit ([parts]). */
+    fun create(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
     fun close(plant: PlantId, order: UUID)
+
+    /** Grava, de cada separação ativa da OS em [lost], os kits perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */
+    fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>)
 
     /** A recontagem compromete apenas o acréscimo aprovado. Uma redução devolve até o volume que esta conferência consumiu. */
     fun receive(plant: PlantId, order: UUID, receipt: UUID, quantity: Int, changeInReceipt: Int = quantity)

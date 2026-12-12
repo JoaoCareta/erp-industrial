@@ -4,6 +4,8 @@ import { byName, useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRe
 import { useApi } from "@erp/shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import {
+  grantableModules,
+  offeredRights,
   profileName,
   toggledIds,
   type Directory,
@@ -11,7 +13,7 @@ import {
   type Team,
   type TeamInput,
 } from "../domain/administration";
-import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
+import { EditorActions, longName, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { formText } from "@erp/shared/ui/forms";
 
 /** Integrantes escolhidos na lista paginada; quem está fora da página continua marcado. */
@@ -66,6 +68,8 @@ function MemberPicker({
   );
 }
 
+const TEAM = "da equipe";
+
 export function TeamEditor({
   directory,
   team,
@@ -79,25 +83,22 @@ export function TeamEditor({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    onSave({ name: formText(data, "name").trim(), sectorId: formText(data, "sector"), rights, memberIds: members });
+    if (longName(formText(data, "name"), TEAM)) return;
+    // Dia na fábrica, A1-09: a equipe vale no setor dela; só vai ao servidor o que vale num setor.
+    const granted = offeredRights(grantableModules(directory, true), rights);
+    onSave({
+      name: formText(data, "name").trim(),
+      sectorId: formText(data, "sector"),
+      rights: granted,
+      memberIds: members,
+    });
   }
   return (
     <form className="ua-form" onSubmit={submit}>
       <fieldset disabled={busy}>
         <legend>{team ? "Editar equipe" : "Criar equipe"}</legend>
         <div className="ua-grid">
-          <label>
-            {"Nome da equipe"}
-            <input
-              required
-              name="name"
-              pattern=".*\S.*"
-              maxLength={128}
-              defaultValue={team?.name}
-              aria-invalid={naming.refused || undefined}
-              onChange={naming.edited}
-            />
-          </label>
+          <NameField label="Nome da equipe" of={TEAM} defaultValue={team?.name} naming={naming} />
           <label>
             {"Setor"}
             <select required name="sector" defaultValue={team?.sectorId ?? ""}>
@@ -116,9 +117,9 @@ export function TeamEditor({
           <h3>Acessos da equipe</h3>
           <p className="ua-hint">
             Para o que cada pessoa pode fazer, prefira os perfis; a equipe indica principalmente o setor em que ela
-            trabalha.
+            trabalha. Os acessos da equipe valem no setor dela: aparecem só os que valem num setor.
           </p>
-          <RightsPicker directory={directory} rights={rights} change={setRights} />
+          <RightsPicker modules={grantableModules(directory, true)} rights={rights} change={setRights} />
         </section>
       </fieldset>
       <EditorActions busy={busy} onCancel={onCancel} label="Salvar equipe" />

@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { ApiError } from "../packages/shared/src/api/http";
+import { DEFAULT_TIME_ZONE, todayIn } from "../packages/shared/src/format/dates";
 
 afterEach(() => {
   cleanup();
@@ -80,9 +81,10 @@ test("o histórico de compras anda para as mais antigas pelo cursor e volta às 
 function refusing(path: string) {
   if (path === "purchases/materials") return [material];
   const query = new URLSearchParams(path.split("?")[1]);
-  if ((query.get("supplier") ?? "").length > 100) throw new ApiError(400, "Busque com até 100 caracteres");
-  if (query.get("id") === "zzz") throw new ApiError(400, "Dados inválidos");
-  if ((query.get("from") ?? "") > (query.get("until") ?? "9")) throw new ApiError(400, "Confira o período");
+  if ((query.get("supplier") ?? "").length > 100) throw new ApiError(400, "Busque com até 100 caracteres.");
+  if (query.get("id") === "zzz") throw new ApiError(400, "Dados inválidos.");
+  if ((query.get("from") ?? "") > (query.get("until") ?? "9"))
+    throw new ApiError(400, "A data inicial não pode ser posterior à data final");
   if (path.startsWith("purchases/summary")) {
     if (query.get("from") === "2025-01-01") throw new ApiError(400, "O período máximo é de 1 ano");
     return { quantity: "10", amount: null, last: null, average: null };
@@ -97,25 +99,52 @@ test("o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras
   });
   const long = "x".repeat(101);
   await field("Pesquisar fornecedor", long);
-  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres.");
   expect(screen.getByLabelText<HTMLInputElement>("Pesquisar fornecedor").value).toBe(long);
+  // Dia na fábrica, A1-27: o filtro recusado fica marcado, como na busca de integrante da equipe; só ele.
+  const marked = () =>
+    ["Pesquisar fornecedor", "Data inicial", "Data final"].filter(
+      (label) => screen.getByLabelText(label).getAttribute("aria-invalid") === "true",
+    );
+  expect(marked()).toEqual(["Pesquisar fornecedor"]);
   expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
   await field("Pesquisar fornecedor", "");
   await field("Material", "mdf");
   expect(await screen.findByText(/Quantidade: 10/)).toBeTruthy();
   await field("Data inicial", "2026-12-10");
   await field("Data final", "2026-12-01");
-  await waitFor(() => expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Confira o período"]));
+  await waitFor(() =>
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([
+      "A data inicial não pode ser posterior à data final",
+    ]),
+  );
+  expect(marked()).toEqual(["Data inicial", "Data final"]);
   await field("Data inicial", "2025-01-01");
   expect((await screen.findByRole("alert")).textContent).toBe("O período máximo é de 1 ano");
+  expect(marked()).toEqual(["Data inicial", "Data final"]);
+  await field("Data inicial", "2026-11-01");
+  await waitFor(() => expect(marked()).toEqual([]));
   expect(screen.getByText(/Serraria/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+});
+
+/** Dia na fábrica, R1-05: o filtro que não acha compra diz isso, como o Histórico de vendas. */
+test("o histórico filtrado sem resultado diz que nenhuma compra foi encontrada", async () => {
+  const api = vi.fn(async (path: string) =>
+    path.includes("supplier=xyz") ? { items: [], next: null } : refusing(path),
+  );
+  renderWithPlant(<PurchasesPage />, { api });
+  expect(await screen.findByText(/Serraria/)).toBeTruthy();
+  expect(screen.queryByText("Nenhuma compra encontrada.")).toBeNull();
+  await field("Pesquisar fornecedor", "xyz");
+  expect(await screen.findByText("Nenhuma compra encontrada.")).toBeTruthy();
+  expect(screen.queryByText(/Serraria/)).toBeNull();
 });
 
 test("a compra aberta por um link que não existe avisa, e o resto de Compras fica de pé", async () => {
   const api = vi.fn(async (path: string) => refusing(path));
   const view = renderWithPlant(<PurchasesPage purchaseId="zzz" />, { api, actions: ["purchases.write"] });
-  expect((await screen.findByRole("alert")).textContent).toBe("Dados inválidos");
+  expect((await screen.findByRole("alert")).textContent).toBe("Dados inválidos.");
   expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
   view.unmount();
   renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });
@@ -215,4 +244,49 @@ test("só a confirmação da última ação fica na tela: a compra registrada e 
     await waitFor(() => expect(screen.getAllByText(/· Estornada/)).toHaveLength(reversals));
     expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
   }
+});
+
+test("a data da compra começa em hoje, no calendário da fábrica, e volta a hoje depois de cada compra", async () => {
+  const puts: unknown[] = [];
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") return void puts.push(body);
+    return path === "purchases/materials" ? [material] : { items: [], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"], timeZone: DEFAULT_TIME_ZONE });
+  const today = todayIn(DEFAULT_TIME_ZONE);
+  const date = async () => (await screen.findByLabelText<HTMLInputElement>("Data da compra", { exact: true })).value;
+  expect(await date()).toBe(today);
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "Serraria");
+  await field("Quantidade comprada", "10");
+  await field("Valor total (R$)", "140");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  await screen.findByText("Registro confirmado.");
+  expect(puts).toEqual([expect.objectContaining({ date: today })]);
+  expect(await date()).toBe(today);
+});
+
+test("o fornecedor acima de 160 caracteres não é cortado em silêncio: a tela diz o limite e marca o campo", async () => {
+  const puts: unknown[] = [];
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") return void puts.push(body);
+    return path === "purchases/materials" ? [material] : { items: [], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  const supplier = await screen.findByLabelText<HTMLInputElement>("Fornecedor", { exact: true });
+  // Sem o maxlength do navegador, o texto colado chega inteiro e a recusa diz o limite.
+  expect(supplier.getAttribute("maxlength")).toBeNull();
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "A".repeat(166));
+  await field("Quantidade comprada", "10");
+  await field("Valor total (R$)", "140");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  expect(await screen.findByText("Fornecedor: até 160 caracteres; o texto tem 166.")).toBeTruthy();
+  expect(supplier.getAttribute("aria-invalid")).toBe("true");
+  expect(supplier.value).toHaveLength(166);
+  expect(puts).toEqual([]);
+  await field("Fornecedor", "A".repeat(160));
+  fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+  await screen.findByText("Registro confirmado.");
+  expect(puts).toEqual([expect.objectContaining({ supplier: "A".repeat(160) })]);
 });

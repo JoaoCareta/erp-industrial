@@ -52,14 +52,7 @@ test("prévia de materiais por linha", () => {
       units,
     )[0].result,
   ).toBe("Material inativo");
-  for (const input of [
-    "",
-    "code,name",
-    header + "\nx,y",
-    header + '\n"abc',
-    header + '\nx,"a"x,PL',
-    header + '\nx,a"b,PL',
-  ]) {
+  for (const input of ["", "code,name", header + '\n"abc', header + '\nx,"a"x,PL', header + '\nx,a"b,PL']) {
     expect(() => compareFile(input, materials, units)).toThrow();
   }
 });
@@ -73,4 +66,35 @@ test("abre e corrige o arquivo de prévia", async () => {
   fireEvent.change(input, { target: { files: [] } });
   fireEvent.change(input, { target: { files: [{ text: async () => header + "\nMAD-01,Madeira,PL" }] } });
   await waitFor(() => expect(view.getByText("Confere")).toBeTruthy());
+});
+
+const COLUMNS = "Esperadas três colunas (código,descrição,unidade)";
+
+test("a linha sem as três colunas fica marcada na prévia, e as outras linhas são conferidas", () => {
+  const rows = compareFile(
+    header + "\nMAD-01,Madeira,PL\nlinha sem vírgulas\nMAD-02,Madeira,PL,extra",
+    materials,
+    units,
+  );
+  expect(rows.map((r) => [r.line, r.result])).toEqual([
+    [2, "Confere"],
+    [3, COLUMNS],
+    [4, COLUMNS],
+  ]);
+});
+
+test("o arquivo que não dá para ler avisa dentro da caixa da prévia, como erro, e não na página", async () => {
+  const run = vi.fn(async (action: () => Promise<void>) => {
+    await action();
+  });
+  const view = render(<MaterialPreview catalogs={async () => [materials, units]} run={run} />);
+  const input = view.getByLabelText(/Arquivo CSV/);
+  fireEvent.change(input, { target: { files: [{ name: "materiais.csv", text: async () => "code,name" }] } });
+  const alert = await view.findByRole("alert");
+  expect(alert.closest("details")?.textContent).toContain("Prévia de materiais");
+  expect(alert.textContent).toBe("materiais.csv: Use o cabeçalho código,descrição,unidade");
+  fireEvent.change(input, { target: { files: [{ name: "materiais.csv", text: async () => header + "\nx,y" }] } });
+  await waitFor(() => expect(view.getByText(COLUMNS)).toBeTruthy());
+  expect(view.queryByRole("alert")).toBeNull();
+  expect(view.getByText("Conferência de materiais.csv")).toBeTruthy();
 });

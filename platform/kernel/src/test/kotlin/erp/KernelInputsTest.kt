@@ -70,7 +70,8 @@ class KernelInputsTest {
         BusinessDate.ordered(today, null)
         BusinessDate.ordered(null, null)
         val reversed = assertThrows<DomainError.Invalid> { BusinessDate.ordered(today, today.minusDays(1)) }
-        assertEquals("Confira o período", reversed.message)
+        // Dia na fábrica, A1-27: a recusa diz o que conferir.
+        assertEquals("A data inicial não pode ser posterior à data final", reversed.message)
     }
 
     @Test fun queryPeriodsMayTouchBothEndsOfTheSupportedRange() {
@@ -90,9 +91,29 @@ class KernelInputsTest {
         }
     }
 
+    /** Dia na fábrica, A2-12: a lista de uma mensagem leva vírgulas e "e" só antes do último, como a faixa da tela. */
+    @Test fun aListInAMessageReadsLikeASentence() {
+        assertEquals("a", Text.series(listOf("a")))
+        assertEquals("a e b", Text.series(listOf("a", "b")))
+        assertEquals("a, b e c", Text.series(listOf("a", "b", "c")))
+    }
+
+    /** Dia na fábrica, R1-11: toda recusa que vai à tela termina com ponto final, uma vez só. */
+    @Test fun aRefusalEndsWithAFullStop() {
+        assertEquals("Login em uso.", Text.sentence("Login em uso"))
+        assertEquals("O cadastro foi alterado. Atualize a ficha.", Text.sentence("O cadastro foi alterado. Atualize a ficha."))
+        assertEquals("Reservadas (disponível: 179 PL).", Text.sentence("Reservadas (disponível: 179 PL)"))
+        assertEquals("Confirma?", Text.sentence("Confirma?"))
+        assertEquals("Pronto!", Text.sentence("Pronto!"))
+    }
+
     @Test fun textDropsControlAndInvisibleCharactersAndLimitsLength() {
         assertEquals("CAT", Text.clean(" C\u0000A\u200BT "))
         assertEquals("Ficha 2", Text.clean("Ficha\u00A02"))
+        // A2-27: o ordinal fica como digitado, e o resto continua em NFKC; a chave segue igual à de "2a".
+        assertEquals("2ª conferência do 1º lote", Text.clean(" 2ª conferência do 1º lote "))
+        assertEquals("ABª", Text.clean("ＡＢª"))
+        assertEquals(Text.key("2a conferencia"), Text.key("2ª conferência"))
         assertEquals("ABC", Text.of("ＡＢＣ", 3) { "x" })
         assertEquals(Text.key("CAT"), Text.key("cát"))
         assertEquals(Text.key("CAT"), Text.key("C\u200BAT"))

@@ -1,9 +1,12 @@
 import React, { useState } from "react";
 import { displayQuantity } from "@erp/shared/format/quantity";
+import { parseDecimal } from "@erp/shared/domain/decimal";
+import { money, moneyText, plusLines } from "@erp/shared/format/money";
+import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
-import { closeOrder } from "../api";
+import { closeOrder, productionPaths } from "../api";
 import type { Consumption, Execution } from "../domain/execution";
 import {
   closureDefaults,
@@ -63,20 +66,68 @@ function ReviewTable({ rows, change }: Readonly<{ rows: ClosureRow[]; change: (i
 }
 
 /**
+ * O custo calculado do encerramento, o custo médio de cada material da OS (dia na fábrica, A2-24) e o serviço reconhecido dos
+ * terceiros, que já está no total (R1-07).
+ */
+type ClosureCost = { total: string; unitCosts: Record<string, string>; service: string };
+
+/** O custo calculado pelo servidor mais a perda digitada pelo custo médio, com duas casas. */
+function withLosses(estimate: ClosureCost, losses: Consumption[] | string): string {
+  const lost = typeof losses === "string" ? [] : losses;
+  const lines = lost.map((line) => ({ quantity: line.quantity, unitCost: estimate.unitCosts[line.materialId] ?? "0" }));
+  return plusLines(estimate.total, lines);
+}
+
+/**
+ * O custo total apurado do intermediário, já com o que o ERP calcula (material baixado ao custo médio, perda do encerramento,
+ * minutos × R$/hora das etapas e serviço dos terceiros, R1-07), que acompanha a perda digitada até a pessoa alterá-lo (dia na
+ * fábrica, A2-24). A parcela do serviço aparece depois que o calculado chega.
+ */
+function ClosureCostField({
+  orderId,
+  losses,
+  typed,
+  type,
+}: Readonly<{ orderId: string; losses: Consumption[] | string; typed: string | null; type: (text: string) => void }>) {
+  const read = useRead<ClosureCost>(useApi(), productionPaths.closureCost(orderId));
+  const cost = read.value && read.value !== "error" ? read.value : null;
+  return (
+    <div className="closure-cost">
+      <label>
+        Custo total apurado (R$)
+        <AmountInput value={typed ?? (cost ? moneyText(withLosses(cost, losses)) : "")} onValue={type} />
+      </label>
+      <small>
+        Calculado pelo ERP: material baixado ao custo médio, perda do encerramento, minutos × R$/hora das etapas e
+        serviço reconhecido dos terceiros{cost && ` (${money(cost.service)})`}.
+      </small>
+    </div>
+  );
+}
+
+/** O custo do intermediário: o campo para quem vê custos; para os outros, o aviso de que o ERP o grava. */
+function OutputCost(props: Readonly<Parameters<typeof ClosureCostField>[0] & { costs: boolean }>) {
+  if (props.costs) return <ClosureCostField {...props} />;
+  return <p>O ERP calcula e grava o custo apurado desta OS ao encerrar.</p>;
+}
+
+/**
  * Encerrar OS (Economia): por material, o previsto, o já baixado, a sobra (a reserva restante menos a perda digitada, que volta ao livre) e a perda,
- * vazia quando não há. Só a perda maior que zero vai ao servidor, que a baixa antes de devolver a reserva. O intermediário
- * continua pedindo o custo total.
+ * vazia quando não há. Só a perda maior que zero vai ao servidor, que a baixa antes de devolver a reserva. No intermediário,
+ * o custo total só vai quando quem vê custos o altera; sem ele, o servidor grava o que calcula ([costs]: a pessoa vê custos).
  */
 export function ClosureReview({
   order,
   defaults,
+  costs,
   done,
-}: Readonly<{ order: Order; defaults: ClosureRow[]; done: () => void }>) {
+}: Readonly<{ order: Order; defaults: ClosureRow[]; costs: boolean; done: () => void }>) {
   const api = useApi();
   const [rows, setRows] = useState(defaults);
+  const [typed, setTyped] = useState<string | null>(null);
   const losses = closureLosses(rows);
+  const totalCost = typed ? parseDecimal(typed) : null;
   const fields: EntryField[] = [{ name: "reason", label: "Motivo do encerramento", maxLength: 500 }];
-  if (order.output) fields.push({ name: "totalCost", label: "Custo total apurado (R$)", kind: "money" });
   function close(body: Record<string, string | number>) {
     const { [LOSSES]: frozen, ...rest } = body;
     const materials = JSON.parse(String(frozen)) as Consumption[];
@@ -94,11 +145,16 @@ export function ClosureReview({
           />
         )}
         {typeof losses === "string" && <p role="alert">{losses}</p>}
+        {order.output && <OutputCost orderId={order.id} losses={losses} typed={typed} type={setTyped} costs={costs} />}
         <EntryForm
           command={"production.close:" + order.id}
           label="Confirmar encerramento"
           fields={fields}
-          capture={(values) => (typeof losses === "string" ? null : { ...values, [LOSSES]: JSON.stringify(losses) })}
+          capture={(values) =>
+            typeof losses === "string"
+              ? null
+              : { ...values, ...(totalCost ? { totalCost } : {}), [LOSSES]: JSON.stringify(losses) }
+          }
           submit={(_, body) => close(body)}
           done={done}
         />

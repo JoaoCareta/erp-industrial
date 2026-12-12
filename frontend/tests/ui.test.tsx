@@ -56,6 +56,20 @@ test("estação de turno identifica o portal e o módulo em uso", async () => {
   expect(menu.getByRole("button", { name: "Engenharia", current: "page" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Engenharia", level: 1 })).toBeTruthy();
 });
+/** Dia na fábrica A1-16: a tela proibida aberta pelo endereço troca o endereço pelo da tela aberta, sem entrada nova. */
+test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que abriu", async () => {
+  window.history.replaceState(null, "", "/?page=sales&saleId=v1");
+  const entries = window.history.length;
+  useFetch(() => []);
+  render(<Workspace token={async () => "jwt"} logout={() => {}} />);
+  const menu = within(await screen.findByRole("navigation", { name: "Menu principal" }));
+  expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
+  await waitFor(() => expect(window.location.search).toBe("?page=team"));
+  expect(window.history).toHaveLength(entries);
+  await click("Engenharia");
+  expect(window.location.search).toBe("?page=engineering");
+  expect(window.history).toHaveLength(entries + 1);
+});
 test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   const logout = vi.fn(),
     token = vi.fn(async () => "jwt");
@@ -147,14 +161,14 @@ test("entrada indisponível e conta suspensa", async () => {
   const token = vi.fn(async () => "jwt");
   token.mockRejectedValueOnce(Error());
   const app = render(<Workspace token={token} logout={() => {}} />);
-  expect(await screen.findByText("Entre novamente")).toBeTruthy();
+  expect(await screen.findByText("Entre novamente.")).toBeTruthy();
   app.unmount();
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response("", { status: 403 })),
   );
   render(<Workspace token={token} logout={() => {}} />);
-  expect(await screen.findByText("Acesso negado")).toBeTruthy();
+  expect(await screen.findByText("Acesso negado.")).toBeTruthy();
 });
 test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 }, async () => {
   const kinds = ["category", "unit", "material", "product", "part"];

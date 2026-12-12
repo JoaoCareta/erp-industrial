@@ -1,30 +1,37 @@
 import React, { useState } from "react";
-import { decimalRefusal, parsePositiveDecimal } from "../domain/decimal";
+import { decimalRefusal, parseDecimal, parsePositiveDecimal } from "../domain/decimal";
 import { AmountInput } from "./AmountInput";
 
 const FORMAT = "Informe uma quantidade positiva com até 12 dígitos inteiros e 2 casas decimais.";
 
 /**
  * Formulário de uma quantidade decimal positiva, que corta a 3ª casa enquanto se digita. Envia o texto canônico, nunca um
- * número de ponto flutuante.
+ * número de ponto flutuante. O zero é recusado com o texto do mínimo de Compras, e a recusa avisa [refused], que tira a
+ * mensagem da ação anterior (Dia na fábrica, A1-28).
  */
 export function DecimalForm({
   label,
   unit,
   action,
   submit,
+  refused,
 }: Readonly<{
   label: string;
   unit: string;
   action: string;
   submit: (quantity: string) => void;
+  refused?: () => void;
 }>) {
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   function save(e: React.FormEvent) {
     e.preventDefault();
     const decimal = parsePositiveDecimal(input);
-    if (decimal === null) return setError(decimalRefusal(input, FORMAT));
+    if (decimal === null) {
+      refused?.();
+      const zero = parseDecimal(input) !== null;
+      return setError(zero ? label + ": informe um valor a partir de 0,01." : decimalRefusal(input, FORMAT));
+    }
     submit(decimal);
   }
   return (

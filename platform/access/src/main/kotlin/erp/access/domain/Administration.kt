@@ -6,6 +6,7 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Login
 import erp.shared.kernel.SectorParameter
+import erp.shared.kernel.Shown
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -122,15 +123,26 @@ data class ProfileInput(
         ensure(trimmedName.length in 1..RECORD_NAME_MAX && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
             "Nome, descrição ou alcance inválido"
         }
+        // Dia na fábrica, A1-11: o perfil sem acesso nenhum não serve a ninguém.
+        ensure(rights.isNotEmpty()) { "Marque ao menos um acesso" }
         rights.forEach(::validatePermissionKey)
+        if (scope == ProfileScope.SECTORS.key) validateSectorRights(rights)
+        validateConsultations(rights)
     }
 
-    /** Dois perfis da fábrica não têm o mesmo nome, sem distinguir maiúsculas. */
-    fun requireFreeName(id: UUID, profiles: List<AdminProfile>) =
-        ensureNoConflict(profiles.none { it.id != id && it.name.equals(trimmedName, ignoreCase = true) }) {
-            "Já existe um perfil com esse nome"
-        }
+    /** Dois perfis da fábrica não têm o mesmo nome, sem contar caixa, acento nem espaço (dia na fábrica, A1-12). */
+    fun requireFreeName(id: UUID, profiles: List<AdminProfile>) {
+        val key = Text.key(trimmedName)
+        ensureNoConflict(profiles.none { it.id != id && Text.key(it.name) == key }) { "Já existe um perfil com esse nome" }
+    }
 }
+
+/** O setor das regras de um perfil por setor no histórico: os setores das equipes da pessoa (dia na fábrica, R1-03). */
+const val TEAM_SECTORS = "@teams"
+
+/** Os direitos do perfil como regras, para o histórico: no alcance `sectors`, valem nos setores das equipes ([TEAM_SECTORS]). */
+fun profileRules(scope: String, rights: Set<String>) =
+    rights.map { PersonRule(it, TEAM_SECTORS.takeIf { scope == ProfileScope.SECTORS.key }, Decision.ALLOW) }
 
 data class AdminProfile(
     val id: UUID,
@@ -144,6 +156,9 @@ data class AdminProfile(
 ) {
     fun replays(input: ProfileInput) = revision == 1 && name == input.trimmedName && description == input.trimmedDescription &&
         scope == input.scope && rights == input.rights
+
+    /** Os direitos como regras, para o histórico ([profileRules]). */
+    fun rules() = profileRules(scope, rights)
 }
 
 data class TeamInput(
@@ -159,6 +174,8 @@ data class TeamInput(
     fun validate(sectors: Set<String>) {
         ensure(trimmedName.length in 1..RECORD_NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
         rights.forEach(::validatePermissionKey)
+        validateSectorRights(rights)
+        validateConsultations(rights)
     }
 
     /** O nome é único no setor sem contar caixa, acento nem espaço nas pontas; a própria equipe não conflita com ela. */
@@ -178,6 +195,7 @@ data class JoiningMember(val managed: Boolean, val administrator: Boolean, val r
     val rules get() = legacyRules(administrator, old)
 }
 
+/** Equipe da fábrica; [memberNames] são os nomes dos integrantes, que o cartão da equipe lista. */
 data class AdminTeam(
     val id: UUID,
     val name: String,
@@ -185,6 +203,7 @@ data class AdminTeam(
     val rights: Set<String>,
     val memberIds: Set<UUID>,
     val revision: Int,
+    val memberNames: List<String> = emptyList(),
 ) {
     /** Uma criação repetida com a mesma ficha devolve a equipe já criada, desde que ela ainda não tenha sido editada. */
     fun replays(input: TeamInput) = revision == 1 && name == input.trimmedName && sectorId == input.sectorId &&
@@ -217,7 +236,8 @@ data class DirectoryView(
 data class AuditEntry(
     val id: Long,
     val at: java.time.Instant,
-    val actorName: String?,
+    /** Quem fez, com "(Removido)" quando a conta já foi removida (dia na fábrica, A1-20). */
+    val actorName: Shown.Account?,
     val action: String,
     val target: String,
     val result: String,
@@ -232,7 +252,7 @@ data class AuditEntry(
  * ou o motivo citam pelo id, inclusive as removidas, e o dos perfis, equipes e setores já excluídos, que a tela não acha mais
  * no diretório (varredura V12).
  */
-data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<String, String> = emptyMap())
+data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<String, Shown> = emptyMap())
 
 private val CITED_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -243,7 +263,7 @@ fun citedIds(entries: List<AuditEntry>): Set<UUID> =
 /** Os setores citados pelo código: o alvo das ações de setor e o setor da regra de acesso (`{pessoa}/stock.open/pintura`). */
 fun citedSectors(entries: List<AuditEntry>): Set<String> = entries.mapNotNull { entry ->
     entry.target.substringAfterLast('/').takeIf {
-        entry.action.startsWith("sector.") || (entry.action == AuditAction.ACCESS_RULE.key && it != "*")
+        entry.action.startsWith("sector.") || (entry.action == AuditAction.ACCESS_RULE.key && it != "*" && it != TEAM_SECTORS)
     }
 }.toSet()
 

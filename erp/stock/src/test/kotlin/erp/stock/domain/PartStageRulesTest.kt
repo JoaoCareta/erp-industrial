@@ -89,10 +89,10 @@ class PartStageRulesTest {
     }
 
     @Test fun systemMovesAreNotManual() {
-        val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK)
+        val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK, PartMoveKind.LEFTOVER)
         assertEquals(system, PartMoveKind.entries.filterNot { it.manual })
         assertEquals(PartMoveKind.GAIN, PartMoveKind.parse("gain"))
-        for (key in listOf("excess", "allocate", "giveBack")) {
+        for (key in listOf("excess", "allocate", "giveBack", "leftover", "partner")) {
             assertEquals("Tipo de movimento inválido", assertThrows<DomainError.Invalid> { PartMoveKind.parse(key) }.message)
         }
         val excess = move(PartMoveKind.EXCESS, 5, "Corte", cost("4"), orderId = order)
@@ -272,6 +272,21 @@ class PartStageRulesTest {
     }
 
     /**
+     * A2-26 (2), decisão de 11/12: a "Sobra da OS" encerrada não mexe no físico (as concluídas do lote e as prontas que a OS
+     * guardava já estão na pronta) e devolve ao oferecível o que ela soma; com ela, o inventário dado à OS volta a se estornar.
+     */
+    @Test fun aClosedOrdersLeftoverIsOfferedWithoutTouchingThePhysical() {
+        val opening = move(PartMoveKind.OPENING, 5)
+        val given = record(record(emptyList(), opening, PartBalance()), move(PartMoveKind.ALLOCATE, 3, orderId = order), PartBalance(5))
+        val left = PartLedger(given).move(move(PartMoveKind.LEFTOVER, 4, orderId = order), PartBalance()).first
+        assertEquals(Triple(4, 0, 0), Triple(left.quantity, left.physical, left.reserved))
+        val events = given + left
+        val moved = events.sumOf { it.physical.toLong() - it.kind.given(it.quantity) }
+        assertEquals(6L, PartStages.offerable(null, free = 9, moved = moved))
+        assertEquals(-5, PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, origin = opening.id), PartBalance(9)).first.physical)
+    }
+
+    /**
      * Revalidação R3C: o histórico diz se o lançamento ainda se estorna, pela mesma regra do [PartLedger]: o manual não estornado,
      * que não é estorno e, na pronta, não leva peças que a reserva automática já deu a uma OS ([ready]).
      */
@@ -385,6 +400,12 @@ class PartStageRulesTest {
         conflict("O excedente deste apontamento já saiu do estoque") {
             PartStages.requireReversible(emptyMap(), excess("Lixa"), mapOf(part to PartBalance(50)), cut)
         }
+        // A2-26: o excedente pronto dado a uma OS aberta já saiu do livre; a recusa diz que ele foi reservado, não que seguiu.
+        val given = listOf(PartStageTotal(part, null, 5, 0, 5))
+        conflict("As peças deste lançamento já foram reservadas para uma OS") {
+            PartStages.requireReversible(mapOf(part to 100L), excess(null), mapOf(part to PartBalance(105, 5)), given)
+        }
+        PartStages.requireReversible(emptyMap(), excess("Dobra"), emptyMap(), cut + given)
     }
     private fun need(quantity: Int, vararg targets: StageTarget) = StockNeed(UUID.randomUUID(), 0, part, quantity, targets.toList())
 

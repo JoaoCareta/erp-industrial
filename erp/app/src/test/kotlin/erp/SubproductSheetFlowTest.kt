@@ -28,6 +28,7 @@ import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.Text
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -99,7 +100,7 @@ class SubproductSheetFlowTest @Autowired constructor(
     private fun ok(result: ResultActionsDsl): String = result.andExpect { status { isOk() } }.andReturn().response.contentAsString
     private fun refused(result: ResultActionsDsl, status: Int, message: String) = result.andExpect {
         status { isEqualTo(status) }
-        jsonPath("$.error") { value(message) }
+        jsonPath("$.error") { value(Text.sentence(message)) }
     }
     private fun publish(): Int {
         val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))

@@ -51,7 +51,7 @@ test("a Gestão abre os lançamentos da expedição e do estorno que somam R$ 32
   const rows = management.getByRole("listitem").filter({ hasText: name });
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: "24/11/2026" })).toContainText("R$ 400,00");
-  await expect(rows.filter({ hasText: "26/11/2026" })).toContainText("R$ -80,00");
+  await expect(rows.filter({ hasText: "26/11/2026" })).toContainText("-R$ 80,00");
   await rows.filter({ hasText: "Estorno comercial" }).getByRole("button").click();
   await expect(detail.getByRole("heading")).toHaveText(name + " · Expedida");
 });

@@ -31,6 +31,7 @@ function personScreen({ directory, admin, person }: ScreenProps & { person?: Per
         key="newPerson"
         directory={directory}
         busy={busy}
+        refusal={admin.refusal("people")}
         onCancel={cancel}
         onSave={(data) => void submit({ kind: "people", mode: "create", data })}
       />
@@ -43,6 +44,7 @@ function personScreen({ directory, admin, person }: ScreenProps & { person?: Per
         directory={directory}
         person={person}
         busy={busy}
+        refusal={admin.refusal("people")}
         onCancel={cancel}
         onSave={(data) => void submit({ kind: "people", mode: "edit", item: person, data })}
       />
@@ -95,6 +97,7 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
         name={team.name}
         kind="teams"
         busy={busy}
+        users={team.memberIds.length}
         confirm={() => void submit({ kind: "teams", mode: "delete", item: team })}
         cancel={cancel}
       />
@@ -143,11 +146,11 @@ export function UserAdministration() {
     refresh();
     setVersion((n) => n + 1);
   });
-  const { message, fault, busy, screen, open } = admin;
+  const { message, fault, reloadable, busy, screen, open } = admin;
   const feedback = message && (
     <div className="ua-feedback" role={fault ? "alert" : "status"} tabIndex={-1} ref={focusFeedback}>
       {message}
-      {fault && (
+      {reloadable && (
         <button
           disabled={busy}
           onClick={() => {

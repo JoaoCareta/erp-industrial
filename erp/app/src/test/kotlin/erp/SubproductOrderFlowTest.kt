@@ -11,15 +11,19 @@ import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockMvc
@@ -45,6 +49,7 @@ class SubproductOrderFlowTest @Autowired constructor(
     val json: ObjectMapper,
     val catalog: CatalogService,
     val parts: PartSheetService,
+    val db: JdbcTemplate,
 ) {
     private val group = GroupId("mundo-eduk")
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
@@ -135,9 +140,12 @@ class SubproductOrderFlowTest @Autowired constructor(
         assertEquals(409, put("$units/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1)).status)
         val choice = read("$units/outsourcing/orders").single { it["id"].stringValue() == id.toString() }
         assertEquals(listOf(listOf("Placa branca pintada", "false")), choice["pieces"].rows("name", "registered"))
+        // A1-42: a OS de subproduto não produz kits, e a tela não oferece o serviço por kit.
+        assertFalse(choice["kits"].booleanValue())
         val dispatch = mapOf(
             "orderId" to id,
             "pieceIndex" to 0,
+            "stepIndex" to 0,
             "quantity" to 1,
             "date" to "2026-12-08",
             "partner" to "Pintura",
@@ -146,6 +154,8 @@ class SubproductOrderFlowTest @Autowired constructor(
         for (unit in listOf("piece", "kit")) {
             assertEquals(409, put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to unit)).status)
         }
+        val kits = put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to "kit")).contentAsString
+        assertTrue(kits.contains("A OS de subproduto não produz kits: envie as peças dela por peça"), kits)
         assertTrue(painted.id.toString() !in ids("$units/planning/products"))
         val capacity = mvc.get("$units/planning/products/${painted.id}/versions/1/capacity") { with(admin) }.andReturn().response
         assertEquals(404, capacity.status)
@@ -239,6 +249,37 @@ class SubproductOrderFlowTest @Autowired constructor(
     }
 
     /**
+     * Dia na fábrica, A2-14 e R2-05: a faixa "Faltam materiais" pergunta pelas OS abertas do subproduto antes de oferecer outra.
+     * Vêm as em rascunho e as liberadas que ainda entregam, da mais nova para a mais antiga, com número, lote, situação e quanto
+     * ainda entregam (o rascunho, o lote; a liberada, o que resta a conferir: 6 − 1 perdida na Pintura − 3 conferidas = 2); a
+     * liberada com tudo conferido, a OS de kits e a de outro produto, não.
+     */
+    @Test fun theOpenOrdersOfASubproductAreListedForTheShortageNotice() {
+        publishSubproduct()
+        publishVillage()
+        prices()
+        val open = "$orders/open?productId=${painted.id}"
+        assertEquals(emptyList<JsonNode>(), read(open).values().toList())
+        ok(put("$orders/${UUID.randomUUID()}", mapOf("productId" to village.id, "version" to 1, "quantity" to 10)))
+        val first = createSubproductOrder(6)
+        stockOf(raw, plate, "6")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$first/release"))
+        val second = createSubproductOrder(2)
+        fun listed() = read(open).values().map { order ->
+            listOf("id", "quantity", "status", "remaining").map { order[it].asString() }
+        }
+        assertEquals(listOf(listOf("$second", "2", "draft", "2"), listOf("$first", "6", "released", "6")), listed())
+        assertTrue(read(open).values().all { it["number"].asLong() > 0 })
+        ok(put("$orders/$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 5, "lost" to 1)))
+        ok(put("$units/costs/internal-orders/$first/estimate", mapOf("unitCost" to "10", "source" to "Ensaio")))
+        ok(put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 3, "lost" to 0)))
+        assertEquals(listOf(listOf("$second", "2", "draft", "2"), listOf("$first", "6", "released", "2")), listed())
+        ok(put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2, "lost" to 0)))
+        assertEquals(listOf(listOf("$second", "2", "draft", "2")), listed())
+    }
+
+    /**
      * Excedente do subproduto (estoque de peças, Peças 5): no meio do roteiro ele só segue, porque não há subproduto pela
      * metade; pronto, entra pela conferência no estoque do próprio subproduto, além do lote. 4 placas mais 2 de excedente: a
      * conferência aceita 6, nunca 7.
@@ -270,5 +311,97 @@ class SubproductOrderFlowTest @Autowired constructor(
         ok(put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 6, "lost" to 0)))
         assertEquals(0, read(receipts)["remaining"].intValue())
         assertEquals("6", read("$units/stock/materials/${painted.id}")["physical"].stringValue())
+    }
+
+    /**
+     * Dia na fábrica, A2-20: antes da estimativa de custo, a conferência avisa que ela falta (`estimateMissing`), para quem
+     * confere saber antes da recusa; registrada, o aviso sai. A placa perdida na pintura não fica como "restante a conferir":
+     * 4 placas, 1 perdida no roteiro, 2 aprovadas e 1 com avaria fecham a conta, e conferir mais uma é recusado.
+     */
+    @Test fun theCheckWarnsOfTheMissingEstimateAndTheRouteLossIsNotLeftToCheck() {
+        publishSubproduct()
+        val id = createSubproductOrder(4)
+        stockOf(raw, plate, "4")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$id/release"))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1)))
+        val receipts = "$orders/$id/finished-receipts"
+        assertEquals(listOf(true, 3), read(receipts).let { listOf(it["estimateMissing"].booleanValue(), it["remaining"].intValue()) })
+        ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "10", "source" to "Ensaio")))
+        assertEquals(false, read(receipts)["estimateMissing"].booleanValue())
+        ok(put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 2, "lost" to 1)))
+        assertEquals(listOf(2, 1, 0), read(receipts).let { b -> listOf("received", "lost", "remaining").map { b[it].intValue() } })
+        assertEquals(409, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1, "lost" to 0)).status)
+    }
+
+    /**
+     * Dia na fábrica, A2-25: cada matéria-prima sai na etapa marcada nela, como o insumo da peça: com 2 placas cortadas, o
+     * corte pede só a placa crua e a pintura, só a tinta.
+     */
+    @Test fun eachStepOfTheSubproductOrderAsksOnlyForItsOwnMaterial() {
+        val route = listOf(RouteStep("Corte"), RouteStep("Pintura"))
+        val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15").copy(step = "Pintura")), route)
+        val path = "$units/subproducts/${painted.id}"
+        ok(post("$path/drafts/${ok(post("$path/drafts", sheet))["id"].stringValue()}/publication", mapOf("revision" to 1)))
+        val id = createSubproductOrder(4)
+        stockOf(raw, plate, "4")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$id/release"))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 2)))
+        val steps = read("$orders/$id/execution")["pieces"].single()["steps"].values()
+        assertEquals(
+            listOf(listOf("Placa crua"), listOf("Tinta branca")),
+            steps.map { step -> step["planned"].values().map { it["name"].stringValue() } },
+        )
+    }
+
+    /** Uma conta da fábrica com só as [keys] na unidade inteira, sem administrar. */
+    private fun person(name: String, vararg keys: String) = UUID.randomUUID().let { id ->
+        val issuer = System.getenv("OIDC_ISSUER")
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)", id, group.value, issuer, id.toString(), name)
+        db.update("insert into user_policy(plant_id,account_id) values('eduk',?)", id)
+        for (key in keys) {
+            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values('eduk',?,?,'allow')", id, key)
+        }
+        jwt().jwt { it.subject(id.toString()).issuer(issuer) }
+    }
+
+    /**
+     * Dia na fábrica, A2-23 e A2-24: ao encerrar a OS de subproduto, o ERP calcula o custo apurado: o material baixado (4 placas
+     * a R$ 39,60 e 0,6 L de tinta a R$ 30,00), os minutos da pintura (4 placas, 3 boas e 1 perdida, × 10 min) a R$ 30,00/h e a
+     * perda do encerramento (0,1 L de tinta): R$ 196,40 antes da perda e R$ 199,40 com ela. Quem vê custos lê o calculado sem a
+     * perda e o custo médio dos materiais, para somar a perda digitada; o PCP, que encerra sem ver custos, não lê o valor nem o
+     * informa, e o encerramento dele grava o calculado. Sem terceiros (a peça do subproduto não vai a eles), o serviço é R$ 0,00.
+     * A OS de kits não tem custo de encerramento a ler (404).
+     */
+    @Test fun closingTheSubproductOrderRecordsTheCalculatedCost() {
+        val painting = RouteStep("Pintura", parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = BigDecimal.TEN)))
+        val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(painting))
+        val path = "$units/subproducts/${painted.id}"
+        ok(post("$path/drafts/${ok(post("$path/drafts", sheet))["id"].stringValue()}/publication", mapOf("revision" to 1)))
+        prices()
+        val id = createSubproductOrder(4)
+        stockOf(raw, plate, "4")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$id/release"))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1)))
+        ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "49.10", "source" to "Ficha do subproduto V1")))
+        val pcp = person("PCP", "orders.open", "orders.close")
+        assertEquals(403, mvc.get("$orders/$id/closure-cost") { with(pcp) }.andReturn().response.status)
+        val estimate = read("$orders/$id/closure-cost")
+        assertEquals(listOf("196.40", "0.00"), listOf(estimate["total"].stringValue(), estimate["service"].stringValue()))
+        publishVillage()
+        val kits = UUID.randomUUID().also { ok(put("$orders/$it", mapOf("productId" to village.id, "version" to 1, "quantity" to 10))) }
+        assertEquals(404, mvc.get("$orders/$kits/closure-cost") { with(admin) }.andReturn().response.status)
+        assertEquals(0, estimate["unitCosts"][paint.id.toString()].asString().toBigDecimal().compareTo(BigDecimal(30)))
+        fun close(body: Map<String, Any>) = mvc.put("$orders/$id/closure") {
+            with(pcp)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(body)
+        }.andReturn().response
+        val closure = mapOf("reason" to "Lote pintado", "materials" to listOf(mapOf("materialId" to paint.id, "quantity" to "0.1")))
+        assertEquals(403, close(closure + ("totalCost" to "150")).status)
+        ok(close(closure))
+        assertEquals("199.40", read("$units/costs/internal-orders/$id")["finalTotal"].stringValue())
     }
 }

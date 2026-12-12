@@ -1370,7 +1370,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo. */
+        /** Estornar um apontamento errado, com board.reverse (Estornar apontamento) no setor da etapa do apontamento, para quem vê a etapa nesse setor no Kanban (board.open) ou em Ordens (orders.open); a resposta vem recortada pela leitura dessa tela, como a do apontamento. As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O excedente que o apontamento pôs no estoque de peças sai dele (movimento reversal com a OS). O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo. */
         put: {
             parameters: {
                 query?: never;
@@ -1418,7 +1418,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description OS ausente nesta unidade ou apontamento ausente nesta OS */
+                /** @description OS ausente nesta unidade (ou fora do alcance de leitura no setor da etapa) ou apontamento ausente nesta OS */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2383,7 +2383,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito com o histórico ou com a chave do lançamento */
+                /** @description Conflito com o histórico ou com a chave do lançamento; a entrada que veio de compra se estorna em Compras */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3901,6 +3901,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/products/{product}/versions/{version}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calcular o kit da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Os materiais e os minutos do kit da versão, como o rascunho os mostrava; pending sempre vazio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KitPreview"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Versão publicada ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/products/{product}/versions/{version}": {
         parameters: {
             query?: never;
@@ -5065,6 +5126,18 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /**
+                             * Format: int64
+                             * @description Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
+                             */
+                            missing?: number | null;
+                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
+                            estimateMissing?: boolean;
+                            /**
+                             * Format: int64
+                             * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
+                             */
+                            produced?: number;
                         };
                     };
                 };
@@ -5147,6 +5220,18 @@ export interface paths {
                             stock: number;
                             /** Format: int32 */
                             lost?: number;
+                            /**
+                             * Format: int64
+                             * @description Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
+                             */
+                            missing?: number | null;
+                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
+                            estimateMissing?: boolean;
+                            /**
+                             * Format: int64
+                             * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
+                             */
+                            produced?: number;
                         };
                     };
                 };
@@ -5627,6 +5712,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/{id}/closure-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Custo que o encerramento do intermediário calcula, sem a perda do encerramento, e o custo médio de cada material da OS */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Material baixado ao custo gravado, minutos × R$/hora das etapas e serviço reconhecido dos terceiros; só para quem vê o custo das OS */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total: string;
+                            unitCosts: {
+                                [key: string]: string;
+                            };
+                            /** @description Serviço reconhecido dos lotes de terceiro da OS (preço unitário × devolvidas), já somado em total */
+                            service: string;
+                        };
+                    };
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica ou sem o custo das OS */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente ou que não abastece um intermediário */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/closure": {
         parameters: {
             query?: never;
@@ -5907,6 +6059,60 @@ export interface paths {
                 };
                 /** @description OS ausente nesta unidade, ou leitura só de alguns setores */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/production-orders/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** As OS abertas (em rascunho ou liberadas) de um subproduto que ainda entregam, com quanto, da mais nova para a mais antiga: a faixa "Faltam materiais" avisa delas e desconta o que entregam antes de oferecer outra OS de subproduto; a liberada com tudo conferido fica de fora. Exige orders.open na unidade inteira. */
+        get: {
+            parameters: {
+                query: {
+                    productId: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OpenOrder"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida na fábrica inteira */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9177,6 +9383,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Estornar a inspeção física lançada errada com sales.read e stock.write */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    dispatch: string;
+                    inspection: string;
+                    event: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        date: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Sale"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Origem ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Saldo, estado ou chave incompatível */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/outsourcing/{key}/supplements/{event}": {
         parameters: {
             query?: never;
@@ -9859,12 +10150,12 @@ export interface components {
          * @description Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).
          * @enum {string}
          */
-        WorkAction: "access.operations" | "admin.open" | "admin.unit" | "board.open" | "board.report" | "board.unit" | "costs.open" | "costs.read" | "costs.simulate" | "costs.simulate.unit" | "costs.unit" | "costs.write" | "costs.write.unit" | "dashboard.data.costs" | "dashboard.data.management" | "dashboard.data.prices" | "dashboard.management" | "dashboard.open" | "dashboard.read" | "dashboard.unit" | "engineering.edit" | "engineering.open" | "engineering.publish" | "engineering.read" | "engineering.unit" | "orders.close" | "orders.correct" | "orders.correct.unit" | "orders.create" | "orders.data.costs" | "orders.open" | "orders.receive" | "orders.release" | "orders.unit" | "outsourcing.open" | "outsourcing.read" | "outsourcing.unit" | "outsourcing.write" | "outsourcing.write.unit" | "planning.open" | "planning.read" | "planning.unit" | "planning.write" | "production.close" | "production.correct" | "production.create" | "production.read" | "production.receive" | "production.release" | "production.report" | "purchases.open" | "purchases.read" | "purchases.unit" | "purchases.write" | "purchases.write.unit" | "sales.open" | "sales.read" | "sales.stock.unit" | "sales.unit" | "sales.write" | "sales.write.unit" | "stock.open" | "stock.read" | "stock.unit" | "stock.write" | "stock.write.unit" | "team.open" | "team.read" | "team.unit";
+        WorkAction: "access.operations" | "admin.open" | "admin.unit" | "board.open" | "board.report" | "board.reverse" | "board.unit" | "costs.open" | "costs.read" | "costs.simulate" | "costs.simulate.unit" | "costs.unit" | "costs.write" | "costs.write.unit" | "dashboard.data.costs" | "dashboard.data.management" | "dashboard.data.prices" | "dashboard.management" | "dashboard.open" | "dashboard.read" | "dashboard.unit" | "engineering.edit" | "engineering.open" | "engineering.publish" | "engineering.read" | "engineering.unit" | "orders.close" | "orders.correct" | "orders.correct.unit" | "orders.create" | "orders.data.costs" | "orders.open" | "orders.receive" | "orders.release" | "orders.unit" | "outsourcing.open" | "outsourcing.read" | "outsourcing.unit" | "outsourcing.write" | "outsourcing.write.unit" | "planning.open" | "planning.read" | "planning.unit" | "planning.write" | "production.close" | "production.correct" | "production.create" | "production.read" | "production.receive" | "production.release" | "production.report" | "purchases.open" | "purchases.read" | "purchases.unit" | "purchases.write" | "purchases.write.unit" | "sales.open" | "sales.read" | "sales.stock.unit" | "sales.unit" | "sales.write" | "sales.write.unit" | "stock.open" | "stock.read" | "stock.unit" | "stock.write" | "stock.write.unit" | "team.open" | "team.read" | "team.unit";
         /**
          * @description Chave do catálogo de permissões: `<módulo>.<ação>` ou `<módulo>.data.<campo>`.
          * @enum {string}
          */
-        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
+        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.reverse" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
         /**
          * @description Operação que a tela de administração oferece.
          * @enum {string}
@@ -9968,6 +10259,8 @@ export interface components {
             revision: number;
             rights: string[];
             memberIds: string[];
+            /** @description Nomes dos integrantes, na ordem de memberIds. */
+            memberNames: string[];
         };
         CreateDirectoryTeam: {
             /** Format: uuid */
@@ -10064,6 +10357,15 @@ export interface components {
             orderNumber?: number;
             /** @description O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS */
             reversible: boolean;
+            /**
+             * Format: date-time
+             * @description Quando o movimento foi lançado, em UTC
+             */
+            createdAt?: string;
+            /** @description Quem lançou; ausente sem stock.data.people e no movimento de sistema sem conta */
+            actorName?: string;
+            /** @description No estorno, o tipo do movimento que ele desfaz; ausente nos demais */
+            originKind?: string;
         };
         /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
         PartEntryPage: {
@@ -10257,6 +10559,8 @@ export interface components {
             fields?: components["schemas"]["PreviewField"][];
             /** @description Falso quando a ação de apontar está bloqueada neste setor. */
             canReport?: boolean;
+            /** @description Falso quando a pessoa vê a etapa mas não estorna o apontamento dela: Estornar apontamento (board.reverse) fora do setor da etapa. Omitido nas demais. */
+            canReverse?: boolean;
             /** @description Peças perdidas na etapa, em inteiro decimal exato. */
             lost: string;
             /** @description Setor gravado na etapa; a etapa antiga, só com o nome, resolve o setor pelo nome */
@@ -10268,6 +10572,8 @@ export interface components {
             excess: string;
             /** @description Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos. */
             fromStock: string;
+            /** @description Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07). */
+            withPartner?: string;
         };
         PlannedMaterial: {
             /** Format: uuid */
@@ -10488,6 +10794,24 @@ export interface components {
             shortage: string;
             /** @description O que as peças livres do estoque que a OS receberia na liberação poupam deste material; zero sem peças e na OS já liberada. */
             spared: string;
+        };
+        OpenOrder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            /**
+             * Format: int32
+             * @description O lote da OS, na unidade do subproduto.
+             */
+            quantity: number;
+            /**
+             * Format: int32
+             * @description O que a OS ainda entrega, na unidade do subproduto: em rascunho, o lote; liberada, o que resta a conferir.
+             */
+            remaining: number;
+            /** @enum {string} */
+            status: "draft" | "released";
         };
         OrderMaterial: {
             /** Format: uuid */
@@ -10745,6 +11069,28 @@ export interface components {
              * @description Instante da origem de um estorno
              */
             sourceAt?: string | null;
+            /**
+             * Format: int64
+             * @description Número da OS de orderId, para a tela dizer OS-0001
+             */
+            orderNumber?: number | null;
+            /** @description A compra que gerou a entrada; nula na entrada manual */
+            purchase?: components["schemas"]["StockPurchaseOrigin"] | null;
+            /** @description No estorno, a compra da entrada que ele desfaz, para a origem dizer a compra em qualquer página */
+            sourcePurchase?: components["schemas"]["StockPurchaseOrigin"] | null;
+        };
+        StockPurchaseOrigin: {
+            /**
+             * Format: uuid
+             * @description Abre a compra em Compras
+             */
+            id: string;
+            supplier: string;
+            /**
+             * Format: date
+             * @description Data da compra, não a do lançamento
+             */
+            date: string;
         };
         StockStatement: {
             physical: components["schemas"]["StockQuantity"];
@@ -10934,6 +11280,8 @@ export interface components {
             unitId: string;
             /** @description Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela */
             perUnit: number;
+            /** @description Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira */
+            step?: string;
         };
         SubproductSheet: {
             /** @description Só matérias-primas, sem repetição; nenhum subproduto entra */
@@ -11209,6 +11557,7 @@ export interface components {
             /** Format: date-time */
             receivedAt?: string | null;
         };
+        /** @description Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada) */
         Correction: {
             /** Format: uuid */
             id: string;
@@ -11228,6 +11577,11 @@ export interface components {
             actor: string;
             /** Format: date-time */
             createdAt: string;
+            /** Format: int64 */
+            orderNumber: number;
+            productName: string;
+            /** Format: int64 */
+            missing: number;
         };
         Recount: {
             /** Format: uuid */
@@ -11294,6 +11648,8 @@ export interface components {
             /** Format: uuid */
             orderId: string;
             pieceIndex?: number;
+            /** @description Etapa da peça feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07). */
+            stepIndex?: number;
             partner: string;
             /** Format: date */
             date: string;
@@ -11425,15 +11781,23 @@ export interface components {
             adjusted: number;
             /**
              * Format: int64
-             * @description Usadas na montagem: consumidas pelas separações, as que a conferência baixa dos kits montados pelo roteiro da própria OS e as baixas manuais de montagem, líquidas dos estornos delas
+             * @description Usadas na montagem: consumidas pelas separações, as dos kits que o roteiro da própria OS montou (conferidos ou, com roteiro do produto, embalados) e as baixas manuais de montagem, líquidas dos estornos delas
              */
             assembled: number;
             /** Format: int64 */
             physical: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e os kits delas ainda não levaram
+             */
             reserved: number;
             /** Format: int64 */
             free: number;
+            /**
+             * Format: int64
+             * @description Livres que a reserva automática oferece às OS: as concluídas no lote de uma OS aberta ficam de fora até o encerramento dela, quando entram como sobra da OS
+             */
+            offered: number;
             /** @description Produtos cuja ficha vigente usa a peça */
             usedIn: components["schemas"]["PartUse"][];
             history: components["schemas"]["PartEntryPage"];
@@ -11603,6 +11967,8 @@ export interface components {
             name: string;
             /** @description A peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
             registered: boolean;
+            /** @description Etapas da peça na OS, na ordem do roteiro; a remessa por peça escolhe a que o terceiro faz (dia na fábrica, R1-07). */
+            steps: string[];
         };
         DispatchOrder: {
             /** Format: uuid */
@@ -11611,6 +11977,8 @@ export interface components {
             number: number;
             productName: string;
             pieces: components["schemas"]["DispatchPiece"][];
+            /** @description A OS produz kits; a de subproduto não, e só manda peças a terceiros. */
+            kits: boolean;
         };
         ValidationError: {
             error: string;
@@ -11686,8 +12054,34 @@ export interface components {
             quantity: number;
             /** Format: int32 */
             adjusted: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Kits inspecionados, sem as inspeções estornadas
+             */
             inspected: number;
+            /** @description Inspeções da remessa; a estornada traz reversedOn */
+            inspections: components["schemas"]["SaleInspection"][];
+            /**
+             * Format: date-time
+             * @description Quando a remessa foi registrada; nulo nas gravadas antes de 11/12/2026
+             */
+            recordedAt?: string | null;
+        };
+        SaleInspection: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            good: number;
+            /** Format: int32 */
+            damaged: number;
+            reason: string;
+            /**
+             * Format: date
+             * @description Data do estorno da inspeção
+             */
+            reversedOn?: string | null;
         };
         Supplement: {
             /** Format: uuid */
@@ -11784,9 +12178,17 @@ export interface components {
             id: string;
             /** Format: int32 */
             quantity: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Kits que saíram da separação: os conferidos e os perdidos no roteiro do produto (lost).
+             */
             consumed: number;
             cancelled: boolean;
+            /**
+             * Format: int32
+             * @description Dos consumidos, os perdidos no roteiro do produto (R2-03): a separação os dá por consumidos.
+             */
+            lost: number;
         };
         AssemblyOrder: {
             /** Format: uuid */
@@ -11796,6 +12198,10 @@ export interface components {
             /** Format: int32 */
             remaining: number;
             separations: components["schemas"]["Separation"][];
+            /** @description Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres (R2-06) */
+            held: {
+                [key: string]: number;
+            };
         };
     };
     responses: never;

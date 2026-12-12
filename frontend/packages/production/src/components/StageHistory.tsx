@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import { pendingCounts } from "../domain/excess";
+import { reportCounts } from "../domain/excess";
 import { consumptionLabel, type Execution, type StageReport } from "../domain/execution";
 import type { WorkTarget } from "../domain/kanban";
 import { ReportReversal } from "./ReportReversal";
@@ -22,14 +22,19 @@ type Props = {
 };
 
 /** A peça e a etapa do apontamento, pelos índices do roteiro da OS. */
-function stageName(work: Execution, report: StageReport) {
+function stageOf(work: Execution, report: StageReport) {
   const piece = work.pieces.find((p) => p.pieceIndex === report.pieceIndex);
-  return [piece?.name, piece?.steps.find((s) => s.stepIndex === report.stepIndex)?.name].filter(Boolean).join(" · ");
+  return { piece, step: piece?.steps.find((s) => s.stepIndex === report.stepIndex) };
+}
+
+function stageName(work: Execution, report: StageReport) {
+  const { piece, step } = stageOf(work, report);
+  return [piece?.name, step?.name].filter(Boolean).join(" · ");
 }
 
 /**
- * Os apontamentos da etapa, ou de toda a OS, do mais recente; quem corrige a OS estorna o apontamento errado, e o estornado
- * fica marcado.
+ * Os apontamentos da etapa, ou de toda a OS, do mais recente; quem tem "Estornar apontamento" no setor da etapa estorna o
+ * apontamento errado (dia na fábrica, A2-15), e o estornado fica marcado.
  */
 export function StageHistory({ work, target, reversed, notice, started, locked = false }: Readonly<Props>) {
   const timeZone = useTimeZone();
@@ -40,8 +45,8 @@ export function StageHistory({ work, target, reversed, notice, started, locked =
     setRefusal(null);
     started();
   };
-  const opensOrders = useAllowed("orders.open", "production.read");
-  const corrects = useAllowed("orders.correct.unit", "production.correct");
+  const reverses = useAllowed("board.reverse", "production.correct");
+  const reversible = (r: StageReport) => reverses && stageOf(work, r).step?.canReverse !== false;
   const reports = target
     ? work.reports.filter((r) => r.pieceIndex === target.pieceIndex && r.stepIndex === target.stepIndex)
     : work.reports;
@@ -57,13 +62,13 @@ export function StageHistory({ work, target, reversed, notice, started, locked =
         <div className="work-event" key={r.requestId}>
           <time dateTime={r.occurredAt}>{formatDateTime(r.occurredAt, timeZone)}</time>
           {!target && <span>{stageName(work, r)}</span>}
-          <strong>{pendingCounts(r)}</strong>
+          <strong>{reportCounts(work, r)}</strong>
           {r.actor && <span>{r.actor}</span>}
           {r.consumption.length > 0 && (
             <small>{r.consumption.map((used) => consumptionLabel(work.materials, used)).join(", ")}</small>
           )}
           {r.reversed && <em>Estornado</em>}
-          {!r.reversed && !locked && opensOrders && corrects && (
+          {!r.reversed && !locked && reversible(r) && (
             <ReportReversal
               orderId={work.orderId}
               report={r}

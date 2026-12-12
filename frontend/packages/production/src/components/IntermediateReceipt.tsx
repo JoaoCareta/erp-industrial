@@ -11,7 +11,15 @@ import type { OutputMaterial } from "../domain/order";
 import { ProductionError } from "./common";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
-type Props = { orderId: string; output: OutputMaterial; canReceive: boolean; refresh: () => void };
+type Props = {
+  orderId: string;
+  output: OutputMaterial;
+  canReceive: boolean;
+  refresh: () => void;
+};
+
+const ESTIMATE_MISSING =
+  "Falta a estimativa de custo desta OS, e sem ela a conferência é recusada. Quem a registra é Custos, no Custeio da produção interna.";
 
 function Totals({ balance, unit }: Readonly<{ balance: InternalBalance; unit: string }>) {
   const rows: [string, number][] = [
@@ -30,6 +38,12 @@ function Totals({ balance, unit }: Readonly<{ balance: InternalBalance; unit: st
       ))}
     </dl>
   );
+}
+
+/** Sem a estimativa, quem confere sabe antes quem a registra, veja ou não o custeio (dia na fábrica, A2-20). */
+function EstimateMissing({ balance, shown }: Readonly<{ balance: InternalBalance; shown: boolean }>) {
+  if (!shown || !balance.estimateMissing || balance.remaining <= 0) return null;
+  return <p className="order-material-note">{ESTIMATE_MISSING}</p>;
 }
 
 /** Uma conferência registrada: "2 C-PL aprovadas · 1 perdida", na unidade do intermediário e no singular com 1. */
@@ -69,6 +83,7 @@ export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Re
       {ready?.b && ready.l ? (
         <>
           <Totals balance={ready.b} unit={output.unitCode} />
+          <EstimateMissing balance={ready.b} shown={canReceive} />
           {canReceive && (
             <EntryArea open={ready.b.remaining > 0}>
               <EntryForm

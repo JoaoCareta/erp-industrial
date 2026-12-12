@@ -2,6 +2,7 @@ package erp.production.application
 
 import erp.access.api.PlantAccess
 import erp.production.api.Execution
+import erp.production.api.ExternalKitBacklog
 import erp.production.api.MaterialCosts
 import erp.production.api.PlannedMaterial
 import erp.production.api.StageReport
@@ -16,6 +17,7 @@ import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.stock.api.AssemblyStock
 import erp.stock.api.StockReservations
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -37,26 +39,33 @@ class ExecutionService(
     private val reservations: StockReservations,
     private val costs: MaterialCosts,
     private val excess: ExcessEntries,
+    private val assembly: AssemblyStock,
+    private val external: ExternalKitBacklog,
+    private val route: SeparatedKitRoute,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
 ) : StageTotals {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun board(plant: PlantId): List<Execution> {
         val byOrder = reports.forOpenOrders(plant)
-        val released = repository.released(plant)
+        val open = repository.released(plant)
+        val separations = assembly.forOrders(plant, open.map { it.id })
+        val released = external.routed(plant, open.map { it.withSeparations(separations.getOrDefault(it.id, emptyList())) })
         val left = reservations.left(plant, released.map { it.id })
         val covered = reservations.covered(plant, released)
         return released.map { RoutingProgress.of(it, byOrder[it.id].orEmpty(), left[it.id].orEmpty(), covered[it.id]) }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun detail(plant: PlantId, id: UUID): Execution =
-        reservations.progress(plant, repository.required(plant, id), reports.forOrder(plant, id))
+    fun detail(plant: PlantId, id: UUID): Execution {
+        val order = external.routed(plant, assembly.separated(plant, repository.required(plant, id)))
+        return reservations.progress(plant, order, reports.forOrder(plant, id))
+    }
 
     /** O previsto exato do apontamento [command] sobre os já gravados, pela conta da baixa automática (o Kanban o mostra). */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun planned(plant: PlantId, id: UUID, command: StageCommand): List<PlannedMaterial> {
-        val order = repository.required(plant, id)
+        val order = external.routed(plant, repository.required(plant, id))
         return PlannedMaterials.named(order, MaterialUse.planned(order, reports.forOrder(plant, id), command))
     }
 
@@ -74,7 +83,7 @@ class ExecutionService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun report(access: PlantAccess, id: UUID, request: UUID, command: StageCommand, wholePlant: Boolean = true): Execution {
         val plant = access.plant
-        val order = repository.required(plant, id, lock = true)
+        val order = external.routed(plant, assembly.separated(plant, repository.required(plant, id, lock = true)))
         val recorded = reports.forOrder(plant, id)
         val before = RoutingProgress.of(order, recorded)
         if (!RoutingProgress.accepts(order, before, request, command)) return reservations.progress(plant, order, recorded)
@@ -85,9 +94,24 @@ class ExecutionService(
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         reservations.consume(access.group, plant, id, request, ReportMaterials.debit(order, materials), access.actor, occurredAt)
         reports.insert(access, id, request, command, materials, occurredAt)
+        val after = reports.forOrder(plant, id)
+        route.lose(plant, order, after)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
-        return reservations.progress(plant, order, reports.forOrder(plant, id))
+        return reservations.progress(plant, order, after)
     }
+}
+
+/** A [order] com os kits que as separações dela puseram no roteiro do produto (A2-31). */
+internal fun AssemblyStock.separated(plant: PlantId, order: ProductionOrder) = order.withSeparations(forOrder(plant, order.id))
+
+/** A [order] com as etapas que terceiros fazem nela (dia na fábrica, R1-07), como o roteiro a lê. */
+internal fun ExternalKitBacklog.routed(plant: PlantId, order: ProductionOrder) = routed(plant, listOf(order)).single()
+
+/** As [orders] com as etapas que terceiros fazem em cada uma (R1-07), numa leitura só; sem OS, nenhuma leitura. */
+internal fun ExternalKitBacklog.routed(plant: PlantId, orders: List<ProductionOrder>): List<ProductionOrder> {
+    if (orders.isEmpty()) return orders
+    val steps = partnerSteps(plant, orders.map { it.id })
+    return orders.map { it.withPartners(steps[it.id].orEmpty()) }
 }
 
 /** O andamento da OS com os apontamentos [recorded] e a reserva que o Estoque ainda guarda para ela. */

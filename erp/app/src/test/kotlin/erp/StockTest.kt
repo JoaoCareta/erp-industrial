@@ -491,7 +491,7 @@ class StockTest @Autowired constructor(
         }
         // ADR 0016: a quantidade digitada tem no máximo duas casas, na entrada e no saldo inicial.
         for (route in listOf("receipts/$entry", "opening/${UUID.randomUUID()}")) {
-            assertEquals("Informe no máximo 2 casas decimais", put("$path/$route", incoming(unit, "1.125"), 400)["error"].stringValue())
+            assertEquals("Informe no máximo 2 casas decimais.", put("$path/$route", incoming(unit, "1.125"), 400)["error"].stringValue())
         }
         put("$path/receipts/$entry", incoming(UUID.randomUUID()), 400)
         val before = get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }

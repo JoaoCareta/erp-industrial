@@ -4,6 +4,9 @@ import { counted } from "@erp/shared/domain/plural";
 import { SectorManager } from "./Sectors";
 import type { Administration } from "./useAdministration";
 
+/** Quem está na equipe, em ordem de nome: o cartão diz quem trabalha nela sem abrir "Editar equipe". */
+const members = (team: Team) => [...team.memberNames].sort((a, b) => a.localeCompare(b, "pt-BR")).join(", ");
+
 export function TeamDirectory({
   directory,
   edit,
@@ -19,7 +22,11 @@ export function TeamDirectory({
         <section className="ua-card" key={team.id}>
           <small>{directory.sectors.find((s) => s.id === team.sectorId)?.name}</small>
           <h3>{team.name}</h3>
-          <p>{team.memberIds.length ? counted(team.memberIds.length, "pessoa", "pessoas") : "Sem integrantes"}</p>
+          <p>
+            {team.memberIds.length
+              ? `${counted(team.memberIds.length, "pessoa", "pessoas")}: ${members(team)}`
+              : "Sem integrantes"}
+          </p>
           <div className="ua-tools">
             {directory.capabilities.includes("teams.write") && (
               <button onClick={() => edit(team)}>Editar equipe</button>

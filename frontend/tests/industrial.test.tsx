@@ -147,9 +147,10 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
             productName: "Kit",
             status: "released",
             pieces: [
-              { name: "Roda", registered: true },
-              { name: "Eixo", registered: false },
+              { name: "Roda", registered: true, steps: ["Corte", "Pintura"] },
+              { name: "Eixo", registered: false, steps: ["Corte"] },
             ],
+            kits: true,
           },
         ]
       : p === "outsourcing/summary"
@@ -165,7 +166,9 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
     await screen.findByText(/Peças da OS sem vínculo com o cadastro não vão a terceiros: OS-0007 · Eixo/),
   ).toBeTruthy();
   expect(screen.queryByRole("option", { name: /Eixo/ })).toBeNull();
-  await field("OS e serviço", "os|0");
+  // R1-07: a remessa por peça escolhe a etapa que o terceiro faz.
+  expect(screen.getByRole("option", { name: "OS-0007 · Kit · Roda · Pintura por peça" })).toBeTruthy();
+  await field("OS e serviço", "os|0|1");
   await field("Terceiro", "Oficina");
   await field("Data de envio", "2026-11-27");
   await field("Quantidade enviada", "100");
@@ -174,6 +177,7 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   await sent(m.fn, "outsourcing/", {
     orderId: "os",
     pieceIndex: 0,
+    stepIndex: 1,
     partner: "Oficina",
     date: "2026-11-27",
     quantity: 100,
@@ -209,7 +213,7 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
   };
   const m = mock((p) =>
     p === "outsourcing/orders"
-      ? [{ id: "os", number: 7, productName: "Vila", pieces: [] }]
+      ? [{ id: "os", number: 7, productName: "Vila", pieces: [], kits: true }]
       : p === "outsourcing/summary"
         ? []
         : page([
@@ -308,7 +312,7 @@ test("reposição recupera a consulta e mostra saldo acima do consumo", async ()
   await field("Material", "mdf");
   await send("Simular reposição");
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
-  expect(await screen.findByText(/Acima do limite/)).toBeTruthy();
+  expect(await screen.findByText(/Saldo suficiente/)).toBeTruthy();
 });
 test("ficha aberta pelo painel simula, separa componentes pela OS e libera o restante", async () => {
   let separated = false;
@@ -336,7 +340,7 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
           orderId: "os",
           orderNumber: 13,
           remaining: separated ? 9 : 10,
-          separations: separated ? [{ id: "sep", quantity: 1, consumed: 0, cancelled: false }] : [],
+          separations: separated ? [{ id: "sep", quantity: 1, consumed: 0, cancelled: false, lost: 0 }] : [],
         },
       ];
     if (method === "PUT") {
@@ -369,14 +373,50 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
   fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
   await field("Kits para simular", "1");
   await send("Simular separação");
-  await screen.findByText("4 kits após separar");
+  await screen.findByText("Capacidade depois de separar: 4 kits");
   expect(fn.mock.calls.some(([, method]) => method === "PUT")).toBe(false);
   await send("Confirmar separação");
   await screen.findByText(/Capacidade de montagem: 4/);
   await field("OS da montagem", "os");
+  // A2-32: cancelar pede confirmação; "Manter separação" não envia nada.
+  const cancellation = () => fn.mock.calls.some(([path]) => path === "planning/orders/os/separations/sep/cancellation");
   await send("Cancelar separação");
+  expect(screen.getByText("As peças de 1 kit ainda não conferido voltam ao saldo livre.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Manter separação", hidden: true }));
+  expect(cancellation()).toBe(false);
+  await send("Cancelar separação");
+  fireEvent.click(screen.getByRole("button", { name: "Liberar saldo", hidden: true }));
   await screen.findByText(/Capacidade de montagem: 5/);
-  expect(fn.mock.calls.some(([path]) => path === "planning/orders/os/separations/sep/cancellation")).toBe(true);
+  expect(cancellation()).toBe(true);
+});
+test("a prévia da separação usa primeiro as peças que a OS guarda, depois as livres (R2-06)", async () => {
+  const fn = vi.fn(async (path: string) => {
+    if (path === "planning/products") return [product];
+    if (path === "stock/materials") return [material];
+    if (path.endsWith("/capacity"))
+      return { kits: 1, parts: [{ partId: "p", name: "Parede", perKit: 4, ready: 12, reserved: 8, free: 4, kits: 1 }] };
+    if (path.endsWith("/orders"))
+      return [{ orderId: "os", orderNumber: 7, remaining: 5, separations: [], held: { p: 8 } }];
+    return { asOf: "2026-11-28T12:00:00Z", rows: [] };
+  });
+  show(<PlanningPage sheet={sheet} />, fn, ["planning.write", "stock.read"]);
+  expect(await screen.findByText(/Capacidade de montagem: 1/)).toBeTruthy();
+  const cell = (label: string) => document.querySelector(`td[data-label="${label}"]`)?.textContent;
+  await field("OS da montagem", "os");
+  await field("Kits para simular", "2");
+  await send("Simular separação");
+  await screen.findByText("Capacidade depois de separar: 1 kit");
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["8→após separar 8", "4→após separar 4"]);
+  expect(screen.getByRole("button", { name: "Confirmar separação" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
+  await field("Kits para simular", "3");
+  await send("Simular separação");
+  await screen.findByText("Capacidade depois de separar: 0 kits");
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["8→após separar 12", "4→após separar 0"]);
+  fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
+  await field("Kits para simular", "5");
+  await send("Simular separação");
+  expect(await screen.findByText("Faltam 8 peças de Parede.")).toBeTruthy();
 });
 test("consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura", async () => {
   let fail = true;
@@ -392,7 +432,7 @@ test("consulta de montagem recupera as OS e permite conferir uma separação can
           orderId: "os",
           orderNumber: 4,
           remaining: 1,
-          separations: [{ id: "s", quantity: 2, consumed: 1, cancelled: true }],
+          separations: [{ id: "s", quantity: 2, consumed: 1, cancelled: true, lost: 0 }],
         },
       ];
     }
@@ -597,6 +637,7 @@ test("correção identifica a conferência por data, conferente e quantidade e e
               orderId: "os",
               prior: 30,
               counted: 28,
+              missing: 1,
               state: "pending",
               reason: "Recontagem",
               createdAt: "2026-11-27T14:05:00.521272Z",
@@ -624,7 +665,11 @@ test("correção identifica a conferência por data, conferente e quantidade e e
   await field("Quantidade recontada", "29");
   await screen.findByText(/Saldo projetado: 0/);
   await field("Quantidade recontada", "28");
-  await screen.findByText(/Faltam 1/);
+  await screen.findByText("Ajuste de -2 kits. Falta 1 kit para conciliar.");
+  // A2-27: a divergência aberta diz o que ficou retido e o que falta.
+  expect(
+    screen.getByText(/A conferência segue com 30 kits até conciliar, e a divergência retém 1 kit do saldo/),
+  ).toBeTruthy();
   await field("Motivo da correção", "Recontagem");
   await send("Confirmar correção");
   await sent(m.fn, "os/corrections/", { receiptId: "rec", revision: 0, counted: 28, reason: "Recontagem" });
@@ -683,7 +728,8 @@ test("corrigir conferência apaga a recusa anterior quando a recontagem muda", a
   await field("Quantidade recontada", "4");
   await field("Motivo da correção", "Recontagem");
   await send("Confirmar correção");
-  expect(await screen.findByText("Operação recusada. " + refusal)).toBeTruthy();
+  // Dia na fábrica, A1-37: a mensagem do servidor ganha o ponto final.
+  expect(await screen.findByText("Operação recusada. " + refusal + ".")).toBeTruthy();
   await field("Quantidade recontada", "3");
   expect(await screen.findByText("Ajuste de -2 kits. Saldo projetado: 3.")).toBeTruthy();
   expect(screen.queryByText(/Operação recusada/)).toBeNull();
@@ -815,7 +861,9 @@ test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Painel",
       Painel: <ShiftDashboard />,
       Correções: <KitRecount orderId="os" refresh={() => {}} />,
     };
-    show(components[name], fn, name === "Planejamento" ? ["stock.read"] : []);
+    // O Painel sem nenhum movimento liberado não consulta o período (Dia na fábrica, A1-44): a compra liberada consulta.
+    const actions: Record<string, Action[]> = { Planejamento: ["stock.read"], Painel: ["purchases.read"] };
+    show(components[name], fn, actions[name] ?? []);
     const retry = (await screen.findAllByRole("button", { name: "Tentar novamente" }))[0];
     const calls = fn.mock.calls.length;
     fireEvent.click(retry);

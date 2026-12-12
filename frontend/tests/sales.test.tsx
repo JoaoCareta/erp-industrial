@@ -258,10 +258,10 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
     adjusted: 0,
     inspected: 0,
   };
-  const shipping = { id: "ship", date: "2026-11-24", quantity: 10, adjusted: 0, inspected: 0 };
+  const shipping = { id: "ship", date: "2026-11-24", quantity: 10, adjusted: 0, inspected: 0, inspections: [] };
   const api = vi.fn(async (path: string, method?: string) => {
     if (method === "PUT") {
-      if (path.includes("adjustments")) shipping.adjusted = 2;
+      if (path.includes("adjustments")) shipping.adjusted = 10;
       else if (path.includes("inspections")) shipping.inspected = 10;
       else {
         row.shipped = 10;
@@ -287,11 +287,12 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
   // Revalidação R2CN01: a venda toda expedida tira o formulário, e a confirmação fica no lugar dele.
   await waitFor(() => expect(screen.queryByLabelText("Kits a expedir")).toBeNull());
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+  // Dia na fábrica, A1-36: a inspeção física cabe nos kits estornados.
   await enter(
-    { "Data do estorno": "2026-11-26", "Kits estornados": "2", "Motivo do estorno": "Ajuste" },
+    { "Data do estorno": "2026-11-26", "Kits estornados": "10", "Motivo do estorno": "Ajuste" },
     "Reconhecer estorno",
   );
-  await screen.findByText(/2 estornados/);
+  await screen.findByText(/10 estornados/);
   await enter(
     { "Data da inspeção": "2026-11-27", Aproveitáveis: "8", Avariados: "2", "Motivo da inspeção": "Devolução" },
     "Registrar inspeção",
@@ -305,7 +306,57 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
     }),
   );
   await waitFor(() => expect(screen.queryByLabelText("Aproveitáveis")).toBeNull());
-  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(3);
+  // Dia na fábrica, R1-09: só a confirmação da última ação fica.
+  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
+});
+
+/** Dia na fábrica, R1-09: na venda selecionada, como em Terceiros (A1-43), só a confirmação da última ação fica. */
+test("o estorno e depois a expedição da venda deixam uma confirmação só, a da expedição", async () => {
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-12-11",
+    quantity: 8,
+    unitPrice: "40.00",
+    total: "320.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 5,
+    adjusted: 0,
+    inspected: 0,
+  };
+  const shipping = { id: "ship", date: "2026-12-11", quantity: 5, adjusted: 0, inspected: 0, inspections: [] };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") {
+      if (path.includes("adjustments")) shipping.adjusted = 2;
+      else Object.assign(row, { shipped: 8, status: "shipped" });
+      return row;
+    }
+    if (path === "sales/products")
+      return [{ productId: "p", name: "Kit", balance: { physical: 30, reserved: 3, available: 27 } }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
+    return path.endsWith("/dispatches") ? [shipping] : [];
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api, actions: shipper });
+  async function enter(values: Record<string, string>, button: string) {
+    for (const [label, value] of Object.entries(values))
+      fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+    fireEvent.submit(
+      checkNotNull((await screen.findByRole("button", { name: button, hidden: true })).closest("form"), "formulário"),
+    );
+  }
+  await enter(
+    { "Data do estorno": "2026-12-11", "Kits estornados": "2", "Motivo do estorno": "Ajuste" },
+    "Reconhecer estorno",
+  );
+  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  await enter({ "Data da expedição": "2026-12-11", "Kits a expedir": "3" }, "Registrar expedição");
+  await waitFor(() => expect(screen.queryByLabelText("Kits a expedir")).toBeNull());
+  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
+  expect(
+    screen.getByRole("button", { name: "Reconhecer estorno", hidden: true }).closest("form")?.textContent,
+  ).not.toContain("Registro confirmado.");
 });
 
 test("cancela uma reserva, recupera a leitura de expedições e explica o histórico legado", async () => {
@@ -420,16 +471,20 @@ test("a busca recusada mostra o motivo do servidor junto do filtro, e o resto de
   const long = "x".repeat(101);
   const api = vi.fn(async (path: string) => {
     if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
-    if (path.startsWith("sales?q=")) throw new ApiError(400, "Busque com até 100 caracteres");
+    if (path.startsWith("sales?q=")) throw new ApiError(400, "Busque com até 100 caracteres.");
     return path === "sales" ? { items: [], next: null } : [];
   });
   renderWithPlant(<SalesPage />, { api, actions: seller });
   const filter = await screen.findByLabelText("Filtrar por produto, canal ou data");
   fireEvent.change(filter, { target: { value: long } });
-  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres.");
   expect(screen.getByLabelText<HTMLInputElement>("Filtrar por produto, canal ou data").value).toBe(long);
+  // Dia na fábrica, R1-11: a busca recusada fica marcada, como em Compras, até a busca valer de novo.
+  expect(filter.getAttribute("aria-invalid")).toBe("true");
   expect(screen.getByRole("table", { name: "Estoque de acabados" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  fireEvent.change(filter, { target: { value: "Vila" } });
+  await waitFor(() => expect(filter.getAttribute("aria-invalid")).toBe("false"));
 });
 
 test("a expedição de 1 kit diz cada número no singular", async () => {
@@ -495,4 +550,296 @@ test("a venda de R$ 0,00 só é enviada como venda grátis depois de confirmada;
   register();
   await waitFor(() => expect(puts).toHaveLength(2));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+/** Dia na fábrica, A1-35: a venda cancelada se distingue no histórico, sem precisar abri-la. */
+test("a venda cancelada aparece marcada como cancelada no histórico", async () => {
+  const valid = {
+    id: "ok",
+    date: "2026-12-11",
+    productId: "p",
+    channel: "Loja própria",
+    quantity: 2,
+    unitPrice: "59.90",
+    total: "119.80",
+    shipped: 0,
+    status: "confirmed",
+  };
+  const cancelled = { ...valid, id: "x", status: "cancelled" };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Quebra-cabeça", balance: { available: 2 } }];
+    return path === "sales" ? { items: [valid, cancelled], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  const rows = await screen.findAllByRole("button", { name: /Loja própria/ });
+  expect(rows.map((row) => row.textContent?.replaceAll(" ", " "))).toEqual([
+    "11/12/2026 · Quebra-cabeça · Loja própria · 2 × R$ 59,90 = R$ 119,80",
+    "11/12/2026 · Quebra-cabeça · Loja própria · 2 × R$ 59,90 = R$ 119,80 · Cancelada",
+  ]);
+  expect(rows.map((row) => row.classList.contains("sale-cancelled"))).toEqual([false, true]);
+});
+
+/** Dia na fábrica, A1-38: o filtro que não acha nada diz isso, em vez de deixar a área vazia. */
+test("o filtro sem resultado diz que nenhuma venda foi encontrada", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
+    if (path.startsWith("sales?q=")) return { items: [], next: null };
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  expect(await screen.findByText("Nenhuma venda registrada.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Filtrar por produto, canal ou data"), { target: { value: "xyz" } });
+  expect(await screen.findByText("Nenhuma venda encontrada.")).toBeTruthy();
+  expect(screen.queryByText("Nenhuma venda registrada.")).toBeNull();
+});
+
+/** Dia na fábrica, R1-08: como as outras recusas de Vendas, a da correção diz o número, marca o campo e não envia. */
+test("a correção do inventário abaixo do comprometido diz o mínimo e marca o saldo inicial correto", async () => {
+  const balance = {
+    opening: 5,
+    produced: 0,
+    sold: 0,
+    physical: 5,
+    reserved: 3,
+    disputed: 0,
+    available: 2,
+    returned: 0,
+  };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return {};
+    if (path === "sales/products") return [{ productId: "p", name: "Quebra-cabeça Mapa do Brasil", balance }];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: ["sales.read", "admin.open"] });
+  fireEvent.click(await screen.findByText("Corrigir inventário inicial"));
+  const values = { "Produto da correção": "p", "Saldo inicial correto": "2", "Motivo da correção": "Contagem errada" };
+  for (const [label, value] of Object.entries(values))
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Corrigir inventário" }));
+  expect(
+    await screen.findByText("As vendas já comprometem 3 kits: o saldo inicial correto é de no mínimo 3."),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Saldo inicial correto").getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+  fireEvent.change(screen.getByLabelText("Saldo inicial correto"), { target: { value: "3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Corrigir inventário" }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith("sales/products/p/opening/correction", "PUT", {
+      quantity: 3,
+      reason: "Contagem errada",
+    }),
+  );
+});
+
+/** Dia na fábrica, A1-37: cada recusa de Vendas diz o número que falta, marca o campo e não envia; a do servidor tem ponto. */
+test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto", async () => {
+  const balance = { opening: 5, produced: 0, sold: 0, physical: 5, reserved: 3, available: 2, returned: 0 };
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-12-11",
+    quantity: 8,
+    unitPrice: "40.00",
+    total: "320.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 5,
+    adjusted: 0,
+    inspected: 0,
+  };
+  const shipping = { id: "ship", date: "2026-12-11", quantity: 5, adjusted: 2, inspected: 0, inspections: [] };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") throw new ApiError(409, "Saldo de acabados insuficiente");
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance }];
+    if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
+    return path.endsWith("/dispatches") ? [shipping] : [];
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api, actions: shipper });
+  const form = (button: string) =>
+    checkNotNull(screen.getByRole("button", { name: button, hidden: true }).closest("form"), button);
+  async function refused(button: string, values: Record<string, string>, field: string, text: string) {
+    for (const [label, value] of Object.entries(values))
+      fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+    fireEvent.submit(form(button));
+    expect(await within(form(button)).findByText(text)).toBeTruthy();
+    expect(screen.getByLabelText(field, { exact: true }).getAttribute("aria-invalid")).toBe("true");
+  }
+  await screen.findByRole("option", { name: "Loja" });
+  await refused(
+    "Registrar venda",
+    { Produto: "p", Canal: "store", Quantidade: "80", "Preço unitário (R$)": "40", Data: "2026-12-11" },
+    "Quantidade",
+    "Saldo de acabados insuficiente: disponível 2 kits.",
+  );
+  await refused(
+    "Registrar inventário",
+    { "Produto do inventário": "p", "Saldo inicial": "10" },
+    "Produto do inventário",
+    "O inventário inicial deste produto já foi registrado (5 kits); a correção é com a administração.",
+  );
+  await refused(
+    "Reconhecer estorno",
+    { "Data do estorno": "2026-12-11", "Kits estornados": "1", "Motivo do estorno": "   " },
+    "Motivo do estorno",
+    "Motivo do estorno: informe um texto.",
+  );
+  await refused(
+    "Registrar inspeção",
+    { "Data da inspeção": "2026-12-11", Aproveitáveis: "0", Avariados: "0", "Motivo da inspeção": "Teste" },
+    "Aproveitáveis",
+    "Informe ao menos 1 kit aproveitável ou avariado.",
+  );
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+  fireEvent.change(screen.getByLabelText("Quantidade", { exact: true }), { target: { value: "2" } });
+  fireEvent.submit(form("Registrar venda"));
+  expect(await screen.findByText("Operação recusada. Saldo de acabados insuficiente.")).toBeTruthy();
+});
+
+test("o cancelamento não aceita data anterior à da venda: diz a data e marca o campo", async () => {
+  const row = {
+    id: "c",
+    productId: "p",
+    date: "2026-12-11",
+    quantity: 2,
+    unitPrice: "59.90",
+    total: "119.80",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 0,
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 0 } }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/c") return row;
+    return [];
+  });
+  renderWithPlant(<SalesPage saleId="c" />, { api, actions: seller });
+  const date = await screen.findByLabelText("Data do cancelamento");
+  expect(date.getAttribute("min")).toBe("2026-12-11");
+  fireEvent.change(date, { target: { value: "2026-12-10" } });
+  fireEvent.submit(
+    checkNotNull(
+      screen.getByRole("button", { name: "Confirmar cancelamento", hidden: true }).closest("form"),
+      "formulário",
+    ),
+  );
+  expect(
+    await screen.findByText("A data do cancelamento não pode ser anterior à data da venda (11/12/2026)."),
+  ).toBeTruthy();
+  expect(date.getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
+test("a venda expedida em parte diz quanto saiu, e cada remessa diz a hora do registro", async () => {
+  const sale = {
+    id: "sale",
+    date: "2026-12-09",
+    productId: "p",
+    channel: "Loja",
+    quantity: 10,
+    shipped: 6,
+    status: "confirmed",
+  };
+  const dispatches = [
+    { id: "old", date: "2026-12-09", quantity: 1, adjusted: 0, inspected: 0, recordedAt: null },
+    { id: "late", date: "2026-12-10", quantity: 2, adjusted: 0, inspected: 0, recordedAt: "2026-12-11T17:56:00Z" },
+    { id: "today", date: "2026-12-11", quantity: 3, adjusted: 0, inspected: 0, recordedAt: "2026-12-11T17:40:00Z" },
+  ];
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales") return { items: [sale], next: null };
+    if (path === "sales/sale") return sale;
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 4 } }];
+    return dispatches;
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api, timeZone: "America/Sao_Paulo" });
+  expect(await screen.findByRole("heading", { name: "Vila · Expedida em parte (6 de 10)" })).toBeTruthy();
+  // A remessa do dia mostra a hora; a lançada com data anterior diz quando foi registrada; a antiga, sem hora gravada, só a data.
+  expect(
+    within(await screen.findByRole("combobox", { name: "Expedição" }))
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual([
+    "09/12/2026 · 1 kit",
+    "10/12/2026 · 2 kits · registrada em 11/12/2026 14:56",
+    "11/12/2026 14:40 · 3 kits",
+  ]);
+});
+
+test("a inspeção cabe só nos kits estornados, e a lançada errada é estornada", async () => {
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-11-23",
+    quantity: 8,
+    unitPrice: "40.00",
+    total: "320.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 5,
+    adjusted: 3,
+    inspected: 2,
+  };
+  const untouched = { id: "none", date: "2026-11-24", quantity: 2, adjusted: 0, inspected: 0, inspections: [] };
+  const returned = {
+    id: "ship",
+    date: "2026-11-24",
+    quantity: 3,
+    adjusted: 3,
+    inspected: 2,
+    inspections: [
+      { id: "wrong", date: "2026-11-25", good: 2, damaged: 0, reason: "Teste sem estorno", reversedOn: null },
+      { id: "old", date: "2026-11-25", good: 1, damaged: 0, reason: "Antiga", reversedOn: "2026-11-26" },
+    ],
+  };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return row;
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 2 } }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
+    return path.endsWith("/dispatches") ? [untouched, returned] : [];
+  });
+  renderWithPlant(<SalesPage saleId="sale" dispatchId="none" />, { api, actions: shipper });
+  expect(
+    await screen.findByText(
+      "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("Inspeção física da devolução")).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "Expedição" }), { target: { value: "ship" } });
+  const form = (button: string) =>
+    checkNotNull(screen.getByRole("button", { name: button, hidden: true }).closest("form"), button);
+  for (const [label, value] of Object.entries({
+    "Data da inspeção": "2026-11-26",
+    Aproveitáveis: "2",
+    Avariados: "0",
+    "Motivo da inspeção": "Retorno",
+  }))
+    fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.submit(form("Registrar inspeção"));
+  expect(
+    await within(form("Registrar inspeção")).findByText(
+      "A inspeção cabe até 1 kit: 3 estornados nesta expedição, 2 já inspecionados.",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Aproveitáveis").getAttribute("aria-invalid")).toBe("true");
+  // As inspeções da remessa aparecem com o que voltou; a estornada diz quando, e só a outra pode ser estornada.
+  expect(screen.getByText("25/11/2026 · 2 aproveitáveis · 0 avariados · Teste sem estorno")).toBeTruthy();
+  expect(screen.getByText("25/11/2026 · 1 aproveitável · 0 avariados · Antiga · estornada em 26/11/2026")).toBeTruthy();
+  expect(screen.getAllByText("Estornar inspeção", { selector: "summary" })).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText("Data do estorno da inspeção", { exact: true }), {
+    target: { value: "2026-11-26" },
+  });
+  fireEvent.change(screen.getByLabelText("Motivo do estorno da inspeção", { exact: true }), {
+    target: { value: "Os kits não voltaram" },
+  });
+  fireEvent.submit(form("Estornar inspeção"));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      expect.stringMatching(/^sales\/sale\/dispatches\/ship\/inspections\/wrong\/reversals\/[\w-]+$/),
+      "PUT",
+      { date: "2026-11-26", reason: "Os kits não voltaram" },
+    ),
+  );
 });

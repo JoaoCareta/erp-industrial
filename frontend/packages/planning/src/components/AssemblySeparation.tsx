@@ -6,11 +6,19 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useNavigate, useAllowed } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths } from "../api";
-import { limitingParts, missingText, shortages, type AssemblyOrder, type Capacity } from "../domain/assembly";
+import {
+  capacityAfter,
+  limitingParts,
+  missingText,
+  shortages,
+  type AssemblyOrder,
+  type Capacity,
+} from "../domain/assembly";
 import { ComponentTable } from "./ComponentTable";
 import { Separations } from "./Separations";
 import "../planning.css";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { negativePartsWarning } from "@erp/shared/domain/partBalance";
 
 type Props = { productId: string; version: string; capacity: Capacity; refresh: () => void };
 
@@ -20,8 +28,8 @@ function SimulationResult(
   const { capacity, simulated, order, clear } = props;
   return (
     <output>
-      <strong>{kits(Math.max(0, capacity.kits - simulated))} após separar</strong>
-      {shortages(capacity, simulated).map(({ part, missing }) => (
+      <strong>Capacidade depois de separar: {kits(capacityAfter(capacity, simulated, order?.held))}</strong>
+      {shortages(capacity, simulated, order?.held).map(({ part, missing }) => (
         <p key={part.partId}>
           {missingText(missing)} de {part.name}.
         </p>
@@ -39,6 +47,9 @@ type FormProps = {
   change: (count: string) => void;
   simulate: () => void;
 };
+
+/** Fora de 1 até o teto de kits de um lançamento, o campo diz a faixa (A2-32: o zero também). */
+const outOfRange = (count: string) => count !== "" && (Number(count) < 1 || Number(count) > KITS_MAX);
 
 /** Kits para simular: inteiro de 1 até o teto de kits de um lançamento, com uma OS escolhida. */
 function SimulationForm({ order, count, input, change, simulate }: Readonly<FormProps>) {
@@ -64,7 +75,7 @@ function SimulationForm({ order, count, input, change, simulate }: Readonly<Form
           onChange={(e) => change(e.target.value)}
         />
       </label>
-      {Number(count) > KITS_MAX && <p role="alert">{KITS_RANGE}</p>}
+      {outOfRange(count) && <p role="alert">{KITS_RANGE}</p>}
       <button type="submit" disabled={!order}>
         Simular separação
       </button>
@@ -72,6 +83,10 @@ function SimulationForm({ order, count, input, change, simulate }: Readonly<Form
     </form>
   );
 }
+
+/** A OS escolhida, com as OS já lidas. */
+const chosen = (orders: AssemblyOrder[] | "error" | null, id: string) =>
+  orders && orders !== "error" ? orders.find((o) => o.orderId === id) : undefined;
 
 /** A simulação usa os saldos da ficha. Só a confirmação compromete peças e identifica a OS no estoque. */
 export function AssemblySeparation({ productId, version, capacity, refresh }: Readonly<Props>) {
@@ -84,7 +99,8 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
   const [simulated, setSimulated] = useState(0);
   const [notice, setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const order = orders.value && orders.value !== "error" ? orders.value.find((o) => o.orderId === selected) : undefined;
+  const order = chosen(orders.value, selected);
+  const warning = negativePartsWarning(capacity.parts.map((p) => ({ name: p.name, physical: p.ready, free: p.free })));
   const clear = (message?: string) => {
     setSimulated(0);
     setCount("");
@@ -95,6 +111,11 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
     <section className="assembly-detail" aria-label="Detalhe de montagem">
       <h2>Capacidade de montagem: {kits(capacity.kits)}</h2>
       <p>Componente limitante · {limitingParts(capacity).join(", ")}</p>
+      {warning && (
+        <p className="field-refusal" role="alert">
+          {warning}
+        </p>
+      )}
       <div className="assembly-work">
         <div>
           {orders.value === "error" ? (
@@ -139,12 +160,12 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
             <button onClick={() => navigate(routes.order(selected))}>Abrir conferências da OS</button>
           )}
         </div>
-        <ComponentTable capacity={capacity} simulated={simulated} />
+        <ComponentTable capacity={capacity} simulated={simulated} held={order?.held} />
       </div>
       {order && (
         <Separations
           order={order}
-          simulated={simulated <= capacity.kits ? simulated : 0}
+          simulated={shortages(capacity, simulated, order.held).length === 0 ? simulated : 0}
           separated={() => clear("Separação confirmada para " + orderNumber(order.orderNumber) + ".")}
           cancelled={() => {
             setNotice("Saldo da separação liberado para montagem.");

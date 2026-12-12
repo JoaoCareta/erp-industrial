@@ -89,6 +89,7 @@ function Sheet(props: Readonly<SheetProps>) {
               busy={channels.busy}
               write={channels.write}
               onPrepareSale={onPrepareSale}
+              openCost={canSeeCosts && canSimulate ? () => setTab("cost") : undefined}
             />
           )}
         </ChannelsLoaded>

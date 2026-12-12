@@ -3,15 +3,22 @@ import { compareFile, type Comparison, type Reference } from "../domain/material
 import type { Run } from "./useRun";
 
 const titles = ["Linha", "Código", "Descrição", "Unidade", "Resultado"];
+const COLUMNS = titles.slice(1, -1);
 
-/** Confere um CSV de materiais contra o cadastro atual. Nada é gravado. */
+/** O que a caixa mostra do último arquivo: as linhas conferidas ou o erro que impediu a leitura. */
+type Read = { file: string; rows: Comparison[] } | { file: string; error: string };
+
+/**
+ * Confere um CSV de materiais contra o cadastro atual. Nada é gravado. O arquivo que não dá para ler avisa aqui, junto do
+ * campo, e não no aviso da página.
+ */
 export function MaterialPreview({
   catalogs,
   run,
 }: Readonly<{ catalogs: () => Promise<[Reference[], Reference[]]>; run: Run }>) {
-  const [rows, setRows] = useState<Comparison[]>([]);
+  const [read, setRead] = useState<Read | null>(null);
   return (
-    <details>
+    <details className="material-preview">
       <summary>Prévia de materiais</summary>
       <p>
         Confere uma planilha de materiais contra o cadastro antes de lançar: cada linha aparece como material novo,
@@ -26,19 +33,24 @@ export function MaterialPreview({
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
-            setRows([]);
+            setRead(null);
             if (file)
-              void run(async () => {
-                const [text, [materials, units]] = await Promise.all([file.text(), catalogs()]);
-                setRows(compareFile(text, materials, units));
-              });
+              void run(() =>
+                Promise.all([file.text(), catalogs()])
+                  .then(([text, [materials, units]]) => compareFile(text, materials, units))
+                  .then(
+                    (rows) => setRead({ file: file.name, rows }),
+                    (error: Error) => setRead({ file: file.name, error: file.name + ": " + error.message }),
+                  ),
+              );
           }}
         />
       </label>
-      {rows.length > 0 && (
+      {read && "error" in read && <p role="alert">{read.error}</p>}
+      {read && "rows" in read && read.rows.length > 0 && (
         <div className="table-scroll">
           <table>
-            <caption>Conferência do arquivo</caption>
+            <caption>Conferência de {read.file}</caption>
             <thead>
               <tr>
                 {titles.map((title) => (
@@ -47,11 +59,11 @@ export function MaterialPreview({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {read.rows.map((row) => (
                 <tr key={row.line}>
                   <td>{row.line}</td>
-                  {row.fields.map((value, index) => (
-                    <td key={titles[index + 1]}>{value}</td>
+                  {COLUMNS.map((title, index) => (
+                    <td key={title}>{row.fields[index] ?? ""}</td>
                   ))}
                   <td>{row.result}</td>
                 </tr>
