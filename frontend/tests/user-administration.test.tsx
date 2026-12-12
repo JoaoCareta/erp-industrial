@@ -64,8 +64,8 @@ const directory = {
       id: "board",
       name: "Kanban",
       bySector: true,
-      actions: [{ key: "board.open", label: "Consultar", bySector: true }],
-      fields: [{ key: "board.data.costs", label: "Custos", bySector: true }],
+      actions: [{ key: "board.open", label: "Consultar", bySector: true, requires: [] }],
+      fields: [{ key: "board.data.costs", label: "Custos", bySector: true, requires: ["board.open"] }],
     },
   ],
 };
@@ -649,7 +649,7 @@ test("num setor o módulo que só abre na unidade inteira não aparece marcado",
     id: "stock",
     name: "Estoque",
     bySector: false,
-    actions: [{ key: "stock.open", label: "Consultar", bySector: false }],
+    actions: [{ key: "stock.open", label: "Consultar", bySector: false, requires: [] }],
   };
   const profiles = [{ ...directory.profiles[0], rights: ["board.data.costs", "stock.open"] }];
   renderWithPlant(<UserAdministration />, {
@@ -672,8 +672,8 @@ test("num setor a ação que só vale na unidade inteira não aparece", async ()
     name: "Ordens de produção",
     bySector: true,
     actions: [
-      { key: "orders.open", label: "Consultar", bySector: true },
-      { key: "orders.create", label: "Criar OS", bySector: false },
+      { key: "orders.open", label: "Consultar", bySector: true, requires: [] },
+      { key: "orders.create", label: "Criar OS", bySector: false, requires: ["orders.open"] },
     ],
     fields: [],
   };
@@ -750,8 +750,8 @@ const wider = {
       name: "Ordens de produção",
       bySector: true,
       actions: [
-        { key: "orders.open", label: "Consultar", bySector: true },
-        { key: "orders.receive", label: "Conferir kits", bySector: false },
+        { key: "orders.open", label: "Consultar", bySector: true, requires: [] },
+        { key: "orders.receive", label: "Conferir kits", bySector: false, requires: ["orders.open"] },
       ],
       fields: [],
     },
@@ -759,7 +759,7 @@ const wider = {
       id: "planning",
       name: "Planejamento",
       bySector: false,
-      actions: [{ key: "planning.open", label: "Consultar", bySector: false }],
+      actions: [{ key: "planning.open", label: "Consultar", bySector: false, requires: [] }],
       fields: [],
     },
   ],
@@ -822,7 +822,7 @@ test.each([
   "em %s, marcar uma ação ou um campo marca o Consultar do módulo, e desmarcar o Consultar tira as ações e os campos",
   async (name, open) => {
     const [kanban] = directory.modules;
-    const report = { key: "board.report", label: "Apontar produção", bySector: true };
+    const report = { key: "board.report", label: "Apontar produção", bySector: true, requires: ["board.open"] };
     const api = server(() => ({ ...directory, modules: [{ ...kanban, actions: [...kanban.actions, report] }] }));
     renderWithPlant(<UserAdministration />, { api });
     fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + name }));
@@ -842,6 +842,50 @@ test.each([
     ]);
   },
 );
+
+/** Terceiro dia, T1-06: o Estoque do catálogo, onde lançar pede os campos do módulo na unidade inteira. */
+const stockModule = {
+  id: "stock",
+  name: "Estoque",
+  bySector: false,
+  actions: [
+    { key: "stock.open", label: "Consultar", bySector: false, requires: [] },
+    {
+      key: "stock.write",
+      label: "Lançar estoque",
+      bySector: false,
+      requires: ["stock.open", "stock.data.costs", "stock.data.people"],
+    },
+  ],
+  fields: [
+    { key: "stock.data.costs", label: "Custos de produção e materiais", bySector: false, requires: ["stock.open"] },
+    { key: "stock.data.people", label: "Nomes dos responsáveis", bySector: false, requires: ["stock.open"] },
+  ],
+};
+const stockBoxes = ["Consultar", "Lançar estoque", "Custos de produção e materiais", "Nomes dos responsáveis"];
+
+/** Terceiro dia, T1-06: a ficha nunca promete o que a tela não dá; o perfil marca junto o que a ação exige. */
+test("no perfil da unidade inteira, Lançar estoque marca os campos que exige, e desmarcar um deles o tira", async () => {
+  const api = server(() => ({ ...directory, modules: [...directory.modules, stockModule] }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
+  fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Compras e estoque" } });
+  fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
+  const box = (label: string) => screen.getByLabelText<HTMLInputElement>("Estoque · " + label);
+  const marked = () => stockBoxes.map((label) => box(label).checked);
+  fireEvent.click(box("Lançar estoque"));
+  expect(marked()).toEqual([true, true, true, true]);
+  fireEvent.click(box("Nomes dos responsáveis"));
+  expect(marked()).toEqual([true, false, true, false]);
+  fireEvent.click(box("Lançar estoque"));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
+  await waitFor(() =>
+    expect(posted(api)[0]?.[2]).toMatchObject({
+      rights: ["stock.open", "stock.data.costs", "stock.write", "stock.data.people"],
+    }),
+  );
+});
 
 /** Dia na fábrica, A1-09: a equipe vale no setor dela e só oferece o que vale num setor. */
 test("a equipe oferece só os acessos que valem num setor", async () => {

@@ -10177,12 +10177,16 @@ export interface components {
                 label: string;
                 /** @description A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada. */
                 bySector: boolean;
+                /** @description As caixas do mesmo módulo que a permissão exige para valer: o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque), os campos do módulo. A tela as marca junto, e o servidor recusa o perfil, a equipe ou a regra pessoal sem elas. */
+                requires: components["schemas"]["PermissionKey"][];
             }[];
             fields: {
                 key: components["schemas"]["PermissionKey"];
                 label: string;
                 /** @description A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada. */
                 bySector: boolean;
+                /** @description As caixas do mesmo módulo que a permissão exige para valer: o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque), os campos do módulo. A tela as marca junto, e o servidor recusa o perfil, a equipe ou a regra pessoal sem elas. */
+                requires: components["schemas"]["PermissionKey"][];
             }[];
             /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
             bySector: boolean;

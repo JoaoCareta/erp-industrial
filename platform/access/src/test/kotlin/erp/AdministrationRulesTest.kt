@@ -197,7 +197,10 @@ class AdministrationRulesTest {
         val named = assertThrows<DomainError.Invalid> {
             ProfileInput("Remessas", scope = "unit", rights = setOf("outsourcing.write")).validate()
         }
-        assertEquals("Marque Consultar remessas em Terceiros para Movimentar remessas", named.message)
+        assertEquals(
+            "Marque Consultar remessas, Custos de produção e materiais e Preços e valores comerciais em Terceiros para Movimentar remessas",
+            named.message,
+        )
         val team = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("board.reverse")).validate(sectors) }
         assertEquals("Marque Consultar em Kanban para Estornar apontamento", team.message)
         TeamInput("Montagem", "corte", setOf("board.open", "board.reverse", "board.data.costs")).validate(sectors)
@@ -207,6 +210,24 @@ class AdministrationRulesTest {
         assertEquals("Marque Consultar em Estoque para Custos de produção e materiais", field.message)
         val teamField = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("board.data.people")).validate(sectors) }
         assertEquals("Marque Consultar em Kanban para Nomes dos responsáveis", teamField.message)
+    }
+
+    /**
+     * Terceiro dia, T1-06: na unidade inteira, a ação que grava registros completos só vale com todos os campos do módulo
+     * (a tela pede `<ação>.unit`); o perfil sem eles é recusado com o nome do que falta.
+     */
+    @Test fun aWholeRecordActionComesWithEveryFieldOfItsModule() {
+        val stock = setOf("stock.open", "stock.write", "stock.data.costs")
+        val keeper = assertThrows<DomainError.Invalid> { ProfileInput("Compras e estoque", scope = "unit", rights = stock).validate() }
+        assertEquals("Marque Nomes dos responsáveis em Estoque para Lançar estoque", keeper.message)
+        ProfileInput("Compras e estoque", scope = "unit", rights = stock + "stock.data.people").validate()
+        val corrector = assertThrows<DomainError.Invalid> {
+            ProfileInput("Supervisor", scope = "unit", rights = setOf("orders.open", "orders.correct")).validate()
+        }
+        assertEquals(
+            "Marque Custos de produção e materiais e Nomes dos responsáveis em Ordens de produção para Corrigir conferência",
+            corrector.message,
+        )
     }
 
     /** Dia na fábrica, R1-03: no histórico, a regra do perfil por setor vale nos setores das equipes, não na unidade inteira. */
@@ -374,8 +395,9 @@ class AdministrationRulesTest {
                 )}"],"revision":3,"memberNames":["Ana"]}],"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
                 """"parameters":[{"kind":"number","name":"Espessura"}]}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[""" +
-                """{"key":"planning.open","label":"Consultar","bySector":false},""" +
-                """{"key":"planning.write","label":"Separar peças para montagem","bySector":false}],"fields":[],"bySector":false}],""" +
+                """{"key":"planning.open","label":"Consultar","bySector":false,"requires":[]},""" +
+                """{"key":"planning.write","label":"Separar peças para montagem","bySector":false,"requires":["planning.open"]}],""" +
+                """"fields":[],"bySector":false}],""" +
                 """"profiles":[{"id":"${uuid(3)}","name":"Líder","description":"Turno","scope":"unit","rights":["planning.open"],""" +
                 """"revision":2,"members":5}]}""",
             json.writeValueAsString(view),

@@ -171,8 +171,9 @@ class PermissionRulesTest {
     }
 
     @Test fun summaryListsGrantedActionsAndWhereTheyHold() {
+        val seller = listOf("sales.open", "sales.write", "sales.data.prices", "sales.data.margin", "sales.data.people").map { on(it) }
         val actor = managed.copy(
-            personal = listOf(on("sales.open"), on("sales.write"), on("orders.open", "a")),
+            personal = seller + on("orders.open", "a"),
             inherited = setOf("orders.open" to "b"),
         )
         val summary = actor.summary().associateBy { it.moduleId }
@@ -219,7 +220,8 @@ class PermissionRulesTest {
             assertEquals(Shown.Reach(listOf("A")), summary.getValue(module).scope, module)
             assertTrue(summary.getValue(module).access.actions.isNotEmpty(), module)
         }
-        val unitWide = managed.copy(personal = listOf(on("stock.open"), on("stock.write"))).summary().single { it.moduleId == "stock" }
+        val keeper = listOf("stock.open", "stock.write", "stock.data.costs", "stock.data.people").map { on(it) }
+        val unitWide = managed.copy(personal = keeper).summary().single { it.moduleId == "stock" }
         assertEquals(EffectiveModule("stock", Shown.Granted(listOf("Consultar", "Lançar estoque")), Shown.Reach(null)), unitWide)
     }
 
@@ -265,8 +267,48 @@ class PermissionRulesTest {
 
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {
         assertEquals("Planejamento", PermissionCatalog.modules.single { it.id == "planning" }.name)
-        val actor = managed.copy(personal = listOf(on("sales.open"), on("sales.write")))
+        val seller = listOf("sales.open", "sales.write", "sales.data.prices", "sales.data.margin", "sales.data.people")
+        val actor = managed.copy(personal = seller.map { on(it) })
         assertEquals(Shown.Granted(listOf("Consultar", "Registrar vendas")), actor.summary().single { it.moduleId == "sales" }.access)
+    }
+
+    /**
+     * Terceiro dia, T1-06: cada caixa diz o que exige para valer. A ação e o campo exigem o Consultar do módulo (R1-02); as
+     * ações das rotas sem projeção (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque) exigem
+     * também todos os campos do módulo, a mesma régua que anuncia `<ação>.unit` à tela.
+     */
+    @Test fun eachOptionSaysWhatItNeedsToHold() {
+        val options = PermissionCatalog.modules.flatMap { it.actions + it.fields }
+        val requires = options.associate { option -> option.key.key to option.requires.map { it.key } }
+        assertEquals(emptyList<String>(), requires["stock.open"])
+        assertEquals(listOf("stock.open"), requires["stock.data.costs"])
+        assertEquals(listOf("orders.open"), requires["orders.receive"])
+        assertEquals(listOf("planning.open"), requires["planning.write"])
+        assertEquals(listOf("stock.open", "stock.data.costs", "stock.data.people"), requires["stock.write"])
+        assertEquals(
+            listOf("orders.correct", "costs.write", "outsourcing.write", "purchases.write", "sales.write", "stock.write"),
+            requires.filterValues { it.size > 1 }.keys.toList(),
+        )
+        for (action in options.filter { it.requires.size > 1 }) {
+            val all = action.requires.map { it.key }.toSet() + action.key.key
+            assertTrue(action.key.key + ".unit" in managed.copy(unitWide = all).advertised(), action.key.key)
+            for (missing in action.requires) {
+                assertFalse(action.key.key + ".unit" in managed.copy(unitWide = all - missing.key).advertised(), missing.key)
+            }
+        }
+    }
+
+    /**
+     * Terceiro dia, T1-06: a ficha só promete a ação que a tela dá. "Lançar estoque" sem "Nomes dos responsáveis" não grava
+     * nada no Estoque (a tela pede `stock.write.unit`), então a ficha diz só "Consultar".
+     */
+    @Test fun theSummaryPromisesOnlyWhatTheScreenGives() {
+        val keeper = managed.copy(unitWide = setOf("stock.open", "stock.write", "stock.data.costs"))
+        assertEquals(Shown.Granted(listOf("Consultar")), keeper.summary().single { it.moduleId == "stock" }.access)
+        val whole = keeper.copy(unitWide = keeper.unitWide + "stock.data.people")
+        assertEquals(Shown.Granted(listOf("Consultar", "Lançar estoque")), whole.summary().single { it.moduleId == "stock" }.access)
+        val reporter = managed.copy(inherited = setOf("board.open" to "a", "board.report" to "a"))
+        assertEquals(Shown.Granted(listOf("Consultar", "Apontar produção")), reporter.summary().single { it.moduleId == "board" }.access)
     }
 
     @Test fun workContextTravelsWithEachUnitItsMenuAndItsRevision() {

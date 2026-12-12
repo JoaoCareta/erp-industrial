@@ -91,8 +91,13 @@ describe("cadastro", () => {
       id: "board",
       name: "Kanban",
       bySector: true,
-      actions: ["open", "report", "reverse"].map((a) => ({ key: "board." + a, label: a, bySector: true })),
-      fields: [{ key: "board.data.costs", label: "Custos", bySector: true }],
+      actions: ["open", "report", "reverse"].map((a) => ({
+        key: "board." + a,
+        label: a,
+        bySector: true,
+        requires: a === "open" ? [] : ["board.open"],
+      })),
+      fields: [{ key: "board.data.costs", label: "Custos", bySector: true, requires: ["board.open"] }],
     };
     expect(toggledRight(board, ["x"], "board.report")).toEqual(["x", "board.report", "board.open"]);
     expect(toggledRight(board, ["board.open"], "board.report")).toEqual(["board.open", "board.report"]);
@@ -102,6 +107,44 @@ describe("cadastro", () => {
     expect(toggledRight(board, [], "board.open")).toEqual(["board.open"]);
     const all = ["board.open", "board.report", "board.reverse", "board.data.costs", "x"];
     expect(toggledRight(board, all, "board.open")).toEqual(["x"]);
+  });
+
+  /**
+   * Terceiro dia, T1-06: na unidade inteira, "Lançar estoque" só vale com os campos do Estoque; marcá-la marca o que ela
+   * exige, e desmarcar um campo exigido a tira.
+   */
+  test("a ação que grava registros completos marca junto os campos que exige, e desmarcar um deles a tira", () => {
+    const stock: AccessModule = {
+      id: "stock",
+      name: "Estoque",
+      bySector: false,
+      actions: [
+        { key: "stock.open", label: "Consultar", bySector: false, requires: [] },
+        {
+          key: "stock.write",
+          label: "Lançar estoque",
+          bySector: false,
+          requires: ["stock.open", "stock.data.costs", "stock.data.people"],
+        },
+      ],
+      fields: ["costs", "people"].map((f) => ({
+        key: "stock.data." + f,
+        label: f,
+        bySector: false,
+        requires: ["stock.open"],
+      })),
+    };
+    const whole = ["stock.write", "stock.open", "stock.data.costs", "stock.data.people"];
+    expect(toggledRight(stock, [], "stock.write")).toEqual(whole);
+    expect(toggledRight(stock, ["stock.open", "stock.data.costs"], "stock.write")).toEqual([
+      "stock.open",
+      "stock.data.costs",
+      "stock.write",
+      "stock.data.people",
+    ]);
+    expect(toggledRight(stock, whole, "stock.data.people")).toEqual(["stock.open", "stock.data.costs"]);
+    expect(toggledRight(stock, whole, "stock.write")).toEqual(["stock.open", "stock.data.costs", "stock.data.people"]);
+    expect(toggledRight(stock, whole, "stock.open")).toEqual([]);
   });
 });
 
@@ -169,7 +212,7 @@ describe("regras de acesso", () => {
 
   /** Revalidação R3AN01: num setor só aparecem as ações e os campos que valem no setor. */
   test("num setor só aparecem as permissões que valem por setor", () => {
-    const option = (key: string, bySector: boolean) => ({ key, label: key, bySector });
+    const option = (key: string, bySector: boolean) => ({ key, label: key, bySector, requires: [] });
     const orders = {
       id: "orders",
       name: "Ordens",

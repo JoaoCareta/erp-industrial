@@ -2,9 +2,19 @@ package erp.access.domain
 
 import erp.access.api.Permission
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Text
 
-/** Permissão do catálogo. [bySector]: vale num setor; as demais só valem em todos os setores da unidade (revalidação R3AN01). */
-data class PermissionOption(val key: Permission, val label: String, val bySector: Boolean = key in SECTOR_KEYS)
+/**
+ * Permissão do catálogo. [bySector]: vale num setor; as demais só valem em todos os setores da unidade (revalidação R3AN01).
+ * [requires]: as caixas do mesmo módulo que ela exige para valer, que a tela marca junto (dia na fábrica, R1-02; terceiro
+ * dia, T1-06).
+ */
+data class PermissionOption(
+    val key: Permission,
+    val label: String,
+    val bySector: Boolean = key in SECTOR_KEYS,
+    val requires: List<Permission> = emptyList(),
+)
 
 /**
  * Módulo do catálogo. [bySector]: abre por setor (o menu exige só a consulta); os demais só abrem na unidade inteira (o
@@ -39,6 +49,19 @@ private val SECTOR_KEYS = SECTOR_OPENS + setOf(
 )
 
 /**
+ * Ações cujas rotas devolvem registros completos, sem projeção (`UnitProjectionGuard`): na unidade inteira, só valem com
+ * todos os campos do módulo, e a tela só as oferece com `<ação>.unit` (B3, A4; terceiro dia, T1-06).
+ */
+private val WHOLE_RECORD_ACTIONS = setOf(
+    Permission.ORDERS_CORRECT,
+    Permission.COSTS_WRITE,
+    Permission.OUTSOURCING_WRITE,
+    Permission.PURCHASES_WRITE,
+    Permission.SALES_WRITE,
+    Permission.STOCK_WRITE,
+)
+
+/**
  * Catálogo de permissões da administração de usuários. Cada módulo tem ações (`<módulo>.<ação>`) e campos protegidos
  * (`<módulo>.data.<campo>`). As ações antigas (`production.read`, `costs.read`...) são traduzidas por [canonical] e [legacy].
  */
@@ -51,14 +74,25 @@ object PermissionCatalog {
         "management" to "Valores de gestão",
     )
 
-    /** As ações vêm com o rótulo da tela; os campos, na ordem dada, com o nome de [fieldNames]. */
-    private fun module(name: String, fields: List<Permission>, vararg actions: Pair<Permission, String>) = PermissionModule(
-        actions.first().first.module,
-        name,
-        actions.map { PermissionOption(it.first, it.second) },
-        fields.map { PermissionOption(it, fieldNames.getValue(it.key.substringAfterLast('.'))) },
-        actions.first().first in SECTOR_OPENS,
-    )
+    /**
+     * As ações vêm com o rótulo da tela; os campos, na ordem dada, com o nome de [fieldNames]. A consulta é a primeira ação:
+     * as demais e os campos a exigem, e as [WHOLE_RECORD_ACTIONS] exigem também os campos.
+     */
+    private fun module(name: String, fields: List<Permission>, vararg actions: Pair<Permission, String>): PermissionModule {
+        val consult = actions.first().first
+        fun requires(key: Permission) = when (key) {
+            consult -> emptyList()
+            in WHOLE_RECORD_ACTIONS -> listOf(consult) + fields
+            else -> listOf(consult)
+        }
+        return PermissionModule(
+            consult.module,
+            name,
+            actions.map { PermissionOption(it.first, it.second, requires = requires(it.first)) },
+            fields.map { PermissionOption(it, fieldNames.getValue(it.key.substringAfterLast('.')), requires = requires(it)) },
+            consult in SECTOR_OPENS,
+        )
+    }
 
     val modules = listOf(
         module(
@@ -140,11 +174,18 @@ object PermissionCatalog {
 
     val keys = options.keys
 
-    /** O módulo de cada ação que não é a consulta dele e de cada campo; a consulta é a primeira ação do módulo. */
-    private val consulting = modules.flatMap { module -> (module.actions.drop(1) + module.fields).map { it.key.key to module } }.toMap()
+    private val moduleOf = modules.flatMap { module -> (module.actions + module.fields).map { it.key.key to module } }.toMap()
 
-    /** O módulo cuja consulta a ação ou o campo [key] exige; nulo para a própria consulta (dia na fábrica, R1-02). */
-    fun consultedBy(key: String): PermissionModule? = consulting[key]
+    /**
+     * A recusa da ação ou do campo [key] que vale sem o que exige ([PermissionOption.requires]), com o nome do que falta, ou
+     * nula quando [granted] tem tudo (dia na fábrica, R1-02; terceiro dia, T1-06).
+     */
+    fun unmet(key: String, granted: (String) -> Boolean): String? {
+        val option = options[key] ?: return null
+        val missing = option.requires.filterNot { granted(it.key) }
+        if (missing.isEmpty()) return null
+        return "Marque ${Text.series(missing.map { label(it.key) })} em ${moduleOf.getValue(key).name} para ${option.label}"
+    }
 
     /** A permissão [key] vale num setor; a que não vale tem nome para a recusa. */
     fun bySector(key: String): Boolean = options[key]?.bySector == true

@@ -34,14 +34,14 @@ fun validateSectorRights(rights: Collection<String>) {
 }
 
 /**
- * Dia na fábrica, R1-02: no perfil e na equipe, cada ação e cada campo de um módulo vêm com a consulta dele (`<módulo>.open`).
- * Sem ela o módulo não abre, e a ação ou o campo prometido não vale para ninguém.
+ * No perfil e na equipe, cada ação e cada campo de um módulo vêm com o que exigem ([PermissionOption.requires]): a consulta
+ * do módulo (dia na fábrica, R1-02) e, nas ações que gravam registros completos, os campos do módulo (terceiro dia, T1-06).
+ * Sem isso a ação ou o campo prometido não vale para ninguém.
  */
-fun validateConsultations(rights: Collection<String>) {
+fun validateRequirements(rights: Collection<String>) {
     for (key in rights) {
-        val module = PermissionCatalog.consultedBy(key) ?: continue
-        val consult = module.actions.first()
-        ensure(consult.key.key in rights) { "Marque ${consult.label} em ${module.name} para ${PermissionCatalog.label(key)}" }
+        val refusal = PermissionCatalog.unmet(key) { it in rights }
+        ensure(refusal == null) { refusal.orEmpty() }
     }
 }
 
