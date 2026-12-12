@@ -21,6 +21,7 @@ import {
   fromStockNote,
   lostAmount,
   pendingCounts,
+  reversalText,
   splitReport,
 } from "../packages/production/src/domain/excess";
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
@@ -596,6 +597,32 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(excessWarning({ ...counts, excess: 0 }, last)).toBe("");
     expect(excessWarning(null, last)).toBe("");
     expect(excessWarning(counts, { ...last, lot: null })).toBe("");
+  });
+
+  /**
+   * Terceiro dia, T2-07: o estorno devolve à etapa o lote do apontamento; o excedente volta à etapa aonde chegou, e na
+   * primeira, onde nasceu, ele se desfaz: a janela não diz mais que 40 voltam quando a etapa volta a ter 20.
+   */
+  test("o aviso do estorno separa o lote do excedente", () => {
+    const report = { pieceIndex: 0, stepIndex: 0, quantity: 20, consumption: [] };
+    expect(reversalText(report)).toBe("O estorno devolve 20 peças à etapa e o consumo ao estoque.");
+    expect(reversalText({ ...report, quantity: 0, lost: 1 })).toBe(
+      "O estorno devolve 1 peça à etapa e o consumo ao estoque.",
+    );
+    expect(reversalText({ ...report, excess: 20 })).toBe(
+      "O estorno devolve 20 peças à etapa, desfaz o excedente de 20 peças e devolve o consumo ao estoque.",
+    );
+    expect(reversalText({ ...report, quantity: 0, excess: 3, excessLost: 1 })).toBe(
+      "O estorno desfaz o excedente de 4 peças e devolve o consumo ao estoque.",
+    );
+    expect(reversalText({ ...report, quantity: 0, excessLost: 1 })).toBe(
+      "O estorno desfaz o excedente de 1 peça e devolve o consumo ao estoque.",
+    );
+    const later = { ...report, stepIndex: 1, quantity: 1000, lost: 2, excess: 5 };
+    expect(reversalText(later)).toBe("O estorno devolve 1.002 peças e 5 de excedente à etapa e o consumo ao estoque.");
+    expect(reversalText({ ...later, quantity: 0, lost: 0, excessLost: 1 })).toBe(
+      "O estorno devolve 6 de excedente à etapa e o consumo ao estoque.",
+    );
   });
 
   const card = (available: string, excess: string, finished = false) => {

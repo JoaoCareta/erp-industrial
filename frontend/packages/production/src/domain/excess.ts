@@ -81,6 +81,29 @@ export function excessWarning(counts: ReportCounts | null, { lot, last, next, ch
   return "Você informou " + amount(total) + " " + pluralOf(total, "peça", "peças") + ": " + list.format(parts) + ".";
 }
 
+/** `1 peça`, `20 peças`. */
+const pieces = (n: number) => amount(n) + " " + pluralOf(n, "peça", "peças");
+
+/**
+ * Terceiro dia, T2-07: o que o estorno faz com as peças do apontamento. O lote (concluídas e perdidas) volta à etapa; o
+ * excedente volta à etapa aonde chegou, mas na primeira, onde nasceu, ele se desfaz: "O estorno devolve 20 peças à etapa,
+ * desfaz o excedente de 20 peças e devolve o consumo ao estoque.".
+ */
+export function reversalText({ stepIndex, quantity, lost = 0, excess = 0, excessLost = 0 }: ReportData): string {
+  const lot = quantity + lost;
+  const extra = excess + excessLost;
+  if (stepIndex > 0 || !extra) {
+    const back = [lot ? pieces(lot) : "", extra ? amount(extra) + " de excedente" : ""].filter(Boolean);
+    return "O estorno devolve " + list.format(back) + " à etapa e o consumo ao estoque.";
+  }
+  const undone = lot ? ["devolve " + pieces(lot) + " à etapa"] : [];
+  return (
+    "O estorno " +
+    list.format([...undone, "desfaz o excedente de " + pieces(extra), "devolve o consumo ao estoque"]) +
+    "."
+  );
+}
+
 /**
  * Para onde o excedente da etapa pode ir: [last] é a última etapa da peça (entra pronto no estoque) e [next] o nome da etapa
  * seguinte, quando o setor a vê.

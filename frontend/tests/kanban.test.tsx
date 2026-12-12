@@ -1045,7 +1045,8 @@ test("o histórico da etapa mostra o excedente do apontamento que se estorna", a
   const history = await screen.findByRole("region", { name: "Apontamentos da etapa" });
   expect(within(history).getByText("0 peças + 3 excedente · segue · 1 excedente perdida")).toBeTruthy();
   await click("Estornar");
-  expect(screen.getByText(/O estorno devolve 4 peças à etapa e o consumo ao estoque/)).toBeTruthy();
+  // Terceiro dia, T2-07: no corte, onde o excedente nasce, o estorno o desfaz em vez de devolvê-lo à etapa.
+  expect(screen.getByText("O estorno desfaz o excedente de 4 peças e devolve o consumo ao estoque.")).toBeTruthy();
 });
 
 /** Varredura V12: o previsto decimal abre no campo com vírgula, como o operador digita, e vai ao servidor com ponto. */
