@@ -12,6 +12,7 @@ import {
   isNegative,
   openOrderText,
   perUnit,
+  releasedShortages,
   shortageText,
   stillMissing,
   subproductOrders,
@@ -51,11 +52,7 @@ function SubproductOrder({ line: m }: Readonly<{ line: SubproductLine }>) {
       ))}{" "}
       {lot > 0 && (
         <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, lot))}>
-          {(orders.length ? "Criar outra OS de subproduto (" : "Criar OS de subproduto (") +
-            integerFormat.format(lot) +
-            " " +
-            m.unitCode +
-            ")"}
+          {`${orders.length ? "Criar outra OS" : "Criar OS"} de subproduto (${integerFormat.format(lot)} ${m.unitCode})`}
         </button>
       )}
     </li>
@@ -77,8 +74,9 @@ function SubproductOrders({ items }: Readonly<{ items: DraftShortage[] }>) {
 }
 
 /**
- * Aviso de falta (composição, 5.5): os materiais que o saldo livre da fábrica não cobre; na OS, com o atalho do 6.3. Antes da
- * liberação, o material com estoque negativo tem o aviso de que a entrada cobre primeiro o negativo, e o atalho soma essa parte.
+ * Aviso de falta (composição, 5.5): os materiais que o saldo livre da fábrica não cobre; na OS, com o atalho do 6.3. O material
+ * com estoque negativo tem o aviso de que a entrada cobre primeiro o negativo, e o atalho soma essa parte, antes e depois da
+ * liberação (terceiro dia, T2-10).
  */
 function ShortageNotice({ items, actions }: Readonly<{ items: DraftShortage[]; actions: boolean }>) {
   const canCreate = usePermission("production.create");
@@ -97,6 +95,13 @@ function ShortageNotice({ items, actions }: Readonly<{ items: DraftShortage[]; a
       {actions && canCreate && <SubproductOrders items={items} />}
     </section>
   );
+}
+
+/** A falta gravada na liberação, com o disponível de agora: o negativo segue somado, como no rascunho (terceiro dia, T2-10). */
+function ReleasedShortage({ shortages, orderId }: Readonly<{ shortages: DraftShortage[]; orderId: string }>) {
+  const rows = useRead<MaterialAvailability[]>(useApi(), shortages.length ? productionPaths.materials(orderId) : null);
+  if (rows.value === null) return null;
+  return <ShortageNotice items={releasedShortages(shortages, rows.value)} actions />;
 }
 
 /** O aviso antes de criar a OS, sem o atalho: a OS ainda não existe. */
@@ -200,7 +205,7 @@ export function OrderMaterials({
         <h2 className="order-label">Materiais da ordem</h2>
         {!hasMaterials && <p>Esta ficha não exige reserva de material.</p>}
         {draft && Array.isArray(availability.value) && <ShortageNotice items={missing(availability.value)} actions />}
-        {order.status === "released" && <ShortageNotice items={order.shortages ?? []} actions />}
+        {order.status === "released" && <ReleasedShortage shortages={order.shortages ?? []} orderId={order.id} />}
         {order.status !== "draft" && hasMaterials ? (
           <Reserved order={order} progress={progress} summary={summary} />
         ) : (

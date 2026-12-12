@@ -102,7 +102,7 @@ test("a OS liberada com falta da placa pintada cria a OS de subproduto com a fal
 
 /**
  * Com o estoque da placa em -2 PL, a entrada cobre primeiro o negativo: a falta continua a da OS (10 PL, nunca acima do
- * necessário), o aviso diz que o estoque está negativo e o atalho pede 12 PL. A OS liberada não traz o disponível.
+ * necessário), o aviso diz que o estoque está negativo e o atalho pede 12 PL. A OS liberada lê o disponível de agora (T2-10).
  */
 test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de subproduto", async () => {
   const negative = [{ ...availability[0], available: "-2", shortage: "10" }];
@@ -114,6 +114,20 @@ test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de
     within(notice).getByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
   ).toBeTruthy();
   expect(await within(materials).findByRole("button", { name: "Criar OS de subproduto (12 PL)" })).toBeTruthy();
+});
+
+/**
+ * Terceiro dia, T2-10: liberada com falta, a OS segue lendo o disponível de agora. Com a placa em -2 PL e a OS-0003 que ainda
+ * entrega 2 PL, a faixa diz o mesmo que dizia em rascunho: o aviso do negativo e o atalho pela falta inteira, 3,5 + 2 − 2 = 4 PL.
+ */
+test("a OS liberada com falta segue somando o estoque negativo no atalho, como no rascunho", async () => {
+  opened = [{ id: "pintura-1", number: 3, quantity: 2, status: "released", remaining: 2 }];
+  portal(order, undefined, [{ ...availability[0], available: "-2", shortage: "10" }]);
+  const shortage = await within(await openOrder()).findByRole("region", { name: "Faltam materiais" });
+  expect(
+    await within(shortage).findByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
+  ).toBeTruthy();
+  expect(await within(shortage).findByRole("button", { name: "Criar outra OS de subproduto (4 PL)" })).toBeTruthy();
 });
 
 test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece", async () => {
