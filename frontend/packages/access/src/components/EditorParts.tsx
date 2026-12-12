@@ -28,33 +28,44 @@ export function EditorActions({
 /** O limite do servidor para o nome do setor, da equipe e do perfil. */
 const RECORD_NAME_MAX = 128;
 
-/** O nome acima do limite, avisado ao digitar e sem cortar (dia na fábrica, A1-02 e R1-01); [of] é "do setor", "da equipe"... */
-export function longName(name: string, of: string) {
+/**
+ * O que impede salvar o nome do setor, da equipe ou do perfil ([of] é "do setor", "da equipe"...): acima do limite,
+ * avisado ao digitar e sem cortar (dia na fábrica, A1-02 e R1-01), ou, depois de tentar salvar ([tried]), em branco ou só
+ * com espaços, dito pela tela e não pela bolha do navegador (terceiro dia, T1-03).
+ */
+export function nameProblem(name: string, of: string, tried = true) {
   const length = name.trim().length;
-  return length > RECORD_NAME_MAX ? `Use até ${RECORD_NAME_MAX} caracteres no nome ${of} (tem ${length}).` : "";
+  if (length > RECORD_NAME_MAX) return `Use até ${RECORD_NAME_MAX} caracteres no nome ${of} (tem ${length}).`;
+  return tried && !length ? `Informe o nome ${of}.` : "";
 }
 
 /**
- * O nome da equipe ou do perfil fica inteiro no campo; o longo demais marca o campo desde a digitação, e quem salva confere
- * [longName] antes de enviar. A recusa do servidor ([naming]) também marca, até o nome mudar.
+ * O nome da equipe ou do perfil fica inteiro no campo; o longo demais marca o campo desde a digitação, e o vazio depois de
+ * tentar salvar ([tried]); quem salva confere [nameProblem] antes de enviar. A recusa do servidor ([naming]) também marca,
+ * até o nome mudar.
  */
 export function NameField({
   label,
   of,
   defaultValue = "",
   naming,
-}: Readonly<{ label: string; of: string; defaultValue?: string; naming: { refused: boolean; edited: () => void } }>) {
+  tried,
+}: Readonly<{
+  label: string;
+  of: string;
+  defaultValue?: string;
+  naming: { refused: boolean; edited: () => void };
+  tried: boolean;
+}>) {
   const [name, setName] = useState(defaultValue);
-  const problem = longName(name, of);
+  const problem = nameProblem(name, of, tried);
   const problemId = useId();
   return (
     <div>
       <label>
         {label}
         <input
-          required
           name="name"
-          pattern=".*\S.*"
           defaultValue={defaultValue}
           aria-invalid={naming.refused || !!problem || undefined}
           aria-describedby={problem ? problemId : undefined}

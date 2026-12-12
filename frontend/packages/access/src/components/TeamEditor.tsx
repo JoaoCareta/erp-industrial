@@ -13,7 +13,7 @@ import {
   type Team,
   type TeamInput,
 } from "../domain/administration";
-import { EditorActions, longName, NameField, RightsPicker, type EditorProps } from "./EditorParts";
+import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { formText } from "@erp/shared/ui/forms";
 
 /** Integrantes escolhidos na lista paginada; quem está fora da página continua marcado. */
@@ -80,10 +80,12 @@ export function TeamEditor({
 }: Readonly<EditorProps<TeamInput> & { team?: Team; naming: { refused: boolean; edited: () => void } }>) {
   const [rights, setRights] = useState(team?.rights ?? []);
   const [members, setMembers] = useState(team?.memberIds ?? []);
+  const [tried, setTried] = useState(false);
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    if (longName(formText(data, "name"), TEAM)) return;
+    setTried(true);
+    if (nameProblem(formText(data, "name"), TEAM)) return;
     // Dia na fábrica, A1-09: a equipe vale no setor dela; só vai ao servidor o que vale num setor.
     const granted = offeredRights(grantableModules(directory, true), rights);
     onSave({
@@ -98,7 +100,7 @@ export function TeamEditor({
       <fieldset disabled={busy}>
         <legend>{team ? "Editar equipe" : "Criar equipe"}</legend>
         <div className="ua-grid">
-          <NameField label="Nome da equipe" of={TEAM} defaultValue={team?.name} naming={naming} />
+          <NameField label="Nome da equipe" of={TEAM} defaultValue={team?.name} naming={naming} tried={tried} />
           <label>
             {"Setor"}
             <select required name="sector" defaultValue={team?.sectorId ?? ""}>

@@ -1,23 +1,20 @@
 import React, { useId, useState } from "react";
 import type { Administration } from "./useAdministration";
-import { longName } from "./EditorParts";
+import { nameProblem } from "./EditorParts";
 
-/** O que impede o nome: longo demais (avisado ao digitar, sem cortar) ou, depois de tentar cadastrar, vazio. */
-function nameProblem(name: string, tried: boolean) {
-  return longName(name, "do setor") || (tried && !name.trim() ? "Informe o nome do setor." : "");
-}
+const SECTOR = "do setor";
 
 /** Cadastro do setor: a recusa da tela ou do servidor marca o campo até o nome mudar. */
 export function NewSector({ admin }: Readonly<{ admin: Administration }>) {
   const [name, setName] = useState("");
   const [office, setOffice] = useState(false);
   const [tried, setTried] = useState(false);
-  const problem = nameProblem(name, tried);
+  const problem = nameProblem(name, SECTOR, tried);
   const problemId = useId();
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setTried(true);
-    if (nameProblem(name, true)) return;
+    if (nameProblem(name, SECTOR)) return;
     // A recusa mantém o nome para corrigir ou reenviar com a mesma chave.
     if (
       !(await admin.submit({ kind: "sectors", mode: "create", data: { name: name.trim(), productionStep: !office } }))

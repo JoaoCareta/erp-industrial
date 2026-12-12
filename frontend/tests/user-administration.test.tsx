@@ -1214,6 +1214,37 @@ test.each([
   },
 );
 
+/**
+ * Terceiro dia, T1-03: o nome em branco ou só com espaços é recusado pela tela, com a frase do sistema e o campo marcado,
+ * como o do setor; nada da bolha do navegador ("Corresponda ao formato solicitado").
+ */
+test.each([
+  ["em branco", "equipes", "Editar equipe", "Nome da equipe", "Salvar equipe", "da equipe", ""],
+  ["só com espaços", "equipes", "Editar equipe", "Nome da equipe", "Salvar equipe", "da equipe", "    "],
+  ["em branco", "perfis", "Criar perfil", "Nome do perfil", "Salvar perfil", "do perfil", ""],
+  ["só com espaços", "perfis", "Criar perfil", "Nome do perfil", "Salvar perfil", "do perfil", "    "],
+])(
+  "o nome %s em %s é recusado pela tela, com a frase e o campo marcado",
+  async (_blank, screenName, open, label, save, of, typed) => {
+    const api = server();
+    renderWithPlant(<UserAdministration />, { api });
+    fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + screenName }));
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    if (screenName === "perfis") fireEvent.click(screen.getByLabelText("Kanban · Consultar"));
+    const name = screen.getByLabelText<HTMLInputElement>(label);
+    fireEvent.change(name, { target: { value: typed } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: save }));
+    expect(screen.getByRole("alert").textContent).toBe(`Informe o nome ${of}.`);
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(name.validity.valid).toBe(true);
+    expect(posted(api)).toEqual([]);
+    fireEvent.change(name, { target: { value: "Acabamento" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(name.getAttribute("aria-invalid")).toBeNull();
+  },
+);
+
 /** Dia na fábrica A1-03 e A1-04: excluir o setor e tirá-lo das etapas (ou devolvê-lo) pedem confirmação com o efeito. */
 test("excluir o setor e mudar a marca de etapa da produção só gravam depois de confirmar", async () => {
   const sectors = [
