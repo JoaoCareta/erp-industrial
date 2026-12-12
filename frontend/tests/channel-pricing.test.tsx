@@ -760,6 +760,45 @@ test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal 
     expect(name().getAttribute("aria-invalid")).toBe("true");
   }
 });
+/** Terceiro dia, Q1-04: o nome do canal não é cortado em silêncio aos 70 caracteres, e o vazio dá a frase, não a bolha. */
+test("o nome do canal acima de 70 caracteres fica inteiro: a frase diz o limite, o campo fica marcado e nada é enviado", async () => {
+  const { api } = fixture();
+  await openProduct();
+  click("Configurar canais");
+  await screen.findByRole("button", { name: "Adicionar canal" });
+  click("Adicionar canal");
+  const name = () => screen.getByLabelText<HTMLInputElement>("Nome do canal");
+  const patches = () => api.mock.calls.filter(([, method]) => method === "PATCH");
+  const refusal = "Informe um nome de até 70 caracteres.";
+  change("Nome do canal", "x".repeat(130));
+  expect(name().value).toHaveLength(130);
+  expect(name().getAttribute("maxlength")).toBeNull();
+  expect(screen.getByRole("alert").textContent).toBe(refusal);
+  expect(name().getAttribute("aria-invalid")).toBe("true");
+  click("Adicionar e habilitar");
+  expect(patches()).toHaveLength(0);
+  change("Nome do canal", "x".repeat(71));
+  expect(screen.getByRole("alert").textContent).toBe(refusal);
+  change("Nome do canal", "x".repeat(70));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(name().getAttribute("aria-invalid")).toBe("false");
+  click("Adicionar e habilitar");
+  await waitFor(() => expect(patches()).toHaveLength(1));
+});
+test("o nome do canal vazio dá a frase da tela, sem a bolha do navegador", async () => {
+  const { api } = fixture();
+  await openProduct();
+  click("Configurar canais");
+  await screen.findByRole("button", { name: "Adicionar canal" });
+  click("Adicionar canal");
+  const name = screen.getByLabelText<HTMLInputElement>("Nome do canal");
+  // Sem o `required` do navegador o campo vazio é válido para ele, e quem recusa é a tela.
+  expect(name.validity.valid).toBe(true);
+  click("Adicionar e habilitar");
+  expect(screen.getByRole("alert").textContent).toBe("Informe o nome do canal.");
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.stringMatching(/^costs\/channels\//), "PATCH", expect.anything());
+});
 test("o nome que o servidor recusa por repetido (outro canal gravado agora) diz o motivo e marca o campo", async () => {
   const { api } = fixture();
   await openProduct();
