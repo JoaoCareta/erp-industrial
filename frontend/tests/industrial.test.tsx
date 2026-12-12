@@ -664,7 +664,9 @@ test("correção identifica a conferência por data, conferente e quantidade e e
   await field("Quantidade recontada", "28");
   await screen.findByText("Ajuste de -2 kits. Falta 1 kit para conciliar.");
   // A2-27: a divergência aberta diz o que ficou retido e o que falta.
-  expect(screen.getByText(/A conferência segue com 30 kits até conciliar, e a divergência retém 2 kits/)).toBeTruthy();
+  expect(
+    screen.getByText(/A conferência segue com 30 kits até conciliar, e a divergência retém 1 kit do saldo/),
+  ).toBeTruthy();
   await field("Motivo da correção", "Recontagem");
   await send("Confirmar correção");
   await sent(m.fn, "os/corrections/", { receiptId: "rec", revision: 0, counted: 28, reason: "Recontagem" });

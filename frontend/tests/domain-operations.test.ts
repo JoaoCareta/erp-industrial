@@ -417,9 +417,18 @@ describe("divergência aberta", () => {
   test("diz o que falta, na prévia, na linha da correção e na conferência que entra", () => {
     expect(lacking(1)).toBe("Falta 1 kit");
     expect(lacking(3)).toBe("Faltam 3 kits");
+    // R2-08: retém o que o saldo cobre da redução; retido e falta somam a redução.
     expect(pendingText({ prior: 11, counted: 5, missing: 1 })).toBe(
-      "A conferência segue com 11 kits até conciliar, e a divergência retém 6 kits do saldo do produto. " +
+      "A conferência segue com 11 kits até conciliar, e a divergência retém 5 kits do saldo do produto. " +
         "Falta 1 kit no saldo para conciliar.",
+    );
+    expect(pendingText({ prior: 11, counted: 0, missing: 1 })).toBe(
+      "A conferência segue com 11 kits até conciliar, e a divergência retém 10 kits do saldo do produto. " +
+        "Falta 1 kit no saldo para conciliar.",
+    );
+    expect(pendingText({ prior: 3, counted: 0, missing: 3 })).toBe(
+      "A conferência segue com 3 kits até conciliar, e o saldo do produto não tem kit para a divergência reter. " +
+        "Faltam 3 kits no saldo para conciliar.",
     );
     expect(pendingText({ prior: 11, counted: 5, missing: 0 })).toContain("O saldo já cobre a divergência: concilie.");
     expect(receiptNote(null)).toBe("");

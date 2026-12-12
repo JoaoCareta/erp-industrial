@@ -16,15 +16,21 @@ export type Correction = {
 /** "Falta 1 kit" ou "Faltam N kits". */
 export const lacking = (count: number) => (count === 1 ? "Falta " : "Faltam ") + kits(count);
 
-/** A divergência aberta: a conferência segue com o que tinha, o saldo retém a redução e diz o que falta para conciliar. */
+/**
+ * A divergência aberta: a conferência segue com o que tinha, o saldo retém o que cobre da redução e diz o que falta para
+ * conciliar; retido e falta somam a redução (R2-08).
+ */
 export function pendingText(correction: Pick<Correction, "prior" | "counted" | "missing">): string {
+  const missing = Math.max(0, correction.missing);
+  const retained = correction.prior - correction.counted - missing;
   const held =
     "A conferência segue com " +
     kits(correction.prior) +
-    " até conciliar, e a divergência retém " +
-    kits(correction.prior - correction.counted) +
-    " do saldo do produto. ";
-  if (correction.missing > 0) return held + lacking(correction.missing) + " no saldo para conciliar.";
+    " até conciliar, e " +
+    (retained > 0
+      ? "a divergência retém " + kits(retained) + " do saldo do produto. "
+      : "o saldo do produto não tem kit para a divergência reter. ");
+  if (missing > 0) return held + lacking(missing) + " no saldo para conciliar.";
   return held + "O saldo já cobre a divergência: concilie.";
 }
 
