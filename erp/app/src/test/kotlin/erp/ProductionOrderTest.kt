@@ -1279,14 +1279,23 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
         assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
-        // Revalidação da V12: o estorno do movimento cita o material e a quantidade, sem o id do movimento.
+        // Revalidação da V12: o estorno do movimento cita o material e a quantidade, sem o id do movimento; com a unidade
+        // (dia na fábrica, R1-10).
+        val unitCode = db.queryForObject("select code from catalog_item where id=?", String::class.java, unit.toString())
         assertEquals(
-            listOf("Estorno do movimento de Placa de MDF: -10.000000"),
+            listOf("Estorno do movimento de Placa de MDF: -10.000000 $unitCode"),
             db.queryForList(
                 "select reason from access_audit where action='stock.reverse' and target like ?",
                 String::class.java,
                 "$plant/$material/%",
             ),
+        )
+        // Dia na fábrica, R1-10: o estorno da compra diz o material no alvo e a quantidade com a unidade no motivo.
+        val reversed = "$plant/${second.substringAfterLast('/')}"
+        assertEquals(
+            listOf("$reversed/Placa de MDF" to "10 $unitCode de Madeireira"),
+            db.queryForList("select target,reason from access_audit where action='purchasing.reverse' and target like ?", "$reversed/%")
+                .map { it["target"] to it["reason"] },
         )
     }
 
@@ -2047,6 +2056,13 @@ class ProductionOrderTest @Autowired constructor(
         val cancellation = mapOf("date" to "2026-11-23")
         put("$cancelled/cancellation", cancellation)
         put("$cancelled/cancellation", cancellation)
+        // Dia na fábrica, R1-10: o cancelamento diz o produto e o canal no alvo do histórico de acessos.
+        val audited = "$plant/${cancelled.substringAfterLast('/')}"
+        assertEquals(
+            listOf("$audited/Carrinho de madeira/Loja" to "10 kits em 2026-11-23"),
+            db.queryForList("select target,reason from access_audit where action='sales.cancel' and target like ?", "$audited/%")
+                .map { it["target"] to it["reason"] },
+        )
         put("$cancelled/dispatches/${UUID.randomUUID()}", shipped, 409)
         stock(listOf(21, 0, 21))
         assertEquals("0.00", totals("2026-11-23")["total"].stringValue())

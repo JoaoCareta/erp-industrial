@@ -623,6 +623,13 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
                 jsonPath("$.memberNames") { isEmpty() }
                 jsonPath("$.revision") { value(2) }
             }
+        // Dia na fábrica, R1-10: "Alterou equipe" diz o que mudou, o setor e os integrantes.
+        val reasons = db.queryForList(
+            "select reason from access_audit where action='team.update' and target=? order by id",
+            String::class.java,
+            "eduk/$team",
+        )
+        assertEquals("sector=corte → pintura;members=$id → ", reasons.last())
         mvc.get("$path/people/$id") { with(principal(admin)) }.andExpect { jsonPath("$.revision") { value(3) } }
         verifyNoInteractions(identity)
     }

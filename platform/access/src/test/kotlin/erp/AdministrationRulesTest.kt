@@ -38,6 +38,7 @@ import erp.access.domain.requireRevision
 import erp.access.domain.requireSectorUnused
 import erp.access.domain.ruleChanges
 import erp.access.domain.staleRecord
+import erp.access.domain.teamChanges
 import erp.access.domain.validatePermissionKey
 import erp.access.domain.validateRules
 import erp.shared.kernel.DomainError
@@ -214,6 +215,16 @@ class AdministrationRulesTest {
                 profileRules(ProfileScope.SECTORS.key, setOf("board.open")),
             ),
         )
+    }
+
+    /** Dia na fábrica, R1-10: "Alterou equipe" diz o que mudou: nome, setor e integrantes, só o que mudou. */
+    @Test fun aTeamEditRecordsWhatChanged() {
+        val first = UUID.randomUUID()
+        val saved = AdminTeam(team, "Pintura de apoio", "pintura", setOf(key), setOf(first), 3)
+        val moved = TeamInput(" Pintura de apoio ", "lixamento", setOf(other), setOf(first))
+        assertEquals("sector=pintura → lixamento", teamChanges(saved, moved))
+        assertEquals("name=Pintura de apoio → Apoio 10%25%3B;members=$first → ", teamChanges(saved, TeamInput("Apoio 10%;", "pintura")))
+        assertEquals("", teamChanges(null, TeamInput("Nova", "corte")))
     }
 
     @Test fun teamsBelongToASectorOfThePlant() {

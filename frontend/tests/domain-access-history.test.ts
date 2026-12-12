@@ -215,3 +215,42 @@ test("o histórico mostra as alterações de Custos em campos e os estornos pelo
     "Estorno do apontamento de 4 em Corte na OS-0012",
   );
 });
+
+/** Dia na fábrica, R1-10: o estorno da compra, o cancelamento da venda, o preço e a equipe dizem o que foi mexido. */
+test("o histórico diz o material, o produto, o canal, o preço em reais e o que mudou na equipe", () => {
+  const maria = "1433ce95-2b48-43dd-849f-b083b9b135ef";
+  const ana = "2433ce95-2b48-43dd-849f-b083b9b135ef";
+  const names: HistoryNames = {
+    plant: "eduk",
+    cited: { [maria]: "Maria", [ana]: "Ana" },
+    teams: [],
+    profiles: [],
+    sectors: [
+      { id: "pintura", name: "Pintura" },
+      { id: "lixamento", name: "Lixamento" },
+    ],
+    modules: [],
+  };
+  const id = "00000000-0000-0000-0000-00000000dead";
+  expect(historyTarget(`eduk/${id}/Placa MDF 3 mm crua`, names, "purchasing.reverse")).toBe("Placa MDF 3 mm crua");
+  expect(historyReason("1000.000000 PL de Madeireira Paraná Ltda", names, "purchasing.reverse")).toBe(
+    "1000 PL de Madeireira Paraná Ltda",
+  );
+  expect(historyReason("Estorno do movimento de Placa MDF 3 mm crua: -1000.000000 PL", names)).toBe(
+    "Estorno do movimento de Placa MDF 3 mm crua: -1000 PL",
+  );
+  expect(historyTarget(`eduk/${id}/Quebra-cabeça Mapa do Brasil/Loja própria`, names, "sales.cancel")).toBe(
+    "Quebra-cabeça Mapa do Brasil · Loja própria",
+  );
+  expect(historyReason("Lixa grão 120: 1.20 -> 1.00", names, "purchasing.price.change")).toBe(
+    "Lixa grão 120: R$ 1,20 → R$ 1,00",
+  );
+  expect(historyReason("Placa: 1: sem preço -> 2.00", names, "purchasing.price.change")).toBe(
+    "Placa: 1: sem preço → R$ 2,00",
+  );
+  expect(historyReason("sector=pintura → lixamento", names, "team.update")).toBe("Setor: Pintura → Lixamento");
+  expect(historyReason(`name=Pintura de apoio → Apoio;members=${maria} → ${ana},${maria}`, names)).toBe(
+    "Nome: Pintura de apoio → Apoio · Integrantes: Maria → Ana, Maria",
+  );
+  expect(historyReason(`members= → ${maria}`, names)).toBe("Integrantes: (vazio) → Maria");
+});

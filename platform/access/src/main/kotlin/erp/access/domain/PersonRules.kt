@@ -1,10 +1,11 @@
 package erp.access.domain
 
 import erp.shared.kernel.ensure
+import java.util.UUID
 
 /*
  * Regras pessoais de acesso: a chave aceita, a regra por setor só para o que vale no setor, a materialização do alcance
- * legado e as mudanças que vão para a auditoria, das regras e da ficha.
+ * legado e as mudanças que vão para a auditoria, das regras, da ficha e da equipe.
  */
 
 /** As permissões `admin.*` só vêm do perfil Administrador, nunca de regra ou equipe. */
@@ -68,13 +69,30 @@ fun legacyRules(administrator: Boolean, old: Set<Pair<String, String?>>): List<P
  * como o `/` do alvo; equipes e perfil vão pelo id (`-` sem perfil), e a tela põe os nomes. Login em branco e e-mail nulo
  * mantêm os atuais. Vazio quando a ficha não mudou (só as regras, que têm linhas próprias).
  */
-fun personChanges(prior: AdminPerson, input: PersonInput): String = listOf(
+fun personChanges(prior: AdminPerson, input: PersonInput): String = changes(
     Triple("name", prior.name, input.trimmedName),
     Triple("login", prior.login, input.trimmedLogin.ifEmpty { prior.login }),
     Triple("email", prior.email, input.trimmedEmail ?: prior.email),
-    Triple("teams", prior.teamIds.sorted().joinToString(","), input.teamIds.sorted().joinToString(",")),
+    Triple("teams", ids(prior.teamIds), ids(input.teamIds)),
     Triple("profile", prior.profileId?.toString() ?: "-", input.profileId?.toString() ?: "-"),
     Triple("administrator", prior.administrator.toString(), input.administrator.toString()),
-).filter { it.second != it.third }.joinToString(";") { (key, before, after) -> "$key=${fieldText(before)} → ${fieldText(after)}" }
+)
+
+/**
+ * O que a edição muda na equipe, para "Alterou equipe" (dia na fábrica, R1-10): nome, setor e integrantes, só o que mudou,
+ * como em [personChanges]; o setor vai pelo código e os integrantes pelo id. Vazio na criação ([prior] nulo).
+ */
+fun teamChanges(prior: AdminTeam?, input: TeamInput): String = prior?.let {
+    changes(
+        Triple("name", it.name, input.trimmedName),
+        Triple("sector", it.sectorId, input.sectorId),
+        Triple("members", ids(it.memberIds), ids(input.memberIds)),
+    )
+}.orEmpty()
+
+private fun ids(ids: Set<UUID>) = ids.sorted().joinToString(",")
+
+private fun changes(vararg fields: Triple<String, String, String>) = fields.filter { it.second != it.third }
+    .joinToString(";") { (key, before, after) -> "$key=${fieldText(before)} → ${fieldText(after)}" }
 
 private fun fieldText(text: String) = text.replace("%", "%25").replace(";", "%3B")

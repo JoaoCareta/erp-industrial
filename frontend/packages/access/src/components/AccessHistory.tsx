@@ -80,7 +80,7 @@ function HistoryTable({
               <small>{historyTarget(entry.target, names, entry.action)}</small>
             </td>
             <td>{historyResult(entry.result, entry.occurrences)}</td>
-            <td>{historyReason(entry.reason, names)}</td>
+            <td>{historyReason(entry.reason, names, entry.action)}</td>
             <td>{entry.ip ?? "—"}</td>
           </tr>
         ))}

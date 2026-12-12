@@ -2,8 +2,8 @@ import { currency, percent } from "@erp/shared/format/money";
 
 /**
  * A alteração que o servidor grava em campos (`chave=valor;...`): o setor (`productionStep=true;...`), o canal de venda, a
- * condição do produto no canal, o preço base e a ficha da pessoa (`email= → julia@x`, só o que mudou: dia na fábrica,
- * A1-20). Taxas em pontos-base e dinheiro em centavos; vazio é o valor apagado.
+ * condição do produto no canal, o preço base, a ficha da pessoa (`email= → julia@x`, só o que mudou: dia na fábrica,
+ * A1-20) e a da equipe (`sector=pintura → lixamento`, R1-10). Taxas em pontos-base e dinheiro em centavos; vazio é o valor apagado.
  */
 export const FIELDS = /^[A-Za-z]+=/;
 
@@ -27,7 +27,11 @@ const labels: Record<string, string> = {
   teams: "Equipes",
   profile: "Perfil",
   administrator: "Tipo de acesso",
+  sector: "Setor",
+  members: "Integrantes",
 };
+/** Os campos gravados pelo id (equipes, perfil, setor e integrantes): a tela põe os nomes. */
+const namedFields = new Set(["teams", "profile", "sector", "members"]);
 const percentFields = new Set(["commission", "payment", "tax"]);
 const centFields = new Set(["fixed", "ref", "fixedOverride", "price"]);
 const INTEGER = /^-?\d+$/;
@@ -69,7 +73,7 @@ function change(key: string, value: string, named: (token: string) => string): s
       const text = side.replace(ENCODED, (code) => (code === "%25" ? "%" : ";"));
       if (!text) return "(vazio)";
       if (key === "administrator") return accessTypes[text] ?? text;
-      if (key === "teams" || key === "profile") return text.split(",").map(named).join(", ");
+      if (namedFields.has(key)) return text.split(",").map(named).join(", ");
       return text;
     })
     .join(" → ");
