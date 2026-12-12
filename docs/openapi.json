@@ -13028,7 +13028,8 @@
           "id",
           "quantity",
           "consumed",
-          "cancelled"
+          "cancelled",
+          "lost"
         ],
         "properties": {
           "id": {
@@ -13041,10 +13042,16 @@
           },
           "consumed": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "Kits que saíram da separação: os conferidos e os perdidos no roteiro do produto (lost)."
           },
           "cancelled": {
             "type": "boolean"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Dos consumidos, os perdidos no roteiro do produto (R2-03): a separação os dá por consumidos."
           }
         }
       },

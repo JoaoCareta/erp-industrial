@@ -183,6 +183,30 @@ class KitSeparationFlowTest @Autowired constructor(
     }
 
     /**
+     * R2-03, decisão de 11/12/2026 (opção (b)): a separação de 2 kits tira as 8 Paredes que a OS guarda. O kit separado que a
+     * Montagem perde, a separação dá por consumido: as Paredes dele vão para "Usadas na montagem" e não voltam ao livre, nem no
+     * encerramento. O outro, embalado e conferido, a confere.
+     */
+    @Test fun aSeparatedKitLostInTheRouteIsConsumedAndItsPartsDoNotComeBack() {
+        publish()
+        opening(8)
+        val order = released(2)
+        send(separation(order), mapOf("quantity" to 2))
+        assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
+        report(order, 1, 0, 1)
+        assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
+        report(order, 1, 0, 0, lost = 1)
+        assertEquals(listOf(4L, 4L, 0L, 4L, 0L), stock())
+        val lost = choice(order)["separations"].values().single()
+        assertEquals(listOf(1, 1), listOf(lost["consumed"].intValue(), lost["lost"].intValue()))
+        report(order, 1, 1, 1)
+        receive(order, 1)
+        assertEquals(listOf(2), checked(order))
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(0L, 0L, 0L, 8L, 0L), stock())
+    }
+
+    /**
      * R2-03: o kit perdido na Montagem ou na Embalagem leva as peças dele. As 12 Paredes que a OS de 3 kits recebeu do Estoque
      * vão todas para "Usadas na montagem", com 1 kit perdido em cada etapa; nenhuma volta ao livre, nem como "Sobra da OS" no
      * encerramento.

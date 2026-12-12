@@ -8,7 +8,7 @@ export type Part = {
   kits: number;
 };
 export type Capacity = { kits: number; parts: Part[] };
-export type Separation = { id: string; quantity: number; consumed: number; cancelled: boolean };
+export type Separation = { id: string; quantity: number; consumed: number; cancelled: boolean; lost: number };
 /** As prontas do estoque que a OS guarda, por peça cadastrada. */
 export type Held = Record<string, number>;
 export type AssemblyOrder = {
@@ -43,6 +43,12 @@ export function capacityAfter(capacity: Capacity, kits: number, held: Held = {})
 }
 
 export const missingText = (missing: number) => (missing === 1 ? "Falta 1 peça" : "Faltam " + missing + " peças");
+
+/** Kits conferidos de uma separação e os perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */
+export function separationChecks(s: Separation): string {
+  const checked = "Conferidos " + (s.consumed - s.lost);
+  return s.lost ? checked + " · Perdidos no roteiro " + s.lost : checked;
+}
 
 /** Situação de uma separação: saldo liberado ou kits ainda por conferir. */
 export function separationState(s: Separation): string {

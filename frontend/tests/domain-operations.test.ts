@@ -13,6 +13,7 @@ import {
 import {
   limitingParts,
   missingText,
+  separationChecks,
   separationState,
   shortages,
   type Part,
@@ -82,8 +83,17 @@ describe("montagem", () => {
     expect(missingText(1)).toBe("Falta 1 peça");
     expect(missingText(2)).toBe("Faltam 2 peças");
     expect(missingText(0)).toBe("Faltam 0 peças");
-    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: false })).toBe("3 aguardando conferência");
-    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: true })).toBe("Saldo liberado");
+    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: false, lost: 0 })).toBe(
+      "3 aguardando conferência",
+    );
+    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: true, lost: 0 })).toBe("Saldo liberado");
+    // R2-03: o kit perdido no roteiro do produto sai da separação, mas não como conferido.
+    expect(separationChecks({ id: "s", quantity: 5, consumed: 2, cancelled: false, lost: 0 })).toBe("Conferidos 2");
+    const lost = { id: "s", quantity: 5, consumed: 3, cancelled: false, lost: 1 };
+    expect([separationChecks(lost), separationState(lost)]).toEqual([
+      "Conferidos 2 · Perdidos no roteiro 1",
+      "2 aguardando conferência",
+    ]);
   });
 });
 

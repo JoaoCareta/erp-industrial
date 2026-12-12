@@ -36,6 +36,7 @@ class ReportReversals(
     private val guard: ReversalGuard,
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
+    private val route: SeparatedKitRoute,
     private val audit: OperationAudit,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
@@ -55,6 +56,8 @@ class ReportReversals(
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         reservations.restore(plant, id, report, actor, occurredAt)
         reports.reverse(plant, id, request, report, actor, actorName, occurredAt)
+        val after = reports.forOrder(plant, id)
+        route.lose(plant, order, after)
         // O histórico de acessos não lê a Produção: o motivo cita a etapa, a quantidade e a OS pelo número, não o id.
         val reversed = recorded.first { it.requestId == report }
         val step = checkNotNull(order.route(reversed.pieceIndex)?.getOrNull(reversed.stepIndex)) { "Apontamento fora do roteiro da OS" }
@@ -65,7 +68,7 @@ class ReportReversals(
             "Estorno do apontamento de ${reversed.quantity} em ${step.name} na OS ${order.number}",
         )
         events.publishEvent(StageReportReversed(plant, id, report))
-        return reservations.progress(plant, order, reports.forOrder(plant, id))
+        return reservations.progress(plant, order, after)
     }
 }
 

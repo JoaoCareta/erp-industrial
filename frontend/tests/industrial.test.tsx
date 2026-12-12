@@ -340,7 +340,7 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
           orderId: "os",
           orderNumber: 13,
           remaining: separated ? 9 : 10,
-          separations: separated ? [{ id: "sep", quantity: 1, consumed: 0, cancelled: false }] : [],
+          separations: separated ? [{ id: "sep", quantity: 1, consumed: 0, cancelled: false, lost: 0 }] : [],
         },
       ];
     if (method === "PUT") {
@@ -432,7 +432,7 @@ test("consulta de montagem recupera as OS e permite conferir uma separação can
           orderId: "os",
           orderNumber: 4,
           remaining: 1,
-          separations: [{ id: "s", quantity: 2, consumed: 1, cancelled: true }],
+          separations: [{ id: "s", quantity: 2, consumed: 1, cancelled: true, lost: 0 }],
         },
       ];
     }

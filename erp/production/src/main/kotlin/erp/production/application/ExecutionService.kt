@@ -41,6 +41,7 @@ class ExecutionService(
     private val excess: ExcessEntries,
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
+    private val route: SeparatedKitRoute,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
 ) : StageTotals {
@@ -93,8 +94,10 @@ class ExecutionService(
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         reservations.consume(access.group, plant, id, request, ReportMaterials.debit(order, materials), access.actor, occurredAt)
         reports.insert(access, id, request, command, materials, occurredAt)
+        val after = reports.forOrder(plant, id)
+        route.lose(plant, order, after)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
-        return reservations.progress(plant, order, reports.forOrder(plant, id))
+        return reservations.progress(plant, order, after)
     }
 }
 

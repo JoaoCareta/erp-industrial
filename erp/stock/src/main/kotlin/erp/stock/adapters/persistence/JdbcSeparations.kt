@@ -23,6 +23,7 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
             row.getInt("consumed"),
             row.getBoolean("cancelled"),
             row.getInt("assembled_before"),
+            lost = row.getInt("lost"),
         )
     }
 
@@ -108,6 +109,18 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
             plant.value,
             order,
         )
+    }
+
+    override fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>) {
+        for ((separation, kits) in lost) {
+            db.update(
+                "update assembly_separation set lost=? where plant_id=? and order_id=? and id=? and not cancelled",
+                kits,
+                plant.value,
+                order,
+                separation,
+            )
+        }
     }
 
     override fun assigned(plant: PlantId, order: UUID, receipt: UUID): Map<UUID, Int> = db.query(
