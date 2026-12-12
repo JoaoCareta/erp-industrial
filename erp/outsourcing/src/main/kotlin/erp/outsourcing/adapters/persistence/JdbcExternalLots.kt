@@ -153,12 +153,16 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         )
     }.toMap()
 
-    /** As mandadas (lote e complementos), devolvidas e perdidas de cada etapa feita por terceiros, somadas por OS, peça e etapa. */
+    /**
+     * As mandadas (lote e complementos), devolvidas e perdidas de cada etapa feita por terceiros e o serviço reconhecido (preço
+     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS, peça e etapa.
+     */
     override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(
-                """select order_id,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost
-                from (select s.order_id,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,$DELIVERED returned,$LOST lost
+                """select order_id,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost,sum(service) service
+                from (select s.order_id,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,$DELIVERED returned,$LOST lost,
+                    s.unit_price*$DELIVERED service
                     from external_shipment s where s.plant_id=? and s.step_index is not null
                     and s.order_id in (${chunk.joinToString(",") { "?" }})) b
                 group by order_id,piece_index,step_index""",
@@ -169,6 +173,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                         row.getLong("sent"),
                         row.getLong("returned"),
                         row.getLong("lost"),
+                        Money.of(row.getBigDecimal("service")),
                     )
                 },
                 plant.value,

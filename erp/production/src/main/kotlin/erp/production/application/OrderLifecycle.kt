@@ -117,8 +117,8 @@ class OrderLifecycle(
      * Encerra a OS, recusada com kits ou peças ainda com terceiros (R1-07): devolve ao estoque as peças do estoque que
      * sobraram e lança a sobra do lote ([OrderStockParts.giveBack], A2-26 (2)), baixa a perda de cada material conferido ([losses], Economia) com o custo médio do momento, grava as perdas,
      * devolve a reserva restante (a sobra) e cancela separações abertas. Intermediários registram o custo final: o informado
-     * ou, sem ele, o que o ERP calcula com a perda do encerramento ([ClosureCost], dia na fábrica, A2-23). A repetição (o mesmo
-     * motivo) não baixa de novo.
+     * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost], dia na fábrica,
+     * A2-23 e R1-07). A repetição (o mesmo motivo) não baixa de novo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(
@@ -146,8 +146,8 @@ class OrderLifecycle(
     }
 
     /**
-     * O custo que o encerramento do intermediário calcula sem perda e o custo médio de cada material da OS, para a tela somar a
-     * perda digitada (dia na fábrica, A2-24). Só para quem vê o custo das OS.
+     * O custo que o encerramento do intermediário calcula sem perda, com o serviço dos terceiros (R1-07), e o custo médio de cada
+     * material da OS, para a tela somar a perda digitada (dia na fábrica, A2-24). Só para quem vê o custo das OS.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun closureCost(plant: PlantId, id: UUID, reading: RecordScope): ClosureEstimate {
@@ -155,7 +155,8 @@ class OrderLifecycle(
         val order = orders.required(plant, id)
         if (!order.producesIntermediate) notFound("A OS não abastece um intermediário")
         val prices = materialCosts.average(reading.group, plant, order.materials.map { it.materialId }.toSet())
-        return ClosureEstimate(calculated(plant, order, emptyList()), prices)
+        val routed = external.routed(plant, order)
+        return ClosureEstimate(calculated(plant, routed, emptyList()), prices, ClosureCost.service(routed))
     }
 
     /**

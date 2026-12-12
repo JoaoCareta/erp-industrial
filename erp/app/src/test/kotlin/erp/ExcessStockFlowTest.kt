@@ -354,6 +354,27 @@ class ExcessStockFlowTest @Autowired constructor(
         reverse(order, ready, 409)
     }
 
+    /**
+     * Dia na fábrica, R1-07 (decisão de 11/12): o serviço reconhecido do terceiro entra no custo apurado do intermediário. O Corte
+     * de 10 (20 L de tinta a R$ 1,00 e 20 min a R$ 60,00/h) custa R$ 40,00; a Pintura vai a um terceiro, 4 peças a R$ 2,50, que
+     * devolve 3 e perde 1: R$ 7,50 de serviço, que a tela lê à parte, e o encerramento grava R$ 47,50.
+     */
+    @Test fun thePartnerServiceEntersTheIntermediateCost() {
+        val order = releasedOrder(output = item(Kind.MATERIAL, "Placa pronta", liter))
+        val orderId = id(order)
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 10))
+        val lot = "$units/outsourcing/${UUID.randomUUID()}"
+        val day = "2026-12-11"
+        val dispatch = mapOf("orderId" to orderId, "pieceIndex" to 0, "stepIndex" to 1, "quantity" to 4, "date" to day)
+        send(lot, dispatch + mapOf("partner" to "Pintura", "unitPrice" to "2.50"))
+        send("$lot/returns/${UUID.randomUUID()}", mapOf("date" to day, "returned" to 3, "lost" to 1, "note" to "Pintadas"))
+        val estimate = read("$order/closure-cost")
+        assertEquals(listOf("47.50", "7.50"), listOf(estimate["total"].stringValue(), estimate["service"].stringValue()))
+        send("$units/costs/internal-orders/$orderId/estimate", mapOf("unitCost" to "4", "source" to "Ensaio"))
+        send("$order/closure", mapOf("reason" to "Lote pintado"))
+        assertEquals("47.50", read("$units/costs/internal-orders/$orderId")["finalTotal"].stringValue())
+    }
+
     private fun id(order: String) = UUID.fromString(order.substringAfterLast('/'))
 
     /** 5 de A·Corte entram na Pintura da OS ao custo da reserva, R$ 4,00, como o Estoque as entrega. */

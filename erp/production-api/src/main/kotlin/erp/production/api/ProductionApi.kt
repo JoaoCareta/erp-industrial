@@ -325,9 +325,10 @@ fun interface StageTotals {
 
 /**
  * A etapa [stepIndex] da peça [pieceIndex] feita por terceiros (dia na fábrica, R1-07): as peças [sent] da fila dela (lotes e
- * complementos), as [returned], que contam como concluídas nela, e as [lost] lá, que contam como perda dela.
+ * complementos), as [returned], que contam como concluídas nela, as [lost] lá, que contam como perda dela, e o [service]
+ * reconhecido dos lotes (preço unitário × devolvidas, como o lote o mostra), que entra no custo apurado do intermediário.
  */
-data class PartnerStep(val pieceIndex: Int, val stepIndex: Int, val sent: Long, val returned: Long, val lost: Long)
+data class PartnerStep(val pieceIndex: Int, val stepIndex: Int, val sent: Long, val returned: Long, val lost: Long, val service: Money)
 
 /** Implementado pela Terceirização: kits da OS ainda com terceiros, kits que eles já devolveram prontos e etapas que eles fazem. */
 interface ExternalKitBacklog {
