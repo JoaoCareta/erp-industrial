@@ -703,6 +703,13 @@ test("a conferência acima do Por conferir diz a frase, marca o campo e não env
   expect(field.getAttribute("aria-invalid")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Confirmar entrada" }));
   expect(sent).toEqual([]);
+  // Terceiro dia, R2-01: o zero e o fracionado também dizem a frase, não só a bolha do navegador.
+  for (const typed of ["0", "2.5"]) {
+    await enter("Kits conferidos", typed);
+    expect((await screen.findByRole("alert")).textContent).toBe("Informe um número inteiro de 1 a 17 kits.");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(fireEvent(field, new Event("invalid", { cancelable: true }))).toBe(false);
+  }
   await enter("Kits conferidos", "17");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(field.getAttribute("aria-invalid")).toBeNull();

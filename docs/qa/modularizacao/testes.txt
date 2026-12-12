@@ -997,6 +997,8 @@ ui|tests/engineering-subproduct.test.tsx#quem não abre Custos não consulta o c
 ui|tests/entry-form.test.tsx#a nova tentativa apaga a mensagem da anterior enquanto grava: só fica a da última ação
 ui|tests/entry-form.test.tsx#a recusa do limite do campo diz o que falta ou o que cabe; sem violação, não há recusa
 ui|tests/entry-form.test.tsx#a área guarda a confirmação quando a última ação tira o formulário da tela
+ui|tests/entry-form.test.tsx#o campo de texto vazio pede um texto e o decimal malformado diz o nome do campo
+ui|tests/entry-form.test.tsx#o fracionado num campo inteiro pede um número inteiro
 ui|tests/factory-dashboard.test.tsx#etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças
 ui|tests/factory-dashboard.test.tsx#o painel mostra o alerta de estoque negativo com material, OS e quanto falta
 ui|tests/factory-dashboard.test.tsx#operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero

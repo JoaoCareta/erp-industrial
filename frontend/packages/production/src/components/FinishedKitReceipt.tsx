@@ -71,9 +71,18 @@ type FormProps = {
   receive: () => void;
 };
 
+/** Zero, negativo ou fracionado: o campo pede um inteiro de 1 em diante. */
+const notWhole = (amount: string) => Number(amount) < 1 || !Number.isInteger(Number(amount));
+
+const receiptRefusal = (over: boolean, max: number) =>
+  over
+    ? "A conferência cabe até " + kits(max) + ": é o que está em «Por conferir»."
+    : "Informe um número inteiro de 1 a " + kits(max) + ".";
+
 function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount, receive }: Readonly<FormProps>) {
   // Terceiro dia, Q2-05: a conferência passa do "Por conferir"; a frase é da tela, e o navegador não abre a bolha dele.
-  const refused = !batch && amount !== "" && Number(amount) > max;
+  const over = Number(amount) > max;
+  const refused = !batch && amount !== "" && (over || notWhole(amount));
   if (!editing && !batch)
     return (
       <button className="order-action" onClick={() => setEditing(true)}>
@@ -104,7 +113,7 @@ function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount,
           onChange={(e) => setAmount(e.target.value)}
         />
       </label>
-      {refused && <p role="alert">{"A conferência cabe até " + kits(max) + ": é o que está em «Por conferir»."}</p>}
+      {refused && <p role="alert">{receiptRefusal(over, max)}</p>}
       <button type="submit" disabled={busy}>
         {batch ? "Reenviar conferência" : "Confirmar entrada"}
       </button>

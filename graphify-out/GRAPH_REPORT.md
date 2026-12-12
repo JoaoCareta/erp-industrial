@@ -1,17 +1,17 @@
 # Graph Report - correcoes-dia  (2026-12-12)
 
 ## Corpus Check
-- 943 files · ~799,934 words
+- 943 files · ~800,297 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 61 file(s) not represented in the graph (top: .lockfile 25, .css 16, (none) 6)
 
 ## Summary
-- 11282 nodes · 37652 edges · 325 communities (222 shown, 103 thin omitted)
+- 11282 nodes · 37653 edges · 325 communities (222 shown, 103 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 1404 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `fae8ca53`
+- Built from commit: `880a1b38`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1262,7 +1262,7 @@ Nodes (7): Sale, SaleStatus, CANCELLED, CONFIRMED, LEGACY, SHIPPED, SalesRulesTe
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `PlantId` connect `PlantId` to `access/application/Ports.kt`, `PartSheetFlowTest`, `.of`, `ExcessStockFlowTest`, `StockApi.kt`, `SalesService.kt`, `ReportMaterial`, `PersonRule`, `ConversionTest`, `OrderView`, `WorkbookCommercialTest.kt`, `CostRulesTest.kt`, `ProductionControllers.kt`, `StockTest`, `PartBalance`, `CommandRacesTest`, `GroupId`, `Money`, `RequiresAction`, `uuid`, `ensureNotNull`, `SalesChannelSettingsTest`, `DashboardQueries.kt`, `OutsourcingService`, `Transactional`, `Recounts.kt`, `WaitingOrders`, `ReservationLine`, `WorkContextQuery.kt`, `SubproductSheetFlowTest`, `erp/app: MockMvc`, `RouteStep`, `RoutingRulesTest`, `ReceiptServices.kt`, `PartPlanning`, `ProductOfPartsFlowTest`, `OrderShortageFlowTest`, `CostControllers.kt`, `Decisões deste plano (lacunas do spec e opções que o pre-flight deixou abertas)`, `UnitProjectionGuardTest.kt`, `BoundariesTest`, `EngineeringControllers.kt`, `GroupId`, `AuthorizationService`, `stock/application/Ports.kt`, `Task 3: Movimentos por etapa no banco, na rota e na leitura do saldo`, `SubproductOrderFlowTest`, `.of`, `PortContractTest`, `PersonIdentity`, `AuditAction`, `MaterialUseFlowTest`, `UserAdministrationController`, `JdbcPieceMovements`, `PartCostTest`, `ProductionOrder`, `UsedInFlowTest.kt`, `ProductionOrderTest.kt`, `ensure`, `OutsourcingRulesTest.kt`, `PartStockTest`, `OutdatedProductsFlowTest`, `JdbcStageReports`, `AccessDecisionsTest.kt`, `StockInventoryService.kt`, `StockApi.kt`, `CostServices.kt`, `ChannelServices.kt`, `EconomyTest.kt`, `UnitRoutes`, `AccessWeb.kt`, `Authorizer`, `Quantity`, `EntryIntegrityTest.kt`, `erp/app: app/src/test/kotlin/erp/Recent`, `.saveRates`, `PartStockService.kt`, `StageRateSettingsTest.kt`, `ExcessCostTest`, `PurchaseService.kt`, `SheetService`, `ExecutionService.kt`, `AdminProfile`, `PartSheetController.kt`, `AdministrationRulesTest.kt`, `OutsourcingController.kt`, `UnitProjectionGuard.kt`, `AuthorityTest.kt`, `Authority`, `ProductionApi.kt`, `ChannelSettings`, `JdbcPurchases.kt`?**
-  _High betweenness centrality (0.191) - this node is a cross-community bridge._
+  _High betweenness centrality (0.190) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `PlantId` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`PlantId` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ANONYMOUS`, `NO_GRANT`, `OPERADOR` to the rest of the system?**
@@ -1270,7 +1270,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `access/application/Ports.kt` be split into smaller, more focused modules?**
   _Cohesion score 0.12762762762762764 - nodes in this community are weakly interconnected._
 - **Why does `GroupId` connect `GroupId` to `access/application/Ports.kt`, `PlantId`, `ResponseContractTest.kt`, `PartSheetFlowTest`, `.of`, `ExcessStockFlowTest`, `ItemInput`, `StockApi.kt`, `SalesService.kt`, `ReportMaterial`, `ConversionTest`, `OrderView`, `WorkbookCommercialTest.kt`, `CostRulesTest.kt`, `StockTest`, `PartBalance`, `CommandRacesTest`, `GroupId`, `KitSeparationFlowTest`, `RequiresAction`, `uuid`, `SalesChannelSettingsTest`, `DashboardQueries.kt`, `OutsourcingService`, `WorkContextQuery.kt`, `SubproductSheetFlowTest`, `erp/app: MockMvc`, `RouteStep`, `PartPlanning`, `ProductOfPartsFlowTest`, `OrderShortageFlowTest`, `Decisões deste plano (lacunas do spec e opções que o pre-flight deixou abertas)`, `EngineeringControllers.kt`, `AuthorizationService`, `stock/application/Ports.kt`, `Task 3: Movimentos por etapa no banco, na rota e na leitura do saldo`, `SubproductOrderFlowTest`, `.of`, `CatalogService`, `PortContractTest`, `PersonIdentity`, `AuditAction`, `MaterialUseFlowTest`, `platform/access: .addresses()`, `JdbcPieceMovements`, `PartCostTest`, `ProductionOrder`, `DirectoryIdentityTest.kt`, `UsedInFlowTest.kt`, `ProductionOrderTest.kt`, `ensure`, `OutsourcingRulesTest.kt`, `PartStockTest`, `OutdatedProductsFlowTest`, `AccessDecisionsTest.kt`, `StockInventoryService.kt`, `CostServices.kt`, `ChannelServices.kt`, `UnitRoutes`, `erp/app: app/src/test/kotlin/erp/Contra`, `erp/app: app/src/test/kotlin/erp/Recent`, `PartStockService.kt`, `ExcessCostTest`, `PurchaseService.kt`, `SheetService`, `ExecutionService.kt`, `AdminProfile`, `KeycloakDirectory`, `AdministrationRulesTest.kt`, `AuthorityTest.kt`, `StockCategoriesTest.kt`, `UnitFieldProjectionTest.kt`, `StepMaterialFlowTest.kt`, `Authority`, `FactDiscipline.kt`, `ProductionApi.kt`, `ChannelSettings`, `EngineeringRulesTest.kt`, `JdbcPurchases.kt`?**
-  _High betweenness centrality (0.082) - this node is a cross-community bridge._
+  _High betweenness centrality (0.081) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `Actor` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`Actor` has 5 INFERRED edges - model-reasoned connections that need verification._
 

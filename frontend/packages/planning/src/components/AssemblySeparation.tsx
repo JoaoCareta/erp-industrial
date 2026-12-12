@@ -49,8 +49,9 @@ type FormProps = {
   simulate: () => void;
 };
 
-/** Fora de 1 até o teto de kits de um lançamento, o campo diz a faixa (A2-32: o zero também). */
-const outOfRange = (count: string) => count !== "" && (Number(count) < 1 || Number(count) > KITS_MAX);
+/** Fora de 1 até o teto de kits de um lançamento, o campo diz a faixa (A2-32: o zero também; R2-01: o fracionado também). */
+const outOfRange = (count: string) =>
+  count !== "" && (Number(count) < 1 || Number(count) > KITS_MAX || !Number.isInteger(Number(count)));
 
 /** Kits para simular: inteiro de 1 até o teto de kits de um lançamento, com uma OS escolhida. */
 function SimulationForm({ order, count, input, change, simulate }: Readonly<FormProps>) {

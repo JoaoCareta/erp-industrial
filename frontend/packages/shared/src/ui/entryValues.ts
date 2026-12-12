@@ -28,7 +28,7 @@ export type EntryValues = Record<string, string | number>;
 export type EntryRefusal = { name: string; text: string };
 export type Raw = Record<string, string>;
 
-const decimalError = "Informe um número com até 12 dígitos inteiros e duas casas decimais.";
+const decimalError = "informe um número com até 12 dígitos inteiros e duas casas decimais.";
 const isDecimal = (field: EntryField) => field.kind === "decimal" || field.kind === "money";
 /** O campo em reais pede "um valor"; o decimal, "uma quantidade" (Terceiro dia, T1-07). */
 const minimumOf = (field: EntryField) => (field.kind === "money" ? "um valor" : "uma quantidade");
@@ -46,7 +46,10 @@ export function decimalRefusal(fields: EntryField[], raw: Raw): EntryRefusal | n
     const text = raw[field.name] ?? "";
     const decimal = decimalOf(field, text);
     if (decimal === null)
-      return { name: field.name, text: hasExtraPlaces(text) ? TYPED_DECIMALS_REFUSAL : decimalError };
+      return {
+        name: field.name,
+        text: hasExtraPlaces(text) ? TYPED_DECIMALS_REFUSAL : field.label + ": " + decimalError,
+      };
     if (belowMin(field, decimal))
       return {
         name: field.name,
@@ -56,6 +59,11 @@ export function decimalRefusal(fields: EntryField[], raw: Raw): EntryRefusal | n
   return null;
 }
 
+/** O campo de texto livre: nem decimal, data ou inteiro, nem escolha entre opções. */
+const kindOfText = (field: EntryField) => (field.kind ?? "text") === "text" && !field.options;
+
+const valueName = (field: EntryField) => (kindOfText(field) ? "um texto" : "um número");
+
 /** A frase termina com ponto: a mensagem do servidor vem sem ele ("Saldo de acabados insuficiente"). */
 export const sentence = (text: string) => (/[.!?]$/.test(text) ? text : text + ".");
 
@@ -64,8 +72,7 @@ export const sentence = (text: string) => (/[.!?]$/.test(text) ? text : text + "
  * tem o `maxlength` do navegador, que cortaria o colado em silêncio, e a recusa diz o limite (Dia na fábrica, A1-26).
  */
 export function textRefusal(fields: EntryField[], raw: Raw): EntryRefusal | null {
-  const text = (field: EntryField) => (field.kind ?? "text") === "text" && !field.options;
-  for (const field of fields.filter(text)) {
+  for (const field of fields.filter(kindOfText)) {
     const value = raw[field.name] ?? "";
     if (!field.optional && value !== "" && value.trim() === "")
       return { name: field.name, text: field.label + ": informe um texto." };
@@ -84,17 +91,20 @@ export function textRefusal(fields: EntryField[], raw: Raw): EntryRefusal | null
  */
 export function boundsRefusal(
   field: EntryField,
-  v: Pick<ValidityState, "valueMissing" | "rangeOverflow" | "rangeUnderflow">,
+  v: Pick<ValidityState, "valueMissing" | "rangeOverflow" | "rangeUnderflow" | "stepMismatch">,
   min = "",
   max = "",
 ): EntryRefusal | null {
   const date = field.kind === "date";
-  const what = date ? "uma data" : "um número";
   const shown = (bound: string) => (date ? formatDate(bound) : bound);
-  let text = "";
-  if (v.valueMissing) text = field.options ? "escolha uma opção" : "informe " + what;
-  else if (v.rangeOverflow) text = "informe " + what + " até " + shown(max);
-  else if (v.rangeUnderflow) text = "informe " + what + " a partir de " + shown(min);
+  const what = date ? "uma data" : valueName(field);
+  const reasons: [boolean, string][] = [
+    [v.valueMissing, field.options ? "escolha uma opção" : "informe " + what],
+    [v.rangeOverflow, "informe " + what + " até " + shown(max)],
+    [v.rangeUnderflow, "informe " + what + " a partir de " + shown(min)],
+    [v.stepMismatch, "informe " + what + " inteiro"],
+  ];
+  const text = reasons.find(([violated]) => violated)?.[1];
   return text ? { name: field.name, text: field.label + ": " + text + "." } : null;
 }
 
