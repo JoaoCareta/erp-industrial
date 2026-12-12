@@ -333,6 +333,8 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
     lost: 0,
     remaining: 122,
     stock: 18,
+    missing: null,
+    estimateMissing: false,
   });
 });
 

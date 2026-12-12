@@ -124,7 +124,7 @@ class ProductionVisibility(
         val view = ProductionView.reversal(board, authorizer.availableScope(actor, ProductionView.ORDERS.open, plant), sector)
         val access = authorizer.require(actor, Permission.BOARD_REVERSE, plant, sector)
         val result = reversals.reverse(access.group, plant, id, request, report, access.actor, access.actorName)
-        return execution(plant, viewing(actor, plant, view), view, result) ?: unavailableOrder()
+        return execution(plant, viewing(actor, plant, view), view, result) ?: notFound("OS ausente nesta unidade")
     }
 
     /** A prévia usa a concessão real da pessoa e o mesmo trabalho projetado do Kanban. */
