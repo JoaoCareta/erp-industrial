@@ -66,6 +66,39 @@ function MemberPicker({
 
 const TEAM = "da equipe";
 
+/** O setor da equipe: sem escolha, depois de tentar salvar, a frase e o campo marcado (terceiro dia, Q1-02). */
+function SectorField({
+  directory,
+  sector,
+  problem,
+  change,
+}: Readonly<{ directory: Directory; sector: string; problem: string; change: (sector: string) => void }>) {
+  return (
+    <label>
+      {"Setor"}
+      <select
+        name="sector"
+        value={sector}
+        aria-invalid={!!problem || undefined}
+        onChange={(e) => change(e.target.value)}
+      >
+        <option value="">Escolha um setor</option>
+        {directory.sectors.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </select>
+      {!directory.sectors.length && <small>Cadastre o setor na tela de equipes, no bloco Setores.</small>}
+      {problem && (
+        <small role="alert" className="ua-field-error">
+          {problem}
+        </small>
+      )}
+    </label>
+  );
+}
+
 export function TeamEditor({
   directory,
   team,
@@ -77,11 +110,13 @@ export function TeamEditor({
   const [rights, setRights] = useState(team?.rights ?? []);
   const [members, setMembers] = useState(team?.memberIds ?? []);
   const [tried, setTried] = useState(false);
+  const [sector, setSector] = useState(team?.sectorId ?? "");
+  const sectorProblem = tried && !sector ? "Escolha o setor da equipe." : "";
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     setTried(true);
-    if (nameProblem(formText(data, "name"), TEAM)) return;
+    if (nameProblem(formText(data, "name"), TEAM) || !sector) return;
     // Dia na fábrica, A1-09: a equipe vale no setor dela; só vai ao servidor o que vale num setor.
     const granted = offeredRights(grantableModules(directory, true), rights);
     onSave({
@@ -97,18 +132,7 @@ export function TeamEditor({
         <legend>{team ? "Editar equipe" : "Criar equipe"}</legend>
         <div className="ua-grid">
           <NameField label="Nome da equipe" of={TEAM} defaultValue={team?.name} naming={naming} tried={tried} />
-          <label>
-            {"Setor"}
-            <select required name="sector" defaultValue={team?.sectorId ?? ""}>
-              <option value="">Escolha um setor</option>
-              {directory.sectors.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            {!directory.sectors.length && <small>Cadastre o setor na tela de equipes, no bloco Setores.</small>}
-          </label>
+          <SectorField directory={directory} sector={sector} problem={sectorProblem} change={setSector} />
         </div>
         <MemberPicker directory={directory} members={members} change={setMembers} />
         <section className="ua-block">

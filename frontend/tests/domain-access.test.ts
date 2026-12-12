@@ -147,6 +147,21 @@ describe("cadastro", () => {
     expect(toggledRight(stock, whole, "stock.write")).toEqual(["stock.open", "stock.data.costs", "stock.data.people"]);
     expect(toggledRight(stock, whole, "stock.open")).toEqual([]);
   });
+
+  /** Terceiro dia, Q2-08: "Consultar integrantes" e "Nomes dos responsáveis" do Equipe se marcam e se desmarcam em par. */
+  test("a consulta da Equipe e o campo dos nomes são um par: marcar um marca o outro, e desmarcar um tira o outro", () => {
+    const team: AccessModule = {
+      id: "team",
+      name: "Equipe",
+      bySector: true,
+      actions: [{ key: "team.open", label: "Consultar integrantes", bySector: true, requires: ["team.data.people"] }],
+      fields: [{ key: "team.data.people", label: "Nomes dos responsáveis", bySector: true, requires: ["team.open"] }],
+    };
+    expect(toggledRight(team, [], "team.open")).toEqual(["team.open", "team.data.people"]);
+    expect(toggledRight(team, [], "team.data.people")).toEqual(["team.data.people", "team.open"]);
+    expect(toggledRight(team, ["team.open", "team.data.people"], "team.data.people")).toEqual([]);
+    expect(toggledRight(team, ["team.open", "team.data.people"], "team.open")).toEqual([]);
+  });
 });
 
 describe("regras de acesso", () => {

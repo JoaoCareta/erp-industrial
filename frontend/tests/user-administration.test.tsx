@@ -1271,6 +1271,89 @@ test.each([
   },
 );
 
+/**
+ * Terceiro dia, Q1-01: o nome do parâmetro do setor em branco, só com espaços ou acima de 80 caracteres é recusado pela
+ * tela, com a frase do sistema e o campo marcado; nada da bolha do navegador, nada enviado, e a faixa de cima não diz que
+ * as alterações foram confirmadas.
+ */
+test.each([
+  ["em branco", ""],
+  ["só com espaços", "   "],
+])("o nome do parâmetro %s é recusado pela tela, com a frase e o campo marcado", async (_blank, typed) => {
+  const sectors = [
+    { id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [{ kind: "info", name: "Cor" }] },
+  ];
+  const api = server(() => ({ ...directory, sectors }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Parâmetros de Pintura" }));
+  const form = screen.getByRole("form", { name: "Parâmetros de Pintura" });
+  const save = () => fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
+  // Uma gravação que deu certo deixa a faixa "Alterações confirmadas."; a recusa seguinte da tela a tira.
+  save();
+  await screen.findByText("Alterações confirmadas.");
+  fireEvent.click(within(form).getByRole("button", { name: "Incluir parâmetro" }));
+  const name = within(form).getByLabelText<HTMLInputElement>("Nome do parâmetro 2");
+  fireEvent.change(name, { target: { value: typed } });
+  const puts = () => api.mock.calls.filter(([, m]) => m === "PUT").length;
+  const before = puts();
+  save();
+  expect(within(form).getByRole("alert").textContent).toBe("Informe o nome do parâmetro 2.");
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  expect(name.validity.valid).toBe(true);
+  expect(puts()).toBe(before);
+  expect(screen.queryByText("Alterações confirmadas.")).toBeNull();
+  fireEvent.change(name, { target: { value: "Tinta" } });
+  expect(within(form).queryByRole("alert")).toBeNull();
+  expect(name.getAttribute("aria-invalid")).toBeNull();
+});
+
+test("o nome do parâmetro acima de 80 caracteres fica inteiro no campo e é recusado", async () => {
+  const sectors = [{ id: "s1", name: "Pintura", productionStep: true, cutting: false, parameters: [] }];
+  const api = server(() => ({ ...directory, sectors }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Parâmetros de Pintura" }));
+  const form = screen.getByRole("form", { name: "Parâmetros de Pintura" });
+  fireEvent.click(within(form).getByRole("button", { name: "Incluir parâmetro" }));
+  const name = within(form).getByLabelText<HTMLInputElement>("Nome do parâmetro 1");
+  const long = "x".repeat(81);
+  fireEvent.change(name, { target: { value: long } });
+  expect(name.value).toBe(long);
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  expect(within(form).getByRole("alert").textContent).toBe("Use até 80 caracteres no nome do parâmetro 1 (tem 81).");
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
+  expect(api.mock.calls.some(([, m]) => m === "PUT")).toBe(false);
+  fireEvent.change(name, { target: { value: long.slice(0, 80) } });
+  expect(within(form).queryByRole("alert")).toBeNull();
+});
+
+/** Terceiro dia, Q1-02: a equipe sem setor é recusada pela tela, com a frase e o campo marcado, não pela bolha do navegador. */
+test("a equipe sem setor é recusada pela tela, e a recusa sai quando o campo é preenchido", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
+  const name = screen.getByLabelText<HTMLInputElement>("Nome da equipe");
+  const sector = screen.getByLabelText<HTMLSelectElement>("Setor");
+  const alerts = () => screen.queryAllByRole("alert").map((alert) => alert.textContent);
+  expect(alerts()).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
+  expect(alerts()).toEqual(["Informe o nome da equipe.", "Escolha o setor da equipe."]);
+  expect([name, sector].map((field) => field.getAttribute("aria-invalid"))).toEqual(["true", "true"]);
+  expect(sector.validity.valid).toBe(true);
+  expect(posted(api)).toEqual([]);
+  fireEvent.change(name, { target: { value: "Pintura 2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
+  expect(alerts()).toEqual(["Escolha o setor da equipe."]);
+  expect(posted(api)).toEqual([]);
+  fireEvent.change(sector, { target: { value: "s1" } });
+  expect(alerts()).toEqual([]);
+  expect(sector.getAttribute("aria-invalid")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
+  await waitFor(() => expect(posted(api)[0]?.[2]).toMatchObject({ name: "Pintura 2", sectorId: "s1" }));
+});
+
 /** Dia na fábrica A1-03 e A1-04: excluir o setor e tirá-lo das etapas (ou devolvê-lo) pedem confirmação com o efeito. */
 test("excluir o setor e mudar a marca de etapa da produção só gravam depois de confirmar", async () => {
   const sectors = [

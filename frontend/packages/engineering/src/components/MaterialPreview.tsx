@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { sentence } from "@erp/shared/ui/entryValues";
 import { compareFile, type Comparison, type Reference } from "../domain/materialFile";
 import type { Run } from "./useRun";
 
@@ -40,7 +41,7 @@ export function MaterialPreview({
                   .then(([text, [materials, units]]) => compareFile(text, materials, units))
                   .then(
                     (rows) => setRead({ file: file.name, rows }),
-                    (error: Error) => setRead({ file: file.name, error: file.name + ": " + error.message }),
+                    (error: Error) => setRead({ file: file.name, error: file.name + ": " + sentence(error.message) }),
                   ),
               );
           }}

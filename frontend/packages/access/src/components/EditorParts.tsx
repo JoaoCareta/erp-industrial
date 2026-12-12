@@ -31,11 +31,12 @@ const RECORD_NAME_MAX = 128;
 /**
  * O que impede salvar o nome do setor, da equipe ou do perfil ([of] é "do setor", "da equipe"...): acima do limite,
  * avisado ao digitar e sem cortar (dia na fábrica, A1-02 e R1-01), ou, depois de tentar salvar ([tried]), em branco ou só
- * com espaços, dito pela tela e não pela bolha do navegador (terceiro dia, T1-03).
+ * com espaços, dito pela tela e não pela bolha do navegador (terceiro dia, T1-03). O parâmetro do setor tem o próprio
+ * limite [max] (Q1-01).
  */
-export function nameProblem(name: string, of: string, tried = true) {
+export function nameProblem(name: string, of: string, tried = true, max = RECORD_NAME_MAX) {
   const length = name.trim().length;
-  if (length > RECORD_NAME_MAX) return `Use até ${RECORD_NAME_MAX} caracteres no nome ${of} (tem ${length}).`;
+  if (length > max) return `Use até ${max} caracteres no nome ${of} (tem ${length}).`;
   return tried && !length ? `Informe o nome ${of}.` : "";
 }
 

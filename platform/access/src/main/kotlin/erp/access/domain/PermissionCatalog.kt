@@ -61,6 +61,9 @@ private val WHOLE_RECORD_ACTIONS = setOf(
     Permission.STOCK_WRITE,
 )
 
+/** Consultas que, sem os campos do módulo, devolvem a lista vazia: só valem com eles (terceiro dia, Q2-08). */
+private val OPEN_NEEDS_FIELDS = setOf(Permission.TEAM_OPEN)
+
 /**
  * Catálogo de permissões da administração de usuários. Cada módulo tem ações (`<módulo>.<ação>`) e campos protegidos
  * (`<módulo>.data.<campo>`). As ações antigas (`production.read`, `costs.read`...) são traduzidas por [canonical] e [legacy].
@@ -76,12 +79,12 @@ object PermissionCatalog {
 
     /**
      * As ações vêm com o rótulo da tela; os campos, na ordem dada, com o nome de [fieldNames]. A consulta é a primeira ação:
-     * as demais e os campos a exigem, e as [WHOLE_RECORD_ACTIONS] exigem também os campos.
+     * as demais e os campos a exigem, e as [WHOLE_RECORD_ACTIONS] exigem também os campos, e a consulta de [OPEN_NEEDS_FIELDS] também.
      */
     private fun module(name: String, fields: List<Permission>, vararg actions: Pair<Permission, String>): PermissionModule {
         val consult = actions.first().first
         fun requires(key: Permission) = when (key) {
-            consult -> emptyList()
+            consult -> if (consult in OPEN_NEEDS_FIELDS) fields else emptyList()
             in WHOLE_RECORD_ACTIONS -> listOf(consult) + fields
             else -> listOf(consult)
         }
