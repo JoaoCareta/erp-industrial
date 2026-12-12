@@ -417,6 +417,8 @@ test("a prévia da separação usa primeiro as peças que a OS guarda, depois as
   await field("Kits para simular", "5");
   await send("Simular separação");
   expect(await screen.findByText("Faltam 8 peças de Parede.")).toBeTruthy();
+  // Terceiro dia, T2-03: com falta, a separação não tira nenhuma peça: a tabela fica como está, sem livre negativo.
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["8", "4"]);
 });
 test("consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura", async () => {
   let fail = true;

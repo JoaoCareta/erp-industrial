@@ -101,6 +101,8 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
   const input = useRef<HTMLInputElement>(null);
   const order = chosen(orders.value, selected);
   const warning = negativePartsWarning(capacity.parts.map((p) => ({ name: p.name, physical: p.ready, free: p.free })));
+  // Com falta, a separação não acontece e não tira nenhuma peça (terceiro dia, T2-03): a tabela e a confirmação usam zero.
+  const separable = shortages(capacity, simulated, order?.held).length === 0 ? simulated : 0;
   const clear = (message?: string) => {
     setSimulated(0);
     setCount("");
@@ -160,12 +162,12 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
             <button onClick={() => navigate(routes.order(selected))}>Abrir conferências da OS</button>
           )}
         </div>
-        <ComponentTable capacity={capacity} simulated={simulated} held={order?.held} />
+        <ComponentTable capacity={capacity} simulated={separable} held={order?.held} />
       </div>
       {order && (
         <Separations
           order={order}
-          simulated={shortages(capacity, simulated, order.held).length === 0 ? simulated : 0}
+          simulated={separable}
           separated={() => clear("Separação confirmada para " + orderNumber(order.orderNumber) + ".")}
           cancelled={() => {
             setNotice("Saldo da separação liberado para montagem.");
