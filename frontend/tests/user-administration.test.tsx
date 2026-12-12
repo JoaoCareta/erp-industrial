@@ -275,41 +275,62 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
     ).toBe(true),
   );
 });
-/** Varredura V02: a busca de integrante que o servidor recusa mostra o motivo junto do campo, e a equipe fica de pé. */
-test("a busca de integrante recusada mostra o motivo e mantém a equipe", async () => {
+
+/**
+ * Varredura V02 e terceiro dia, T1-04: a busca de integrante acima do limite do servidor é recusada pela tela, com o motivo
+ * e o campo marcado, sem ir ao servidor nem dizer que ninguém foi encontrado; a equipe fica de pé.
+ */
+test("a busca de integrante acima do limite é recusada pela tela, sem ir ao servidor, e mantém a equipe", async () => {
   const reason = "Busque com até 100 caracteres.";
-  const api = server((path) => {
-    if (path.startsWith("user-administration/people?q=")) throw new ApiError(400, reason);
-    return directory;
-  });
+  const api = server();
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
   fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
   await screen.findByLabelText("Maria");
-  fireEvent.change(screen.getByLabelText("Buscar integrante"), { target: { value: "m".repeat(101) } });
-  expect(await screen.findByText(reason)).toBeDefined();
+  const search = screen.getByLabelText<HTMLInputElement>("Buscar integrante");
+  fireEvent.change(search, { target: { value: "m".repeat(101) } });
   expect(screen.getByRole("alert").textContent).toBe(reason);
+  expect(search.getAttribute("aria-invalid")).toBe("true");
   expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
-  expect(screen.queryByText("Lista de pessoas indisponível.")).toBeNull();
+  expect(screen.queryByText("Consultando pessoas…")).toBeNull();
   expect(screen.getByRole("button", { name: "Salvar equipe" })).toBeDefined();
-  expect((screen.getByLabelText("Buscar integrante") as HTMLInputElement).value).toHaveLength(101);
-  // Revalidação R3AN02: o campo da busca recusada fica marcado.
-  expect(screen.getByLabelText("Buscar integrante").getAttribute("aria-invalid")).toBe("true");
+  expect(search.value).toHaveLength(101);
+  await new Promise((settled) => setTimeout(settled, 350));
+  expect(api.mock.calls.filter(([path]) => String(path).includes("?q="))).toEqual([]);
+  fireEvent.change(search, { target: { value: "m".repeat(100) } });
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(search.getAttribute("aria-invalid")).toBeNull();
+  await waitFor(() =>
+    expect(api.mock.calls.map(([path]) => path)).toContain("user-administration/people?q=" + "m".repeat(100)),
+  );
 });
 
 /** Varredura V02: a busca de pessoa que o servidor recusa mostra só o motivo, sem dizer que ninguém foi encontrado. */
 test("a busca de pessoa recusada mostra o motivo e não a lista vazia", async () => {
-  const reason = "Busque com até 100 caracteres.";
+  const reason = "Busca recusada pelo servidor.";
   const api = server((path) => {
     if (path.startsWith("user-administration/people?q=m")) throw new ApiError(400, reason);
     return directory;
   });
   renderWithPlant(<UserAdministration />, { api: api });
-  fireEvent.change(await screen.findByLabelText("Buscar pessoa"), { target: { value: "m".repeat(101) } });
+  fireEvent.change(await screen.findByLabelText("Buscar pessoa"), { target: { value: "mm" } });
   expect(await screen.findByText(reason)).toBeDefined();
   expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
-  expect((screen.getByLabelText("Buscar pessoa") as HTMLInputElement).value).toHaveLength(101);
   expect(screen.getByLabelText("Buscar pessoa").getAttribute("aria-invalid")).toBe("true");
+});
+
+/** Terceiro dia, T1-04: a busca de pessoa acima do limite do servidor é recusada pela tela, sem ir ao servidor. */
+test("a busca de pessoa acima do limite é recusada pela tela, com o campo marcado, sem ir ao servidor", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api: api });
+  const search = await screen.findByLabelText<HTMLInputElement>("Buscar pessoa");
+  fireEvent.change(search, { target: { value: "  " + "m".repeat(101) + " " } });
+  expect(screen.getByRole("alert").textContent).toBe("Busque com até 100 caracteres.");
+  expect(search.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
+  expect(screen.queryByText("Consultando pessoas…")).toBeNull();
+  await new Promise((settled) => setTimeout(settled, 350));
+  expect(api.mock.calls.filter(([path]) => String(path).includes("?q="))).toEqual([]);
 });
 
 /** Dia na fábrica A1-19: o cartão da equipe diz quem está nela, em ordem de nome, como a documentação promete. */

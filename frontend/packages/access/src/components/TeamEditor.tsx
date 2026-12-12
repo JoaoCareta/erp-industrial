@@ -1,19 +1,16 @@
 import React, { useState } from "react";
 import { counted } from "@erp/shared/domain/plural";
-import { byName, useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
-import { useApi } from "@erp/shared/session/PlantSession";
-import { administrationPaths } from "../api";
 import {
   grantableModules,
   offeredRights,
   profileName,
   toggledIds,
   type Directory,
-  type PersonEntry,
   type Team,
   type TeamInput,
 } from "../domain/administration";
 import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
+import { usePeopleSearch } from "./usePeopleSearch";
 import { formText } from "@erp/shared/ui/forms";
 
 /** Integrantes escolhidos na lista paginada; quem está fora da página continua marcado. */
@@ -26,8 +23,7 @@ function MemberPicker({
   members: string[];
   change: (members: string[]) => void;
 }>) {
-  const [search, setSearch] = useState("");
-  const people = usePagedRead<PersonEntry>(useApi(), administrationPaths.people(useDebounced(search)), 0, byName);
+  const { search, setSearch, list: people } = usePeopleSearch();
   return (
     <fieldset className="ua-block">
       <legend>Integrantes · {counted(members.length, "pessoa", "pessoas")}</legend>
