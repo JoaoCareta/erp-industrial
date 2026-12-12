@@ -118,15 +118,19 @@ export function subproductOrders(items: DraftShortage[], published: PublishedPro
 
 export type OpenOrder = components["schemas"]["OpenOrder"];
 
-/** A OS aberta do subproduto na faixa de falta: "Já há OS-0003 de 6 PL em andamento" (ou "em rascunho"). */
+/**
+ * A OS aberta do subproduto na faixa de falta, com o que ainda entrega (dia na fábrica, R2-05): "Já há OS-0003 em andamento,
+ * que ainda entrega 2 PL" ou "Já há OS-0004 de 2 PL em rascunho".
+ */
 export const openOrderText = (open: OpenOrder, unitCode: string) =>
   "Já há " +
   orderNumber(open.number) +
-  " de " +
-  integerFormat.format(open.quantity) +
-  " " +
-  unitCode +
-  (open.status === "released" ? " em andamento" : " em rascunho");
+  (open.status === "released"
+    ? " em andamento, que ainda entrega " + integerFormat.format(open.remaining) + " " + unitCode
+    : " de " + integerFormat.format(open.quantity) + " " + unitCode + " em rascunho");
+
+/** O que falta de fato do subproduto: o [lot] da falta menos o que as OS abertas dele ainda entregam (R2-05). */
+export const stillMissing = (lot: number, open: OpenOrder[]) => open.reduce((rest, o) => rest - o.remaining, lot);
 
 /** O material está com o estoque negativo, que a entrada cobre antes de chegar à OS (só a OS em rascunho traz o disponível). */
 export const isNegative = (m: DraftShortage): m is DraftShortage & { available: string } =>

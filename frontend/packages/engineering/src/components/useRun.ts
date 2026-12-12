@@ -4,6 +4,20 @@ export type Run = (action: () => Promise<void>) => Promise<void>;
 
 export const LOADING = "Carregando…";
 
+/** O resultado do último envio de uma ficha, ao lado dos botões dela: a confirmação ou a recusa (dia na fábrica, R2-01). */
+export type Outcome = { text: string; refusal?: boolean };
+export const NO_OUTCOME: Outcome = { text: "" };
+
+/** O envio de uma ficha ([action]): a recusa vai para [show], ao lado dos botões, e não para o topo da página (R2-01). */
+export const refusedNear = (show: (outcome: Outcome) => void, action: () => Promise<void>) => async () => {
+  show(NO_OUTCOME);
+  try {
+    await action();
+  } catch (error) {
+    show({ text: (error as Error).message, refusal: true });
+  }
+};
+
 /** A confirmação de salvar o rascunho de uma ficha, ao lado dos botões dela. */
 export const DRAFT_SAVED = "Rascunho salvo.";
 /** A confirmação de publicar a ficha, acima da versão publicada. */

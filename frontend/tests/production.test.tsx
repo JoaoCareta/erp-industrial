@@ -237,7 +237,7 @@ test("registra a estimativa do custeio, confere 58 placas e registra a avaria", 
 
 /**
  * Dia na fábrica, A2-20: quem confere sem ver custos sabe antes que falta a estimativa e quem a registra, em vez de só ter a
- * recusa depois. Registrada a estimativa, o aviso some; quem vê custos tem o próprio bloco do custeio, sem o aviso.
+ * recusa depois. Registrada a estimativa, o aviso some. Quem vê custos lê o mesmo aviso, além do bloco do custeio.
  */
 test("a conferência do intermediário avisa antes que falta a estimativa de custo e quem a registra", async () => {
   const warning =
@@ -272,8 +272,8 @@ test("a conferência do intermediário avisa antes que falta a estimativa de cus
   portal(reply, [...grants, "production.receive", "costs.read"]);
   await open();
   await click(/Carrinho de madeira/);
-  await screen.findByLabelText("Unidades aprovadas");
-  expect(screen.queryByText(warning)).toBeNull();
+  expect(await screen.findByText(warning)).toBeTruthy();
+  expect(await screen.findByText("Estimativa aguardando registro.")).toBeTruthy();
 });
 
 test("consulta a diferença do custeio no encerramento da produção conferida", async () => {

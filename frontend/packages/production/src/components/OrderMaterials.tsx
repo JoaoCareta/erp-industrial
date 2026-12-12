@@ -13,6 +13,7 @@ import {
   openOrderText,
   perUnit,
   shortageText,
+  stillMissing,
   subproductOrders,
   type ConsumptionSummary,
   type MaterialAvailability,
@@ -31,14 +32,15 @@ type Availability = MaterialAvailability[] | "error" | null;
 type SubproductLine = ReturnType<typeof subproductOrders>[number];
 
 /**
- * O atalho de um subproduto; com OS dele já aberta, a faixa avisa de cada uma, com o link, e o atalho vira "Criar outra"
- * (dia na fábrica, A2-14). A falta não desconta o que elas vão produzir.
+ * O atalho de um subproduto; com OS dele que ainda entrega, a faixa avisa de cada uma, com o link e quanto entrega, e o atalho
+ * vira "Criar outra" pelo que falta depois delas; coberta a falta, o atalho some (dia na fábrica, A2-14 e R2-05).
  */
 function SubproductOrder({ line: m }: Readonly<{ line: SubproductLine }>) {
   const navigate = useNavigate();
   const open = useRead<OpenOrder[]>(useApi(), productionPaths.open(m.materialId));
   if (open.value === null) return null;
   const orders = Array.isArray(open.value) ? open.value : [];
+  const lot = stillMissing(m.lot, orders);
   return (
     <li>
       <span>{m.name}</span>{" "}
@@ -47,13 +49,15 @@ function SubproductOrder({ line: m }: Readonly<{ line: SubproductLine }>) {
           {openOrderText(o, m.unitCode)}
         </button>
       ))}{" "}
-      <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, m.lot))}>
-        {(orders.length ? "Criar outra OS de subproduto (" : "Criar OS de subproduto (") +
-          integerFormat.format(m.lot) +
-          " " +
-          m.unitCode +
-          ")"}
-      </button>
+      {lot > 0 && (
+        <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, lot))}>
+          {(orders.length ? "Criar outra OS de subproduto (" : "Criar OS de subproduto (") +
+            integerFormat.format(lot) +
+            " " +
+            m.unitCode +
+            ")"}
+        </button>
+      )}
     </li>
   );
 }

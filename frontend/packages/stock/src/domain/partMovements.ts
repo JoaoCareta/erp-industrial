@@ -30,7 +30,6 @@ export const moveLabels: Record<string, string> = {
   excess: "Excedente da OS",
   allocate: "Reserva automática para OS",
   giveBack: "Devolução da OS",
-  partner: "Devolução do terceiro",
   leftover: "Sobra da OS",
 };
 
@@ -52,7 +51,7 @@ export function moveTitle({
 }
 
 /** Os de sistema e o estorno não se escolhem: os de sistema nascem da OS e se desfazem por ela. */
-const notChosen = new Set(["reversal", "excess", "allocate", "giveBack", "partner", "leftover"]);
+const notChosen = new Set(["reversal", "excess", "allocate", "giveBack", "leftover"]);
 
 /** Operações que a pessoa escolhe; o estorno nasce de um movimento existente. */
 export const manualMoves = Object.entries(moveLabels)

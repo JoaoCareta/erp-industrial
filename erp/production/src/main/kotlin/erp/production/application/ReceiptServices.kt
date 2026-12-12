@@ -63,22 +63,28 @@ class ReceiptService(
             return { ReceiptPolicy.unchecked(entries, it) }
         }
         val received = receipts.received(plant, order.id)
-        val returned = external.returnedKits(plant, order.id)
+        val returned = returned(plant, order.id)
         val separations = assembly.forOrder(plant, order.id)
         return { ReceiptPolicy.unchecked(order, received, returned, separations, it) }
     }
 
+    /** Os kits que terceiros já devolveram prontos à OS [order]. */
+    private fun returned(plant: PlantId, order: UUID): Long = external.returnedKits(plant, listOf(order))[order] ?: 0
+
+    /** A OS com as etapas feitas por terceiros (R1-07): as devolvidas na última etapa terminam kits e unidades. */
+    private fun routed(plant: PlantId, id: UUID, lock: Boolean = false) = external.routed(plant, orders.aggregate(plant, id, lock))
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun current(plant: PlantId, id: UUID): FinishedBalance = balance(plant, orders.aggregate(plant, id))
+    fun current(plant: PlantId, id: UUID): FinishedBalance = balance(plant, routed(plant, id))
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) =
-        receiveKits(plant, orders.aggregate(plant, order, lock = true), request, quantity, actor, actorName, external = true)
+        receiveKits(plant, routed(plant, order, lock = true), request, quantity, actor, actorName, external = true)
 
     /** A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun receive(plant: PlantId, id: UUID, request: UUID, quantity: Int, lost: Int, actor: Actor, actorName: String): FinishedBalance {
-        val order = orders.aggregate(plant, id, lock = true)
+        val order = routed(plant, id, lock = true)
         val output = order.output
         if (output == null) {
             ReceiptPolicy.requireKitEntry(quantity, lost)
@@ -120,7 +126,7 @@ class ReceiptService(
             ReceiptPolicy.unchecked(
                 order,
                 current.received,
-                this.external.returnedKits(plant, order.id),
+                returned(plant, order.id),
                 assembly.forOrder(plant, order.id),
                 RoutingProgress.finished(order, reports.forOrder(plant, order.id)),
             )

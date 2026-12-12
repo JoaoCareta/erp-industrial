@@ -14,9 +14,12 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
+import erp.outsourcing.domain.kitsRoom
+import erp.outsourcing.domain.lotName
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.KitReceiving
 import erp.production.api.OrderView
+import erp.production.api.PartnerStep
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -28,8 +31,6 @@ import erp.shared.kernel.Search
 import erp.shared.kernel.Shown
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
-import erp.stock.api.PartStockEntries
-import erp.stock.api.StockedParts
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -62,11 +63,10 @@ interface ExternalLotRepository {
 
     fun pendingKits(plant: PlantId, order: UUID): Long
 
-    fun returnedKits(plant: PlantId, order: UUID): Long
-
     fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
-    fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long
+    /** As etapas feitas por terceiros em cada uma das [orders] (R1-07): mandadas, devolvidas e perdidas por peça e etapa. */
+    fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
 
     fun pending(plant: PlantId): List<PendingBalance>
 
@@ -79,8 +79,11 @@ interface ExternalLotRepository {
     fun insert(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor)
 }
 
-/** [registered]: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
-data class DispatchPiece(val name: String, val registered: Boolean)
+/**
+ * [registered]: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. [steps]: as etapas da peça na
+ * OS, uma das quais o terceiro faz (R1-07).
+ */
+data class DispatchPiece(val name: String, val registered: Boolean, val steps: List<String>)
 
 /** [kits]: a OS produz kits; a de subproduto não, e só manda peças a terceiros (Dia na fábrica, A1-42). */
 data class DispatchOrder(val id: UUID, val number: Long, val productName: String, val pieces: List<DispatchPiece>, val kits: Boolean)
@@ -115,7 +118,7 @@ data class Shipment(
 ) {
     companion object {
         fun of(lot: ExternalLot, order: OrderView) = with(lot) {
-            val name = if (unit == ContractUnit.KIT) order.productName else order.pieces[pieceIndex].name
+            val name = lotName(order, unit, pieceIndex, stepIndex)
             Shipment(
                 id = id,
                 orderId = orderId,
@@ -146,13 +149,12 @@ data class Shipment(
 class OutsourcingService(
     private val lots: ExternalLotRepository,
     private val orders: ProductionOrders,
-    private val parts: PartStockEntries,
     private val stock: MaterialStock,
     private val receipts: KitReceiving,
     private val events: ApplicationEventPublisher,
 ) {
     fun choices(plant: PlantId): List<DispatchOrder> = orders.released(plant).map { order ->
-        val pieces = order.pieces.map { DispatchPiece(it.name, it.partId != null) }
+        val pieces = order.pieces.map { piece -> DispatchPiece(piece.name, piece.partId != null, piece.steps.map { it.name }) }
         DispatchOrder(order.id, order.number, order.productName, pieces, kits = order.output == null)
     }
 
@@ -181,24 +183,29 @@ class OutsourcingService(
     fun dispatch(group: GroupId, plant: PlantId, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
         val order = orders.lock(plant, dispatch.orderId)
         val piece = dispatch.piece(order)
+        dispatch.step(order)
         lots.lots(plant, id).singleOrNull()?.let {
             it.requireSameAs(dispatch)
             return Shipment.of(it, order)
         }
-        dispatch.requireFits(order, { receipts.balance(plant, order).remaining.toLong() }) { withPartners(plant, order.id, dispatch) }
+        dispatch.requireFits(order) { capacity(plant, order, dispatch) }
         piece?.let { ReturnTarget.requireRegistered(it.name, it.partId) }
         lots.insert(plant, id, dispatch, LotLabel(order.number, dispatch.name(order)), actor)
         events.publishEvent(LotDispatched(plant, id, dispatch.orderId, dispatch.quantity))
         return Shipment.of(lots.lots(plant, id).single(), order)
     }
 
-    /** Kits ou peças da OS ainda com terceiros, na unidade do envio. */
-    private fun withPartners(plant: PlantId, order: UUID, dispatch: Dispatch): Long =
-        if (dispatch.unit == ContractUnit.KIT) lots.pendingKits(plant, order) else lots.pendingPieces(plant, order, dispatch.pieceIndex)
+    /**
+     * O que a OS ainda pode mandar: em kits, os a receber menos os que estão com terceiros; por peça, as que esperam na etapa
+     * feita pelo terceiro, contadas pela Produção já sem as que estão com eles nela (R1-07).
+     */
+    private fun capacity(plant: PlantId, order: OrderView, dispatch: Dispatch): Long = dispatch.stepIndex
+        ?.let { orders.waitingAt(plant, order.id, dispatch.pieceIndex, it) }
+        ?: kitsRoom(receipts.balance(plant, order).remaining.toLong(), lots.pendingKits(plant, order.id))
 
     /**
-     * Peças devolvidas entram prontas no estoque de peças da peça cadastrada da OS, ao preço do serviço (o lote antigo, no
-     * material fixado no envio); kits devolvidos entram como kits prontos da OS.
+     * Peças devolvidas contam como concluídas na etapa da OS que o terceiro fez (a Produção as lê de [OutsourcedKits], R1-07);
+     * o lote antigo devolve ao material fixado no envio. Kits devolvidos entram como kits prontos da OS.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun receive(group: GroupId, plant: PlantId, shipment: UUID, delivery: Delivery, actor: Actor, actorName: String): Shipment {
@@ -206,7 +213,6 @@ class OutsourcingService(
         if (lot.hasRecorded(delivery)) return Shipment.of(lot, order)
         lot.requireAccepts(delivery)
         val movement = stocked(group, plant, lot.stocking(delivery), delivery.returned, actor)
-        partStocked(group, plant, lot.partsIn(delivery, order), lot.returnReason(), actor)
         val receipt = received(plant, lot.orderId, lot.kitsIn(delivery), actor, actorName)
         lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, lot.orderId.takeIf { receipt != null }, actor)
         lot.completionOn(delivery)?.let { lots.release(plant, shipment, it, delivery.id) }
@@ -219,9 +225,6 @@ class OutsourcingService(
         UUID.randomUUID().also { movement -> stock.receive(group, plant, it.material, movement, actor, quantity, it.unit) }
     }
 
-    private fun partStocked(group: GroupId, plant: PlantId, returned: StockedParts?, reason: String, actor: Actor) =
-        returned?.let { parts.fromPartner(group, plant, it, reason, actor) }
-
     private fun received(plant: PlantId, order: UUID, kits: Int?, actor: Actor, actorName: String): UUID? = kits?.let {
         UUID.randomUUID().also { receipt -> receipts.receiveExternal(plant, order, receipt, it, actor, actorName) }
     }
@@ -230,7 +233,7 @@ class OutsourcingService(
     fun supplement(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor): Shipment {
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(supplement)) return Shipment.of(lot, order)
-        lot.requireAccepts(supplement)
+        lot.requireAccepts(supplement, order) { orders.waitingAt(plant, order.id, lot.pieceIndex, it) }
         lots.insert(plant, shipment, supplement, actor)
         events.publishEvent(LotSupplemented(plant, shipment, supplement.quantity))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
@@ -243,14 +246,17 @@ class OutsourcingService(
     }
 }
 
-/** Kits ainda com terceiros, que a Produção reserva antes de aceitar conferências internas. Não lê as OS, para não formar ciclo. */
+/**
+ * Kits ainda com terceiros, que a Produção reserva antes de aceitar conferências internas, e as etapas que eles fazem (R1-07),
+ * que o roteiro da OS conta. Não lê as OS, para não formar ciclo.
+ */
 @Service
 class OutsourcedKits(private val lots: ExternalLotRepository) : ExternalKitBacklog {
     override fun outstandingKits(plant: PlantId, order: UUID): Long = lots.pendingKits(plant, order)
 
-    override fun returnedKits(plant: PlantId, order: UUID): Long = lots.returnedKits(plant, order)
-
     override fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = lots.returnedKits(plant, orders)
+
+    override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> = lots.partnerSteps(plant, orders)
 }
 
 /** Lotes pendentes por terceiro, publicados para o Painel. */

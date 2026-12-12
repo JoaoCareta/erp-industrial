@@ -143,8 +143,11 @@ class ProductionOrderTest @Autowired constructor(
         put("${stock(material)}/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to quantity))
     private fun parts(part: UUID) = "/api/units/$plant/stock/parts/$part"
 
-    /** As devoluções de terceiro no estoque de peças da [part] (Dia na fábrica, A1-41), da mais recente à mais antiga. */
-    private fun partnerReturns(part: UUID = wheel) = get(parts(part))["history"]["items"].filter { it["kind"].stringValue() == "partner" }
+    /** As etapas de uma peça da OS em [order] ("$base/{id}"), como o Kanban as lê. */
+    private fun stepsOf(order: String, piece: Int = 0) = get("$order/execution")["pieces"][piece]["steps"]
+
+    /** Disponível, concluído, perdido e com terceiros de uma etapa (R1-07). */
+    private fun JsonNode.counts() = listOf("available", "completed", "lost", "withPartner").map { this[it].stringValue() }
 
     /** Lançamento manual de peça no Estoque, como administrador. */
     private fun movePart(part: UUID, kind: String, quantity: Any, reason: String = "Inventário", status: Int = 200) =
@@ -1499,6 +1502,7 @@ class ProductionOrderTest @Autowired constructor(
                     mapOf(
                         "orderId" to id,
                         "pieceIndex" to 0,
+                        "stepIndex" to 0,
                         "quantity" to 10,
                         "date" to "2026-11-27",
                         "partner" to "Pintura",
@@ -1513,10 +1517,13 @@ class ProductionOrderTest @Autowired constructor(
             listed.associate { it["orderId"].stringValue() to it["number"].longValue() },
         )
         put("${lots[1]}/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 4, "lost" to 0, "note" to "Parcial"))
-        assertEquals(listOf(4), partnerReturns().map { it["quantity"].intValue() })
+        assertEquals(listOf("390", "4", "0", "6"), stepsOf("$base/${ids[1]}")[0].counts())
     }
 
-    /** A1-41: as peças devolvidas entram prontas no estoque de peças da peça da OS, ao preço do serviço, sem material homônimo. */
+    /**
+     * R1-07: o terceiro faz uma etapa da peça. As peças mandadas saem do disponível da etapa e as devolvidas contam como
+     * concluídas nela (seguem no roteiro); nada entra no estoque de peças, e o lote guarda o serviço.
+     */
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding(events: ApplicationEvents) {
         publish()
         val id = UUID.randomUUID()
@@ -1526,46 +1533,98 @@ class ProductionOrderTest @Autowired constructor(
         val dispatch = mapOf(
             "orderId" to id,
             "pieceIndex" to 0,
+            "stepIndex" to 1,
             "quantity" to 100,
             "date" to "2026-11-27",
             "partner" to "Pintura",
             "unitPrice" to "2.00",
         )
-        assertEquals(id.toString(), get("/api/units/$plant/outsourcing/orders").single()["id"].stringValue())
-        val lotNumber = put(path, dispatch)["lotNumber"].longValue()
+        val choice = get("/api/units/$plant/outsourcing/orders").single()
+        assertEquals(id.toString(), choice["id"].stringValue())
+        assertEquals(listOf("Corte", "Montagem"), choice["pieces"][0]["steps"].values().map { it.stringValue() })
+        // Só vai ao terceiro o que espera na etapa: nada chegou ainda à Montagem.
+        val early = put(path, dispatch, 409)["error"].stringValue()
+        assertEquals("Quantidade acima do que espera na etapa Montagem desta OS: até 0 peças.", early)
+        put("$base/$id/reports/${UUID.randomUUID()}", work(0, 0, 400))
+        val sent = put(path, dispatch)
+        assertEquals("Roda · Montagem", sent["piece"].stringValue())
         put(path, dispatch)
+        assertEquals(listOf("300", "0", "0", "100"), stepsOf("$base/$id")[1].counts())
         val first = "$path/returns/${UUID.randomUUID()}"
         val body = mapOf("date" to "2026-11-27", "returned" to 60, "lost" to 0, "note" to "Entrega parcial")
         assertEquals(40, put(first, body)["withPartner"].intValue())
         assertEquals(40, put(first, body)["withPartner"].intValue())
+        assertEquals(listOf("300", "60", "0", "40"), stepsOf("$base/$id")[1].counts())
         val openService = get("/api/units/$plant/dashboard/current/outsourcing")["rows"].single()
         assertEquals("peça", openService["unit"].stringValue())
         assertEquals(40, openService["pending"].intValue())
         assertTrue(openService["lots"].single()["lotNumber"].longValue() > 0)
-        val entry = partnerReturns().single()
-        val fields = listOf("quantity", "unitCost", "orderNumber", "reason", "reversible").map { entry[it].asString() }
-        val number = get("$base/$id")["number"].asString()
-        assertEquals(listOf("60", "2.00", number, "Lote $lotNumber · Pintura", "false"), fields)
-        assertNull(entry["stage"])
+        assertTrue(get(parts(wheel))["history"]["items"].isEmpty)
         put("$path/returns/${UUID.randomUUID()}", body, 409)
         val partial = put("$path/returns/${UUID.randomUUID()}", body + mapOf("returned" to 35, "lost" to 5))
         assertEquals(0, partial["withPartner"].intValue())
         assertEquals(5, partial["pending"].intValue())
-        assertEquals(listOf(35, 60), partnerReturns().map { it["quantity"].intValue() })
+        assertEquals(listOf("300", "95", "5", "0"), stepsOf("$base/$id")[1].counts())
         val replacement = "$path/supplements/${UUID.randomUUID()}"
         val supply = mapOf("date" to "2026-11-28", "quantity" to 5, "note" to "Complemento")
         put(replacement, supply + ("quantity" to 6), 409)
         put(replacement, supply + ("date" to "2026-11-26"), 409)
         put(replacement, supply)
         put(replacement, supply + ("quantity" to 1), 409)
+        // A reposição sai da fila da etapa: as 5 peças vão ao terceiro e voltam concluídas.
+        assertEquals(listOf("295", "95", "5", "5"), stepsOf("$base/$id")[1].counts())
         val final = put("$path/returns/${UUID.randomUUID()}", body + mapOf("date" to "2026-11-28", "returned" to 5))
         assertEquals(0, final["pending"].intValue())
         assertEquals("2026-11-28", final["releasedOn"].stringValue())
-        assertEquals(100, partnerReturns().sumOf { it["quantity"].intValue() })
+        assertEquals(listOf("295", "100", "5", "0"), stepsOf("$base/$id")[1].counts())
+        assertTrue(get(parts(wheel))["history"]["items"].isEmpty)
         // Fatos só quando grava: repetições e recusas não publicam.
         assertEquals(listOf(100), events.stream(LotDispatched::class.java).map { it.quantity }.toList())
         assertEquals(listOf(60 to 0, 35 to 5, 5 to 0), events.stream(LotReturned::class.java).map { it.returned to it.lost }.toList())
         assertEquals(listOf(5), events.stream(LotSupplemented::class.java).map { it.quantity }.toList())
+    }
+
+    /**
+     * R1-07, o roteiro do achado: 5 kits (20 rodas) cortados; 4 vão ao terceiro na Montagem e saem do disponível dela (o
+     * Kanban diz quantas estão com ele); com peças no terceiro a OS não encerra e o Corte não se estorna; a reposição sai da
+     * fila da etapa, e a Montagem termina com 19 concluídas e 1 perdida, nunca acima do lote.
+     */
+    @Test fun thePartnerDoesOneStepOfThePieceAndTheOrderNeverGoesAboveTheLot() {
+        publish()
+        val id = UUID.randomUUID()
+        val order = "$base/$id"
+        put(order, command(kits = 5))
+        put("$order/release")
+        val cut = UUID.randomUUID()
+        put("$order/reports/$cut", work(0, 0, 20))
+        val root = "/api/units/$plant/outsourcing"
+        val dispatch = mapOf(
+            "orderId" to id,
+            "pieceIndex" to 0,
+            "stepIndex" to 1,
+            "quantity" to 21,
+            "date" to "2026-11-27",
+            "partner" to "Pintura",
+            "unitPrice" to "1.00",
+        )
+        val over = put("$root/${UUID.randomUUID()}", dispatch, 409)["error"].stringValue()
+        assertEquals("Quantidade acima do que espera na etapa Montagem desta OS: até 20 peças.", over)
+        val lot = "$root/${UUID.randomUUID()}"
+        put(lot, dispatch + ("quantity" to 4))
+        val board = get("$base/kanban").single { it["orderId"].stringValue() == id.toString() }
+        assertEquals(listOf("16", "0", "0", "4"), board["pieces"][0]["steps"][1].counts())
+        put("$order/reports/${UUID.randomUUID()}", work(0, 1, 17), 409)
+        put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut), 409)
+        val closure = mapOf("reason" to "Lote encerrado")
+        assertEquals("Há peças desta OS com terceiros.", put("$order/closure", closure, 409)["error"].stringValue())
+        put("$lot/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 2, "lost" to 1, "note" to "Parcial"))
+        put("$lot/supplements/${UUID.randomUUID()}", mapOf("date" to "2026-11-28", "quantity" to 1, "note" to "Reposição"))
+        put("$lot/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-28", "returned" to 2, "lost" to 0, "note" to "Final"))
+        assertEquals(listOf("15", "4", "1", "0"), stepsOf(order)[1].counts())
+        put("$order/reports/${UUID.randomUUID()}", work(0, 1, 16), 409)
+        put("$order/reports/${UUID.randomUUID()}", work(0, 1, 15))
+        assertEquals(listOf("0", "19", "1", "0"), stepsOf(order)[1].counts())
+        assertEquals("closed", put("$order/closure", closure)["status"].stringValue())
     }
 
     @Test fun currentDashboardExplainsStagesAndRollingMaterialShortages() {
@@ -2390,6 +2449,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(0, receipt["withPartner"].intValue())
         assertEquals(0, receipt["pending"].intValue())
         assertEquals("16.00", receipt["serviceOnReturned"].stringValue())
+        // R1-07: o lote antigo sem etapa nem material só fecha o saldo dele; o roteiro da OS não muda.
+        assertEquals(listOf("40", "0", "0", "0"), stepsOf("$base/$order")[0].counts())
         put(
             "$path/supplements/${UUID.randomUUID()}",
             mapOf("date" to "2026-11-27", "quantity" to 2, "note" to "Reposição"),
@@ -3157,7 +3218,7 @@ class ProductionOrderTest @Autowired constructor(
         db.update("update product_sale set adjusted=adjusted where request_id=?", id)
     }
 
-    /** A1-41: o lote antigo, que fixou um material no envio, continua devolvendo para ele, e não para o estoque de peças. */
+    /** A1-41 e R1-07: o lote antigo, que fixou um material no envio, continua devolvendo para ele, sem mexer no roteiro da OS. */
     @Test fun returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing() {
         val material = item(Kind.MATERIAL, "RODA", category, unit)
         open(material, "10")
@@ -3172,6 +3233,7 @@ class ProductionOrderTest @Autowired constructor(
             mapOf(
                 "orderId" to order,
                 "pieceIndex" to 0,
+                "stepIndex" to 0,
                 "quantity" to 10,
                 "date" to "2026-11-27",
                 "partner" to "Oficina",
@@ -3179,7 +3241,8 @@ class ProductionOrderTest @Autowired constructor(
             ),
         )
         db.rewritingLedger("external_shipment") {
-            db.update("update external_shipment set material_id=?,material_unit=? where plant_id=? and id=?", material, unit, plant, key)
+            val legacy = "update external_shipment set material_id=?,material_unit=?,step_index=null where plant_id=? and id=?"
+            db.update(legacy, material, unit, plant, key)
         }
         val receipt = "$shipment/returns/${UUID.randomUUID()}"
         val body = mapOf("date" to "2026-11-27", "returned" to 6, "lost" to 0, "note" to "Parcial")
@@ -3188,7 +3251,8 @@ class ProductionOrderTest @Autowired constructor(
         put("$shipment/returns/${UUID.randomUUID()}", body + mapOf("returned" to 0, "lost" to 4))
         balances(material, "16", "0", "16")
         assertEquals(2, get(stock(material))["movements"].size())
-        assertTrue(partnerReturns().isEmpty())
+        assertEquals(listOf("400", "0", "0", "0"), stepsOf("$base/$order")[0].counts())
+        assertTrue(get(parts(wheel))["history"]["items"].isEmpty)
     }
 
     @Test fun externalShipmentRejectsExcessAndConflictingReplays() {
@@ -3197,16 +3261,26 @@ class ProductionOrderTest @Autowired constructor(
         put("$base/$id", command(kits = 2))
         val root = "/api/units/$plant/outsourcing"
         val first = "$root/${UUID.randomUUID()}"
-        val input =
-            mapOf("orderId" to id, "pieceIndex" to 0, "quantity" to 8, "date" to "2026-11-27", "partner" to "Empresa", "unitPrice" to "10")
+        val input = mapOf(
+            "orderId" to id,
+            "pieceIndex" to 0,
+            "stepIndex" to 0,
+            "quantity" to 8,
+            "date" to "2026-11-27",
+            "partner" to "Empresa",
+            "unitPrice" to "10",
+        )
         put(first, input, 409)
         put("$base/$id/release")
         put(first, input - "pieceIndex", 400)
+        assertEquals("Selecione a etapa feita pelo terceiro.", put(first, input - "stepIndex", 400)["error"].stringValue())
         put(first, input + ("contractUnit" to "metre"), 400)
         for (edit in listOf(
             mapOf("quantity" to 0),
             mapOf("pieceIndex" to -1),
             mapOf("pieceIndex" to 1),
+            mapOf("stepIndex" to -1),
+            mapOf("stepIndex" to 2),
             mapOf("quantity" to 1.5),
             mapOf("quantity" to 2147483648L),
             mapOf("partner" to ""),
@@ -3233,12 +3307,13 @@ class ProductionOrderTest @Autowired constructor(
             mapOf("date" to "2026-11-28"),
             mapOf("partner" to "Diferente"),
             mapOf("unitPrice" to "9"),
+            mapOf("stepIndex" to 1),
         )) {
             put(first, input + edit, 409)
         }
-        // A1-42: a recusa diz o limite: os 2 kits × 4 rodas já estão com o terceiro.
+        // A1-42 e R1-07: a recusa diz o limite: as 2 kits × 4 rodas que esperavam no Corte já estão com o terceiro.
         assertEquals(
-            "Quantidade acima do que a OS ainda pode mandar a terceiros: até 0 peças.",
+            "Quantidade acima do que espera na etapa Corte desta OS: até 0 peças.",
             put("$root/${UUID.randomUUID()}", input, 409)["error"].stringValue(),
         )
         val receive = "$first/returns/${UUID.randomUUID()}"
@@ -3255,7 +3330,8 @@ class ProductionOrderTest @Autowired constructor(
         // A busca acha o lote pela OS (como a tela mostra) e pela peça, gravadas no envio.
         val number = "OS-" + get("$base/$id")["number"].longValue().toString().padStart(4, '0')
         assertEquals(lot, get("$root?q=$number")["items"].single())
-        assertEquals(lot, get("$root?q=" + lot["piece"].stringValue().uppercase())["items"].single())
+        assertEquals("Roda · Corte", lot["piece"].stringValue())
+        assertEquals(lot, get("$root?q=RODA")["items"].single())
     }
 
     @Test fun migratedPieceLotsRetainTheirOriginalLossAndSettlementMethod() {
@@ -3268,6 +3344,7 @@ class ProductionOrderTest @Autowired constructor(
         val input = mapOf(
             "orderId" to order,
             "pieceIndex" to 0,
+            "stepIndex" to 0,
             "quantity" to 2,
             "date" to "2026-11-26",
             "partner" to "Oficina",

@@ -441,6 +441,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|25|V25__s
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|26|V26__sales_add_inspection_reversal.sql|-2084644706
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|27|V27__purchasing_material_price_follows_item.sql|-136701669
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|28|V28__stock_piece_movement_author.sql|-1287416318
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|29|V29__outsourcing_shipment_step.sql|263149594
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -867,10 +868,10 @@ class|erp.outsourcing.domain.ContractUnit$Companion
 class|erp.outsourcing.domain.Delivery
 class|erp.outsourcing.domain.Dispatch
 class|erp.outsourcing.domain.Dispatch$Companion
-class|erp.outsourcing.domain.Dispatch$Companion$WhenMappings
 class|erp.outsourcing.domain.ExternalLot
 class|erp.outsourcing.domain.ExternalLot$room$add$1
 class|erp.outsourcing.domain.ExternalLotKt
+class|erp.outsourcing.domain.PieceService
 class|erp.outsourcing.domain.ReturnTarget
 class|erp.outsourcing.domain.ReturnTarget$Companion
 class|erp.outsourcing.domain.Supplement
@@ -951,12 +952,14 @@ class|erp.production.api.OrderPiece
 class|erp.production.api.OrderReleased
 class|erp.production.api.OrderStatus
 class|erp.production.api.OrderView
+class|erp.production.api.PartnerStep
 class|erp.production.api.PieceInput
 class|erp.production.api.PieceProgress
 class|erp.production.api.PlannedMaterial
 class|erp.production.api.PreviewField
 class|erp.production.api.ProductionApiKt
 class|erp.production.api.ProductionOrders
+class|erp.production.api.ProductionOrders$DefaultImpls
 class|erp.production.api.ProtectedField
 class|erp.production.api.ReceiptRecounted
 class|erp.production.api.RecountResolved
@@ -1039,6 +1042,7 @@ class|erp.production.domain.MaterialUse
 class|erp.production.domain.MaterialUse$Pieces
 class|erp.production.domain.OpenOrder
 class|erp.production.domain.PartNeeds
+class|erp.production.domain.PartnerWork
 class|erp.production.domain.PlannedMaterials
 class|erp.production.domain.ProductionOrder
 class|erp.production.domain.ProductionOrder$Companion
@@ -1398,6 +1402,7 @@ resource|db/erp/V25__sales_add_dispatch_recorded_at.sql|1996d13093f35a6b1c9ec744
 resource|db/erp/V26__sales_add_inspection_reversal.sql|f9ffdaf6c54120a7a276e2556dbe8d2e6695ad9012e5f8beea425fd6eaa32c4b
 resource|db/erp/V27__purchasing_material_price_follows_item.sql|766b772e41b0c5f0b819175e17929ee4e1be72b9fa158ceb1f10605d096b7104
 resource|db/erp/V28__stock_piece_movement_author.sql|5515689b173f4b359778a266f9a4a470cc67d83157c82e8c7ae298c1ca340af4
+resource|db/erp/V29__outsourcing_shipment_step.sql|c9620a868ebe2d26a2779899d28ad3a0c4b6fb5718e24e8837d9534ffc0d369c
 resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191cc89a808d839b3e0cf10b2e9f70
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164

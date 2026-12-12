@@ -4,6 +4,7 @@ import { blankPiece, isPiece, type EditableSheet, type Piece, type MaterialLine 
 import { RouteEditor } from "./RouteEditor";
 import { SheetForm } from "./SheetForm";
 import { SheetLineFields } from "./SheetLineFields";
+import type { Outcome } from "./useRun";
 
 type Props = {
   sheet: EditableSheet;
@@ -13,8 +14,8 @@ type Props = {
   submit: (publish: boolean) => void;
   cancel: () => void;
   onCatalog: (kind: Kind) => void;
-  /** A confirmação do último envio, abaixo dos botões. */
-  saved: string;
+  /** A confirmação ou a recusa do último envio, abaixo dos botões. */
+  saved: Outcome;
 };
 
 /** Legendas numeradas por tipo: "Peça 1", "Item direto 1", na ordem da composição. */

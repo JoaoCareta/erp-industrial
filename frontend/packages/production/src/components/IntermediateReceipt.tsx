@@ -11,15 +11,10 @@ import type { OutputMaterial } from "../domain/order";
 import { ProductionError } from "./common";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
-/**
- * [costsHidden]: a pessoa não vê o bloco do custeio; sem a estimativa, a conferência avisa antes quem a registra (dia na
- * fábrica, A2-20).
- */
 type Props = {
   orderId: string;
   output: OutputMaterial;
   canReceive: boolean;
-  costsHidden?: boolean;
   refresh: () => void;
 };
 
@@ -45,7 +40,7 @@ function Totals({ balance, unit }: Readonly<{ balance: InternalBalance; unit: st
   );
 }
 
-/** Sem a estimativa, quem confere e não vê o custeio sabe antes quem a registra (dia na fábrica, A2-20). */
+/** Sem a estimativa, quem confere sabe antes quem a registra, veja ou não o custeio (dia na fábrica, A2-20). */
 function EstimateMissing({ balance, shown }: Readonly<{ balance: InternalBalance; shown: boolean }>) {
   if (!shown || !balance.estimateMissing || balance.remaining <= 0) return null;
   return <p className="order-material-note">{ESTIMATE_MISSING}</p>;
@@ -68,7 +63,7 @@ function Waiting({ failed, retry }: Readonly<{ failed: boolean; retry: () => voi
 }
 
 /** Conferência do intermediário produzido: unidades aprovadas e perdas entram juntas, uma vez por chave. */
-export function IntermediateReceipt({ orderId, output, canReceive, costsHidden = false, refresh }: Readonly<Props>) {
+export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Readonly<Props>) {
   const api = useApi();
   const timeZone = useTimeZone();
   const balance = useRead<InternalBalance>(api, productionPaths.finishedReceipts(orderId));
@@ -88,7 +83,7 @@ export function IntermediateReceipt({ orderId, output, canReceive, costsHidden =
       {ready?.b && ready.l ? (
         <>
           <Totals balance={ready.b} unit={output.unitCode} />
-          <EstimateMissing balance={ready.b} shown={canReceive && costsHidden} />
+          <EstimateMissing balance={ready.b} shown={canReceive} />
           {canReceive && (
             <EntryArea open={ready.b.remaining > 0}>
               <EntryForm

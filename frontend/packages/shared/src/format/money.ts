@@ -39,8 +39,8 @@ export const bpsDecimal = (...bps: readonly number[]) => centsDecimal(bps.reduce
 /** A soma, em centavos, de valores em reais vindos da API. */
 export const totalCents = (values: readonly string[]) => values.reduce((sum, value) => sum + minorUnits(value), 0n);
 
-/** Casas com que [lineCents] lê quantidade e custo: as 4 do custo unitário e da ficha cabem, com folga. */
-const LINE_PLACES = 6;
+/** Casas com que [lineCents] lê quantidade e custo: as 12 do custo médio gravado (`UNIT_COST_SCALE`), como o servidor. */
+const LINE_PLACES = 12;
 const LINE_SCALE = BigInt("1" + "0".repeat(LINE_PLACES));
 /** O decimal canônico em milionésimos, sem ponto flutuante. */
 const lineUnits = (value: string) => {

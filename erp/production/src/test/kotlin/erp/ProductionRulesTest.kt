@@ -164,6 +164,44 @@ class ProductionRulesTest {
     }
 
     /**
+     * Os ramos do custo apurado: a linha sem custo médio fica fora; o apontamento de etapa fora do roteiro, de peça que não existe
+     * ou de etapa sem R$/hora não soma minutos; na peça, os minutos da etapa são do kit e se dividem pelas peças por kit (4 × 3
+     * min × R$ 38,55/h ÷ 2 = R$ 3,855), mais 1 × R$ 10,00 de material: R$ 13,86.
+     */
+    @Test fun theClosureCostLeavesOutWhatHasNoPriceOrRoute() {
+        val (plate, glue) = id() to id()
+        fun step(name: String) = RouteStep(name, parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = BigDecimal(3))))
+        val order = intermediate.copy(
+            quantity = 4,
+            pieces = listOf(OrderPiece("Placa", 2, listOf(step("Pintura"), step("Secagem")))),
+            productSteps = emptyList(),
+        )
+        val reports = listOf(0 to 0, 0 to 1, 0 to 5, 9 to 0).map { (piece, step) ->
+            StageReport(id(), piece, step, 4, emptyList(), null, now)
+        }
+        val rows = mapOf(
+            reports.first().requestId to
+                listOf(ReportMaterial(plate, q("1"), q("1"), UnitCost.of(BigDecimal.TEN)), ReportMaterial(glue, q("2"), q("2"), null)),
+        )
+        val rates = mapOf("Pintura" to Money.of("38.55".toBigDecimal()))
+        assertEquals("13.86", ClosureCost.of(order, reports, rows, listOf(ReportMaterial(glue, q("1"), q("1"), null)), rates).toString())
+    }
+
+    /**
+     * Dia na fábrica, R2-04: o encerramento grava o que a tela mostrou. Sem perda, R$ 672,48 (672,4849 baixado); a perda de
+     * 0,01 de Tinta acrílica branca a R$ 118,49 vale R$ 1,18, e o custo fica R$ 673,66, não os R$ 673,67 da soma sem arredondar.
+     */
+    @Test fun theClosureLossAddsInCentsAsTheScreenShowsIt() {
+        val (plate, paint) = id() to id()
+        val painted = StageReport(id(), 0, 0, 14, emptyList(), null, now)
+        val rows = mapOf(painted.requestId to listOf(ReportMaterial(plate, q("1"), q("1"), UnitCost.of("672.4849".toBigDecimal()))))
+        val loss = listOf(ReportMaterial(paint, q("0.01"), q("0.01"), UnitCost.of("118.49".toBigDecimal())))
+        val order = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = emptyList())
+        assertEquals("672.48", ClosureCost.of(order, listOf(painted), rows, emptyList(), emptyMap()).toString())
+        assertEquals("673.66", ClosureCost.of(order, listOf(painted), rows, loss, emptyMap()).toString())
+    }
+
+    /**
      * Composição, 5.3 (decisão 2): a placa do corte conta pelo corte inteiro. Na OS de 100 Vilas Natalinas 2, o Chalé (100
      * peças, 33 por placa) pede 2 cortes = 4 placas e a Casinha (200 peças, 49 por placa) 3 cortes = 6: 10 placas, e não 7,11. A
      * parte que não é placa do corte (o item direto) segue a fração.

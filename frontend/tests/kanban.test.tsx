@@ -930,6 +930,23 @@ test("o cartão da etapa seguinte mostra 5 do estoque", async () => {
   expect(await screen.findByText("Excedente nesta etapa")).toBeTruthy();
 });
 
+test("o cartão diz quantas peças estão com o terceiro, também quando nada mais espera na etapa (R1-07)", async () => {
+  const sent = twoStepPiece({ available: "0", completed: "300" }, { available: "16", withPartner: "4" });
+  portal((path) => (path === board ? [sent] : sent));
+  await click("Kanban");
+  const card = await screen.findByRole("button", { name: cleaning });
+  expect(card.textContent).toContain("16 disponíveis");
+  expect(card.textContent).toContain("4 no terceiro");
+  cleanup();
+  const away = twoStepPiece(
+    { available: "0", completed: "300" },
+    { available: "0", completed: "296", withPartner: "4" },
+  );
+  portal((path) => (path === board ? [away] : away));
+  await click("Kanban");
+  expect((await screen.findByRole("button", { name: cleaning })).textContent).toContain("4 no terceiro");
+});
+
 test("o previsto exato pede o material do excedente", async () => {
   const asked: string[] = [];
   exact = (path) => {
