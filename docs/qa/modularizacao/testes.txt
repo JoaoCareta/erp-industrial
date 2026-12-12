@@ -678,6 +678,7 @@ ui|tests/decimal-input.test.tsx#o campo decimal do formulário de lançamento co
 ui|tests/decimal-input.test.tsx#o formulário de uma quantidade corta a 3ª casa e envia o texto canônico
 ui|tests/domain-access-history.test.ts#a correção da estimativa diz a OS e os valores em reais, e a alteração no canal diz preço ou taxa
 ui|tests/domain-access-history.test.ts#alvo e motivo do histórico com nomes no lugar dos ids
+ui|tests/domain-access-history.test.ts#o histórico diz o material, o produto, o canal, o preço em reais e o que mudou na equipe
 ui|tests/domain-access-history.test.ts#o histórico diz o que mudou na ficha da pessoa
 ui|tests/domain-access-history.test.ts#o histórico mostra as alterações de Custos em campos e os estornos pelo nome
 ui|tests/domain-access-history.test.ts#o histórico mostra quantidade, data, OS e cadastro como o resto da tela
@@ -685,14 +686,15 @@ ui|tests/domain-access-history.test.ts#o histórico nomeia o perfil e o setor j�
 ui|tests/domain-access-history.test.ts#resultado do histórico soma as negativas repetidas
 ui|tests/domain-access-history.test.ts#rótulo do histórico: próprio, do catálogo de permissões ou da ação antiga
 ui|tests/domain-access-history.test.ts#toda ação gravada no histórico de acessos tem rótulo legível, sem repetir
-ui|tests/domain-access.test.ts#a recusa 400 em people mostra o motivo do servidor: E-mail inválido
-ui|tests/domain-access.test.ts#a recusa 400 em people mostra o motivo do servidor: Use uma senha temporária diferente do login
-ui|tests/domain-access.test.ts#a recusa 400 em sectors mostra o motivo do servidor: Use letras ou números no nome do setor
-ui|tests/domain-access.test.ts#a recusa 404 em sectors mostra o motivo do servidor: Setor não encontrado
-ui|tests/domain-access.test.ts#a recusa 409 em people mostra o motivo do servidor: Login ou e-mail em uso
-ui|tests/domain-access.test.ts#a recusa 409 em profiles mostra o motivo do servidor: Já existe um perfil com esse nome
-ui|tests/domain-access.test.ts#a recusa 409 em sectors mostra o motivo do servidor: Setor em uso por equipes ou regras pessoais
-ui|tests/domain-access.test.ts#a recusa 409 em teams mostra o motivo do servidor: Já existe uma equipe com esse nome nesse setor
+ui|tests/domain-access.test.ts#a recusa 400 em people mostra o motivo do servidor: E-mail inválido.
+ui|tests/domain-access.test.ts#a recusa 400 em people mostra o motivo do servidor: Use uma senha temporária diferente do login.
+ui|tests/domain-access.test.ts#a recusa 400 em sectors mostra o motivo do servidor: Use letras ou números no nome do setor.
+ui|tests/domain-access.test.ts#a recusa 404 em sectors mostra o motivo do servidor: Setor não encontrado.
+ui|tests/domain-access.test.ts#a recusa 409 em people mostra o motivo do servidor: Login ou e-mail em uso.
+ui|tests/domain-access.test.ts#a recusa 409 em profiles mostra o motivo do servidor: Já existe um perfil com esse nome.
+ui|tests/domain-access.test.ts#a recusa 409 em sectors mostra o motivo do servidor: Setor em uso por equipes ou regras pessoais.
+ui|tests/domain-access.test.ts#a recusa 409 em teams mostra o motivo do servidor: Já existe uma equipe com esse nome nesse setor.
+ui|tests/domain-access.test.ts#cadastro > a ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações
 ui|tests/domain-access.test.ts#cadastro > perfil e equipes da pessoa
 ui|tests/domain-access.test.ts#cadastro > rótulos do escopo
 ui|tests/domain-access.test.ts#cadastro > seleção de ids
@@ -718,6 +720,7 @@ ui|tests/domain-costs.test.ts#custo por kit: o R$/hora ou o serviço externo aci
 ui|tests/domain-costs.test.ts#diferença para a referência
 ui|tests/domain-costs.test.ts#formatação e unidades > asUnits aceita duas casas até o teto do preço unitário do back (R$ 1 bilhão)
 ui|tests/domain-costs.test.ts#formatação e unidades > bpsDecimal soma pontos-base no percentual decimal da API, o mesmo texto do centsDecimal da soma
+ui|tests/domain-costs.test.ts#formatação e unidades > o custo do encerramento com a perda é o que o servidor grava
 ui|tests/domain-costs.test.ts#formatação e unidades > percentuais são comissão, pagamento e imposto
 ui|tests/domain-costs.test.ts#formatação e unidades > rótulos e chaves das taxas
 ui|tests/domain-costs.test.ts#formatação e unidades > valores em reais e percentuais
@@ -791,6 +794,7 @@ ui|tests/domain-material-file.test.ts#leitura do CSV > descrição entre aspas c
 ui|tests/domain-operations.test.ts#decimal > JsonDecimal guarda o texto válido e recusa o inválido
 ui|tests/domain-operations.test.ts#decimal > formato aceito pelo backend
 ui|tests/domain-operations.test.ts#divergência aberta > diz o que falta, na prévia, na linha da correção e na conferência que entra
+ui|tests/domain-operations.test.ts#estoque > a origem do estorno de uma compra é a compra, com o fornecedor e a data da compra
 ui|tests/domain-operations.test.ts#estoque > intenções de estoque guardadas
 ui|tests/domain-operations.test.ts#estoque > rótulo da origem de um estorno vem do servidor quando a origem está em outra página
 ui|tests/domain-operations.test.ts#estoque > só inventário inicial e entradas são estornáveis, uma vez
@@ -873,6 +877,7 @@ ui|tests/domain-production.test.ts#ordem de produção > produtos pela versão m
 ui|tests/domain-production.test.ts#ordem de produção > rótulos e unidade do lote
 ui|tests/domain-production.test.ts#ordem de produção > texto da liberação
 ui|tests/domain-production.test.ts#ordem de produção > título da liberação
+ui|tests/domain-sales-refusals.test.ts#a correção abaixo do comprometido diz o mínimo; no mínimo, ou sem venda, segue
 ui|tests/domain-sales-refusals.test.ts#a data não pode ficar antes da data de origem; no mesmo dia, ou vazia, segue
 ui|tests/domain-sales-refusals.test.ts#a inspeção cabe nos kits estornados ainda não inspecionados, contando os avariados
 ui|tests/domain-sales-refusals.test.ts#a inspeção pede ao menos um kit, e a primeira recusa da lista vale
@@ -905,6 +910,7 @@ ui|tests/engineering-editor.test.tsx#a linha antiga reordena o roteiro arrastand
 ui|tests/engineering-editor.test.tsx#a peça nova leva só a peça e a quantidade por kit; a linha antiga sem etapas passa a seguir a ficha da peça
 ui|tests/engineering-editor.test.tsx#a quantidade por kit da peça tem o teto do servidor: acima de 100.000 fica marcada, com o teto no aviso, e nada sai
 ui|tests/engineering-editor.test.tsx#a quantidade por kit da peça é inteira: esvazia, não põe zero à esquerda e nunca troca o que se digitou
+ui|tests/engineering-editor.test.tsx#a recusa ao publicar a ficha aparece ao lado dos botões
 ui|tests/engineering-editor.test.tsx#a versão publicada mostra os materiais do kit que vêm das fichas das peças e o custo do kit
 ui|tests/engineering-editor.test.tsx#adiciona o item ao fim da composição mista e permite trocar seu tipo no lugar
 ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as alterações da composição
@@ -1011,6 +1017,7 @@ ui|tests/kanban.test.tsx#o apontamento já traz os materiais da etapa com o prev
 ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto, informativos e números da etapa
 ui|tests/kanban.test.tsx#o aviso do excedente acima do lote some ao corrigir a quantidade
 ui|tests/kanban.test.tsx#o cartão da etapa seguinte mostra 5 do estoque
+ui|tests/kanban.test.tsx#o cartão diz quantas peças estão com o terceiro, também quando nada mais espera na etapa (R1-07)
 ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
 ui|tests/kanban.test.tsx#o consumo real abre com vírgula decimal e envia o valor canônico
 ui|tests/kanban.test.tsx#o consumo real acima do dobro do previsto pede confirmação antes de gravar
@@ -1146,6 +1153,7 @@ ui|tests/purchases.test.tsx#o estorno de compra confirma mesmo depois de o formu
 ui|tests/purchases.test.tsx#o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras fica de pé
 ui|tests/purchases.test.tsx#o fornecedor acima de 160 caracteres não é cortado em silêncio: a tela diz o limite e marca o campo
 ui|tests/purchases.test.tsx#o histórico de compras anda para as mais antigas pelo cursor e volta às mais recentes
+ui|tests/purchases.test.tsx#o histórico filtrado sem resultado diz que nenhuma compra foi encontrada
 ui|tests/purchases.test.tsx#só a confirmação da última ação fica na tela: a compra registrada e cada estorno tiram a anterior
 ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de recarregar e descarta só na confirmação
@@ -1154,6 +1162,7 @@ ui|tests/reload-tab.test.tsx#formulário enviado ou fechado não conta como alte
 ui|tests/reload-tab.test.tsx#no modo estrito a janela de confirmação abre uma vez só
 ui|tests/sale-terms.test.ts#resume só as taxas configuradas e o líquido, arredondando cada percentual ao centavo
 ui|tests/sales.test.tsx#a busca recusada mostra o motivo do servidor junto do filtro, e o resto de Vendas fica de pé
+ui|tests/sales.test.tsx#a correção do inventário abaixo do comprometido diz o mínimo e marca o saldo inicial correto
 ui|tests/sales.test.tsx#a expedição de 1 kit diz cada número no singular
 ui|tests/sales.test.tsx#a inspeção cabe só nos kits estornados, e a lançada errada é estornada
 ui|tests/sales.test.tsx#a venda cancelada aparece marcada como cancelada no histórico
@@ -1167,6 +1176,7 @@ ui|tests/sales.test.tsx#histórico anda para as vendas mais antigas e volta às 
 ui|tests/sales.test.tsx#histórico segue acessível quando falha a consulta de canais e canal desativado não preenche venda nova
 ui|tests/sales.test.tsx#leva a negociação a Vendas e reenvia a mesma intenção após perder a resposta e desabilitar o canal
 ui|tests/sales.test.tsx#o cancelamento não aceita data anterior à da venda: diz a data e marca o campo
+ui|tests/sales.test.tsx#o estorno e depois a expedição da venda deixam uma confirmação só, a da expedição
 ui|tests/sales.test.tsx#o filtro sem resultado diz que nenhuma venda foi encontrada
 ui|tests/sales.test.tsx#reenvia venda textual legada mesmo quando o canal já não aparece e há outro rascunho
 ui|tests/sales.test.tsx#registra uma venda e consulta o total no histórico
@@ -1283,11 +1293,11 @@ ui|tests/user-administration.test.tsx#a equipe oferece só os acessos que valem 
 ui|tests/user-administration.test.tsx#a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores
 ui|tests/user-administration.test.tsx#a primeira pessoa da lista não toma o lugar de uma escolhida antes de o efeito rodar
 ui|tests/user-administration.test.tsx#a prévia pode falhar e ser consultada novamente, com campos retornados pelo servidor
-ui|tests/user-administration.test.tsx#a recusa 400 Nome inválido marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
-ui|tests/user-administration.test.tsx#a recusa 400 Use uma senha temporária diferente do login marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
-ui|tests/user-administration.test.tsx#a recusa 409 E-mail em uso marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
-ui|tests/user-administration.test.tsx#a recusa 409 Login em uso marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
-ui|tests/user-administration.test.tsx#a recusa 409 Login ou e-mail em uso marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
+ui|tests/user-administration.test.tsx#a recusa 400 Nome inválido. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
+ui|tests/user-administration.test.tsx#a recusa 400 Use uma senha temporária diferente do login. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
+ui|tests/user-administration.test.tsx#a recusa 409 E-mail em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
+ui|tests/user-administration.test.tsx#a recusa 409 Login em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
+ui|tests/user-administration.test.tsx#a recusa 409 Login ou e-mail em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
 ui|tests/user-administration.test.tsx#cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante
 ui|tests/user-administration.test.tsx#carrega a visão do operador do servidor e confirma exclusão com o nome histórico
 ui|tests/user-administration.test.tsx#cria e edita perfis com alcance, descrição e acessos
@@ -1296,8 +1306,11 @@ ui|tests/user-administration.test.tsx#edita integrantes e acessos de equipe, cri
 ui|tests/user-administration.test.tsx#edita o e-mail de recuperação e avisa que a senha de um administrador é só dele
 ui|tests/user-administration.test.tsx#edita o nome de quem tem login em branco e preserva as credenciais
 ui|tests/user-administration.test.tsx#edita um perfil em uso avisando quantos o usam e o exclui pela revisão
+ui|tests/user-administration.test.tsx#em equipes, marcar uma ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações
+ui|tests/user-administration.test.tsx#em perfis, marcar uma ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações
 ui|tests/user-administration.test.tsx#envia a senha temporária digitada na edição e limpa o campo ao reabrir
 ui|tests/user-administration.test.tsx#excluir o setor e mudar a marca de etapa da produção só gravam depois de confirmar
+ui|tests/user-administration.test.tsx#excluir perfil ou equipe diz quem perde os acessos no número certo, e sem ninguém só diz isso
 ui|tests/user-administration.test.tsx#indica o campo inválido e mantém o foco no aviso de uma edição recusada
 ui|tests/user-administration.test.tsx#informa recusa 403 sem atualizar os dados localmente
 ui|tests/user-administration.test.tsx#informa recusa 404 sem atualizar os dados localmente
@@ -1315,6 +1328,9 @@ ui|tests/user-administration.test.tsx#o histórico indisponível oferece nova te
 ui|tests/user-administration.test.tsx#o login aceita até 64 caracteres, como a regra
 ui|tests/user-administration.test.tsx#o nome de perfil repetido fica marcado até mudar
 ui|tests/user-administration.test.tsx#o nome de setor ou de equipe recusado fica marcado até mudar
+ui|tests/user-administration.test.tsx#o nome do usuário acima de 128 caracteres fica inteiro no campo, marcado, e não é enviado
+ui|tests/user-administration.test.tsx#o nome longo demais em equipes fica inteiro no campo, marcado, e não é enviado
+ui|tests/user-administration.test.tsx#o nome longo demais em perfis fica inteiro no campo, marcado, e não é enviado
 ui|tests/user-administration.test.tsx#o parâmetro repetido marca os campos e a recusa some quando o nome muda ou a linha sai
 ui|tests/user-administration.test.tsx#o perfil escolhido já marca os acessos dele, e a ficha envia o perfil
 ui|tests/user-administration.test.tsx#o perfil por setor oferece só o que vale num setor e pede ao menos um acesso
@@ -1339,7 +1355,9 @@ unit|erp.AdministrationRulesTest#aNameInAnAuditTargetKeepsItsSlashEncoded
 unit|erp.AdministrationRulesTest#aNewPersonNeedsALoginAndAPasswordAndAProfileNameIsUnique
 unit|erp.AdministrationRulesTest#aSectorChangeKeepsWhatItDoesNotNameAndCleansTheParameters
 unit|erp.AdministrationRulesTest#aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent
+unit|erp.AdministrationRulesTest#aTeamEditRecordsWhatChanged
 unit|erp.AdministrationRulesTest#aTeamNameIsFreeOnlyForTheTeamThatHoldsIt
+unit|erp.AdministrationRulesTest#actionsComeWithTheConsultationOfTheirModule
 unit|erp.AdministrationRulesTest#anEditRecordsWhatChangedInThePersonRecord
 unit|erp.AdministrationRulesTest#anIdentityChangeKnowsWhatChangedAndKeepsTheLoginRequired
 unit|erp.AdministrationRulesTest#auditHistoryTravelsWithEveryColumnAndTheNextCursor
@@ -1360,6 +1378,7 @@ unit|erp.AdministrationRulesTest#rulesAreUniqueKnownAndDecided
 unit|erp.AdministrationRulesTest#sectorCodeComesFromTheNameWithoutAccentsOrSpaces
 unit|erp.AdministrationRulesTest#staleRevisionsAreConflicts
 unit|erp.AdministrationRulesTest#teamsBelongToASectorOfThePlant
+unit|erp.AdministrationRulesTest#theHistoryRecordsTheScopeOfAProfileRule
 unit|erp.AdministrationRulesTest#theTemporaryPasswordDiffersFromTheLogin
 unit|erp.AuthorityTest#aRouteWithoutProjectionNeedsTheWholeModuleWithEveryField
 unit|erp.AuthorityTest#aSectorGrantIsTheRuleOfThatSectorNotTheWholeFactory
@@ -1500,6 +1519,7 @@ unit|erp.KernelInputsTest#aCeilingIsAlsoWrittenAsTheScreenWritesAmounts
 unit|erp.KernelInputsTest#aCeilingIsWrittenInBillions
 unit|erp.KernelInputsTest#aListInAMessageReadsLikeASentence
 unit|erp.KernelInputsTest#aPeriodStartsNoLaterThanItEnds
+unit|erp.KernelInputsTest#aRefusalEndsWithAFullStop
 unit|erp.KernelInputsTest#businessDatesStayBetween2000AndToday
 unit|erp.KernelInputsTest#centsAreExactAndShareTheUnitPriceCeiling
 unit|erp.KernelInputsTest#loginsAreLowercaseAsciiOnly
@@ -1546,12 +1566,11 @@ unit|erp.OutsourcingRulesTest#externalLotReplaysOnlyIdenticalRecords
 unit|erp.OutsourcingRulesTest#lotsTravelWithTheirReturnsSupplementsAndBalances
 unit|erp.OutsourcingRulesTest#onlyAnOrderPieceLinkedToTheCatalogGoesToAPartner
 unit|erp.OutsourcingRulesTest#pieceContractRequiresAnExistingPiece
-unit|erp.OutsourcingRulesTest#returnedPiecesEnterThePartStockOfTheRegisteredPiece
 unit|erp.OutsourcingRulesTest#returnsAndSupplementsNeedNoteAndQuantity
 unit|erp.OutsourcingRulesTest#returnsAreReplayedOrAcceptedWithinThePhysicalBalanceOfEachDay
 unit|erp.OutsourcingRulesTest#supplementsOnlyReplaceLossesOfCompletionContracts
 unit|erp.OutsourcingRulesTest#theLastReturnCompletesTheContractOnTheLatestReturnDate
-unit|erp.OutsourcingRulesTest#theOrderSendsWhatItStillHasDiscountingWhatIsWithPartners
+unit|erp.OutsourcingRulesTest#thePieceDispatchNamesTheStepThePartnerDoes
 unit|erp.OutsourcingRulesTest#thePieceOfTheOrderGoesOrTheKitsDo
 unit|erp.OutsourcingRulesTest#theReturnEntersTheMaterialOrTheOrderKits
 unit|erp.PartSheetTest#aPartNeedsAStepAndAnInput
@@ -1567,6 +1586,11 @@ unit|erp.PartSheetTest#thePlateOfTheCutNeedsThePiecesPerPlate
 unit|erp.PartSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
 unit|erp.PartSheetTest#theQuantityPerPieceTakesFourPlaces
 unit|erp.PartSheetTest#whatIsTypedInThePartSheetTakesAtMostTwoPlaces
+unit|erp.PartnerStepsTest#theOrderDoesNotCloseWithPiecesAtThePartner
+unit|erp.PartnerStepsTest#thePartnerReadsAndTheLotYieldCoverEveryPiece
+unit|erp.PartnerStepsTest#thePiecesSentLeaveTheStageAndTheKanbanSaysHowManyAreWithThePartner
+unit|erp.PartnerStepsTest#theReversalDoesNotLeaveAStageNegativeCountingThePartner
+unit|erp.PartnerStepsTest#theRouteOfTheFindingEndsWithTheLotAndNeverAboveIt
 unit|erp.PermissionRulesTest#aJoiningMemberKeepsTheRulesItsLegacyRecordShows
 unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit
 unit|erp.PermissionRulesTest#oldActionsTranslateToTheCatalogAndBack
@@ -1615,6 +1639,8 @@ unit|erp.ProductionRulesTest#separatedKitsGoThroughTheProductRoute
 unit|erp.ProductionRulesTest#stageLossLeavesTheStepWithoutReachingTheNextOne
 unit|erp.ProductionRulesTest#statusFollowsReleaseAndClosure
 unit|erp.ProductionRulesTest#theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits
+unit|erp.ProductionRulesTest#theClosureCostLeavesOutWhatHasNoPriceOrRoute
+unit|erp.ProductionRulesTest#theClosureLossAddsInCentsAsTheScreenShowsIt
 unit|erp.ProductionRulesTest#theCuttingPlateCountsByWholeCut
 unit|erp.ProductionRulesTest#theIntermediateCostIsTheMaterialTheLossAndTheMinutesOfTheRoute
 unit|erp.ProductionRulesTest#theOrderReleasedWithShortageShowsIt
@@ -1723,6 +1749,7 @@ unit|erp.StageProjectionTest#sectorialExecutionKeepsTheProductSegment
 unit|erp.StageProjectionTest#sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut
 unit|erp.StageProjectionTest#thePlannedIsReadOnlyFromAVisibleStep
 unit|erp.StageProjectionTest#theResponsibleIsTheLatestReportThatWasNotReversed
+unit|erp.StageProjectionTest#theReversalFollowsTheSectorOfTheReportedStep
 unit|erp.StageProjectionTest#unknownSectorAndWithoutMatchOnlyWholePlantSees
 unit|erp.StageProjectionTest#unknownSectorFallsBackToTheName
 unit|erp.StageRatesTest#changedRatesAreAuditedByStage
@@ -1774,6 +1801,7 @@ unit|erp.UnitProjectionGuardTest#explicitProjectionsOwnTheirChecksAndMissingReso
 unit|erp.UnitProjectionGuardTest#missingAuthenticationAndUnboundPlantFailBeforeDispatch
 unit|erp.UnitProjectionGuardTest#theControllerModuleGoesToTheWholeRecordsCheck
 unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
+unit|erp.WebErrorsTest#everyRefusalEndsWithAFullStop
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
 unit|erp.dashboard.domain.DashboardRulesTest#columnsShowOnlyCardsOfPermittedSectors
 unit|erp.dashboard.domain.DashboardRulesTest#onlyAManagedAccountNeedsTheDashboardField
@@ -1803,6 +1831,7 @@ unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceOvertakenByAPurcha
 unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceTiedWithThePurchaseStoresItAgain
 unit|erp.purchasing.domain.PurchasingRulesTest#repeatingThePriceInUseChangesNothing
 unit|erp.purchasing.domain.PurchasingRulesTest#thePriceInUseNamesItsSource
+unit|erp.purchasing.domain.PurchasingRulesTest#theReversalTellsTheQuantityWithItsUnit
 unit|erp.purchasing.domain.PurchasingRulesTest#theSummaryWindowDefaultsToTheLastYear
 unit|erp.purchasing.domain.PurchasingRulesTest#theTypedDayIsThePlantDay
 unit|erp.purchasing.domain.PurchasingRulesTest#withoutPurchasesTheTypedPriceIsUsed
@@ -1845,7 +1874,6 @@ unit|erp.stock.domain.PartStageRulesTest#historyShowsStageCostAndOrderOnlyWhenPr
 unit|erp.stock.domain.PartStageRulesTest#movingAverage
 unit|erp.stock.domain.PartStageRulesTest#offerablesReadReadyOnlyFromMovements
 unit|erp.stock.domain.PartStageRulesTest#openingIsOncePerPartAndStage
-unit|erp.stock.domain.PartStageRulesTest#partnerReturnEntersReadyAtTheServicePrice
 unit|erp.stock.domain.PartStageRulesTest#readyAllocationKeepsThePhysical
 unit|erp.stock.domain.PartStageRulesTest#readyAverageIgnoresLotPiecesTakenOut
 unit|erp.stock.domain.PartStageRulesTest#readyOffersOnlyMovedStock
@@ -1882,6 +1910,7 @@ unit|erp.stock.domain.ShortageCoverTest#theCoverNeverGoesBeyondTheShortageNorThe
 unit|erp.stock.domain.ShortageCoverTest#theOldestOrderIsCoveredFirstAndTheNewestTakesWhatIsLeft
 unit|erp.stock.domain.StockDomainTest#aPartialReservationTakesWhatIsFree
 unit|erp.stock.domain.StockDomainTest#aPurchaseEntryIsReversedOnlyInPurchasing
+unit|erp.stock.domain.StockDomainTest#aPurchaseReversalNamesThePurchaseOfTheEntryItUndoes
 unit|erp.stock.domain.StockDomainTest#aReservationChecksEveryLineAgainstTheAccountsReadAtOnce
 unit|erp.stock.domain.StockDomainTest#aReversalRefusedByTheReserveSaysWhatIsHeldAndForWhichOrder
 unit|erp.stock.domain.StockDomainTest#assemblyAllocationFillsOldestAndReturnsNewestFirst
