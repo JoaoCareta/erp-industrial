@@ -15,6 +15,7 @@ import { RegisterSale, type DraftProps } from "./RegisterSale";
 import { SaleList } from "./SaleList";
 import { saleStatus } from "../domain/shipping";
 import { SaleOperations } from "./SaleOperations";
+import { useFinishedProducts } from "./useFinishedProducts";
 import { useSalesAccess } from "./useSalesAccess";
 import "../sales.css";
 
@@ -26,9 +27,11 @@ const columns = [
   "Devolvido aproveitável",
   "Físico",
   "Reservado à venda",
+  "Em disputa por recontagem",
   "Disponível",
 ];
 
+/** O físico menos o reservado e os kits em disputa por recontagem dá o disponível (Terceiro dia, T1-16). */
 function FinishedStock({ products }: Readonly<{ products: FinishedProduct[] }>) {
   return (
     <div className="industrial-table">
@@ -45,9 +48,11 @@ function FinishedStock({ products }: Readonly<{ products: FinishedProduct[] }>) 
           {products.map(({ productId, name, balance: b }) => (
             <tr key={productId}>
               <th>{name}</th>
-              {[b.opening, b.produced, b.sold, b.returned, b.physical, b.reserved, b.available].map((n, i) => (
-                <td key={columns[i + 1]}>{n}</td>
-              ))}
+              {[b.opening, b.produced, b.sold, b.returned, b.physical, b.reserved, b.disputed, b.available].map(
+                (n, i) => (
+                  <td key={columns[i + 1]}>{n}</td>
+                ),
+              )}
             </tr>
           ))}
         </tbody>
@@ -67,7 +72,7 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
       {canSell && (
         <RegisterSale
           products={options}
-          availability={new Map(products.map((p) => [p.productId, p.balance.available]))}
+          availability={new Map(products.map((p) => [p.productId, p.balance]))}
           initialDraft={initialDraft}
           onDraftConsumed={onDraftConsumed}
           refresh={refresh}
@@ -83,7 +88,7 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
               { name: "productId", label: "Produto do inventário", options },
               { name: "quantity", label: "Saldo inicial", kind: "integer", min: "0" },
             ]}
-            check={openingTaken(new Map(products.map((p) => [p.productId, p.balance.opening])))}
+            check={openingTaken(new Map(products.map((p) => [p.productId, p.balance])))}
             submit={(id, v) => registerOpening(api, id, String(v.productId), v.quantity)}
             done={refresh}
           />
@@ -124,7 +129,7 @@ type Props = DraftProps & { saleId?: string; dispatchId?: string };
 /** Estoque de acabados, vendas e operações da venda selecionada. Um rascunho vindo de Custos preenche a venda. */
 export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }: Readonly<Props>) {
   const api = useApi();
-  const products = useRead<FinishedProduct[]>(api, salesPaths.products);
+  const products = useFinishedProducts();
   const [query, setQuery] = useState("");
   const searched = useDebounced(query.trim());
   const sales = usePagedRead<Sale>(api, salesPaths.sales(searched));

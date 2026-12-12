@@ -4,6 +4,7 @@ import { KITS_MAX, KITS_RANGE, kits } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useNavigate, useAllowed } from "@erp/shared/session/PlantSession";
+import { quiet } from "@erp/shared/ui/forms";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths } from "../api";
 import {
@@ -48,8 +49,9 @@ type FormProps = {
   simulate: () => void;
 };
 
-/** Fora de 1 até o teto de kits de um lançamento, o campo diz a faixa (A2-32: o zero também). */
-const outOfRange = (count: string) => count !== "" && (Number(count) < 1 || Number(count) > KITS_MAX);
+/** Fora de 1 até o teto de kits de um lançamento, o campo diz a faixa (A2-32: o zero também; R2-01: o fracionado também). */
+const outOfRange = (count: string) =>
+  count !== "" && (Number(count) < 1 || Number(count) > KITS_MAX || !Number.isInteger(Number(count)));
 
 /** Kits para simular: inteiro de 1 até o teto de kits de um lançamento, com uma OS escolhida. */
 function SimulationForm({ order, count, input, change, simulate }: Readonly<FormProps>) {
@@ -72,6 +74,8 @@ function SimulationForm({ order, count, input, change, simulate }: Readonly<Form
           required
           disabled={!order}
           value={count}
+          aria-invalid={outOfRange(count) || undefined}
+          onInvalid={quiet(outOfRange(count))}
           onChange={(e) => change(e.target.value)}
         />
       </label>
@@ -101,6 +105,8 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
   const input = useRef<HTMLInputElement>(null);
   const order = chosen(orders.value, selected);
   const warning = negativePartsWarning(capacity.parts.map((p) => ({ name: p.name, physical: p.ready, free: p.free })));
+  // Com falta, a separação não acontece e não tira nenhuma peça (terceiro dia, T2-03): a tabela e a confirmação usam zero.
+  const separable = shortages(capacity, simulated, order?.held).length === 0 ? simulated : 0;
   const clear = (message?: string) => {
     setSimulated(0);
     setCount("");
@@ -160,12 +166,12 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
             <button onClick={() => navigate(routes.order(selected))}>Abrir conferências da OS</button>
           )}
         </div>
-        <ComponentTable capacity={capacity} simulated={simulated} held={order?.held} />
+        <ComponentTable capacity={capacity} simulated={separable} held={order?.held} />
       </div>
       {order && (
         <Separations
           order={order}
-          simulated={shortages(capacity, simulated, order.held).length === 0 ? simulated : 0}
+          simulated={separable}
           separated={() => clear("Separação confirmada para " + orderNumber(order.orderNumber) + ".")}
           cancelled={() => {
             setNotice("Saldo da separação liberado para montagem.");

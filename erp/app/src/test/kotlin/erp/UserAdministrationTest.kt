@@ -173,6 +173,11 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.items[0].id") { value(ids.last().toString()) }
             jsonPath("$.next") { value(null) }
         }
+        // Terceiro dia, T1-08: a busca não diferencia acento ("pagina" acha "Página").
+        mvc.get("$path/people?q=zz~pagina 001") { with(principal(admin)) }.andExpect {
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].id") { value(ids.first().toString()) }
+        }
         mvc.get("$path/people?q=ninguem") { with(principal(admin)) }.andExpect { jsonPath("$.items") { isEmpty() } }
         mvc.get("$path/people?after=x") { with(principal(admin)) }.andExpect { status { isBadRequest() } }
         mvc.get("$path/people/${ids.first()}") { with(principal(admin)) }.andExpect {
@@ -419,6 +424,31 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         assertEquals(2, events.stream(AdministrationChanged::class.java).count())
     }
 
+    /** Terceiro dia, Q2-07: quem só consulta a Engenharia (sem "Nomes dos responsáveis") lê os setores do roteiro. */
+    @Test fun aProfileWithOnlyEngineeringOpenReadsTheRouteSteps() {
+        fun person(vararg keys: String): String {
+            val id = UUID.randomUUID()
+            db.update(
+                "insert into account(id,group_id,issuer,subject,name) values(?,'mundo-eduk',?,?,?)",
+                id,
+                issuer,
+                id.toString(),
+                "Pessoa",
+            )
+            db.update("insert into user_policy(plant_id,account_id) values('eduk',?)", id)
+            for (key in keys) {
+                db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values('eduk',?,?,'allow')", id, key)
+            }
+            return id.toString()
+        }
+        mvc.get("/api/units/eduk/route-steps") { with(principal(person("engineering.open"))) }.andExpect {
+            status { isOk() }
+            jsonPath("$[?(@.id == 'corte')]") { exists() }
+        }
+        assertEquals(0, db.one("select count(*) from access_audit where action='engineering'", Int::class.java))
+        mvc.get("/api/units/eduk/route-steps") { with(principal(person("orders.open"))) }.andExpect { status { isForbidden() } }
+    }
+
     @Test fun readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit() {
         fun profile(name: String) = db.one("select id from access_profile where plant_id='eduk' and name=?", UUID::class.java, name)
         mvc.get(path) { with(principal(admin)) }.andExpect {
@@ -562,6 +592,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"admin.open","decision":"allow"}]"""), 400)
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"board.open","sectorId":"inexistente","decision":"allow"}]"""), 400)
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"board.open","decision":"maybe"}]"""), 400)
+        // Terceiro dia, T1-01: a ação sem o Consultar do módulo no mesmo alcance não vale e é recusada.
+        attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"orders.receive","decision":"allow"}]"""), 400)
         attempt(admin, base.replace("\"teamIds\":[]", """ "teamIds":["${UUID.randomUUID()}"]"""), 404)
         verifyNoInteractions(identity)
     }

@@ -7,16 +7,21 @@ import {
   type ProfileInput,
   type ProfileScope,
 } from "../domain/administration";
-import { EditorActions, longName, NameField, RightsPicker, type EditorProps } from "./EditorParts";
+import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { formText } from "@erp/shared/ui/forms";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 
-/** Dia na fábrica, A1-09 e A2-15: o que cada alcance oferece e o que fica de fora. */
+/**
+ * Dia na fábrica, A1-09 e A2-15: o que cada alcance oferece e o que fica de fora. Terceiro dia, T1-02: a dica da unidade
+ * inteira cita as caixas pelo nome que elas têm, e são as que "Corrigir conferência" marca junto.
+ */
 const scopeHints: Record<ProfileScope, string> = {
   sectors:
     "Num perfil por setor aparecem só Ordens de produção, Kanban, Equipe e Painel do turno, e só o que vale no setor das " +
     "equipes da pessoa. Criar, liberar, conferir, corrigir e encerrar OS pedem um perfil da unidade inteira.",
-  unit: "Corrigir conferência e as divergências abertas pedem, na unidade inteira, Consultar, Custos e Pessoas de Ordens de produção.",
+  unit:
+    "Corrigir conferência e as divergências abertas pedem, na unidade inteira, Consultar, Custos de produção e materiais " +
+    "e Nomes dos responsáveis de Ordens de produção: marcar Corrigir conferência marca as três.",
 };
 
 const PROFILE = "do perfil";
@@ -51,11 +56,13 @@ export function ProfileEditor({
   const [scope, setScope] = useState<ProfileScope>(profile?.scope ?? "sectors");
   // Dia na fábrica, A1-11: o perfil sem acesso nenhum não serve a ninguém.
   const [empty, setEmpty] = useState(false);
+  const [tried, setTried] = useState(false);
   const modules = grantableModules(directory, scope === "sectors");
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    if (longName(formText(data, "name"), PROFILE)) return;
+    setTried(true);
+    if (nameProblem(formText(data, "name"), PROFILE)) return;
     const granted = offeredRights(modules, rights);
     setEmpty(!granted.length);
     if (!granted.length) return;
@@ -75,7 +82,7 @@ export function ProfileEditor({
       <fieldset disabled={busy}>
         <legend>{profile ? "Editar perfil" : "Criar perfil"}</legend>
         <div className="ua-grid">
-          <NameField label="Nome do perfil" of={PROFILE} defaultValue={profile?.name} naming={naming} />
+          <NameField label="Nome do perfil" of={PROFILE} defaultValue={profile?.name} naming={naming} tried={tried} />
           <label>
             {"Onde vale"}
             <select

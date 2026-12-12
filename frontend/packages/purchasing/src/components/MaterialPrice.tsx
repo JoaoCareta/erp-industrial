@@ -59,7 +59,8 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
               <div className="row pricing-fields">
                 <label>
                   Preço por unidade (R$ por {unit})
-                  <AmountInput name="unitPrice" defaultValue={priceField(price)} />
+                  {/* A recusa marca o campo, como as outras de Compras (Terceiro dia, T1-10). */}
+                  <AmountInput name="unitPrice" defaultValue={priceField(price)} aria-invalid={status?.ok === false} />
                 </label>
                 <button type="submit">Salvar preço</button>
               </div>

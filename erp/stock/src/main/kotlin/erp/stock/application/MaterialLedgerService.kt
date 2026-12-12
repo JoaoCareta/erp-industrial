@@ -93,8 +93,14 @@ class MaterialLedgerService(
     override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID) =
         post(group, plant, material, Posting.Incoming(request, MovementKind.RECEIPT, quantity, unit), actor)
 
+    /** O estorno da entrada de uma compra: Compras registra o estorno da compra no histórico, numa linha só (Terceiro dia, T1-15). */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
+        post(group, plant, material, Posting.Reversal(request, source, audited = false), actor)
+
+    /** O estorno pedido no Estoque, que vai ao histórico de acessos com o material e a quantidade. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun reverseEntry(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
         post(group, plant, material, Posting.Reversal(request, source), actor)
 
     override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = accounts.reversedSources(plant, among)
@@ -112,11 +118,11 @@ class MaterialLedgerService(
             NewMovement(plant, material, posting.request, kindOf(posting), delta.value, actor, (posting as? Posting.Reversal)?.source),
         )
         // Só o estorno que de fato gravou entra na auditoria, sob o bloqueio da conta e antes de publicar o fato.
-        if (posting is Posting.Reversal) {
+        posting.auditedSource()?.let { source ->
             audit.record(
                 actor,
                 AuditedOperation.STOCK_REVERSAL,
-                "$plant/$material/${posting.source}",
+                "$plant/$material/$source",
                 // O histórico de acessos não lê o Estoque: o motivo leva o material e a quantidade com a unidade (dia na
                 // fábrica, R1-10), não o id do movimento.
                 "Estorno do movimento de ${account.name}: ${delta.value.toPlainString()} ${account.unitCode}",

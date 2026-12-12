@@ -2,12 +2,14 @@ package erp.outsourcing.application
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.outsourcing.api.LotClosed
 import erp.outsourcing.api.LotDispatched
 import erp.outsourcing.api.LotReturned
 import erp.outsourcing.api.LotSupplemented
 import erp.outsourcing.api.PendingLot
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
+import erp.outsourcing.domain.Closure
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
@@ -65,17 +67,20 @@ interface ExternalLotRepository {
 
     fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
-    /** As etapas feitas por terceiros em cada uma das [orders] (R1-07): mandadas, devolvidas e perdidas por peça e etapa. */
+    /**
+     * As etapas feitas por terceiros em cada uma das [orders] (R1-07): mandadas, devolvidas e perdidas por peça e etapa, e as
+     * remessas por kit na peça -1 (T2-09).
+     */
     fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
-
-    /** Os kits mandados na remessa por kit (lotes e complementos) de cada uma das [orders] (R1-07). */
-    fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
     fun pending(plant: PlantId): List<PendingBalance>
 
     fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, label: LotLabel, actor: Actor)
 
     fun insert(plant: PlantId, shipment: UUID, delivery: Delivery, movement: UUID?, kitOrder: UUID?, actor: Actor)
+
+    /** O encerramento com a perda, com o autor (Terceiro dia, Q1-11): uma linha só de inclusão por lote. */
+    fun insert(plant: PlantId, shipment: UUID, closure: Closure, actor: Actor)
 
     fun release(plant: PlantId, shipment: UUID, on: LocalDate, event: UUID)
 
@@ -147,7 +152,7 @@ data class Shipment(
     }
 }
 
-/** Envio de peças ou kits a terceiros, devoluções, perdas e complementos, sempre sob o bloqueio da OS. */
+/** Envio de peças ou kits a terceiros, devoluções, perdas, complementos e encerramento com a perda, sempre sob o bloqueio da OS. */
 @Service
 class OutsourcingService(
     private val lots: ExternalLotRepository,
@@ -242,6 +247,21 @@ class OutsourcingService(
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }
 
+    /**
+     * Encerra o lote com a perda (Terceiro dia, Q1-11): grava o encerramento com o autor e libera o lote em [today], como a
+     * conclusão normal, pelas peças devolvidas. A repetição do mesmo comando devolve o lote como ficou, sem publicar de novo.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun close(plant: PlantId, shipment: UUID, event: UUID, today: LocalDate, actor: Actor): Shipment {
+        val (lot, order) = locked(plant, shipment)
+        if (lot.hasClosed(event)) return Shipment.of(lot, order)
+        val closure = lot.closeWithLoss(today, event)
+        lots.insert(plant, shipment, closure, actor)
+        lots.release(plant, shipment, closure.on, closure.lastReturn)
+        events.publishEvent(LotClosed(plant, shipment, lot.delivered))
+        return Shipment.of(lots.lots(plant, shipment).single(), order)
+    }
+
     private fun locked(plant: PlantId, shipment: UUID): Pair<ExternalLot, OrderView> {
         val orderId = lots.orderOf(plant, shipment) ?: notFound("Remessa ausente nesta fábrica")
         val order = orders.lock(plant, orderId)
@@ -260,8 +280,6 @@ class OutsourcedKits(private val lots: ExternalLotRepository) : ExternalKitBackl
     override fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = lots.returnedKits(plant, orders)
 
     override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> = lots.partnerSteps(plant, orders)
-
-    override fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = lots.sentKits(plant, orders)
 }
 
 /** Lotes pendentes por terceiro, publicados para o Painel. */

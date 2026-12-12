@@ -79,6 +79,11 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setMessage("");
     setScreen(next);
   }
+  /** A tela recusou antes de enviar: o aviso do comando anterior sai, para não dizer que algo foi confirmado. */
+  function clearMessage() {
+    setMessage("");
+    setFault(false);
+  }
   function select(id: string) {
     setPersonId(id);
     setMessage("");
@@ -148,6 +153,7 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     refusedName: refused?.fields.includes("name") ? refused.kind : null,
     refusal,
     edited,
+    clearMessage,
     open,
     select,
     submit,

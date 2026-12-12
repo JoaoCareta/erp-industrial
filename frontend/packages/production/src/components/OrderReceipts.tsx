@@ -21,7 +21,13 @@ export function Receipts({ order, revisions: r }: Readonly<{ order: Order; revis
   if (order.status === "draft") return null;
   if (order.output)
     return (
-      <IntermediateReceipt orderId={order.id} output={order.output} canReceive={canReceive} refresh={r.refreshLines} />
+      <IntermediateReceipt
+        orderId={order.id}
+        output={order.output}
+        canReceive={canReceive}
+        refresh={r.refreshLines}
+        revision={r.receipts}
+      />
     );
   return (
     <>

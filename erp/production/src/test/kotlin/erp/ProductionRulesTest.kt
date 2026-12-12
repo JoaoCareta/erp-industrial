@@ -472,6 +472,16 @@ class ProductionRulesTest {
         )
     }
 
+    /**
+     * T2-12: "Por conferir" é o que a conferência interna aceita agora: o lote que falta sem os kits com terceiros, até o que o
+     * roteiro terminou e ninguém conferiu; nunca negativo.
+     */
+    @Test fun theKitsToCheckAreWhatTheInternalCheckAccepts() {
+        assertEquals(3L, ReceiptPolicy.checkable(remaining = 4, withPartners = 0, unchecked = 3))
+        assertEquals(2L, ReceiptPolicy.checkable(remaining = 4, withPartners = 2, unchecked = 3))
+        assertEquals(0L, ReceiptPolicy.checkable(remaining = 1, withPartners = 0, unchecked = -1))
+    }
+
     @Test fun uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally() {
         // Separação cancelada conta só o que chegou a montar: 6 + (5 + 3) - (10 - 4) = 8.
         val separations = listOf(Separation(id(), 5, 2, cancelled = false), Separation(id(), 4, 3, cancelled = true))
@@ -560,6 +570,27 @@ class ProductionRulesTest {
     }
 
     /**
+     * Terceiro dia, T2-17: a Montagem toma o kit separado e a Embalagem o perde; depois a OS monta outros 3 kits com as peças
+     * dela. A perda continua da separação: os kits que a 1ª etapa toma depois de uma perda não a cobrem. A perda seguinte, com
+     * kits da OS no roteiro, sai deles. Os apontamentos vêm do mais recente.
+     */
+    @Test fun theOrderKitsTakenAfterALossDoNotCoverIt() {
+        val routed = released.copy(quantity = 5, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        fun report(step: Int, done: Int, lost: Int = 0) = StageReport(id(), 1, step, done, emptyList(), null, now, lost)
+        val one = Separation(id(), 1, 0, cancelled = false)
+        val separated = routed.withSeparations(listOf(one))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(separated, emptyList(), received = 0, returned = 0))
+        val lostInPacking = listOf(report(1, 0, lost = 1), report(0, 1))
+        assertEquals(mapOf(one.id to 1), SeparatedKits.lost(separated, lostInPacking, received = 0, returned = 0))
+        val consumed = routed.withSeparations(listOf(one.copy(consumed = 1, lost = 1)))
+        val later = listOf(report(1, 3), report(0, 3)) + lostInPacking
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, later, received = 0, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, later, received = 3, returned = 0))
+        val again = listOf(report(1, 0, lost = 1), report(0, 3)) + lostInPacking
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, again, received = 0, returned = 0))
+    }
+
+    /**
      * R2-07, decisão de 11/12/2026 (opção (b)): o encerramento é recusado enquanto a 1ª etapa do roteiro do produto tiver kits
      * separados que nenhuma conferência nem perda levou; a recusa diz quantos e o que fazer. Sem roteiro do produto, nada a
      * esperar.
@@ -629,11 +660,24 @@ class ProductionRulesTest {
         )
         val applied = held.copy(state = RecountState.APPLIED, resolution = "Baixa")
         assertEquals("Baixa", applied.resolution)
-        assertEquals(listOf("pending", "applied"), RecountState.entries.map { it.key })
+        assertEquals(listOf("pending", "applied", "replaced"), RecountState.entries.map { it.key })
         assertEquals("pending", RecountState.PENDING.toString())
         assertFalse(applied.resolves("Baixa", 0))
         assertEquals(0L, applied.missing(0))
         conflict { applied.resolves("Outra", 0) }
+    }
+
+    /** Terceiro dia, T2-11: a divergência que a recontagem refeita substituiu não espera mais nada no saldo nem se concilia. */
+    @Test fun aReplacedRecountNeitherWaitsNorIsReconciled() {
+        val replaced = KitRecount(UUID.randomUUID(), 0, 12, 0, "Engano", RecountState.REPLACED, "Eram 12")
+        assertEquals(0L, replaced.missing(0))
+        assertEquals(
+            "A recontagem foi refeita, e esta divergência já está fechada",
+            conflict { replaced.resolves("Baixa", 12) }.message,
+        )
+        val line = ReceiptRevision(UUID.randomUUID(), 12, 12, 0)
+        val restored = listOf(0 to 12, 1 to 12, 0 to 10).map { (seen, counted) -> line.restoredBy(seen, counted) }
+        assertEquals(listOf(true, false, false), restored)
     }
 
     @Test fun stageLossLeavesTheStepWithoutReachingTheNextOne() {

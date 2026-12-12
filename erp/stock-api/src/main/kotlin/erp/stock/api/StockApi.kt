@@ -262,7 +262,7 @@ interface StockReservations {
     fun left(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
 }
 
-/** Saldo de kits acabados de um produto na fábrica. */
+/** Saldo de kits acabados de um produto na fábrica; [opened] diz se o inventário inicial já foi registrado, mesmo com 0. */
 data class KitBalance(
     val opening: Long,
     val produced: Long,
@@ -270,6 +270,7 @@ data class KitBalance(
     val disputed: Long = 0,
     val reserved: Long = 0,
     val returned: Long = 0,
+    val opened: Boolean = false,
 ) {
     val physical get() = opening + produced - sold + returned
     val available get() = (physical - reserved - disputed).coerceAtLeast(0)
@@ -289,7 +290,7 @@ interface FinishedStock {
 
     fun receive(plant: PlantId, product: UUID, quantity: Int)
 
-    /** Retém os [kits] que uma recontagem reduziu e o disponível não absorve, até a resolução. */
+    /** Retém os [kits] que uma recontagem reduziu e o disponível não absorve, até a resolução; negativo, devolve (T2-11). */
     fun hold(plant: PlantId, product: UUID, kits: Int)
 
     /** Tira os [kits] que uma recontagem reduziu; recusa se o disponível não cobrir. */

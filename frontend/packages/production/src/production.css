@@ -415,7 +415,8 @@ fieldset.order-confirm {
   display: none;
 }
 @media print {
-  /* A folha é branca: as cores do tema escuro viram as do papel, e o lote, as datas e os materiais saem sem caixa escura. */
+  /* A folha é branca: as cores do tema escuro viram as do papel, e o lote, as datas e os materiais saem sem caixa escura. O
+     quadro da liberação perde o rótulo e os botões, e a situação da reserva com o que faltou sai no papel (terceiro dia, T2-05). */
   body:has(.order-detail) {
     background: white;
     color: black;
@@ -434,7 +435,7 @@ fieldset.order-confirm {
   .order-detail button,
   .order-detail .finished-kits,
   .order-detail .order-materials,
-  .order-detail .order-stage > :not(.order-log) {
+  .order-detail .order-stage > :not(.order-log, h2, p) {
     display: none;
   }
   .order-detail .print-materials,

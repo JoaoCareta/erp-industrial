@@ -16,6 +16,8 @@ type Props = {
   output: OutputMaterial;
   canReceive: boolean;
   refresh: () => void;
+  /** Muda quando a estimativa de custo é registrada: o saldo relê se ela ainda falta (T2-08). */
+  revision?: number;
 };
 
 const ESTIMATE_MISSING =
@@ -63,10 +65,10 @@ function Waiting({ failed, retry }: Readonly<{ failed: boolean; retry: () => voi
 }
 
 /** Conferência do intermediário produzido: unidades aprovadas e perdas entram juntas, uma vez por chave. */
-export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Readonly<Props>) {
+export function IntermediateReceipt({ orderId, output, canReceive, refresh, revision }: Readonly<Props>) {
   const api = useApi();
   const timeZone = useTimeZone();
-  const balance = useRead<InternalBalance>(api, productionPaths.finishedReceipts(orderId));
+  const balance = useRead<InternalBalance>(api, productionPaths.finishedReceipts(orderId), revision);
   const lines = useRead<ReceiptLine[]>(api, productionPaths.receiptLines(orderId));
   const reload = () => {
     balance.refresh();

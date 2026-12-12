@@ -81,10 +81,12 @@ object RoutingProgress {
             route(index, piece.steps, order.quantity.toLong() * piece.perKit - stock.values.sum(), stock)
         }
         if (order.productSteps.isEmpty()) return pieces
-        // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam.
+        // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam. T2-09: os
+        // mandados ao terceiro na remessa por kit levam as prontas e saem dela, como as peças mandadas saem da etapa (R1-07).
         val kits = kits(order, pieces)
         val separated = minOf(SeparatedKits.of(order.separations), maxOf(0, order.quantity - kits))
-        return pieces + listOf(SeparatedKits.waiting(order, separated, route(order.pieces.size, order.productSteps, kits + separated)))
+        val start = kits - minOf(order.sentKits, kits) + separated
+        return pieces + listOf(SeparatedKits.waiting(order, separated, route(order.pieces.size, order.productSteps, start)))
     }
 
     /** Kits que as peças da OS já terminaram ([kits]), pelos apontamentos [reports]. */
@@ -253,7 +255,7 @@ object RoutingProgress {
         val after = reports.map { if (it.requestId == report) it.copy(reversed = true) else it }
         val covered = balances(order, after).flatten().all { it.available >= 0 && it.excessAvailable >= 0 }
         ensureNoConflict(covered && unchecked(finished(order, after) + readyExcess(order, after)) >= 0) {
-            "As peças deste apontamento já seguiram no roteiro"
+            (if (target.pieceIndex == order.pieces.size) "Os kits" else "As peças") + " deste apontamento já seguiram no roteiro"
         }
         val newer = reports.takeWhile { it.requestId != report }
         ensureNoConflict(newer.none { !it.reversed && it.pieceIndex == target.pieceIndex && it.stepIndex == target.stepIndex }) {

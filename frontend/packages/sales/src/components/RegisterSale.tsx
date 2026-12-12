@@ -1,9 +1,10 @@
 import React, { useRef, useState } from "react";
 import type { PreparedSale } from "@erp/costs";
 import { parseDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
+import { todayIn } from "@erp/shared/format/dates";
 import { money, moneyText } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi } from "@erp/shared/session/PlantSession";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { formText } from "@erp/shared/ui/forms";
@@ -15,8 +16,15 @@ import { feeSummary, termsOf } from "../domain/terms";
 type Option = { value: string; label: string };
 type Values = Record<string, string>;
 export type DraftProps = { initialDraft?: PreparedSale; onDraftConsumed?: () => void };
-/** [availability]: o disponível de acabados de cada produto, que limita a venda antes de enviar. */
-type Props = DraftProps & { products: Option[]; availability: Map<string, number>; refresh: () => void };
+/**
+ * [availability]: o disponível de acabados de cada produto, que limita a venda antes de enviar, e os kits em disputa por
+ * recontagem, que a recusa cita.
+ */
+type Props = DraftProps & {
+  products: Option[];
+  availability: Map<string, { available: number; disputed: number }>;
+  refresh: () => void;
+};
 
 /** O rascunho só preenche a venda quando produto e canal ainda estão disponíveis. */
 function usableDraft(draft: PreparedSale | undefined, products: Option[], channels: SalesChannel[]) {
@@ -83,6 +91,7 @@ const draftKeyOf = (draft?: PreparedSale) =>
  */
 export function RegisterSale({ products, availability, initialDraft, onDraftConsumed, refresh }: Props) {
   const api = useApi();
+  const timeZone = useTimeZone();
   const free = useFreeSaleConfirmation();
   const channels = useRead<SalesChannel[]>(api, salesPaths.channels);
   // Sem as condições (falha de leitura) a venda segue como antes: preço digitado e sem resumo de taxas.
@@ -102,7 +111,7 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
           label="Registrar venda"
           fields={[
             { name: "productId", label: "Produto", options: products, defaultValue: draft?.productId },
-            { name: "date", label: "Data", kind: "date" },
+            { name: "date", label: "Data", kind: "date", defaultValue: todayIn(timeZone) },
             {
               name: "channel",
               label: "Canal",
@@ -135,7 +144,10 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
               .filter(Boolean)
               .join(" · ");
           }}
-          check={(values) => atMost("quantity", availability.get(values.productId) ?? 0, available)(values)}
+          check={(values) => {
+            const stock = availability.get(values.productId);
+            return atMost("quantity", stock?.available ?? 0, (n) => available(n, stock?.disputed))(values);
+          }}
           submit={(id, v) => registerSale(api, id, v)}
           draftKey={draftKeyOf(initialDraft)}
           onDraftConfirmed={onDraftConsumed}

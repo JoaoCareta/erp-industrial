@@ -122,6 +122,27 @@ test("a OS impressa troca as cores do tema escuro pelas do papel, com a etiqueta
     expect(print.slice(paper, paper + 400)).toContain(variable);
   expect(print).toContain("border: 1px solid #777; background: white; color: #222;");
 });
+/**
+ * Terceiro dia, T2-05: na impressão, o quadro da liberação perde só o rótulo e os botões; a situação da reserva e o que faltou
+ * ("Reserva com falta", "Liberada com falta: 4 PL de …") saem no papel, com as datas, e o quadro não sai vazio em cima.
+ */
+test("a OS impressa diz a situação da reserva e o que faltou no quadro da liberação", async () => {
+  const css = readFileSync(resolve(__dirname, "../packages/production/src/production.css"), "utf8").replace(
+    /\s+/g,
+    " ",
+  );
+  const print = css.slice(css.indexOf("@media print {"));
+  expect(print).toContain(".order-detail .order-stage > :not(.order-log, h2, p) { display: none; }");
+  expect(print).not.toContain(".order-stage > :not(.order-log) ");
+  const short = { ...released, shortages: [{ materialId: "mdf", name: "Placa MDF", unitCode: "PL", quantity: "4" }] };
+  portal((path) => (path === base ? page([short]) : short), grants);
+  await open();
+  await click(/OS-0019/);
+  const stage = await screen.findByRole("region", { name: "Liberação da ordem" });
+  expect(within(stage).getByRole("heading", { name: "Reserva com falta" })).toBeTruthy();
+  expect(within(stage).getByText("Liberada com falta: 4 PL de Placa MDF.")).toBeTruthy();
+});
+
 test("a OS impressa lista o roteiro do produto depois das peças", async () => {
   const routed = {
     ...released,
@@ -276,6 +297,46 @@ test("a conferência do intermediário avisa antes que falta a estimativa de cus
   expect(await screen.findByText("Estimativa aguardando registro.")).toBeTruthy();
 });
 
+/** Terceiro dia, T2-08: registrada a estimativa no Custeio, a conferência do intermediário relê o saldo e o aviso some na hora. */
+test("depois de registrar a estimativa, a conferência do intermediário deixa de dizer que ela falta, sem recarregar", async () => {
+  const warning =
+    "Falta a estimativa de custo desta OS, e sem ela a conferência é recusada. Quem a registra é Custos, no Custeio da produção interna.";
+  let estimated = false;
+  const order = {
+    ...released,
+    output: { materialId: "mdf", materialCode: "PL-MDF", materialName: "Placa", unitId: "pl", unitCode: "PL" },
+  };
+  const valuation = () => ({
+    ...{ estimateSource: estimated ? "Ficha do subproduto V1" : null, estimatedUnitCost: estimated ? "42.88" : null },
+    ...{ provisionalValue: "0.00", received: 0, lost: 0, finalTotal: null, finalUnitCost: null, adjustment: "0.00" },
+    ...{ remainingQuantity: "0", remainingValue: "0.00", lossValue: "0.00", consumptions: [] },
+  });
+  portal(
+    (path) => {
+      if (path === base) return page([order]);
+      if (path.endsWith("/estimate")) {
+        estimated = true;
+        return valuation();
+      }
+      if (path.startsWith("costs/internal-orders/")) return valuation();
+      if (path.endsWith("/closure-cost")) return { total: "0.00", unitCosts: {}, service: "0.00" };
+      if (path.includes("/finished-receipts"))
+        return { received: 0, lost: 0, stock: 0, remaining: 19, estimateMissing: !estimated };
+      if (path.endsWith("/receipt-lines")) return [];
+      return order;
+    },
+    [...grants, "production.receive", "production.close", "costs.read"],
+  );
+  await open();
+  await click(/Carrinho de madeira/);
+  expect(await screen.findByText(warning)).toBeTruthy();
+  await enter("Custo provisório por unidade (R$)", "42,88");
+  await enter("Origem da estimativa", "Ficha do subproduto V1");
+  await click("Registrar estimativa");
+  await screen.findByText("Ficha do subproduto V1");
+  await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
+});
+
 test("consulta a diferença do custeio no encerramento da produção conferida", async () => {
   await costedOrder({ estimated: true, checked: true });
   await enter("Motivo do encerramento", "Fim do lote");
@@ -310,6 +371,11 @@ test("a fila de divergências abre a OS correspondente", async () => {
   await open();
   // A2-27: a fila diz a OS, o produto e a quantidade, não só o motivo.
   await screen.findByText("OS-0019 · " + product.name + " · 30 → 28 kits · Conferir expedição");
+  // Terceiro dia, T2-13: o motivo e o botão têm um espaço entre eles, e não ficam colados.
+  const line = screen.getByRole("button", { name: "Conferir divergência" }).parentElement;
+  expect(line?.textContent).toBe(
+    "OS-0019 · " + product.name + " · 30 → 28 kits · Conferir expedição Conferir divergência",
+  );
   await click("Conferir divergência");
   expect(await screen.findByRole("heading", { name: product.name })).toBeTruthy();
 });
@@ -386,7 +452,8 @@ test("ordem consultada usa a ficha da criação e separa consulta, criação e l
   await open();
   await click(/OS-0019/);
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
-  expect(screen.getByText("Ficha técnica v1")).toBeTruthy();
+  // Terceiro dia, T2-16: a versão da ficha com a grafia da Engenharia e do Planejamento ("V1").
+  expect(screen.getByText("Ficha técnica V1")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Liberar OS" })).toBeNull();
   await click("Voltar para ordens");
   expect(await screen.findByRole("button", { name: /OS-0019/ })).toBeTruthy();
@@ -577,6 +644,78 @@ test("o saldo de 1 kit na conferência fica no singular", async () => {
   const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
   expect(await within(panel).findByText("1 kit")).toBeTruthy();
   expect(within(panel).queryByText("1 kits")).toBeNull();
+});
+
+/**
+ * Terceiro dia, T2-09 e T2-12: "Por conferir" é o que a conferência interna aceita agora, sem o kit perdido no terceiro nem o
+ * que a última etapa ainda não concluiu, e o campo vai até ele; sem nada a conferir, o botão sai.
+ */
+test("Por conferir mostra só os kits que a conferência aceita e o campo vai até eles", async () => {
+  let checkable = 3;
+  const reply = (path: string) => {
+    if (path === base) return page([released]);
+    if (path === base + "/" + released.id) return released;
+    return { received: 0, remaining: 4, lost: 1, stock: 9, checkable };
+  };
+  portal(reply, [...grants, "production.receive"]);
+  await open();
+  await click(/OS-0019/);
+  const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
+  expect((await within(panel).findByText("Por conferir")).nextElementSibling?.textContent).toBe("3");
+  await click("Conferir kits");
+  expect(screen.getByLabelText("Kits conferidos").getAttribute("max")).toBe("3");
+  cleanup();
+  checkable = 0;
+  portal(reply, [...grants, "production.receive"]);
+  await open();
+  await click(/OS-0019/);
+  const empty = await screen.findByRole("region", { name: "Conferência de acabados" });
+  expect((await within(empty).findByText("Por conferir")).nextElementSibling?.textContent).toBe("0");
+  expect(within(empty).queryByRole("button", { name: "Conferir kits" })).toBeNull();
+});
+
+/**
+ * Terceiro dia, Q2-05: a conferência acima do "Por conferir" diz o porquê e marca o campo, sem a bolha do navegador, e só o
+ * valor que cabe é enviado.
+ */
+test("a conferência acima do Por conferir diz a frase, marca o campo e não envia", async () => {
+  const sent: unknown[] = [];
+  portal(
+    (path, init) => {
+      if (path === base) return page([released]);
+      if (path === base + "/" + released.id) return released;
+      if (init.method === "PUT") {
+        sent.push(JSON.parse(String(init.body)));
+        return { received: 17, remaining: 0, stock: 17, checkable: 0 };
+      }
+      return { received: 0, remaining: 20, stock: 0, checkable: 17 };
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  await click("Conferir kits");
+  await enter("Kits conferidos", "18");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "A conferência cabe até 17 kits: é o que está em «Por conferir».",
+  );
+  const field = screen.getByLabelText("Kits conferidos");
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar entrada" }));
+  expect(sent).toEqual([]);
+  // Terceiro dia, R2-01: o zero e o fracionado também dizem a frase, não só a bolha do navegador.
+  for (const typed of ["0", "2.5"]) {
+    await enter("Kits conferidos", typed);
+    expect((await screen.findByRole("alert")).textContent).toBe("Informe um número inteiro de 1 a 17 kits.");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(fireEvent(field, new Event("invalid", { cancelable: true }))).toBe(false);
+  }
+  await enter("Kits conferidos", "17");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(field.getAttribute("aria-invalid")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar entrada" }));
+  await screen.findByText("Entrada confirmada de 17 kits.");
+  expect(sent).toEqual([{ quantity: 17 }]);
 });
 
 test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async () => {
@@ -1240,6 +1379,25 @@ test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto d
   await enter("Quantidade de kits", "1000001");
   expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
   expect(screen.getByRole("button", { name: "Criar OS" })).toBeTruthy();
+});
+
+/** Terceiro dia, Q2-05: o lote da Nova OS acima do teto marca o campo e não cria a OS; a frase já está na tela. */
+test("o lote da Nova OS fora da faixa marca o campo e o Criar OS não envia", async () => {
+  const posts: string[] = [];
+  portal((path, init) => {
+    if (init.method === "PUT" || init.method === "POST") posts.push(path);
+    return path === base ? page([]) : path === catalog ? [product] : draft;
+  });
+  await newOrder();
+  const field = screen.getByLabelText("Quantidade de kits");
+  expect(field.getAttribute("aria-invalid")).toBeNull();
+  await enter("Quantidade de kits", "1000001");
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Criar OS" }));
+  expect(posts).toEqual([]);
+  await enter("Quantidade de kits", "1000000");
+  expect(field.getAttribute("aria-invalid")).toBeNull();
 });
 
 /**

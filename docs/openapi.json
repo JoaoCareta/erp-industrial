@@ -3458,6 +3458,11 @@
                       "type": "integer",
                       "format": "int64",
                       "description": "O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
+                    },
+                    "checkable": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote"
                     }
                   }
                 }
@@ -3576,6 +3581,11 @@
                       "type": "integer",
                       "format": "int64",
                       "description": "O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
+                    },
+                    "checkable": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote"
                     }
                   }
                 }
@@ -4460,7 +4470,7 @@
             }
           },
           {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só as correções desta OS"},
-          {"name": "state", "in": "query", "required": false, "schema": {"type": "string", "enum": ["pending", "applied"]}},
+          {"name": "state", "in": "query", "required": false, "schema": {"type": "string", "enum": ["pending", "applied", "replaced"]}},
           {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
@@ -4493,6 +4503,7 @@
     "/api/units/{plant}/production-orders/{id}/corrections/{key}": {
       "put": {
         "summary": "Registrar recontagem",
+        "description": "Com a divergência aberta da conferência, a recontagem refeita a substitui (a aberta passa a replaced e a retenção dela volta ao saldo); voltar ao número vigente só fecha a aberta e devolve a correção fechada (T2-11)",
         "parameters": [
           {
             "name": "plant",
@@ -5317,7 +5328,7 @@
             "schema": {
               "type": "number"
             },
-            "description": "Omitir para comparar com o consumo do período, inclusive na igualdade."
+            "description": "Omitir para repor só com o saldo abaixo do consumo do período (0 contra 0 é saldo suficiente); informado, repõe com o saldo igual ou abaixo dele."
           },
           {
             "name": "offset",
@@ -7184,6 +7195,66 @@
         }
       }
     },
+    "/api/units/{plant}/outsourcing/{key}/closure/{event}": {
+      "put": {
+        "summary": "Encerrar o lote com a perda, pagando só as peças devolvidas",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shipment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/dashboard/current/materials": {
       "get": {
         "summary": "Consultar situação atual com dashboard.read, planning.read e stock.read",
@@ -7972,9 +8043,10 @@
               "properties": {
                 "key": {"$ref": "#/components/schemas/PermissionKey"},
                 "label": {"type": "string"},
-                "bySector": {"type": "boolean", "description": "A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada."}
+                "bySector": {"type": "boolean", "description": "A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada."},
+                "requires": {"type": "array", "items": {"$ref": "#/components/schemas/PermissionKey"}, "description": "As caixas do mesmo módulo que a permissão exige para valer: o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque), os campos do módulo. A tela as marca junto, e o servidor recusa o perfil, a equipe ou a regra pessoal sem elas."}
               },
-              "required": ["key", "label", "bySector"]
+              "required": ["key", "label", "bySector", "requires"]
             }
           },
           "fields": {
@@ -7984,9 +8056,10 @@
               "properties": {
                 "key": {"$ref": "#/components/schemas/PermissionKey"},
                 "label": {"type": "string"},
-                "bySector": {"type": "boolean", "description": "A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada."}
+                "bySector": {"type": "boolean", "description": "A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada."},
+                "requires": {"type": "array", "items": {"$ref": "#/components/schemas/PermissionKey"}, "description": "As caixas do mesmo módulo que a permissão exige para valer: o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque), os campos do módulo. A tela as marca junto, e o servidor recusa o perfil, a equipe ou a regra pessoal sem elas."}
               },
-              "required": ["key", "label", "bySector"]
+              "required": ["key", "label", "bySector", "requires"]
             }
           },
           "bySector": {
@@ -10809,6 +10882,9 @@
             "type": "integer",
             "format": "int64"
           },
+          "opened": {
+            "type": "boolean"
+          },
           "physical": {
             "type": "integer",
             "format": "int64"
@@ -11263,7 +11339,7 @@
       },
       "Correction": {
         "type": "object",
-        "description": "Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada)",
+        "description": "Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo, T2-11)",
         "properties": {
           "id": {
             "type": "string",

@@ -446,10 +446,10 @@ describe("ficha técnica", () => {
     });
     expect(() => requireSectors(sheet([step("corte", "c")], [step("Embalagem", "e")]))).not.toThrow();
     expect(() => requireSectors(sheet([step("corte", "c"), step("Solda")], []))).toThrow(
-      new Error("Escolha o setor da etapa Solda"),
+      new Error("Escolha o setor da etapa Solda."),
     );
     expect(() => requireSectors(sheet([], [step("Embalagem", "e"), step("Limpeza", "")]))).toThrow(
-      new Error("Escolha o setor da etapa Limpeza"),
+      new Error("Escolha o setor da etapa Limpeza."),
     );
   });
 

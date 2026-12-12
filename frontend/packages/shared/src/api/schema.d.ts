@@ -5138,6 +5138,11 @@ export interface paths {
                              * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
                              */
                             produced?: number;
+                            /**
+                             * Format: int64
+                             * @description Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote
+                             */
+                            checkable?: number;
                         };
                     };
                 };
@@ -5232,6 +5237,11 @@ export interface paths {
                              * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
                              */
                             produced?: number;
+                            /**
+                             * Format: int64
+                             * @description Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote
+                             */
+                            checkable?: number;
                         };
                     };
                 };
@@ -6275,7 +6285,7 @@ export interface paths {
                 query?: {
                     /** @description Só as correções desta OS */
                     order?: string;
-                    state?: "pending" | "applied";
+                    state?: "pending" | "applied" | "replaced";
                     /** @description Valor de next da página anterior */
                     after?: string;
                 };
@@ -6349,7 +6359,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Registrar recontagem */
+        /**
+         * Registrar recontagem
+         * @description Com a divergência aberta da conferência, a recontagem refeita a substitui (a aberta passa a replaced e a retenção dela volta ao saldo); voltar ao número vigente só fecha a aberta e devolve a correção fechada (T2-11)
+         */
         put: {
             parameters: {
                 query?: never;
@@ -7430,7 +7443,7 @@ export interface paths {
                     until: string;
                     basis?: string;
                     material: string;
-                    /** @description Omitir para comparar com o consumo do período, inclusive na igualdade. */
+                    /** @description Omitir para repor só com o saldo abaixo do consumo do período (0 contra 0 é saldo suficiente); informado, repõe com o saldo igual ou abaixo dele. */
                     threshold?: number;
                     /** @description Deslocamento de simulação em minutos. Sem ele, vale o calendário da fábrica (America/Sao_Paulo por padrão). */
                     offset?: number;
@@ -9553,6 +9566,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/outsourcing/{key}/closure/{event}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Encerrar o lote com a perda, pagando só as peças devolvidas */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    key: string;
+                    event: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Shipment"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Origem ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Saldo, estado ou chave incompatível */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/dashboard/current/materials": {
         parameters: {
             query?: never;
@@ -10177,12 +10265,16 @@ export interface components {
                 label: string;
                 /** @description A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada. */
                 bySector: boolean;
+                /** @description As caixas do mesmo módulo que a permissão exige para valer: o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque), os campos do módulo. A tela as marca junto, e o servidor recusa o perfil, a equipe ou a regra pessoal sem elas. */
+                requires: components["schemas"]["PermissionKey"][];
             }[];
             fields: {
                 key: components["schemas"]["PermissionKey"];
                 label: string;
                 /** @description A permissão vale num setor; as demais só valem em todos os setores da unidade, e a regra pessoal num setor é recusada. */
                 bySector: boolean;
+                /** @description As caixas do mesmo módulo que a permissão exige para valer: o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque), os campos do módulo. A tela as marca junto, e o servidor recusa o perfil, a equipe ou a regra pessoal sem elas. */
+                requires: components["schemas"]["PermissionKey"][];
             }[];
             /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
             bySector: boolean;
@@ -11378,6 +11470,7 @@ export interface components {
             reserved?: number;
             /** Format: int64 */
             returned?: number;
+            opened?: boolean;
             /** Format: int64 */
             physical?: number;
         };
@@ -11557,7 +11650,7 @@ export interface components {
             /** Format: date-time */
             receivedAt?: string | null;
         };
-        /** @description Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada) */
+        /** @description Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo, T2-11) */
         Correction: {
             /** Format: uuid */
             id: string;

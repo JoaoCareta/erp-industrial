@@ -5,6 +5,7 @@ import erp.sales.api.KitStockCorrected
 import erp.sales.api.KitStockOpened
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -175,6 +176,18 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
         put("/sales/${UUID.randomUUID()}", sale(quantity = 8))
         val error = put("/sales/products/$product/opening/correction", mapOf("quantity" to 7, "reason" to "Recontagem"), 409)
         assertTrue(error["error"].stringValue().contains("comprometem"))
+    }
+
+    /** Terceiro dia, Q1-06: o inventário inicial registrado com 0 já conta como registrado, e a lista de produtos diz isso. */
+    @Test fun anOpeningOfZeroCountsAsRegisteredAndTheProductListSaysSo() {
+        fun opened() = json.readTree(mvc.get("$base/sales/products") { with(admin) }.andReturn().response.contentAsString)
+            .first { it["productId"].stringValue() == product.toString() }["balance"]["opened"].booleanValue()
+        assertFalse(opened())
+        val first = put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 0))
+        assertEquals(0, first["opening"].intValue())
+        assertTrue(first["opened"].booleanValue())
+        assertTrue(opened())
+        put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 3), 409)
     }
 
     /** Auditoria 2.7/2.8: código com teto e único sem diferenciar caixa, acento ou caractere invisível. */

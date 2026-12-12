@@ -83,12 +83,15 @@ class CostRulesTest {
             ChannelChange(active = true, rates = rates).audited("Loja"),
         )
         assertEquals("channel=Loja;name=Loja Centro", ChannelChange(name = "Loja Centro").audited("Loja"))
+        // Terceiro dia, T1-15: o preço no canal e o preço base dizem o valor anterior, vazio no lado sem valor.
+        val shopee = ChannelSettings("shopee", "Shopee", fixedOverride = 300)
         assertEquals(
-            "product=Kit Vila;channel=Shopee;ref=2990;fixedOverride=",
-            ListingChange(Replacement(2990), Replacement(null)).audited("Kit Vila", "Shopee"),
+            "product=Kit Vila;channel=Shopee;ref= → 2990;fixedOverride=300 → ",
+            ListingChange(Replacement(2990), Replacement(null)).audited("Kit Vila", shopee),
         )
-        assertEquals("product=Kit Vila;price=2990", SalesChannels.auditedBasePrice("Kit Vila", 2990))
-        assertEquals("product=Kit Vila;price=", SalesChannels.auditedBasePrice("Kit Vila", null))
+        assertEquals("product=Kit Vila;channel=Shopee;ref= → 2990", ListingChange(Replacement(2990)).audited("Kit Vila", shopee))
+        assertEquals("product=Kit Vila;price= → 2990", SalesChannels.auditedBasePrice("Kit Vila", null, 2990))
+        assertEquals("product=Kit Vila;price=2990 → ", SalesChannels.auditedBasePrice("Kit Vila", 2990, null))
     }
 
     /** O excedente do subproduto aprovado na conferência é unidade boa: o mesmo total da OS se divide por mais unidades. */

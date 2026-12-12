@@ -33,6 +33,10 @@ const historyLabels: Record<string, string> = {
   "production.release": "Liberou OS",
   "production.close": "Encerrou OS",
   "production.report.reverse": "Estornou apontamento",
+  // Terceiro dia, T1-18: a recontagem da conferência de kits, a divergência que a refeita substituiu e a conciliação.
+  "production.recount": "Corrigiu conferência",
+  "production.recount.replace": "Substituiu recontagem",
+  "production.recount.resolve": "Conciliou divergência",
   "planning.separation.cancel": "Cancelou separação",
   "stock.reverse": "Estornou movimento de estoque",
   "stock.opening-cost.change": "Alterou custo do inventário inicial",
@@ -59,7 +63,9 @@ function catalogLabel(key: string, modules: AccessModule[]): string | undefined 
     const permission = [...module.actions, ...module.fields].find((p) => p.key === key);
     if (permission) return `${module.name} · ${permission.label}`;
   }
-  return undefined;
+  // O guard da unidade grava a chave do módulo quando a pessoa não o tem aberto inteiro (Terceiro dia, Q1-10).
+  const module = modules.find((m) => m.id === key);
+  return module && `Tentou acessar o módulo ${module.name} inteiro`;
 }
 
 /** Negativas iguais no mesmo minuto chegam somadas: "Negado (12 vezes)". */
@@ -171,19 +177,26 @@ export function historyTarget(target: string, names: HistoryNames, action = ""):
   return shownParts.join(" · ") || "—";
 }
 
-/** Ações cujo motivo termina na troca de preço (`Lixa: 1.20 -> 1.00`): a troca sai em reais (dia na fábrica, R1-10). */
-const moneyReasons = new Set(["purchasing.price.change"]);
+/**
+ * Ações cujo motivo termina num valor em reais: a troca de preço (`Lixa: 1.20 -> 1.00`, dia na fábrica, R1-10) e o valor da
+ * compra estornada (`1000 PL de Madeireira, compra de 2026-12-12: 40200.00`, Terceiro dia, T1-15).
+ */
+const moneyReasons = new Set(["purchasing.price.change", "purchasing.reverse"]);
 const MONEY = /^-?\d+(\.\d+)?$/;
 /** O que separa o nome do material da troca de preço. */
 const NAMED = ": ";
 
+/** O começo como o resto da tela mostra (a data, a quantidade) e o valor depois do último ": " em reais. */
 function priceChange(reason: string): string {
-  const cut = reason.lastIndexOf(NAMED) + NAMED.length;
+  const named = reason.lastIndexOf(NAMED);
+  // O estorno gravado antes do T1-15 não tem o valor da compra.
+  if (named < 0) return shown(reason);
+  const cut = named + NAMED.length;
   const sides = reason
     .slice(cut)
     .split("->")
     .map((side) => side.trim());
-  return reason.slice(0, cut) + sides.map((side) => (MONEY.test(side) ? money(side) : side)).join(" → ");
+  return shown(reason.slice(0, cut)) + sides.map((side) => (MONEY.test(side) ? money(side) : side)).join(" → ");
 }
 
 /**

@@ -114,10 +114,12 @@ test("a origem de um estorno no painel abre a compra correspondente", async () =
           next: null,
         },
   );
-  show(<PurchasesPage purchaseId="invoice" />, m.fn);
+  const view = show(<PurchasesPage purchaseId="invoice" />, m.fn);
   await screen.findByText(/Serraria.*Estornada/);
   expect(screen.queryByText(/Outro fornecedor/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
+  expect(view.navigate).toHaveBeenCalledWith({ page: "purchases" });
+  view.rerender(<PurchasesPage />);
   expect(await screen.findByText(/Outro fornecedor/)).toBeTruthy();
 });
 test("terceiros exibem remessa parcial e lançam o retorno", async () => {
@@ -417,6 +419,33 @@ test("a prévia da separação usa primeiro as peças que a OS guarda, depois as
   await field("Kits para simular", "5");
   await send("Simular separação");
   expect(await screen.findByText("Faltam 8 peças de Parede.")).toBeTruthy();
+  // Terceiro dia, T2-03: com falta, a separação não tira nenhuma peça: a tabela fica como está, sem livre negativo.
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["8", "4"]);
+});
+/** Terceiro dia, T2-04: a simulação mostra os números grandes com separador de milhar, como o resto do sistema. */
+test("a simulação de separação mostra os números grandes com separador de milhar", async () => {
+  const parts = [{ partId: "p", name: "Parede", perKit: 4, ready: 1200000, reserved: 0, free: 1200000, kits: 300000 }];
+  const fn = vi.fn(async (path: string) => {
+    if (path === "planning/products") return [product];
+    if (path === "stock/materials") return [material];
+    if (path.endsWith("/capacity")) return { kits: 300000, parts };
+    if (path.endsWith("/orders"))
+      return [{ orderId: "os", orderNumber: 7, remaining: 1000000, separations: [], held: {} }];
+    return { asOf: "2026-11-28T12:00:00Z", rows: [] };
+  });
+  show(<PlanningPage sheet={sheet} />, fn, ["planning.write", "stock.read"]);
+  const cell = (label: string) => document.querySelector(`td[data-label="${label}"]`)?.textContent;
+  expect(await screen.findByText("Físico 1.200.000 · 4 por kit")).toBeTruthy();
+  await field("OS da montagem", "os");
+  await field("Kits para simular", "1000000");
+  await send("Simular separação");
+  expect(await screen.findByText("Faltam 2.800.000 peças de Parede.")).toBeTruthy();
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["0", "1.200.000"]);
+  fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
+  await field("Kits para simular", "1000");
+  await send("Simular separação");
+  await screen.findByText("Capacidade depois de separar: 299.000 kits");
+  expect([cell("Reservadas"), cell("Livres")]).toEqual(["0→após separar 4.000", "1.200.000→após separar 1.196.000"]);
 });
 test("consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura", async () => {
   let fail = true;
@@ -676,6 +705,51 @@ test("correção identifica a conferência por data, conferente e quantidade e e
   await field("Movimento que regularizou o saldo", "Entrada extra");
   await send("Conciliar divergência");
   await sent(m.fn, "a/resolution", { reason: "Entrada extra" });
+});
+/**
+ * Terceiro dia, T2-11: com a divergência aberta da conferência (12 → 0, 9 kits retidos), voltar a 12 não é recusado e a
+ * prévia diz que só fecha a divergência; recontar 10 diz que substitui a aberta e projeta o saldo com a retenção de volta. A
+ * divergência refeita aparece como "Refeita", com o motivo da recontagem que a substituiu.
+ */
+test("a recontagem refeita com a divergência aberta diz o efeito antes de confirmar", async () => {
+  const m = mock((p) =>
+    p.endsWith("receipt-lines")
+      ? [{ id: "rec", quantity: 12, effective: 12, revision: 0, actor: "Ana", receivedAt: "2026-12-12T11:00:00Z" }]
+      : p.endsWith("finished-receipts")
+        ? { received: 12, remaining: 0, stock: 0 }
+        : page([
+            {
+              ...{ id: "a", orderId: "os", receiptId: "rec", revision: 0, prior: 12, counted: 0, missing: 3 },
+              ...{ state: "pending", reason: "Engano", createdAt: "2026-12-12T11:34:00Z", actor: "Sérgio" },
+            },
+            {
+              ...{ id: "b", orderId: "os", receiptId: "rec", revision: 0, prior: 12, counted: 2, missing: 0 },
+              ...{
+                state: "replaced",
+                reason: "Outro engano",
+                resolution: "Eram 12",
+                createdAt: "2026-12-12T11:20:00Z",
+              },
+              actor: "Sérgio",
+            },
+          ]),
+  );
+  show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
+  expect(await screen.findByText(/· Refeita: Eram 12/)).toBeTruthy();
+  await field("Conferência original", "rec|0");
+  await field("Quantidade recontada", "12");
+  const close =
+    "Fecha a divergência aberta (12 → 0) sem mexer no saldo: a conferência segue com 12 kits, e a retenção acaba.";
+  expect(await screen.findByText(close)).toBeTruthy();
+  const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar correção" });
+  expect(confirm.disabled).toBe(false);
+  await field("Quantidade recontada", "10");
+  expect(
+    await screen.findByText("Substitui a divergência aberta (12 → 0). Ajuste de -2 kits. Saldo projetado: 7."),
+  ).toBeTruthy();
+  await field("Motivo da correção", "Eram 10");
+  await send("Confirmar correção");
+  await sent(m.fn, "os/corrections/", { receiptId: "rec", revision: 0, counted: 10, reason: "Eram 10" });
 });
 /** Varredura V10: a correção que o servidor recusaria avisa antes de confirmar e não envia nada. */
 test("corrigir conferência avisa o total acima do lote e a recontagem igual antes de confirmar", async () => {

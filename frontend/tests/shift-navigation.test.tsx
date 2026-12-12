@@ -31,12 +31,16 @@ test("compra aberta pelo painel mantém a origem, permite voltar ao histórico e
     if (++summaryAttempts === 1) throw Error("Falha ao consultar o resumo");
     return { quantity: "0", amount: "0.00", last: null, average: null };
   });
-  renderWithPlant(<PurchasesPage purchaseId="second" />, { api });
+  const view = renderWithPlant(<PurchasesPage purchaseId="second" />, { api });
   const list = await screen.findByRole("list");
   expect(within(list).getByText(/Serraria B.*Estornada/)).toBeTruthy();
   expect(within(list).queryByText(/Serraria A/)).toBeNull();
+  // Terceiro dia, T1-09: "Ver todas as compras" muda o endereço (sem a compra), e recarregar continua com todas.
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
+  expect(view.navigate).toHaveBeenCalledWith({ page: "purchases" });
+  view.rerender(<PurchasesPage />);
   expect(await within(list).findByText(/Serraria A/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Ver todas as compras" })).toBeNull();
   expect(screen.queryByText("Estornar compra")).toBeNull();
   fireEvent.change(screen.getByLabelText("Material"), { target: { value: plate.id } });
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));

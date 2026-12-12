@@ -7,8 +7,18 @@ import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { registerReturn, registerSupplement } from "../api";
-import { notBefore } from "@erp/shared/ui/entryValues";
-import { completion, lost, paymentText, returnCheck, unitOf, type ContractUnit, type Shipment } from "../domain/lots";
+import {
+  canCloseWithLoss,
+  completion,
+  lost,
+  paymentText,
+  returnCheck,
+  supplementCheck,
+  unitOf,
+  type ContractUnit,
+  type Shipment,
+} from "../domain/lots";
+import { CloseWithLoss } from "./CloseWithLoss";
 
 export function LotQuantities({
   unit,
@@ -167,7 +177,7 @@ export function LotDetail({
               },
               { name: "note", label: "Motivo do complemento", maxLength: 500 },
             ]}
-            check={notBefore("date", "do complemento", lot.date, "do envio")}
+            check={supplementCheck(lot, remainingLoss)}
             confirmation={"Complemento do lote " + lot.lotNumber + " registrado."}
             submit={async (id, v) => {
               await registerSupplement(api, lot.id, id, v);
@@ -176,6 +186,9 @@ export function LotDetail({
             done={refresh}
           />
         </details>
+      </EntryArea>
+      <EntryArea open={canWrite && canCloseWithLoss(lot)}>
+        <CloseWithLoss lot={lot} refresh={refresh} focus={focus} />
       </EntryArea>
     </article>
   );

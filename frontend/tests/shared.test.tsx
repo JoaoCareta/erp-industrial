@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../packages/access/src/domain/actionLabels";
 import { fromSearch, toSearch, useRoute } from "../packages/app/src/navigation";
@@ -22,10 +22,12 @@ import { timeName } from "../packages/shared/src/domain/parameters";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money, moneyText } from "../packages/shared/src/format/money";
-import { displayQuantity, entryCovering } from "../packages/shared/src/format/quantity";
+import { displayQuantity, entryCovering, kits } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
 import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
 import type { Route } from "../packages/shared/src/navigation/routes";
+import { checkNotNull } from "./support/checkNotNull";
+import { quiet } from "../packages/shared/src/ui/forms";
 import { keyed } from "../packages/shared/src/ui/keyed";
 
 describe("decimal", () => {
@@ -81,6 +83,16 @@ describe("decimal", () => {
     expect(moneyText("0.00375", SHEET_QUANTITY_DIGITS)).toBe("0,0037");
     expect(moneyText("0.00375")).toBe("0,00");
   });
+});
+
+/** Terceiro dia, Q1-05: o "-" só é mantido onde o campo pede (o canal, que recusa o negativo com frase); o padrão o corta. */
+test("o texto em reais corta o sinal de menos, a não ser que o campo peça para mantê-lo na frente", () => {
+  expect(moneyText("-5")).toBe("5");
+  expect(moneyText("-5", 2, true)).toBe("-5");
+  expect(moneyText("  -0,5", 2, true)).toBe("-0,5");
+  expect(moneyText("5-", 2, true)).toBe("5");
+  expect(moneyText("-", 2, true)).toBe("-");
+  expect(moneyText("-1.234", 2, true)).toBe("-1,23");
 });
 
 describe("preço em uso", () => {
@@ -160,6 +172,13 @@ test("a entrada que cobre a falta soma o estoque negativo", () => {
   expect(entryCovering("0.7", "-0.3")).toBe(1);
   expect(entryCovering("10")).toBe(10);
   expect(entryCovering("0.000001", "-1.999999")).toBe(2);
+});
+
+/** Terceiro dia, T2-04: os kits com separador de milhar, como o resto do sistema mostra os números. */
+test("os kits aparecem com separador de milhar", () => {
+  expect(kits(1)).toBe("1 kit");
+  expect(kits(20)).toBe("20 kits");
+  expect(kits(1000000)).toBe("1.000.000 kits");
 });
 
 describe("rotas na URL", () => {
@@ -360,4 +379,17 @@ test("o nome do Tempo perde a unidade escrita no cadastro do setor, e só ela", 
   expect(timeName("Secagem (minutos) ")).toBe("Secagem");
   expect(timeName("Secagem (forno)")).toBe("Secagem (forno)");
   expect(timeName("(min)")).toBe("(min)");
+});
+
+/** Terceiro dia, Q2-05 (ADR 0019): com a frase na tela, a bolha do navegador não abre; sem ela, o navegador decide. */
+test("quiet cala a bolha do navegador só quando a tela já mostra a frase do campo", () => {
+  const field = (refused: boolean) => {
+    const { container } = render(<input type="number" max="3" defaultValue="9" onInvalid={quiet(refused)} />);
+    return checkNotNull(container.querySelector("input"), "campo");
+  };
+  const shown = field(true);
+  expect(fireEvent(shown, new Event("invalid", { cancelable: true }))).toBe(false);
+  expect(document.activeElement).toBe(shown);
+  const silent = field(false);
+  expect(fireEvent(silent, new Event("invalid", { cancelable: true }))).toBe(true);
 });

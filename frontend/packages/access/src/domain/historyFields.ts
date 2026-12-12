@@ -38,6 +38,7 @@ const INTEGER = /^-?\d+$/;
 const flags: Record<string, string> = { true: "sim", false: "não" };
 const accessTypes: Record<string, string> = { true: "Administrador", false: "Personalizado" };
 const CHANGE = / → /;
+const alphabetical = new Intl.Collator("pt-BR");
 /** O `%` e o `;` que o servidor codifica no texto da ficha, porque o `;` separa os campos. */
 const ENCODED = /%(25|3B)/g;
 const parameterKinds: Record<string, string> = {
@@ -65,14 +66,24 @@ export function historyFields(reason: string, named: (token: string) => string =
     .join(" · ");
 }
 
-/** A troca gravada na ficha da pessoa: `antes → depois`, com "(vazio)" no lado em branco. */
+/** O lado sem valor de uma troca em reais, como Custos o mostra: a referência do canal ainda "A configurar". */
+const emptyCents: Record<string, string> = { ref: "A configurar" };
+
+/**
+ * A troca gravada na ficha da pessoa: `antes → depois`, com "(vazio)" no lado em branco. Os integrantes, gravados pelo
+ * id, saem em ordem de nome, como no cartão da equipe (terceiro dia, T1-05). O preço base e o preço no canal saem em
+ * reais, com "em branco" (ou "A configurar") no lado sem preço (terceiro dia, T1-15).
+ */
 function change(key: string, value: string, named: (token: string) => string): string {
   return value
     .split(CHANGE)
     .map((side) => {
       const text = side.replace(ENCODED, (code) => (code === "%25" ? "%" : ";"));
+      if (!text && key in emptyCents) return emptyCents[key];
+      if (centFields.has(key)) return fieldValue(key, text);
       if (!text) return "(vazio)";
       if (key === "administrator") return accessTypes[text] ?? text;
+      if (key === "members") return text.split(",").map(named).sort(alphabetical.compare).join(", ");
       if (namedFields.has(key)) return text.split(",").map(named).join(", ");
       return text;
     })

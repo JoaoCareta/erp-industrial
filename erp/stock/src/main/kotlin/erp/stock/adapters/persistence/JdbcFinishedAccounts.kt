@@ -19,11 +19,20 @@ import java.util.UUID
 class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
     override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> = products.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
-            """select product_id,opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned from finished_stock
+            """select product_id,opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned,
+                opening_request is not null from finished_stock
                 where plant_id=? and product_id in (${chunk.joinToString(",") { "?" }})""",
             { row, _ ->
                 row.getObject(1, UUID::class.java) to
-                    KitBalance(row.getLong(2), row.getLong(3), row.getLong(4), row.getLong(5), row.getLong(6), row.getLong(7))
+                    KitBalance(
+                        row.getLong(2),
+                        row.getLong(3),
+                        row.getLong(4),
+                        row.getLong(5),
+                        row.getLong(6),
+                        row.getLong(7),
+                        row.getBoolean(8),
+                    )
             },
             plant.value,
             *chunk.toTypedArray(),

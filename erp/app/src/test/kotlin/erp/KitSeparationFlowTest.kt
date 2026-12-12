@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.put
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -84,10 +85,9 @@ class KitSeparationFlowTest @Autowired constructor(
         return json.readTree(response.contentAsString)
     }
 
-    /** A Casinha: 4 Paredes cortadas por kit, montadas e embaladas no roteiro do produto. */
-    private fun publish() {
+    /** A Casinha: 4 Paredes cortadas por kit, montadas e embaladas no roteiro do produto ([steps]; sem ele, a conferência monta). */
+    private fun publish(steps: List<RouteStep> = listOf(RouteStep("Montagem"), RouteStep("Embalagem"))) {
         val pieces = listOf(PieceLine(wall, 4, listOf(RouteStep("Corte"))))
-        val steps = listOf(RouteStep("Montagem"), RouteStep("Embalagem"))
         val draft = sheets.create(GroupId(group), house, Sheet(pieces, emptyList(), productSteps = steps))
         sheets.publishIn(db, plant, GroupId(group), house, draft, draft.revision, Actor("teste", "Engenharia"))
     }
@@ -102,9 +102,20 @@ class KitSeparationFlowTest @Autowired constructor(
         mapOf("kind" to "opening", "quantity" to quantity, "reason" to "Contagem"),
     )
 
-    private fun report(order: UUID, piece: Int, step: Int, done: Int, lost: Int = 0) = send(
+    private fun report(order: UUID, piece: Int, step: Int, done: Int, lost: Int = 0, status: Int = 200) = send(
         "$orders/$order/reports/${UUID.randomUUID()}",
         mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done, "lost" to lost),
+        status,
+    )
+
+    /** Remessa a um terceiro da OS [order] ([lot]: unidade, quantidade e, por peça, a peça e a etapa); devolve o caminho dela. */
+    private fun dispatch(order: UUID, lot: Map<String, Any>): String = "$units/outsourcing/${UUID.randomUUID()}".also {
+        send(it, lot + mapOf("orderId" to order, "partner" to "Montagens Rápidas", "unitPrice" to "2", "date" to "2026-12-12"))
+    }
+
+    private fun back(shipment: String, returned: Int, lost: Int = 0) = send(
+        "$shipment/returns/${UUID.randomUUID()}",
+        mapOf("date" to "2026-12-12", "returned" to returned, "lost" to lost, "note" to "Volta"),
     )
 
     private fun separation(order: UUID, key: UUID = UUID.randomUUID()) = "$units/planning/orders/$order/separations/$key"
@@ -128,8 +139,8 @@ class KitSeparationFlowTest @Autowired constructor(
     /** Os kits conferidos de cada separação da OS, no Planejamento. */
     private fun checked(order: UUID): List<Int> = choice(order)["separations"].values().map { it["consumed"].intValue() }
 
-    private fun refused(path: String, message: String) =
-        assertEquals(Text.sentence(message), send(path, status = 409)["error"].stringValue())
+    private fun refused(path: String, message: String, body: Any? = null) =
+        assertEquals(Text.sentence(message), send(path, body, 409)["error"].stringValue())
 
     /**
      * R2-07: a OS recebeu do Estoque as 8 Paredes prontas de 2 kits e os montou e embalou; outra OS cortou 4 Paredes, livres. A
@@ -347,6 +358,9 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(listOf(4L, 4L, 0L, 8L, 0L), stock())
         send("$shipment/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 2, "lost" to 0, "note" to "Entregues"))
         assertEquals(listOf(4L, 4L, 0L, 8L, 0L), stock())
+        // T2-09: os 2 kits mandados levaram as Paredes deles e saíram da Montagem, que fica com 1 kit.
+        assertEquals(listOf("1", "0"), assembly(order))
+        report(order, 1, 0, 2, status = 409)
         report(order, 1, 0, 1)
         report(order, 1, 1, 1)
         receive(order, 1)
@@ -355,7 +369,141 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
     }
 
+    /**
+     * T2-09 (a OS-0004 do terceiro dia): a OS de 5 kits sem roteiro do produto tem as Paredes de todos prontas. A Montagem externa
+     * recebe 2 kits, devolve 1, perde 1, recebe 1 de complemento e o devolve: 3 kits levaram Paredes, e o perdido lá não volta a
+     * ser kit. "Por conferir" fica em 2, a conferência de 3 é recusada com o motivo, e o saldo do produto fica com os 4 que existem.
+     */
+    @Test fun aKitLostAtThePartnerIsNotLeftToCheck() {
+        publish(steps = emptyList())
+        opening(20)
+        val order = released(5)
+        val shipment = dispatch(order, mapOf("contractUnit" to "kit", "quantity" to 2))
+        back(shipment, returned = 1, lost = 1)
+        send("$shipment/supplements/${UUID.randomUUID()}", mapOf("date" to "2026-12-12", "quantity" to 1, "note" to "Reposição"))
+        back(shipment, returned = 1)
+        assertEquals(listOf(8L, 8L, 0L, 12L, 0L), stock())
+        val totals = read("$orders/$order/finished-receipts")
+        assertEquals(listOf(2L, 2L), listOf("received", "checkable").map { totals[it].longValue() })
+        val refusal = receive(order, 3, 409)["error"].stringValue()
+        assertEquals("$UNFINISHED e não foi ao terceiro: ela tem 2 kits para conferir.", refusal)
+        val checked = receive(order, 2)
+        assertEquals(listOf(4L, 0L), listOf(checked["stock"].longValue(), checked["checkable"].longValue()))
+        assertEquals(listOf(0L, 0L, 0L, 20L, 0L), stock())
+    }
+
+    /**
+     * T2-09, o vizinho por peça: sem roteiro do produto, o terceiro corta as 8 Paredes da OS de 2 kits e perde 4 (a perda dele é
+     * perda da etapa). As outras 4 fecham 1 kit: "Por conferir" é 1, e conferir 2 é recusado.
+     */
+    @Test fun aPieceLostAtThePartnerLeavesTheKitsItCompletes() {
+        publish(steps = emptyList())
+        val order = released(2)
+        val shipment = dispatch(order, mapOf("contractUnit" to "piece", "pieceIndex" to 0, "stepIndex" to 0, "quantity" to 8))
+        back(shipment, returned = 4, lost = 4)
+        assertEquals(1L, read("$orders/$order/finished-receipts")["checkable"].longValue())
+        assertEquals("$UNFINISHED: ela tem 1 kit para conferir.", receive(order, 2, 409)["error"].stringValue())
+        assertEquals(0L, receive(order, 1)["checkable"].longValue())
+    }
+
+    /**
+     * Terceiro dia, T2-11 (decisão do usuário: deixar refazer a recontagem): a conferência de 4 kits tem 3 vendidos. Recontada
+     * para 0 por engano, abre divergência, que retém o saldo. Recontada de novo para 4 com motivo, a divergência fecha sem mexer
+     * no saldo, e a repetição devolve o mesmo. Recontada para 2, abre outra; refeita para 3, a nova substitui a aberta e se
+     * aplica. Aplicada, a conferência segue a revisão nova, e a recontagem velha é recusada.
+     */
+    @Test fun aWrongRecountIsRedoneWhileTheDivergenceIsOpen() {
+        publish(steps = emptyList())
+        opening(16)
+        val order = released(4)
+        val receipt = UUID.randomUUID()
+        send("$orders/$order/finished-receipts/$receipt", mapOf("quantity" to 4))
+        sell(3)
+        val corrections = "$orders/$order/corrections"
+        fun recount(key: UUID, revision: Int, counted: Int, reason: String, status: Int = 200) = send(
+            "$corrections/$key",
+            mapOf("receiptId" to receipt, "revision" to revision, "counted" to counted, "reason" to reason),
+            status,
+        )
+        val wrong = UUID.randomUUID()
+        assertEquals("pending", recount(wrong, 0, 0, "Contei errado")["state"].stringValue())
+        assertEquals(3L, read("$orders/$order/finished-receipts")["missing"].longValue())
+        val back = UUID.randomUUID()
+        repeat(2) {
+            val closed = recount(back, 0, 4, "Eram 4 mesmo")
+            val shown = listOf("id", "state", "resolution").map { closed[it].stringValue() }
+            assertEquals(listOf(wrong.toString(), "replaced", "Eram 4 mesmo"), shown)
+        }
+        val totals = read("$orders/$order/finished-receipts")
+        assertEquals(listOf(true, 1L), listOf(totals["missing"].isNull, totals["stock"].longValue()))
+        refused("$corrections/$wrong/resolution", REDONE, mapOf("reason" to "Baixa"))
+        val short = UUID.randomUUID()
+        assertEquals("pending", recount(short, 0, 2, "Faltam 2")["state"].stringValue())
+        val redone = recount(UUID.randomUUID(), 0, 3, "Falta 1")
+        assertEquals(listOf("applied", "4", "3"), listOf("state", "prior", "counted").map { redone[it].asString() })
+        val states = read("$orders/corrections?order=$order")["items"].values().map { it["state"].stringValue() + " " + it["resolution"] }
+        assertEquals(listOf("applied null", "replaced \"Falta 1\"", "replaced \"Eram 4 mesmo\""), states)
+        val after = read("$orders/$order/finished-receipts")
+        assertEquals(listOf(3L, 0L), listOf(after["received"].longValue(), after["stock"].longValue()))
+        val stale = recount(UUID.randomUUID(), 0, 2, "Velha", 409)["error"].stringValue()
+        assertEquals("Esta conferência já foi corrigida; consulte a revisão atual.", stale)
+        val same = recount(UUID.randomUUID(), 1, 3, "Igual", 409)["error"].stringValue()
+        assertEquals("A quantidade recontada é igual à vigente desta conferência.", same)
+        // T1-18: o Histórico de acessos diz a OS, a conferência e de quanto para quanto, com o motivo; a repetição não grava.
+        val number = read("$orders/$order")["number"].longValue()
+        assertEquals(
+            listOf(
+                "production.recount OS $number/4->0 kits · Contei errado",
+                "production.recount.replace OS $number/4->0 kits · Eram 4 mesmo",
+                "production.recount OS $number/4->2 kits · Faltam 2",
+                "production.recount.replace OS $number/4->2 kits · Falta 1",
+                "production.recount OS $number/4->3 kits · Falta 1",
+            ),
+            audits(order, receipt),
+        )
+    }
+
+    /**
+     * Terceiro dia, T1-18: a recontagem que o saldo não cobre e a conciliação dela entram no Histórico de acessos, com a OS, a
+     * conferência (o id dela no alvo) e de quanto para quanto, e o motivo de cada uma.
+     */
+    @Test fun theRecountAndItsReconciliationGoToTheAccessHistory() {
+        publish(steps = emptyList())
+        opening(12)
+        val order = released(3)
+        val receipt = UUID.randomUUID()
+        send("$orders/$order/finished-receipts/$receipt", mapOf("quantity" to 2))
+        sell(1)
+        val correction = "$orders/$order/corrections/${UUID.randomUUID()}"
+        val held = send(correction, mapOf("receiptId" to receipt, "revision" to 0, "counted" to 0, "reason" to "Caixas vazias"))
+        assertEquals("pending", held["state"].stringValue())
+        receive(order, 1)
+        repeat(2) { send("$correction/resolution", mapOf("reason" to "Kit conferido depois")) }
+        val number = read("$orders/$order")["number"].longValue()
+        val recounted = "production.recount OS $number/2->0 kits · Caixas vazias"
+        assertEquals(listOf(recounted, "production.recount.resolve OS $number/2->0 kits · Kit conferido depois"), audits(order, receipt))
+    }
+
+    /** As correções da conferência [receipt] no Histórico de acessos, da mais antiga à mais nova: ação, alvo sem os ids e motivo. */
+    private fun audits(order: UUID, receipt: UUID): List<String> = db.queryForList(
+        "select action,target,reason from access_audit where target like ? order by id",
+        "$plant/$order/$receipt/%",
+    ).map { "${it["action"]} ${it["target"].toString().split('/').drop(3).joinToString("/")} · ${it["reason"]}" }
+
+    /** A venda de [kits] da Casinha no WhatsApp da fábrica, que os reserva no saldo do produto. */
+    private fun sell(kits: Int) {
+        mvc.patch("$units/costs/channels/whatsapp") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"active":true}"""
+        }.andExpect { status { isOk() } }
+        val sale = mapOf("date" to "2026-12-12", "productId" to house, "quantity" to kits, "unitPrice" to "10", "channel" to "WhatsApp")
+        send("$units/sales/${UUID.randomUUID()}", sale + ("channelId" to "whatsapp"))
+    }
+
     private companion object {
+        const val REDONE = "A recontagem foi refeita, e esta divergência já está fechada"
+        const val UNFINISHED = "A conferência passa do que a última etapa do roteiro concluiu"
         const val USED = "A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
     }
 }

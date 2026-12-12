@@ -193,9 +193,13 @@ test("Alterar preço grava o preço digitado em reais e relê o preço em uso", 
   fireEvent.click(screen.getByText("Alterar preço"));
   fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Informe o preço por unidade.");
+  // Terceiro dia, T1-10: a recusa marca o campo, como as outras recusas de Compras.
+  const price = () => screen.getByLabelText("Preço por unidade (R$ por PL)").getAttribute("aria-invalid");
+  expect(price()).toBe("true");
   await field("Preço por unidade (R$ por PL)", "12,5");
   fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
   expect(await screen.findByText("Preço salvo.")).toBeTruthy();
+  expect(price()).toBe("false");
   expect(fn).toHaveBeenCalledWith("purchases/prices/mdf", "PUT", { unitPrice: "12.5" });
   expect(await screen.findByText("Preço em uso: R$ 12,50 por PL · digitado em 07/12/2026")).toBeTruthy();
 });

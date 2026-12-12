@@ -38,13 +38,15 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
       id: "kanban",
       name: "Kanban",
       bySector: true,
-      actions: [{ key: "kanban.read", label: "Consultar", bySector: true }],
-      fields: [{ key: "kanban.cost", label: "Custo", bySector: true }],
+      actions: [{ key: "kanban.read", label: "Consultar", bySector: true, requires: [] }],
+      fields: [{ key: "kanban.cost", label: "Custo", bySector: true, requires: ["kanban.read"] }],
     },
   ];
   expect(historyLabel("account.create", modules)).toBe("Cadastrou usuário");
   expect(historyLabel("kanban.read", modules)).toBe("Kanban · Consultar");
   expect(historyLabel("kanban.cost", modules)).toBe("Kanban · Custo");
+  // Terceiro dia, Q1-10: o guard da unidade grava a chave do módulo, que não é permissão.
+  expect(historyLabel("kanban", modules)).toBe("Tentou acessar o módulo Kanban inteiro");
   expect(historyLabel("production.release", modules)).toBe("Liberou OS");
   expect(historyLabel("production.close", modules)).toBe("Encerrou OS");
   expect(historyLabel("production.report.reverse", modules)).toBe("Estornou apontamento");
@@ -52,6 +54,23 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
   expect(historyLabel("production.release", modules, "denied")).toBe("Liberar OS");
   expect(historyLabel("account.create", modules, "denied")).toBe("Cadastrou usuário");
   expect(historyLabel("x.y", modules)).toBe("x.y");
+});
+
+/**
+ * Terceiro dia, T1-18: a correção da conferência de kits diz a OS e de quanto para quanto, sem os ids da OS e da conferência,
+ * como "Corrigiu conferência · OS-0001 · 12 → 0 kits"; a recontagem refeita e a conciliação também.
+ */
+test("a correção da conferência de kits diz a OS e de quanto para quanto", () => {
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  const order = "0b6f8d1e-6f1a-4c7e-9a52-3c1d2e4f5a6b";
+  const receipt = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  const target = (change: string) =>
+    historyTarget(`eduk/${order}/${receipt}/OS 1/${change}`, names, "production.recount");
+  expect(
+    ["production.recount", "production.recount.replace", "production.recount.resolve"].map((a) => historyLabel(a, [])),
+  ).toEqual(["Corrigiu conferência", "Substituiu recontagem", "Conciliou divergência"]);
+  expect(target("12->0 kits")).toBe("OS-0001 · 12 → 0 kits");
+  expect(target("12->1 kits")).toBe("OS-0001 · 12 → 1 kit");
 });
 
 test("resultado do histórico soma as negativas repetidas", () => {
@@ -76,7 +95,7 @@ test("alvo e motivo do histórico com nomes no lugar dos ids", () => {
         id: "stock",
         name: "Estoque",
         bySector: false,
-        actions: [{ key: "stock.open", label: "Consultar", bySector: false }],
+        actions: [{ key: "stock.open", label: "Consultar", bySector: false, requires: [] }],
         fields: [],
       },
     ],
@@ -216,6 +235,20 @@ test("o histórico mostra as alterações de Custos em campos e os estornos pelo
   );
 });
 
+/** Terceiro dia, T1-15: o preço base e o preço no canal dizem o anterior; o estorno da compra, a data e o valor dela. */
+test("o preço base e o preço no canal dizem o valor anterior, e o estorno da compra diz a data e o valor", () => {
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  expect(historyReason("product=Kit Casinha;price=100000000000 → ", names)).toBe(
+    "Produto: Kit Casinha · Preço base: R$ 1.000.000.000,00 → em branco",
+  );
+  expect(historyReason("product=Kit Casinha;channel=Loja;ref= → 19990;fixedOverride=300 → ", names)).toBe(
+    "Produto: Kit Casinha · Canal: Loja · Preço de referência: A configurar → R$ 199,90 · Taxa fixa específica: R$ 3,00 → em branco",
+  );
+  expect(
+    historyReason("1000 PL de Madeireira Paraná Ltda, compra de 2026-12-12: 40200.00", names, "purchasing.reverse"),
+  ).toBe("1000 PL de Madeireira Paraná Ltda, compra de 12/12/2026: R$ 40.200,00");
+});
+
 /** Dia na fábrica, R1-10: o estorno da compra, o cancelamento da venda, o preço e a equipe dizem o que foi mexido. */
 test("o histórico diz o material, o produto, o canal, o preço em reais e o que mudou na equipe", () => {
   const maria = "1433ce95-2b48-43dd-849f-b083b9b135ef";
@@ -253,4 +286,17 @@ test("o histórico diz o material, o produto, o canal, o preço em reais e o que
     "Nome: Pintura de apoio → Apoio · Integrantes: Maria → Ana, Maria",
   );
   expect(historyReason(`members= → ${maria}`, names)).toBe("Integrantes: (vazio) → Maria");
+});
+
+/** Terceiro dia, T1-05: os integrantes saem em ordem de nome, como no cartão da equipe, e não na dos ids. */
+test("o histórico lista os integrantes em ordem de nome", () => {
+  const [sergio, alvaro, rafael] = ["1", "2", "3"].map((n) => n + "433ce95-2b48-43dd-849f-b083b9b135ef");
+  const cited = { [sergio]: "Sérgio Alves", [alvaro]: "Álvaro Lima", [rafael]: "Rafael Souza" };
+  const names: HistoryNames = { plant: "eduk", cited, teams: [], profiles: [], sectors: [], modules: [] };
+  expect(historyReason(`members= → ${sergio},${rafael}`, names)).toBe(
+    "Integrantes: (vazio) → Rafael Souza, Sérgio Alves",
+  );
+  expect(historyReason(`members=${sergio} → ${sergio},${alvaro},${rafael}`, names)).toBe(
+    "Integrantes: Sérgio Alves → Álvaro Lima, Rafael Souza, Sérgio Alves",
+  );
 });

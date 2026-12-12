@@ -107,9 +107,9 @@ class ExcessRulesTest {
         val steps = RoutingProgress.of(order, listOf(cutWithLoss)).pieces.single().steps
         assertEquals(listOf(q("100"), q("5")), listOf(steps[1].available, steps[1].excess))
         assertEquals(q("0"), steps[0].available)
-        // O material das 3 perdidas conta como consumido: 108 peças × 0,10 L de tinta; a placa, só pelo lote (10 cortes).
+        // O material das 3 perdidas conta como consumido: 108 peças × 0,10 L de tinta; a placa, pelos 11 cortes das 108.
         val used = planned(command(0, 100, excess = 5, excessLost = 3, to = NEXT))
-        assertEquals(mapOf(plate.materialId to "10", paint.materialId to "10.8"), used)
+        assertEquals(mapOf(plate.materialId to "11", paint.materialId to "10.8"), used)
     }
 
     @Test fun excessFollowsWhenAskedAndTheCardShowsIt() {
@@ -299,13 +299,22 @@ class ExcessRulesTest {
         assertTrue(reverses(lot, listOf(extra.copy(reversed = true), lot)))
     }
 
-    private fun planned(command: StageCommand, reports: List<StageReport> = emptyList()) =
-        MaterialUse.planned(order, reports, command).mapValues { (_, amount) -> amount.stripTrailingZeros().toPlainString() }
+    private fun planned(command: StageCommand, reports: List<StageReport> = emptyList(), on: ProductionOrder = order) =
+        MaterialUse.planned(on, reports, command).mapValues { (_, amount) -> amount.stripTrailingZeros().toPlainString() }
             .filterValues { it != "0" }
 
-    @Test fun excessConsumesInputsButNotAnotherPlate() {
-        assertEquals(mapOf(plate.materialId to "10", paint.materialId to "10.5"), planned(command(0, 100, excess = 5, to = NEXT)))
-        assertEquals(mapOf(paint.materialId to "0.5"), planned(command(0, 0, excess = 5, to = NEXT), listOf(report(0, 100))))
+    /**
+     * Terceiro dia, Q2-03: a placa conta lote + excedente pelo corte inteiro; o que cabe na sobra do último corte não pede placa
+     * (100 + 5 a 10 por placa: 11 placas; 95 + 5: 10, a sobra cobre).
+     */
+    @Test fun theExcessPaysTheCutTheLeftoverDoesNotCover() {
+        assertEquals(mapOf(plate.materialId to "11", paint.materialId to "10.5"), planned(command(0, 100, excess = 5, to = NEXT)))
+        assertEquals(
+            mapOf(plate.materialId to "1", paint.materialId to "0.5"),
+            planned(command(0, 0, excess = 5, to = NEXT), listOf(report(0, 100))),
+        )
+        val short = order.copy(quantity = 95)
+        assertEquals(mapOf(plate.materialId to "10", paint.materialId to "10"), planned(command(0, 95, excess = 5, to = NEXT), on = short))
         assertEquals(mapOf(glue.materialId to "52.5"), planned(command(1, 100, excess = 2, excessLost = 3), listOf(cut)))
         assertEquals(mapOf(glue.materialId to "0.5"), planned(command(1, 0, excess = 1), listOf(cut, report(1, 100, excess = 4))))
         val lostExcess = report(1, 100, excess = 2).copy(excessLost = 2)
@@ -313,7 +322,7 @@ class ExcessRulesTest {
         assertEquals(mapOf(varnish.materialId to "20.6"), planned(command(2, 100, excess = 3)))
         val all = MaterialUse.automatic(order, listOf(cut, report(1, 100, excess = 4)))
         val totals = listOf(plate, paint, glue).map { all.getValue(it.materialId).stripTrailingZeros().toPlainString() }
-        assertEquals(listOf("10", "10.5", "52"), totals)
+        assertEquals(listOf("11", "10.5", "52"), totals)
     }
 
     @Test fun plannedCardCountsLotAndExcess() {

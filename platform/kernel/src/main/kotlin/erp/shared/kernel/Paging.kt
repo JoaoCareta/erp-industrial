@@ -45,6 +45,12 @@ object Search {
 
     /** Padrão `like` que acha [text] em qualquer posição, com `%`, `_` e `\` tratados como texto. */
     fun contains(text: String) = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+    /**
+     * Condição que acha o padrão de [contains] em [column] sem diferenciar caixa nem acento ("sao jorge" acha "Ferragens São
+     * Jorge"), como os nomes de produto, setor e perfil já são comparados (Terceiro dia, T1-08). As colunas são binárias.
+     */
+    fun like(column: String) = "$column collate utf8mb4_unicode_ci like ?"
 }
 
 /** Ids por consulta num `in (...)` com parâmetros; não tem relação com o tamanho da página. */

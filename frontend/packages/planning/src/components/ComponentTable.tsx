@@ -1,16 +1,17 @@
 import React from "react";
+import { displayInteger } from "@erp/shared/format/quantity";
 import { fromFree, type Capacity, type Held } from "../domain/assembly";
 
 function Comparison({ before, after }: Readonly<{ before: number; after: number | null }>) {
   return (
     <span className="piece-comparison">
-      <span>{before}</span>
+      <span>{displayInteger(before)}</span>
       {after !== null && (
         <>
           <span aria-hidden="true">→</span>
           <span>
             <span className="sr-only">após separar </span>
-            {after}
+            {displayInteger(after)}
           </span>
         </>
       )}
@@ -18,7 +19,10 @@ function Comparison({ before, after }: Readonly<{ before: number; after: number 
   );
 }
 
-/** Saldos reservados e livres por componente, com o efeito da separação simulada: só as livres que ela tira mudam (R2-06). */
+/**
+ * Saldos reservados e livres por componente, com o efeito da separação simulada: só as livres que ela tira mudam (R2-06).
+ * [simulated] são os kits que a separação de fato faria: zero quando falta peça (terceiro dia, T2-03).
+ */
 export function ComponentTable({
   capacity,
   simulated,
@@ -40,7 +44,7 @@ export function ComponentTable({
             <th scope="row">
               {p.name}
               <small>
-                Físico {p.ready} · {p.perKit} por kit
+                Físico {displayInteger(p.ready)} · {displayInteger(p.perKit)} por kit
               </small>
             </th>
             <td data-label="Reservadas">

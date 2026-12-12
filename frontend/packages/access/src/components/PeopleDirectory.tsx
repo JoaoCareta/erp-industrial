@@ -1,7 +1,4 @@
-import React, { useEffect, useState } from "react";
-import { byName, useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
-import { useApi } from "@erp/shared/session/PlantSession";
-import { administrationPaths } from "../api";
+import React, { useEffect } from "react";
 import {
   profileName,
   teamNames,
@@ -11,6 +8,7 @@ import {
   type Screen,
 } from "../domain/administration";
 import type { Administration } from "./useAdministration";
+import { usePeopleSearch } from "./usePeopleSearch";
 
 type Props = { person?: Person; directory: Directory; open: (screen: Screen) => void };
 
@@ -157,9 +155,7 @@ export function PeopleOverview({
   person?: Person;
   version: number;
 }>) {
-  const api = useApi();
-  const [search, setSearch] = useState("");
-  const list = usePagedRead<PersonEntry>(api, administrationPaths.people(useDebounced(search)), version, byName);
+  const { search, setSearch, list } = usePeopleSearch(version);
   const first = Array.isArray(list.items) ? list.items[0]?.id : undefined;
   const { personId, setPerson } = admin;
   // Sem pessoa escolhida, a primeira da lista aparece no detalhe. O valor atual decide, não o desta renderização: um

@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { ApiError } from "../packages/shared/src/api/http";
-import { DEFAULT_TIME_ZONE, todayIn } from "../packages/shared/src/format/dates";
+import { DEFAULT_TIME_ZONE, formatDate, todayIn } from "../packages/shared/src/format/dates";
 
 afterEach(() => {
   cleanup();
@@ -147,9 +147,11 @@ test("a compra aberta por um link que não existe avisa, e o resto de Compras fi
   expect((await screen.findByRole("alert")).textContent).toBe("Dados inválidos.");
   expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
   view.unmount();
-  renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });
+  const missing = renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });
   expect(await screen.findByText("Compra não encontrada.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
+  expect(missing.navigate).toHaveBeenCalledWith({ page: "purchases" });
+  missing.rerender(<PurchasesPage />);
   expect(await screen.findByText(/Serraria/)).toBeTruthy();
   expect(screen.queryByText("Compra não encontrada.")).toBeNull();
 });
@@ -190,7 +192,7 @@ test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo mar
   await field("Quantidade comprada", "0");
   await field("Valor total (R$)", "10");
   fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
-  expect(await screen.findByText("Quantidade comprada: informe um valor a partir de 0,01.")).toBeTruthy();
+  expect(await screen.findByText("Quantidade comprada: informe uma quantidade a partir de 0,01.")).toBeTruthy();
   expect(screen.getByLabelText("Quantidade comprada").getAttribute("aria-invalid")).toBe("true");
   expect(amount().getAttribute("aria-invalid")).toBe("false");
   expect(puts).toEqual([]);
@@ -264,6 +266,26 @@ test("a data da compra começa em hoje, no calendário da fábrica, e volta a ho
   await screen.findByText("Registro confirmado.");
   expect(puts).toEqual([expect.objectContaining({ date: today })]);
   expect(await date()).toBe(today);
+});
+
+test("a data da compra vazia ou futura diz o porquê e marca o campo, sem a bolha do navegador", async () => {
+  const api = vi.fn(async (path: string) => (path === "purchases/materials" ? [material] : { items: [], next: null }));
+  renderWithPlant(<PurchasesPage />, { api, actions: ["purchases.write"] });
+  await field("Matéria-prima", "mdf|un");
+  await field("Fornecedor", "Serraria");
+  await field("Quantidade comprada", "10");
+  await field("Valor total (R$)", "140");
+  const date = await screen.findByLabelText<HTMLInputElement>("Data da compra", { exact: true });
+  const attempt = async (value: string, text: string) => {
+    fireEvent.change(date, { target: { value } });
+    // O clique passa pela validação do navegador, que barra a data vazia ou fora da faixa: a recusa sai da tela (Terceiro dia, Q1-08).
+    fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(date.getAttribute("aria-invalid")).toBe("true");
+  };
+  await attempt("", "Data da compra: informe uma data.");
+  await attempt("2099-01-01", "Data da compra: informe uma data até " + formatDate(todayIn(DEFAULT_TIME_ZONE)) + ".");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
 
 test("o fornecedor acima de 160 caracteres não é cortado em silêncio: a tela diz o limite e marca o campo", async () => {

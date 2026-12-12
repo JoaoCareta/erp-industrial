@@ -51,8 +51,8 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
         )
         val args = mutableListOf<Any>(plant.value, plant.value, plant.value, group.value, plant.value)
         if (search != null) {
-            sql.append(" and lower(concat_ws(' ',a.name,a.directory_login)) like ?")
-            args.add(Search.contains(search.lowercase()))
+            sql.append(" and " + Search.like("concat_ws(' ',a.name,a.directory_login)"))
+            args.add(Search.contains(search))
         }
         if (after != null) {
             sql.append(" and (a.name,a.id)>(?,?)")

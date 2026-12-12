@@ -53,6 +53,7 @@ function Field({
       {labels[field]} ({percentage ? "%" : "R$"})
       <AmountInput
         autoFocus={first}
+        keepSign
         name={field}
         defaultValue={value === null ? "" : moneyText(centsDecimal(value))}
         disabled={busy}
@@ -92,6 +93,8 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
       id={id}
       className="price-editor"
       aria-label={"Editar " + labels[setting]}
+      // O `pattern` dos campos barraria o "-" com bolha; quem recusa o negativo, com a frase, é a tela.
+      noValidate
       // Corrigido o valor, a recusa e a marca do campo saem; o próximo Salvar confere de novo.
       onChange={() => setError(null)}
       onSubmit={(event) => {

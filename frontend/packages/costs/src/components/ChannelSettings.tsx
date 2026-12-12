@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { ApiError, Status } from "@erp/shared/api/http";
-import { channelNameKey, rateKeys, type Channel, type WriteChannel } from "../domain/pricing";
+import { rateKeys, type Channel, type WriteChannel } from "../domain/pricing";
 import { ChannelEditor } from "./ChannelEditor";
+import { NewChannel } from "./NewChannel";
 
 type Props = { channels: Channel[]; write: WriteChannel; busy: boolean };
 type RowProps = {
@@ -69,74 +69,6 @@ function ChannelRow({ channel: c, prefix, opened, busy, write, toggle, close, fa
       </div>
       {opened && <ChannelEditor id={prefix + c.id} setting="rates" channel={c} write={write} close={close} />}
     </div>
-  );
-}
-
-type NewProps = {
-  id: string;
-  channels: Channel[];
-  busy: boolean;
-  add: (name: string) => Promise<void>;
-  cancel: () => void;
-};
-
-const NAME_MISSING = "Informe o nome do canal.";
-const NAME_TAKEN = "Já existe um canal com esse nome.";
-
-/** O identificador nasce com o formulário: um reenvio após resposta perdida grava o mesmo canal. */
-function NewChannel({ id, channels, busy, add, cancel }: Readonly<NewProps>) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
-  async function submit() {
-    const trimmed = name.trim();
-    const taken = channels.some((c) => channelNameKey(c.name) === channelNameKey(trimmed));
-    if (!trimmed) return setError(NAME_MISSING);
-    if (taken) return setError(NAME_TAKEN);
-    setError("");
-    try {
-      await add(trimmed);
-    } catch (error) {
-      // O 409 é o nome que outro canal gravou depois da leitura da lista: a mesma recusa, com o campo marcado.
-      const repeated = error instanceof ApiError && error.status === Status.CONFLICT;
-      setError(repeated ? NAME_TAKEN : "Não foi possível adicionar o canal.");
-    }
-  }
-  return (
-    <form
-      id={id}
-      className="price-editor"
-      aria-label="Adicionar canal"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-    >
-      <label htmlFor={id + "-name"}>Nome do canal</label>
-      <input
-        ref={input}
-        id={id + "-name"}
-        maxLength={70}
-        required
-        value={name}
-        disabled={busy}
-        aria-invalid={error === NAME_MISSING || error === NAME_TAKEN}
-        onChange={(e) => {
-          setName(e.target.value);
-          setError("");
-        }}
-      />
-      <div className="price-actions">
-        <button type="submit" disabled={busy}>
-          Adicionar e habilitar
-        </button>
-        <button type="button" disabled={busy} onClick={cancel}>
-          Cancelar
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-    </form>
   );
 }
 

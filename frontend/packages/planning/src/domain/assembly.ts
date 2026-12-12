@@ -1,3 +1,5 @@
+import { displayInteger } from "@erp/shared/format/quantity";
+
 export type Part = {
   partId: string;
   name: string;
@@ -42,15 +44,17 @@ export function capacityAfter(capacity: Capacity, kits: number, held: Held = {})
   return Math.max(0, Math.min(...capacity.parts.map((p) => Math.floor((p.free - fromFree(p, kits, held)) / p.perKit))));
 }
 
-export const missingText = (missing: number) => (missing === 1 ? "Falta 1 peça" : "Faltam " + missing + " peças");
+/** `Faltam 4.000.000 peças`: os números com separador de milhar, como o resto do sistema mostra (terceiro dia, T2-04). */
+export const missingText = (missing: number) =>
+  missing === 1 ? "Falta 1 peça" : "Faltam " + displayInteger(missing) + " peças";
 
 /** Kits conferidos de uma separação e os perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */
 export function separationChecks(s: Separation): string {
-  const checked = "Conferidos " + (s.consumed - s.lost);
-  return s.lost ? checked + " · Perdidos no roteiro " + s.lost : checked;
+  const checked = "Conferidos " + displayInteger(s.consumed - s.lost);
+  return s.lost ? checked + " · Perdidos no roteiro " + displayInteger(s.lost) : checked;
 }
 
 /** Situação de uma separação: saldo liberado ou kits ainda por conferir. */
 export function separationState(s: Separation): string {
-  return s.cancelled ? "Saldo liberado" : s.quantity - s.consumed + " aguardando conferência";
+  return s.cancelled ? "Saldo liberado" : displayInteger(s.quantity - s.consumed) + " aguardando conferência";
 }

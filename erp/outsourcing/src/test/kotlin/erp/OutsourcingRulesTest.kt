@@ -1,5 +1,6 @@
 package erp
 
+import erp.outsourcing.domain.Closure
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
@@ -74,13 +75,14 @@ class OutsourcingRulesTest {
             head + """"releasedOn":"2026-11-20",""" + returned +
                 """"supplements":[{"id":"$key","date":"2026-11-12","quantity":1,"note":"Reposição"}],"lotNumber":3,""" +
                 """"releaseOnCompletion":true,"target":{"material":"$key","unit":"$key"},"stepIndex":null,""" +
-                """"delivered":6,"pending":4,"serviceOnReturned":"9.00","withPartner":4}""",
+                """"releaseEvent":null,"closure":null,""" +
+                """"delivered":6,"pending":0,"serviceOnReturned":"9.00","withPartner":4}""",
             json.writeValueAsString(completion),
         )
         val physical = completion.copy(releasedOn = null, supplements = emptyList(), releaseOnCompletion = false, target = null)
         assertEquals(
             head + """"releasedOn":null,""" + returned + """"supplements":[],"lotNumber":3,"releaseOnCompletion":false,"target":null,""" +
-                """"stepIndex":1,"delivered":6,"pending":3,"serviceOnReturned":"9.00","withPartner":3}""",
+                """"stepIndex":1,"releaseEvent":null,"closure":null,"delivered":6,"pending":3,"serviceOnReturned":"9.00","withPartner":3}""",
             json.writeValueAsString(physical.copy(stepIndex = 1)),
         )
         assertEquals("kit", ContractUnit.KIT.toString())
@@ -108,8 +110,10 @@ class OutsourcingRulesTest {
             conflict { kits.requireFits(order(output = OrderOutput(id(), "M1", "Meio", id(), "un")), unread) }.message,
         )
         pieces.requireFits(order(output = OrderOutput(id(), "M1", "Meio", id(), "un"))) { 5 }
+        // Terceiro dia, T1-12: sem nenhuma peça esperando na etapa, a recusa diz isso, não "até 0 peças".
         val empty = conflict { pieces.requireFits(order()) { -2 } }
-        assertEquals("Quantidade acima do que espera na etapa Pintura desta OS: até 0 peças", empty.message)
+        assertEquals("Nenhuma peça espera na etapa Pintura desta OS", empty.message)
+        assertEquals("Nenhuma peça espera na etapa Pintura desta OS", conflict { pieces.requireFits(order()) { 0 } }.message)
         assertEquals(-1, kits.pieceIndex)
         assertNull(kits.stepIndex)
         assertEquals(4L, kitsRoom(9, 5))
@@ -284,12 +288,69 @@ class OutsourcingRulesTest {
             "Este lote não repõe perdas: o contrato paga só as peças devolvidas",
             conflict { lot.copy(releaseOnCompletion = false).accepts(supplement(2, 1)) }.message,
         )
-        // R1-07: a reposição sai da fila da etapa; sem peças esperando nela, a recusa diz quantas há.
+        // R1-07: a reposição sai da fila da etapa; T1-12: sem peças esperando nela, a recusa diz que nada espera.
         assertEquals(
-            "O complemento passa do que espera na etapa Pintura desta OS: até 0 peças",
+            "Nenhuma peça espera na etapa Pintura desta OS",
             conflict { lot.accepts(supplement(2, 1), waiting = 0) }.message,
         )
         lot.copy(stepIndex = null).requireAccepts(supplement(2, 1), order()) { error("o lote antigo não lê a fila da etapa") }
+    }
+
+    /**
+     * Terceiro dia, Q1-11: 5 enviadas, 3 voltam com 1 perdida e depois 1: nada com o terceiro e a reposição impossível. "Encerrar
+     * com a perda" libera o lote na data dada, paga só as 4 devolvidas e zera o pendente.
+     */
+    @Test fun aLotWithLossAndNothingWithThePartnerClosesPayingTheReturned() {
+        val back = listOf(Delivery(id(), lotDay.plusDays(1), 3, 1, "Primeira"), Delivery(id(), lotDay.plusDays(2), 1, 0, "Segunda"))
+        val open = externalLot(5, completion = true, back)
+        assertEquals(0L, open.withPartner)
+        assertEquals(1L, open.pending)
+        val event = id()
+        val closure = open.closeWithLoss(lotDay.plusDays(3), event)
+        assertEquals(Closure(event, lotDay.plusDays(3), back[1].id), closure)
+        // O lote encerrado volta do banco liberado na data do clique, com o encerramento e a última devolução apontados.
+        val closed = open.copy(releasedOn = closure.on, releaseEvent = closure.lastReturn, closure = closure.id)
+        assertTrue(closed.hasClosed(event))
+        assertFalse(closed.hasClosed(id()))
+        assertFalse(open.hasClosed(event))
+        assertEquals(0L, closed.pending)
+        assertEquals(4, closed.delivered)
+        assertEquals("6.00", closed.serviceOnReturned.toString())
+    }
+
+    /** O evento que libera o lote é a última devolução que trouxe peças: a perda sem peça voltando não conta. */
+    @Test fun theClosureReleasesOnTheLastReturnThatBroughtPiecesBack() {
+        val first = Delivery(id(), lotDay.plusDays(1), 3, 0, "Primeira")
+        val onlyLoss = Delivery(id(), lotDay.plusDays(2), 0, 2, "Perdeu")
+        val closure = externalLot(5, completion = true, listOf(first, onlyLoss)).closeWithLoss(lotDay.plusDays(3), id())
+        assertEquals(first.id, closure.lastReturn)
+    }
+
+    @Test fun closingWithLossRefusesWhatStillNeedsTheLot() {
+        val on = lotDay.plusDays(3)
+        val back = Delivery(id(), lotDay.plusDays(1), 3, 1, "Primeira")
+        assertEquals(
+            "Ainda há peças com o terceiro: registre o retorno ou a perda antes de encerrar",
+            conflict { externalLot(6, completion = true, listOf(back)).closeWithLoss(on, id()) }.message,
+        )
+        val allLost = externalLot(5, completion = true, listOf(Delivery(id(), lotDay, 0, 5, "Tudo perdido")))
+        assertEquals("Nenhuma peça voltou: não há serviço a pagar", conflict { allLost.closeWithLoss(on, id()) }.message)
+        val second = Delivery(id(), lotDay.plusDays(2), 1, 0, "Segunda")
+        val open = externalLot(5, completion = true, listOf(back, second))
+        val closure = open.closeWithLoss(on, id())
+        val closed = open.copy(releasedOn = closure.on, releaseEvent = closure.lastReturn, closure = closure.id)
+        assertEquals("Lote encerrado", conflict { closed.closeWithLoss(on, id()) }.message)
+        // O lote que recebeu todas as peças já se encerra pela última devolução.
+        val whole = externalLot(4, completion = true, listOf(Delivery(id(), lotDay, 4, 0, "Tudo")))
+        assertEquals("Lote encerrado", conflict { whole.closeWithLoss(on, id()) }.message)
+        val legacy = externalLot(5, completion = false, listOf(back, second))
+        assertEquals("Este lote já paga só as peças devolvidas", conflict { legacy.closeWithLoss(on, id()) }.message)
+        // Depois de encerrado, o lote não recebe retorno nem complemento.
+        assertEquals("Lote encerrado", conflict { closed.accepts(supplement(4, 1)) }.message)
+        assertEquals(
+            "Devolvidas e perdas passam do que estava com o terceiro na data do retorno: até 0 peças",
+            conflict { closed.requireAccepts(delivery(4, 1)) }.message,
+        )
     }
 
     @Test fun onlyAnOrderPieceLinkedToTheCatalogGoesToAPartner() {

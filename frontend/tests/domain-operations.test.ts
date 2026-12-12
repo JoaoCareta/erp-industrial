@@ -94,6 +94,13 @@ describe("montagem", () => {
       "Conferidos 2 · Perdidos no roteiro 1",
       "2 aguardando conferência",
     ]);
+    // Terceiro dia, T2-04: os números grandes com separador de milhar, como o resto do sistema mostra.
+    expect(missingText(4000000)).toBe("Faltam 4.000.000 peças");
+    const big = { id: "s", quantity: 1000000, consumed: 2001, cancelled: false, lost: 1000 };
+    expect([separationChecks(big), separationState(big)]).toEqual([
+      "Conferidos 1.001 · Perdidos no roteiro 1.000",
+      "997.999 aguardando conferência",
+    ]);
   });
 });
 
@@ -297,9 +304,15 @@ describe("remessas", () => {
   });
 
   test("texto do pagamento", () => {
-    expect(paymentText(lot({ releasedOn: "2026-12-01", quantity: 4 }))).toBe("R$\u00a010,00 liberados em 01/12/2026");
-    expect(paymentText(lot({ releasedOn: "2026-12-01", unitPrice: null, releaseOnCompletion: true }))).toBe(
-      "Serviço liberado em 01/12/2026",
+    expect(paymentText(lot({ releasedOn: "2026-12-01", quantity: 4, delivered: 4 }))).toBe(
+      "R$ 10,00 liberados em 01/12/2026",
+    );
+    expect(
+      paymentText(lot({ releasedOn: "2026-12-01", delivered: 10, unitPrice: null, releaseOnCompletion: true })),
+    ).toBe("Serviço liberado em 01/12/2026");
+    // Terceiro dia, Q1-11: encerrado com a perda, a liberação paga só as devolvidas.
+    expect(paymentText(lot({ releasedOn: "2026-12-01", delivered: 4, releaseOnCompletion: true }))).toBe(
+      "Encerrado com a perda: R$ 10,00 liberados em 01/12/2026",
     );
     expect(paymentText(lot({ releaseOnCompletion: true, serviceOnReturned: "1" }))).toBe(
       "A liberação aguarda a conclusão do lote.",

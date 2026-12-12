@@ -4,6 +4,7 @@ import erp.outsourcing.application.ExternalLotRepository
 import erp.outsourcing.application.LotLabel
 import erp.outsourcing.application.LotSummary
 import erp.outsourcing.application.PendingBalance
+import erp.outsourcing.domain.Closure
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
@@ -29,14 +30,16 @@ import java.util.UUID
 
 /*
  * O pendente de cada lote `s`, a conta de `ExternalLot.pending` (no contrato por conclusão, enviado − devolvidas; senão, o
- * saldo com o terceiro, enviado − devolvidas − perdas + complementos), lido pela chave do lote: a view
+ * saldo com o terceiro, enviado − devolvidas − perdas + complementos; o lote por conclusão já liberado, inclusive o encerrado com
+ * a perda, não tem pendente), lido pela chave do lote: a view
  * `external_lot_balance` soma os retornos da tabela inteira antes de filtrar a fábrica. É a única cópia da conta no SQL.
  */
 private const val OF_LOT = "plant_id=s.plant_id and shipment_id=s.id"
 private const val DELIVERED = "(select coalesce(sum(returned),0) from external_return where $OF_LOT)"
 private const val LOST = "(select coalesce(sum(lost),0) from external_return where $OF_LOT)"
 private const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
-private const val PENDING = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
+private const val BALANCE = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
+private const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
 
 @Repository
 class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
@@ -48,14 +51,17 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         val where = StringBuilder()
         val args = mutableListOf<Any>()
         if (search != null) {
-            // Mesma busca da tela: OS (rótulo de OrderLabel), lote, terceiro e peça ou produto do kit, gravados no envio.
+            // Mesma busca da tela: OS (rótulo de OrderLabel), lote, terceiro e peça ou produto do kit, gravados no envio, sem
+            // diferenciar caixa nem acento.
             // O `if` evita que o lpad corte um número com mais dígitos que o rótulo.
             val digits = OrderLabel.DIGITS
             where.append(
-                """ and lower(concat_ws(' ',concat('OS-',if(length(s.order_number)<$digits,lpad(s.order_number,$digits,'0'),s.order_number)),
-                s.plant_lot_number,s.partner,s.lot_name)) like ?""",
+                " and " + Search.like(
+                    """concat_ws(' ',concat('OS-',if(length(s.order_number)<$digits,lpad(s.order_number,$digits,'0'),s.order_number)),
+                    s.plant_lot_number,s.partner,s.lot_name)""",
+                ),
             )
-            args.add(Search.contains(search.lowercase()))
+            args.add(Search.contains(search))
         }
         if (after != null) {
             where.append(" and (s.shipped,s.plant_lot_number)<(?,?)")
@@ -86,7 +92,8 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     /** Lotes filtrados por [where] (sobre `s`), com os retornos e complementos só desses lotes. */
     private fun shipments(plant: PlantId, where: String, args: List<Any>, limit: Int? = null): List<ExternalLot> {
         val heads = db.query(
-            "select s.* from external_shipment s where s.plant_id=?$where order by s.shipped desc,s.plant_lot_number desc" +
+            "select s.*,(select c.id from external_closure c where c.plant_id=s.plant_id and c.shipment_id=s.id) closure " +
+                "from external_shipment s where s.plant_id=?$where order by s.shipped desc,s.plant_lot_number desc" +
                 (if (limit == null) "" else " limit $limit"),
             { row, _ -> head(row) },
             plant.value,
@@ -125,7 +132,8 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             Money.of(row.getBigDecimal("unit_price")), stored<ContractUnit>(row.getString("contract_unit")),
             row.getObject("release_date", LocalDate::class.java), emptyList(), emptyList(), row.getLong("plant_lot_number"),
             row.getBoolean("release_on_completion"), if (material != null && unit != null) ReturnTarget(material, unit) else null,
-            row.getObject("step_index", Int::class.javaObjectType),
+            row.getObject("step_index", Int::class.javaObjectType), row.getObject("release_event", UUID::class.java),
+            row.getObject("closure", UUID::class.java),
         )
     }
 
@@ -155,7 +163,8 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
 
     /**
      * As mandadas (lote e complementos), devolvidas e perdidas de cada etapa feita por terceiros e o serviço reconhecido (preço
-     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS, peça e etapa.
+     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS, peça e etapa. Os lotes da remessa por kit vêm
+     * juntos, na peça -1 e etapa 0: os kits mandados levam as prontas da OS (T2-09). O lote antigo por peça fica de fora.
      */
     override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
@@ -163,7 +172,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                 """select order_id,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost,sum(service) service
                 from (select s.order_id,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,$DELIVERED returned,$LOST lost,
                     s.unit_price*$DELIVERED service
-                    from external_shipment s where s.plant_id=? and s.step_index is not null
+                    from external_shipment s where s.plant_id=? and (s.step_index is not null or s.contract_unit='kit')
                     and s.order_id in (${chunk.joinToString(",") { "?" }})) b
                 group by order_id,piece_index,step_index""",
                 { row, _ ->
@@ -180,19 +189,6 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                 *chunk.toTypedArray(),
             )
         }.groupBy({ it.first }, { it.second })
-
-    /** Os kits mandados (lote e complementos) de cada OS nos lotes da remessa por kit, somados por OS. */
-    override fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> =
-        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
-            db.query(
-                """select order_id,sum(sent) from (select s.order_id,s.quantity+$SUPPLIED sent from external_shipment s
-                    where s.plant_id=? and s.contract_unit='kit' and s.order_id in (${chunk.joinToString(",") { "?" }})) b
-                group by order_id""",
-                { row, _ -> row.getObject(1, UUID::class.java) to row.getLong(2) },
-                plant.value,
-                *chunk.toTypedArray(),
-            )
-        }.toMap()
 
     override fun pending(plant: PlantId): List<PendingBalance> = db.query(
         """select s.id,s.plant_lot_number,s.order_id,s.partner,s.contract_unit,s.quantity,$PENDING pending
@@ -226,6 +222,18 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             stock_movement_id,kit_order_id,kit_receipt_id) values(?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, shipment, delivery.id, delivery.date, delivery.returned, delivery.lost, delivery.note, actor.subject, actor.issuer,
             movement, kitOrder, delivery.kitReceiptId,
+        )
+    }
+
+    override fun insert(plant: PlantId, shipment: UUID, closure: Closure, actor: Actor) {
+        db.update(
+            "insert into external_closure(plant_id,id,shipment_id,closed_on,actor_subject,actor_issuer) values(?,?,?,?,?,?)",
+            plant.value,
+            closure.id,
+            shipment,
+            closure.on,
+            actor.subject,
+            actor.issuer,
         )
     }
 

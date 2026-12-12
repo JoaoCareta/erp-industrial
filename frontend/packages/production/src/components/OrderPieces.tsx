@@ -23,7 +23,7 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
         <thead>
           <tr>
             <th colSpan={5}>
-              {orderNumber(order.number)} · {order.productName} · Ficha técnica v{order.version}
+              {orderNumber(order.number)} · {order.productName} · Ficha técnica V{order.version}
             </th>
           </tr>
           <tr>

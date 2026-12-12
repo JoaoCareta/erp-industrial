@@ -4,7 +4,7 @@ import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
-import { useApi, useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
+import { useApi, useAllowed, useNavigate, useTimeZone } from "@erp/shared/session/PlantSession";
 import { LastAction } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -109,11 +109,14 @@ const summaryPathOf = (filter: PurchaseFilter, refused: boolean) =>
 /** A unidade do material escolhido; vazio em Todos. */
 const unitOf = (materials: PurchaseMaterial[], id: string) => materials.find((m) => m.id === id)?.unitCode ?? "";
 
-/** Compras de matéria-prima com resumo de preço por material e estorno único. */
-export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: string }>) {
+/**
+ * Compras de matéria-prima com resumo de preço por material e estorno único. A compra aberta por link ([purchaseId]) vem do
+ * endereço: "Ver todas as compras" volta ao endereço de Compras, e recarregar mostra o que se vê (Terceiro dia, T1-09).
+ */
+export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchaseId?: string }>) {
   const api = useApi();
+  const navigate = useNavigate();
   const canWrite = useAllowed("purchases.write.unit", "purchases.write");
-  const [selected, setSelected] = useState(purchaseId);
   const materials = useRead<PurchaseMaterial[]>(api, purchasePaths.materials);
   const [filter, setFilter] = useState<PurchaseFilter>({ material: "", supplier: "", from: "", until: "" });
   const supplier = useDebounced(filter.supplier.trim());
@@ -144,7 +147,7 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
     <LastAction>
       {canWrite && <PurchaseForm materials={all} done={reload} />}
       <h2>Histórico de compras</h2>
-      {selected && <button onClick={() => setSelected("")}>Ver todas as compras</button>}
+      {selected && <button onClick={() => navigate({ page: "purchases" })}>Ver todas as compras</button>}
       <Filters
         filter={filter}
         materials={all}

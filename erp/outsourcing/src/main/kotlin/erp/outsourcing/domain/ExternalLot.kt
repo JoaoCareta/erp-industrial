@@ -66,6 +66,15 @@ fun lotName(order: OrderView, unit: ContractUnit, pieceIndex: Int, stepIndex: In
 /** Kits que a OS ainda pode mandar a terceiros: os ainda a receber ([toReceive]) menos os que já estão com eles. */
 fun kitsRoom(toReceive: Long, withPartners: Long): Long = toReceive - withPartners
 
+/**
+ * O limite da etapa [step] da OS na recusa que começa por [over] ("Quantidade acima", "O complemento passa"): sem nenhuma peça
+ * esperando nela ([waiting]), a recusa diz isso em vez de "até 0 peças" (Terceiro dia, T1-12).
+ */
+private fun stepLimit(over: String, step: String, waiting: Long) = when {
+    waiting > 0 -> "$over do que espera na etapa $step desta OS: até ${ContractUnit.PIECE.count(waiting)}"
+    else -> "Nenhuma peça espera na etapa $step desta OS"
+}
+
 /** Pedido de envio a um terceiro. Em kits, `pieceIndex` é -1 e não há etapa; por peça, [stepIndex] é a etapa feita por ele. */
 data class Dispatch(
     val orderId: UUID,
@@ -122,9 +131,8 @@ data class Dispatch(
         }
         val limit = capacity()
         ensureNoConflict(quantity <= limit) {
-            val most = unit.count(maxOf(limit, 0))
-            step(order)?.let { "Quantidade acima do que espera na etapa $it desta OS: até $most" }
-                ?: "Quantidade acima do que a OS ainda pode mandar a terceiros: até $most"
+            step(order)?.let { stepLimit("Quantidade acima", it, limit) }
+                ?: "Quantidade acima do que a OS ainda pode mandar a terceiros: até ${unit.count(maxOf(limit, 0))}"
         }
     }
 }
@@ -141,6 +149,9 @@ data class ReturnTarget(val material: UUID, val unit: UUID) {
         }
     }
 }
+
+/** O encerramento com a perda de um lote: o comando [id], o dia do clique e a última devolução que trouxe peças, que o libera. */
+data class Closure(val id: UUID, val on: LocalDate, val lastReturn: UUID)
 
 private const val LOT_CONFLICT = "Confira a remessa, a data e a quantidade pendente"
 
@@ -168,11 +179,18 @@ data class ExternalLot(
     val target: ReturnTarget? = null,
     /** A etapa da peça feita pelo terceiro (R1-07); nula em kits e nos lotes antigos por peça, que não mexem no roteiro. */
     val stepIndex: Int? = null,
+    /** A última devolução, que liberou o lote (ADR 0011, M5); no encerramento com a perda, a última que trouxe peças. */
+    val releaseEvent: UUID? = null,
+    /** O comando que encerrou o lote com a perda (Terceiro dia, Q1-11), gravado em `external_closure` com o autor. */
+    val closure: UUID? = null,
 ) {
     val delivered get() = deliveries.sumOf { it.returned }
     val withPartner get() = quantity.toLong() - delivered - deliveries.sumOf { it.lost.toLong() } +
         supplements.sumOf { it.quantity.toLong() }
-    val pending get() = if (releaseOnCompletion) quantity.toLong() - delivered else withPartner
+    val pending get() = when {
+        releaseOnCompletion -> if (releasedOn == null) quantity.toLong() - delivered else 0L
+        else -> withPartner
+    }
     val serviceOnReturned: Money get() = unitPrice * delivered
 
     /**
@@ -213,6 +231,21 @@ data class ExternalLot(
         return maxOf(delivery.date, deliveries.filter { it.returned > 0 }.maxOfOrNull { it.date } ?: delivery.date)
     }
 
+    /**
+     * Encerra com a perda (Terceiro dia, Q1-11): o terceiro devolveu o que pôde, nada está com ele e a reposição não vem, então o
+     * lote é liberado em [on] pelas peças devolvidas e o pendente zera. A recusa diz o que falta.
+     */
+    fun closeWithLoss(on: LocalDate, event: UUID): Closure {
+        ensureNoConflict(releaseOnCompletion) { "Este lote já paga só as peças devolvidas" }
+        ensureNoConflict(releasedOn == null && delivered < quantity) { "Lote encerrado" }
+        ensureNoConflict(withPartner == 0L) { "Ainda há peças com o terceiro: registre o retorno ou a perda antes de encerrar" }
+        ensureNoConflict(delivered > 0) { "Nenhuma peça voltou: não há serviço a pagar" }
+        return Closure(event, on, deliveries.last { it.returned > 0 }.id)
+    }
+
+    /** O encerramento com a perda já foi registrado por este comando: a repetição devolve o gravado. */
+    fun hasClosed(event: UUID) = closure == event
+
     fun hasRecorded(supplement: Supplement): Boolean {
         val existing = supplements.find { it.id == supplement.id } ?: return false
         if (existing != supplement) lotConflict()
@@ -225,14 +258,14 @@ data class ExternalLot(
      */
     fun requireAccepts(supplement: Supplement, order: OrderView, waiting: (Int) -> Long) {
         ensureNoConflict(releaseOnCompletion) { "Este lote não repõe perdas: o contrato paga só as peças devolvidas" }
+        ensureNoConflict(releasedOn == null) { "Lote encerrado" }
         ensureNoConflict(supplement.date >= date) { "A data do complemento não pode ser anterior à data do envio" }
         val room = room(supplement.date, physical = false)
         ensureNoConflict(supplement.quantity <= room) { "O complemento passa das perdas a repor na data dele: até ${unit.count(room)}" }
         val step = stepIndex ?: return
         val queue = waiting(step)
         ensureNoConflict(supplement.quantity <= queue) {
-            val name = order.pieces[pieceIndex].steps[step].name
-            "O complemento passa do que espera na etapa $name desta OS: até ${unit.count(maxOf(queue, 0))}"
+            stepLimit("O complemento passa", order.pieces[pieceIndex].steps[step].name, queue)
         }
     }
 

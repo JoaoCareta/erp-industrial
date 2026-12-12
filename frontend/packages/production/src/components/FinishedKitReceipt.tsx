@@ -7,7 +7,7 @@ import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
 import { productionPaths, receiveKits, type FinishedBalance } from "../api";
 import { receiptNote } from "../domain/corrections";
 import { parseReceipt, type ReceiptIntent } from "../domain/intents";
-import { focusOnMount } from "@erp/shared/ui/forms";
+import { focusOnMount, quiet } from "@erp/shared/ui/forms";
 import { ProductionError } from "./common";
 
 type Props = { orderId: string; canReceive: boolean; closed?: boolean; onReceived?: () => void };
@@ -31,6 +31,9 @@ function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
   ));
 }
 
+/** O "Por conferir": os kits que a conferência interna aceita agora, e não o lote que falta (T2-09, T2-12). */
+const checkable = (totals: FinishedBalance) => totals.checkable ?? totals.remaining;
+
 function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: boolean }>) {
   return (
     <>
@@ -45,7 +48,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
         ) : (
           <div>
             <dt>Por conferir</dt>
-            <dd>{totals.remaining}</dd>
+            <dd>{checkable(totals)}</dd>
           </div>
         )}
         <div>
@@ -68,7 +71,18 @@ type FormProps = {
   receive: () => void;
 };
 
+/** Zero, negativo ou fracionado: o campo pede um inteiro de 1 em diante. */
+const notWhole = (amount: string) => Number(amount) < 1 || !Number.isInteger(Number(amount));
+
+const receiptRefusal = (over: boolean, max: number) =>
+  over
+    ? "A conferência cabe até " + kits(max) + ": é o que está em «Por conferir»."
+    : "Informe um número inteiro de 1 a " + kits(max) + ".";
+
 function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount, receive }: Readonly<FormProps>) {
+  // Terceiro dia, Q2-05: a conferência passa do "Por conferir"; a frase é da tela, e o navegador não abre a bolha dele.
+  const over = Number(amount) > max;
+  const refused = !batch && amount !== "" && (over || notWhole(amount));
   if (!editing && !batch)
     return (
       <button className="order-action" onClick={() => setEditing(true)}>
@@ -94,9 +108,12 @@ function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount,
           step="1"
           value={batch?.quantity ?? amount}
           disabled={!!batch}
+          aria-invalid={refused || undefined}
+          onInvalid={quiet(refused)}
           onChange={(e) => setAmount(e.target.value)}
         />
       </label>
+      {refused && <p role="alert">{receiptRefusal(over, max)}</p>}
       <button type="submit" disabled={busy}>
         {batch ? "Reenviar conferência" : "Confirmar entrada"}
       </button>
@@ -144,9 +161,9 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
         totals && (
           <>
             <Totals totals={totals} closed={closed} />
-            {canReceive && (batch || totals.remaining > 0) && (
+            {canReceive && (batch || checkable(totals) > 0) && (
               <ReceiptForm
-                max={totals.remaining}
+                max={checkable(totals)}
                 batch={batch}
                 busy={command.busy}
                 editing={editing}

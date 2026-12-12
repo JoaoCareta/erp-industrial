@@ -32,21 +32,33 @@ test("a quantidade acima do limite diz quanto cabe; no limite, segue", () => {
   expect(atMost("quantity", 1, available)({ quantity: "2" })?.text).toBe(
     "Saldo de acabados insuficiente: disponível 1 kit.",
   );
+  // Terceiro dia, T1-16: com kits em disputa por recontagem, a recusa diz por que o físico não está disponível.
+  expect(available(0, 12)).toBe(
+    "Saldo de acabados insuficiente: disponível 0 kits; 12 kits em disputa aguardam a recontagem da produção.",
+  );
+  expect(available(2, 1)).toBe(
+    "Saldo de acabados insuficiente: disponível 2 kits; 1 kit em disputa aguarda a recontagem da produção.",
+  );
 });
 
-test("o inventário inicial já registrado recusa o produto; sem saldo inicial, segue", () => {
+test("o inventário inicial já registrado recusa o produto, mesmo com 0 kits; sem registro, segue", () => {
   const check = openingTaken(
     new Map([
-      ["p", 5],
-      ["zero", 0],
+      ["p", { opened: true, opening: 5 }],
+      ["zero", { opened: true, opening: 0 }],
+      ["novo", { opened: false, opening: 0 }],
     ]),
   );
   expect(check({ productId: "p" })).toEqual({
     name: "productId",
     text: "O inventário inicial deste produto já foi registrado (5 kits); a correção é com a administração.",
   });
-  expect(check({ productId: "zero" })).toBeNull();
+  expect(check({ productId: "zero" })).toEqual({
+    name: "productId",
+    text: "O inventário inicial deste produto já foi registrado (0 kits); a correção é com a administração.",
+  });
   expect(check({ productId: "novo" })).toBeNull();
+  expect(check({ productId: "desconhecido" })).toBeNull();
 });
 
 test("a inspeção pede ao menos um kit, e a primeira recusa da lista vale", () => {

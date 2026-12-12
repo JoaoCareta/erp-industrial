@@ -16,3 +16,6 @@ export const registerReturn = (api: ApiClient, lotId: string, id: string, body: 
 
 export const registerSupplement = (api: ApiClient, lotId: string, id: string, body: unknown) =>
   api(lot(lotId) + "/" + urlPath("supplements", id), "PUT", body);
+
+export const closeLot = (api: ApiClient, lotId: string, id: string) =>
+  api(lot(lotId) + "/" + urlPath("closure", id), "PUT");

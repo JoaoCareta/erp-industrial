@@ -265,6 +265,28 @@ test("os movimentos de um kit e de uma peça falam no singular", () => {
 });
 
 /** Varredura V02: o período que o servidor recusa mostra o motivo junto das datas, e o painel fica de pé. */
+/** Terceiro dia, T1-14: o período recusado marca as duas datas, como em Compras, e a Gestão diz o que espera. */
+test("o período recusado marca as datas, e a Gestão diz que espera um período válido", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "dashboard/changes") return new Promise(() => {});
+    if (path.startsWith("dashboard/current/")) return { asOf: "2026-11-28T15:00:00Z", rows: [] };
+    if (path.startsWith("dashboard/management/")) return { total: "0", entries: [] };
+    return [];
+  });
+  const view = renderWithPlant(<ShiftDashboard />, { api, actions: ["sales.read", "dashboard.management"] });
+  const dates = [screen.getByLabelText("Início do período"), screen.getByLabelText("Fim do período")];
+  expect(await screen.findByRole("heading", { name: "Gestão" })).toBeTruthy();
+  expect(dates.map((date) => date.getAttribute("aria-invalid"))).toEqual(["false", "false"]);
+  await act(async () => {
+    fireEvent.change(dates[0], { target: { value: "2099-12-13" } });
+  });
+  expect(screen.getByText("Confira as datas do período.")).toBeTruthy();
+  expect(dates.map((date) => date.getAttribute("aria-invalid"))).toEqual(["true", "true"]);
+  expect(screen.getByRole("heading", { name: "Gestão" })).toBeTruthy();
+  expect(screen.getByText("Os indicadores da Gestão aguardam um período válido.")).toBeTruthy();
+  view.unmount();
+});
+
 test("o período recusado mostra o motivo do servidor junto das datas", async () => {
   const reason = "Informe um período entre 2000 e 2100.";
   const api = vi.fn(async (path: string) => {
@@ -281,6 +303,7 @@ test("o período recusado mostra o motivo do servidor junto das datas", async ()
     fireEvent.change(start, { target: { value: "1999-01-01" } });
   });
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", reason);
+  expect(start.getAttribute("aria-invalid")).toBe("true");
   expect(screen.queryByText("Falha ao atualizar os movimentos do período.")).toBeNull();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
   expect(screen.getByRole("heading", { name: "Movimentos do período" })).toBeTruthy();

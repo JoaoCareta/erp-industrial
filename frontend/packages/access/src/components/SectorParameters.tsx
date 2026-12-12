@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { parameterKinds, type ParameterKind, type SectorParameter } from "@erp/shared/domain/parameters";
 import type { DirectorySector } from "../domain/administration";
+import { nameProblem } from "./EditorParts";
 import type { Administration } from "./useAdministration";
 
 /** Os limites do servidor: até 20 parâmetros por setor, nomes de até 80 caracteres. */
@@ -16,7 +17,7 @@ const nameKey = (name: string) =>
     .replaceAll(/\p{M}+/gu, "")
     .toLocaleLowerCase("pt-BR");
 
-/** Os nomes que aparecem mais de uma vez, sem caixa nem acento; o vazio fica com a validação do navegador. */
+/** Os nomes que aparecem mais de uma vez, sem caixa nem acento; o vazio fica com a frase da linha ([nameProblem]). */
 function repeatedNames(rows: Row[]) {
   const keys = rows.map((row) => nameKey(row.name)).filter(Boolean);
   return new Set(keys.filter((key, index) => keys.indexOf(key) !== index));
@@ -46,14 +47,18 @@ function CutBlock() {
 export function SectorParameters({ sector, admin }: Readonly<{ sector: DirectorySector; admin: Administration }>) {
   const [cutting, setCutting] = useState(sector.cutting);
   const [rows, setRows] = useState<Row[]>(sector.parameters.map((p, key) => ({ ...p, key })));
-  // Depois da primeira tentativa, a recusa acompanha a lista: marca os repetidos e sai quando eles somem.
+  // Depois da primeira tentativa, a recusa acompanha a lista: marca os repetidos e o nome em branco, e sai quando eles somem.
   const [tried, setTried] = useState(false);
   const repeated = tried ? repeatedNames(rows) : new Set<string>();
+  const problems = rows.map((row, index) => nameProblem(row.name, `do parâmetro ${index + 1}`, tried, NAME_MAX));
   const replace = (next: Row) => setRows(rows.map((row) => (row.key === next.key ? next : row)));
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setTried(true);
-    if (repeatedNames(rows).size) return;
+    if (problems.some(Boolean) || repeatedNames(rows).size) {
+      admin.clearMessage();
+      return;
+    }
     const parameters = rows.map(({ kind, name }) => ({ kind, name: name.trim() }));
     void admin.submit({ kind: "sectors", mode: "edit", item: { id: sector.id }, data: { cutting, parameters } });
   }
@@ -87,10 +92,7 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
             </select>
             <input
               aria-label={`Nome do parâmetro ${index + 1}`}
-              required
-              pattern=".*\S.*"
-              maxLength={NAME_MAX}
-              aria-invalid={repeated.has(nameKey(row.name)) || undefined}
+              aria-invalid={!!problems[index] || repeated.has(nameKey(row.name)) || undefined}
               value={row.name}
               onChange={(e) => replace({ ...row, name: e.target.value })}
             />
@@ -115,6 +117,14 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
           Salvar parâmetros
         </button>
       </div>
+      {problems.map(
+        (problem, index) =>
+          problem && (
+            <p key={rows[index].key} role="alert" className="ua-field-error">
+              {problem}
+            </p>
+          ),
+      )}
       {repeated.size > 0 && (
         <p role="alert" className="ua-hint">
           {REPEATED}

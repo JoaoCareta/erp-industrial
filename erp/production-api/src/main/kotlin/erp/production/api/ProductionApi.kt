@@ -349,14 +349,12 @@ interface ExternalKitBacklog {
      */
     fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
-    /** As etapas feitas por terceiros em cada uma das [orders] (R1-07), numa leitura; a OS sem remessa por etapa fica fora do mapa. */
-    fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
-
     /**
-     * Os kits mandados a terceiros na remessa por kit (lotes e complementos) de cada uma das [orders], numa leitura: levam as
-     * peças prontas da OS, como os conferidos (R1-07, decisão de 11/12/2026). A OS sem remessa por kit fica fora do mapa.
+     * As etapas feitas por terceiros em cada uma das [orders] (R1-07), numa leitura; a OS sem remessa fica fora do mapa. A remessa
+     * por kit (lotes e complementos) vem na peça -1: os kits mandados levam as peças prontas da OS, como os conferidos (R1-07,
+     * decisão de 11/12/2026; T2-09).
      */
-    fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
+    fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
 }
 
 /** Campo protegido de uma tela de produção; a permissão de cada um depende da tela (`orders.data.*` ou `board.data.*`). */

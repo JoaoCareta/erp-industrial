@@ -214,7 +214,7 @@ export function toSheet(editor: EditableSheet): SheetRequest {
 export function requireSectors(editor: EditableSheet) {
   const steps = editor.lines.flatMap(({ item }) => (isPiece(item) ? item.steps : []));
   const missing = [...steps, ...editor.productSteps].find((step) => !step.sectorId);
-  if (missing) throw new Error("Escolha o setor da etapa " + missing.name);
+  if (missing) throw new Error("Escolha o setor da etapa " + missing.name + ".");
 }
 
 /**

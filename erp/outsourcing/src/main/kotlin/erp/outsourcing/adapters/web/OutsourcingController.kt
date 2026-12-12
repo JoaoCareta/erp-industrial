@@ -117,4 +117,10 @@ class OutsourcingController(
         val supplement = Supplement(event, access.day(input.date), input.quantity.integerAtLeast(1), Text.clean(input.note))
         return outsourcing.supplement(access.plant, key, supplement, access.actor)
     }
+
+    /** Encerra o lote com a perda, na data de hoje da fábrica: sem corpo, pois o que se paga é o que já voltou. */
+    @PutMapping("/{key}/closure/{event}")
+    @RequiresAction(Permission.OUTSOURCING_OPEN, Permission.OUTSOURCING_WRITE)
+    fun close(access: PlantAccess, @PathVariable key: UUID, @PathVariable event: UUID): Shipment =
+        outsourcing.close(access.plant, key, event, calendar.today(access.plant), access.actor)
 }

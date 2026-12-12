@@ -1,16 +1,19 @@
 import React, { useState } from "react";
 import { ApiError, refusalDetail } from "@erp/shared/api/http";
-import { pluralOf } from "@erp/shared/domain/plural";
-import { integerFormat } from "@erp/shared/format/quantity";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { reverseReport } from "../api";
+import { reversalText } from "../domain/excess";
 import type { StageReport } from "../domain/execution";
 
 /** [start] avisa que um estorno começou; [refused] leva a recusa a quem a mostra junto do botão. */
 type Props = {
   orderId: string;
   report: StageReport;
+  /** O roteiro do produto conta kits (Q2-04). */
+  kits?: boolean;
+  /** O apontamento baixou material; sem ele o aviso não cita o consumo (Q2-04). */
+  consumed?: boolean;
   done: () => void;
   start: () => void;
   refused: (text: string) => void;
@@ -19,11 +22,11 @@ type Props = {
 const unconfirmed = "O estorno não foi confirmado. Consulte a etapa e tente de novo.";
 
 /**
- * Estorno do apontamento errado (Economia), depois de confirmar: as peças voltam à etapa e o consumo ao estoque. A recusa do
- * servidor (peças já usadas na etapa seguinte, OS encerrada, estorno repetido) aparece junto do botão, pelo histórico, que
- * guarda só a da última tentativa.
+ * Estorno do apontamento errado (Economia), depois de confirmar: as peças voltam à etapa e o consumo ao estoque; o excedente
+ * nascido na etapa se desfaz ([reversalText]). A recusa do servidor (peças já usadas na etapa seguinte, OS encerrada,
+ * estorno repetido) aparece junto do botão, pelo histórico, que guarda só a da última tentativa.
  */
-export function ReportReversal({ orderId, report, done, start, refused }: Readonly<Props>) {
+export function ReportReversal({ orderId, report, kits, consumed, done, start, refused }: Readonly<Props>) {
   const api = useApi();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,9 +42,6 @@ export function ReportReversal({ orderId, report, done, start, refused }: Readon
       setBusy(false);
     }
   }
-  const extra = (report.excess ?? 0) + (report.excessLost ?? 0);
-  const count = report.quantity + (report.lost ?? 0) + extra;
-  const pieces = integerFormat.format(count) + " " + pluralOf(count, "peça", "peças");
   return (
     <>
       <button type="button" disabled={busy} onClick={() => setConfirming(true)}>
@@ -55,7 +55,7 @@ export function ReportReversal({ orderId, report, done, start, refused }: Readon
           onConfirm={() => void reverse()}
           close={() => setConfirming(false)}
         >
-          {"O estorno devolve " + pieces + " à etapa e o consumo ao estoque."}
+          {reversalText(report, kits, consumed)}
         </ConfirmDialog>
       )}
     </>

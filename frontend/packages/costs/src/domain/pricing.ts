@@ -70,6 +70,10 @@ export function costInputsRefusal({ stages, external }: CostInputs): { field: st
   return over(external) ? { field: "external", text: limitRefusal(false) } : null;
 }
 
+/** O campo do canal mantém o "-" digitado e recusa o negativo com a frase (Terceiro dia, Q1-05). */
+const negativeRefusal = (percentage: boolean) =>
+  percentage ? "Informe um percentual sem o sinal de menos." : "Informe um valor sem o sinal de menos.";
+
 const REFERENCE_REFUSAL = "Informe um preço de referência maior que zero.";
 
 export function actualRate(channel: Channel, key: RateKey) {
@@ -92,6 +96,7 @@ export function settingChanges(
   const fields: Partial<Record<SingleSetting, number | null>> = {};
   for (const key of keys) {
     const raw = read(key);
+    if (raw.startsWith("-")) return { refused: key, text: negativeRefusal(isPercent(key)) };
     const value = asUnits(raw, isPercent(key) ? WHOLE_BPS : undefined);
     if (raw !== "" && value === null) return { refused: key, text: limitRefusal(isPercent(key)) };
     if (key === "ref" && value === 0) return { refused: key, text: REFERENCE_REFUSAL };
