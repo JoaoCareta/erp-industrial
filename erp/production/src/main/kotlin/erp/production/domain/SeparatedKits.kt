@@ -144,13 +144,16 @@ object SeparatedKits {
      * 11/12/2026), só onde mudam: dos perdidos nele, os que os kits da própria OS que a 1ª etapa tomou e nenhuma conferência
      * interna levou não cobrem, tirados dos separados abertos na ordem das separações. As conferências internas da própria OS
      * são as [received] menos as dos kits que o terceiro devolveu ([returned]) e as que levaram kits das separações. A
-     * conferência leva primeiro os separados ([checkable]); a perda, os da OS. Sem roteiro, nada.
+     * conferência leva primeiro os separados ([checkable]); a perda, os da OS. Sem roteiro, nada. Os kits da OS que a 1ª etapa
+     * toma depois de uma perda não a cobrem (terceiro dia, T2-17): o perdido quando só o separado estava no roteiro continua da
+     * separação, também depois de a OS montar outros kits ([uncovered]).
      */
     fun lost(order: ProductionOrder, reports: List<StageReport>, received: Int, returned: Long): Map<UUID, Int> {
         val taken = entry(order, reports)?.let(::taken) ?: return emptyMap()
         val used = used(order.separations, taken)
         val checked = received - returned - order.separations.sumOf { it.consumed.toLong() - it.lost }
-        var left = maxOf(0, ReceiptPolicy.lostKits(order, reports) - (taken - used.values.sum() - checked))
+        val before = reports.indices.maxOfOrNull { uncovered(order, reports.subList(it, reports.size)) } ?: 0L
+        var left = maxOf(0, ReceiptPolicy.lostKits(order, reports) - (taken - used.values.sum() - checked), before)
         return order.separations.filterNot { it.cancelled }.associate {
             val kits = minOf(left, maxOf(0, used.getOrDefault(it.id, 0L) - (it.consumed - it.lost)))
             left -= kits
@@ -165,3 +168,12 @@ object SeparatedKits {
 
 /** Os kits que a 1ª etapa do produto ([step]) tomou: os concluídos e os perdidos nela (R2-03). */
 private fun taken(step: StepBalance) = step.done + step.lost
+
+/**
+ * Dos kits perdidos no roteiro do produto até o fim dos [reports] (do mais recente), os que os kits da própria OS que a 1ª
+ * etapa tinha tomado até ali não cobrem (T2-17). [SeparatedKits.lost] vê o fim de cada apontamento: a OS tem poucos.
+ */
+private fun uncovered(order: ProductionOrder, reports: List<StageReport>): Long {
+    val taken = taken(RoutingProgress.balances(order, reports).last().first())
+    return ReceiptPolicy.lostKits(order, reports) - (taken - SeparatedKits.used(order.separations, taken).values.sum())
+}
