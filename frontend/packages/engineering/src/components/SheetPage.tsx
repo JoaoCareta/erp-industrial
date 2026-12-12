@@ -126,7 +126,7 @@ function ProductSheet({ state, all, run, onCatalog }: SheetProps & Readonly<{ ru
           </button>
         ))}
       </div>
-      {!sheet && state.saved && <StatusLine>{state.saved}</StatusLine>}
+      {!sheet && state.saved.text && <StatusLine refusal={state.saved.refusal}>{state.saved.text}</StatusLine>}
       {view && !sheet && <PublishedKit product={state.product} view={view} latest={Math.max(...(versions ?? []))} />}
       {canEdit && <StartEditing state={state} convert={() => setConversion("open")} />}
       {conversion === "done" && (

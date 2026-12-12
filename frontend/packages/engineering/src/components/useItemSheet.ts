@@ -4,7 +4,7 @@ import { itemSheetApi, type DraftRef, type SheetOwner } from "../api";
 import type { RouteSector } from "../domain/sheet";
 import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
-import { DRAFT_SAVED, sheetPublished, type Run } from "./useRun";
+import { DRAFT_SAVED, NO_OUTCOME, refusedNear, sheetPublished, type Outcome, type Run } from "./useRun";
 
 /**
  * Como a ficha de um tipo de cadastro vai e volta do editor ([E]): o publicado ([S]) vira editor, a primeira ficha começa
@@ -35,9 +35,9 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   const [versions, setVersions] = useState<number[] | null>(null);
   const [view, setView] = useState<V | null>(null);
   // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
-  const [saved, setSaved] = useState("");
+  const [saved, setSaved] = useState<Outcome>(NO_OUTCOME);
   const change = (next: E | null) => {
-    setSaved("");
+    setSaved(NO_OUTCOME);
     setSheet(next);
   };
   const resumable = draft && draft.baseVersion === view?.version ? draft : null;
@@ -72,18 +72,20 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
       });
   };
   const submit = (publish: boolean) =>
-    void run(async () => {
-      if (!sheet) return;
-      const clean = draft?.saved === sheet && !draft.rounded ? draft : null;
-      const next = clean ?? (await sheets.saveDraft(item, draft, model.request(sheet)));
-      setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
-      if (!publish) return setSaved(DRAFT_SAVED);
-      const version = await sheets.publishDraft(item, next);
-      setDraft(null);
-      setSheet(null);
-      setSaved(sheetPublished(version));
-      await showLatest(item);
-    });
+    void run(
+      refusedNear(setSaved, async () => {
+        if (!sheet) return;
+        const clean = draft?.saved === sheet && !draft.rounded ? draft : null;
+        const next = clean ?? (await sheets.saveDraft(item, draft, model.request(sheet)));
+        setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
+        if (!publish) return setSaved({ text: DRAFT_SAVED });
+        const version = await sheets.publishDraft(item, next);
+        setDraft(null);
+        setSheet(null);
+        setSaved({ text: sheetPublished(version) });
+        await showLatest(item);
+      }),
+    );
   const consult = (version: number) =>
     run(async () => {
       setView(await sheets.version<V>(item, version));
