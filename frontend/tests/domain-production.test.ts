@@ -667,6 +667,16 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(lanesFor([{ ...order, pieces: [card("0", "0").piece] }])[0].cards).toHaveLength(0);
   });
 
+  /** Terceiro dia, T2-15: em Concluído, o cartão do roteiro do produto conta kits, e não "concluídas" como as peças. */
+  test("o cartão do kit em Concluído diz kits concluídos", () => {
+    const done = card("0", "0", true);
+    const kit = { ...done, piece: { ...done.piece, product: true }, step: { ...done.step, completed: "19" } };
+    expect(cardCount(kit)).toBe("19 kits concluídos");
+    expect(cardCount({ ...kit, step: { ...kit.step, completed: "1" } })).toBe("1 kit concluído");
+    expect(cardCount({ ...kit, step: { ...kit.step, completed: "1000" } })).toBe("1.000 kits concluídos");
+    expect(cardCount({ ...done, step: { ...done.step, completed: "19" } })).toBe("19 concluídas");
+  });
+
   test("peças do estoque aparecem como do estoque", () => {
     expect(fromStockNote(step("100", "0", "5"))).toBe("5 do estoque");
     expect(fromStockNote(step("100", "0", "1000"))).toBe("1.000 do estoque");

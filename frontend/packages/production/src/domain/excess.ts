@@ -121,10 +121,16 @@ export function cardAmount({ step, finished }: Card): string {
   return amount(step.available) + (excess === "0" ? "" : " + " + amount(excess) + " excedente");
 }
 
-/** `1 disponível`, `100 + 5 excedente disponíveis`, `1 concluída`: o [cardAmount] com a palavra no número certo. */
+/**
+ * `1 disponível`, `100 + 5 excedente disponíveis`, `1 concluída`: o [cardAmount] com a palavra no número certo; o kit
+ * concluído diz o nome, `19 kits concluídos` (terceiro dia, T2-15).
+ */
 export function cardCount(card: Card): string {
   const { step, finished } = card;
-  if (finished) return cardAmount(card) + " " + pluralOf(Number(step.completed), "concluída", "concluídas");
+  const done = Number(step.completed);
+  if (finished && card.piece.product)
+    return cardAmount(card) + " " + pluralOf(done, "kit concluído", "kits concluídos");
+  if (finished) return cardAmount(card) + " " + pluralOf(done, "concluída", "concluídas");
   const one = step.available === "1" && (step.excess ?? "0") === "0";
   return cardAmount(card) + (one ? " disponível" : " disponíveis");
 }

@@ -406,7 +406,7 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await report({ pieceIndex: 1, stepIndex: 1, quantity: 10 });
   await page.reload();
   await button("Kanban").click();
-  await expect(card("Concluído")).toContainText("10 concluídas");
+  await expect(card("Concluído")).toContainText("10 kits concluídos");
   await button("Ordens de produção").click();
   await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
   await button("Conferir kits").click();
