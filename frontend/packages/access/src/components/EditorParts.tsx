@@ -119,7 +119,8 @@ export function PersonField({
 
 /**
  * Direitos de uma equipe ou de um perfil: checkboxes por módulo dos [modules] que se concedem ali, com "Marcar todos" em
- * cada um. A ação traz o Consultar do módulo junto, e desmarcar o Consultar tira as ações ([toggledRight]).
+ * cada um. A ação ou o campo traz o Consultar do módulo junto, e desmarcar o Consultar tira as ações e os campos
+ * ([toggledRight]).
  */
 export function RightsPicker({
   modules,

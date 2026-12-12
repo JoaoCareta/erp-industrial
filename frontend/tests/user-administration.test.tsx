@@ -801,28 +801,34 @@ test("o nome de perfil repetido fica marcado até mudar", async () => {
   expect(name.getAttribute("aria-invalid")).toBeNull();
 });
 
-/** Dia na fábrica, R1-02: no perfil e na equipe, a ação vem com o Consultar do módulo e sai com ele. */
+/** Dia na fábrica, R1-02: no perfil e na equipe, a ação e o campo vêm com o Consultar do módulo e saem com ele. */
 test.each([
   ["perfis", "Criar perfil"],
   ["equipes", "Criar equipe"],
-])("em %s, marcar uma ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações", async (name, open) => {
-  const [kanban] = directory.modules;
-  const report = { key: "board.report", label: "Apontar produção", bySector: true };
-  const api = server(() => ({ ...directory, modules: [{ ...kanban, actions: [...kanban.actions, report] }] }));
-  renderWithPlant(<UserAdministration />, { api });
-  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + name }));
-  fireEvent.click(screen.getByRole("button", { name: open }));
-  const box = (label: string) => screen.getByLabelText<HTMLInputElement>("Kanban · " + label);
-  fireEvent.click(box("Apontar produção"));
-  expect(box("Consultar").checked).toBe(true);
-  fireEvent.click(box("Custos"));
-  fireEvent.click(box("Consultar"));
-  expect([box("Consultar").checked, box("Apontar produção").checked, box("Custos").checked]).toEqual([
-    false,
-    false,
-    true,
-  ]);
-});
+])(
+  "em %s, marcar uma ação ou um campo marca o Consultar do módulo, e desmarcar o Consultar tira as ações e os campos",
+  async (name, open) => {
+    const [kanban] = directory.modules;
+    const report = { key: "board.report", label: "Apontar produção", bySector: true };
+    const api = server(() => ({ ...directory, modules: [{ ...kanban, actions: [...kanban.actions, report] }] }));
+    renderWithPlant(<UserAdministration />, { api });
+    fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + name }));
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    const box = (label: string) => screen.getByLabelText<HTMLInputElement>("Kanban · " + label);
+    fireEvent.click(box("Custos"));
+    expect(box("Consultar").checked).toBe(true);
+    fireEvent.click(box("Consultar"));
+    fireEvent.click(box("Apontar produção"));
+    expect([box("Consultar").checked, box("Custos").checked]).toEqual([true, false]);
+    fireEvent.click(box("Custos"));
+    fireEvent.click(box("Consultar"));
+    expect([box("Consultar").checked, box("Apontar produção").checked, box("Custos").checked]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  },
+);
 
 /** Dia na fábrica, A1-09: a equipe vale no setor dela e só oferece o que vale num setor. */
 test("a equipe oferece só os acessos que valem num setor", async () => {

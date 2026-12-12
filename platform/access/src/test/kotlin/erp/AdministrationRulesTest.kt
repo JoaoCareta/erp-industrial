@@ -185,8 +185,8 @@ class AdministrationRulesTest {
         assertFalse(profile.replays(ProfileInput("Líder", "Turno", "unit", setOf(other))))
     }
 
-    /** Dia na fábrica, R1-02: no perfil e na equipe, toda ação vem com a consulta do módulo dela; sem ela, nada abre. */
-    @Test fun actionsComeWithTheConsultationOfTheirModule() {
+    /** Dia na fábrica, R1-02: no perfil e na equipe, toda ação e todo campo vêm com a consulta do módulo; sem ela, nada abre. */
+    @Test fun actionsAndFieldsComeWithTheConsultationOfTheirModule() {
         val profile = assertThrows<DomainError.Invalid> {
             ProfileInput("Troca de alcance", scope = "sectors", rights = setOf("dashboard.open", "board.report")).validate()
         }
@@ -199,6 +199,12 @@ class AdministrationRulesTest {
         val team = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("board.reverse")).validate(sectors) }
         assertEquals("Marque Consultar em Kanban para Estornar apontamento", team.message)
         TeamInput("Montagem", "corte", setOf("board.open", "board.reverse", "board.data.costs")).validate(sectors)
+        val field = assertThrows<DomainError.Invalid> {
+            ProfileInput("Custos", scope = "unit", rights = setOf("stock.data.costs")).validate()
+        }
+        assertEquals("Marque Consultar em Estoque para Custos de produção e materiais", field.message)
+        val teamField = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("board.data.people")).validate(sectors) }
+        assertEquals("Marque Consultar em Kanban para Nomes dos responsáveis", teamField.message)
     }
 
     /** Dia na fábrica, R1-03: no histórico, a regra do perfil por setor vale nos setores das equipes, não na unidade inteira. */
