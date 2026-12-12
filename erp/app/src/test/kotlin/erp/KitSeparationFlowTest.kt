@@ -256,6 +256,22 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals("A etapa Montagem só recebe mais 1 kit nesta OS", one)
     }
 
+    /**
+     * R2-09: a OS de 4 kits encerrada com 1 conferido, 1 embalado e não conferido, 1 perdido na Embalagem e 1 parado nela. O
+     * saldo da conferência diz o que o roteiro produziu (2 embalados) além dos conferidos e dos perdidos: só 1 não foi produzido.
+     */
+    @Test fun aClosedOrderTellsTheProducedFromTheNotProduced() {
+        publish()
+        opening(16)
+        val order = released(4)
+        report(order, 1, 0, 4)
+        report(order, 1, 1, 2, lost = 1)
+        receive(order, 1)
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        val totals = read("$orders/$order/finished-receipts")
+        assertEquals(listOf(1L, 2L, 1L, 2L), listOf("received", "remaining", "lost", "produced").map { totals[it].longValue() })
+    }
+
     private companion object {
         const val USED = "A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
     }

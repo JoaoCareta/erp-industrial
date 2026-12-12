@@ -629,6 +629,28 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
 });
 
+test("a OS encerrada separa o não produzido do produzido e não recebido (R2-09)", async () => {
+  portal(
+    (path) => {
+      if (path === base) return page([released]);
+      if (path.endsWith("/finished-receipts")) return { received: 8, remaining: 11, stock: 0, lost: 1, produced: 19 };
+      if (path.endsWith("/receipt-lines")) return [];
+      if (path.includes("/corrections?")) return page([]);
+      return { ...released, status: "closed", closureReason: "Lote encerrado" };
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  const totals = await screen.findByRole("region", { name: "Conferência de acabados" });
+  const value = (label: string) => within(totals).getByText(label).nextElementSibling?.textContent;
+  await within(totals).findByText("Recebidos desta OS");
+  expect(
+    ["Recebidos desta OS", "Produzidos e não recebidos", "Perdidos no roteiro", "Kits não produzidos"].map(value),
+  ).toEqual(["8", "11", "1", "0"]);
+  expect(within(totals).queryByText("Por conferir")).toBeNull();
+});
+
 test("a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira", async () => {
   const handler: Handler = (path) =>
     path === base

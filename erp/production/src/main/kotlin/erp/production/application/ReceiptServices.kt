@@ -74,7 +74,11 @@ class ReceiptService(
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun current(plant: PlantId, id: UUID): FinishedBalance = balance(plant, orders.aggregate(plant, id))
+    fun current(plant: PlantId, id: UUID): ReceiptTotals {
+        val order = orders.aggregate(plant, id)
+        val reported = reports.forOrder(plant, order.id)
+        return ReceiptTotals(balance(plant, order, reported), RoutingProgress.finished(order, reported))
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) =
@@ -82,16 +86,17 @@ class ReceiptService(
 
     /** A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun receive(plant: PlantId, id: UUID, request: UUID, quantity: Int, lost: Int, actor: Actor, actorName: String): FinishedBalance {
+    fun receive(plant: PlantId, id: UUID, request: UUID, quantity: Int, lost: Int, actor: Actor, actorName: String): ReceiptTotals {
         val order = orders.aggregate(plant, id, lock = true)
+        val recorded = reports.forOrder(plant, order.id)
+        val produced = RoutingProgress.finished(order, recorded)
         val output = order.output
         if (output == null) {
             ReceiptPolicy.requireKitEntry(quantity, lost)
-            return receiveKits(plant, order, request, quantity, actor, actorName, external = false)
+            return ReceiptTotals(receiveKits(plant, order, request, quantity, actor, actorName, external = false, recorded), produced)
         }
-        val recorded = reports.forOrder(plant, order.id)
         intermediates.receive(plant, order, output, IntermediateEntry(request, quantity, lost), recorded, actor, actorName)
-        return balance(plant, order)
+        return ReceiptTotals(balance(plant, order, recorded), produced)
     }
 
     /** Linhas conferidas da OS, com quando e quem conferiu; o autor segue a regra de pessoas de [ReceiptLine.shown]. */
@@ -111,9 +116,9 @@ class ReceiptService(
         actor: Actor,
         actorName: String,
         external: Boolean,
+        reported: List<StageReport> = reports.forOrder(plant, order.id),
     ): FinishedBalance {
         val current = balance(plant, order.view())
-        val reported = reports.forOrder(plant, order.id)
         val previous = receipts.quantityOf(plant, order.id, request)
         val accepted = ReceiptPolicy.acceptsKits(
             order,
@@ -140,6 +145,9 @@ class ReceiptService(
         return balance(plant, order, reported)
     }
 }
+
+/** O saldo da conferência com o que o roteiro da OS terminou ([produced]): a OS encerrada separa dele o não produzido (R2-09). */
+data class ReceiptTotals(val balance: FinishedBalance, val produced: Long)
 
 data class ReceiptLine(
     val id: UUID,

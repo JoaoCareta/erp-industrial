@@ -10,7 +10,6 @@ import erp.access.api.UnitRoutes
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.Execution
-import erp.production.api.FinishedBalance
 import erp.production.api.OrderView
 import erp.production.application.BoardPreview
 import erp.production.application.Correction
@@ -20,6 +19,7 @@ import erp.production.application.OrderService
 import erp.production.application.ProductionVisibility
 import erp.production.application.ReceiptLine
 import erp.production.application.ReceiptService
+import erp.production.application.ReceiptTotals
 import erp.production.application.RecountRequest
 import erp.production.application.RecountService
 import erp.production.application.StageReportEntry
@@ -63,7 +63,7 @@ data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
 /**
  * O saldo da conferência como a tela sempre o recebeu: o estoque vai como número JSON, com a escala que o razão devolve,
  * e não como o texto da `Quantity`. [missing] são os kits que a divergência aberta da OS ainda espera no saldo; nulo sem
- * divergência aberta (A2-27).
+ * divergência aberta (A2-27). [produced] é o que o roteiro da OS terminou (R2-09).
  */
 data class FinishedTotals(
     val received: Int,
@@ -72,9 +72,17 @@ data class FinishedTotals(
     val lost: Int,
     val missing: Long?,
     val estimateMissing: Boolean = false,
+    val produced: Long = 0,
 ) {
-    constructor(balance: FinishedBalance, missing: Long?) :
-        this(balance.received, balance.remaining, balance.stock.value, balance.lost, missing, balance.estimateMissing)
+    constructor(totals: ReceiptTotals, missing: Long?) : this(
+        totals.balance.received,
+        totals.balance.remaining,
+        totals.balance.stock.value,
+        totals.balance.lost,
+        missing,
+        totals.balance.estimateMissing,
+        totals.produced,
+    )
 }
 
 data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: JsonNode, val reason: String)

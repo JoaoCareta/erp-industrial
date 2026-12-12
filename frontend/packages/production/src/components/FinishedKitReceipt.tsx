@@ -12,6 +12,25 @@ import { ProductionError } from "./common";
 
 type Props = { orderId: string; canReceive: boolean; closed?: boolean; onReceived?: () => void };
 
+/**
+ * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro e não produzido (R2-09): somam o
+ * lote com os recebidos.
+ */
+function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
+  const unreceived = Math.max(0, (totals.produced ?? totals.received) - totals.received);
+  const rows: [string, number][] = [
+    ["Produzidos e não recebidos", unreceived],
+    ["Perdidos no roteiro", totals.lost ?? 0],
+    ["Kits não produzidos", Math.max(0, totals.remaining - unreceived)],
+  ];
+  return rows.map(([label, value]) => (
+    <div key={label}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  ));
+}
+
 function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: boolean }>) {
   return (
     <>
@@ -21,10 +40,14 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
           <dt>Recebidos desta OS</dt>
           <dd>{totals.received}</dd>
         </div>
-        <div>
-          <dt>{closed ? "Kits não produzidos" : "Por conferir"}</dt>
-          <dd>{totals.remaining}</dd>
-        </div>
+        {closed ? (
+          <ClosedTotals totals={totals} />
+        ) : (
+          <div>
+            <dt>Por conferir</dt>
+            <dd>{totals.remaining}</dd>
+          </div>
+        )}
         <div>
           <dt>Saldo do produto na fábrica</dt>
           <dd>{kits(totals.stock)}</dd>
