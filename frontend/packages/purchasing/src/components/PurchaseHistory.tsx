@@ -48,12 +48,14 @@ type HistoryProps = {
   purchases: Purchase[];
   refused: boolean;
   selected: string;
+  /** Algum filtro preenchido: sem compra, a lista diz que o filtro não achou nada (Dia na fábrica, R1-05). */
+  searched: boolean;
   materials: PurchaseMaterial[];
   done: () => void;
 };
 
 /** As compras da página. A compra aberta por um link que não existe avisa; o motivo do filtro recusado fica no `nav`. */
-export function History({ purchases, refused, selected, materials, done }: Readonly<HistoryProps>) {
+export function History({ purchases, refused, selected, searched, materials, done }: Readonly<HistoryProps>) {
   return (
     <>
       <ul>
@@ -61,7 +63,9 @@ export function History({ purchases, refused, selected, materials, done }: Reado
           <Row key={p.id} purchase={p} material={materials.find((m) => m.id === p.materialId)} done={done} />
         ))}
       </ul>
-      {selected && purchases.length === 0 && !refused && <p>Compra não encontrada.</p>}
+      {!purchases.length && !refused && (selected || searched) && (
+        <p>{selected ? "Compra não encontrada." : "Nenhuma compra encontrada."}</p>
+      )}
     </>
   );
 }

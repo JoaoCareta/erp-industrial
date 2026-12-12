@@ -128,6 +128,19 @@ test("o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
 });
 
+/** Dia na fábrica, R1-05: o filtro que não acha compra diz isso, como o Histórico de vendas. */
+test("o histórico filtrado sem resultado diz que nenhuma compra foi encontrada", async () => {
+  const api = vi.fn(async (path: string) =>
+    path.includes("supplier=xyz") ? { items: [], next: null } : refusing(path),
+  );
+  renderWithPlant(<PurchasesPage />, { api });
+  expect(await screen.findByText(/Serraria/)).toBeTruthy();
+  expect(screen.queryByText("Nenhuma compra encontrada.")).toBeNull();
+  await field("Pesquisar fornecedor", "xyz");
+  expect(await screen.findByText("Nenhuma compra encontrada.")).toBeTruthy();
+  expect(screen.queryByText(/Serraria/)).toBeNull();
+});
+
 test("a compra aberta por um link que não existe avisa, e o resto de Compras fica de pé", async () => {
   const api = vi.fn(async (path: string) => refusing(path));
   const view = renderWithPlant(<PurchasesPage purchaseId="zzz" />, { api, actions: ["purchases.write"] });

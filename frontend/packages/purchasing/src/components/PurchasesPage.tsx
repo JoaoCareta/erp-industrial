@@ -153,7 +153,14 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
         set={setFilter}
       />
       {summaryPath && <Summary summary={summary} material={filter.material} unit={unit} revision={revision} />}
-      <History purchases={history.items} refused={refused} selected={selected} materials={all} done={reload} />
+      <History
+        purchases={history.items}
+        refused={refused}
+        selected={selected}
+        searched={Object.values({ ...filter, supplier }).some(Boolean)}
+        materials={all}
+        done={reload}
+      />
       {history.nav}
     </LastAction>
   );
