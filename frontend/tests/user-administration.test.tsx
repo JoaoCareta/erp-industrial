@@ -1328,6 +1328,32 @@ test("o nome do parâmetro acima de 80 caracteres fica inteiro no campo e é rec
   expect(within(form).queryByRole("alert")).toBeNull();
 });
 
+/** Terceiro dia, Q1-02: a equipe sem setor é recusada pela tela, com a frase e o campo marcado, não pela bolha do navegador. */
+test("a equipe sem setor é recusada pela tela, e a recusa sai quando o campo é preenchido", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
+  const name = screen.getByLabelText<HTMLInputElement>("Nome da equipe");
+  const sector = screen.getByLabelText<HTMLSelectElement>("Setor");
+  const alerts = () => screen.queryAllByRole("alert").map((alert) => alert.textContent);
+  expect(alerts()).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
+  expect(alerts()).toEqual(["Informe o nome da equipe.", "Escolha o setor da equipe."]);
+  expect([name, sector].map((field) => field.getAttribute("aria-invalid"))).toEqual(["true", "true"]);
+  expect(sector.validity.valid).toBe(true);
+  expect(posted(api)).toEqual([]);
+  fireEvent.change(name, { target: { value: "Pintura 2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
+  expect(alerts()).toEqual(["Escolha o setor da equipe."]);
+  expect(posted(api)).toEqual([]);
+  fireEvent.change(sector, { target: { value: "s1" } });
+  expect(alerts()).toEqual([]);
+  expect(sector.getAttribute("aria-invalid")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
+  await waitFor(() => expect(posted(api)[0]?.[2]).toMatchObject({ name: "Pintura 2", sectorId: "s1" }));
+});
+
 /** Dia na fábrica A1-03 e A1-04: excluir o setor e tirá-lo das etapas (ou devolvê-lo) pedem confirmação com o efeito. */
 test("excluir o setor e mudar a marca de etapa da produção só gravam depois de confirmar", async () => {
   const sectors = [
