@@ -254,3 +254,16 @@ test("o histórico diz o material, o produto, o canal, o preço em reais e o que
   );
   expect(historyReason(`members= → ${maria}`, names)).toBe("Integrantes: (vazio) → Maria");
 });
+
+/** Terceiro dia, T1-05: os integrantes saem em ordem de nome, como no cartão da equipe, e não na dos ids. */
+test("o histórico lista os integrantes em ordem de nome", () => {
+  const [sergio, alvaro, rafael] = ["1", "2", "3"].map((n) => n + "433ce95-2b48-43dd-849f-b083b9b135ef");
+  const cited = { [sergio]: "Sérgio Alves", [alvaro]: "Álvaro Lima", [rafael]: "Rafael Souza" };
+  const names: HistoryNames = { plant: "eduk", cited, teams: [], profiles: [], sectors: [], modules: [] };
+  expect(historyReason(`members= → ${sergio},${rafael}`, names)).toBe(
+    "Integrantes: (vazio) → Rafael Souza, Sérgio Alves",
+  );
+  expect(historyReason(`members=${sergio} → ${sergio},${alvaro},${rafael}`, names)).toBe(
+    "Integrantes: Sérgio Alves → Álvaro Lima, Rafael Souza, Sérgio Alves",
+  );
+});
