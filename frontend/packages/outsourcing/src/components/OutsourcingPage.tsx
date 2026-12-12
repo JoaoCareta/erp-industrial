@@ -140,7 +140,8 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
           Detalhe do lote
         </h2>
         <label>
-          Pesquisar OS, peça ou terceiro <input value={query} onChange={(e) => search(e.target.value)} />
+          Pesquisar OS, peça ou terceiro {/* A busca recusada fica marcada, junto do motivo (Dia na fábrica, R1-11). */}
+          <input aria-invalid={shipments.refusal !== null} value={query} onChange={(e) => search(e.target.value)} />
         </label>
         <div className="lot-layout">
           <LotNav rows={rows} opened={lot?.id} open={select} empty={empty}>

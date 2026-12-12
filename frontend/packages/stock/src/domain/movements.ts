@@ -36,6 +36,8 @@ export type Movement = {
   orderNumber?: number | null;
   /** A compra que gerou a entrada; nula na entrada manual (Dia na fábrica, A1-23). */
   purchase?: PurchaseOrigin | null;
+  /** No estorno, a compra da entrada que ele desfaz, em qualquer página (Dia na fábrica, R1-04). */
+  sourcePurchase?: PurchaseOrigin | null;
   receiptId?: string;
   actorName?: string;
   /** Já estornado, mesmo que o estorno esteja em outra página do extrato. */
@@ -85,11 +87,18 @@ export function canReverse(movement: Movement): boolean {
 export const purchaseLabel = (purchase: PurchaseOrigin) =>
   "Compra · " + purchase.supplier + " · " + formatDate(purchase.date);
 
-/** Rótulo de cada movimento da página e da origem de cada estorno, que pode estar em outra página. */
+/**
+ * Rótulo de cada movimento da página e da origem de cada estorno, que pode estar em outra página. A entrada de uma compra é
+ * a compra, com o fornecedor e a data dela, como no extrato (Dia na fábrica, R1-04).
+ */
 export function originLabels(movements: Movement[], formatDate: (instant: string) => string): Map<string, string> {
   const labels = new Map<string, string>();
   for (const m of movements) {
-    labels.set(m.requestId, movementTitles[m.kind] + " · " + formatDate(m.occurredAt));
+    labels.set(
+      m.requestId,
+      m.purchase ? purchaseLabel(m.purchase) : movementTitles[m.kind] + " · " + formatDate(m.occurredAt),
+    );
+    if (m.sourceId && m.sourcePurchase) labels.set(m.sourceId, purchaseLabel(m.sourcePurchase));
     if (m.sourceId && m.sourceKind && m.sourceAt && !labels.has(m.sourceId))
       labels.set(m.sourceId, movementTitles[m.sourceKind] + " · " + formatDate(m.sourceAt));
   }

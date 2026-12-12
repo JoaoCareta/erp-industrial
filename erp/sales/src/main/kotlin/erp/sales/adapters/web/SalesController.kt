@@ -142,7 +142,7 @@ class SalesController(private val sales: SalesService, private val authorizer: A
     @PutMapping("/{id}/cancellation")
     @RequiresAction(Permission.SALES_OPEN, Permission.SALES_WRITE)
     fun cancel(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: CancellationInput): Sale =
-        sales.cancel(access.plant, id, access.day(input.date), access.actor)
+        sales.cancel(access.group, access.plant, id, access.day(input.date), access.actor)
 
     @PutMapping("/{id}/dispatches/{dispatch}/adjustments/{event}")
     @RequiresAction(Permission.SALES_OPEN, Permission.SALES_WRITE)

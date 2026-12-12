@@ -15,12 +15,13 @@ import erp.stock.api.Balance
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
 import erp.stock.api.MaterialStock
-import erp.stock.api.MovementKind
 import erp.stock.api.PricesInUse
 import erp.stock.api.PurchaseOrigins
 import erp.stock.api.StockMaterial
 import erp.stock.domain.StockValue
+import erp.stock.domain.purchasedEntries
 import erp.stock.domain.requireManualEntry
+import erp.stock.domain.withPurchases
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -65,19 +66,17 @@ class StockInventoryService(
     /**
      * Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`, e o preço em uso de
      * Compras e o preço total do físico ([StockValue]) para quem vê `stock.data.costs`. A entrada que veio de compra diz a
-     * compra (Dia na fábrica, A1-23).
+     * compra (Dia na fábrica, A1-23), e o estorno dela também (R1-04).
      */
     fun balance(scope: RecordScope, plant: PlantId, material: UUID, cursor: String? = null): Balance {
         val balance = stock.balance(scope.group, plant, material, cursor)
         val costs = scope.shows(Permission.STOCK_COSTS)
         val price = if (costs) prices.inUse(scope.group, plant, material) else null
         val people = scope.shows(Permission.STOCK_PEOPLE)
-        val receipts = balance.movements.filter { it.kind == MovementKind.RECEIPT }.map { it.requestId }
+        val receipts = purchasedEntries(balance.movements)
         val bought = if (receipts.isEmpty()) emptyMap() else origins.of(plant, receipts)
         return balance.copy(
-            movements = balance.movements.map {
-                it.copy(actorName = it.actorName.takeIf { people }, purchase = bought[it.requestId])
-            },
+            movements = balance.movements.withPurchases(bought).map { it.copy(actorName = it.actorName.takeIf { people }) },
             priceInUse = price,
             stockValue = StockValue.of(balance.physical, price),
             showsCosts = costs,

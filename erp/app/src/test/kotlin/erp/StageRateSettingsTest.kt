@@ -73,7 +73,7 @@ class StageRateSettingsTest @Autowired constructor(
         }.andReturn().response
         assertEquals(400, above.status)
         val refusal = json.readTree(above.contentAsString)["error"].stringValue()
-        assertEquals("Informe o R$/hora de Corte Laser de até R$ 1.000.000.000,00", refusal)
+        assertEquals("Informe o R$/hora de Corte Laser de até R$ 1.000.000.000,00.", refusal)
         assertEquals(mapOf("Corte Laser" to "10.50", "Limpeza" to "0.00"), read())
         // O fato sai só quando alguma taxa muda e traz só as etapas alteradas (C9).
         val eduk = PlantId("eduk")

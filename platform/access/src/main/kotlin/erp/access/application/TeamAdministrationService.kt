@@ -16,6 +16,7 @@ import erp.access.domain.changed
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
 import erp.access.domain.requireSectorUnused
+import erp.access.domain.teamChanges
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
@@ -118,7 +119,8 @@ class TeamAdministrationService(
         teams.replaceRights(id, input.rights)
         setMembers(plant, id, MembershipChange.between(existing?.memberIds.orEmpty(), input.memberIds), members)
         gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, Decision.ALLOW) })
-        gate.done(actor, if (existing == null) AuditAction.TEAM_CREATE else AuditAction.TEAM_UPDATE, plant, id)
+        val action = if (existing == null) AuditAction.TEAM_CREATE else AuditAction.TEAM_UPDATE
+        gate.done(actor, action, plant, id, teamChanges(existing, input))
         return team(plant, id)
     }
 

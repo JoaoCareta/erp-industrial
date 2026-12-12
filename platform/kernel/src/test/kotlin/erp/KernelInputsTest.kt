@@ -98,6 +98,15 @@ class KernelInputsTest {
         assertEquals("a, b e c", Text.series(listOf("a", "b", "c")))
     }
 
+    /** Dia na fábrica, R1-11: toda recusa que vai à tela termina com ponto final, uma vez só. */
+    @Test fun aRefusalEndsWithAFullStop() {
+        assertEquals("Login em uso.", Text.sentence("Login em uso"))
+        assertEquals("O cadastro foi alterado. Atualize a ficha.", Text.sentence("O cadastro foi alterado. Atualize a ficha."))
+        assertEquals("Reservadas (disponível: 179 PL).", Text.sentence("Reservadas (disponível: 179 PL)"))
+        assertEquals("Confirma?", Text.sentence("Confirma?"))
+        assertEquals("Pronto!", Text.sentence("Pronto!"))
+    }
+
     @Test fun textDropsControlAndInvisibleCharactersAndLimitsLength() {
         assertEquals("CAT", Text.clean(" C\u0000A\u200BT "))
         assertEquals("Ficha 2", Text.clean("Ficha\u00A02"))

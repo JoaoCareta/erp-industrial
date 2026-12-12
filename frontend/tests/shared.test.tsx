@@ -39,7 +39,7 @@ describe("decimal", () => {
     expect(parsePositiveDecimal("0.00")).toBeNull();
   });
   test("o número bem formado com mais de 2 casas recebe a mesma recusa do servidor", () => {
-    expect(TYPED_DECIMALS_REFUSAL).toBe("Informe no máximo 2 casas decimais");
+    expect(TYPED_DECIMALS_REFUSAL).toBe("Informe no máximo 2 casas decimais.");
     for (const extra of ["0,125", " 1.0001 ", "-0.125"]) expect(hasExtraPlaces(extra)).toBe(true);
     for (const fine of ["0,12", "1", "abc", "1,", "1e-7"]) expect(hasExtraPlaces(fine)).toBe(false);
     expect(decimalRefusal("0,125", "Informe uma quantidade")).toBe(TYPED_DECIMALS_REFUSAL);
@@ -64,7 +64,7 @@ describe("decimal", () => {
   /** ADR 0018: 1 GL de tinta rende 270 placas, 0,0037 GL por placa; a quinta casa tem a recusa do servidor. */
   test("a quantidade de matéria-prima da ficha aceita quatro casas e recusa a quinta", () => {
     expect(SHEET_QUANTITY_DIGITS).toBe(4);
-    expect(SHEET_QUANTITY_REFUSAL).toBe("Informe no máximo 4 casas decimais");
+    expect(SHEET_QUANTITY_REFUSAL).toBe("Informe no máximo 4 casas decimais.");
     expect(parsePositiveDecimal("0,0037", SHEET_QUANTITY_DIGITS)).toBe("0.0037");
     expect(parsePositiveDecimal("0,00375", SHEET_QUANTITY_DIGITS)).toBeNull();
     expect(parsePositiveDecimal("0,0037")).toBeNull();
@@ -274,7 +274,7 @@ test("a mensagem do domínio vem só do corpo do contrato; o corpo padrão do se
   reply(409, { error: "Saldo insuficiente." });
   await expect(api("x")).rejects.toMatchObject({ status: 409, message: "Saldo insuficiente." });
   reply(403, { timestamp: "2026-12-02T13:25:09Z", status: 403, error: "Forbidden", path: "/api/me/context" });
-  await expect(api("x")).rejects.toMatchObject({ status: 403, message: "Acesso negado", serverMessage: undefined });
+  await expect(api("x")).rejects.toMatchObject({ status: 403, message: "Acesso negado.", serverMessage: undefined });
   vi.restoreAllMocks();
 });
 

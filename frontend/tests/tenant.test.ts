@@ -12,5 +12,5 @@ test("o endereço leva à empresa e ao realm do seu login", async () => {
 
 test("endereço sem empresa não inicia login, e falha da API não vira empresa", async () => {
   await expect(loadTenant(reply(404))).resolves.toBeNull();
-  await expect(loadTenant(reply(503))).rejects.toThrow("Empresa indisponível");
+  await expect(loadTenant(reply(503))).rejects.toThrow("Empresa indisponível.");
 });

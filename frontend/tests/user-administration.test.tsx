@@ -173,11 +173,11 @@ test("o acesso efetivo mostra cada ação com os setores onde ela vale", async (
  * cadastros não resolve uma recusa de validação, então o botão não aparece.
  */
 test.each([
-  [400, "Nome inválido", ["Nome"]],
-  [409, "Login em uso", ["Login"]],
-  [409, "E-mail em uso", ["E-mail"]],
-  [409, "Login ou e-mail em uso", ["Login", "E-mail"]],
-  [400, "Use uma senha temporária diferente do login", ["Senha temporária"]],
+  [400, "Nome inválido.", ["Nome"]],
+  [409, "Login em uso.", ["Login"]],
+  [409, "E-mail em uso.", ["E-mail"]],
+  [409, "Login ou e-mail em uso.", ["Login", "E-mail"]],
+  [400, "Use uma senha temporária diferente do login.", ["Senha temporária"]],
 ])(
   "a recusa %i %s marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda",
   async (status, refusal, marked) => {
@@ -264,7 +264,7 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
 });
 /** Varredura V02: a busca de integrante que o servidor recusa mostra o motivo junto do campo, e a equipe fica de pé. */
 test("a busca de integrante recusada mostra o motivo e mantém a equipe", async () => {
-  const reason = "Busque com até 100 caracteres";
+  const reason = "Busque com até 100 caracteres.";
   const api = server((path) => {
     if (path.startsWith("user-administration/people?q=")) throw new ApiError(400, reason);
     return directory;
@@ -286,7 +286,7 @@ test("a busca de integrante recusada mostra o motivo e mantém a equipe", async 
 
 /** Varredura V02: a busca de pessoa que o servidor recusa mostra só o motivo, sem dizer que ninguém foi encontrado. */
 test("a busca de pessoa recusada mostra o motivo e não a lista vazia", async () => {
-  const reason = "Busque com até 100 caracteres";
+  const reason = "Busque com até 100 caracteres.";
   const api = server((path) => {
     if (path.startsWith("user-administration/people?q=m")) throw new ApiError(400, reason);
     return directory;
@@ -334,7 +334,6 @@ test("edita integrantes e acessos de equipe, cria e confirma a exclusão separad
     },
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
-  expect(screen.getByLabelText<HTMLInputElement>("Nome da equipe").maxLength).toBe(128);
   fireEvent.change(screen.getByLabelText("Nome da equipe"), { target: { value: "Pintura 2" } });
   fireEvent.change(screen.getByLabelText("Setor"), { target: { value: "s1" } });
   fireEvent.click(await screen.findByLabelText("Maria"));
@@ -708,7 +707,6 @@ test("cria e edita perfis com alcance, descrição e acessos", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
   expect(screen.getByRole("heading", { name: "Produção" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
-  expect(screen.getByLabelText<HTMLInputElement>("Nome do perfil").maxLength).toBe(128);
   fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Vendas" } });
   fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
   fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Sem custos" } });
@@ -764,7 +762,8 @@ test("o perfil por setor oferece só o que vale num setor e pede ao menos um ace
   fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Supervisor" } });
   fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
   fireEvent.click(screen.getByLabelText("Ordens de produção · Conferir kits"));
-  fireEvent.click(screen.getByLabelText("Ordens de produção · Consultar"));
+  // Dia na fábrica, R1-02: a ação traz o Consultar do módulo.
+  expect(screen.getByLabelText<HTMLInputElement>("Ordens de produção · Consultar").checked).toBe(true);
   expect(screen.getByLabelText("Planejamento · Consultar")).toBeDefined();
   fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "sectors" } });
   expect(screen.queryByLabelText("Ordens de produção · Conferir kits")).toBeNull();
@@ -787,7 +786,7 @@ test("o perfil por setor oferece só o que vale num setor e pede ao menos um ace
 /** Dia na fábrica, A1-12: o nome de perfil recusado fica marcado até mudar. */
 test("o nome de perfil repetido fica marcado até mudar", async () => {
   const api = server((path, method) => {
-    if (method === "POST") throw new ApiError(409, "Já existe um perfil com esse nome");
+    if (method === "POST") throw new ApiError(409, "Já existe um perfil com esse nome.");
     return directory;
   });
   renderWithPlant(<UserAdministration />, { api: api });
@@ -802,6 +801,29 @@ test("o nome de perfil repetido fica marcado até mudar", async () => {
   expect(name.getAttribute("aria-invalid")).toBeNull();
 });
 
+/** Dia na fábrica, R1-02: no perfil e na equipe, a ação vem com o Consultar do módulo e sai com ele. */
+test.each([
+  ["perfis", "Criar perfil"],
+  ["equipes", "Criar equipe"],
+])("em %s, marcar uma ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações", async (name, open) => {
+  const [kanban] = directory.modules;
+  const report = { key: "board.report", label: "Apontar produção", bySector: true };
+  const api = server(() => ({ ...directory, modules: [{ ...kanban, actions: [...kanban.actions, report] }] }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + name }));
+  fireEvent.click(screen.getByRole("button", { name: open }));
+  const box = (label: string) => screen.getByLabelText<HTMLInputElement>("Kanban · " + label);
+  fireEvent.click(box("Apontar produção"));
+  expect(box("Consultar").checked).toBe(true);
+  fireEvent.click(box("Custos"));
+  fireEvent.click(box("Consultar"));
+  expect([box("Consultar").checked, box("Apontar produção").checked, box("Custos").checked]).toEqual([
+    false,
+    false,
+    true,
+  ]);
+});
+
 /** Dia na fábrica, A1-09: a equipe vale no setor dela e só oferece o que vale num setor. */
 test("a equipe oferece só os acessos que valem num setor", async () => {
   const api = server(() => wider);
@@ -813,6 +835,47 @@ test("a equipe oferece só os acessos que valem num setor", async () => {
   expect(screen.queryByLabelText("Planejamento · Consultar")).toBeNull();
 });
 
+/** Os parágrafos da confirmação de exclusão aberta. */
+const confirmationText = (heading: string) =>
+  [
+    ...checkNotNull(screen.getByRole("heading", { name: heading }).parentElement, "confirmação").querySelectorAll("p"),
+  ].map((p) => p.textContent);
+
+/** Dia na fábrica, R1-12: sem ninguém, a exclusão só diz isso; com gente, diz quantos no número certo. */
+test("excluir perfil ou equipe diz quem perde os acessos no número certo, e sem ninguém só diz isso", async () => {
+  const empty = { ...directory.teams[0], memberIds: [], memberNames: [] };
+  const crowded = {
+    ...directory.teams[0],
+    id: "t2",
+    name: "Corte",
+    memberIds: ["p1", "p2"],
+    memberNames: ["Maria", "Ana"],
+  };
+  const profiles = [directory.profiles[0], { ...directory.profiles[0], id: "pr2", name: "Turno", members: 2 }];
+  renderWithPlant(<UserAdministration />, { api: server(() => ({ ...directory, teams: [empty, crowded], profiles })) });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Excluir perfil" })[0]);
+  expect(confirmationText("Excluir Produção?")).toEqual(["Ninguém usa este perfil."]);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Editar perfil" })[1]);
+  expect(screen.getByText("2 pessoas usam este perfil; as mudanças valem para todas.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Excluir perfil" })[1]);
+  expect(confirmationText("Excluir Turno?")).toEqual([
+    "2 pessoas usam este perfil e perderão os acessos dele. Suas contas e seus registros serão preservados.",
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(screen.getByRole("button", { name: "Voltar às pessoas" }));
+  fireEvent.click(screen.getByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Excluir equipe" })[0]);
+  expect(confirmationText("Excluir Pintura das placas?")).toEqual(["Ninguém está nesta equipe."]);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Excluir equipe" })[1]);
+  expect(confirmationText("Excluir Corte?")).toEqual([
+    "2 integrantes perderão os acessos concedidos por esta equipe. Suas contas e seus registros serão preservados.",
+  ]);
+});
+
 test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", async () => {
   const profiles = [{ ...directory.profiles[0], members: 1 }];
   const api = server(() => ({ ...directory, profiles }));
@@ -820,7 +883,7 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
   expect(screen.getByText("1 pessoa")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
-  expect(screen.getByText("1 pessoa usa este perfil; as mudanças valem para todas.")).toBeDefined();
+  expect(screen.getByText("1 pessoa usa este perfil; as mudanças valem para ela.")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
   await screen.findByText("Alterações confirmadas.");
   expect(api.mock.calls.find(([, m]) => m === "PUT")?.slice(0, 3)).toEqual([
@@ -830,9 +893,9 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
   ]);
   fireEvent.click(await screen.findByRole("button", { name: "Excluir perfil" }));
   // Dia na fábrica, A1-18: a confirmação diz quantos perdem os acessos.
-  expect(screen.getByText("1 pessoa usa este perfil e perderá os acessos dele.")).toBeDefined();
-  expect(screen.getByText(/Quem usa este perfil perderá os acessos dele/)).toBeDefined();
-  expect(screen.queryByText(/concedidos por esta equipe/)).toBeNull();
+  expect(confirmationText("Excluir Produção?")).toEqual([
+    "1 pessoa usa este perfil e perderá os acessos dele. Sua conta e seus registros serão preservados.",
+  ]);
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "DELETE")).toEqual([
@@ -899,14 +962,14 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
 test("o setor recusado fica no campo e o reenvio leva a mesma chave", async () => {
   let refuse = true;
   const api = server((path, method) => {
-    if (method === "POST" && refuse) throw new ApiError(409, "Já existe um setor com esse nome");
+    if (method === "POST" && refuse) throw new ApiError(409, "Já existe um setor com esse nome.");
     return path === "user-administration/sectors" && method === "POST" ? directory.sectors[0] : directory;
   });
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
   fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Pintura" } });
   fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
-  expect(await screen.findByText("Já existe um setor com esse nome")).toBeDefined();
+  expect(await screen.findByText("Já existe um setor com esse nome.")).toBeDefined();
   expect((screen.getByLabelText("Novo setor") as HTMLInputElement).value).toBe("Pintura");
   refuse = false;
   fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Montagem" } });
@@ -939,7 +1002,7 @@ test("o campo do setor novo fica travado enquanto o cadastro não responde", asy
 /** Revalidação R3AN02: o nome recusado por duplicado fica marcado, e a recusa sai quando o nome muda. */
 test("o nome de setor ou de equipe recusado fica marcado até mudar", async () => {
   const api = server((path, method) => {
-    if (method === "POST" && path.endsWith("sectors")) throw new ApiError(409, "Já existe um setor com esse nome");
+    if (method === "POST" && path.endsWith("sectors")) throw new ApiError(409, "Já existe um setor com esse nome.");
     if (method === "PUT") throw new ApiError(409, "Já existe uma equipe com esse nome nesse setor");
     return directory;
   });
@@ -948,11 +1011,11 @@ test("o nome de setor ou de equipe recusado fica marcado até mudar", async () =
   const sector = screen.getByLabelText("Novo setor");
   fireEvent.change(sector, { target: { value: "Pintura" } });
   fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
-  await screen.findByText("Já existe um setor com esse nome");
+  await screen.findByText("Já existe um setor com esse nome.");
   expect(sector.getAttribute("aria-invalid")).toBe("true");
   fireEvent.change(sector, { target: { value: "Pintura 2" } });
   expect(sector.getAttribute("aria-invalid")).toBeNull();
-  expect(screen.queryByText("Já existe um setor com esse nome")).toBeNull();
+  expect(screen.queryByText("Já existe um setor com esse nome.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
   await screen.findByLabelText("Maria");
   fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
@@ -994,6 +1057,36 @@ test("o setor sem nome ou com nome acima de 128 caracteres é recusado na tela, 
     expect(api.mock.calls.find(([, m]) => m === "POST")?.[2]).toMatchObject({ name: long.slice(0, 128).trim() }),
   );
 });
+
+/** Dia na fábrica, R1-01: o nome da equipe e o do perfil têm o tratamento do setor: inteiros, marcados e sem envio. */
+test.each([
+  ["equipes", "Editar equipe", "Nome da equipe", "Salvar equipe", "da equipe"],
+  ["perfis", "Criar perfil", "Nome do perfil", "Salvar perfil", "do perfil"],
+])(
+  "o nome longo demais em %s fica inteiro no campo, marcado, e não é enviado",
+  async (screenName, open, label, save, of) => {
+    const api = server();
+    renderWithPlant(<UserAdministration />, { api });
+    fireEvent.click(await screen.findByRole("button", { name: "Gerenciar " + screenName }));
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    if (screenName === "perfis") fireEvent.click(screen.getByLabelText("Kanban · Consultar"));
+    const long =
+      "Equipe de acabamento fino e controle de qualidade das pecas cortadas a laser antes da pintura e da montagem " +
+      "final dos kits pedagogicos";
+    const name = screen.getByLabelText<HTMLInputElement>(label);
+    fireEvent.change(name, { target: { value: long } });
+    expect(name.value).toBe(long);
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toBe(`Use até 128 caracteres no nome ${of} (tem 134).`);
+    fireEvent.click(screen.getByRole("button", { name: save }));
+    expect(posted(api)).toEqual([]);
+    fireEvent.change(name, { target: { value: long.slice(0, 128) } });
+    expect(name.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: save }));
+    await waitFor(() => expect(posted(api)[0]?.[2]).toMatchObject({ name: long.slice(0, 128) }));
+  },
+);
 
 /** Dia na fábrica A1-03 e A1-04: excluir o setor e tirá-lo das etapas (ou devolvê-lo) pedem confirmação com o efeito. */
 test("excluir o setor e mudar a marca de etapa da produção só gravam depois de confirmar", async () => {

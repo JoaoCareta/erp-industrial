@@ -1040,7 +1040,7 @@ test("custo com três casas tem a 3ª cortada enquanto se digita", async () => {
   expect(screen.getByLabelText<HTMLInputElement>("Custo unitário (R$)").value).toBe("2,55");
   enter("Motivo", "Contagem");
   await act(async () => click("Lançar movimento"));
-  expect(screen.queryByText("Informe no máximo 2 casas decimais")).toBeNull();
+  expect(screen.queryByText("Informe no máximo 2 casas decimais.")).toBeNull();
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(JSON.stringify(sent[0])).toContain('"unitCost":"2.55"');
 });

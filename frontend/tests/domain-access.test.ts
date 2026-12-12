@@ -11,6 +11,8 @@ import {
   setAllowed,
   teamNames,
   toggledIds,
+  toggledRight,
+  type AccessModule,
   type Directory,
   type Person,
   type Profile,
@@ -81,6 +83,24 @@ describe("cadastro", () => {
   test("seleção de ids", () => {
     expect(toggledIds(["a", "b"], "c")).toEqual(["a", "b", "c"]);
     expect(toggledIds(["a", "b", "c"], "b")).toEqual(["a", "c"]);
+  });
+
+  /** Dia na fábrica, R1-02: a ação vem com o Consultar do módulo; sem o Consultar, as ações saem e os campos ficam. */
+  test("a ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações", () => {
+    const board: AccessModule = {
+      id: "board",
+      name: "Kanban",
+      bySector: true,
+      actions: ["open", "report", "reverse"].map((a) => ({ key: "board." + a, label: a, bySector: true })),
+      fields: [{ key: "board.data.costs", label: "Custos", bySector: true }],
+    };
+    expect(toggledRight(board, ["x"], "board.report")).toEqual(["x", "board.report", "board.open"]);
+    expect(toggledRight(board, ["board.open"], "board.report")).toEqual(["board.open", "board.report"]);
+    expect(toggledRight(board, ["board.open", "board.report"], "board.report")).toEqual(["board.open"]);
+    expect(toggledRight(board, [], "board.data.costs")).toEqual(["board.data.costs"]);
+    expect(toggledRight(board, [], "board.open")).toEqual(["board.open"]);
+    const all = ["board.open", "board.report", "board.reverse", "board.data.costs", "x"];
+    expect(toggledRight(board, all, "board.open")).toEqual(["board.data.costs", "x"]);
   });
 });
 
@@ -193,14 +213,14 @@ test("mensagens de erro da administração", () => {
 
 /** Varredura V05: a recusa do servidor diz o motivo; o texto da tela fica só quando ele não vem. */
 test.each([
-  [409, "profiles", "Já existe um perfil com esse nome"],
-  [409, "people", "Login ou e-mail em uso"],
-  [400, "people", "E-mail inválido"],
-  [400, "people", "Use uma senha temporária diferente do login"],
-  [400, "sectors", "Use letras ou números no nome do setor"],
-  [409, "teams", "Já existe uma equipe com esse nome nesse setor"],
-  [409, "sectors", "Setor em uso por equipes ou regras pessoais"],
-  [404, "sectors", "Setor não encontrado"],
+  [409, "profiles", "Já existe um perfil com esse nome."],
+  [409, "people", "Login ou e-mail em uso."],
+  [400, "people", "E-mail inválido."],
+  [400, "people", "Use uma senha temporária diferente do login."],
+  [400, "sectors", "Use letras ou números no nome do setor."],
+  [409, "teams", "Já existe uma equipe com esse nome nesse setor."],
+  [409, "sectors", "Setor em uso por equipes ou regras pessoais."],
+  [404, "sectors", "Setor não encontrado."],
 ] as const)("a recusa %i em %s mostra o motivo do servidor: %s", (code, kind, reason) => {
   expect(
     administrationError(new ApiError(code, reason), kind, kind === "sectors" && code === 409 ? "delete" : undefined),

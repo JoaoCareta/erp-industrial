@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { toggledIds, type AccessModule, type Directory } from "../domain/administration";
+import { toggledRight, type AccessModule, type Directory } from "../domain/administration";
 
 export type EditorProps<T> = {
   directory: Directory;
@@ -21,6 +21,54 @@ export function EditorActions({
       <button type="button" disabled={busy} onClick={onCancel}>
         Cancelar
       </button>
+    </div>
+  );
+}
+
+/** O limite do servidor para o nome do setor, da equipe e do perfil. */
+const RECORD_NAME_MAX = 128;
+
+/** O nome acima do limite, avisado ao digitar e sem cortar (dia na fábrica, A1-02 e R1-01); [of] é "do setor", "da equipe"... */
+export function longName(name: string, of: string) {
+  const length = name.trim().length;
+  return length > RECORD_NAME_MAX ? `Use até ${RECORD_NAME_MAX} caracteres no nome ${of} (tem ${length}).` : "";
+}
+
+/**
+ * O nome da equipe ou do perfil fica inteiro no campo; o longo demais marca o campo desde a digitação, e quem salva confere
+ * [longName] antes de enviar. A recusa do servidor ([naming]) também marca, até o nome mudar.
+ */
+export function NameField({
+  label,
+  of,
+  defaultValue = "",
+  naming,
+}: Readonly<{ label: string; of: string; defaultValue?: string; naming: { refused: boolean; edited: () => void } }>) {
+  const [name, setName] = useState(defaultValue);
+  const problem = longName(name, of);
+  const problemId = useId();
+  return (
+    <div>
+      <label>
+        {label}
+        <input
+          required
+          name="name"
+          pattern=".*\S.*"
+          defaultValue={defaultValue}
+          aria-invalid={naming.refused || !!problem || undefined}
+          aria-describedby={problem ? problemId : undefined}
+          onChange={(e) => {
+            setName(e.target.value);
+            naming.edited();
+          }}
+        />
+      </label>
+      {problem && (
+        <span id={problemId} className="ua-field-error" role="alert">
+          {problem}
+        </span>
+      )}
     </div>
   );
 }
@@ -71,7 +119,7 @@ export function PersonField({
 
 /**
  * Direitos de uma equipe ou de um perfil: checkboxes por módulo dos [modules] que se concedem ali, com "Marcar todos" em
- * cada um.
+ * cada um. A ação traz o Consultar do módulo junto, e desmarcar o Consultar tira as ações ([toggledRight]).
  */
 export function RightsPicker({
   modules,
@@ -109,7 +157,7 @@ export function RightsPicker({
                     type="checkbox"
                     aria-label={module.name + " · " + option.label}
                     checked={rights.includes(option.key)}
-                    onChange={() => change(toggledIds(rights, option.key))}
+                    onChange={() => change(toggledRight(module, rights, option.key))}
                   />
                   {option.label}
                 </label>

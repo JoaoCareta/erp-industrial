@@ -12,6 +12,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
+import erp.shared.kernel.Text
 import erp.stock.api.NegativeStock
 import erp.stock.api.PartDemand
 import erp.stock.api.StockPart
@@ -350,14 +351,14 @@ class MaterialUseFlowTest @Autowired constructor(
         stockOf(glue, gram, "50")
         val order = create(100)
         ok(put("$order/release", mapOf("withShortage" to true)))
-        assertEquals(TYPED_DECIMALS_REFUSAL, error(list(order, 0, 0, 1, glue to "1.234"), 400))
+        assertEquals(Text.sentence(TYPED_DECIMALS_REFUSAL), error(list(order, 0, 0, 1, glue to "1.234"), 400))
         val format = "Informe o consumo real de cada material em até duas casas decimais"
-        assertEquals(format, error(list(order, 0, 0, 1, glue to "-1"), 400))
-        assertEquals("Material repetido no apontamento", error(list(order, 0, 0, 1, glue to "1", glue to "2"), 409))
-        assertEquals("Material ausente na ficha da OS", error(list(order, 0, 0, 1, product to "1"), 409))
+        assertEquals(Text.sentence(format), error(list(order, 0, 0, 1, glue to "-1"), 400))
+        assertEquals("Material repetido no apontamento.", error(list(order, 0, 0, 1, glue to "1", glue to "2"), 409))
+        assertEquals("Material ausente na ficha da OS.", error(list(order, 0, 0, 1, product to "1"), 409))
         val noMaterial = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, "consumption" to listOf(mapOf("quantity" to "1")))
         assertEquals(
-            "Informe o material e a quantidade de cada consumo",
+            "Informe o material e a quantidade de cada consumo.",
             error(put("$order/reports/${UUID.randomUUID()}", noMaterial), 400),
         )
         assertEquals(listOf("50", "50", "0"), balance(glue))
@@ -488,7 +489,7 @@ class MaterialUseFlowTest @Autowired constructor(
 
     private fun refused(response: MockHttpServletResponse, message: String) {
         assertEquals(409, response.status, response.contentAsString)
-        assertEquals(message, json.readTree(response.contentAsString)["error"].stringValue())
+        assertEquals(Text.sentence(message), json.readTree(response.contentAsString)["error"].stringValue())
     }
 
     /**

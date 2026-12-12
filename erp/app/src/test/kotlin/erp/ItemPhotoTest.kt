@@ -113,12 +113,12 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
         val category = catalog.save(GroupId("mundo-eduk"), Kind.CATEGORY, ItemInput("C", "Categoria"), null)
         mvc.get("/api/units/eduk/stock/items/${category.id}/photo") { with(actor(2)) }.andExpect {
             status { isNotFound() }
-            jsonPath("$.error") { value("Item de estoque ausente") }
+            jsonPath("$.error") { value("Item de estoque ausente.") }
         }
         // B18: a rota da Engenharia fala do cadastro, não do estoque.
         mvc.get("/api/units/eduk/catalog/product/${category.id}/photo") { with(actor(2)) }.andExpect {
             status { isNotFound() }
-            jsonPath("$.error") { value("Cadastro ausente") }
+            jsonPath("$.error") { value("Cadastro ausente.") }
         }
         mvc.put("/api/units/eduk/catalog/category/${category.id}") {
             with(actor(2))

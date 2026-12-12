@@ -2,7 +2,6 @@ import React from "react";
 import { counted } from "@erp/shared/domain/plural";
 import { formatDate } from "@erp/shared/format/dates";
 import { useApi } from "@erp/shared/session/PlantSession";
-import { LastAction } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { reverseInspection, type Dispatch, type Inspection, type Sale } from "../api";
 import { notBefore } from "../domain/refusals";
@@ -30,37 +29,32 @@ export function InspectionList({
   const api = useApi();
   if (!dispatch.inspections.length) return null;
   return (
-    <LastAction>
-      <ul aria-label="Inspeções da expedição">
-        {dispatch.inspections.map((inspection) => (
-          <li key={inspection.id}>
-            <span>{described(inspection)}</span>
-            {!inspection.reversedOn && (
-              <details>
-                <summary>Estornar inspeção</summary>
-                <EntryForm
-                  command={"sales.reverseInspection:" + sale.id + ":" + inspection.id}
-                  label="Estornar inspeção"
-                  fields={[
-                    date("Data do estorno da inspeção", inspection.date),
-                    reason("Motivo do estorno da inspeção"),
-                  ]}
-                  check={notBefore("date", "do estorno", inspection.date, "da inspeção")}
-                  submit={(id, v) =>
-                    reverseInspection(
-                      api,
-                      { saleId: sale.id, dispatchId: dispatch.id, inspectionId: inspection.id },
-                      id,
-                      v,
-                    )
-                  }
-                  done={done}
-                />
-              </details>
-            )}
-          </li>
-        ))}
-      </ul>
-    </LastAction>
+    <ul aria-label="Inspeções da expedição">
+      {dispatch.inspections.map((inspection) => (
+        <li key={inspection.id}>
+          <span>{described(inspection)}</span>
+          {!inspection.reversedOn && (
+            <details>
+              <summary>Estornar inspeção</summary>
+              <EntryForm
+                command={"sales.reverseInspection:" + sale.id + ":" + inspection.id}
+                label="Estornar inspeção"
+                fields={[date("Data do estorno da inspeção", inspection.date), reason("Motivo do estorno da inspeção")]}
+                check={notBefore("date", "do estorno", inspection.date, "da inspeção")}
+                submit={(id, v) =>
+                  reverseInspection(
+                    api,
+                    { saleId: sale.id, dispatchId: dispatch.id, inspectionId: inspection.id },
+                    id,
+                    v,
+                  )
+                }
+                done={done}
+              />
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

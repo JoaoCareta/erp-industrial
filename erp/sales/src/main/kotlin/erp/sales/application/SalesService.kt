@@ -213,12 +213,14 @@ class SalesService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun cancel(plant: PlantId, id: UUID, on: LocalDate, actor: Actor): Sale {
+    fun cancel(group: GroupId, plant: PlantId, id: UUID, on: LocalDate, actor: Actor): Sale {
         val sale = sale(plant, id, lock = true)
         if (!sale.cancels(on, sales.cancelledOn(plant, id))) return sale
         stock.cancelSale(plant, sale.productId, sale.quantity)
         sales.cancel(plant, id, on, actor)
-        operations.record(actor, AuditedOperation.SALE_CANCEL, "$plant/$id", "${sale.quantity} kits em $on")
+        // O histórico de acessos não lê o catálogo: o alvo leva o produto e o canal (dia na fábrica, R1-10).
+        val target = "$plant/$id/${auditSegment(catalog.product(group, sale.productId).name)}/${auditSegment(sale.channel)}"
+        operations.record(actor, AuditedOperation.SALE_CANCEL, target, "${sale.quantity} kits em $on")
         events.publishEvent(SaleCancelled(plant, id))
         return sale(plant, id)
     }

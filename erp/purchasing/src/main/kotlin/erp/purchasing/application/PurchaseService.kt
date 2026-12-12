@@ -6,6 +6,8 @@ import erp.access.api.Permission
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
+import erp.access.api.auditSegment
+import erp.engineering.api.StockCatalog
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.purchasing.api.PurchaseRecorded
@@ -88,6 +90,7 @@ class PurchaseService(
     private val purchases: PurchaseRepository,
     private val prices: MaterialPriceRepository,
     private val stock: MaterialStock,
+    private val catalog: StockCatalog,
     private val plants: PlantLock,
     private val calendar: PlantDirectory,
     private val audit: OperationAudit,
@@ -178,12 +181,14 @@ class PurchaseService(
         plants.lock(plant)
         val purchase = stored(plant, id)
         if (!purchase.reversed) {
-            stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
+            val balance = stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
+            // O histórico de acessos não lê o catálogo: o alvo leva o nome do material (dia na fábrica, R1-10).
+            val material = catalog.find(group, purchase.materialId)?.name.orEmpty()
             audit.record(
                 actor,
                 AuditedOperation.PURCHASE_REVERSAL,
-                "$plant/$id",
-                "${purchase.quantity.value.toPlainString()} de ${purchase.supplier}",
+                "$plant/$id/${auditSegment(material)}",
+                purchase.reversalReason(balance.unitCode),
             )
             events.publishEvent(PurchaseReversed(plant, id))
         }

@@ -953,7 +953,7 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
   await enter("Perda de Placa de MDF", "1,555");
   expect(screen.getByLabelText<HTMLInputElement>("Perda de Placa de MDF").value).toBe("1,55");
   expect(row?.textContent).toContain("28,45 PL");
-  expect(screen.queryByText("Informe no máximo 2 casas decimais")).toBeNull();
+  expect(screen.queryByText("Informe no máximo 2 casas decimais.")).toBeNull();
   await enter("Motivo do encerramento", "Fim do turno");
   expect(bodies).toEqual([]);
   await enter("Perda de Placa de MDF", "1.5");

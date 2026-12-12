@@ -21,8 +21,8 @@ export const Status = {
 } as const;
 
 const defaultMessages: Record<number, string> = {
-  [Status.UNAUTHORIZED]: "Entre novamente",
-  [Status.FORBIDDEN]: "Acesso negado",
+  [Status.UNAUTHORIZED]: "Entre novamente.",
+  [Status.FORBIDDEN]: "Acesso negado.",
 };
 
 /**
@@ -34,7 +34,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly serverMessage?: string,
   ) {
-    super(serverMessage ?? defaultMessages[status] ?? "Operação indisponível");
+    super(serverMessage ?? defaultMessages[status] ?? "Operação indisponível.");
   }
 
   /** O servidor avaliou o comando e não vai aceitá-lo com os mesmos dados. Reenviar não adianta. */
@@ -90,7 +90,7 @@ export function apiUrl(path: string): string {
     !url.pathname.startsWith("/api/") ||
     /\.\.|%2e/i.test(path.split("?")[0])
   ) {
-    throw new ApiError(Status.BAD_REQUEST, "Endereço inválido");
+    throw new ApiError(Status.BAD_REQUEST, "Endereço inválido.");
   }
   return url.pathname + url.search;
 }
@@ -150,6 +150,6 @@ export type Tenant = components["schemas"]["TenantLogin"];
 export async function loadTenant(get: typeof fetch = fetch): Promise<Tenant | null> {
   const response = await get(apiUrl("tenant"), { headers: { Accept: "application/json" } });
   if (response.status === Status.NOT_FOUND) return null;
-  if (!response.ok) throw new Error("Empresa indisponível");
+  if (!response.ok) throw new Error("Empresa indisponível.");
   return (await response.json()) as Tenant;
 }

@@ -3,6 +3,7 @@ package erp.shared.web
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.forbidden
 import org.springframework.dao.DuplicateKeyException
@@ -18,18 +19,23 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import tools.jackson.databind.JsonNode
 import java.util.Optional
 
-/** Corpo de erro do contrato (`ValidationError`): a mensagem segue para a interface na língua da fábrica. */
+/**
+ * Corpo de erro do contrato (`ValidationError`): a mensagem segue para a interface na língua da fábrica, como frase com ponto
+ * final ([Text.sentence], Dia na fábrica, R1-11).
+ */
 data class ErrorBody(val error: String?)
+
+private fun refusal(message: String?) = ErrorBody(message?.let(Text::sentence))
 
 /** Traduz as falhas do domínio para HTTP. O domínio não conhece status nem cabeçalhos. */
 @RestControllerAdvice
 class ErrorHandler {
     @ExceptionHandler(DomainError::class)
     fun domain(error: DomainError): ResponseEntity<ErrorBody> = when (error) {
-        is DomainError.Invalid -> ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ErrorBody(error.message))
-        is DomainError.NotFound -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorBody(error.message))
-        is DomainError.Conflict -> ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorBody(error.message))
-        is DomainError.Unavailable -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ErrorBody(error.message))
+        is DomainError.Invalid -> ResponseEntity.status(HttpStatus.BAD_REQUEST).body(refusal(error.message))
+        is DomainError.NotFound -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(refusal(error.message))
+        is DomainError.Conflict -> ResponseEntity.status(HttpStatus.CONFLICT).body(refusal(error.message))
+        is DomainError.Unavailable -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(refusal(error.message))
         // A negativa não revela se a unidade, o recurso ou a ação existem.
         is DomainError.Forbidden -> ResponseEntity.status(HttpStatus.FORBIDDEN).build()
     }
@@ -44,14 +50,14 @@ class ErrorHandler {
         MethodArgumentTypeMismatchException::class,
     )
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    fun invalid() = ErrorBody(INVALID_INPUT)
+    fun invalid() = refusal(INVALID_INPUT)
 
     /**
      * Rede de segurança: a chave única que a regra do domínio não previu é um conflito, e não um erro do servidor. A
      * mensagem é fixa, sem a chave nem o valor que o banco cita.
      */
     @ExceptionHandler(DuplicateKeyException::class)
-    fun duplicate(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorBody(DUPLICATE))
+    fun duplicate(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.CONFLICT).body(refusal(DUPLICATE))
 
     private companion object {
         const val INVALID_INPUT = "Dados inválidos"

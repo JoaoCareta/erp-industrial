@@ -7,9 +7,9 @@ import {
   type ProfileInput,
   type ProfileScope,
 } from "../domain/administration";
-import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
+import { EditorActions, longName, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { formText } from "@erp/shared/ui/forms";
-import { counted } from "@erp/shared/domain/plural";
+import { counted, pluralOf } from "@erp/shared/domain/plural";
 
 /** Dia na fábrica, A1-09 e A2-15: o que cada alcance oferece e o que fica de fora. */
 const scopeHints: Record<ProfileScope, string> = {
@@ -19,6 +19,8 @@ const scopeHints: Record<ProfileScope, string> = {
   unit: "Corrigir conferência e as divergências abertas pedem, na unidade inteira, Consultar, Custos e Pessoas de Ordens de produção.",
 };
 
+const PROFILE = "do perfil";
+
 type Naming = { refused: boolean; edited: () => void };
 
 /** Quantos usam o perfil (a edição vale para todos) e o que o alcance escolhido oferece. */
@@ -27,7 +29,8 @@ function ProfileNotes({ users, scope }: Readonly<{ users: number; scope: Profile
     <>
       {users > 0 && (
         <p className="ua-hint">
-          {counted(users, "pessoa usa", "pessoas usam")} este perfil; as mudanças valem para todas.
+          {counted(users, "pessoa usa", "pessoas usam")} este perfil; as mudanças valem para{" "}
+          {pluralOf(users, "ela", "todas")}.
         </p>
       )}
       <p className="ua-hint">{scopeHints[scope]}</p>
@@ -52,6 +55,7 @@ export function ProfileEditor({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    if (longName(formText(data, "name"), PROFILE)) return;
     const granted = offeredRights(modules, rights);
     setEmpty(!granted.length);
     if (!granted.length) return;
@@ -71,18 +75,7 @@ export function ProfileEditor({
       <fieldset disabled={busy}>
         <legend>{profile ? "Editar perfil" : "Criar perfil"}</legend>
         <div className="ua-grid">
-          <label>
-            {"Nome do perfil"}
-            <input
-              required
-              name="name"
-              pattern=".*\S.*"
-              maxLength={128}
-              defaultValue={profile?.name}
-              aria-invalid={naming.refused || undefined}
-              onChange={naming.edited}
-            />
-          </label>
+          <NameField label="Nome do perfil" of={PROFILE} defaultValue={profile?.name} naming={naming} />
           <label>
             {"Onde vale"}
             <select

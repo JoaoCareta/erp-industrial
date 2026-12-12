@@ -106,6 +106,6 @@ class FoundationRulesTest {
     @Test fun unavailableDependencyAnswers503WithMessage() {
         val response = ErrorHandler().domain(DomainError.Unavailable("Diretório indisponível"))
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.statusCode)
-        assertEquals("Diretório indisponível", response.body?.error)
+        assertEquals("Diretório indisponível.", response.body?.error)
     }
 }

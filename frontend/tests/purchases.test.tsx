@@ -81,8 +81,8 @@ test("o histórico de compras anda para as mais antigas pelo cursor e volta às 
 function refusing(path: string) {
   if (path === "purchases/materials") return [material];
   const query = new URLSearchParams(path.split("?")[1]);
-  if ((query.get("supplier") ?? "").length > 100) throw new ApiError(400, "Busque com até 100 caracteres");
-  if (query.get("id") === "zzz") throw new ApiError(400, "Dados inválidos");
+  if ((query.get("supplier") ?? "").length > 100) throw new ApiError(400, "Busque com até 100 caracteres.");
+  if (query.get("id") === "zzz") throw new ApiError(400, "Dados inválidos.");
   if ((query.get("from") ?? "") > (query.get("until") ?? "9"))
     throw new ApiError(400, "A data inicial não pode ser posterior à data final");
   if (path.startsWith("purchases/summary")) {
@@ -99,7 +99,7 @@ test("o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras
   });
   const long = "x".repeat(101);
   await field("Pesquisar fornecedor", long);
-  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres.");
   expect(screen.getByLabelText<HTMLInputElement>("Pesquisar fornecedor").value).toBe(long);
   // Dia na fábrica, A1-27: o filtro recusado fica marcado, como na busca de integrante da equipe; só ele.
   const marked = () =>
@@ -128,10 +128,23 @@ test("o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
 });
 
+/** Dia na fábrica, R1-05: o filtro que não acha compra diz isso, como o Histórico de vendas. */
+test("o histórico filtrado sem resultado diz que nenhuma compra foi encontrada", async () => {
+  const api = vi.fn(async (path: string) =>
+    path.includes("supplier=xyz") ? { items: [], next: null } : refusing(path),
+  );
+  renderWithPlant(<PurchasesPage />, { api });
+  expect(await screen.findByText(/Serraria/)).toBeTruthy();
+  expect(screen.queryByText("Nenhuma compra encontrada.")).toBeNull();
+  await field("Pesquisar fornecedor", "xyz");
+  expect(await screen.findByText("Nenhuma compra encontrada.")).toBeTruthy();
+  expect(screen.queryByText(/Serraria/)).toBeNull();
+});
+
 test("a compra aberta por um link que não existe avisa, e o resto de Compras fica de pé", async () => {
   const api = vi.fn(async (path: string) => refusing(path));
   const view = renderWithPlant(<PurchasesPage purchaseId="zzz" />, { api, actions: ["purchases.write"] });
-  expect((await screen.findByRole("alert")).textContent).toBe("Dados inválidos");
+  expect((await screen.findByRole("alert")).textContent).toBe("Dados inválidos.");
   expect(screen.getByRole("button", { name: "Registrar compra" })).toBeTruthy();
   view.unmount();
   renderWithPlant(<PurchasesPage purchaseId="00000000-0000-0000-0000-000000000000" />, { api });

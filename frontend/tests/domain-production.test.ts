@@ -282,7 +282,7 @@ describe("execução", () => {
       { materialId: "cola", quantity: "1.5" },
     ]);
     expect(typedConsumption([])).toEqual([]);
-    expect(typedConsumption([{ materialId: "tinta", real: "1,125" }])).toBe("Informe no máximo 2 casas decimais");
+    expect(typedConsumption([{ materialId: "tinta", real: "1,125" }])).toBe("Informe no máximo 2 casas decimais.");
     for (const real of ["", "-1", "abc"])
       expect(typedConsumption([{ materialId: "tinta", real }])).toBe(
         "Informe o consumo real de cada material com até duas casas decimais.",
@@ -494,7 +494,7 @@ describe("conferência do encerramento (Economia)", () => {
         { materialId: "cola", loss: "0" },
       ]),
     ).toEqual([{ materialId: "mdf", quantity: "1.5" }]);
-    expect(closureLosses([{ materialId: "mdf", loss: "1.555" }])).toBe("Informe no máximo 2 casas decimais");
+    expect(closureLosses([{ materialId: "mdf", loss: "1.555" }])).toBe("Informe no máximo 2 casas decimais.");
     expect(closureLosses([{ materialId: "mdf", loss: "-1" }])).toBe(
       "Informe a perda de cada material com até duas casas decimais.",
     );

@@ -306,7 +306,57 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
     }),
   );
   await waitFor(() => expect(screen.queryByLabelText("Aproveitáveis")).toBeNull());
-  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(3);
+  // Dia na fábrica, R1-09: só a confirmação da última ação fica.
+  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
+});
+
+/** Dia na fábrica, R1-09: na venda selecionada, como em Terceiros (A1-43), só a confirmação da última ação fica. */
+test("o estorno e depois a expedição da venda deixam uma confirmação só, a da expedição", async () => {
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-12-11",
+    quantity: 8,
+    unitPrice: "40.00",
+    total: "320.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 5,
+    adjusted: 0,
+    inspected: 0,
+  };
+  const shipping = { id: "ship", date: "2026-12-11", quantity: 5, adjusted: 0, inspected: 0, inspections: [] };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") {
+      if (path.includes("adjustments")) shipping.adjusted = 2;
+      else Object.assign(row, { shipped: 8, status: "shipped" });
+      return row;
+    }
+    if (path === "sales/products")
+      return [{ productId: "p", name: "Kit", balance: { physical: 30, reserved: 3, available: 27 } }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
+    return path.endsWith("/dispatches") ? [shipping] : [];
+  });
+  renderWithPlant(<SalesPage saleId="sale" />, { api, actions: shipper });
+  async function enter(values: Record<string, string>, button: string) {
+    for (const [label, value] of Object.entries(values))
+      fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+    fireEvent.submit(
+      checkNotNull((await screen.findByRole("button", { name: button, hidden: true })).closest("form"), "formulário"),
+    );
+  }
+  await enter(
+    { "Data do estorno": "2026-12-11", "Kits estornados": "2", "Motivo do estorno": "Ajuste" },
+    "Reconhecer estorno",
+  );
+  expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
+  await enter({ "Data da expedição": "2026-12-11", "Kits a expedir": "3" }, "Registrar expedição");
+  await waitFor(() => expect(screen.queryByLabelText("Kits a expedir")).toBeNull());
+  expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
+  expect(
+    screen.getByRole("button", { name: "Reconhecer estorno", hidden: true }).closest("form")?.textContent,
+  ).not.toContain("Registro confirmado.");
 });
 
 test("cancela uma reserva, recupera a leitura de expedições e explica o histórico legado", async () => {
@@ -421,16 +471,20 @@ test("a busca recusada mostra o motivo do servidor junto do filtro, e o resto de
   const long = "x".repeat(101);
   const api = vi.fn(async (path: string) => {
     if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
-    if (path.startsWith("sales?q=")) throw new ApiError(400, "Busque com até 100 caracteres");
+    if (path.startsWith("sales?q=")) throw new ApiError(400, "Busque com até 100 caracteres.");
     return path === "sales" ? { items: [], next: null } : [];
   });
   renderWithPlant(<SalesPage />, { api, actions: seller });
   const filter = await screen.findByLabelText("Filtrar por produto, canal ou data");
   fireEvent.change(filter, { target: { value: long } });
-  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres.");
   expect(screen.getByLabelText<HTMLInputElement>("Filtrar por produto, canal ou data").value).toBe(long);
+  // Dia na fábrica, R1-11: a busca recusada fica marcada, como em Compras, até a busca valer de novo.
+  expect(filter.getAttribute("aria-invalid")).toBe("true");
   expect(screen.getByRole("table", { name: "Estoque de acabados" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  fireEvent.change(filter, { target: { value: "Vila" } });
+  await waitFor(() => expect(filter.getAttribute("aria-invalid")).toBe("false"));
 });
 
 test("a expedição de 1 kit diz cada número no singular", async () => {
@@ -537,6 +591,44 @@ test("o filtro sem resultado diz que nenhuma venda foi encontrada", async () => 
   fireEvent.change(screen.getByLabelText("Filtrar por produto, canal ou data"), { target: { value: "xyz" } });
   expect(await screen.findByText("Nenhuma venda encontrada.")).toBeTruthy();
   expect(screen.queryByText("Nenhuma venda registrada.")).toBeNull();
+});
+
+/** Dia na fábrica, R1-08: como as outras recusas de Vendas, a da correção diz o número, marca o campo e não envia. */
+test("a correção do inventário abaixo do comprometido diz o mínimo e marca o saldo inicial correto", async () => {
+  const balance = {
+    opening: 5,
+    produced: 0,
+    sold: 0,
+    physical: 5,
+    reserved: 3,
+    disputed: 0,
+    available: 2,
+    returned: 0,
+  };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return {};
+    if (path === "sales/products") return [{ productId: "p", name: "Quebra-cabeça Mapa do Brasil", balance }];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: ["sales.read", "admin.open"] });
+  fireEvent.click(await screen.findByText("Corrigir inventário inicial"));
+  const values = { "Produto da correção": "p", "Saldo inicial correto": "2", "Motivo da correção": "Contagem errada" };
+  for (const [label, value] of Object.entries(values))
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Corrigir inventário" }));
+  expect(
+    await screen.findByText("As vendas já comprometem 3 kits: o saldo inicial correto é de no mínimo 3."),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Saldo inicial correto").getAttribute("aria-invalid")).toBe("true");
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+  fireEvent.change(screen.getByLabelText("Saldo inicial correto"), { target: { value: "3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Corrigir inventário" }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith("sales/products/p/opening/correction", "PUT", {
+      quantity: 3,
+      reason: "Contagem errada",
+    }),
+  );
 });
 
 /** Dia na fábrica, A1-37: cada recusa de Vendas diz o número que falta, marca o campo e não envia; a do servidor tem ponto. */

@@ -15,6 +15,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.Text
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -108,7 +109,7 @@ class ConversionFlowTest @Autowired constructor(
     private fun refused(path: String, body: Any, status: Int, message: String) {
         val (code, content) = send(path, body)
         assertEquals(status, code, content)
-        assertEquals(message, json.readTree(content)["error"].stringValue())
+        assertEquals(Text.sentence(message), json.readTree(content)["error"].stringValue())
     }
 
     private fun publishedBody(product: Item, version: Int) = sheets.version(group, product.id, version).body

@@ -5,10 +5,11 @@ import { money } from "@erp/shared/format/money";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
+import { LastAction } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { registerOpening, salesPaths, type FinishedProduct, type Sale } from "../api";
-import { openingTaken } from "../domain/refusals";
+import { committedOpening, openingTaken } from "../domain/refusals";
 import { OpeningCorrection } from "./OpeningCorrection";
 import { RegisterSale, type DraftProps } from "./RegisterSale";
 import { SaleList } from "./SaleList";
@@ -88,7 +89,13 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
           />
         </details>
       )}
-      {canCorrectOpening && <OpeningCorrection options={options} refresh={refresh} />}
+      {canCorrectOpening && (
+        <OpeningCorrection
+          options={options}
+          committed={new Map(products.map((p) => [p.productId, committedOpening(p.balance)]))}
+          refresh={refresh}
+        />
+      )}
     </>
   );
 }
@@ -133,8 +140,9 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
   if (!products.value || !sales.items) return <p>Consultando vendas…</p>;
   const names = new Map(products.value.map((p) => [p.productId, p.name]));
   const detail = chosen.value === "error" ? null : chosen.value;
+  // As ações de Vendas são da mesma tela: só a confirmação da última fica, como em Terceiros (Dia na fábrica, R1-09).
   return (
-    <>
+    <LastAction>
       <FinishedStock products={products.value} />
       <SaleForms
         products={products.value}
@@ -144,7 +152,9 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
       />
       <h2>Histórico de vendas</h2>
       <label>
-        Filtrar por produto, canal ou data <input value={query} onChange={(e) => setQuery(e.target.value)} />
+        Filtrar por produto, canal ou data{" "}
+        {/* A busca recusada fica marcada, junto do motivo (Dia na fábrica, R1-11). */}
+        <input aria-invalid={sales.refusal !== null} value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       <SaleList
         sales={sales.items}
@@ -170,6 +180,6 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
           )}
         </section>
       )}
-    </>
+    </LastAction>
   );
 }

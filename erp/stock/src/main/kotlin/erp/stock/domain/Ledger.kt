@@ -2,12 +2,15 @@ package erp.stock.domain
 
 import erp.shared.kernel.OrderLabel
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
+import erp.stock.api.Movement
 import erp.stock.api.MovementKind
+import erp.stock.api.PurchaseOrigin
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -98,18 +101,19 @@ class MaterialLedger(
     }
 
     /**
-     * "Não dá para estornar 200 UN: 20 UN estão reservadas para a OS-0001 (disponível: 180 UN)"; sem reserva, o estorno passa
-     * do disponível que a baixa da produção deixou: "Não dá para estornar 200 UN: o disponível é 150 UN".
+     * "Não dá para estornar 200 UN: 20 UN estão reservadas para a OS-0001 (disponível: 180 UN)", com as OS em ordem
+     * ("para as OS-0001, OS-0003 e OS-0005", R1-06); sem reserva, o estorno passa do disponível que a baixa da produção
+     * deixou: "Não dá para estornar 200 UN: o disponível é 150 UN".
      */
     private fun reversalRefusal(asked: Quantity): String {
         val refused = "Não dá para estornar ${shown(asked)}"
         if (reserved <= Quantity.ZERO) return "$refused: o disponível é ${shown(available)}"
         val held = if (reserved == Quantity.of(BigDecimal.ONE)) "está reservada" else "estão reservadas"
-        val orders = holders().filter { it.quantity > Quantity.ZERO }.mapNotNull { it.number?.let(OrderLabel::of) }
+        val orders = holders().filter { it.quantity > Quantity.ZERO }.mapNotNull { it.number }.sorted().map(OrderLabel::of)
         val target = when (orders.size) {
             0 -> ""
             1 -> " para a ${orders.single()}"
-            else -> " para as ${orders.joinToString(" e ")}"
+            else -> " para as ${Text.series(orders)}"
         }
         return "$refused: ${shown(reserved)} $held$target (disponível: ${shown(available)})"
     }
@@ -151,3 +155,14 @@ private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
 fun requireLedgerQuantity(quantity: BigDecimal) = ensureNoConflict(quantity.fitsMaterialLedger()) {
     "Informe uma quantidade positiva com até 12 dígitos inteiros e seis casas decimais"
 }
+
+/**
+ * As entradas cuja compra o extrato mostra (Dia na fábrica, A1-23 e R1-04): as entradas da página e as que os estornos da
+ * página desfazem, mesmo quando a entrada está em outra página.
+ */
+fun purchasedEntries(movements: List<Movement>): Set<UUID> = movements.filter { it.kind == MovementKind.RECEIPT }.map { it.requestId }
+    .toSet() + movements.filter { it.sourceKind == MovementKind.RECEIPT }.mapNotNull { it.sourceId }
+
+/** O extrato com a compra de cada entrada ([bought]) e, no estorno, a compra da entrada que ele desfaz. */
+fun List<Movement>.withPurchases(bought: Map<UUID, PurchaseOrigin>) =
+    map { movement -> movement.copy(purchase = bought[movement.requestId], sourcePurchase = movement.sourceId?.let(bought::get)) }

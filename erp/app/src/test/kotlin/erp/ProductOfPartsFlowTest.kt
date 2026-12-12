@@ -15,6 +15,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.Text
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -200,7 +201,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
 
     private fun refused(response: MockHttpServletResponse, status: Int, message: String) {
         assertEquals(status, response.status, response.contentAsString)
-        assertEquals(message, json.readTree(response.contentAsString)["error"].stringValue())
+        assertEquals(Text.sentence(message), json.readTree(response.contentAsString)["error"].stringValue())
     }
 
     /**

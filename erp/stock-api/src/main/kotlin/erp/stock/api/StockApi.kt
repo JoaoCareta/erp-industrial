@@ -53,6 +53,8 @@ data class Movement(
     val orderNumber: Long? = null,
     /** A compra que gerou a entrada ([PurchaseOrigins]); nula na entrada manual e nos outros movimentos. */
     val purchase: PurchaseOrigin? = null,
+    /** No estorno, a compra da entrada que ele desfaz, para a origem dizer a compra em qualquer página (dia na fábrica, R1-04). */
+    val sourcePurchase: PurchaseOrigin? = null,
 )
 
 /** A compra de uma entrada do estoque: [id] abre a compra em Compras; [date] é a data da compra, não a do lançamento. */

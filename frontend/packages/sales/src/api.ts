@@ -11,6 +11,8 @@ export type FinishedProduct = {
     sold: number;
     physical: number;
     reserved: number;
+    /** Kits retidos por recontagem pendente. */
+    disputed: number;
     available: number;
     returned: number;
   };

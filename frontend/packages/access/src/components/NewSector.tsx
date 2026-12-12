@@ -1,14 +1,10 @@
 import React, { useId, useState } from "react";
 import type { Administration } from "./useAdministration";
-
-/** O limite do servidor para o nome do setor. */
-const SECTOR_NAME_MAX = 128;
+import { longName } from "./EditorParts";
 
 /** O que impede o nome: longo demais (avisado ao digitar, sem cortar) ou, depois de tentar cadastrar, vazio. */
 function nameProblem(name: string, tried: boolean) {
-  const length = name.trim().length;
-  if (length > SECTOR_NAME_MAX) return `Use até ${SECTOR_NAME_MAX} caracteres no nome do setor (tem ${length}).`;
-  return tried && !length ? "Informe o nome do setor." : "";
+  return longName(name, "do setor") || (tried && !name.trim() ? "Informe o nome do setor." : "");
 }
 
 /** Cadastro do setor: a recusa da tela ou do servidor marca o campo até o nome mudar. */

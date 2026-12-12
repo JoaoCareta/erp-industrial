@@ -218,7 +218,7 @@ class ExcessStockFlowTest @Autowired constructor(
         val cut = mapOf("pieceIndex" to 0, "stepIndex" to 0, "excessTo" to "next")
         val lotLoss = cut + mapOf("quantity" to 97, "lost" to 3, "excess" to 8)
         val refused = send("$order/reports/${UUID.randomUUID()}", lotLoss, 409)
-        assertEquals("As peças boas completam o lote antes do excedente", refused["error"].stringValue())
+        assertEquals("As peças boas completam o lote antes do excedente.", refused["error"].stringValue())
         send("$order/reports/${UUID.randomUUID()}", cut + mapOf("quantity" to 100, "excess" to 5, "excessLost" to 3))
         assertEquals("84", read("$units/stock/materials/${paint.id}")["physical"].stringValue())
         report(order, 1)
@@ -274,7 +274,7 @@ class ExcessStockFlowTest @Autowired constructor(
         val cutReport = report(order, 0, "stock")
         val loss = move("loss", "Corte")
         val refused = reverse(order, cutReport, 409)
-        assertEquals("O excedente deste apontamento já saiu do estoque", refused["error"].stringValue())
+        assertEquals("O excedente deste apontamento já saiu do estoque.", refused["error"].stringValue())
         assertEquals(0L, checkNotNull(cut())["physical"].longValue())
         assertEquals(null, read("$order/execution")["reports"].single()["reversed"])
         move("reversal", "Corte", origin = loss)
@@ -290,7 +290,7 @@ class ExcessStockFlowTest @Autowired constructor(
         report(order, 0, "next")
         val last = report(order, 1)
         move("reserve", quantity = 1)
-        assertEquals("As peças deste apontamento já seguiram no roteiro", reverse(order, last, 409)["error"].stringValue())
+        assertEquals("As peças deste apontamento já seguiram no roteiro.", reverse(order, last, 409)["error"].stringValue())
         move("release", quantity = 1)
         reverse(order, last)
         assertEquals(listOf(0L, 0L), listOf(row()["physical"].longValue(), row()["free"].longValue()))
@@ -305,7 +305,7 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(5L, checkNotNull(cut())["physical"].longValue())
         val unknown = mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1, "excessTo" to "lixo")
         val refused = send("$order/reports/${UUID.randomUUID()}", unknown, 400)
-        assertEquals("Destino do excedente inválido", refused["error"].stringValue())
+        assertEquals("Destino do excedente inválido.", refused["error"].stringValue())
     }
 
     /**
@@ -635,7 +635,7 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(listOf(key(order) to 5), allocated())
         assertEquals(false, history().single { it["id"].stringValue() == opening.toString() }["reversible"].booleanValue())
         val refusal = send("$parts/${part.id}/movements/${UUID.randomUUID()}", reversalOf(opening), 409)
-        assertEquals("As peças deste lançamento já foram reservadas para uma OS", refusal["error"].stringValue())
+        assertEquals("As peças deste lançamento já foram reservadas para uma OS.", refusal["error"].stringValue())
         assertEquals(listOf(5L, 5L, 0L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
     }
 
@@ -688,7 +688,7 @@ class ExcessStockFlowTest @Autowired constructor(
         report(first, 0, "next")
         val last = report(first, 1)
         assertEquals(listOf(key(second) to 5), allocated())
-        assertEquals("As peças deste lançamento já foram reservadas para uma OS", reverse(first, last, 409)["error"].stringValue())
+        assertEquals("As peças deste lançamento já foram reservadas para uma OS.", reverse(first, last, 409)["error"].stringValue())
         assertEquals(105L, row()["physical"].longValue())
     }
 

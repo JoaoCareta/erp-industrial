@@ -84,6 +84,8 @@ export type HistoryNames = {
 /** Palavras que o servidor grava no alvo e nas trocas do motivo, como a tela as mostra. */
 const words: Record<string, string> = {
   "*": "toda a unidade",
+  // Dia na fábrica, R1-03: a regra do perfil por setor.
+  "@teams": "só nos setores das equipes da pessoa",
   "-": "sem perfil",
   allow: "permitido",
   deny: "negado",
@@ -169,11 +171,28 @@ export function historyTarget(target: string, names: HistoryNames, action = ""):
   return shownParts.join(" · ") || "—";
 }
 
+/** Ações cujo motivo termina na troca de preço (`Lixa: 1.20 -> 1.00`): a troca sai em reais (dia na fábrica, R1-10). */
+const moneyReasons = new Set(["purchasing.price.change"]);
+const MONEY = /^-?\d+(\.\d+)?$/;
+/** O que separa o nome do material da troca de preço. */
+const NAMED = ": ";
+
+function priceChange(reason: string): string {
+  const cut = reason.lastIndexOf(NAMED) + NAMED.length;
+  const sides = reason
+    .slice(cut)
+    .split("->")
+    .map((side) => side.trim());
+  return reason.slice(0, cut) + sides.map((side) => (MONEY.test(side) ? money(side) : side)).join(" → ");
+}
+
 /**
  * O motivo como a tela mostra: a troca (`allow → deny`, `- → {perfil}`) em palavras e nomes, a alteração do setor, do canal e
  * do preço em campos ([historyFields]), os ids citados pelo nome, os números com vírgula, a data em dd/mm/aaaa e a OS pelo número.
+ * Na [action] com troca de preço, a troca sai em reais.
  */
-export function historyReason(reason: string, names: HistoryNames): string {
+export function historyReason(reason: string, names: HistoryNames, action = ""): string {
+  if (moneyReasons.has(action)) return priceChange(reason);
   if (FIELDS.test(reason)) return historyFields(reason, (token) => named(token, names));
   return reason
     .split(ARROW)

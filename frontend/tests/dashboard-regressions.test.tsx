@@ -266,7 +266,7 @@ test("os movimentos de um kit e de uma peça falam no singular", () => {
 
 /** Varredura V02: o período que o servidor recusa mostra o motivo junto das datas, e o painel fica de pé. */
 test("o período recusado mostra o motivo do servidor junto das datas", async () => {
-  const reason = "Informe um período entre 2000 e 2100";
+  const reason = "Informe um período entre 2000 e 2100.";
   const api = vi.fn(async (path: string) => {
     if (path === "dashboard/changes") return new Promise(() => {});
     if (path.includes("from=1999-01-01")) throw new ApiError(400, reason);

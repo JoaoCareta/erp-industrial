@@ -95,6 +95,13 @@ class PurchasingRulesTest {
 
     private val zone = ZoneId.of("America/Sao_Paulo")
     private val material = id()
+
+    /** Dia na fábrica, R1-10: o estorno da compra diz no histórico de acessos a quantidade com a unidade e o fornecedor. */
+    @Test fun theReversalTellsTheQuantityWithItsUnit() {
+        assertEquals("1000 PL de Madeireira", bought("2026-11-02", "1000.000000", "84").reversalReason("PL"))
+        assertEquals("2.5 L de Madeireira", bought("2026-11-02", "2.50", "84").reversalReason("L"))
+    }
+
     private fun bought(date: String, quantity: String, amount: String) = Purchase(
         id(), material, id(), Quantity.of(quantity.toBigDecimal()), Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira",
         id(), id(), false,

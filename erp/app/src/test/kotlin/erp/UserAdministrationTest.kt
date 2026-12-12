@@ -143,7 +143,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content = """{"id":"${UUID.randomUUID()}","name":"Outra","login":"repetido","temporaryPassword":"temporaria-repetida"}"""
         }.andExpect {
             status { isConflict() }
-            jsonPath("$.error") { value("Login já cadastrado") }
+            jsonPath("$.error") { value("Login já cadastrado.") }
         }
         verifyNoInteractions(identity)
     }
@@ -293,7 +293,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         for (same in listOf(" Acabamento Fino ", "acabamento fino", "Acabámento Fino", "PINTURA")) {
             create(same).andExpect {
                 status { isConflict() }
-                jsonPath("$.error") { value("Já existe um setor com esse nome") }
+                jsonPath("$.error") { value("Já existe um setor com esse nome.") }
             }
         }
         mvc.post("$path/sectors") {
@@ -407,7 +407,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
         update("""{"parameters":[{"kind":"info","name":"Cor"},{"kind":"info","name":"COR"}]}""").andExpect {
             status { isBadRequest() }
-            jsonPath("$.error") { value("Use até 20 parâmetros no setor, com nomes diferentes de até 80 caracteres") }
+            jsonPath("$.error") { value("Use até 20 parâmetros no setor, com nomes diferentes de até 80 caracteres.") }
         }
         update("""{"parameters":[{"kind":"outro","name":"Cor"}]}""").andExpect { status { isBadRequest() } }
         update("""{"cutting":false}""", leader).andExpect { status { isForbidden() } }
@@ -623,6 +623,13 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
                 jsonPath("$.memberNames") { isEmpty() }
                 jsonPath("$.revision") { value(2) }
             }
+        // Dia na fábrica, R1-10: "Alterou equipe" diz o que mudou, o setor e os integrantes.
+        val reasons = db.queryForList(
+            "select reason from access_audit where action='team.update' and target=? order by id",
+            String::class.java,
+            "eduk/$team",
+        )
+        assertEquals("sector=corte → pintura;members=$id → ", reasons.last())
         mvc.get("$path/people/$id") { with(principal(admin)) }.andExpect { jsonPath("$.revision") { value(3) } }
         verifyNoInteractions(identity)
     }
@@ -753,7 +760,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
                 content = """{"name":"Outra","administrator":$administrator,"revision":1,"temporaryPassword":"nova-senha-12345"}"""
             }.andExpect {
                 status { isConflict() }
-                jsonPath("$.error") { value("Um administrador não redefine a senha de outro administrador") }
+                jsonPath("$.error") { value("Um administrador não redefine a senha de outro administrador.") }
             }
         }
         mvc.put("$path/people/$id") {
@@ -1129,7 +1136,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content = teamForm(second, name)
         }.andExpect {
             status { isConflict() }
-            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor") }
+            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor.") }
         }
         // Varredura V18: caixa, acento e espaço nas pontas não fazem outro nome.
         mvc.post("$path/teams") {
@@ -1138,7 +1145,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content = teamForm(second, " repetída ${first.toString().uppercase()} ")
         }.andExpect {
             status { isConflict() }
-            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor") }
+            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor.") }
         }
         mvc.post("$path/teams") {
             with(principal(admin))
@@ -1151,7 +1158,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content = teamForm(second, name, revision = 1)
         }.andExpect {
             status { isConflict() }
-            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor") }
+            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor.") }
         }
         // Salvar a própria equipe com o próprio nome não conflita com ela mesma.
         mvc.put("$path/teams/$first") {
