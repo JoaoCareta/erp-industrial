@@ -1131,7 +1131,10 @@ test("o setor recusado fica no campo e o reenvio leva a mesma chave", async () =
   expect(keys[2]).not.toBe(keys[0]);
 });
 
-/** Revalidação R3AN03: durante o envio do setor novo o campo fica travado, e o nome digitado não se perde na resposta. */
+/**
+ * Revalidação R3AN03: durante o envio do setor novo o campo fica travado, e o nome digitado não se perde na resposta.
+ * Terceiro dia, T1-17: o botão diz "Cadastrando…" (`aria-busy`) enquanto o pedido dele não volta.
+ */
 test("o campo do setor novo fica travado enquanto o cadastro não responde", async () => {
   let answer: (value: unknown) => void = () => {};
   const api = server((path, method) => (method === "POST" ? new Promise((resolve) => (answer = resolve)) : directory));
@@ -1140,10 +1143,12 @@ test("o campo do setor novo fica travado enquanto o cadastro não responde", asy
   fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Montagem" } });
   fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
   await waitFor(() => expect((screen.getByLabelText("Novo setor") as HTMLInputElement).disabled).toBe(true));
-  expect((screen.getByRole("button", { name: "Cadastrar setor" }) as HTMLButtonElement).disabled).toBe(true);
+  const sending = screen.getByRole<HTMLButtonElement>("button", { name: "Cadastrando…" });
+  expect([sending.disabled, sending.getAttribute("aria-busy")]).toEqual([true, "true"]);
   answer(directory.sectors[0]);
   await screen.findByText("Alterações confirmadas.");
   expect((screen.getByLabelText("Novo setor") as HTMLInputElement).disabled).toBe(false);
+  expect(screen.getByRole("button", { name: "Cadastrar setor" }).getAttribute("aria-busy")).toBeNull();
 });
 
 /** Revalidação R3AN02: o nome recusado por duplicado fica marcado, e a recusa sai quando o nome muda. */
