@@ -694,7 +694,7 @@ ui|tests/domain-access.test.ts#a recusa 409 em people mostra o motivo do servido
 ui|tests/domain-access.test.ts#a recusa 409 em profiles mostra o motivo do servidor: Já existe um perfil com esse nome.
 ui|tests/domain-access.test.ts#a recusa 409 em sectors mostra o motivo do servidor: Setor em uso por equipes ou regras pessoais.
 ui|tests/domain-access.test.ts#a recusa 409 em teams mostra o motivo do servidor: Já existe uma equipe com esse nome nesse setor.
-ui|tests/domain-access.test.ts#cadastro > a ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações
+ui|tests/domain-access.test.ts#cadastro > a ação ou o campo marca o Consultar do módulo, e desmarcar o Consultar tira as ações e os campos
 ui|tests/domain-access.test.ts#cadastro > perfil e equipes da pessoa
 ui|tests/domain-access.test.ts#cadastro > rótulos do escopo
 ui|tests/domain-access.test.ts#cadastro > seleção de ids
@@ -960,6 +960,7 @@ ui|tests/industrial.test.tsx#Terceiros permite repetir uma consulta indisponíve
 ui|tests/industrial.test.tsx#Vendas permite repetir uma consulta indisponível
 ui|tests/industrial.test.tsx#a divergência conciliada confirma depois que o formulário sai da tela
 ui|tests/industrial.test.tsx#a origem de um estorno no painel abre a compra correspondente
+ui|tests/industrial.test.tsx#a prévia da separação usa primeiro as peças que a OS guarda, depois as livres (R2-06)
 ui|tests/industrial.test.tsx#a última conferência do intermediário confirma mesmo sem restante a conferir
 ui|tests/industrial.test.tsx#abre o lote indicado no painel, discrimina a unidade e repõe perdas antes da entrega final
 ui|tests/industrial.test.tsx#atualizar resumo relê o consumo da semana
@@ -1085,6 +1086,7 @@ ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma 
 ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
 ui|tests/production.test.tsx#a OS em rascunho mostra o poupado pelas peças do estoque ao lado do necessário
 ui|tests/production.test.tsx#a OS encerrada mostra o reservado, o consumido, a perda e o devolvido
+ui|tests/production.test.tsx#a OS encerrada separa o não produzido do produzido e não recebido (R2-09)
 ui|tests/production.test.tsx#a OS impressa lista o roteiro do produto depois das peças
 ui|tests/production.test.tsx#a OS impressa troca as cores do tema escuro pelas do papel, com a etiqueta da situação legível
 ui|tests/production.test.tsx#a OS liberada com falta tem o título Reserva com falta, e não Reserva confirmada
@@ -1306,8 +1308,8 @@ ui|tests/user-administration.test.tsx#edita integrantes e acessos de equipe, cri
 ui|tests/user-administration.test.tsx#edita o e-mail de recuperação e avisa que a senha de um administrador é só dele
 ui|tests/user-administration.test.tsx#edita o nome de quem tem login em branco e preserva as credenciais
 ui|tests/user-administration.test.tsx#edita um perfil em uso avisando quantos o usam e o exclui pela revisão
-ui|tests/user-administration.test.tsx#em equipes, marcar uma ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações
-ui|tests/user-administration.test.tsx#em perfis, marcar uma ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações
+ui|tests/user-administration.test.tsx#em equipes, marcar uma ação ou um campo marca o Consultar do módulo, e desmarcar o Consultar tira as ações e os campos
+ui|tests/user-administration.test.tsx#em perfis, marcar uma ação ou um campo marca o Consultar do módulo, e desmarcar o Consultar tira as ações e os campos
 ui|tests/user-administration.test.tsx#envia a senha temporária digitada na edição e limpa o campo ao reabrir
 ui|tests/user-administration.test.tsx#excluir o setor e mudar a marca de etapa da produção só gravam depois de confirmar
 ui|tests/user-administration.test.tsx#excluir perfil ou equipe diz quem perde os acessos no número certo, e sem ninguém só diz isso
@@ -1357,7 +1359,7 @@ unit|erp.AdministrationRulesTest#aSectorChangeKeepsWhatItDoesNotNameAndCleansThe
 unit|erp.AdministrationRulesTest#aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent
 unit|erp.AdministrationRulesTest#aTeamEditRecordsWhatChanged
 unit|erp.AdministrationRulesTest#aTeamNameIsFreeOnlyForTheTeamThatHoldsIt
-unit|erp.AdministrationRulesTest#actionsComeWithTheConsultationOfTheirModule
+unit|erp.AdministrationRulesTest#actionsAndFieldsComeWithTheConsultationOfTheirModule
 unit|erp.AdministrationRulesTest#anEditRecordsWhatChangedInThePersonRecord
 unit|erp.AdministrationRulesTest#anIdentityChangeKnowsWhatChangedAndKeepsTheLoginRequired
 unit|erp.AdministrationRulesTest#auditHistoryTravelsWithEveryColumnAndTheNextCursor
@@ -1645,6 +1647,7 @@ unit|erp.ProductionRulesTest#theCuttingPlateCountsByWholeCut
 unit|erp.ProductionRulesTest#theIntermediateCostIsTheMaterialTheLossAndTheMinutesOfTheRoute
 unit|erp.ProductionRulesTest#theOrderReleasedWithShortageShowsIt
 unit|erp.ProductionRulesTest#thePreviewTakesTheLotOfTheCreation
+unit|erp.ProductionRulesTest#theRecognizedServiceOfThePartnersEntersTheClosureCost
 unit|erp.ProductionRulesTest#theShortageIsWhatTheFreeBalanceDoesNotCover
 unit|erp.ProductionRulesTest#theShortageShrinksAsTheOrderReservesWhatArrives
 unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally
@@ -1765,6 +1768,7 @@ unit|erp.StepMaterialUseTest#theProductStepMaterialLeavesPerKitAndTheDirectRestS
 unit|erp.StockPartsRulesTest#anOpenOrderHoldsTheReadyPartsItsKitsHaveNotTaken
 unit|erp.StockPartsRulesTest#closingLeavesWhatTheKitsDidNotTake
 unit|erp.StockPartsRulesTest#closingReturnsWhatIsStillWaiting
+unit|erp.StockPartsRulesTest#kitsSentToAPartnerTakeTheOrdersPartsLikeCheckedOnes
 unit|erp.StockPartsRulesTest#manyOrdersReceiveAtOnce
 unit|erp.StockPartsRulesTest#materialReleaseIsProportional
 unit|erp.StockPartsRulesTest#needIsTheLotNotYetStarted

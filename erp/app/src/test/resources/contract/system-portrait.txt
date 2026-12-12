@@ -443,6 +443,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|27|V27__p
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|28|V28__stock_piece_movement_author.sql|-1287416318
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|29|V29__outsourcing_shipment_step.sql|263149594
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|30|V30__stock_separation_held_and_assembled_before.sql|-1309734772
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|31|V31__stock_separation_lost.sql|-1571376250
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -1063,6 +1064,7 @@ class|erp.production.domain.ReportMaterial
 class|erp.production.domain.ReportMaterials
 class|erp.production.domain.RoutingProgress
 class|erp.production.domain.SeparatedKits
+class|erp.production.domain.SeparatedKitsKt
 class|erp.production.domain.StageCommand
 class|erp.production.domain.StageProjection
 class|erp.production.domain.StageProjection$Companion
@@ -1408,6 +1410,7 @@ resource|db/erp/V28__stock_piece_movement_author.sql|5515689b173f4b359778a266f9a
 resource|db/erp/V29__outsourcing_shipment_step.sql|c9620a868ebe2d26a2779899d28ad3a0c4b6fb5718e24e8837d9534ffc0d369c
 resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191cc89a808d839b3e0cf10b2e9f70
 resource|db/erp/V30__stock_separation_held_and_assembled_before.sql|9f76523b816edf6e3598e9b56f56752230a96f14b09fa99a1ba63028e2425c4b
+resource|db/erp/V31__stock_separation_lost.sql|4a451744f2d31e7e1a3179fecd81d60df9c18126a511962b7094caed5e0ea631
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
