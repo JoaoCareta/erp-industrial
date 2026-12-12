@@ -11,6 +11,7 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.harness.Races
+import erp.outsourcing.api.LotClosed
 import erp.outsourcing.api.LotDispatched
 import erp.outsourcing.api.LotReturned
 import erp.outsourcing.api.LotSupplemented
@@ -2389,6 +2390,71 @@ class ProductionOrderTest @Autowired constructor(
         val label = result["entries"].single()["label"].stringValue()
         assertTrue(Regex(" · OS-[0-9]{4,}$").containsMatchIn(label), label)
         assertEquals(100, get("$base/$id/finished-receipts")["received"].intValue())
+    }
+
+    /**
+     * Terceiro dia, Q1-11: 5 kits a R$ 0,80, 4 voltam e 1 se perde, e a reposição não vem. "Encerrar com a perda" libera o lote
+     * no dia do clique pelas 4 devolvidas (R$ 3,20), zera o pendente, recusa o complemento e não paga duas vezes na repetição.
+     */
+    @Test fun closingAKitLotWithLossPaysOnlyTheReturnedOnce(events: ApplicationEvents) {
+        publish()
+        val id = UUID.randomUUID()
+        put("$base/$id", command(kits = 5))
+        put("$base/$id/release")
+        val shipment = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        val lot = mapOf("orderId" to id, "contractUnit" to "kit", "quantity" to 5, "partner" to "Montagem", "unitPrice" to "0.80")
+        put(shipment, lot + ("date" to "2026-11-25"))
+        val closure = "$shipment/closure/${UUID.randomUUID()}"
+        // Com kits ainda no terceiro, não há o que encerrar.
+        assertEquals(
+            "Ainda há peças com o terceiro: registre o retorno ou a perda antes de encerrar.",
+            put(closure, status = 409)["error"].stringValue(),
+        )
+        put("$shipment/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-26", "returned" to 3, "lost" to 1, "note" to "Parcial"))
+        put("$shipment/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 1, "lost" to 0, "note" to "Última"))
+        val current = "/api/units/$plant/dashboard/current/outsourcing"
+        assertEquals(1, get(current)["rows"].single()["pending"].intValue())
+        val management = "/api/units/$plant/dashboard/management/outsourcing?$ANY_YEAR"
+        assertEquals("0.00", get(management)["total"].stringValue())
+
+        val clerk = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            clerk,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            clerk.toString(),
+            "Consulta de terceiros",
+        )
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, clerk)
+        db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,'outsourcing.open','allow')",
+            plant,
+            clerk,
+        )
+        put(closure, actor = user(clerk), status = 403)
+        put("/api/units/$plant/outsourcing/${UUID.randomUUID()}/closure/${UUID.randomUUID()}", status = 404)
+
+        val closed = put(closure)
+        assertEquals(0, closed["pending"].intValue())
+        assertEquals(0, closed["withPartner"].intValue())
+        assertEquals("3.20", closed["serviceOnReturned"].stringValue())
+        val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+        assertTrue(java.time.LocalDate.parse(closed["releasedOn"].stringValue()) in today.minusDays(1)..today.plusDays(1))
+        assertEquals(closed, put(closure))
+        assertEquals(closed, get(shipment))
+        assertEquals("Lote encerrado.", put("$shipment/closure/${UUID.randomUUID()}", status = 409)["error"].stringValue())
+        put("$shipment/supplements/${UUID.randomUUID()}", mapOf("date" to "2026-11-28", "quantity" to 1, "note" to "Reposição"), 409)
+        val another = mapOf("date" to "2026-11-28", "returned" to 0, "lost" to 1, "note" to "Mais uma")
+        put("$shipment/returns/${UUID.randomUUID()}", another, 409)
+
+        assertTrue(get(current)["rows"].isEmpty)
+        val posted = get(management)
+        assertEquals("3.20", posted["total"].stringValue())
+        assertEquals(shipment.substringAfterLast('/'), posted["entries"].single()["sourceId"].stringValue())
+        assertEquals(0, get("/api/units/$plant/outsourcing/summary").single()["pending"].intValue())
+        // O fato sai uma vez, na gravação; a repetição e as recusas não publicam.
+        assertEquals(listOf(4), events.stream(LotClosed::class.java).map { it.returned }.toList())
     }
 
     @Test fun backdatedKitDeliveryReconcilesDailySupplierStockBeforeRecognizingTheWholeLot() {

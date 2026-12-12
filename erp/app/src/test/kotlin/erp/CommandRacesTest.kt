@@ -458,6 +458,32 @@ class CommandRacesTest @Autowired constructor(
 
     @Test
     @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/outsourcing/{key}/closure/{event}")
+    fun rivalClosuresOfOneLotWithLossHaveOneWinner() {
+        publish()
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, mapOf("productId" to product, "version" to 1, "quantity" to 5))
+        put("$order/release")
+        val lot = "$unitPath/outsourcing/${UUID.randomUUID()}"
+        put(
+            lot,
+            mapOf(
+                "orderId" to UUID.fromString(order.substringAfterLast('/')),
+                "contractUnit" to "kit",
+                "quantity" to 5,
+                "date" to "2026-11-26",
+                "partner" to "Montagem",
+                "unitPrice" to "2",
+            ),
+        )
+        put("$lot/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 4, "lost" to 1, "note" to "Parcial"))
+        assertEquals(listOf(200, 409), race(*List(2) { putting("$lot/closure/${UUID.randomUUID()}") }.toTypedArray()))
+        val shipment = UUID.fromString(lot.substringAfterLast('/'))
+        assertEquals(1, count("select count(*) from external_shipment where id=? and release_event is not null", shipment))
+    }
+
+    @Test
+    @Tag("concurrency")
     @Races(
         "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
         "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation",

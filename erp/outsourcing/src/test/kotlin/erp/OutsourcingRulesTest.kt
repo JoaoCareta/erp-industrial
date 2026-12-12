@@ -321,16 +321,15 @@ class OutsourcingRulesTest {
             "Ainda há peças com o terceiro: registre o retorno ou a perda antes de encerrar",
             conflict { externalLot(6, completion = true, listOf(back)).closeWithLoss(on, id()) }.message,
         )
-        assertEquals(
-            "Nenhuma peça voltou: não há serviço a pagar",
-            conflict { externalLot(5, completion = true, listOf(Delivery(id(), lotDay, 0, 5, "Tudo perdido"))).closeWithLoss(on, id()) }.message,
-        )
-        val closed = externalLot(5, completion = true, listOf(back, Delivery(id(), lotDay.plusDays(2), 1, 0, "Segunda"))).closeWithLoss(on, id())
+        val allLost = externalLot(5, completion = true, listOf(Delivery(id(), lotDay, 0, 5, "Tudo perdido")))
+        assertEquals("Nenhuma peça voltou: não há serviço a pagar", conflict { allLost.closeWithLoss(on, id()) }.message)
+        val second = Delivery(id(), lotDay.plusDays(2), 1, 0, "Segunda")
+        val closed = externalLot(5, completion = true, listOf(back, second)).closeWithLoss(on, id())
         assertEquals("Lote encerrado", conflict { closed.closeWithLoss(on, id()) }.message)
         // O lote que recebeu todas as peças já se encerra pela última devolução.
         val whole = externalLot(4, completion = true, listOf(Delivery(id(), lotDay, 4, 0, "Tudo")))
         assertEquals("Lote encerrado", conflict { whole.closeWithLoss(on, id()) }.message)
-        val legacy = externalLot(5, completion = false, listOf(back, Delivery(id(), lotDay.plusDays(2), 1, 0, "Segunda")))
+        val legacy = externalLot(5, completion = false, listOf(back, second))
         assertEquals("Este lote já paga só as peças devolvidas", conflict { legacy.closeWithLoss(on, id()) }.message)
         // Depois de encerrado, o lote não recebe retorno nem complemento.
         assertEquals("Lote encerrado", conflict { closed.accepts(supplement(4, 1)) }.message)

@@ -29,14 +29,16 @@ import java.util.UUID
 
 /*
  * O pendente de cada lote `s`, a conta de `ExternalLot.pending` (no contrato por conclusão, enviado − devolvidas; senão, o
- * saldo com o terceiro, enviado − devolvidas − perdas + complementos), lido pela chave do lote: a view
+ * saldo com o terceiro, enviado − devolvidas − perdas + complementos; o lote por conclusão já liberado, inclusive o encerrado com
+ * a perda, não tem pendente), lido pela chave do lote: a view
  * `external_lot_balance` soma os retornos da tabela inteira antes de filtrar a fábrica. É a única cópia da conta no SQL.
  */
 private const val OF_LOT = "plant_id=s.plant_id and shipment_id=s.id"
 private const val DELIVERED = "(select coalesce(sum(returned),0) from external_return where $OF_LOT)"
 private const val LOST = "(select coalesce(sum(lost),0) from external_return where $OF_LOT)"
 private const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
-private const val PENDING = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
+private const val BALANCE = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
+private const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
 
 @Repository
 class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
@@ -128,7 +130,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             Money.of(row.getBigDecimal("unit_price")), stored<ContractUnit>(row.getString("contract_unit")),
             row.getObject("release_date", LocalDate::class.java), emptyList(), emptyList(), row.getLong("plant_lot_number"),
             row.getBoolean("release_on_completion"), if (material != null && unit != null) ReturnTarget(material, unit) else null,
-            row.getObject("step_index", Int::class.javaObjectType),
+            row.getObject("step_index", Int::class.javaObjectType), row.getObject("release_event", UUID::class.java),
         )
     }
 

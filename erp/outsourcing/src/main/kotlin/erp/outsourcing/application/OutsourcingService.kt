@@ -2,6 +2,7 @@ package erp.outsourcing.application
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.outsourcing.api.LotClosed
 import erp.outsourcing.api.LotDispatched
 import erp.outsourcing.api.LotReturned
 import erp.outsourcing.api.LotSupplemented
@@ -147,7 +148,7 @@ data class Shipment(
     }
 }
 
-/** Envio de peças ou kits a terceiros, devoluções, perdas e complementos, sempre sob o bloqueio da OS. */
+/** Envio de peças ou kits a terceiros, devoluções, perdas, complementos e encerramento com a perda, sempre sob o bloqueio da OS. */
 @Service
 class OutsourcingService(
     private val lots: ExternalLotRepository,
@@ -239,6 +240,20 @@ class OutsourcingService(
         lot.requireAccepts(supplement, order) { orders.waitingAt(plant, order.id, lot.pieceIndex, it) }
         lots.insert(plant, shipment, supplement, actor)
         events.publishEvent(LotSupplemented(plant, shipment, supplement.quantity))
+        return Shipment.of(lots.lots(plant, shipment).single(), order)
+    }
+
+    /**
+     * Encerra o lote com a perda (Terceiro dia, Q1-11): libera em [today] pelas peças devolvidas. A repetição do mesmo comando
+     * devolve o lote como ficou, sem publicar de novo.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun close(plant: PlantId, shipment: UUID, event: UUID, today: LocalDate): Shipment {
+        val (lot, order) = locked(plant, shipment)
+        if (lot.hasClosed(event)) return Shipment.of(lot, order)
+        val closed = lot.closeWithLoss(today, event)
+        lots.release(plant, shipment, today, event)
+        events.publishEvent(LotClosed(plant, shipment, closed.delivered))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }
 
