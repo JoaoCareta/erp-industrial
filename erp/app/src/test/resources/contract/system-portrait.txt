@@ -442,6 +442,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|26|V26__s
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|27|V27__purchasing_material_price_follows_item.sql|-136701669
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|28|V28__stock_piece_movement_author.sql|-1287416318
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|29|V29__outsourcing_shipment_step.sql|263149594
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|30|V30__stock_separation_held_and_assembled_before.sql|-1309734772
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -937,7 +938,6 @@ class|erp.production.api.ExcessDestination
 class|erp.production.api.Execution
 class|erp.production.api.ExternalKitBacklog
 class|erp.production.api.FinishedBalance
-class|erp.production.api.FinishedBalance$Companion
 class|erp.production.api.InternalCostGate
 class|erp.production.api.KitReceiving
 class|erp.production.api.KitsReceived
@@ -963,6 +963,7 @@ class|erp.production.api.ProductionOrders$DefaultImpls
 class|erp.production.api.ProtectedField
 class|erp.production.api.ReceiptRecounted
 class|erp.production.api.RecountResolved
+class|erp.production.api.SeparableOrder
 class|erp.production.api.SeparationRoute
 class|erp.production.api.StageCard
 class|erp.production.api.StageHourlyRates
@@ -1003,6 +1004,8 @@ class|erp.production.application.ProductionVisibilityKt
 class|erp.production.application.ReceiptLine
 class|erp.production.application.ReceiptLine$Companion
 class|erp.production.application.ReceiptService
+class|erp.production.application.ReceiptServicesKt
+class|erp.production.application.ReceiptTotals
 class|erp.production.application.RecountRepository
 class|erp.production.application.RecountRequest
 class|erp.production.application.RecountService
@@ -1404,6 +1407,7 @@ resource|db/erp/V27__purchasing_material_price_follows_item.sql|766b772e41b0c5f0
 resource|db/erp/V28__stock_piece_movement_author.sql|5515689b173f4b359778a266f9a4a470cc67d83157c82e8c7ae298c1ca340af4
 resource|db/erp/V29__outsourcing_shipment_step.sql|c9620a868ebe2d26a2779899d28ad3a0c4b6fb5718e24e8837d9534ffc0d369c
 resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191cc89a808d839b3e0cf10b2e9f70
+resource|db/erp/V30__stock_separation_held_and_assembled_before.sql|9f76523b816edf6e3598e9b56f56752230a96f14b09fa99a1ba63028e2425c4b
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
