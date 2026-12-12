@@ -3103,9 +3103,10 @@ class ProductionOrderTest @Autowired constructor(
         val planning = "/api/units/$plant/planning/replenishment?material=$material&from=2026-06-01&until=2027-05-31"
         assertTrue(get("$planning&basis=available&threshold=11")["reorder"].booleanValue())
         assertTrue(get("$planning&basis=physical&threshold=10")["reorder"].booleanValue())
-        assertTrue(
-            get("/api/units/$plant/planning/replenishment?material=${plate()}&from=2026-11-01&until=2026-11-07")["reorder"].booleanValue(),
-        )
+        // Terceiro dia, T2-02: sem limite, 0 contra 0 é saldo suficiente, como no Resumo semanal; o limite 0 digitado repõe.
+        val empty = "/api/units/$plant/planning/replenishment?material=${plate()}&from=2026-11-01&until=2026-11-07"
+        assertFalse(get(empty)["reorder"].booleanValue())
+        assertTrue(get("$empty&threshold=0")["reorder"].booleanValue())
         assertFalse(get("$planning&threshold=9")["reorder"].booleanValue())
         for (offset in listOf(-1081, 1081)) get("$planning&offset=$offset", 400)
         get("$planning&basis=other&threshold=1", 400)

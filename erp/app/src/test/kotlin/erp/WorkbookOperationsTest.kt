@@ -187,8 +187,11 @@ class WorkbookOperationsTest @Autowired constructor(
         assertEquals(quantity("9!F5"), empty["consumed"].stringValue())
         assertFalse(empty["reorder"].booleanValue())
         assertTrue(get("dashboard/current/materials")["rows"].isEmpty)
-        // The historical sheet's <= comparison remains reproducible in the explicit date simulation.
-        assertTrue(get("planning/replenishment?material=$paint&from=2026-11-01&until=2026-11-07&basis=physical")["reorder"].booleanValue())
+        // Terceiro dia, T2-02: without a threshold the date simulation follows the weekly summary (0 against 0 is enough
+        // stock); the sheet's <= comparison (9!G5 "REPOR") is reproduced when the period consumption is typed as the threshold.
+        val simulation = "planning/replenishment?material=$paint&from=2026-11-01&until=2026-11-07&basis=physical"
+        assertFalse(get(simulation)["reorder"].booleanValue())
+        assertTrue(get("$simulation&threshold=${quantity("9!F5")}")["reorder"].booleanValue())
     }
 
     @Test fun materializedCapacityMatchesTheFiveZeroBinsInTheSource() {

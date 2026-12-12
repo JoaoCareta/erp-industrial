@@ -94,6 +94,13 @@ describe("montagem", () => {
       "Conferidos 2 · Perdidos no roteiro 1",
       "2 aguardando conferência",
     ]);
+    // Terceiro dia, T2-04: os números grandes com separador de milhar, como o resto do sistema mostra.
+    expect(missingText(4000000)).toBe("Faltam 4.000.000 peças");
+    const big = { id: "s", quantity: 1000000, consumed: 2001, cancelled: false, lost: 1000 };
+    expect([separationChecks(big), separationState(big)]).toEqual([
+      "Conferidos 1.001 · Perdidos no roteiro 1.000",
+      "997.999 aguardando conferência",
+    ]);
   });
 });
 

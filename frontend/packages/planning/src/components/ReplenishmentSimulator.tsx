@@ -8,7 +8,7 @@ import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths, type ReplenishmentResult } from "../api";
 
-/** Sem limite digitado, o limite é o consumo do período; "Repor" e "Saldo suficiente" como no resumo semanal (A2-32). */
+/** Sem limite digitado, repõe com o saldo abaixo do consumo do período, como o resumo semanal (T2-02); com limite, até ele. */
 function Result({ value, threshold }: Readonly<{ value: ReplenishmentResult; threshold: string | null }>) {
   const shown = (quantity: string) => displayQuantity(quantity, value.unit);
   return (

@@ -49,7 +49,7 @@ export function NewOrder({ start }: Readonly<{ start?: OrderStart }>) {
         <section className="order-stage" aria-label="Criação pendente">
           <h2>{pending.productName}</h2>
           <p>
-            Ficha técnica v{pending.data.version} · {integerFormat.format(pending.data.quantity)}{" "}
+            Ficha técnica V{pending.data.version} · {integerFormat.format(pending.data.quantity)}{" "}
             {pending.unit ?? lotUnit({ quantity: pending.data.quantity })}
           </p>
           <button className="order-action" type="button" disabled={busy} onClick={() => void send(pending)}>
@@ -154,7 +154,7 @@ function OrderForm({
             <option value="">Escolha uma versão</option>
             {revisions.map((p) => (
               <option key={p.version} value={p.version}>
-                Ficha técnica v{p.version}
+                Ficha técnica V{p.version}
               </option>
             ))}
           </select>

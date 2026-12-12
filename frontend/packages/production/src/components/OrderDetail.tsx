@@ -30,7 +30,7 @@ function Summary({ order }: Readonly<{ order: Order }>) {
         <div className="order-subtitle">
           <strong className="order-number">{orderNumber(order.number)}</strong>
           <span>{order.productCode}</span>
-          <span>Ficha técnica v{order.version}</span>
+          <span>Ficha técnica V{order.version}</span>
         </div>
       </div>
       <div className="order-lot">

@@ -87,7 +87,7 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await button("Voltar para ordens").click();
   await page.getByRole("button", { name: new RegExp(orderNumber + "\\b") }).click();
   await page.emulateMedia({ media: "print" });
-  await expect(page.getByText("Ficha técnica v1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ficha técnica V1", { exact: true })).toBeVisible();
   await expect(
     page
       .locator(".print-routing tbody tr")
@@ -406,7 +406,7 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await report({ pieceIndex: 1, stepIndex: 1, quantity: 10 });
   await page.reload();
   await button("Kanban").click();
-  await expect(card("Concluído")).toContainText("10 concluídas");
+  await expect(card("Concluído")).toContainText("10 kits concluídos");
   await button("Ordens de produção").click();
   await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
   await button("Conferir kits").click();
@@ -450,6 +450,13 @@ test("o excedente do corte vai para o estoque e a OS liberada antes o recebe na 
     ).toBeVisible();
     await page.getByRole("radio", { name: "Vai para o estoque", exact: true }).check();
     await button("Registrar apontamento").click();
+    // Terceiro dia, T2-06: o excedente que nasce no corte pede confirmação antes de gravar.
+    await expect(
+      page.getByText("Você informou 105 peças: 100 do lote e 5 de excedente para o estoque. Confirma?", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await button("Confirmar apontamento").click();
     await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
     await expect(history.getByText("100 peças + 5 excedente · estoque", { exact: true })).toBeVisible();
   });

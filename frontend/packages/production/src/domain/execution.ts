@@ -172,8 +172,12 @@ export function prefilledConsumption(step: StepProgress, pieces: number): Planne
 /**
  * Dia na fábrica, A2-16: o consumo real acima do dobro do previsto pede confirmação antes de gravar, sem bloquear: "2 GL de
  * Tinta é mais que o dobro do previsto, 0,03 GL. Confirma?". O material sem previsto (o incluído) não tem com o que comparar.
+ * O aviso do excedente que nasce ([excess], terceiro dia, T2-06) vem antes, na mesma pergunta.
  */
-export function overrunQuestion(lines: { name: string; unitCode: string; planned?: string; real: string }[]): string {
+export function overrunQuestion(
+  lines: { name: string; unitCode: string; planned?: string; real: string }[],
+  excess = "",
+): string {
   const over = lines.flatMap(({ name, unitCode, planned, real }) => {
     const typed = parseDecimal(real);
     if (!planned || typed === null || micros(typed) <= DOUBLE * micros(planned)) return [];
@@ -186,7 +190,8 @@ export function overrunQuestion(lines: { name: string; unitCode: string; planned
         ".",
     ];
   });
-  return over.length ? over.join(" ") + " Confirma?" : "";
+  const sentences = [excess, ...over].filter(Boolean);
+  return sentences.length ? sentences.join(" ") + " Confirma?" : "";
 }
 
 /** O consumo real digitado de cada material, zero incluído, ou a recusa do primeiro valor fora do formato. */

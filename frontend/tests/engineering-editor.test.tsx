@@ -407,8 +407,9 @@ test("a etapa sem setor pede setor e a ficha só publica com setor", async () =>
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
-  expect(card("corte").getByRole("alert").textContent).toBe("Escolha o setor da etapa corte");
-  expect(screen.getAllByText("Escolha o setor da etapa corte")).toHaveLength(1);
+  // Terceiro dia, T2-01: o pedido termina com ponto final, como toda recusa.
+  expect(card("corte").getByRole("alert").textContent).toBe("Escolha o setor da etapa corte.");
+  expect(screen.getAllByText("Escolha o setor da etapa corte.")).toHaveLength(1);
   expect(sector().getAttribute("aria-invalid")).toBe("true");
   expect(document.activeElement).toBe(sector());
   expect(write).not.toHaveBeenCalled();

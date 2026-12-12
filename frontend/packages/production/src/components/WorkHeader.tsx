@@ -30,7 +30,7 @@ export function WorkHeader({ work, target }: Readonly<{ work: Execution; target:
             <span>{orderNumber(work.number)}</span>
           )}
           <span>{work.productName}</span>
-          <span>Ficha técnica v{work.version}</span>
+          <span>Ficha técnica V{work.version}</span>
         </div>
       </div>
       <div className="order-lot">

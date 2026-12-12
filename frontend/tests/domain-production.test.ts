@@ -17,9 +17,11 @@ import {
   cardCount,
   excessNote,
   excessRoute,
+  excessWarning,
   fromStockNote,
   lostAmount,
   pendingCounts,
+  reversalText,
   splitReport,
 } from "../packages/production/src/domain/excess";
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
@@ -525,7 +527,8 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(splitReport(painting, null, 103, 2)).toEqual({ quantity: 100, lost: 0, excess: 3, excessLost: 2 });
     expect(splitReport(painting, null, 98, 4)).toEqual({ quantity: 98, lost: 2, excess: 0, excessLost: 2 });
     expect(splitReport(painting, null, 105, 0)).toEqual({ quantity: 100, lost: 0, excess: 5, excessLost: 0 });
-    expect(splitReport(painting, null, 100, 6)).toBe("Excedente acima do disponível nesta etapa (5)");
+    // Terceiro dia, T2-14: os avisos do Kanban terminam com ponto final.
+    expect(splitReport(painting, null, 100, 6)).toBe("Excedente acima do disponível nesta etapa (5).");
     expect(splitReport(step("0", "5"), null, 2, 1)).toEqual({ quantity: 0, lost: 0, excess: 2, excessLost: 1 });
     const whole = "Informe peças concluídas ou perdidas como quantidade inteira, somando até ";
     expect(splitReport(step("100"), null, 101, 0)).toBe(whole + "100 (saldo da etapa).");
@@ -568,6 +571,61 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     );
   });
 
+  /**
+   * Terceiro dia, T2-06: as peças além do saldo da primeira etapa nascem excedente, e a tela diz antes de gravar o que fica no
+   * lote e para onde vai o excedente.
+   */
+  test("o aviso do excedente que nasce diz o lote, o excedente e o destino", () => {
+    const counts = { quantity: 20, lost: 0, excess: 20, excessLost: 0 };
+    const last = { lot: 20, last: true, next: null, choice: null };
+    expect(excessWarning(counts, last)).toBe("Você informou 40 peças: 20 do lote e 20 de excedente para o estoque.");
+    const cut = { lot: 20, last: false, next: "Limpeza", choice: "next" as const };
+    expect(excessWarning({ ...counts, lost: 1, quantity: 19, excess: 1000 }, cut)).toBe(
+      "Você informou 1.020 peças: 20 do lote e 1.000 de excedente para Limpeza.",
+    );
+    expect(excessWarning(counts, { ...cut, next: null })).toMatch(/de excedente para a próxima etapa\.$/);
+    expect(excessWarning(counts, { ...cut, choice: "stock" })).toMatch(/de excedente para o estoque\.$/);
+    expect(excessWarning({ ...counts, excess: 2, excessLost: 1 }, last)).toBe(
+      "Você informou 23 peças: 20 do lote, 2 de excedente para o estoque e 1 de excedente perdida.",
+    );
+    expect(excessWarning({ ...counts, excess: 0, excessLost: 2 }, last)).toBe(
+      "Você informou 22 peças: 20 do lote e 2 de excedente perdidas.",
+    );
+    expect(excessWarning({ quantity: 0, lost: 0, excess: 1, excessLost: 0 }, last)).toBe(
+      "Você informou 1 peça: 0 do lote e 1 de excedente para o estoque.",
+    );
+    // Sem excedente, sem contagem válida ou fora da primeira etapa (onde ele não nasce), nada.
+    expect(excessWarning({ ...counts, excess: 0 }, last)).toBe("");
+    expect(excessWarning(null, last)).toBe("");
+    expect(excessWarning(counts, { ...last, lot: null })).toBe("");
+  });
+
+  /**
+   * Terceiro dia, T2-07: o estorno devolve à etapa o lote do apontamento; o excedente volta à etapa aonde chegou, e na
+   * primeira, onde nasceu, ele se desfaz: a janela não diz mais que 40 voltam quando a etapa volta a ter 20.
+   */
+  test("o aviso do estorno separa o lote do excedente", () => {
+    const report = { pieceIndex: 0, stepIndex: 0, quantity: 20, consumption: [] };
+    expect(reversalText(report)).toBe("O estorno devolve 20 peças à etapa e o consumo ao estoque.");
+    expect(reversalText({ ...report, quantity: 0, lost: 1 })).toBe(
+      "O estorno devolve 1 peça à etapa e o consumo ao estoque.",
+    );
+    expect(reversalText({ ...report, excess: 20 })).toBe(
+      "O estorno devolve 20 peças à etapa, desfaz o excedente de 20 peças e devolve o consumo ao estoque.",
+    );
+    expect(reversalText({ ...report, quantity: 0, excess: 3, excessLost: 1 })).toBe(
+      "O estorno desfaz o excedente de 4 peças e devolve o consumo ao estoque.",
+    );
+    expect(reversalText({ ...report, quantity: 0, excessLost: 1 })).toBe(
+      "O estorno desfaz o excedente de 1 peça e devolve o consumo ao estoque.",
+    );
+    const later = { ...report, stepIndex: 1, quantity: 1000, lost: 2, excess: 5 };
+    expect(reversalText(later)).toBe("O estorno devolve 1.002 peças e 5 de excedente à etapa e o consumo ao estoque.");
+    expect(reversalText({ ...later, quantity: 0, lost: 0, excessLost: 1 })).toBe(
+      "O estorno devolve 6 de excedente à etapa e o consumo ao estoque.",
+    );
+  });
+
   const card = (available: string, excess: string, finished = false) => {
     const painting = { ...step(available, excess), completed: "40" };
     const piece = { pieceIndex: 0, name: "A", total: "100", steps: [painting] };
@@ -607,6 +665,16 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     };
     expect(lanesFor([order])[0].cards).toHaveLength(1);
     expect(lanesFor([{ ...order, pieces: [card("0", "0").piece] }])[0].cards).toHaveLength(0);
+  });
+
+  /** Terceiro dia, T2-15: em Concluído, o cartão do roteiro do produto conta kits, e não "concluídas" como as peças. */
+  test("o cartão do kit em Concluído diz kits concluídos", () => {
+    const done = card("0", "0", true);
+    const kit = { ...done, piece: { ...done.piece, product: true }, step: { ...done.step, completed: "19" } };
+    expect(cardCount(kit)).toBe("19 kits concluídos");
+    expect(cardCount({ ...kit, step: { ...kit.step, completed: "1" } })).toBe("1 kit concluído");
+    expect(cardCount({ ...kit, step: { ...kit.step, completed: "1000" } })).toBe("1.000 kits concluídos");
+    expect(cardCount({ ...done, step: { ...done.step, completed: "19" } })).toBe("19 concluídas");
   });
 
   test("peças do estoque aparecem como do estoque", () => {

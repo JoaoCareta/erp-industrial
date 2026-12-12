@@ -5317,7 +5317,7 @@
             "schema": {
               "type": "number"
             },
-            "description": "Omitir para comparar com o consumo do período, inclusive na igualdade."
+            "description": "Omitir para repor só com o saldo abaixo do consumo do período (0 contra 0 é saldo suficiente); informado, repõe com o saldo igual ou abaixo dele."
           },
           {
             "name": "offset",

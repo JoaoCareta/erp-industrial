@@ -3,6 +3,7 @@ import { parseDecimal, typedDecimal } from "@erp/shared/domain/decimal";
 import {
   countLabels,
   excessRoute,
+  excessWarning,
   refusedCounts,
   splitReport,
   type CountField,
@@ -94,13 +95,15 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
   ];
   const sent = lines.filter((line) => line.materialId in edited || added.includes(line.materialId));
   const consumption = typedConsumption(sent);
-  const question = typeof consumption === "string" ? "" : overrunQuestion(sent);
+  // Terceiro dia, T2-06: o excedente que nasce na primeira etapa pede confirmação, com o destino que ele vai ter.
+  const warning = excessWarning(counts, { lot, ...route, choice });
+  const question = typeof consumption === "string" ? "" : overrunQuestion(sent, warning);
   const { counted, refused } = marked(error, { split, consumption, typed: { pieces, losses }, sent });
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (typeof split === "string") return setError(split);
     const asks = split.excess > 0 && !route.last && !subproduct;
-    if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque");
+    if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque.");
     if (typeof consumption === "string") return setError(consumption);
     if (question !== asked) {
       setAsked(question);

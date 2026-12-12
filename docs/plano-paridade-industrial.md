@@ -109,7 +109,7 @@ O solicitante do projeto aprovou no chat da auditoria a paridade para os seis po
 
 | Área | Regra aplicada e exemplo reproduzível |
 |---|---|
-| Estoque / PCP | Na consulta padrão, o físico igual ou inferior ao consumo desde domingo aciona reposição, inclusive 0 contra 0 (aba 9, F:G). Período, limite e saldo disponível continuam acessíveis para simulações explícitas. |
+| Estoque / PCP | Na consulta padrão, o físico igual ou inferior ao consumo desde domingo aciona reposição, inclusive 0 contra 0 (aba 9, F:G). Período, limite e saldo disponível continuam acessíveis para simulações explícitas. Depois, no terceiro dia (T2-02), a simulação sem limite passou à regra do Resumo semanal (0 contra 0 não repõe); a comparação da aba 9 vale com o consumo digitado como limite. |
 | Produção / Estoque | O painel e a reposição usam o calendário da fábrica em America/Sao_Paulo. Um apontamento em 02/11 às 01h UTC e seu consumo pertencem ao turno de 01/11 às 22h. Ambos os registros usam o mesmo instante. |
 | Produção externa / Estoque | Na remessa, o ERP associa o material ativo de mesmo nome da peça dentro do grupo (aba 9, C). O vínculo fixa o identificador e a unidade. Dois materiais candidatos exigem resolver a ambiguidade. Cada retorno credita apenas as peças devolvidas, na transação da remessa. Devolver seis com saldo dez resulta em 16, inclusive após reenvio. |
 | Engenharia / Estoque | Ficha e estoque compartilham a precisão de até seis casas decimais e 12 dígitos inteiros. Isso representa 0,13333 e 0,0164 da BOM. A ficha recusa 0,0000001 por kit. A criação da OS também valida o total do lote antes de gravá-lo. |

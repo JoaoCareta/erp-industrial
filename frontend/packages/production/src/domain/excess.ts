@@ -1,7 +1,7 @@
 import { pluralOf } from "@erp/shared/domain/plural";
 import { INT_MAX } from "@erp/shared/commands/intent";
 import { integerFormat } from "@erp/shared/format/quantity";
-import type { Execution, PieceProgress, ReportData, StageReport, StepProgress } from "./execution";
+import type { Execution, ExcessTo, PieceProgress, ReportData, StageReport, StepProgress } from "./execution";
 import type { Card } from "./kanban";
 
 /** As contagens de um apontamento: o lote (`quantity`, `lost`) e o excedente além dele (`excess`, `excessLost`). */
@@ -53,9 +53,55 @@ export function splitReport(
     excessLost: lost - lotLost,
   };
   if (counts.excess + counts.excessLost <= extra) return counts;
-  if (lot === null) return `Excedente acima do disponível nesta etapa (${extra})`;
+  if (lot === null) return `Excedente acima do disponível nesta etapa (${extra}).`;
   // Dia na fábrica, A2-17: na primeira etapa, a recusa diz antes quantas a pessoa informou e quantas a etapa tem.
   return `Você informou ${amount(total)} peças, mas só há ${amount(available)} nesta etapa (e até mais ${amount(lot)} de excedente, o lote da peça).`;
+}
+
+/** O padrão do ListFormat é a conjunção longa: "a, b e c". */
+const list = new Intl.ListFormat("pt-BR");
+
+/** Onde nasce o excedente ([lot], o lote da peça na primeira etapa; nulo nas outras) e para onde ele vai. */
+type ExcessBirth = { lot: number | null; last: boolean; next: string | null; choice: ExcessTo | null };
+
+/**
+ * Terceiro dia, T2-06: as peças além do saldo da primeira etapa nascem excedente, e "40 em vez de 4" não passa calado. Antes de
+ * gravar, a tela diz o que fica no lote e para onde vai o excedente (o estoque, na última etapa ou por escolha; senão a etapa
+ * seguinte) e pede confirmação: "Você informou 40 peças: 20 do lote e 20 de excedente para o estoque."; sem excedente que
+ * nasça, nada.
+ */
+export function excessWarning(counts: ReportCounts | null, { lot, last, next, choice }: ExcessBirth): string {
+  if (!counts || lot === null || (!counts.excess && !counts.excessLost)) return "";
+  const { quantity, lost, excess, excessLost } = counts;
+  const to = last || choice === "stock" ? "o estoque" : (next ?? "a próxima etapa");
+  const total = quantity + lost + excess + excessLost;
+  const parts = [amount(quantity + lost) + " do lote"];
+  if (excess) parts.push(amount(excess) + " de excedente para " + to);
+  if (excessLost) parts.push(amount(excessLost) + " de excedente " + pluralOf(excessLost, "perdida", "perdidas"));
+  return "Você informou " + amount(total) + " " + pluralOf(total, "peça", "peças") + ": " + list.format(parts) + ".";
+}
+
+/** `1 peça`, `20 peças`. */
+const pieces = (n: number) => amount(n) + " " + pluralOf(n, "peça", "peças");
+
+/**
+ * Terceiro dia, T2-07: o que o estorno faz com as peças do apontamento. O lote (concluídas e perdidas) volta à etapa; o
+ * excedente volta à etapa aonde chegou, mas na primeira, onde nasceu, ele se desfaz: "O estorno devolve 20 peças à etapa,
+ * desfaz o excedente de 20 peças e devolve o consumo ao estoque.".
+ */
+export function reversalText({ stepIndex, quantity, lost = 0, excess = 0, excessLost = 0 }: ReportData): string {
+  const lot = quantity + lost;
+  const extra = excess + excessLost;
+  if (stepIndex > 0 || !extra) {
+    const back = [lot ? pieces(lot) : "", extra ? amount(extra) + " de excedente" : ""].filter(Boolean);
+    return "O estorno devolve " + list.format(back) + " à etapa e o consumo ao estoque.";
+  }
+  const undone = lot ? ["devolve " + pieces(lot) + " à etapa"] : [];
+  return (
+    "O estorno " +
+    list.format([...undone, "desfaz o excedente de " + pieces(extra), "devolve o consumo ao estoque"]) +
+    "."
+  );
 }
 
 /**
@@ -75,10 +121,16 @@ export function cardAmount({ step, finished }: Card): string {
   return amount(step.available) + (excess === "0" ? "" : " + " + amount(excess) + " excedente");
 }
 
-/** `1 disponível`, `100 + 5 excedente disponíveis`, `1 concluída`: o [cardAmount] com a palavra no número certo. */
+/**
+ * `1 disponível`, `100 + 5 excedente disponíveis`, `1 concluída`: o [cardAmount] com a palavra no número certo; o kit
+ * concluído diz o nome, `19 kits concluídos` (terceiro dia, T2-15).
+ */
 export function cardCount(card: Card): string {
   const { step, finished } = card;
-  if (finished) return cardAmount(card) + " " + pluralOf(Number(step.completed), "concluída", "concluídas");
+  const done = Number(step.completed);
+  if (finished && card.piece.product)
+    return cardAmount(card) + " " + pluralOf(done, "kit concluído", "kits concluídos");
+  if (finished) return cardAmount(card) + " " + pluralOf(done, "concluída", "concluídas");
   const one = step.available === "1" && (step.excess ?? "0") === "0";
   return cardAmount(card) + (one ? " disponível" : " disponíveis");
 }
