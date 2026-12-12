@@ -146,6 +146,7 @@
         "columns": [
           "Devolvido aproveitável",
           "Disponível",
+          "Em disputa por recontagem",
           "Expedido",
           "Físico",
           "Inicial",
@@ -329,6 +330,7 @@
         "columns": [
           "Devolvido aproveitável",
           "Disponível",
+          "Em disputa por recontagem",
           "Expedido",
           "Físico",
           "Inicial",
