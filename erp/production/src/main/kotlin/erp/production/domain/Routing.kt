@@ -255,7 +255,7 @@ object RoutingProgress {
         val after = reports.map { if (it.requestId == report) it.copy(reversed = true) else it }
         val covered = balances(order, after).flatten().all { it.available >= 0 && it.excessAvailable >= 0 }
         ensureNoConflict(covered && unchecked(finished(order, after) + readyExcess(order, after)) >= 0) {
-            "As peças deste apontamento já seguiram no roteiro"
+            (if (target.pieceIndex == order.pieces.size) "Os kits" else "As peças") + " deste apontamento já seguiram no roteiro"
         }
         val newer = reports.takeWhile { it.requestId != report }
         ensureNoConflict(newer.none { !it.reversed && it.pieceIndex == target.pieceIndex && it.stepIndex == target.stepIndex }) {

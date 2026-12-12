@@ -27,6 +27,10 @@ function stageOf(work: Execution, report: StageReport) {
   return { piece, step: piece?.steps.find((s) => s.stepIndex === report.stepIndex) };
 }
 
+/** Q2-04: o apontamento baixou material (o da visão do setor não traz o consumo, e a OS parcial o cita como antes). */
+const consumedBy = (work: Execution, report: StageReport) =>
+  !!work.partial || report.consumption.some((used) => Number(used.quantity) > 0);
+
 function stageName(work: Execution, report: StageReport) {
   const { piece, step } = stageOf(work, report);
   return [piece?.name, step?.name].filter(Boolean).join(" · ");
@@ -72,6 +76,8 @@ export function StageHistory({ work, target, reversed, notice, started, locked =
             <ReportReversal
               orderId={work.orderId}
               report={r}
+              kits={!!stageOf(work, r).piece?.product}
+              consumed={consumedBy(work, r)}
               done={reversed}
               start={start}
               refused={(text) => setRefusal({ id: r.requestId, text, work })}

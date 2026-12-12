@@ -626,6 +626,28 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     );
   });
 
+  /**
+   * Terceiro dia, Q2-04: o roteiro do produto conta kits, e o consumo ao estoque só entra no aviso quando o apontamento baixou
+   * material (a visão do setor não traz o consumo).
+   */
+  test("o aviso do estorno do roteiro do produto diz kits e só cita o consumo que houve", () => {
+    const report = { pieceIndex: 1, stepIndex: 0, quantity: 10, consumption: [] };
+    expect(reversalText(report, true, false)).toBe("O estorno devolve 10 kits à etapa.");
+    expect(reversalText({ ...report, quantity: 0, lost: 1 }, true, false)).toBe("O estorno devolve 1 kit à etapa.");
+    expect(reversalText(report, true)).toBe("O estorno devolve 10 kits à etapa e o consumo ao estoque.");
+    const pieces = { ...report, quantity: 20 };
+    expect(reversalText(pieces, false, false)).toBe("O estorno devolve 20 peças à etapa.");
+    expect(reversalText({ ...pieces, excess: 20 }, false, false)).toBe(
+      "O estorno devolve 20 peças à etapa e desfaz o excedente de 20 peças.",
+    );
+    expect(reversalText({ ...pieces, stepIndex: 1, excess: 5 }, false, false)).toBe(
+      "O estorno devolve 20 peças e 5 de excedente à etapa.",
+    );
+    expect(reversalText({ ...pieces, quantity: 0, excess: 2 }, false, false)).toBe(
+      "O estorno desfaz o excedente de 2 peças.",
+    );
+  });
+
   const card = (available: string, excess: string, finished = false) => {
     const painting = { ...step(available, excess), completed: "40" };
     const piece = { pieceIndex: 0, name: "A", total: "100", steps: [painting] };

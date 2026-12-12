@@ -473,7 +473,7 @@ test("a etapa do produto pede e mostra kits, não peças", async () => {
   };
   const done = { ...report, requestId: "kits", pieceIndex: 1, quantity: 9, lost: 1, consumption: [] };
   const work = { ...initial, quantity: 20, pieces: [initial.pieces[0], kit], reports: [done] };
-  portal((path) => (path === board ? [work] : work));
+  portal((path) => (path === board ? [work] : work), ["production.read", "production.report", "production.correct"]);
   await click("Kanban");
   await click("OS-0001 · Casinha Branca · Montagem (produto)");
   expect(await screen.findByLabelText("Kits concluídos")).toBeTruthy();
@@ -481,6 +481,9 @@ test("a etapa do produto pede e mostra kits, não peças", async () => {
   expect(screen.queryByLabelText("Peças concluídas")).toBeNull();
   const history = screen.getByRole("region", { name: "Apontamentos da etapa" });
   expect(within(history).getByText("9 kits · 1 perdido")).toBeTruthy();
+  // Terceiro dia, Q2-04: o aviso do estorno também conta kits, e sem material baixado não cita o consumo.
+  await click("Estornar");
+  expect(screen.getByText("O estorno devolve 10 kits à etapa.")).toBeTruthy();
 });
 
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {
