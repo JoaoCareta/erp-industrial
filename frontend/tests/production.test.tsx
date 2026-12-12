@@ -386,7 +386,8 @@ test("ordem consultada usa a ficha da criação e separa consulta, criação e l
   await open();
   await click(/OS-0019/);
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
-  expect(screen.getByText("Ficha técnica v1")).toBeTruthy();
+  // Terceiro dia, T2-16: a versão da ficha com a grafia da Engenharia e do Planejamento ("V1").
+  expect(screen.getByText("Ficha técnica V1")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Liberar OS" })).toBeNull();
   await click("Voltar para ordens");
   expect(await screen.findByRole("button", { name: /OS-0019/ })).toBeTruthy();

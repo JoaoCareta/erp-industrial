@@ -109,6 +109,8 @@ test("campos liberados da etapa aparecem no cartão e no detalhe do operador sem
   expect(card.textContent).toContain("R$ 55,90");
   fireEvent.click(card);
   expect(await screen.findByText("Preço de referência · Loja", { exact: true })).toBeTruthy();
+  // Terceiro dia, T2-16: a versão da ficha com a grafia da Engenharia e do Planejamento.
+  expect(screen.getByText("Ficha técnica V1")).toBeTruthy();
   expect(screen.getByText("R$ 55,90", { exact: true })).toBeTruthy();
   // Dia na fábrica, A2-21: o preço e as comissões são da OS, num bloco próprio, e não entram na lista dos parâmetros da etapa.
   const values = screen.getByRole("region", { name: "Valores da OS" });

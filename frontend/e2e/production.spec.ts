@@ -87,7 +87,7 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await button("Voltar para ordens").click();
   await page.getByRole("button", { name: new RegExp(orderNumber + "\\b") }).click();
   await page.emulateMedia({ media: "print" });
-  await expect(page.getByText("Ficha técnica v1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ficha técnica V1", { exact: true })).toBeVisible();
   await expect(
     page
       .locator(".print-routing tbody tr")
