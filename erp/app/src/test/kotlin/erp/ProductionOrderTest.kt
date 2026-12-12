@@ -1300,6 +1300,15 @@ class ProductionOrderTest @Autowired constructor(
             db.queryForList("select target,reason from access_audit where action='purchasing.reverse' and target like ?", "$reversed/%")
                 .map { it["target"] to it["reason"] },
         )
+        // O material desativado depois da compra sai do alvo; a compra e o motivo continuam no histórico.
+        db.update("update item set active=false where id=?", material)
+        put("$first/reversal")
+        val inactive = "$plant/${first.substringAfterLast('/')}"
+        assertEquals(
+            listOf("$inactive/" to "10 $unitCode de Madeireira"),
+            db.queryForList("select target,reason from access_audit where action='purchasing.reverse' and target like ?", "$inactive/%")
+                .map { it["target"] to it["reason"] },
+        )
     }
 
     /**
