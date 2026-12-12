@@ -25,7 +25,7 @@ type Props = {
 export function StepCard({ step, handle, update, remove, all, onCatalog, children }: Readonly<Props>) {
   const sectors = useContext(SectorSteps);
   const sector = sectors.find((s) => s.id === step.sectorId);
-  const refusal = useContext(SectorCheck) && !step.sectorId ? "Escolha o setor da etapa " + step.name : "";
+  const refusal = useContext(SectorCheck) && !step.sectorId ? "Escolha o setor da etapa " + step.name + "." : "";
   const hint = useId();
   return (
     <li>
