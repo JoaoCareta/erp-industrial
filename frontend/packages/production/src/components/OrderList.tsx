@@ -24,7 +24,7 @@ function OpenCorrections() {
       <ul>
         {open.map((c) => (
           <li key={c.id}>
-            {[orderNumber(c.orderNumber), c.productName, c.prior + " → " + kits(c.counted), c.reason].join(" · ")}
+            {[orderNumber(c.orderNumber), c.productName, c.prior + " → " + kits(c.counted), c.reason].join(" · ")}{" "}
             <button onClick={() => navigate(routes.order(c.orderId))}>Conferir divergência</button>
           </li>
         ))}

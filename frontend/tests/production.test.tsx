@@ -371,6 +371,11 @@ test("a fila de divergências abre a OS correspondente", async () => {
   await open();
   // A2-27: a fila diz a OS, o produto e a quantidade, não só o motivo.
   await screen.findByText("OS-0019 · " + product.name + " · 30 → 28 kits · Conferir expedição");
+  // Terceiro dia, T2-13: o motivo e o botão têm um espaço entre eles, e não ficam colados.
+  const line = screen.getByRole("button", { name: "Conferir divergência" }).parentElement;
+  expect(line?.textContent).toBe(
+    "OS-0019 · " + product.name + " · 30 → 28 kits · Conferir expedição Conferir divergência",
+  );
   await click("Conferir divergência");
   expect(await screen.findByRole("heading", { name: product.name })).toBeTruthy();
 });
