@@ -188,7 +188,7 @@ async function costedOrder(
     (path, init) => {
       const body = init.body && JSON.parse(String(init.body));
       if (path === base) return page([order]);
-      if (path.endsWith("/closure-cost")) return { total: "280.00", unitCosts: { mdf: "5" } };
+      if (path.endsWith("/closure-cost")) return { total: "280.00", unitCosts: { mdf: "5" }, service: "12.50" };
       if (path.endsWith("/estimate")) {
         expect(body).toEqual({ unitCost: "4", source: "Ensaio de corte" });
         estimated = true;
@@ -970,8 +970,9 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
 });
 
 /**
- * Dia na fábrica, A2-23 e A2-24: o encerramento do intermediário traz o custo que o ERP calcula (R$ 280,00) e a perda digitada
- * entra nele pelo custo médio (2 PL a R$ 5,00); sem alteração, a tela não manda o valor e o servidor grava a conta exata dele.
+ * Dia na fábrica, A2-23 e A2-24: o encerramento do intermediário traz o custo que o ERP calcula (R$ 280,00, com os R$ 12,50 de
+ * serviço dos terceiros à parte no texto, R1-07) e a perda digitada entra nele pelo custo médio (2 PL a R$ 5,00); sem
+ * alteração, a tela não manda o valor e o servidor grava a conta exata dele.
  */
 test("o encerramento do intermediário traz o custo calculado com a perda, e sem alteração o servidor grava o calculado", async () => {
   await costedOrder(
@@ -980,6 +981,7 @@ test("o encerramento do intermediário traz o custo calculado com a perda, e sem
   );
   const cost = await screen.findByLabelText<HTMLInputElement>("Custo total apurado (R$)");
   await waitFor(() => expect(cost.value).toBe("280,00"));
+  expect(cost.closest(".closure-cost")?.textContent).toContain("serviço reconhecido dos terceiros (R$\u00a012,50).");
   await enter("Perda de Placa de MDF", "2");
   expect(cost.value).toBe("290,00");
   await enter("Motivo do encerramento", "Fim do lote");

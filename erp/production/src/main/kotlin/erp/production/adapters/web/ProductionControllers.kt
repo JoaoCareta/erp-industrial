@@ -50,9 +50,12 @@ data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity:
 /** O encerramento com a perda de cada material conferido, `{materialId, quantity}` (Economia). */
 data class CloseOrder(val reason: String, val totalCost: String? = null, val materials: List<JsonNode> = emptyList())
 
-/** O custo calculado do encerramento e o custo médio de cada material, em texto decimal como o dinheiro do contrato. */
-data class ClosureCostView(val total: Money, val unitCosts: Map<UUID, String>) {
-    constructor(estimate: ClosureEstimate) : this(estimate.total, estimate.unitCosts.mapValues { it.value.toString() })
+/**
+ * O custo calculado do encerramento, o custo médio de cada material, em texto decimal como o dinheiro do contrato, e o serviço
+ * dos terceiros que já está no total.
+ */
+data class ClosureCostView(val total: Money, val unitCosts: Map<UUID, String>, val service: Money) {
+    constructor(estimate: ClosureEstimate) : this(estimate.total, estimate.unitCosts.mapValues { it.value.toString() }, estimate.service)
 }
 
 /** O apontamento que o estorno desfaz. */

@@ -10,6 +10,7 @@ import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -40,7 +41,7 @@ class PartnerStepsTest {
 
     /** A OS com o terceiro na Pintura: [sent] mandadas (lote e complementos), [returned] devolvidas e [lost] perdidas lá. */
     private fun painting(sent: Long, returned: Long = 0, lost: Long = 0) =
-        order.withPartners(listOf(PartnerStep(0, 1, sent, returned, lost)))
+        order.withPartners(listOf(PartnerStep(0, 1, sent, returned, lost, Money.ZERO)))
 
     private fun step(on: ProductionOrder, reports: List<StageReport>, piece: Int = 0) = RoutingProgress.of(on, reports).pieces[piece].steps
 
@@ -96,10 +97,10 @@ class PartnerStepsTest {
      */
     @Test fun thePartnerReadsAndTheLotYieldCoverEveryPiece() {
         assertThrows<DomainError> { PartnerWork.waiting(order, listOf(cut), 3, 0) }
-        val two = order.withPartners(listOf(PartnerStep(0, 1, 4, 0, 1), PartnerStep(1, 0, 2, 0, 2)))
+        val two = order.withPartners(listOf(PartnerStep(0, 1, 4, 0, 1, Money.ZERO), PartnerStep(1, 0, 2, 0, 2, Money.ZERO)))
         assertEquals(1, PartnerWork.lost(two, 0))
         val id = UUID.randomUUID()
-        val partner = mapOf(id to listOf(PartnerStep(0, 1, 4, 3, 0), PartnerStep(0, 0, 2, 0, 0)))
+        val partner = mapOf(id to listOf(PartnerStep(0, 1, 4, 3, 0, Money.ZERO), PartnerStep(0, 0, 2, 0, 0, Money.ZERO)))
         assertEquals(listOf(StepTotal(id, 0, 1, 3)), PartnerWork.progress(partner))
         val extras = listOf(OrderPiece("Adesivo", 1, emptyList()), OrderPiece("Brinde", 0, listOf(RouteStep("Corte"))))
         assertEquals(20, LotYield.attainable(order, emptyList()))
