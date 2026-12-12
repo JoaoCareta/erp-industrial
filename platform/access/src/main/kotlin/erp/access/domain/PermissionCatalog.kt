@@ -140,10 +140,10 @@ object PermissionCatalog {
 
     val keys = options.keys
 
-    /** O módulo de cada ação que não é a consulta dele; a consulta é a primeira ação do módulo. */
-    private val consulting = modules.flatMap { module -> module.actions.drop(1).map { it.key.key to module } }.toMap()
+    /** O módulo de cada ação que não é a consulta dele e de cada campo; a consulta é a primeira ação do módulo. */
+    private val consulting = modules.flatMap { module -> (module.actions.drop(1) + module.fields).map { it.key.key to module } }.toMap()
 
-    /** O módulo cuja consulta a ação [key] exige; nulo para a própria consulta e para os campos (dia na fábrica, R1-02). */
+    /** O módulo cuja consulta a ação ou o campo [key] exige; nulo para a própria consulta (dia na fábrica, R1-02). */
     fun consultedBy(key: String): PermissionModule? = consulting[key]
 
     /** A permissão [key] vale num setor; a que não vale tem nome para a recusa. */

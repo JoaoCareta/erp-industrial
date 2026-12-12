@@ -34,8 +34,8 @@ fun validateSectorRights(rights: Collection<String>) {
 }
 
 /**
- * Dia na fábrica, R1-02: no perfil e na equipe, toda ação de um módulo vem com a consulta dele (`<módulo>.open`). Sem ela o
- * módulo não abre, e a ação prometida não vale para ninguém.
+ * Dia na fábrica, R1-02: no perfil e na equipe, toda ação e todo campo de um módulo vêm com a consulta dele (`<módulo>.open`).
+ * Sem ela o módulo não abre, e a ação ou o campo prometido não vale para ninguém.
  */
 fun validateConsultations(rights: Collection<String>) {
     for (key in rights) {

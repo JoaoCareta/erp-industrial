@@ -85,8 +85,8 @@ describe("cadastro", () => {
     expect(toggledIds(["a", "b", "c"], "b")).toEqual(["a", "c"]);
   });
 
-  /** Dia na fábrica, R1-02: a ação vem com o Consultar do módulo; sem o Consultar, as ações saem e os campos ficam. */
-  test("a ação marca o Consultar do módulo, e desmarcar o Consultar tira as ações", () => {
+  /** Dia na fábrica, R1-02: a ação e o campo vêm com o Consultar do módulo; sem o Consultar, as ações e os campos saem. */
+  test("a ação ou o campo marca o Consultar do módulo, e desmarcar o Consultar tira as ações e os campos", () => {
     const board: AccessModule = {
       id: "board",
       name: "Kanban",
@@ -97,10 +97,11 @@ describe("cadastro", () => {
     expect(toggledRight(board, ["x"], "board.report")).toEqual(["x", "board.report", "board.open"]);
     expect(toggledRight(board, ["board.open"], "board.report")).toEqual(["board.open", "board.report"]);
     expect(toggledRight(board, ["board.open", "board.report"], "board.report")).toEqual(["board.open"]);
-    expect(toggledRight(board, [], "board.data.costs")).toEqual(["board.data.costs"]);
+    expect(toggledRight(board, [], "board.data.costs")).toEqual(["board.data.costs", "board.open"]);
+    expect(toggledRight(board, ["board.open", "board.data.costs"], "board.data.costs")).toEqual(["board.open"]);
     expect(toggledRight(board, [], "board.open")).toEqual(["board.open"]);
     const all = ["board.open", "board.report", "board.reverse", "board.data.costs", "x"];
-    expect(toggledRight(board, all, "board.open")).toEqual(["board.data.costs", "x"]);
+    expect(toggledRight(board, all, "board.open")).toEqual(["x"]);
   });
 });
 
