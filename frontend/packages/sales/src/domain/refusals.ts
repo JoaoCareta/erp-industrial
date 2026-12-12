@@ -1,11 +1,20 @@
-import { counted } from "@erp/shared/domain/plural";
+import { counted, pluralOf } from "@erp/shared/domain/plural";
 import { kits } from "@erp/shared/format/quantity";
 import type { Check } from "@erp/shared/ui/entryValues";
 
 export { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
-/** A venda acima do disponível de acabados. */
-export const available = (count: number) => "Saldo de acabados insuficiente: disponível " + kits(count) + ".";
+/**
+ * A venda acima do disponível de acabados. Os kits em disputa por recontagem ([disputed]) dizem por que o físico não está todo
+ * disponível: a venda espera a recontagem da produção (Terceiro dia, T1-16).
+ */
+export const available = (count: number, disputed = 0) =>
+  "Saldo de acabados insuficiente: disponível " +
+  kits(count) +
+  (disputed > 0
+    ? "; " + kits(disputed) + " em disputa " + pluralOf(disputed, "aguarda", "aguardam") + " a recontagem da produção"
+    : "") +
+  ".";
 
 /** O inventário inicial é lançado uma vez por produto; o que já tem saldo inicial só se corrige pela administração. */
 export const openingTaken =

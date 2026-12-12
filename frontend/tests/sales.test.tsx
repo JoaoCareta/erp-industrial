@@ -697,6 +697,49 @@ test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto"
   expect(await screen.findByText("Operação recusada. Saldo de acabados insuficiente.")).toBeTruthy();
 });
 
+test("os kits em disputa por recontagem aparecem no estoque de acabados, e a venda recusada cita a disputa", async () => {
+  const balance = {
+    opening: 10,
+    produced: 19,
+    sold: 21,
+    returned: 1,
+    physical: 9,
+    reserved: 0,
+    disputed: 12,
+    available: 0,
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Kit Casinha", balance }];
+    if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  const table = await screen.findByRole("table", { name: "Estoque de acabados" });
+  const headers = within(table)
+    .getAllByRole("columnheader")
+    .map((h) => h.textContent);
+  const cells = within(table)
+    .getAllByRole("cell")
+    .map((c) => c.textContent);
+  expect(cells[headers.indexOf("Em disputa por recontagem") - 1]).toBe("12");
+  await screen.findByRole("option", { name: "Loja" });
+  for (const [label, value] of Object.entries({
+    Produto: "p",
+    Canal: "store",
+    Quantidade: "1",
+    "Preço unitário (R$)": "40",
+    Data: "2026-11-27",
+  }))
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+  expect(
+    await screen.findByText(
+      "Saldo de acabados insuficiente: disponível 0 kits; 12 kits em disputa aguardam a recontagem da produção.",
+    ),
+  ).toBeTruthy();
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
 test("o cancelamento não aceita data anterior à da venda: diz a data e marca o campo", async () => {
   const row = {
     id: "c",
