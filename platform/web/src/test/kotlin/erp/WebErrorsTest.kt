@@ -1,5 +1,6 @@
 package erp
 
+import erp.shared.kernel.DomainError
 import erp.shared.web.ErrorBody
 import erp.shared.web.ErrorHandler
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -10,13 +11,22 @@ import org.junit.jupiter.api.Test
 @Tag("unit")
 class WebErrorsTest {
     @Test fun malformedInputGetsAFixedMessage() {
-        assertEquals(ErrorBody("Dados inválidos"), ErrorHandler().invalid())
+        assertEquals(ErrorBody("Dados inválidos."), ErrorHandler().invalid())
     }
 
     /** Volta ao 10/10, 2.1: a chave única violada é um 409 de mensagem fixa, não um 500 que cita a chave. */
     @Test fun aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey() {
         val response = ErrorHandler().duplicate()
         assertEquals(409, response.statusCode.value())
-        assertEquals(ErrorBody("Já existe um cadastro com esses dados"), response.body)
+        assertEquals(ErrorBody("Já existe um cadastro com esses dados."), response.body)
+    }
+
+    /** Dia na fábrica, R1-11: toda recusa do domínio chega à tela como frase, com ponto final uma vez só. */
+    @Test fun everyRefusalEndsWithAFullStop() {
+        val handler = ErrorHandler()
+        assertEquals(ErrorBody("Login em uso."), handler.domain(DomainError.Conflict("Login em uso")).body)
+        assertEquals(ErrorBody("Setor não encontrado."), handler.domain(DomainError.NotFound("Setor não encontrado")).body)
+        val stale = "O cadastro foi alterado. Atualize a ficha."
+        assertEquals(ErrorBody(stale), handler.domain(DomainError.Invalid(stale)).body)
     }
 }

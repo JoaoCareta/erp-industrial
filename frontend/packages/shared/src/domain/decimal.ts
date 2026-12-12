@@ -1,8 +1,8 @@
 /** Casas de todo decimal digitado: dinheiro, tempo, peso, quantidade (ADR 0016), o `Limits.TYPED_SCALE` do back. */
 const TYPED_DIGITS = 2;
 
-/** A recusa do decimal com mais de duas casas, com o texto do kernel (`TYPED_DECIMALS_REFUSAL`). */
-export const TYPED_DECIMALS_REFUSAL = "Informe no máximo 2 casas decimais";
+/** A recusa do decimal com mais de duas casas, com o texto do kernel (`TYPED_DECIMALS_REFUSAL`) e o ponto final da recusa (R1-11). */
+export const TYPED_DECIMALS_REFUSAL = "Informe no máximo 2 casas decimais.";
 
 /**
  * Casas da quantidade de matéria-prima digitada numa ficha, a exceção às duas (ADR 0018): o `Limits.SHEET_QUANTITY_SCALE`
@@ -11,7 +11,7 @@ export const TYPED_DECIMALS_REFUSAL = "Informe no máximo 2 casas decimais";
 export const SHEET_QUANTITY_DIGITS = 4;
 
 /** A recusa da quantidade de matéria-prima da ficha com mais de quatro casas, com o texto do kernel (`SHEET_QUANTITY_REFUSAL`). */
-export const SHEET_QUANTITY_REFUSAL = "Informe no máximo 4 casas decimais";
+export const SHEET_QUANTITY_REFUSAL = "Informe no máximo 4 casas decimais.";
 
 /** A recusa de casas a mais em [places]: a da quantidade de matéria-prima da ficha ou a de todo o resto. */
 const placesRefusal = (places: number) =>

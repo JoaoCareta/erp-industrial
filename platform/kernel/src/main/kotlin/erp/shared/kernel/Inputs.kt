@@ -97,6 +97,9 @@ object Text {
         return text
     }
 
+    /** A recusa como frase da tela, com ponto final (Dia na fábrica, R1-11); a que já termina com pontuação fica como está. */
+    fun sentence(text: String): String = if (text.endsWith('.') || text.endsWith('!') || text.endsWith('?')) text else "$text."
+
     /** A lista de uma mensagem como a frase a escreve: "a", "a e b", "a, b e c". */
     fun series(items: List<String>): String =
         if (items.size > 1) items.dropLast(1).joinToString(", ") + " e " + items.last() else items.joinToString()

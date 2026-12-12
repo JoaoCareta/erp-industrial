@@ -471,16 +471,20 @@ test("a busca recusada mostra o motivo do servidor junto do filtro, e o resto de
   const long = "x".repeat(101);
   const api = vi.fn(async (path: string) => {
     if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
-    if (path.startsWith("sales?q=")) throw new ApiError(400, "Busque com até 100 caracteres");
+    if (path.startsWith("sales?q=")) throw new ApiError(400, "Busque com até 100 caracteres.");
     return path === "sales" ? { items: [], next: null } : [];
   });
   renderWithPlant(<SalesPage />, { api, actions: seller });
   const filter = await screen.findByLabelText("Filtrar por produto, canal ou data");
   fireEvent.change(filter, { target: { value: long } });
-  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres.");
   expect(screen.getByLabelText<HTMLInputElement>("Filtrar por produto, canal ou data").value).toBe(long);
+  // Dia na fábrica, R1-11: a busca recusada fica marcada, como em Compras, até a busca valer de novo.
+  expect(filter.getAttribute("aria-invalid")).toBe("true");
   expect(screen.getByRole("table", { name: "Estoque de acabados" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  fireEvent.change(filter, { target: { value: "Vila" } });
+  await waitFor(() => expect(filter.getAttribute("aria-invalid")).toBe("false"));
 });
 
 test("a expedição de 1 kit diz cada número no singular", async () => {

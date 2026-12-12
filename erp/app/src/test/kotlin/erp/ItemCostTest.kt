@@ -147,8 +147,8 @@ class ItemCostTest @Autowired constructor(
             assertEquals("""[{"name":"Pintura","minutes":"10","rate":"30.00","amount":"5.00"}]""", cost["stages"].toString())
             assertTrue(cost["missing"].isEmpty)
         }
-        assertEquals("Confira o método de preço", cost("method=media", status = 400)["error"].stringValue())
-        assertEquals("Ficha publicada ausente", cost("method=last", status = 404, item = raw.id)["error"].stringValue())
+        assertEquals("Confira o método de preço.", cost("method=media", status = 400)["error"].stringValue())
+        assertEquals("Ficha publicada ausente.", cost("method=last", status = 404, item = raw.id)["error"].stringValue())
     }
 
     /** O rascunho salvo mostra o custo antes de publicar; a ficha publicada continua com o custo dela. */
@@ -165,7 +165,7 @@ class ItemCostTest @Autowired constructor(
         assertTrue(cost["total"].isNull)
         assertEquals("""[{"gap":"price","name":"Primer"}]""", cost["missing"].toString())
         assertEquals("49.10", cost("method=last")["cost"]["total"].stringValue())
-        assertEquals("Rascunho ausente", cost("method=last&draft=${UUID.randomUUID()}", status = 404)["error"].stringValue())
+        assertEquals("Rascunho ausente.", cost("method=last&draft=${UUID.randomUUID()}", status = 404)["error"].stringValue())
     }
 
     /** Sem R$/hora da etapa o custo fica indeterminado, nunca zero; sem o campo de custos, a rota nem lê os preços. */
@@ -191,7 +191,7 @@ class ItemCostTest @Autowired constructor(
         send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
         publish()
         val refused = send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "45"), 409)
-        val calculated = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado"
+        val calculated = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado."
         assertEquals(calculated, refused["error"].stringValue())
         send("$units/purchases/prices/${raw.id}", mapOf("unitPrice" to "39.60"))
     }

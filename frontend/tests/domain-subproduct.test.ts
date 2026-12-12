@@ -83,9 +83,9 @@ describe("ficha do subproduto no editor", () => {
       lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0.0038", step: "" }],
       steps: [pintura(1.01)],
     });
-    const typed = "Informe no máximo 2 casas decimais";
+    const typed = "Informe no máximo 2 casas decimais.";
     const perUnit = (text: string) => ({ ...editor, lines: [{ ...editor.lines[0], perUnit: text }] });
-    expect(() => toSubproductSheet(perUnit("0,00375"))).toThrow("Informe no máximo 4 casas decimais");
+    expect(() => toSubproductSheet(perUnit("0,00375"))).toThrow("Informe no máximo 4 casas decimais.");
     expect(toJson(toSubproductSheet(perUnit("0,0037")))).toContain('"perUnit":0.0037');
     expect(() => toSubproductSheet({ ...editor, steps: [pintura(7.125)] })).toThrow(typed);
   });

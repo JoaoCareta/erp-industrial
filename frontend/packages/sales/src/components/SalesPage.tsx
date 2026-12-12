@@ -152,7 +152,9 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
       />
       <h2>Histórico de vendas</h2>
       <label>
-        Filtrar por produto, canal ou data <input value={query} onChange={(e) => setQuery(e.target.value)} />
+        Filtrar por produto, canal ou data{" "}
+        {/* A busca recusada fica marcada, junto do motivo (Dia na fábrica, R1-11). */}
+        <input aria-invalid={sales.refusal !== null} value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       <SaleList
         sales={sales.items}

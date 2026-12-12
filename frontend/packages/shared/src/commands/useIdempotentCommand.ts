@@ -80,7 +80,7 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
       if (lock.current) return { status: "busy" };
       // Grava só a intenção remontada pelo próprio leitor, campo a campo: nada fora do formato chega ao armazenamento.
       const accepted = parse(structuredClone(intent));
-      if (accepted === null) return { status: "refused", error: new ApiError(Status.BAD_REQUEST, "Dados inválidos") };
+      if (accepted === null) return { status: "refused", error: new ApiError(Status.BAD_REQUEST, "Dados inválidos.") };
       const stored = JSON.stringify(accepted);
       lock.current = true;
       setBusy(true);

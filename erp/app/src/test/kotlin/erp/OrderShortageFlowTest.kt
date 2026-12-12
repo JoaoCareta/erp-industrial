@@ -144,7 +144,7 @@ class OrderShortageFlowTest @Autowired constructor(
         assertEquals(expected, read("$orders/materials?productId=${product.id}&version=1&quantity=100").rows(*fields))
         val refused = mvc.get("$orders/materials?productId=${product.id}&version=1&quantity=0") { with(admin) }.andReturn().response
         val error = json.readTree(refused.contentAsString)["error"].stringValue()
-        assertEquals(400 to "Informe de 1 a 1000000 unidades na OS", refused.status to error)
+        assertEquals(400 to "Informe de 1 a 1000000 unidades na OS.", refused.status to error)
     }
 
     private fun stock(material: Item) = read("$units/stock/materials/${material.id}")

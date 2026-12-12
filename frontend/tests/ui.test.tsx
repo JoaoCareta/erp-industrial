@@ -161,14 +161,14 @@ test("entrada indisponível e conta suspensa", async () => {
   const token = vi.fn(async () => "jwt");
   token.mockRejectedValueOnce(Error());
   const app = render(<Workspace token={token} logout={() => {}} />);
-  expect(await screen.findByText("Entre novamente")).toBeTruthy();
+  expect(await screen.findByText("Entre novamente.")).toBeTruthy();
   app.unmount();
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response("", { status: 403 })),
   );
   render(<Workspace token={token} logout={() => {}} />);
-  expect(await screen.findByText("Acesso negado")).toBeTruthy();
+  expect(await screen.findByText("Acesso negado.")).toBeTruthy();
 });
 test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 }, async () => {
   const kinds = ["category", "unit", "material", "product", "part"];

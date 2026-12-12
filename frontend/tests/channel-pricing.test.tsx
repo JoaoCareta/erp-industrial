@@ -100,7 +100,7 @@ function fixture(
       }
       const { commission, payment, tax } = { ...row.rates, ...body.rates };
       if ((commission ?? 0) + (payment ?? 0) + (tax ?? 0) > WHOLE_BPS)
-        throw new ApiError(400, "Comissão, pagamento e imposto somam no máximo 100%");
+        throw new ApiError(400, "Comissão, pagamento e imposto somam no máximo 100%.");
       Object.assign(row, { ...body, rates: { ...row.rates, ...body.rates } });
       return structuredClone(path.startsWith("costs/channels/") ? { ...row, ref: null, fixedOverride: null } : row);
     }
@@ -310,7 +310,7 @@ test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, refer
   change("Imposto (%)", "10,01");
   fireEvent.submit(form);
   expect((await within(form).findByRole("alert")).textContent).toBe(
-    "Comissão, pagamento e imposto somam no máximo 100%",
+    "Comissão, pagamento e imposto somam no máximo 100%.",
   );
   change("Comissão (%)", "101");
   fireEvent.submit(form);

@@ -29,13 +29,15 @@ test("a busca recusada mostra o motivo do servidor junto do campo, e Terceiros f
   const long = "x".repeat(101);
   const api = vi.fn(async (path: string) => {
     if (path === "outsourcing/summary") return [];
-    if (path.startsWith("outsourcing?q=")) throw new ApiError(400, "Busque com até 100 caracteres");
+    if (path.startsWith("outsourcing?q=")) throw new ApiError(400, "Busque com até 100 caracteres.");
     return path === "outsourcing" ? { items: [], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage />, { api, actions: ["outsourcing.write"] });
   fireEvent.change(await screen.findByLabelText("Pesquisar OS, peça ou terceiro"), { target: { value: long } });
-  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres");
+  expect((await screen.findByRole("alert")).textContent).toBe("Busque com até 100 caracteres.");
   expect(screen.getByLabelText<HTMLInputElement>("Pesquisar OS, peça ou terceiro").value).toBe(long);
+  // Dia na fábrica, R1-11: a busca recusada fica marcada, como em Compras.
+  expect(screen.getByLabelText("Pesquisar OS, peça ou terceiro").getAttribute("aria-invalid")).toBe("true");
   expect(screen.getByRole("heading", { name: "Serviços de terceiros" })).toBeTruthy();
   expect(screen.getByText("Nova remessa")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();

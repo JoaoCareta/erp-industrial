@@ -97,10 +97,10 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
     @Test fun aSaleComesOnlyFromARegisteredAndEnabledChannel() {
         put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 5))
         val error = put("/sales/${UUID.randomUUID()}", sale() - "channelId", 400)
-        assertEquals("Escolha um canal de venda cadastrado", error["error"].stringValue())
+        assertEquals("Escolha um canal de venda cadastrado.", error["error"].stringValue())
         fun refused(channelId: String, status: Int) = put("/sales/${UUID.randomUUID()}", sale() + ("channelId" to channelId), status)
-        assertEquals("Canal não encontrado", refused("inventado", 404)["error"].stringValue())
-        assertEquals("Canal de venda desabilitado", refused("shopee", 400)["error"].stringValue())
+        assertEquals("Canal não encontrado.", refused("inventado", 404)["error"].stringValue())
+        assertEquals("Canal de venda desabilitado.", refused("shopee", 400)["error"].stringValue())
         refused(" ", 400)
         assertEquals("WhatsApp", put("/sales/${UUID.randomUUID()}", sale())["channel"].stringValue())
     }
@@ -110,7 +110,7 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
         put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 10))
         for (date in listOf("1900-01-01", "9999-12-31", today.plusDays(1).toString())) {
             val error = put("/sales/${UUID.randomUUID()}", sale(date), 400)
-            assertEquals("Informe uma data entre 01/01/2000 e hoje", error["error"].stringValue())
+            assertEquals("Informe uma data entre 01/01/2000 e hoje.", error["error"].stringValue())
         }
         put("/sales/${UUID.randomUUID()}", sale(price = "9999999999999.99"), 400)
         put("/sales/${UUID.randomUUID()}", sale(quantity = 1_000_001), 400)
@@ -127,7 +127,7 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
             "supplier" to "Madeireira",
         )
         assertEquals(
-            "Informe uma data entre 01/01/2000 e hoje",
+            "Informe uma data entre 01/01/2000 e hoje.",
             put("/purchases/${UUID.randomUUID()}", purchase, 400)["error"].stringValue(),
         )
         val period = mvc.get("$base/dashboard/management/sales?from=0001-01-01&until=9999-12-31") { with(admin) }.andReturn().response
@@ -137,10 +137,10 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
     @Test fun malformedRequestsGetAFixedMessage() {
         for (body in listOf("{", "[".repeat(100) + "]".repeat(100), """{"quantity": 1${"0".repeat(50)}}""")) {
             val error = put("/sales/products/$product/opening/${UUID.randomUUID()}", body, 400)
-            assertEquals("Dados inválidos", error["error"].stringValue(), body)
+            assertEquals("Dados inválidos.", error["error"].stringValue(), body)
         }
         assertEquals(
-            "Dados inválidos",
+            "Dados inválidos.",
             put("/sales/products/nao-e-uuid/opening/${UUID.randomUUID()}", mapOf("quantity" to 1), 400)["error"].stringValue(),
         )
     }
@@ -188,7 +188,7 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
         for (duplicate in listOf("cat", "Cát", "C${'\u200B'}AT", " CAT ")) {
             val response = create(duplicate)
             assertEquals(409, response.status, duplicate)
-            assertEquals("Código já cadastrado", json.readTree(response.contentAsString)["error"].stringValue())
+            assertEquals("Código já cadastrado.", json.readTree(response.contentAsString)["error"].stringValue())
         }
         assertEquals(400, create("C".repeat(41)).status)
         assertEquals(400, create("NOVO", "N".repeat(161)).status)

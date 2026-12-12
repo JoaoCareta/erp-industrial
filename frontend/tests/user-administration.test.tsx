@@ -173,11 +173,11 @@ test("o acesso efetivo mostra cada ação com os setores onde ela vale", async (
  * cadastros não resolve uma recusa de validação, então o botão não aparece.
  */
 test.each([
-  [400, "Nome inválido", ["Nome"]],
-  [409, "Login em uso", ["Login"]],
-  [409, "E-mail em uso", ["E-mail"]],
-  [409, "Login ou e-mail em uso", ["Login", "E-mail"]],
-  [400, "Use uma senha temporária diferente do login", ["Senha temporária"]],
+  [400, "Nome inválido.", ["Nome"]],
+  [409, "Login em uso.", ["Login"]],
+  [409, "E-mail em uso.", ["E-mail"]],
+  [409, "Login ou e-mail em uso.", ["Login", "E-mail"]],
+  [400, "Use uma senha temporária diferente do login.", ["Senha temporária"]],
 ])(
   "a recusa %i %s marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda",
   async (status, refusal, marked) => {
@@ -264,7 +264,7 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
 });
 /** Varredura V02: a busca de integrante que o servidor recusa mostra o motivo junto do campo, e a equipe fica de pé. */
 test("a busca de integrante recusada mostra o motivo e mantém a equipe", async () => {
-  const reason = "Busque com até 100 caracteres";
+  const reason = "Busque com até 100 caracteres.";
   const api = server((path) => {
     if (path.startsWith("user-administration/people?q=")) throw new ApiError(400, reason);
     return directory;
@@ -286,7 +286,7 @@ test("a busca de integrante recusada mostra o motivo e mantém a equipe", async 
 
 /** Varredura V02: a busca de pessoa que o servidor recusa mostra só o motivo, sem dizer que ninguém foi encontrado. */
 test("a busca de pessoa recusada mostra o motivo e não a lista vazia", async () => {
-  const reason = "Busque com até 100 caracteres";
+  const reason = "Busque com até 100 caracteres.";
   const api = server((path) => {
     if (path.startsWith("user-administration/people?q=m")) throw new ApiError(400, reason);
     return directory;
@@ -786,7 +786,7 @@ test("o perfil por setor oferece só o que vale num setor e pede ao menos um ace
 /** Dia na fábrica, A1-12: o nome de perfil recusado fica marcado até mudar. */
 test("o nome de perfil repetido fica marcado até mudar", async () => {
   const api = server((path, method) => {
-    if (method === "POST") throw new ApiError(409, "Já existe um perfil com esse nome");
+    if (method === "POST") throw new ApiError(409, "Já existe um perfil com esse nome.");
     return directory;
   });
   renderWithPlant(<UserAdministration />, { api: api });
@@ -962,14 +962,14 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
 test("o setor recusado fica no campo e o reenvio leva a mesma chave", async () => {
   let refuse = true;
   const api = server((path, method) => {
-    if (method === "POST" && refuse) throw new ApiError(409, "Já existe um setor com esse nome");
+    if (method === "POST" && refuse) throw new ApiError(409, "Já existe um setor com esse nome.");
     return path === "user-administration/sectors" && method === "POST" ? directory.sectors[0] : directory;
   });
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
   fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Pintura" } });
   fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
-  expect(await screen.findByText("Já existe um setor com esse nome")).toBeDefined();
+  expect(await screen.findByText("Já existe um setor com esse nome.")).toBeDefined();
   expect((screen.getByLabelText("Novo setor") as HTMLInputElement).value).toBe("Pintura");
   refuse = false;
   fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Montagem" } });
@@ -1002,7 +1002,7 @@ test("o campo do setor novo fica travado enquanto o cadastro não responde", asy
 /** Revalidação R3AN02: o nome recusado por duplicado fica marcado, e a recusa sai quando o nome muda. */
 test("o nome de setor ou de equipe recusado fica marcado até mudar", async () => {
   const api = server((path, method) => {
-    if (method === "POST" && path.endsWith("sectors")) throw new ApiError(409, "Já existe um setor com esse nome");
+    if (method === "POST" && path.endsWith("sectors")) throw new ApiError(409, "Já existe um setor com esse nome.");
     if (method === "PUT") throw new ApiError(409, "Já existe uma equipe com esse nome nesse setor");
     return directory;
   });
@@ -1011,11 +1011,11 @@ test("o nome de setor ou de equipe recusado fica marcado até mudar", async () =
   const sector = screen.getByLabelText("Novo setor");
   fireEvent.change(sector, { target: { value: "Pintura" } });
   fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
-  await screen.findByText("Já existe um setor com esse nome");
+  await screen.findByText("Já existe um setor com esse nome.");
   expect(sector.getAttribute("aria-invalid")).toBe("true");
   fireEvent.change(sector, { target: { value: "Pintura 2" } });
   expect(sector.getAttribute("aria-invalid")).toBeNull();
-  expect(screen.queryByText("Já existe um setor com esse nome")).toBeNull();
+  expect(screen.queryByText("Já existe um setor com esse nome.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
   await screen.findByLabelText("Maria");
   fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));

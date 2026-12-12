@@ -393,8 +393,8 @@ describe("ficha técnica", () => {
     expect(toSheet(editor).materials).toEqual([
       { materialId: "m1", quantity: new JsonDecimal("0.0833"), unitId: "u1" },
     ]);
-    const typed = new Error("Informe no máximo 2 casas decimais");
-    const sheetQuantity = new Error("Informe no máximo 4 casas decimais");
+    const typed = new Error("Informe no máximo 2 casas decimais.");
+    const sheetQuantity = new Error("Informe no máximo 4 casas decimais.");
     const [line, material] = editor.lines;
     const withPiece = (changed: object) => ({
       ...editor,
