@@ -6,6 +6,7 @@ import erp.production.api.StageReport
 import erp.production.domain.LotYield
 import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
+import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
@@ -106,6 +107,31 @@ class PartnerStepsTest {
         assertEquals(20, LotYield.attainable(order, emptyList()))
         assertEquals(18, LotYield.attainable(order.copy(pieces = order.pieces + extras), listOf(report(0, 18, lost = 2))))
         assertEquals(20, LotYield.attainable(order.copy(pieces = extras), emptyList()))
+    }
+
+    /**
+     * T2-09: a remessa por kit leva as prontas da OS (R1-07). Com roteiro do produto, os kits mandados saem da Montagem, como as
+     * peças mandadas saem da etapa; sem ele, saem do que a conferência interna aceita, e o perdido no terceiro não volta a ser
+     * kit. Os mandados antes de haver kit pronto não tiram nada (a remessa antiga, em que o terceiro montava com as dele).
+     */
+    @Test fun kitsSentToThePartnerLeaveTheAssemblyAndTheCheck() {
+        val painted = listOf(cut, report(1, 20))
+        // 3 kits mandados (2 no lote e 1 de complemento): 2 devolvidos e 1 perdido lá.
+        val kit = PartnerStep(-1, 0, 3, 2, 1, Money.ZERO)
+        val sent = order.withPartners(listOf(kit, PartnerStep(0, 1, 4, 0, 0, Money.ZERO)))
+        assertEquals(listOf(3L, 1L), listOf(sent.sentKits, sent.partnerSteps.size.toLong()))
+        assertEquals(q(17), step(sent, painted, piece = 1)[0].available)
+        assertEquals(q(20), step(order, painted, piece = 1)[0].available)
+        // A OS-0004 do terceiro dia: 5 kits sem roteiro do produto, as peças de todos prontas e 2 devolvidos conferidos de fora.
+        val loose = sent.copy(quantity = 5, productSteps = emptyList())
+        assertEquals(2L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, emptyList(), finished = 5))
+        assertEquals(0L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, emptyList(), finished = 0))
+        val third = assertThrows<DomainError.Conflict> { ReceiptPolicy.acceptsKits(loose, 3, null, 3, { 0 }, false) { 2 } }
+        val kept = "A conferência passa do que a última etapa do roteiro concluiu e não foi ao terceiro: ela tem 2 kits para conferir"
+        assertEquals(kept, third.message)
+        val id = UUID.randomUUID()
+        assertEquals(emptyList<StepTotal>(), PartnerWork.progress(mapOf(id to listOf(kit))))
+        assertEquals(mapOf(id to 3L), PartnerWork.sentKits(mapOf(id to listOf(kit, PartnerStep(0, 1, 4, 0, 0, Money.ZERO)))))
     }
 
     @Test fun theOrderDoesNotCloseWithPiecesAtThePartner() {

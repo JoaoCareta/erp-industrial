@@ -155,7 +155,8 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
 
     /**
      * As mandadas (lote e complementos), devolvidas e perdidas de cada etapa feita por terceiros e o serviço reconhecido (preço
-     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS, peça e etapa.
+     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS, peça e etapa. Os lotes da remessa por kit vêm
+     * juntos, na peça -1 e etapa 0: os kits mandados levam as prontas da OS (T2-09). O lote antigo por peça fica de fora.
      */
     override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
@@ -163,7 +164,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                 """select order_id,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost,sum(service) service
                 from (select s.order_id,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,$DELIVERED returned,$LOST lost,
                     s.unit_price*$DELIVERED service
-                    from external_shipment s where s.plant_id=? and s.step_index is not null
+                    from external_shipment s where s.plant_id=? and (s.step_index is not null or s.contract_unit='kit')
                     and s.order_id in (${chunk.joinToString(",") { "?" }})) b
                 group by order_id,piece_index,step_index""",
                 { row, _ ->
@@ -180,19 +181,6 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                 *chunk.toTypedArray(),
             )
         }.groupBy({ it.first }, { it.second })
-
-    /** Os kits mandados (lote e complementos) de cada OS nos lotes da remessa por kit, somados por OS. */
-    override fun sentKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> =
-        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
-            db.query(
-                """select order_id,sum(sent) from (select s.order_id,s.quantity+$SUPPLIED sent from external_shipment s
-                    where s.plant_id=? and s.contract_unit='kit' and s.order_id in (${chunk.joinToString(",") { "?" }})) b
-                group by order_id""",
-                { row, _ -> row.getObject(1, UUID::class.java) to row.getLong(2) },
-                plant.value,
-                *chunk.toTypedArray(),
-            )
-        }.toMap()
 
     override fun pending(plant: PlantId): List<PendingBalance> = db.query(
         """select s.id,s.plant_lot_number,s.order_id,s.partner,s.contract_unit,s.quantity,$PENDING pending

@@ -472,6 +472,16 @@ class ProductionRulesTest {
         )
     }
 
+    /**
+     * T2-12: "Por conferir" é o que a conferência interna aceita agora: o lote que falta sem os kits com terceiros, até o que o
+     * roteiro terminou e ninguém conferiu; nunca negativo.
+     */
+    @Test fun theKitsToCheckAreWhatTheInternalCheckAccepts() {
+        assertEquals(3L, ReceiptPolicy.checkable(remaining = 4, withPartners = 0, unchecked = 3))
+        assertEquals(2L, ReceiptPolicy.checkable(remaining = 4, withPartners = 2, unchecked = 3))
+        assertEquals(0L, ReceiptPolicy.checkable(remaining = 1, withPartners = 0, unchecked = -1))
+    }
+
     @Test fun uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally() {
         // Separação cancelada conta só o que chegou a montar: 6 + (5 + 3) - (10 - 4) = 8.
         val separations = listOf(Separation(id(), 5, 2, cancelled = false), Separation(id(), 4, 3, cancelled = true))

@@ -31,6 +31,9 @@ function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
   ));
 }
 
+/** O "Por conferir": os kits que a conferência interna aceita agora, e não o lote que falta (T2-09, T2-12). */
+const checkable = (totals: FinishedBalance) => totals.checkable ?? totals.remaining;
+
 function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: boolean }>) {
   return (
     <>
@@ -45,7 +48,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
         ) : (
           <div>
             <dt>Por conferir</dt>
-            <dd>{totals.remaining}</dd>
+            <dd>{checkable(totals)}</dd>
           </div>
         )}
         <div>
@@ -144,9 +147,9 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
         totals && (
           <>
             <Totals totals={totals} closed={closed} />
-            {canReceive && (batch || totals.remaining > 0) && (
+            {canReceive && (batch || checkable(totals) > 0) && (
               <ReceiptForm
-                max={totals.remaining}
+                max={checkable(totals)}
                 batch={batch}
                 busy={command.busy}
                 editing={editing}

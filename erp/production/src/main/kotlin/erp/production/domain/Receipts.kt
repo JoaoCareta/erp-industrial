@@ -15,8 +15,11 @@ import java.util.UUID
 private const val RECEIPT_CONFLICT = "Confira a liberação, o saldo da OS e o lote informado"
 private const val NOT_FINISHED = "A conferência passa do que a última etapa do roteiro concluiu"
 
-/** A recusa da conferência de kits além do que a última etapa concluiu diz quantos ela ainda tem para conferir (R2-02). */
-private fun unfinished(left: Long) = "$NOT_FINISHED: " + when {
+/**
+ * A recusa da conferência de kits além do que a última etapa concluiu diz quantos ela ainda tem para conferir (R2-02) e, na OS
+ * que mandou kits ao terceiro ([sent]), que eles não voltam a ela (T2-09).
+ */
+private fun unfinished(left: Long, sent: Boolean) = NOT_FINISHED + (if (sent) " e não foi ao terceiro: " else ": ") + when {
     left <= 0 -> "ela não tem kit para conferir"
     left == 1L -> "ela tem 1 kit para conferir"
     else -> "ela tem $left kits para conferir"
@@ -41,10 +44,20 @@ object ReceiptPolicy {
     /**
      * Kits que o roteiro interno terminou ([finished]) e ainda não foram conferidos internamente: do conferido ([received]) saem
      * os kits que voltaram de terceiros ([returned]). Sem roteiro do produto, somam-se os que as [separations] montaram com peças
-     * do estoque ([SeparatedKits.of]); com ele, os separados passam pelo roteiro e só contam embalados (A2-31).
+     * do estoque ([SeparatedKits.of]) e saem os mandados na remessa por kit ([ProductionOrder.sentKits]), que levaram as prontas
+     * (T2-09: o perdido lá não volta a ser kit); com ele, os separados passam pelo roteiro e só contam embalados (A2-31), e os
+     * mandados já saíram da 1ª etapa dele ([RoutingProgress.balances]).
      */
-    fun unchecked(order: ProductionOrder, received: Int, returned: Long, separations: List<Separation>, finished: Long): Long =
-        finished + (if (order.productSteps.isEmpty()) SeparatedKits.of(separations) else 0) - (received - returned)
+    fun unchecked(order: ProductionOrder, received: Int, returned: Long, separations: List<Separation>, finished: Long): Long {
+        val assembled = if (order.productSteps.isEmpty()) SeparatedKits.of(separations) - minOf(order.sentKits, finished) else 0
+        return finished + assembled - (received - returned)
+    }
+
+    /**
+     * O "Por conferir" da OS de kits (T2-12): o que a conferência interna aceita agora, o lote que falta ([remaining]) sem os
+     * kits com terceiros ([withPartners]) e até o que o roteiro terminou e ninguém conferiu ([unchecked]).
+     */
+    fun checkable(remaining: Int, withPartners: Long, unchecked: Long): Long = maxOf(0, minOf(remaining - withPartners, unchecked))
 
     /**
      * Kits que levam as peças do roteiro da OS, que saem do estoque de peças: os conferidos ([received]) sem os que voltaram de
@@ -112,7 +125,7 @@ object ReceiptPolicy {
         if (!external) {
             ensureNoConflict(quantity <= remaining - withPartners()) { RECEIPT_CONFLICT }
             val left = unchecked()
-            ensureNoConflict(quantity <= left) { unfinished(left) }
+            ensureNoConflict(quantity <= left) { unfinished(left, order.sentKits > 0) }
         }
         return true
     }

@@ -5138,6 +5138,11 @@ export interface paths {
                              * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
                              */
                             produced?: number;
+                            /**
+                             * Format: int64
+                             * @description Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote
+                             */
+                            checkable?: number;
                         };
                     };
                 };
@@ -5232,6 +5237,11 @@ export interface paths {
                              * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
                              */
                             produced?: number;
+                            /**
+                             * Format: int64
+                             * @description Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote
+                             */
+                            checkable?: number;
                         };
                     };
                 };

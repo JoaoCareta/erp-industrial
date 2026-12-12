@@ -579,6 +579,34 @@ test("o saldo de 1 kit na conferência fica no singular", async () => {
   expect(within(panel).queryByText("1 kits")).toBeNull();
 });
 
+/**
+ * Terceiro dia, T2-09 e T2-12: "Por conferir" é o que a conferência interna aceita agora, sem o kit perdido no terceiro nem o
+ * que a última etapa ainda não concluiu, e o campo vai até ele; sem nada a conferir, o botão sai.
+ */
+test("Por conferir mostra só os kits que a conferência aceita e o campo vai até eles", async () => {
+  let checkable = 3;
+  const reply = (path: string) => {
+    if (path === base) return page([released]);
+    if (path === base + "/" + released.id) return released;
+    return { received: 0, remaining: 4, lost: 1, stock: 9, checkable };
+  };
+  portal(reply, [...grants, "production.receive"]);
+  await open();
+  await click(/OS-0019/);
+  const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
+  expect((await within(panel).findByText("Por conferir")).nextElementSibling?.textContent).toBe("3");
+  await click("Conferir kits");
+  expect(screen.getByLabelText("Kits conferidos").getAttribute("max")).toBe("3");
+  cleanup();
+  checkable = 0;
+  portal(reply, [...grants, "production.receive"]);
+  await open();
+  await click(/OS-0019/);
+  const empty = await screen.findByRole("region", { name: "Conferência de acabados" });
+  expect((await within(empty).findByText("Por conferir")).nextElementSibling?.textContent).toBe("0");
+  expect(within(empty).queryByRole("button", { name: "Conferir kits" })).toBeNull();
+});
+
 test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async () => {
   let reads = 0;
   portal(

@@ -66,7 +66,7 @@ data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
 /**
  * O saldo da conferência como a tela sempre o recebeu: o estoque vai como número JSON, com a escala que o razão devolve,
  * e não como o texto da `Quantity`. [missing] são os kits que a divergência aberta da OS ainda espera no saldo; nulo sem
- * divergência aberta (A2-27). [produced] é o que o roteiro da OS terminou (R2-09).
+ * divergência aberta (A2-27). [produced] é o que o roteiro da OS terminou (R2-09); [checkable], o "Por conferir" (T2-12).
  */
 data class FinishedTotals(
     val received: Int,
@@ -76,6 +76,7 @@ data class FinishedTotals(
     val missing: Long?,
     val estimateMissing: Boolean,
     val produced: Long,
+    val checkable: Long,
 ) {
     constructor(totals: ReceiptTotals, missing: Long?) : this(
         totals.balance.received,
@@ -85,6 +86,7 @@ data class FinishedTotals(
         missing,
         totals.balance.estimateMissing,
         totals.produced,
+        totals.checkable,
     )
 }
 
