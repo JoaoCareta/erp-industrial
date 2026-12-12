@@ -549,7 +549,7 @@ class MaterialUseFlowTest @Autowired constructor(
         val separation = "$units/planning/orders/${order.substringAfterLast('/')}/separations/${UUID.randomUUID()}"
         ok(put(separation, mapOf("quantity" to 2)))
         val receipt = { kits: Int -> put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to kits)) }
-        val unfinished = "A conferência passa do que a última etapa do roteiro concluiu"
+        val unfinished = "A conferência passa do que a última etapa do roteiro concluiu: ela não tem kit para conferir"
         refused(receipt(1), unfinished)
         val route = read("$order/execution")["pieces"].values().single { it.has("product") }["steps"]
         assertEquals(listOf("Montagem", "2", "2"), listOf("name", "available", "fromStock").map { route[0][it].stringValue() })

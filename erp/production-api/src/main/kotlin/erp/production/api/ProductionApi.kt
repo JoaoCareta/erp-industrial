@@ -237,6 +237,12 @@ data class FinishedBalance(val received: Int, val remaining: Int, val stock: Qua
     }
 }
 
+/**
+ * A OS na separação do Planejamento: as prontas do estoque que ela guarda, por peça cadastrada ([held], A2-26), que a separação
+ * usa primeiro, e os kits que a 1ª etapa do roteiro do produto ainda recebe da separação ([room], R2-02); sem ele, o lote.
+ */
+data class SeparableOrder(val held: Map<UUID, Long>, val room: Int)
+
 /** Consultas e bloqueio das OS da fábrica. `lock` roda na transação do chamador e precede os bloqueios de estoque. */
 interface ProductionOrders {
     /** OS liberadas e ainda abertas, da mais nova para a mais antiga. */
@@ -261,8 +267,11 @@ interface ProductionOrders {
     /** Os kits conferidos de cada OS pedida numa leitura só; a OS sem conferência fica com zero. */
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
 
-    /** As prontas do estoque que cada OS aberta recebeu e ainda guarda, por peça cadastrada (A2-26): a separação dela as usa. */
-    fun heldParts(group: GroupId, plant: PlantId): Map<UUID, Map<UUID, Long>>
+    /**
+     * As OS que a separação do Planejamento lê ([SeparableOrder]); a que falta no mapa não guarda peça nem tem kit no roteiro do
+     * produto.
+     */
+    fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder>
 }
 
 /** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */

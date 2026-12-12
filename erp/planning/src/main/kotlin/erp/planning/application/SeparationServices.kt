@@ -30,7 +30,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-/** A OS na separação do Planejamento, com as prontas que ela guarda por peça ([held]): a separação as tira primeiro (R2-06). */
+/**
+ * A OS na separação do Planejamento, com as prontas que ela guarda por peça ([held]): a separação as tira primeiro (R2-06). Os
+ * kits a separar ([remaining]) são os que a separação aceita (R2-02).
+ */
 data class AssemblyOrder(
     val orderId: UUID,
     val orderNumber: Long,
@@ -56,11 +59,12 @@ class SeparationService(
         val ids = open.map { it.id }
         val selections = assembly.forOrders(plant, ids)
         val received = orders.receivedKits(plant, ids)
-        val held = if (open.isEmpty()) emptyMap() else orders.heldParts(group, plant)
+        val separable = if (open.isEmpty()) emptyMap() else orders.separable(group, plant)
         return open.map { order ->
             val rows = selections[order.id].orEmpty()
-            val remaining = AssemblyRules.remaining(order.quantity, received.getValue(order.id), rows)
-            AssemblyOrder(order.id, order.number, remaining, rows, held[order.id].orEmpty())
+            val known = separable[order.id]
+            val remaining = minOf(AssemblyRules.remaining(order.quantity, received.getValue(order.id), rows), known?.room ?: order.quantity)
+            AssemblyOrder(order.id, order.number, remaining, rows, known?.held.orEmpty())
         }
     }
 
@@ -75,7 +79,7 @@ class SeparationService(
         selections.firstOrNull { it.id == key }?.let { return AssemblyRules.replayed(it, kits) }
         AssemblyRules.requireSeparable(order, orders.receivedKits(plant, id), selections, kits)
         val parts = parts(group, order)
-        val held = orders.heldParts(group, plant)[id].orEmpty()
+        val held = orders.separable(group, plant)[id]?.held.orEmpty()
         val fromHeld = AssemblyRules.fromHeld(kits, parts, held)
         val separation = Separation(key, kits, 0, false, route.requireSeparable(plant, id, kits, fromHeld), fromHeld)
         assembly.lockParts(plant, parts.keys)

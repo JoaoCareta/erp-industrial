@@ -14,6 +14,13 @@ import java.util.UUID
 private const val RECEIPT_CONFLICT = "Confira a liberação, o saldo da OS e o lote informado"
 private const val NOT_FINISHED = "A conferência passa do que a última etapa do roteiro concluiu"
 
+/** A recusa da conferência de kits além do que a última etapa concluiu diz quantos ela ainda tem para conferir (R2-02). */
+private fun unfinished(left: Long) = "$NOT_FINISHED: " + when {
+    left <= 0 -> "ela não tem kit para conferir"
+    left == 1L -> "ela tem 1 kit para conferir"
+    else -> "ela tem $left kits para conferir"
+}
+
 /**
  * A separação do Planejamento na OS com roteiro do produto (A2-31): os kits separados entram na 1ª etapa dele
  * ([RoutingProgress.balances]), passam pelo roteiro como os da OS e só chegam à conferência embalados. Sem roteiro do produto, a
@@ -66,8 +73,7 @@ object SeparatedKits {
      */
     fun requireSeparable(order: ProductionOrder, reports: List<StageReport>, kits: Int, held: Map<UUID, Int>): Int {
         val taken = entry(order, reports)?.let(::taken)?.toInt() ?: return 0
-        val after = order.withSeparations(order.separations + Separation(UUID(0, 0), kits, 0, false, taken, held))
-        val room = maxOf(0, order.quantity - RoutingProgress.kits(after, reports) - of(order.separations))
+        val room = room(order, reports, kits, held, taken)
         ensureNoConflict(room >= kits) {
             val step = "A etapa ${order.productSteps.first().name}"
             when (room) {
@@ -78,6 +84,34 @@ object SeparatedKits {
         }
         return taken
     }
+
+    /**
+     * Os kits que a separação ainda leva à [order] (R2-02): o maior número que cabe na 1ª etapa do produto, com as prontas que a
+     * OS guarda ([held]) tiradas primeiro, como faz a separação; sem roteiro do produto, o lote. O kit perdido no roteiro e o que
+     * a 1ª etapa tomou não voltam a caber, mesmo com a conferência corrigida para menos.
+     */
+    fun room(order: ProductionOrder, reports: List<StageReport>, held: Map<UUID, Long>): Int {
+        val taken = entry(order, reports)?.let(::taken)?.toInt() ?: return order.quantity
+
+        // Cada kit a mais tira da OS no máximo as prontas de um kit, que fechariam no máximo 1 kit: cabe até um ponto, e depois não.
+        fun fits(kits: Int) = kits <= room(order, reports, kits, fromHeld(order, kits, held), taken)
+        var (low, high) = 0 to order.quantity
+        while (low < high) {
+            val middle = (low + high + 1) / 2
+            if (fits(middle)) low = middle else high = middle - 1
+        }
+        return low
+    }
+
+    /** O lugar na 1ª etapa do produto com os [kits] novos, que tiram [held] da OS: o lote menos o que as peças da OS fecham. */
+    private fun room(order: ProductionOrder, reports: List<StageReport>, kits: Int, held: Map<UUID, Int>, taken: Int): Long {
+        val after = order.withSeparations(order.separations + Separation(UUID(0, 0), kits, 0, false, taken, held))
+        return maxOf(0, order.quantity - RoutingProgress.kits(after, reports) - of(order.separations))
+    }
+
+    /** As prontas que a separação de [kits] tira da OS: das que ela guarda ([held]), até as dos kits, por peça. */
+    private fun fromHeld(order: ProductionOrder, kits: Int, held: Map<UUID, Long>): Map<UUID, Int> = order.pieces
+        .mapNotNull { piece -> piece.partId?.let { it to minOf(held[it] ?: 0, kits.toLong() * piece.perKit).toInt() } }.toMap()
 
     /**
      * Cancelar a separação [id] da [order] tira da 1ª etapa do produto os kits que ela ainda não entregou: a etapa não pode ter
@@ -112,6 +146,10 @@ object SeparatedKits {
 
 /** Conferência física do que a OS produziu: kits acabados ou unidades de intermediário. */
 object ReceiptPolicy {
+    /** Kits perdidos no roteiro do produto (R2-02): não chegam à conferência, e "Por conferir" não os conta. */
+    fun lostKits(order: ProductionOrder, reports: List<StageReport>): Int =
+        RoutingProgress.balances(order, reports).getOrNull(order.pieces.size).orEmpty().sumOf { it.lost }.toInt()
+
     /** Sem intermediário na ficha, a conferência registra só kits aprovados: sem perdas e a partir de 1. */
     fun requireKitEntry(quantity: Int, lost: Int) {
         ensure(lost == 0) { "Perdas nesta conferência exigem um intermediário na ficha" }
@@ -182,7 +220,8 @@ object ReceiptPolicy {
         ensureNoConflict(previous == null && order.status == OrderStatus.RELEASED && quantity <= remaining) { RECEIPT_CONFLICT }
         if (!external) {
             ensureNoConflict(quantity <= remaining - withPartners()) { RECEIPT_CONFLICT }
-            ensureNoConflict(quantity <= unchecked()) { NOT_FINISHED }
+            val left = unchecked()
+            ensureNoConflict(quantity <= left) { unfinished(left) }
         }
         return true
     }

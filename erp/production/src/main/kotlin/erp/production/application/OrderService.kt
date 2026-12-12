@@ -7,9 +7,11 @@ import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
+import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.production.api.PieceInput
 import erp.production.api.ProductionOrders
+import erp.production.api.SeparableOrder
 import erp.production.api.SeparationRoute
 import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
@@ -136,7 +138,17 @@ class OrderService(
         )
     }
 
-    override fun heldParts(group: GroupId, plant: PlantId): Map<UUID, Map<UUID, Long>> = lots(group, plant).held()
+    /** As prontas que cada OS guarda e, na OS liberada, os kits que a separação ainda leva a ela ([SeparatedKits.room]). */
+    override fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder> {
+        val lots = lots(group, plant)
+        val held = lots.held()
+        val reported = reports.forOpenOrders(plant)
+        return lots.orders.filter { it.status == OrderStatus.RELEASED }.associate { order ->
+            val parts = held[order.id].orEmpty()
+            val separated = order.withSeparations(lots.separations[order.id].orEmpty())
+            order.id to SeparableOrder(parts, SeparatedKits.room(separated, reported[order.id].orEmpty(), parts))
+        }
+    }
 
     /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada (A2-26 (2)): vira "Sobra da OS" no estoque. */
     fun leftovers(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).leftovers(id)

@@ -66,7 +66,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
   if (!lines.value || !history.items || !balance.value) return <p>Consultando conferências…</p>;
   const receipts = lines.value;
   const available = balance.value.stock;
-  const lot = balance.value.received + balance.value.remaining;
+  const lot = balance.value.received + balance.value.remaining + (balance.value.lost ?? 0);
   const refusal = (v: Record<string, string>) => recountRefusal(receipts, lot, v.receipt, v.counted);
   return (
     <details className="no-print">

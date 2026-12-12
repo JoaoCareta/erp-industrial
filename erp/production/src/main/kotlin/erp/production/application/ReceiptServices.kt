@@ -9,6 +9,7 @@ import erp.production.api.KitsReceived
 import erp.production.api.OrderView
 import erp.production.api.ReceiptRecounted
 import erp.production.api.RecountResolved
+import erp.production.api.StageReport
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
@@ -44,15 +45,18 @@ class ReceiptService(
     private val reports: StageReports,
     private val events: ApplicationEventPublisher,
 ) : KitReceiving {
-    override fun balance(plant: PlantId, order: OrderView): FinishedBalance {
+    override fun balance(plant: PlantId, order: OrderView): FinishedBalance = kits(plant, order, 0)
+
+    /** O saldo da OS de kits, sem os [lost] no roteiro do produto no que falta conferir (R2-02). */
+    private fun kits(plant: PlantId, order: OrderView, lost: Int): FinishedBalance {
         val received = receipts.received(plant, order.id)
-        return FinishedBalance.of(order.quantity, received, Quantity.of(finished.balance(plant, order.productId).available.toBigDecimal()))
+        val stock = Quantity.of(finished.balance(plant, order.productId).available.toBigDecimal())
+        return FinishedBalance.of(order.quantity, received, stock, lost)
     }
 
-    private fun balance(plant: PlantId, order: ProductionOrder): FinishedBalance {
-        val output = order.output ?: return balance(plant, order.view())
-        return intermediates.balance(plant, order, output, reports.forOrder(plant, order.id))
-    }
+    private fun balance(plant: PlantId, order: ProductionOrder, reported: List<StageReport> = reports.forOrder(plant, order.id)) =
+        order.output?.let { intermediates.balance(plant, order, it, reported) }
+            ?: kits(plant, order.view(), ReceiptPolicy.lostKits(order, reported))
 
     /**
      * Para o total que o roteiro terminar, o que sobra depois da conferência desta OS: nos kits, sem os que voltaram de terceiros
@@ -109,6 +113,7 @@ class ReceiptService(
         external: Boolean,
     ): FinishedBalance {
         val current = balance(plant, order.view())
+        val reported = reports.forOrder(plant, order.id)
         val previous = receipts.quantityOf(plant, order.id, request)
         val accepted = ReceiptPolicy.acceptsKits(
             order,
@@ -123,16 +128,16 @@ class ReceiptService(
                 current.received,
                 this.external.returnedKits(plant, order.id),
                 assembly.forOrder(plant, order.id),
-                RoutingProgress.finished(order, reports.forOrder(plant, order.id)),
+                RoutingProgress.finished(order, reported),
             )
         }
-        if (!accepted) return current
+        if (!accepted) return balance(plant, order, reported)
         receipts.insert(plant, order.id, request, quantity, actor, actorName)
-        val separated = SeparatedKits.checkable(assembly.separated(plant, order), reports.forOrder(plant, order.id), quantity)
+        val separated = SeparatedKits.checkable(assembly.separated(plant, order), reported, quantity)
         assembly.receive(plant, order.id, request, quantity, separated)
         finished.receive(plant, order.productId, quantity)
         if (!external) events.publishEvent(KitsReceived(plant, order.id, quantity, 0))
-        return balance(plant, order.view())
+        return balance(plant, order, reported)
     }
 }
 

@@ -209,9 +209,51 @@ class KitSeparationFlowTest @Autowired constructor(
         val order = released(2)
         assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
         assertEquals(8L, choice(order)["held"][wall.toString()].longValue())
+        assertEquals(2, choice(order)["remaining"].intValue())
         send(separation(order, UUID.randomUUID()), mapOf("quantity" to 1))
         assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
         assertEquals(4L, choice(order)["held"][wall.toString()].longValue())
+        assertEquals(1, choice(order)["remaining"].intValue())
+    }
+
+    /**
+     * R2-02: a OS de 3 kits montou os 3 e embalou 2; 1 se perdeu na Embalagem. "Por conferir" fica em 2, a recusa diz quantos
+     * kits a última etapa tem para conferir, e o Planejamento não oferece kit a separar: a Montagem já tomou o lote inteiro.
+     */
+    @Test fun aKitLostInThePackingIsNotLeftToCheckNorToSeparate() {
+        publish()
+        opening(12)
+        val order = released(3)
+        report(order, 1, 0, 3)
+        report(order, 1, 1, 2, lost = 1)
+        assertEquals(2, read("$orders/$order/finished-receipts")["remaining"].intValue())
+        assertEquals(0, choice(order)["remaining"].intValue())
+        val whole = "A etapa Montagem já tem os kits do lote inteiro desta OS"
+        assertEquals(whole, send(separation(order), mapOf("quantity" to 1), 409)["error"].stringValue())
+        val unfinished = "A conferência passa do que a última etapa do roteiro concluiu"
+        assertEquals("$unfinished: ela tem 2 kits para conferir", receive(order, 3, 409)["error"].stringValue())
+        assertEquals(0, receive(order, 2)["remaining"].intValue())
+        assertEquals("$unfinished: ela não tem kit para conferir", receive(order, 1, 409)["error"].stringValue())
+        assertEquals(0, choice(order)["remaining"].intValue())
+    }
+
+    /**
+     * R2-02: os kits a separar do Planejamento são os que a separação aceita. A OS de 5 kits montou 2 com as 8 Paredes que
+     * recebeu: cabem mais 3; com mais 8 Paredes e outros 2 montados, cabe 1. A recusa diz o mesmo número.
+     */
+    @Test fun theKitsToSeparateAreTheOnesTheSeparationAccepts() {
+        publish()
+        opening(8)
+        val order = released(5)
+        report(order, 1, 0, 2)
+        assertEquals(3, choice(order)["remaining"].intValue())
+        val more = send(separation(order), mapOf("quantity" to 4), 409)["error"].stringValue()
+        assertEquals("A etapa Montagem só recebe mais 3 kits nesta OS", more)
+        send("$units/stock/parts/$wall/movements/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 8, "reason" to "Achadas"))
+        report(order, 1, 0, 2)
+        assertEquals(1, choice(order)["remaining"].intValue())
+        val one = send(separation(order), mapOf("quantity" to 2), 409)["error"].stringValue()
+        assertEquals("A etapa Montagem só recebe mais 1 kit nesta OS", one)
     }
 
     private companion object {

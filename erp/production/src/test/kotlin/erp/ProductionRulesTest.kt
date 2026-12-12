@@ -374,8 +374,11 @@ class ProductionRulesTest {
             unchecked = { unchecked },
         )
         assertTrue(accepts(4, unchecked = 4))
-        assertEquals("A conferência passa do que a última etapa do roteiro concluiu", conflict { accepts(5, unchecked = 4) }.message)
-        conflict { accepts(1, unchecked = 0) }
+        // R2-02: a recusa diz quantos kits a última etapa ainda tem para conferir.
+        val unfinished = "A conferência passa do que a última etapa do roteiro concluiu: ela"
+        assertEquals("$unfinished tem 4 kits para conferir", conflict { accepts(5, unchecked = 4) }.message)
+        assertEquals("$unfinished tem 1 kit para conferir", conflict { accepts(2, unchecked = 1) }.message)
+        assertEquals("$unfinished não tem kit para conferir", conflict { accepts(1, unchecked = 0) }.message)
         assertTrue(accepts(5, unchecked = 0, external = true))
         val checks = listOf(IntermediateCheck(UUID.randomUUID(), 2, 1))
         assertTrue(ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 1, 1, checks, finished = 5))

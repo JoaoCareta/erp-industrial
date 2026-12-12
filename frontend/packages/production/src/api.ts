@@ -7,8 +7,17 @@ import type { Order } from "./domain/order";
 const orders = "production-orders";
 const order = (id: string) => urlPath(orders, id);
 
-/** [missing]: os kits que a divergência aberta da OS ainda espera no saldo; nulo sem divergência aberta (A2-27). */
-export type FinishedBalance = { received: number; remaining: number; stock: number; missing?: number | null };
+/**
+ * [missing]: os kits que a divergência aberta da OS ainda espera no saldo; nulo sem divergência aberta (A2-27). [lost]: os kits
+ * perdidos no roteiro do produto, fora do que falta conferir (R2-02).
+ */
+export type FinishedBalance = {
+  received: number;
+  remaining: number;
+  stock: number;
+  lost?: number;
+  missing?: number | null;
+};
 /** [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência exige (dia na fábrica, A2-20). */
 export type InternalBalance = {
   received: number;
