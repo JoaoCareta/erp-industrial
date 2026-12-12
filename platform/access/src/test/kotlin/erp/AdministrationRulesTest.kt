@@ -215,6 +215,23 @@ class AdministrationRulesTest {
     }
 
     /**
+     * Terceiro dia, Q2-08: "Consultar integrantes" devolve a lista vazia sem "Nomes dos responsáveis"; o perfil e a equipe só
+     * valem com o par, e a recusa diz o que falta.
+     */
+    @Test fun consultingTheTeamComesWithTheNamesField() {
+        val profile = assertThrows<DomainError.Invalid> {
+            ProfileInput("Supervisor", scope = "unit", rights = setOf("team.open")).validate()
+        }
+        assertEquals("Marque Nomes dos responsáveis em Equipe para Consultar integrantes", profile.message)
+        val team = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("team.open")).validate(sectors) }
+        assertEquals("Marque Nomes dos responsáveis em Equipe para Consultar integrantes", team.message)
+        ProfileInput("Supervisor", scope = "unit", rights = setOf("team.open", "team.data.people")).validate()
+        TeamInput("Montagem", "corte", setOf("team.open", "team.data.people")).validate(sectors)
+        val field = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("team.data.people")).validate(sectors) }
+        assertEquals("Marque Consultar integrantes em Equipe para Nomes dos responsáveis", field.message)
+    }
+
+    /**
      * Terceiro dia, T1-06: na unidade inteira, a ação que grava registros completos só vale com todos os campos do módulo
      * (a tela pede `<ação>.unit`); o perfil sem eles é recusado com o nome do que falta.
      */
