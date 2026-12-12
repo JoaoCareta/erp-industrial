@@ -276,6 +276,46 @@ test("a conferência do intermediário avisa antes que falta a estimativa de cus
   expect(await screen.findByText("Estimativa aguardando registro.")).toBeTruthy();
 });
 
+/** Terceiro dia, T2-08: registrada a estimativa no Custeio, a conferência do intermediário relê o saldo e o aviso some na hora. */
+test("depois de registrar a estimativa, a conferência do intermediário deixa de dizer que ela falta, sem recarregar", async () => {
+  const warning =
+    "Falta a estimativa de custo desta OS, e sem ela a conferência é recusada. Quem a registra é Custos, no Custeio da produção interna.";
+  let estimated = false;
+  const order = {
+    ...released,
+    output: { materialId: "mdf", materialCode: "PL-MDF", materialName: "Placa", unitId: "pl", unitCode: "PL" },
+  };
+  const valuation = () => ({
+    ...{ estimateSource: estimated ? "Ficha do subproduto V1" : null, estimatedUnitCost: estimated ? "42.88" : null },
+    ...{ provisionalValue: "0.00", received: 0, lost: 0, finalTotal: null, finalUnitCost: null, adjustment: "0.00" },
+    ...{ remainingQuantity: "0", remainingValue: "0.00", lossValue: "0.00", consumptions: [] },
+  });
+  portal(
+    (path) => {
+      if (path === base) return page([order]);
+      if (path.endsWith("/estimate")) {
+        estimated = true;
+        return valuation();
+      }
+      if (path.startsWith("costs/internal-orders/")) return valuation();
+      if (path.endsWith("/closure-cost")) return { total: "0.00", unitCosts: {}, service: "0.00" };
+      if (path.includes("/finished-receipts"))
+        return { received: 0, lost: 0, stock: 0, remaining: 19, estimateMissing: !estimated };
+      if (path.endsWith("/receipt-lines")) return [];
+      return order;
+    },
+    [...grants, "production.receive", "production.close", "costs.read"],
+  );
+  await open();
+  await click(/Carrinho de madeira/);
+  expect(await screen.findByText(warning)).toBeTruthy();
+  await enter("Custo provisório por unidade (R$)", "42,88");
+  await enter("Origem da estimativa", "Ficha do subproduto V1");
+  await click("Registrar estimativa");
+  await screen.findByText("Ficha do subproduto V1");
+  await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
+});
+
 test("consulta a diferença do custeio no encerramento da produção conferida", async () => {
   await costedOrder({ estimated: true, checked: true });
   await enter("Motivo do encerramento", "Fim do lote");
