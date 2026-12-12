@@ -10,6 +10,10 @@ import type { StageReport } from "../domain/execution";
 type Props = {
   orderId: string;
   report: StageReport;
+  /** O roteiro do produto conta kits (Q2-04). */
+  kits?: boolean;
+  /** O apontamento baixou material; sem ele o aviso não cita o consumo (Q2-04). */
+  consumed?: boolean;
   done: () => void;
   start: () => void;
   refused: (text: string) => void;
@@ -22,7 +26,7 @@ const unconfirmed = "O estorno não foi confirmado. Consulte a etapa e tente de 
  * nascido na etapa se desfaz ([reversalText]). A recusa do servidor (peças já usadas na etapa seguinte, OS encerrada,
  * estorno repetido) aparece junto do botão, pelo histórico, que guarda só a da última tentativa.
  */
-export function ReportReversal({ orderId, report, done, start, refused }: Readonly<Props>) {
+export function ReportReversal({ orderId, report, kits, consumed, done, start, refused }: Readonly<Props>) {
   const api = useApi();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -51,7 +55,7 @@ export function ReportReversal({ orderId, report, done, start, refused }: Readon
           onConfirm={() => void reverse()}
           close={() => setConfirming(false)}
         >
-          {reversalText(report)}
+          {reversalText(report, kits, consumed)}
         </ConfirmDialog>
       )}
     </>

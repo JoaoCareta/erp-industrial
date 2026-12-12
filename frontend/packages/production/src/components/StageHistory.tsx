@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import { reportCounts } from "../domain/excess";
+import { partnerWork, reportCounts } from "../domain/excess";
 import { consumptionLabel, type Execution, type StageReport } from "../domain/execution";
 import type { WorkTarget } from "../domain/kanban";
 import { ReportReversal } from "./ReportReversal";
@@ -22,10 +22,20 @@ type Props = {
 };
 
 /** A peça e a etapa do apontamento, pelos índices do roteiro da OS. */
-function stageOf(work: Execution, report: StageReport) {
+function stageOf(work: Execution, report: Pick<StageReport, "pieceIndex" | "stepIndex">) {
   const piece = work.pieces.find((p) => p.pieceIndex === report.pieceIndex);
   return { piece, step: piece?.steps.find((s) => s.stepIndex === report.stepIndex) };
 }
+
+/** Terceiro dia, Q2-06: o que o terceiro devolveu e perdeu entra na etapa sem apontamento (R1-07); a linha o diz. */
+function partnerOf(work: Execution, target: WorkTarget, reports: StageReport[]) {
+  const { step } = stageOf(work, target);
+  return step ? partnerWork(step, reports) : "";
+}
+
+/** Q2-04: o apontamento baixou material (o da visão do setor não traz o consumo, e a OS parcial o cita como antes). */
+const consumedBy = (work: Execution, report: StageReport) =>
+  !!work.partial || report.consumption.some((used) => Number(used.quantity) > 0);
 
 function stageName(work: Execution, report: StageReport) {
   const { piece, step } = stageOf(work, report);
@@ -50,6 +60,7 @@ export function StageHistory({ work, target, reversed, notice, started, locked =
   const reports = target
     ? work.reports.filter((r) => r.pieceIndex === target.pieceIndex && r.stepIndex === target.stepIndex)
     : work.reports;
+  const partner = target ? partnerOf(work, target, reports) : "";
   const title = target ? "Apontamentos da etapa" : "Apontamentos";
   // No Kanban, o histórico ocupa o lugar das peças; na OS, as peças estão lá e ele fica numa faixa própria, fora da impressão.
   const place = target ? "order-pieces" : "order-reports no-print";
@@ -57,7 +68,10 @@ export function StageHistory({ work, target, reversed, notice, started, locked =
     <section className={place + " work-history"} aria-label={title}>
       <h2>{title}</h2>
       {notice && <StatusLine>{notice}</StatusLine>}
-      {!reports.length && <p>{target ? "Nenhum apontamento nesta etapa." : "Nenhum apontamento nesta OS."}</p>}
+      {partner && <div className="work-event">{partner}</div>}
+      {!reports.length && !partner && (
+        <p>{target ? "Nenhum apontamento nesta etapa." : "Nenhum apontamento nesta OS."}</p>
+      )}
       {reports.map((r) => (
         <div className="work-event" key={r.requestId}>
           <time dateTime={r.occurredAt}>{formatDateTime(r.occurredAt, timeZone)}</time>
@@ -72,6 +86,8 @@ export function StageHistory({ work, target, reversed, notice, started, locked =
             <ReportReversal
               orderId={work.orderId}
               report={r}
+              kits={!!stageOf(work, r).piece?.product}
+              consumed={consumedBy(work, r)}
               done={reversed}
               start={start}
               refused={(text) => setRefusal({ id: r.requestId, text, work })}

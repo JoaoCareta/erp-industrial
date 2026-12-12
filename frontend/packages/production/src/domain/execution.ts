@@ -28,6 +28,8 @@ export type StepProgress = {
   fromStock?: string;
   /** Peças do lote com terceiros nesta etapa (Dia na fábrica, R1-07), já fora de `available`. */
   withPartner?: string;
+  /** Peças perdidas nesta etapa (as do terceiro entram aqui sem apontamento). */
+  lost?: string;
 };
 /** Destino do excedente concluído: segue para a próxima etapa ou entra no estoque de peças daquela etapa. */
 export type ExcessTo = "next" | "stock";

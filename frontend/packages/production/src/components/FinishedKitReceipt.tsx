@@ -7,7 +7,7 @@ import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
 import { productionPaths, receiveKits, type FinishedBalance } from "../api";
 import { receiptNote } from "../domain/corrections";
 import { parseReceipt, type ReceiptIntent } from "../domain/intents";
-import { focusOnMount } from "@erp/shared/ui/forms";
+import { focusOnMount, quiet } from "@erp/shared/ui/forms";
 import { ProductionError } from "./common";
 
 type Props = { orderId: string; canReceive: boolean; closed?: boolean; onReceived?: () => void };
@@ -72,6 +72,8 @@ type FormProps = {
 };
 
 function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount, receive }: Readonly<FormProps>) {
+  // Terceiro dia, Q2-05: a conferência passa do "Por conferir"; a frase é da tela, e o navegador não abre a bolha dele.
+  const refused = !batch && amount !== "" && Number(amount) > max;
   if (!editing && !batch)
     return (
       <button className="order-action" onClick={() => setEditing(true)}>
@@ -97,9 +99,12 @@ function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount,
           step="1"
           value={batch?.quantity ?? amount}
           disabled={!!batch}
+          aria-invalid={refused || undefined}
+          onInvalid={quiet(refused)}
           onChange={(e) => setAmount(e.target.value)}
         />
       </label>
+      {refused && <p role="alert">{"A conferência cabe até " + kits(max) + ": é o que está em «Por conferir»."}</p>}
       <button type="submit" disabled={busy}>
         {batch ? "Reenviar conferência" : "Confirmar entrada"}
       </button>

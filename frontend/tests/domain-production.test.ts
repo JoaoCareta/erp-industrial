@@ -20,6 +20,7 @@ import {
   excessWarning,
   fromStockNote,
   lostAmount,
+  partnerWork,
   pendingCounts,
   reversalText,
   splitReport,
@@ -623,6 +624,49 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(reversalText(later)).toBe("O estorno devolve 1.002 peças e 5 de excedente à etapa e o consumo ao estoque.");
     expect(reversalText({ ...later, quantity: 0, lost: 0, excessLost: 1 })).toBe(
       "O estorno devolve 6 de excedente à etapa e o consumo ao estoque.",
+    );
+  });
+
+  /**
+   * Terceiro dia, Q2-04: o roteiro do produto conta kits, e o consumo ao estoque só entra no aviso quando o apontamento baixou
+   * material (a visão do setor não traz o consumo).
+   */
+  test("o aviso do estorno do roteiro do produto diz kits e só cita o consumo que houve", () => {
+    const report = { pieceIndex: 1, stepIndex: 0, quantity: 10, consumption: [] };
+    expect(reversalText(report, true, false)).toBe("O estorno devolve 10 kits à etapa.");
+    expect(reversalText({ ...report, quantity: 0, lost: 1 }, true, false)).toBe("O estorno devolve 1 kit à etapa.");
+    expect(reversalText(report, true)).toBe("O estorno devolve 10 kits à etapa e o consumo ao estoque.");
+    const pieces = { ...report, quantity: 20 };
+    expect(reversalText(pieces, false, false)).toBe("O estorno devolve 20 peças à etapa.");
+    expect(reversalText({ ...pieces, excess: 20 }, false, false)).toBe(
+      "O estorno devolve 20 peças à etapa e desfaz o excedente de 20 peças.",
+    );
+    expect(reversalText({ ...pieces, stepIndex: 1, excess: 5 }, false, false)).toBe(
+      "O estorno devolve 20 peças e 5 de excedente à etapa.",
+    );
+    expect(reversalText({ ...pieces, quantity: 0, excess: 2 }, false, false)).toBe(
+      "O estorno desfaz o excedente de 2 peças.",
+    );
+  });
+
+  /** Terceiro dia, Q2-06: o que o terceiro fez na etapa é o concluído e o perdido menos os apontamentos vivos. */
+  test("o que o terceiro fez na etapa é o concluído menos os apontamentos vivos", () => {
+    const worked = { stepIndex: 1, name: "Limpeza", available: "0", completed: "19", lost: "1" };
+    const live = {
+      pieceIndex: 0,
+      stepIndex: 1,
+      quantity: 15,
+      lost: 0,
+      consumption: [],
+      requestId: "a",
+      occurredAt: "",
+    };
+    const undone = { ...live, requestId: "b", quantity: 9, reversed: true };
+    expect(partnerWork(worked, [live, undone])).toBe("4 feitas no terceiro · 1 perdida no terceiro");
+    expect(partnerWork({ ...worked, completed: "1", lost: "0" }, [])).toBe("1 feita no terceiro");
+    expect(partnerWork({ ...worked, completed: "15", lost: undefined }, [live])).toBe("");
+    expect(partnerWork({ ...worked, completed: "17", lost: "3" }, [{ ...live, lost: 2 }])).toBe(
+      "2 feitas no terceiro · 1 perdida no terceiro",
     );
   });
 

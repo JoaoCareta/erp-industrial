@@ -674,6 +674,43 @@ test("Por conferir mostra só os kits que a conferência aceita e o campo vai at
   expect(within(empty).queryByRole("button", { name: "Conferir kits" })).toBeNull();
 });
 
+/**
+ * Terceiro dia, Q2-05: a conferência acima do "Por conferir" diz o porquê e marca o campo, sem a bolha do navegador, e só o
+ * valor que cabe é enviado.
+ */
+test("a conferência acima do Por conferir diz a frase, marca o campo e não envia", async () => {
+  const sent: unknown[] = [];
+  portal(
+    (path, init) => {
+      if (path === base) return page([released]);
+      if (path === base + "/" + released.id) return released;
+      if (init.method === "PUT") {
+        sent.push(JSON.parse(String(init.body)));
+        return { received: 17, remaining: 0, stock: 17, checkable: 0 };
+      }
+      return { received: 0, remaining: 20, stock: 0, checkable: 17 };
+    },
+    [...grants, "production.receive"],
+  );
+  await open();
+  await click(/OS-0019/);
+  await click("Conferir kits");
+  await enter("Kits conferidos", "18");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "A conferência cabe até 17 kits: é o que está em «Por conferir».",
+  );
+  const field = screen.getByLabelText("Kits conferidos");
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar entrada" }));
+  expect(sent).toEqual([]);
+  await enter("Kits conferidos", "17");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(field.getAttribute("aria-invalid")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar entrada" }));
+  await screen.findByText("Entrada confirmada de 17 kits.");
+  expect(sent).toEqual([{ quantity: 17 }]);
+});
+
 test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async () => {
   let reads = 0;
   portal(
@@ -1335,6 +1372,25 @@ test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto d
   await enter("Quantidade de kits", "1000001");
   expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
   expect(screen.getByRole("button", { name: "Criar OS" })).toBeTruthy();
+});
+
+/** Terceiro dia, Q2-05: o lote da Nova OS acima do teto marca o campo e não cria a OS; a frase já está na tela. */
+test("o lote da Nova OS fora da faixa marca o campo e o Criar OS não envia", async () => {
+  const posts: string[] = [];
+  portal((path, init) => {
+    if (init.method === "PUT" || init.method === "POST") posts.push(path);
+    return path === base ? page([]) : path === catalog ? [product] : draft;
+  });
+  await newOrder();
+  const field = screen.getByLabelText("Quantidade de kits");
+  expect(field.getAttribute("aria-invalid")).toBeNull();
+  await enter("Quantidade de kits", "1000001");
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Criar OS" }));
+  expect(posts).toEqual([]);
+  await enter("Quantidade de kits", "1000000");
+  expect(field.getAttribute("aria-invalid")).toBeNull();
 });
 
 /**

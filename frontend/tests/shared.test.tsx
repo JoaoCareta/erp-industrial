@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../packages/access/src/domain/actionLabels";
 import { fromSearch, toSearch, useRoute } from "../packages/app/src/navigation";
@@ -26,6 +26,8 @@ import { displayQuantity, entryCovering, kits } from "../packages/shared/src/for
 import { useRead } from "../packages/shared/src/reads/useRead";
 import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
 import type { Route } from "../packages/shared/src/navigation/routes";
+import { checkNotNull } from "./support/checkNotNull";
+import { quiet } from "../packages/shared/src/ui/forms";
 import { keyed } from "../packages/shared/src/ui/keyed";
 
 describe("decimal", () => {
@@ -367,4 +369,17 @@ test("o nome do Tempo perde a unidade escrita no cadastro do setor, e só ela", 
   expect(timeName("Secagem (minutos) ")).toBe("Secagem");
   expect(timeName("Secagem (forno)")).toBe("Secagem (forno)");
   expect(timeName("(min)")).toBe("(min)");
+});
+
+/** Terceiro dia, Q2-05 (ADR 0019): com a frase na tela, a bolha do navegador não abre; sem ela, o navegador decide. */
+test("quiet cala a bolha do navegador só quando a tela já mostra a frase do campo", () => {
+  const field = (refused: boolean) => {
+    const { container } = render(<input type="number" max="3" defaultValue="9" onInvalid={quiet(refused)} />);
+    return checkNotNull(container.querySelector("input"), "campo");
+  };
+  const shown = field(true);
+  expect(fireEvent(shown, new Event("invalid", { cancelable: true }))).toBe(false);
+  expect(document.activeElement).toBe(shown);
+  const silent = field(false);
+  expect(fireEvent(silent, new Event("invalid", { cancelable: true }))).toBe(true);
 });

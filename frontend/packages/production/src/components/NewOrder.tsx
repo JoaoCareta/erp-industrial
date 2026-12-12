@@ -20,6 +20,7 @@ import {
 } from "../domain/order";
 import { BackToOrders, ProductionError } from "./common";
 import { ShortageAlert } from "./OrderMaterials";
+import { quiet } from "@erp/shared/ui/forms";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 /** Criação idempotente da OS: o identificador nasce no navegador e sobrevive a recarga até a confirmação. */
@@ -115,6 +116,8 @@ function OrderForm({
   const { products, revisions } = publishedChoices(published, productId);
   const selected = revisions.find((p) => p.version === Number(version));
   const outputUnit = selected?.outputUnitCode;
+  // Terceiro dia, Q2-05: a frase do lote fora da faixa é da tela (ShortagePreview), e a bolha do navegador não a cobre.
+  const invalid = quantity !== "" && !validLot(quantity);
   return (
     <section className="order-stage">
       <h2>Dados da ordem</h2>
@@ -169,6 +172,8 @@ function OrderForm({
             step="1"
             required
             value={quantity}
+            aria-invalid={invalid || undefined}
+            onInvalid={quiet(invalid && !!selected)}
             onChange={(e) => setQuantity(e.target.value)}
           />
         </label>

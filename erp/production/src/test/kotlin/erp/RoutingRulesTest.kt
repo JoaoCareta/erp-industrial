@@ -344,6 +344,16 @@ class RoutingRulesTest {
         assertEquals("Estorne antes o apontamento mais recente que terminou kits", refusal { reverses(reports[2]) })
     }
 
+    /** Terceiro dia, Q2-04: no roteiro do produto, quem seguiu são kits, e a recusa os chama pelo nome. */
+    @Test fun reversalOfTheProductRouteSpeaksOfKits() {
+        val cleaning = report(2, 0, 4)
+        val newestFirst = listOf(report(2, 1, 3), cleaning) + painted.reversed()
+        val message = refusal {
+            RoutingProgress.acceptsReversal(kit, newestFirst, emptyMap(), UUID.randomUUID(), cleaning.requestId) { it }
+        }
+        assertEquals("Os kits deste apontamento já seguiram no roteiro", message)
+    }
+
     @Test fun reversalIsRefusedWhenTheNextStageUsedThePieces() {
         assertEquals("As peças deste apontamento já seguiram no roteiro", refusal { reverses(reports[0]) })
     }
