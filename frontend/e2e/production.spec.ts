@@ -450,6 +450,13 @@ test("o excedente do corte vai para o estoque e a OS liberada antes o recebe na 
     ).toBeVisible();
     await page.getByRole("radio", { name: "Vai para o estoque", exact: true }).check();
     await button("Registrar apontamento").click();
+    // Terceiro dia, T2-06: o excedente que nasce no corte pede confirmação antes de gravar.
+    await expect(
+      page.getByText("Você informou 105 peças: 100 do lote e 5 de excedente para o estoque. Confirma?", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await button("Confirmar apontamento").click();
     await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
     await expect(history.getByText("100 peças + 5 excedente · estoque", { exact: true })).toBeVisible();
   });

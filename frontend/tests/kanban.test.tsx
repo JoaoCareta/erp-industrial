@@ -852,6 +852,10 @@ test("apontar excedente fora da última etapa pergunta se segue ou vai para o es
   fireEvent.click(screen.getByRole("radio", { name: "Vai para o estoque" }));
   fireEvent.click(screen.getByRole("radio", { name: "Segue para Limpeza" }));
   await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Você informou 305 peças: 300 do lote e 5 de excedente para Limpeza. Confirma?",
+  );
+  await click("Confirmar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   expect(bodies).toEqual([
     { pieceIndex: 0, stepIndex: 0, quantity: 300, consumption: [], excess: 5, excessTo: "next" },
@@ -873,6 +877,7 @@ test("apontar excedente fora da última etapa pergunta se segue ou vai para o es
   ).toBeTruthy();
   expect(screen.queryByRole("radio", { name: "Vai para o estoque" })).toBeNull();
   await click("Registrar apontamento");
+  await click("Confirmar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   expect(bodies.at(-1)).toEqual({
     pieceIndex: 0,
@@ -916,6 +921,48 @@ test("na última etapa o excedente vai para o estoque sem perguntar", async () =
   expect(
     await screen.findByText("O excedente de 1 peça entra no estoque do subproduto pela conferência."),
   ).toBeTruthy();
+});
+
+/**
+ * Terceiro dia, T2-06: "40 em vez de 4" na única etapa de 20 placas. As peças além do saldo da primeira etapa nascem excedente:
+ * a tela diz o que fica no lote e o que vai para o estoque e pede confirmação; nada é gravado (nem baixado) antes. Mudar a
+ * quantidade desfaz a pergunta, e a do consumo acima do dobro vem junto, numa confirmação só.
+ */
+test("as peças além do saldo da primeira etapa pedem confirmação antes de gravar o excedente", async () => {
+  const bodies: unknown[] = [];
+  const painting = {
+    stepIndex: 0,
+    name: "Pintura",
+    available: "20",
+    completed: "0",
+    planned: [{ ...plates, quantity: "20" }],
+  };
+  const plate = { ...initial, subproduct: true, pieces: [{ ...initial.pieces[0], total: "20", steps: [painting] }] };
+  portal((path, method, body) => {
+    if (path === board || path === execution) return path === board ? [plate] : plate;
+    bodies.push(sentBody(body));
+    return plate;
+  });
+  await click("Kanban");
+  await click("OS-0001 · Casinha Branca · Pintura");
+  await change("Peças concluídas", "40");
+  await click("Registrar apontamento");
+  const question = "Você informou 40 peças: 20 do lote e 20 de excedente para o estoque. Confirma?";
+  expect((await screen.findByRole("alert")).textContent).toBe(question);
+  expect(bodies).toEqual([]);
+  await change("Peças concluídas", "4");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await change("Peças concluídas", "40");
+  await change(plateField, "500");
+  await click("Registrar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Você informou 40 peças: 20 do lote e 20 de excedente para o estoque. 500 PL de Placa branca é mais que o dobro do previsto, 40 PL. Confirma?",
+  );
+  await click("Confirmar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(bodies).toEqual([
+    { pieceIndex: 0, stepIndex: 0, quantity: 20, consumption: [{ materialId: "branca", quantity: "500" }], excess: 20 },
+  ]);
 });
 
 test("o cartão da etapa seguinte mostra 5 do estoque", async () => {

@@ -17,6 +17,7 @@ import {
   cardCount,
   excessNote,
   excessRoute,
+  excessWarning,
   fromStockNote,
   lostAmount,
   pendingCounts,
@@ -566,6 +567,35 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(splitReport({ ...cut, available: "20" }, 20, -1, 0)).toMatch(
       /somando até 20 \(saldo da etapa\), mais até 20 /,
     );
+  });
+
+  /**
+   * Terceiro dia, T2-06: as peças além do saldo da primeira etapa nascem excedente, e a tela diz antes de gravar o que fica no
+   * lote e para onde vai o excedente.
+   */
+  test("o aviso do excedente que nasce diz o lote, o excedente e o destino", () => {
+    const counts = { quantity: 20, lost: 0, excess: 20, excessLost: 0 };
+    const last = { lot: 20, last: true, next: null, choice: null };
+    expect(excessWarning(counts, last)).toBe("Você informou 40 peças: 20 do lote e 20 de excedente para o estoque.");
+    const cut = { lot: 20, last: false, next: "Limpeza", choice: "next" as const };
+    expect(excessWarning({ ...counts, lost: 1, quantity: 19, excess: 1000 }, cut)).toBe(
+      "Você informou 1.020 peças: 20 do lote e 1.000 de excedente para Limpeza.",
+    );
+    expect(excessWarning(counts, { ...cut, next: null })).toMatch(/de excedente para a próxima etapa\.$/);
+    expect(excessWarning(counts, { ...cut, choice: "stock" })).toMatch(/de excedente para o estoque\.$/);
+    expect(excessWarning({ ...counts, excess: 2, excessLost: 1 }, last)).toBe(
+      "Você informou 23 peças: 20 do lote, 2 de excedente para o estoque e 1 de excedente perdida.",
+    );
+    expect(excessWarning({ ...counts, excess: 0, excessLost: 2 }, last)).toBe(
+      "Você informou 22 peças: 20 do lote e 2 de excedente perdidas.",
+    );
+    expect(excessWarning({ quantity: 0, lost: 0, excess: 1, excessLost: 0 }, last)).toBe(
+      "Você informou 1 peça: 0 do lote e 1 de excedente para o estoque.",
+    );
+    // Sem excedente, sem contagem válida ou fora da primeira etapa (onde ele não nasce), nada.
+    expect(excessWarning({ ...counts, excess: 0 }, last)).toBe("");
+    expect(excessWarning(null, last)).toBe("");
+    expect(excessWarning(counts, { ...last, lot: null })).toBe("");
   });
 
   const card = (available: string, excess: string, finished = false) => {
