@@ -128,7 +128,8 @@ class KitSeparationFlowTest @Autowired constructor(
     /** Os kits conferidos de cada separação da OS, no Planejamento. */
     private fun checked(order: UUID): List<Int> = choice(order)["separations"].values().map { it["consumed"].intValue() }
 
-    private fun refused(path: String, message: String) = assertEquals(Text.sentence(message), send(path, status = 409)["error"].stringValue())
+    private fun refused(path: String, message: String) =
+        assertEquals(Text.sentence(message), send(path, status = 409)["error"].stringValue())
 
     /**
      * R2-07: a OS recebeu do Estoque as 8 Paredes prontas de 2 kits e os montou e embalou; outra OS cortou 4 Paredes, livres. A
