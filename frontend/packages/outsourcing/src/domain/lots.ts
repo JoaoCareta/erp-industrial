@@ -2,7 +2,7 @@ import { formatDate } from "@erp/shared/format/dates";
 import { currency, money, priceOf } from "@erp/shared/format/money";
 import { pluralOf } from "@erp/shared/domain/plural";
 import { shareOf } from "@erp/shared/format/quantity";
-import { firstOf, notBefore } from "@erp/shared/ui/entryValues";
+import { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
 /**
  * `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. `steps`: as etapas da peça
@@ -86,6 +86,20 @@ export const returnCheck = (lot: Shipment) =>
             ".",
         }
       : null,
+  );
+
+/**
+ * O complemento não vem antes do envio nem passa das perdas ainda a repor ([remaining]), como o servidor recusa; o servidor
+ * ainda confere as perdas a repor na data do complemento retroativo (Terceiro dia, T1-11).
+ */
+export const supplementCheck = (lot: Shipment, remaining: number) =>
+  firstOf(
+    notBefore("date", "do complemento", lot.date, "do envio"),
+    atMost(
+      "quantity",
+      remaining,
+      (n) => "O complemento passa das perdas a repor: até " + n + " " + unitOf(lot.contractUnit, n) + ".",
+    ),
   );
 
 export function serviceOf(choice: string): {
