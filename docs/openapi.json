@@ -4287,7 +4287,7 @@
     },
     "/api/units/{plant}/production-orders/open": {
       "get": {
-        "summary": "As OS abertas (em rascunho ou liberadas) de um subproduto, da mais nova para a mais antiga: a faixa \"Faltam materiais\" avisa delas antes de oferecer outra OS de subproduto. Exige orders.open na unidade inteira.",
+        "summary": "As OS abertas (em rascunho ou liberadas) de um subproduto que ainda entregam, com quanto, da mais nova para a mais antiga: a faixa \"Faltam materiais\" avisa delas e desconta o que entregam antes de oferecer outra OS de subproduto; a liberada com tudo conferido fica de fora. Exige orders.open na unidade inteira.",
         "parameters": [
           {
             "name": "plant",
@@ -9187,7 +9187,8 @@
           "id",
           "number",
           "quantity",
-          "status"
+          "status",
+          "remaining"
         ],
         "properties": {
           "id": {
@@ -9202,6 +9203,11 @@
             "type": "integer",
             "format": "int32",
             "description": "O lote da OS, na unidade do subproduto."
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32",
+            "description": "O que a OS ainda entrega, na unidade do subproduto: em rascunho, o lote; liberada, o que resta a conferir."
           },
           "status": {
             "type": "string",

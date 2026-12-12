@@ -6069,7 +6069,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** As OS abertas (em rascunho ou liberadas) de um subproduto, da mais nova para a mais antiga: a faixa "Faltam materiais" avisa delas antes de oferecer outra OS de subproduto. Exige orders.open na unidade inteira. */
+        /** As OS abertas (em rascunho ou liberadas) de um subproduto que ainda entregam, com quanto, da mais nova para a mais antiga: a faixa "Faltam materiais" avisa delas e desconta o que entregam antes de oferecer outra OS de subproduto; a liberada com tudo conferido fica de fora. Exige orders.open na unidade inteira. */
         get: {
             parameters: {
                 query: {
@@ -10793,6 +10793,11 @@ export interface components {
              * @description O lote da OS, na unidade do subproduto.
              */
             quantity: number;
+            /**
+             * Format: int32
+             * @description O que a OS ainda entrega, na unidade do subproduto: em rascunho, o lote; liberada, o que resta a conferir.
+             */
+            remaining: number;
             /** @enum {string} */
             status: "draft" | "released";
         };

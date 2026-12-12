@@ -249,9 +249,10 @@ class SubproductOrderFlowTest @Autowired constructor(
     }
 
     /**
-     * Dia na fábrica, A2-14: a faixa "Faltam materiais" pergunta pelas OS abertas do subproduto antes de oferecer outra. Vêm
-     * as em rascunho e as liberadas, da mais nova para a mais antiga, com número, lote e situação; a OS de kits e a de outro
-     * produto, não.
+     * Dia na fábrica, A2-14 e R2-05: a faixa "Faltam materiais" pergunta pelas OS abertas do subproduto antes de oferecer outra.
+     * Vêm as em rascunho e as liberadas que ainda entregam, da mais nova para a mais antiga, com número, lote, situação e quanto
+     * ainda entregam (o rascunho, o lote; a liberada, o que resta a conferir: 6 − 1 perdida na Pintura − 3 conferidas = 2); a
+     * liberada com tudo conferido, a OS de kits e a de outro produto, não.
      */
     @Test fun theOpenOrdersOfASubproductAreListedForTheShortageNotice() {
         publishSubproduct()
@@ -265,9 +266,17 @@ class SubproductOrderFlowTest @Autowired constructor(
         stockOf(paint, liter, "1")
         ok(put("$orders/$first/release"))
         val second = createSubproductOrder(2)
-        val listed = read(open).values().map { listOf(it["id"].stringValue(), it["quantity"].asString(), it["status"].stringValue()) }
-        assertEquals(listOf(listOf("$second", "2", "draft"), listOf("$first", "6", "released")), listed)
+        fun listed() = read(open).values().map { order ->
+            listOf("id", "quantity", "status", "remaining").map { order[it].asString() }
+        }
+        assertEquals(listOf(listOf("$second", "2", "draft", "2"), listOf("$first", "6", "released", "6")), listed())
         assertTrue(read(open).values().all { it["number"].asLong() > 0 })
+        ok(put("$orders/$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 5, "lost" to 1)))
+        ok(put("$units/costs/internal-orders/$first/estimate", mapOf("unitCost" to "10", "source" to "Ensaio")))
+        ok(put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 3, "lost" to 0)))
+        assertEquals(listOf(listOf("$second", "2", "draft", "2"), listOf("$first", "6", "released", "2")), listed())
+        ok(put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2, "lost" to 0)))
+        assertEquals(listOf(listOf("$second", "2", "draft", "2")), listed())
     }
 
     /**

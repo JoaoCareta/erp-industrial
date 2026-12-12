@@ -158,21 +158,32 @@ test("a OS de subproduto mostra o por unidade na unidade do subproduto, e não p
 });
 
 /**
- * Dia na fábrica, A2-14: com OS da placa pintada já aberta, a faixa avisa de cada uma, com o link para ela, antes de oferecer
- * outra; a falta continua inteira (não desconta o que elas vão produzir) e criar outra continua possível, dito "outra".
+ * Dia na fábrica, A2-14 e R2-05: com OS da placa pintada que ainda entrega, a faixa avisa de cada uma, com o link e quanto ela
+ * ainda entrega, antes de oferecer outra; "Criar outra" sugere o que falta depois delas (4 − 1 − 2 = 1 PL). Coberta a falta
+ * pelas OS abertas, o atalho some. A OS com tudo conferido o servidor já não lista.
  */
 test("a faixa de falta avisa das OS abertas do subproduto, com link, antes de oferecer outra", async () => {
   opened = [
-    { id: "pintura-2", number: 4, quantity: 2, status: "draft" },
-    { id: "pintura-1", number: 3, quantity: 6, status: "released" },
+    { id: "pintura-2", number: 4, quantity: 2, status: "draft", remaining: 2 },
+    { id: "pintura-1", number: 3, quantity: 6, status: "released", remaining: 1 },
   ];
   portal(order);
   const materials = await openOrder();
   const shortage = await within(materials).findByRole("region", { name: "Faltam materiais" });
-  expect(await within(shortage).findByRole("button", { name: "Já há OS-0003 de 6 PL em andamento" })).toBeTruthy();
+  const running = "Já há OS-0003 em andamento, que ainda entrega 1 PL";
+  expect(await within(shortage).findByRole("button", { name: running })).toBeTruthy();
   expect(within(shortage).getByRole("button", { name: "Já há OS-0004 de 2 PL em rascunho" })).toBeTruthy();
   expect(within(shortage).getByText(/3,5 PL de Placa branca pintada/)).toBeTruthy();
-  expect(within(shortage).getByRole("button", { name: "Criar outra OS de subproduto (4 PL)" })).toBeTruthy();
-  fireEvent.click(within(shortage).getByRole("button", { name: "Já há OS-0003 de 6 PL em andamento" }));
+  expect(within(shortage).getByRole("button", { name: "Criar outra OS de subproduto (1 PL)" })).toBeTruthy();
+  fireEvent.click(within(shortage).getByRole("button", { name: running }));
   expect(window.location.search).toBe("?page=order&orderId=pintura-1");
+  cleanup();
+  window.history.replaceState(null, "", "/");
+  opened = [{ id: "pintura-1", number: 3, quantity: 6, status: "released", remaining: 4 }];
+  portal(order);
+  const covered = await within(await openOrder()).findByRole("region", { name: "Faltam materiais" });
+  expect(
+    await within(covered).findByRole("button", { name: "Já há OS-0003 em andamento, que ainda entrega 4 PL" }),
+  ).toBeTruthy();
+  expect(within(covered).queryByRole("button", { name: /Criar/ })).toBeNull();
 });

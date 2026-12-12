@@ -46,8 +46,11 @@ data class MaterialAvailability(
     val spared: Quantity = Quantity.ZERO,
 )
 
-/** Uma OS aberta de um subproduto, para a faixa de falta avisar dela antes de oferecer outra (dia na fábrica, A2-14). */
-data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus)
+/**
+ * Uma OS aberta de um subproduto, para a faixa de falta avisar dela antes de oferecer outra (dia na fábrica, A2-14), com o que
+ * ela ainda entrega ([remaining]): a em rascunho, o lote; a liberada, o que resta a conferir (R2-05).
+ */
+data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus, val remaining: Int)
 
 /**
  * Linha de material da ficha publicada, antes de multiplicar pelo lote. Na placa do corte das peças (composição, decisão 2),
