@@ -164,7 +164,8 @@ class KitSeparationFlowTest @Autowired constructor(
 
     /**
      * R2-07, passo 4: a Montagem tomou 1 dos 2 kits que as 8 Paredes da OS fecham, e a separação de 1 kit tira as outras 4 que
-     * a OS guarda; a Montagem mostra "1 disponível · 1 do estoque". Depois que ela aponta o kit separado, cancelar é recusado.
+     * a OS guarda; a Montagem mostra "1 disponível · 1 do estoque". Depois que ela aponta o kit separado, cancelar é recusado,
+     * e as Paredes dele passam de Reservadas para "Usadas na montagem" (decisão de 11/12/2026).
      */
     @Test fun aSeparatedKitTheAssemblyTookCannotBeCancelled() {
         publish()
@@ -179,13 +180,13 @@ class KitSeparationFlowTest @Autowired constructor(
         report(order, 1, 0, 1)
         assertEquals(listOf("0", "0"), assembly(order))
         refused("${separation(order, key)}/cancellation", USED)
-        assertEquals(listOf(4L, 4L, 0L, 4L, 0L), stock())
+        assertEquals(listOf(0L, 0L, 0L, 8L, 0L), stock())
     }
 
     /**
-     * R2-03, decisão de 11/12/2026 (opção (b)): a separação de 2 kits tira as 8 Paredes que a OS guarda. O kit separado que a
-     * Montagem perde, a separação dá por consumido: as Paredes dele vão para "Usadas na montagem" e não voltam ao livre, nem no
-     * encerramento. O outro, embalado e conferido, a confere.
+     * R2-03 e R2-07, decisões de 11/12/2026 (opção (b)): a separação de 2 kits tira as 8 Paredes que a OS guarda. O kit separado
+     * que a Montagem toma leva as 4 Paredes dele de Reservadas para "Usadas na montagem"; o que ela perde, a separação dá por
+     * consumido, e as Paredes dele não voltam ao livre, nem no encerramento. O outro, embalado e conferido, a confere.
      */
     @Test fun aSeparatedKitLostInTheRouteIsConsumedAndItsPartsDoNotComeBack() {
         publish()
@@ -194,9 +195,9 @@ class KitSeparationFlowTest @Autowired constructor(
         send(separation(order), mapOf("quantity" to 2))
         assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
         report(order, 1, 0, 1)
-        assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
-        report(order, 1, 0, 0, lost = 1)
         assertEquals(listOf(4L, 4L, 0L, 4L, 0L), stock())
+        report(order, 1, 0, 0, lost = 1)
+        assertEquals(listOf(0L, 0L, 0L, 8L, 0L), stock())
         val lost = choice(order)["separations"].values().single()
         assertEquals(listOf(1, 1), listOf(lost["consumed"].intValue(), lost["lost"].intValue()))
         report(order, 1, 1, 1)

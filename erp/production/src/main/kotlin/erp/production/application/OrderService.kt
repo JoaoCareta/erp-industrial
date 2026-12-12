@@ -58,11 +58,19 @@ internal fun ProductionSheet.draftOrder(quantity: Int) = ProductionOrder(
     orderPieces(), orderMaterials(quantity), output = orderOutput(), productSteps = productSteps,
 )
 
-/** As [completed], as [assembled] e as [held] (por OS) de cada peça, juntas; a que falta num dos mapas conta zero. */
-private fun orderParts(completed: Map<UUID, Long>, assembled: Map<UUID, Long>, held: Map<UUID, Map<UUID, Long>>): Map<UUID, OrderParts> {
+/**
+ * As [completed], as [assembled], as [held] (por OS) e as [separated] de cada peça, juntas; a que falta num dos mapas conta
+ * zero.
+ */
+private fun orderParts(
+    completed: Map<UUID, Long>,
+    assembled: Map<UUID, Long>,
+    held: Map<UUID, Map<UUID, Long>>,
+    separated: Map<UUID, Long>,
+): Map<UUID, OrderParts> {
     val holding = held.values.flatMap { it.entries }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.sum() }
-    return (completed.keys + assembled.keys + holding.keys).associateWith {
-        OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0), holding.getOrDefault(it, 0))
+    return (completed.keys + assembled.keys + holding.keys + separated.keys).associateWith {
+        OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0), holding.getOrDefault(it, 0), separated.getOrDefault(it, 0))
     }
 }
 
@@ -138,6 +146,7 @@ class OrderService(
             ProductionOrder.completedParts(lots.orders, lots.progress, lots.partsOf),
             ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.separations, lots.partsOf),
             lots.held(),
+            ProductionOrder.separatedParts(lots.orders, lots.progress, lots.separations, lots.partsOf),
         )
     }
 

@@ -274,6 +274,23 @@ data class ProductionOrder(
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
         /**
+         * As peças dos kits separados que a 1ª etapa do roteiro do produto tomou e nenhuma conferência nem perda levou
+         * ([SeparatedKits.open]), por peça cadastrada (R2-07, decisão de 11/12/2026): saem da reserva das separações para as
+         * usadas na montagem, como as do kit mandado ao terceiro. Como a separação, cada peça cadastrada da OS conta uma vez,
+         * com as por kit da última linha dela.
+         */
+        fun separatedParts(
+            orders: List<ProductionOrder>,
+            progress: Map<UUID, List<StepTotal>>,
+            separations: Map<UUID, List<Separation>>,
+            legacy: (ProductionOrder) -> List<UUID?>,
+        ): Map<UUID, Long> = orders.flatMap { order ->
+            val taken = ReceiptPolicy.taken(order, progress.getOrDefault(order.id, emptyList()))
+            val open = SeparatedKits.open(separations.getOrDefault(order.id, emptyList()), taken).values.sum()
+            order.pieces.indices.associate { order.partOf(it) { legacy(order) } to open * order.pieces[it].perKit }.toList()
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }.filterValues { it > 0 }
+
+        /**
          * Por OS ainda aberta entre as [orders], as peças prontas do estoque que ela recebeu e que nem os kits do roteiro dela nem
          * as [separations] dela levaram, por peça cadastrada: ficam reservadas para a OS (A2-26) até o encerramento devolvê-las
          * ao livre. O kit do roteiro leva primeiro o concluído na última etapa ([assembledParts]), depois as prontas; a separação

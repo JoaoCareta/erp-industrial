@@ -116,9 +116,16 @@ object SeparatedKits {
      */
     fun checkable(order: ProductionOrder, reports: List<StageReport>, kits: Int): Int {
         val entry = entry(order, reports) ?: return kits
-        val used = used(order.separations, taken(entry))
-        val open = order.separations.filterNot { it.cancelled }.sumOf { maxOf(0, used.getOrDefault(it.id, 0L) - it.consumed) }
-        return minOf(kits.toLong(), open).toInt()
+        return minOf(kits.toLong(), open(order.separations, taken(entry)).values.sum()).toInt()
+    }
+
+    /**
+     * Os kits de cada separação ativa que a 1ª etapa do produto tomou dos [taken] e que nenhuma conferência nem perda levou
+     * (R2-07, decisão de 11/12/2026): as peças deles já são usadas na montagem.
+     */
+    fun open(separations: List<Separation>, taken: Long): Map<UUID, Long> {
+        val used = used(separations, taken)
+        return separations.filterNot { it.cancelled }.associate { it.id to maxOf(0, used.getOrDefault(it.id, 0L) - it.consumed) }
     }
 
     /**
