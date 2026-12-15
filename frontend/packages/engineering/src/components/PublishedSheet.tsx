@@ -1,6 +1,14 @@
 import React from "react";
-import { frozenPart, materialTotals, pieceRoute, stepName, type Snapshot, type StoredStep } from "../domain/sheet";
-import { LaserPlanner } from "./LaserPlanner";
+import {
+  frozenPart,
+  materialTotals,
+  normalizeSteps,
+  pieceRoute,
+  stepName,
+  type Snapshot,
+  type StoredStep,
+} from "../domain/sheet";
+import { CyclePlanner } from "./CyclePlanner";
 
 const route = (steps: StoredStep[]) => steps.map(stepName).join(" → ");
 const quantity = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
@@ -12,6 +20,9 @@ const quantity = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
 export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
   const productSteps = view.sheet.productSteps ?? [];
   const pieces = view.sheet.pieces.map((p, i) => ({ ...pieceRoute(view, p), name: view.parts[i].value.name }));
+  // O roteiro do produto conta kits. Só as etapas com tempo entram: o bloco do laser é das peças.
+  const timed = normalizeSteps(productSteps, undefined, []).filter((s) => s.parameters?.some((p) => p.kind === "time"));
+  const kit = { name: view.product.value.name, quantity: 1, steps: timed };
   return (
     <article className="published-sheet">
       <h3>
@@ -39,7 +50,7 @@ export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
         ))}
       </ul>
       {productSteps.length > 0 && <p>Roteiro do produto · {route(productSteps)}</p>}
-      <LaserPlanner pieces={pieces} />
+      <CyclePlanner pieces={[...pieces, kit]} />
     </article>
   );
 }

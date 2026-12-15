@@ -247,6 +247,8 @@ describe("execução", () => {
     expect(plannedMaterial({ kind: "info", name: "Cor", text: "azul" }, 10, 1)).toBe(0);
     expect(plannedMinutes({ kind: "time", name: "Tempo", minutes: 2 }, 6, 3)).toBe(4);
     expect(plannedMinutes({ kind: "info", name: "Cor", text: "azul" }, 6, 3)).toBe(0);
+    // O "a cada" conta peças; a OS traz os minutos por kit: 2 peças por kit a 57 min a cada 98 são 114 por kit.
+    expect(plannedMinutes({ kind: "time", name: "Corte", minutes: 114, every: 98 }, 98, 2)).toBe(57);
     const piece = { pieceIndex: 0, name: "Roda", total: "12", steps: [] };
     expect(perKitOf(piece, 3)).toBe(4);
     expect(perKitOf({ ...piece, product: true }, 3)).toBe(1);

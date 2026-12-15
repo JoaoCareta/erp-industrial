@@ -23,13 +23,7 @@ import {
 } from "../packages/engineering/src/domain/cutting";
 import { outsideSector, withField, withSector } from "../packages/engineering/src/domain/sectorFields";
 import { hasUntypedNumber } from "../packages/engineering/src/domain/typedRoute";
-import {
-  cuttingPieces,
-  laserRows,
-  totalMinutes,
-  validLot,
-  type LaserPiece,
-} from "../packages/engineering/src/domain/laserPlan";
+import { cycleStages, validLot, type CyclePiece } from "../packages/engineering/src/domain/cyclePlan";
 import {
   blankMaterial,
   blankPiece,
@@ -176,10 +170,18 @@ describe("corte", () => {
   });
 });
 
-describe("plano do laser", () => {
-  const piece = (name: string, patch: Partial<LaserPiece>): LaserPiece => ({ name, quantity: 2, ...patch });
+describe("planejamento por ciclo", () => {
+  const piece = (name: string, patch: Partial<CyclePiece>): CyclePiece => ({ name, quantity: 2, ...patch });
+  const time = (minutes: number | undefined, every?: number | null, name = "Tempo") => ({
+    kind: "time" as const,
+    name,
+    minutes,
+    every,
+  });
+  const names = (pieces: CyclePiece[]) =>
+    cycleStages(pieces, 1).flatMap((stage) => stage.rows.map((row) => row.piece.name));
 
-  test("peças com corte no roteiro ou com parâmetros", () => {
+  test("o bloco do laser entra com algum campo preenchido, e o corte sem tempo nenhum entra pendente", () => {
     const pieces = [
       piece("sem roteiro", {}),
       piece("pintura", { steps: steps("pintura") }),
@@ -188,36 +190,101 @@ describe("plano do laser", () => {
       piece("placa zero", { steps: steps("pintura"), piecesPerPlate: 0 }),
       piece("por corte", { steps: steps("pintura"), piecesPerCut: 4 }),
       piece("nulos", { steps: steps("pintura"), minutesPerCut: null, piecesPerPlate: null, piecesPerCut: null }),
+      // O corte medido por peça já tem o tempo dele, sem ciclo: não é pendência.
+      piece("corte por peça", { steps: [{ name: "corte", parameters: [time(2)] }] }),
+      piece("corte só com número", { steps: [{ name: "corte", parameters: [{ kind: "number", name: "Furos" }] }] }),
     ];
-    expect(cuttingPieces(pieces).map((p) => p.name)).toEqual([
-      "sem roteiro",
-      "corte",
-      "tempo",
-      "placa zero",
-      "por corte",
-    ]);
+    expect(names(pieces)).toEqual(["sem roteiro", "corte", "corte só com número", "tempo", "placa zero", "por corte"]);
   });
 
-  test("cortes completos por peça e minutos totais", () => {
+  test("ciclos completos por peça e o total da etapa, pendente enquanto falta um tempo", () => {
     const pieces = [
       piece("a", { quantity: 3, piecesPerPlate: 2, minutesPerCut: 1.5 }),
       piece("b", { quantity: 4, piecesPerCut: 4 }),
       piece("c", { steps: steps("corte") }),
     ];
-    const rows = laserRows(pieces, 3);
-    expect(rows).toEqual([
-      { piece: pieces[0], perCut: 4, required: 9n, cuts: 3n, minutes: 4.5 },
-      { piece: pieces[1], perCut: 4, required: 12n, cuts: 3n, minutes: null },
-      { piece: pieces[2], perCut: undefined, required: 6n, cuts: null, minutes: null },
+    const row = { time: undefined, minutesPerCycle: undefined };
+    expect(cycleStages(pieces, 3)).toEqual([
+      {
+        step: "Corte",
+        minutes: null,
+        rows: [
+          { ...row, piece: pieces[0], perCycle: 4, minutesPerCycle: 1.5, required: 9n, cycles: 3n, minutes: 4.5 },
+          { ...row, piece: pieces[1], perCycle: 4, required: 12n, cycles: 3n, minutes: null },
+          { ...row, piece: pieces[2], perCycle: undefined, required: 6n, cycles: null, minutes: null },
+        ],
+      },
     ]);
-    expect(laserRows([piece("d", { piecesPerCut: 4, minutesPerCut: 2 })], 2)[0]).toMatchObject({
-      cuts: 1n,
-      minutes: 2,
+    const single = (patch: Partial<CyclePiece>) => cycleStages([piece("d", patch)], 2)[0].rows[0];
+    expect(single({ piecesPerCut: 4, minutesPerCut: 2 })).toMatchObject({ cycles: 1n, minutes: 2 });
+    expect(single({ minutesPerCut: 3 })).toMatchObject({ cycles: null, minutes: null });
+    const done = [pieces[0], { ...pieces[1], minutesPerCut: 2 }];
+    expect(cycleStages(done, 3)[0].minutes).toBe(10.5);
+  });
+
+  test("cada Tempo com a cada é uma linha da etapa dele; duas etapas são dois totais, nunca somados", () => {
+    const cut = time(57, 98, "Tempo de corte");
+    const dry = time(30, 200, "Secagem");
+    const house = piece("Casinha", {
+      steps: [
+        { name: "Corte", parameters: [cut, time(2), time(5, null), time(3, 1)] },
+        { name: "Pintura", parameters: [dry, { kind: "number", name: "Demãos", value: 2 }] },
+      ],
     });
-    expect(laserRows([piece("e", { minutesPerCut: 3 })], 2)[0]).toMatchObject({ cuts: null, minutes: null });
-    expect(totalMinutes(rows)).toBeNull();
-    expect(totalMinutes([rows[0], { ...rows[1], minutes: 2 }])).toBe(6.5);
-    expect(totalMinutes([])).toBe(0);
+    const roof = piece("Telhado", { quantity: 1, steps: [{ name: "corte", parameters: [cut] }] });
+    const stages = cycleStages([house, roof], 150);
+    // "Corte" e "corte" são a mesma etapa, como no servidor, e fica a primeira grafia.
+    expect(stages.map((stage) => [stage.step, stage.minutes])).toEqual([
+      ["Corte", 6 * 57],
+      ["Pintura", 60],
+    ]);
+    expect(stages[0].rows).toEqual([
+      {
+        piece: house,
+        time: "Tempo de corte",
+        perCycle: 98,
+        minutesPerCycle: 57,
+        required: 300n,
+        cycles: 4n,
+        minutes: 228,
+      },
+      {
+        piece: roof,
+        time: "Tempo de corte",
+        perCycle: 98,
+        minutesPerCycle: 57,
+        required: 150n,
+        cycles: 2n,
+        minutes: 114,
+      },
+    ]);
+    expect(stages[1].rows).toMatchObject([{ piece: house, time: "Secagem", required: 300n, cycles: 2n, minutes: 60 }]);
+  });
+
+  test("o bloco do laser e o Tempo com a cada na mesma etapa são duas linhas que somam", () => {
+    const both = piece("Casinha", {
+      piecesPerPlate: 49,
+      minutesPerCut: 57,
+      steps: [{ name: "Lixa" }, { name: "Corte", cutting: true, parameters: [time(10, 10)] }],
+    });
+    expect(cycleStages([both], 49)).toMatchObject([
+      {
+        step: "Corte",
+        minutes: 57 + 100,
+        rows: [
+          { time: undefined, cycles: 1n },
+          { time: "Tempo", cycles: 10n },
+        ],
+      },
+    ]);
+  });
+
+  test("sem a cada e sem corte não há etapa; o Tempo com a cada e sem minutos fica pendente", () => {
+    expect(cycleStages([piece("a", { steps: [{ name: "Montagem", parameters: [time(2)] }] })], 1)).toEqual([]);
+    const missing = piece("a", { steps: [{ name: "Forno", parameters: [time(undefined, 200)] }] });
+    expect(cycleStages([missing], 1)).toMatchObject([
+      { step: "Forno", minutes: null, rows: [{ cycles: 1n, minutes: null }] },
+    ]);
   });
 
   test("lote válido entre 1 e o maior inteiro do contrato", () => {

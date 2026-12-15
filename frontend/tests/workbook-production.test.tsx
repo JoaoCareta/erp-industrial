@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { LaserPlanner } from "../packages/engineering/src/components/LaserPlanner";
+import { CyclePlanner } from "../packages/engineering/src/components/CyclePlanner";
 import { OrderDetail } from "../packages/production/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
@@ -31,8 +31,8 @@ const parts = () =>
 const portuguese = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 
 it("confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel", () => {
-  render(<LaserPlanner pieces={[...parts(), { name: "Finalização", quantity: 1, steps: [{ name: "Embalagem" }] }]} />);
-  fireEvent.click(screen.getByText("Planejamento laser"));
+  render(<CyclePlanner pieces={[...parts(), { name: "Finalização", quantity: 1, steps: [{ name: "Embalagem" }] }]} />);
+  fireEvent.click(screen.getByText("Planejamento por ciclo"));
   fireEvent.change(screen.getByLabelText("Quantidade de kits"), { target: { value: String(numberAt(14, "C4")) } });
   const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
   expect(rows).toHaveLength(cutRows.length);

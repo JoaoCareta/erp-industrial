@@ -35,9 +35,9 @@ function CutBlock() {
       </ul>
       {/* PLATES_PER_CUT da Engenharia: duas placas são cortadas juntas em cada ciclo do laser. */}
       <p>
-        Calculam o tempo por peça, as placas que a OS consome e o Planejamento laser. Tempo por peça = minutos por corte
-        ÷ (2 × peças por placa): cada ciclo do laser corta duas placas juntas. Para tirar, desmarque &quot;Setor de
-        corte a laser&quot;.
+        Calculam o tempo por peça, as placas que a OS consome e o Planejamento por ciclo. Tempo por peça = minutos por
+        corte ÷ (2 × peças por placa): cada ciclo do laser corta duas placas juntas. Para tirar, desmarque &quot;Setor
+        de corte a laser&quot;.
       </p>
     </div>
   );

@@ -21,6 +21,8 @@ type Props = {
 };
 
 const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
+/** O tempo por unidade, com as quatro casas que a ficha mostra ao lado do campo. */
+const perUnit = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 
 /**
  * Informativos, números, tempo e material previsto da etapa para as unidades do cartão. O tempo diz que é o previsto do cartão
@@ -32,7 +34,7 @@ function value(parameter: StepParameter, card: Omit<Props, "parameters">): strin
   if (parameter.kind === "info") return parameter.text ?? "";
   if (parameter.kind === "number") return decimal.format(parameter.value ?? 0);
   if (parameter.kind === "time") {
-    const each = decimal.format(plannedMinutes(parameter, 1, perKit));
+    const each = perUnit.format(plannedMinutes(parameter, 1, perKit));
     return (
       decimal.format(plannedMinutes(parameter, cardQuantity, perKit)) +
       " min previstos (" +
