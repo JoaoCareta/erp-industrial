@@ -11,6 +11,7 @@
       "Painel do turno",
       "Permissões",
       "Planejamento",
+      "Produtividade",
       "Terceiros",
       "Vendas"
     ],
@@ -64,6 +65,20 @@
         "buttons": [
           "Atualizar painel"
         ],
+        "columns": [],
+        "fields": [
+          "Fim do período",
+          "Início do período"
+        ]
+      },
+      "productivity": {
+        "headings": [
+          "Manutenção das máquinas",
+          "Manutenções do período",
+          "Produtividade",
+          "Produtividade por setor"
+        ],
+        "buttons": [],
         "columns": [],
         "fields": [
           "Fim do período",

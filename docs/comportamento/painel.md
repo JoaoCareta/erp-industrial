@@ -61,7 +61,7 @@ O Painel não publica fatos. Consome todos:
 
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
-| Qualquer `PlantEvent` (Custos, Vendas, Produção, Estoque, Compras, Planejamento, Terceiros) | Depois do commit da transação que o publicou | `PlantChangeRelay` → `FactoryChanges.changed(plant)`: nova revisão e acorda as esperas da fábrica | `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()` |
+| Qualquer `PlantEvent` (Custos, Vendas, Produção, Estoque, Compras, Planejamento, Terceiros, Produtividade) | Depois do commit da transação que o publicou | `PlantChangeRelay` → `FactoryChanges.changed(plant)`: nova revisão e acorda as esperas da fábrica | `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()` |
 | `CatalogChanged` (Engenharia) | Depois do commit | `PlantChangeRelay`: nova revisão em todas as fábricas do grupo, e só nelas | `DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant()` |
 
 ## Dados

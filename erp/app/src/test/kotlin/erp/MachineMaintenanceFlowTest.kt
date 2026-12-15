@@ -3,7 +3,12 @@ package erp
 import erp.harness.Command
 import erp.harness.Races
 import erp.harness.race
+import erp.productivity.api.MachineChanged
+import erp.productivity.api.MaintenanceRecorded
+import erp.productivity.api.MaintenanceReversed
 import erp.shared.adapters.persistence.one
+import erp.shared.kernel.PlantEvent
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -16,6 +21,8 @@ import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request
 import org.springframework.test.web.servlet.request.RequestPostProcessor
@@ -28,6 +35,7 @@ import java.util.UUID
 /** O cadastro das máquinas e preventivas e o registro das manutenções, para quem vê a fábrica e para quem vê um setor. */
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class MachineMaintenanceFlowTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTemplate, val json: ObjectMapper) {
     private val account = UUID.randomUUID()
     private val cutter = UUID.randomUUID()
@@ -149,6 +157,22 @@ class MachineMaintenanceFlowTest @Autowired constructor(val mvc: MockMvc, val db
         machine(laser, "Laser 1", "corte", status = 404)
         preventive(lenses, laser, "Limpeza das lentes", status = 404)
         record(status = 404)
+    }
+
+    /** Cada mudança publica o fato dela; repetir a mesma ação responde igual e não publica outro. */
+    @Test fun eachChangePublishesItsFactOnce(events: ApplicationEvents) {
+        events.clear()
+        val id = UUID.randomUUID()
+        repeat(2) { machine(laser, "Laser 2", "corte") }
+        repeat(2) { preventive(lenses, laser, "Limpeza") }
+        repeat(2) { ask(HttpMethod.PUT, "/maintenance/$id", done()) }
+        repeat(2) { ask(HttpMethod.PUT, "/maintenance/$id/reversal") }
+        repeat(2) { ask(HttpMethod.DELETE, "/machines/$laser/preventives/$lenses") }
+        repeat(2) { ask(HttpMethod.DELETE, "/machines/$laser") }
+        val here = PlantId(plant)
+        val changed = MachineChanged(here, laser)
+        val facts = listOf(changed, changed, MaintenanceRecorded(here, id, laser), MaintenanceReversed(here, id, laser), changed, changed)
+        assertEquals(facts, events.stream(PlantEvent::class.java).toList())
     }
 
     @Test fun theHistoryIsPaged() {
