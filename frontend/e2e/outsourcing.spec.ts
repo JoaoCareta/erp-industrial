@@ -54,7 +54,7 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   await page.getByRole("button", { name: "Terceiros", exact: true }).click();
   await page.getByText("Nova remessa", { exact: true }).click();
   await page.getByLabel("OS e serviço").selectOption(orderId + "|kit");
-  await page.getByLabel("Terceiro", { exact: true }).fill(partner);
+  await page.getByRole("combobox", { name: "Terceiro", exact: true }).and(page.locator("input")).fill(partner);
   await page.getByLabel("Data de envio").fill("2026-11-26");
   await page.getByLabel("Quantidade enviada").fill("100");
   await page.getByLabel("Valor unitário do serviço").fill("2.00");
@@ -158,6 +158,30 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   const kits = await page.request.get(unit + "/production-orders/" + orderId + "/finished-receipts", { headers });
   expect(kits.status(), "read finished stock").toBe(200);
   expect(await kits.json()).toMatchObject({ received: 100, remaining: 0, stock: 100 });
+
+  // O resumo por terceiro manda pagar o mesmo valor da Gestão; as enviadas contam as 5 do complemento.
+  await page.getByLabel("De", { exact: true }).fill(completionDate);
+  await page.getByLabel("Até", { exact: true }).fill(completionDate);
+  const summary = page
+    .getByRole("table", { name: "Resumo por terceiro" })
+    .getByRole("row")
+    .filter({ hasText: partner });
+  await expect(summary.getByRole("cell")).toHaveText([
+    partner,
+    "1",
+    "—",
+    "—",
+    "—",
+    "—",
+    "105",
+    "100",
+    "5",
+    "0",
+    "R$ 200,00",
+  ]);
+  await summary.getByRole("button", { name: partner }).click();
+  const lots = page.getByRole("table", { name: "Lotes de " + partner }).getByRole("row");
+  await expect(lots.filter({ hasText: "Total de" }).getByRole("cell").last()).toHaveText("R$ 200,00");
 
   await dashboard.click();
   await expect(services.locator("time")).toBeVisible();

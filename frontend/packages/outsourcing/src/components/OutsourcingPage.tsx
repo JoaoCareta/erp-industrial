@@ -1,21 +1,14 @@
 import React, { useRef, useState } from "react";
 import { LastAction } from "@erp/shared/ui/EntryArea";
-import { orderNumber } from "@erp/production";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
-import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { dispatchLot, outsourcingPaths } from "../api";
-import {
-  serviceOf,
-  serviceOptions,
-  unregisteredPieces,
-  type LotSummary,
-  type Shipment,
-  type SourceOrder,
-} from "../domain/lots";
+import { outsourcingPaths } from "../api";
+import type { LotSummary, Shipment, SourceOrder } from "../domain/lots";
 import { LotDetail, LotQuantities } from "./LotDetail";
+import { NewDispatch } from "./NewDispatch";
+import { PartnerStatement } from "./PartnerStatement";
 import "../lots.css";
 
 /** Totais de todos os lotes, somados pelo servidor: a lista ao lado mostra só uma página. */
@@ -45,6 +38,8 @@ function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
 function useLots(lotId: string | undefined) {
   const api = useApi();
   const summary = useRead<LotSummary[]>(api, outsourcingPaths.summary);
+  const partners = useRead<string[]>(api, outsourcingPaths.partners);
+  const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState("");
   const shipments = usePagedRead<Shipment>(api, outsourcingPaths.shipments(useDebounced(query.trim())));
   const [selected, setSelected] = useState(lotId);
@@ -54,6 +49,8 @@ function useLots(lotId: string | undefined) {
   const opened = single.value && single.value !== "error" ? single.value : undefined;
   return {
     summary,
+    partners,
+    revision,
     shipments,
     rows,
     /** A busca rodou e não achou lote; a recusada não diz que nenhum foi encontrado. */
@@ -64,17 +61,12 @@ function useLots(lotId: string | undefined) {
     lot: (outside ? opened : undefined) ?? rows.find((s) => s.id === selected) ?? rows[0],
     refresh: () => {
       summary.refresh();
+      partners.refresh();
+      setRevision((n) => n + 1);
       shipments.refresh();
       single.refresh();
     },
   };
-}
-
-/** Aviso das peças que ficam fora da remessa por não estarem ligadas ao cadastro. */
-function Unregistered({ orders }: Readonly<{ orders: SourceOrder[] }>) {
-  const pieces = unregisteredPieces(orders, orderNumber);
-  if (pieces.length === 0) return null;
-  return <p>Peças da OS sem vínculo com o cadastro não vão a terceiros: {pieces.join(", ")}.</p>;
 }
 
 /**
@@ -115,26 +107,36 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const orders = useRead<SourceOrder[]>(api, canWrite ? outsourcingPaths.orders : null);
-  const sourceOrders = Array.isArray(orders.value) ? orders.value : [];
-  const { summary, shipments, rows, empty, query, search, select, lot, refresh } = useLots(lotId);
+  const { summary, partners, revision, shipments, rows, empty, query, search, select, lot, refresh } = useLots(lotId);
   const heading = useRef<HTMLHeadingElement>(null);
   /** Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. */
   const focus = () => heading.current?.focus();
-  if (orders.value === "error" || shipments.items === "error" || summary.value === "error")
+  const openLot = (id: string) => {
+    select(id);
+    focus();
+  };
+  if (
+    orders.value === "error" ||
+    shipments.items === "error" ||
+    summary.value === "error" ||
+    partners.value === "error"
+  )
     return (
       <ReadError
         retry={() => {
           orders.reload();
           shipments.reload();
           summary.reload();
+          partners.reload();
         }}
       />
     );
-  if (!shipments.items || !summary.value) return <p>Consultando remessas…</p>;
+  if (!shipments.items || !summary.value || !partners.value) return <p>Consultando remessas…</p>;
   // Só a confirmação da última ação fica, a do formulário que registrou (Dia na fábrica, A1-43).
   return (
     <LastAction>
       <Overview summary={summary.value} />
+      <PartnerStatement names={partners.value} revision={revision} open={openLot} />
       <section className="lot-section">
         <h2 ref={heading} tabIndex={-1}>
           Detalhe do lote
@@ -151,29 +153,15 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
         </div>
       </section>
       {canWrite && (
-        <details>
-          <summary>Nova remessa</summary>
-          <Unregistered orders={sourceOrders} />
-          <EntryForm
-            command="outsourcing.dispatch"
-            label="Registrar remessa"
-            fields={[
-              { name: "piece", label: "OS e serviço", options: serviceOptions(sourceOrders, orderNumber) },
-              { name: "partner", label: "Terceiro", maxLength: 160 },
-              { name: "date", label: "Data de envio", kind: "date" },
-              { name: "quantity", label: "Quantidade enviada", kind: "integer", min: "1" },
-              { name: "unitPrice", label: "Valor unitário do serviço", kind: "money" },
-            ]}
-            confirmation="Remessa registrada."
-            submit={async (id, { piece, ...v }) => {
-              await dispatchLot(api, id, { ...v, ...serviceOf(String(piece)) });
-              select(id);
-              search("");
-              focus();
-            }}
-            done={refresh}
-          />
-        </details>
+        <NewDispatch
+          orders={orders.value}
+          partners={partners.value}
+          sent={(id) => {
+            openLot(id);
+            search("");
+          }}
+          done={refresh}
+        />
       )}
     </LastAction>
   );

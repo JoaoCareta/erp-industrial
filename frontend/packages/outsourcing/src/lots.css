@@ -34,6 +34,46 @@
   font-size: 0.83rem;
   font-weight: 400;
 }
+/* Resumo por terceiro: usa as tabelas do Painel (.shift-table), com as peças e os kits em grupos separados. */
+.lot-statement .shift-dates {
+  margin-block: 1rem 1.75rem;
+}
+.lot-statement h3 {
+  margin-block: 0 1rem;
+}
+.lot-statement .shift-table-scroll {
+  margin-block: 0.75rem;
+}
+.lot-statement thead th {
+  vertical-align: bottom;
+}
+.lot-statement th[colspan] {
+  text-align: center;
+  color: var(--text);
+}
+.lot-statement thead tr:last-child th {
+  text-align: right;
+}
+.lot-statement th[colspan],
+.lot-statement th[colspan] + th {
+  border-inline-start: 1px solid var(--edge);
+}
+.lot-statement tfoot td {
+  font-weight: 650;
+}
+@media (min-width: 34.01rem) {
+  .lot-statement .shift-table {
+    min-width: 60rem;
+  }
+}
+@media (max-width: 34rem) {
+  .lot-statement tfoot {
+    display: block;
+  }
+  .lot-statement td:empty {
+    display: none;
+  }
+}
 .lot-layout {
   display: grid;
   grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.75fr);
