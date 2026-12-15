@@ -1,10 +1,10 @@
 import { useContext, useState } from "react";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
-import { itemSheetApi, type DraftRef, type SheetOwner } from "../api";
+import { itemSheetApi, removeVersion, type DraftRef, type SheetOwner } from "../api";
 import type { RouteSector } from "../domain/sheet";
 import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
-import { DRAFT_SAVED, NO_OUTCOME, refusedNear, sheetPublished, type Outcome, type Run } from "./useRun";
+import { DRAFT_SAVED, NO_OUTCOME, refusedNear, sheetPublished, versionRemoved, type Outcome, type Run } from "./useRun";
 
 /**
  * Como a ficha de um tipo de cadastro vai e volta do editor ([E]): o publicado ([S]) vira editor, a primeira ficha começa
@@ -26,7 +26,8 @@ type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean }
  * originou.
  */
 export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run: Run, model: SheetModel<E, S>) {
-  const sheets = itemSheetApi(useApi(), model.owner);
+  const api = useApi();
+  const sheets = itemSheetApi(api, model.owner);
   const canEdit = usePermission("engineering.edit");
   const sectors = useContext(SectorSteps);
   const [item, setItem] = useState("");
@@ -36,8 +37,10 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   const [view, setView] = useState<V | null>(null);
   // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
   const [saved, setSaved] = useState<Outcome>(NO_OUTCOME);
+  const [removed, setRemoved] = useState<Outcome>(NO_OUTCOME);
   const change = (next: E | null) => {
     setSaved(NO_OUTCOME);
+    setRemoved(NO_OUTCOME);
     setSheet(next);
   };
   const resumable = draft && draft.baseVersion === view?.version ? draft : null;
@@ -58,19 +61,29 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
     setDraft(loaded);
     return loaded;
   };
-  const choose = (id: string) => {
-    setItem(id);
+  /** A ficha do zero: a última versão e o rascunho sobre ela, ou a primeira ficha em branco. */
+  const open = async (id: string) => {
     change(null);
     setDraft(null);
     setView(null);
     setVersions(null);
-    if (id)
-      void run(async () => {
-        const list = await showLatest(id);
-        const loaded = await loadDraft(id, list.length ? Math.max(...list) : undefined);
-        if (!list.length) setSheet(loaded?.saved ?? model.first());
-      });
+    if (!id) return;
+    const list = await showLatest(id);
+    const loaded = await loadDraft(id, list.length ? Math.max(...list) : undefined);
+    if (!list.length) setSheet(loaded?.saved ?? model.first());
   };
+  const choose = (id: string) => {
+    setItem(id);
+    void run(() => open(id));
+  };
+  const remove = (version: number) =>
+    void run(
+      refusedNear(setRemoved, async () => {
+        await removeVersion(api, model.owner, item, version);
+        await open(item);
+        setRemoved({ text: versionRemoved(version) });
+      }),
+    );
   const submit = (publish: boolean) =>
     void run(
       refusedNear(setSaved, async () => {
@@ -106,11 +119,13 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
     view,
     latest,
     saved,
+    removed,
     setSheet: change,
     choose,
     submit,
     consult,
     edit,
+    remove,
     editLabel,
     canStartEditing: !sheet && (!!view || versions?.length === 0),
   };

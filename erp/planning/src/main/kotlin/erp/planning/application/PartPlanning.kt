@@ -2,14 +2,16 @@ package erp.planning.application
 
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
-import erp.engineering.api.PublishedProduct
+import erp.engineering.api.SheetVersion
 import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningQueries
 import erp.planning.api.PlanningWeek
 import erp.planning.domain.Capacity
+import erp.planning.domain.PlannedProduct
 import erp.planning.domain.capacity
 import erp.planning.domain.kitParts
-import erp.planning.domain.kitProducts
+import erp.planning.domain.plannedProducts
+import erp.production.api.ProductionOrders
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.MaterialBalances
@@ -31,6 +33,7 @@ class PartPlanning(
     private val partStock: PartStock,
     private val materials: MaterialBalances,
     private val clock: Clock,
+    private val orders: ProductionOrders,
 ) : PlanningQueries {
     override fun week(group: GroupId, plant: PlantId): PlanningWeek = week(group, plant, Instant.now(clock))
 
@@ -41,8 +44,12 @@ class PartPlanning(
         return PlanningWeek(at, usage.rows, usage.firstConsumptionAt?.plus(WEEK))
     }
 
-    /** As fichas publicadas que montam kits (composição, 6.1: a do subproduto fica de fora). */
-    fun products(group: GroupId): List<PublishedProduct> = kitProducts(sheets.products(group))
+    /** As fichas publicadas que montam kits (composição, 6.1: a do subproduto fica de fora) e as excluídas ainda em OS liberada. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun products(group: GroupId, plant: PlantId): List<PlannedProduct> {
+        val inUse = orders.released(plant).mapTo(HashSet()) { SheetVersion(it.productId, it.version) }
+        return plannedProducts(sheets.products(group), inUse) { sheets.sheets(group, it) }
+    }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun capacity(group: GroupId, plant: PlantId, product: UUID, version: Int): Capacity =

@@ -27,6 +27,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Removal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
@@ -49,6 +50,7 @@ class CatalogService(
     private val materials: MaterialReferenceRepository,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
+    private val removals: SheetRemovalRepository,
 ) : CatalogLookup {
     fun list(group: GroupId, kind: Kind) = items.list(group, kind)
 
@@ -109,15 +111,17 @@ class CatalogService(
     }
 
     /**
-     * Exclusão definitiva de um cadastro sem uso (veja [CatalogRules.requireRemovable]). Atômica: a trava do catálogo
-     * do grupo, a mesma da publicação, vem antes de ler as fichas, e a do item barra conta de estoque aberta no meio.
+     * Exclusão definitiva de um cadastro sem uso (veja [CatalogRules.requireRemovable]), com as versões e os rascunhos dele.
+     * Atômica: a trava do catálogo do grupo, a mesma da publicação, vem antes de ler as fichas; a das versões vem antes da do
+     * item, na ordem em que a criação da OS toca as duas, e a do item barra conta de estoque aberta no meio.
      */
     @Transactional
     fun remove(group: GroupId, plant: PlantId, kind: Kind, id: UUID, actor: Actor) {
         sheets.lockCatalog(group)
+        removals.lockAll(id)
         val item = items.lock(group, id, kind) ?: CatalogRules.missing(kind)
         CatalogRules.requireRemovable(item, sheets.mentions(group, id))
-        CatalogRules.requireDeleted(item, items.delete(group, id, kind))
+        CatalogRules.requireDeleted(item, removals.removeAll(id, actor) && items.delete(group, id, kind))
         audit.record(actor, AuditedOperation.CATALOG_REMOVE, "$plant/catalog/$kind/$id", "${item.value.code} · ${item.value.name}")
         events.publishEvent(CatalogChanged(group))
     }
@@ -153,6 +157,7 @@ class PublishedSheets(
     private val sheets: SheetRepository,
     private val subproducts: SubproductSheetRepository,
     private val catalog: CatalogService,
+    private val removals: SheetRemovalRepository,
 ) : ProductionCatalog {
     override fun products(group: GroupId): List<PublishedProduct> =
         (sheets.publishedProducts(group) + subproducts.publishedSubproducts(group)).map {
@@ -161,6 +166,12 @@ class PublishedSheets(
 
     override fun sheet(group: GroupId, product: UUID, version: Int): ProductionSheet =
         sheets.publication(group, product, version)?.snapshot?.published(product, version) ?: subproduct(group, product, version)
+
+    override fun lockSheet(group: GroupId, product: UUID, version: Int): ProductionSheet {
+        removals.share(product, version)
+        Removal.requireCurrent(version, removals.removed(group, product, version))
+        return sheet(group, product, version)
+    }
 
     /** A unidade do subproduto é a de agora: a de um material com estoque não muda (auditoria 2.15). */
     private fun subproduct(group: GroupId, product: UUID, version: Int): ProductionSheet {

@@ -7,6 +7,7 @@ import erp.engineering.domain.Item
 import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PartSnapshot
+import erp.engineering.domain.Removal
 import erp.engineering.domain.Routing
 import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.SubproductSnapshot
@@ -96,8 +97,12 @@ abstract class ItemSheetService<S, P>(
 
     open fun versions(group: GroupId, owner: UUID) = drafts.versions(group, owner)
 
-    open fun publishedVersion(scope: RecordScope, owner: UUID, version: Int): PublishedVersion =
-        accounts.published(scope, drafts.publication(scope.group, owner, version) ?: notFound("Versão publicada ausente"))
+    /** A versão para consultar na Engenharia; a excluída, guardada para as OS, é recusada. */
+    open fun publishedVersion(scope: RecordScope, owner: UUID, version: Int): PublishedVersion {
+        val record = drafts.publication(scope.group, owner, version) ?: notFound("Versão publicada ausente")
+        Removal.requireCurrent(version, version !in versions(scope.group, owner))
+        return accounts.published(scope, record)
+    }
 }
 
 /** Ficha do subproduto (composição, decisão 3): só o material classificado como subproduto, feito só de matéria-prima. */

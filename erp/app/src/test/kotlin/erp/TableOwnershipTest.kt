@@ -46,7 +46,17 @@ class TableOwnershipTest {
             ),
             "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price"),
             "dashboard" to setOf("management_posting", "shift_event"),
-            "engineering" to setOf("catalog_lock", "draft", "item", "item_label", "item_photo", "publication"),
+            "engineering" to
+                setOf(
+                    "catalog_lock",
+                    "draft",
+                    "item",
+                    "item_label",
+                    "item_photo",
+                    "publication",
+                    "removed_publication",
+                    "current_publication",
+                ),
             "outsourcing" to setOf(
                 "external_closure",
                 "external_lot_balance",
@@ -165,8 +175,8 @@ class TableOwnershipTest {
          */
         val grows = setOf(
             "access_audit", "operational_decision", "removed_record", "internal_order_cost", "management_posting", "shift_event",
-            "draft", "publication", "external_closure", "external_lot_balance", "external_return", "external_shipment",
-            "external_supplement",
+            "draft", "publication", "removed_publication", "current_publication", "external_closure", "external_lot_balance",
+            "external_return", "external_shipment", "external_supplement",
             "outsourcing_management_posting", "piece_movement", "piece_movement_author", "finished_kit_receipt",
             "finished_kit_receipt_author", "kit_correction",
             "kit_correction_author", "order_label", "production_order", "production_shift_event", "production_stage_name",

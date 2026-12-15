@@ -12,12 +12,12 @@ import erp.shared.kernel.notFound
 import java.util.UUID
 
 /** Tipos de cadastro. Os nomes em minúsculas são o valor gravado e o segmento da rota. */
-enum class Kind(override val key: String) : Keyed {
-    CATEGORY("category"),
-    UNIT("unit"),
-    MATERIAL("material"),
-    PRODUCT("product"),
-    PART("part"),
+enum class Kind(override val key: String, val label: String) : Keyed {
+    CATEGORY("category", "categoria"),
+    UNIT("unit", "unidade"),
+    MATERIAL("material", "material"),
+    PRODUCT("product", "produto"),
+    PART("part", "peça"),
     ;
 
     override fun toString() = key
@@ -63,7 +63,7 @@ object CatalogRules {
     /** O cadastro [id] do tipo [kind] entre os já lidos ([found]); o que falta, ou é de outro tipo, está ausente. */
     fun pick(found: Map<UUID, Item>, id: UUID, kind: Kind): Item = found[id]?.takeIf { it.kind == kind } ?: missing(kind)
 
-    fun missing(kind: Kind): Nothing = notFound("Cadastro ausente: $kind")
+    fun missing(kind: Kind): Nothing = notFound("Cadastro ausente: ${kind.label}")
 
     fun validate(kind: Kind, input: ItemInput, references: (UUID, Kind) -> Item) {
         val clean = normalized(input)
@@ -85,8 +85,9 @@ object CatalogRules {
      * Excluir é definitivo e vale só para cadastro que nada usa. Um item citado numa ficha (rascunho ou versão
      * publicada) fica, e quem quer tirá-lo de uso o desativa: as fichas continuam apontando para ele.
      */
-    fun requireRemovable(item: Item, inSheets: Boolean) =
-        ensureNoConflict(!inSheets) { "${item.value.code} está em uma ficha técnica. Desative o cadastro em vez de excluí-lo" }
+    fun requireRemovable(item: Item, inSheets: Boolean) = ensureNoConflict(!inSheets) {
+        "${item.value.code} está em uma ficha técnica ou em uma versão guardada para as OS. Desative o cadastro em vez de excluí-lo"
+    }
 
     /** Como [requireRemovable] para os demais registros (estoque, compra, ordem, venda, outro cadastro), que o banco barra. */
     fun requireDeleted(item: Item, deleted: Boolean) =

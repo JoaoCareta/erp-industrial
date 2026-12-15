@@ -17,6 +17,7 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.SubproductSnapshot
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import java.time.LocalDateTime
 import java.util.UUID
@@ -134,6 +135,33 @@ interface SubproductSheetRepository : ItemSheetRepository<SubproductSheet, Subpr
 }
 
 typealias PartSheetRepository = ItemSheetRepository<PartSheet, PartSnapshot>
+
+/**
+ * As versões excluídas da ficha (ADR 0020), de produto, subproduto ou peça: as linhas de `removed_publication`. O corpo publicado
+ * só sai do banco quando nenhuma OS aponta para ele.
+ */
+interface SheetRemovalRepository {
+    /** As versões da ficha de [owner] que ainda valem, da menor para a maior. */
+    fun current(owner: UUID): List<Int>
+
+    /** A [version] da ficha de [owner], um cadastro do grupo, foi excluída. */
+    fun removed(group: GroupId, owner: UUID, version: Int): Boolean
+
+    /** Trava a versão contra a exclusão até o fim da transação, sem barrar outra leitura; a que não existe fica como está. */
+    fun share(owner: UUID, version: Int)
+
+    /** Trava a versão e devolve o rascunho que a originou; nulo se ela não existe. */
+    fun lock(owner: UUID, version: Int): UUID?
+
+    /** Exclui a versão; `true` quando a publicação e o [draft] dela saíram do banco, `false` quando uma OS os mantém. */
+    fun remove(owner: UUID, version: Int, draft: UUID, actor: Actor): Boolean
+
+    /** Trava todas as versões da ficha de [owner], excluídas ou não. */
+    fun lockAll(owner: UUID)
+
+    /** Apaga as versões e os rascunhos de [owner]; `false` quando uma OS usa alguma, e a transação tem de ser desfeita. */
+    fun removeAll(owner: UUID, actor: Actor): Boolean
+}
 
 /** Leituras da composição pelas fichas das peças (composição, 4.5 e 4.7). */
 interface CompositionReads {

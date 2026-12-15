@@ -6,13 +6,14 @@ import {
   productVersions,
   publishDraft,
   removeDraft,
+  removeVersion,
   saveDraft,
   type DraftRef,
 } from "../api";
 import { editPublishedSheet, firstSheet, requireSectors, type EditableSheet, type Snapshot } from "../domain/sheet";
 import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
-import { DRAFT_SAVED, NO_OUTCOME, refusedNear, sheetPublished, type Outcome, type Run } from "./useRun";
+import { DRAFT_SAVED, NO_OUTCOME, refusedNear, sheetPublished, versionRemoved, type Outcome, type Run } from "./useRun";
 
 /** [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). */
 type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number; rounded?: boolean };
@@ -33,8 +34,10 @@ export function useProductSheet(initialProduct: string, run: Run) {
   const [view, setView] = useState<Snapshot | null>(null);
   // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
   const [saved, setSaved] = useState<Outcome>(NO_OUTCOME);
+  const [removed, setRemoved] = useState<Outcome>(NO_OUTCOME);
   const change = (next: EditableSheet | null) => {
     setSaved(NO_OUTCOME);
+    setRemoved(NO_OUTCOME);
     setSheet(next);
   };
   const resumable = draft && draft.baseVersion === view?.version ? draft : null;
@@ -66,19 +69,29 @@ export function useProductSheet(initialProduct: string, run: Run) {
     setDraft(loaded);
     return loaded;
   };
-  const choose = (id: string) => {
-    setProduct(id);
+  /** A ficha do zero: a última versão e o rascunho sobre ela, ou a primeira ficha em branco. */
+  const open = async (id: string) => {
     change(null);
     setDraft(null);
     setView(null);
     setVersions(null);
-    if (id)
-      void run(async () => {
-        const list = await showLatest(id);
-        const loaded = await loadDraft(id, list.length ? Math.max(...list) : undefined);
-        if (!list.length) setSheet(loaded?.saved ?? firstSheet());
-      });
+    if (!id) return;
+    const list = await showLatest(id);
+    const loaded = await loadDraft(id, list.length ? Math.max(...list) : undefined);
+    if (!list.length) setSheet(loaded?.saved ?? firstSheet());
   };
+  const choose = (id: string) => {
+    setProduct(id);
+    void run(() => open(id));
+  };
+  const remove = (version: number) =>
+    void run(
+      refusedNear(setRemoved, async () => {
+        await removeVersion(api, "products", product, version);
+        await open(product);
+        setRemoved({ text: versionRemoved(version) });
+      }),
+    );
   const discard = () =>
     void run(async () => {
       if (!resumable) return;
@@ -119,6 +132,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
     versions,
     view,
     saved,
+    removed,
     setSheet: change,
     choose,
     submit,
@@ -128,5 +142,6 @@ export function useProductSheet(initialProduct: string, run: Run) {
     canStartEditing,
     resumable: Boolean(resumable),
     discard,
+    remove,
   };
 }

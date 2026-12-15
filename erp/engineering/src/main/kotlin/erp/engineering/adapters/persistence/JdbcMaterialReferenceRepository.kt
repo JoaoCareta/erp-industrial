@@ -71,11 +71,11 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
         group.value,
     ).toSet()
 
-    private val latestPublication = "p.version=(select max(v.version) from publication v where v.product_id=i.id)"
+    private val latestPublication = "p.version=(select max(v.version) from current_publication v where v.product_id=i.id)"
 
     /** Só a ficha do subproduto tem um material como dono; a do produto, que também lista materiais, fica de fora. */
     override fun inSubproductSheet(group: GroupId, material: UUID): Boolean = db.one(
-        """select exists(select 1 from item i join publication p on p.product_id=i.id and $latestPublication
+        """select exists(select 1 from item i join current_publication p on p.product_id=i.id and $latestPublication
            cross join json_table(p.body, '$.sheet.materials[*]' columns(material_id char($UUID_TEXT) path '$.materialId')) used
            where i.group_id=? and i.kind='material' and used.material_id=?)""",
         Boolean::class.java,
@@ -93,7 +93,7 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
         """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
                   if(i.kind='material','subproduct',i.kind) as sheet_kind,
                   output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
-           from item i join publication p on p.product_id=i.id and $latestPublication
+           from item i join current_publication p on p.product_id=i.id and $latestPublication
            cross join json_table(p.body, '$' columns(
                nested path '$.sheet.materials[*]' columns(listed char($UUID_TEXT) path '$.materialId'),
                nested path '$.sheet.inputs[*]' columns(input char($UUID_TEXT) path '$.materialId'),
@@ -123,7 +123,7 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
 
     override fun finishedCandidates(group: GroupId, product: UUID?): List<Pair<StockItemReference, Boolean>> = db.query(
         """select i.id,i.code,i.name,(i.active and json_value(p.body,'$.output.materialId') is null) as eligible
-           from item i left join publication p on p.product_id=i.id and $latestPublication
+           from item i left join current_publication p on p.product_id=i.id and $latestPublication
            where i.group_id=? and i.kind='product' and (? is null or i.id=?) order by i.code,i.id""",
         { row, _ ->
             StockItemReference(row.getObject("id", UUID::class.java), row.getString("code"), row.getString("name")) to

@@ -1,7 +1,9 @@
 package erp.planning.domain
 
+import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
+import erp.engineering.api.SheetVersion
 import erp.production.api.OrderOutput
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
@@ -48,6 +50,14 @@ class PlanningRulesTest {
         conflict { AssemblyRules.requireSeparable(order(output = OrderOutput(id(), "M-1", "Material", id(), "kg")), 3, rows, 1) }
         assertEquals(active, AssemblyRules.replayed(active, 4))
         conflict { AssemblyRules.replayed(active, 3) }
+    }
+
+    /** R2-07: a separação tira primeiro as prontas que a OS guarda, até o que os kits pedem; a peça sem nenhuma guardada fica de fora. */
+    @Test fun theSeparationTakesFirstWhatTheOrderHolds() {
+        val (cover, base, axle, wheel) = List(4) { id() }
+        val parts = mapOf(cover to 2, base to 1, axle to 3, wheel to 1)
+        val held = mapOf(cover to 10L, base to 3L, axle to 0L, id() to 5L)
+        assertEquals(mapOf(cover to 8, base to 3), AssemblyRules.fromHeld(4, parts, held))
     }
 
     @Test fun everyPartOfTheKitNeedsFreeBalance() {
@@ -147,5 +157,29 @@ class PlanningRulesTest {
         val kit = PublishedProduct(id(), "VN2", "Vila Natalina 2", 1)
         val painted = PublishedProduct(id(), "PBP", "Placa branca pintada", 1, "PL")
         assertEquals(listOf(kit), kitProducts(listOf(painted, kit)))
+    }
+
+    /**
+     * ADR 0020: a versão excluída na Engenharia fica, marcada, enquanto uma OS liberada a usa, porque é aqui que as peças dela
+     * são separadas e devolvidas. Só o corpo dela é lido, e a excluída que abastece material segue de fora.
+     */
+    @Test fun aRemovedVersionStaysWhileAReleasedOrderUsesIt() {
+        val (village, house, painted, other) = List(4) { id() }
+        val published = listOf(PublishedProduct(village, "VN2", "Vila", 3), PublishedProduct(village, "VN2", "Vila", 1))
+        val removed = listOf(
+            PublishedProduct(village, "VN2", "Vila", 2),
+            PublishedProduct(house, "ZC", "Casinha", 1),
+            PublishedProduct(other, "VN1", "Vila", 1),
+            PublishedProduct(painted, "PBP", "Placa pintada", 1, "PL"),
+        )
+        val inUse = (removed + published.first()).mapTo(HashSet()) { SheetVersion(it.productId, it.version) }
+        val planned = plannedProducts(published, inUse) { asked ->
+            assertEquals(removed.mapTo(HashSet()) { SheetVersion(it.productId, it.version) }, asked)
+            removed.map { ProductionSheet(it, emptyList(), emptyList(), emptyMap()) }
+        }
+        // Por nome, depois por código, e a versão mais nova primeiro.
+        val expected = listOf("Casinha ZC 1 true", "Vila VN1 1 true", "Vila VN2 3 false", "Vila VN2 2 true", "Vila VN2 1 false")
+        assertEquals(expected, planned.map { "${it.name} ${it.code} ${it.version} ${it.removed}" })
+        assertEquals(2, plannedProducts(published, emptySet()) { emptyList() }.size)
     }
 }

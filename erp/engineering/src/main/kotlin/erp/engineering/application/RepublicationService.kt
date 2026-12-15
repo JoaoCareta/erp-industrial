@@ -17,7 +17,7 @@ class RepublicationService(
     private val sheets: SheetRepository,
     private val service: SheetService,
 ) {
-    /** Os produtos ativos cuja última versão congela uma ficha de [part] anterior à publicada agora. */
+    /** Os produtos ativos cuja última versão congela uma ficha de [part] que não é a publicada agora. */
     fun outdated(group: GroupId, part: UUID): List<FrozenPart> {
         val current = partSheets.versions(group, part).maxOrNull() ?: return emptyList()
         return Republication.outdated(reads.frozen(group, part), current)

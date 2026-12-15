@@ -43,7 +43,7 @@ test.each([
   try {
     render(<Workspace token={async () => "access"} logout={() => {}} />);
     await screen.findByRole("heading", { name: heading });
-    if (heading === "Terceiros") await screen.findByText("Nenhum lote encontrado.");
+    if (heading === "Terceiros") await screen.findByText("Nenhum lote liberado no período.");
     const reads = ["/summary", "/partners", "", "/statement"].map((route) => "/api/units/f/outsourcing" + route);
     expect(paths.filter((p) => p !== "/api/me/context").map((p) => p.split("?")[0])).toEqual(
       heading === "Terceiros" ? reads : [],

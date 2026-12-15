@@ -14,8 +14,8 @@ import java.util.UUID
 class JdbcCompositionReads(private val db: JdbcTemplate) : CompositionReads {
     override fun frozen(group: GroupId, part: UUID): List<FrozenPart> = db.query(
         """select i.id,i.code,i.name,p.version,frozen.version as part_version
-           from item i join publication p on p.product_id=i.id
-               and p.version=(select max(v.version) from publication v where v.product_id=i.id)
+           from item i join current_publication p on p.product_id=i.id
+               and p.version=(select max(v.version) from current_publication v where v.product_id=i.id)
            cross join json_table(p.body,'$.partSheets[*]' columns(
                part_id char($UUID_TEXT) path '$.snapshot.part.id', version int path '$.version')) frozen
            where i.group_id=? and i.kind='product' and i.active and frozen.part_id=?
@@ -35,8 +35,8 @@ class JdbcCompositionReads(private val db: JdbcTemplate) : CompositionReads {
 
     override fun citing(group: GroupId, parts: Collection<UUID>): List<SheetVersion> = parts.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
-            """select p.product_id,p.version from item i join publication p on p.product_id=i.id
-                   and p.version=(select max(v.version) from publication v where v.product_id=i.id)
+            """select p.product_id,p.version from item i join current_publication p on p.product_id=i.id
+                   and p.version=(select max(v.version) from current_publication v where v.product_id=i.id)
                cross join json_table(p.body,'$.sheet.pieces[*]' columns(part_id char($UUID_TEXT) path '$.partId')) piece
                where i.group_id=? and i.kind='product' and i.active and piece.part_id in (${chunk.joinToString(",") { "?" }})
                group by p.product_id,p.version""",

@@ -75,6 +75,15 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
         for (product in listOf(item, UUID.randomUUID())) {
             mvc.get("/api/units/eduk/products/$product/versions") { with(edukAdmin) }.andExpect { content { json("[]") } }
         }
+        // ADR 0020: a versão da ficha alheia não é excluída, nem pela fábrica do outro cliente nem pela própria.
+        val draft = UUID.randomUUID()
+        db.update("insert into draft(id,product_id,revision,body) values(?,?,1,'{}')", draft, item)
+        db.update("insert into publication(product_id,version,draft_id,actor,body) values(?,1,?,'teste','{}')", item, draft)
+        for ((plant, status) in listOf("eduk" to 404, "birigui" to 403)) {
+            val response = mvc.delete("/api/units/$plant/parts/$item/versions/1") { with(edukAdmin) }.andReturn().response
+            assertEquals(status, response.status, plant)
+        }
+        assertEquals(0, db.queryForList("select 1 from removed_publication where product_id=?", item).size)
     }
 
     @Test fun anAdministratorOfOneClientAdministersNothingOfTheOther() {

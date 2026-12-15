@@ -67,6 +67,11 @@ export function PartSheetPage({ all, catalog, run, onCatalog }: Readonly<Props>)
       per="peça"
       state={state}
       catalog={catalog}
+      removal={(version) =>
+        "Ela sai da Engenharia e não volta. Os produtos já publicados e as OS já criadas com a V" +
+        version +
+        " desta peça não mudam."
+      }
       published={
         state.view && (
           <>

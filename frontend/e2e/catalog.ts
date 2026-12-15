@@ -76,6 +76,19 @@ export async function stepSectors(
   );
 }
 
+/** Grava e publica o rascunho da ficha em [path] ("/parts/{id}" ou "/products/{id}"). */
+export async function publishSheet(request: APIRequestContext, authorization: string, path: string, sheet: object) {
+  const headers = { authorization };
+  const created = await request.post("/api/units/eduk" + path + "/drafts", { headers, data: sheet });
+  expect(created.ok(), await created.text()).toBe(true);
+  const draft = (await created.json()) as { id: string; revision: number };
+  const published = await request.post("/api/units/eduk" + path + "/drafts/" + draft.id + "/publication", {
+    headers,
+    data: { revision: draft.revision },
+  });
+  expect(published.ok(), await published.text()).toBe(true);
+}
+
 /** Aponta todas as etapas da OS liberada: a conferência só aceita o que a última etapa concluiu. */
 export async function finishRouting(request: APIRequestContext, authorization: string, path: string) {
   const headers = { authorization };

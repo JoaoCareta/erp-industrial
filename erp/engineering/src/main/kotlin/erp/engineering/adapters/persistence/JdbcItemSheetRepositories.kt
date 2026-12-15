@@ -38,7 +38,11 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
 ) : ItemSheetRepository<S, P> {
     private val sheets = json.readerFor(sheet).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
     private val snapshots = json.readerFor(snapshot).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-    private val owned = "from publication p join item i on i.id=p.product_id where i.group_id=? and i.kind='${ownerKind.key}'$owner"
+    private val ofKind = "p join item i on i.id=p.product_id where i.group_id=? and i.kind='${ownerKind.key}'$owner"
+    private val owned = "from publication $ofKind"
+
+    /** As que a Engenharia oferece, sem as excluídas (ADR 0020). */
+    private val current = "from current_publication $ofKind"
 
     private fun body(value: Any): String = json.writeValueAsString(json.valueToTree<ObjectNode>(value).put("kind", kind))
 
@@ -64,7 +68,7 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         SheetTables.publish(db, owner, version, draft, author, body(snapshot))
 
     override fun versions(group: GroupId, owner: UUID): List<Int> = db.query(
-        "select p.version $owned and p.product_id=? order by p.version",
+        "select p.version $current and p.product_id=? order by p.version",
         { row, _ -> row.getInt(1) },
         group.value,
         owner,
@@ -86,8 +90,8 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         )
     }
 
-    private val latest = "select p.product_id,p.version,p.body $owned " +
-        "and p.version=(select max(v.version) from publication v where v.product_id=p.product_id)"
+    private val latest = "select p.product_id,p.version,p.body $current " +
+        "and p.version=(select max(v.version) from current_publication v where v.product_id=p.product_id)"
 
     override fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>> = owners
         .chunked(IN_CHUNK)
@@ -118,7 +122,7 @@ class JdbcSubproductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
     override fun publishedSubproducts(group: GroupId): List<PublishedProductRow> = db.query(
         """select p.product_id,p.version,json_unquote(json_extract(p.body,'$.subproduct.value.code')) as code,
             json_unquote(json_extract(p.body,'$.subproduct.value.name')) as name,u.code as unit_code
-            from publication p join item i on i.id=p.product_id join item u on u.id=i.unit_id
+            from current_publication p join item i on i.id=p.product_id join item u on u.id=i.unit_id
             where i.group_id=? and i.kind='material' and i.is_subproduct order by name,code,p.product_id,p.version desc""",
         { row, _ ->
             PublishedProductRow(

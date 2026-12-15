@@ -64,6 +64,11 @@ export function SubproductSheetPage({ all, catalog, run, onCatalog }: Readonly<P
       per="unidade"
       state={state}
       catalog={catalog}
+      removal={(version) =>
+        "Ela sai da Engenharia, da Nova OS e de Custos, e não volta. As OS já criadas com a V" +
+        version +
+        " continuam abrindo normalmente."
+      }
       published={state.view && <PublishedSubproduct view={state.view} />}
       fields={
         state.sheet && <SubproductEditor sheet={state.sheet} all={all} change={state.setSheet} onCatalog={onCatalog} />

@@ -290,6 +290,64 @@ class CommandRacesTest @Autowired constructor(
     }
 
     /**
+     * ADR 0020: duas exclusões da mesma versão deixam uma só, sem erro. A exclusão contra a OS nova: ou a OS nasce antes e a
+     * versão fica guardada para ela, ou a versão sai antes e a OS é recusada. Nunca uma OS sem a ficha dela.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "DELETE /api/units/{plant}/products/{product}/versions/{version}",
+        "DELETE /api/units/{plant}/subproducts/{subproduct}/versions/{version}",
+        "DELETE /api/units/{plant}/parts/{part}/versions/{version}",
+    )
+    fun aVersionLeavesOnceAndNeverFromUnderANewOrder() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        val painted = catalog.save(
+            GroupId(group),
+            Kind.MATERIAL,
+            ItemInput(UUID.randomUUID().toString(), "Placa pintada", categoryId = family, unitId = unit, isSubproduct = true),
+            null,
+        ).id
+        val own = listOf("products" to product, "subproducts" to painted, "parts" to wheel)
+        for ((path, owner) in own) {
+            val draft = UUID.randomUUID()
+            db.update("insert into draft(id,product_id,revision,body) values(?,?,1,'{}')", draft, owner)
+            db.update(
+                "insert into publication(product_id,version,draft_id,actor,body) values(?,90,?,'teste','{}')",
+                owner,
+                draft,
+            )
+            assertEquals(listOf(204, 204), twice(deleting("$unitPath/$path/$owner/versions/90")), path)
+            assertEquals(1, count("select count(*) from removed_publication where product_id=?", owner), path)
+        }
+        repeat(4) {
+            val version = publish()
+            val order = "$base/${UUID.randomUUID()}"
+            val creation = putting(order, mapOf("productId" to product, "version" to version, "quantity" to 1))
+            val outcome = race(creation, deleting("$unitPath/products/$product/versions/$version"))
+            assertTrue(outcome in listOf(listOf(200, 204), listOf(204, 409)), outcome.toString())
+            val kept = count("select count(*) from publication where product_id=? and version=?", product, version)
+            assertEquals(if (200 in outcome) 1 else 0, kept)
+            assertEquals(emptyList<Int>(), sheets.versions(GroupId(group), product))
+        }
+    }
+
+    /** ADR 0020: a OS nova contra excluir o produto publicado: ou a OS o mantém (409), ou ela não o encontra (404). */
+    @Test
+    @Tag("concurrency")
+    @Races("DELETE /api/units/{plant}/catalog/{kind}/{id}", "PUT /api/units/{plant}/production-orders/{id}")
+    fun aPublishedProductLeavesWholeOrStaysForTheNewOrder() {
+        repeat(4) {
+            val toy = item(Kind.PRODUCT, "Brinquedo")
+            assertEquals(1, publish(toy))
+            val creation = putting("$base/${UUID.randomUUID()}", mapOf("productId" to toy, "version" to 1, "quantity" to 1))
+            val outcome = race(creation, deleting("$unitPath/catalog/product/$toy"))
+            assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
+            assertEquals(if (200 in outcome) 1 else 0, count("select count(*) from publication where product_id=?", toy))
+        }
+    }
+
+    /**
      * Composição, 4.7: a conversão cria o rascunho da ficha da peça com a cola enquanto outra tela exclui a cola. A trava do
      * catálogo põe uma antes da outra: ou o rascunho nasce e a exclusão recusa (409), ou a cola some antes e a conversão não a
      * encontra (404). Nunca um rascunho com um cadastro excluído.

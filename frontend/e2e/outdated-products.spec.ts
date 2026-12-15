@@ -1,19 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, stepSectors } from "./catalog";
-
-/** Grava e publica o rascunho da ficha em [path] ("/parts/{id}" ou "/products/{id}"). */
-async function publish(request: APIRequestContext, authorization: string, path: string, sheet: object) {
-  const headers = { authorization };
-  const created = await request.post("/api/units/eduk" + path + "/drafts", { headers, data: sheet });
-  expect(created.ok(), await created.text()).toBe(true);
-  const draft = (await created.json()) as { id: string; revision: number };
-  const published = await request.post("/api/units/eduk" + path + "/drafts/" + draft.id + "/publication", {
-    headers,
-    data: { revision: draft.revision },
-  });
-  expect(published.ok(), await published.text()).toBe(true);
-}
+import { expect, test } from "@playwright/test";
+import { addCatalogItem, countingUnit, loginToFactory, publishSheet, stepSectors } from "./catalog";
 
 /**
  * Composição, 4.5: republicada a ficha do Chalé, a tela dele lista a Vila, cuja V1 congela a ficha V1 da peça. "Publicar nova
@@ -46,12 +33,12 @@ test("a ficha republicada da peça lista o produto desatualizado e publica a nov
     inputs: [{ materialId: board, unitId: plate, perPiece }],
     steps: ["Corte " + suffix],
   });
-  await publish(page.request, authorization, "/parts/" + chalet, partSheet(0.1));
-  await publish(page.request, authorization, "/products/" + village, {
+  await publishSheet(page.request, authorization, "/parts/" + chalet, partSheet(0.1));
+  await publishSheet(page.request, authorization, "/products/" + village, {
     pieces: [{ partId: chalet, quantity: 2 }],
     materials: [],
   });
-  await publish(page.request, authorization, "/parts/" + chalet, partSheet(0.2));
+  await publishSheet(page.request, authorization, "/parts/" + chalet, partSheet(0.2));
 
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
   await page.getByRole("combobox", { name: "Ficha de", exact: true }).selectOption("part");

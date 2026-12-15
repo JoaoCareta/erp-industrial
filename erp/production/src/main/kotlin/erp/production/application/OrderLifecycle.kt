@@ -66,13 +66,14 @@ class OrderLifecycle(
 ) {
     /**
      * A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. O bloqueio
-     * da fábrica (o mesmo da numeração) vem antes de procurar a OS: duas criações iguais publicam `OrderCreated` uma vez.
+     * da fábrica (o mesmo da numeração) vem antes de procurar a OS: duas criações iguais publicam `OrderCreated` uma vez. Só a
+     * OS nova recusa a versão excluída ([ProductionCatalog.lockSheet]); a repetição devolve a que já existe.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun create(group: GroupId, plant: PlantId, id: UUID, productId: UUID, version: Int, quantity: Int, actor: Actor): OrderView {
         plants.lock(plant)
-        val sheet = catalog.sheet(group, productId, version)
         val created = orders.find(plant, id, lock = false) == null
+        val sheet = if (created) catalog.lockSheet(group, productId, version) else catalog.sheet(group, productId, version)
         orders.insertIfAbsent(
             NewOrder(
                 plant, id, productId, version, quantity, sheet.product.code, sheet.product.name, sheet.orderMaterials(quantity),

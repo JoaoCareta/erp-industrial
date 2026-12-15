@@ -22,6 +22,8 @@ export const refusedNear = (show: (outcome: Outcome) => void, action: () => Prom
 export const DRAFT_SAVED = "Rascunho salvo.";
 /** A confirmação de publicar a ficha, acima da versão publicada. */
 export const sheetPublished = (version: number) => "Ficha publicada: V" + version + ".";
+/** A confirmação de excluir uma versão da ficha, no mesmo lugar. */
+export const versionRemoved = (version: number) => "V" + version + " excluída.";
 
 /**
  * Executa uma ação da engenharia mostrando "Carregando…" e, na falha, a mensagem recebida.

@@ -14,7 +14,7 @@ const untyped: Linter.Config = {
 };
 const eslint = new ESLint({ cwd: resolve(import.meta.dirname, ".."), overrideConfig: untyped });
 // A primeira análise carrega a configuração e os plugins: sob carga passa dos 5 s de um caso, então acontece antes deles.
-const LOAD_MILLIS = 60_000;
+const LOAD_MILLIS = 180_000;
 
 async function rules(text: string, path = "packages/sales/src/fixture.ts"): Promise<string[]> {
   const [result] = await eslint.lintText(text, { filePath: path });
