@@ -48,9 +48,9 @@
     "semantic_hash": "f049892c742980039ccb230343d80fb9"
   },
   "frontend/e2e/access.spec.ts": {
-    "mtime": 1797349662.938347,
-    "seen": 1797361789.9923854,
-    "ast_hash": "b5872ddc6e59e0c7188a811d36ec828b",
+    "mtime": 1797366596.3851032,
+    "seen": 1797366725.8742974,
+    "ast_hash": "07e99b055a3f5e83494401f80a00d43b",
     "semantic_hash": ""
   },
   "frontend/e2e/assembly.spec.ts": {

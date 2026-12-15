@@ -1,7 +1,7 @@
 # Graph Report - produtividade  (2026-12-15)
 
 ## Corpus Check
-- 1029 files · ~858,352 words
+- 1029 files · ~858,367 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 64 file(s) not represented in the graph (top: .lockfile 27, .css 17, (none) 6)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f9b57fcd`
+- Built from commit: `afca05bb`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1430,7 +1430,7 @@ Nodes (4): Decisões da segunda rodada (07/12/2026), Decisões tomadas, Exemplo 
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `PlantId` connect `PlantId` to `PersonRule`, `VersionRemovalFlowTest.kt`, `PartSheetFlowTest`, `ExcessStockFlowTest`, `localdate`, `PlantEvent`, `access/application/Ports.kt`, `.of`, `Permissões (access-api)`, `ConversionService.kt`, `WorkbookCommercialTest.kt`, `currentActor`, `MaintenanceController.kt`, `StockTest`, `UnitCost`, `CommandRacesTest`, `GroupId`, `ensureNoConflict`, `MachineMaintenanceFlowTest`, `PublicationSnapshot`, `SalesChannelSettingsTest.kt`, `JdbcDashboard.kt`, `OutsourcingService`, `KitBalance`, `PlantDirectory`, `AuditedOperation`, `SubproductSheetFlowTest`, `erp/app: MockMvc`, `PieceLine`, `OrderService`, `PlantAccess`, `OrderShortageFlowTest`, `CostControllers.kt`, `PartnerStatementTest.kt`, `UnitProjectionGuardTest.kt`, `PurchaseController.kt`, `BoundariesTest`, `PartSheetService`, `ReceiptService`, `Actor`, `Page`, `PartMove`, `SubproductSheet`, `MaterialUseFlowTest`, `Sheet`, `.of`, `AdministrationRulesTest.kt`, `AccessDecisionsTest.kt`, `UserAdministrationController.kt`, `PartEvent`, `ProductionOrder`, `ProductionOrderTest.kt`, `Quantity`, `PartStockTest.kt`, `TeamScheduleFlowTest`, `JdbcStageReports`, `StageKey`, `StockInventoryService.kt`, `EntryIntegrityTest`, `InternalCostService`, `SalesChannelService`, `ItemCostTest.kt`, `AdminPerson`, `AccessWeb.kt`, `MaterialLedgerService`, `JdbcExternalLots.kt`, `WaitingOrders`, `Recounts.kt`, `StockLedgerRegressionTest.kt`, `erp/app: app/src/test/kotlin/erp/Recent`, `ConversionFlowTest.kt`, `ChannelSettings`, `PurchaseService.kt`, `SheetService`, `AdminProfile`, `JdbcOrders`, `ProductionVisibility`, `OutsourcingController.kt`, `OutdatedProductsFlowTest.kt`, `ProductivityQuery.kt`, `PriceMethod`, `AuthorityTest.kt`, `UsedInFlowTest.kt`, `KernelValuesTest`, `Shown`, `AdminTeam`, `PartStockService.kt`, `OutsourcingService.kt`, `JdbcFinishedAccounts`, `Authority`, `ProductionApi.kt`, `MachineController.kt`, `IndustrialCostingTest`, `SalesChannel.kt`, `PlanningController.kt`, `uuid`, `SalesChannels`, `Authorizer`, `ItemPhotoTest.kt`, `CatalogService`, `pageCursor`, `Money`, `.saveRates`, `Produtividade e manutenção: plano de implementação`, `JdbcMachines.kt`, `JdbcMaterialWindows`?**
-  _High betweenness centrality (0.155) - this node is a cross-community bridge._
+  _High betweenness centrality (0.151) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `PlantId` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`PlantId` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ANONYMOUS`, `NO_GRANT`, `OPERADOR` to the rest of the system?**
@@ -1438,7 +1438,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `PersonRule` be split into smaller, more focused modules?**
   _Cohesion score 0.11463414634146342 - nodes in this community are weakly interconnected._
 - **Why does `checkNotNull()` connect `checkNotNull` to `react`, `Shown`, `UnitCost`, `machines.ts`, `production.test.tsx`, `pricing.ts`, `frontend/e2e: assembly.spec.ts`, `Money`, `production.spec.ts`, `EngineeringPage.tsx`, `stock.test.tsx`, `shift.spec.ts`?**
-  _High betweenness centrality (0.083) - this node is a cross-community bridge._
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `Actor` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`Actor` has 5 INFERRED edges - model-reasoned connections that need verification._
 

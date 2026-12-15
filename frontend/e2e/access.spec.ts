@@ -15,6 +15,7 @@ async function checkModuleHeader(page: Page) {
     "Equipe",
     "Permissões",
     "Painel do turno",
+    "Produtividade",
     "Custos e preços",
     "Planejamento",
     "Terceiros",
