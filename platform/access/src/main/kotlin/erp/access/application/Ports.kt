@@ -180,8 +180,8 @@ interface TeamScheduleRepository {
     /** Os horários de todas as equipes da fábrica que começaram até [until]. */
     fun startedUntil(plant: PlantId, until: LocalDate): List<SectorSchedule>
 
-    /** Grava o horário da equipe no setor, de [TeamSchedule.since] em diante, no lugar dos que começavam nesse dia ou depois. */
-    fun replace(plant: PlantId, team: UUID, sector: String, schedule: TeamSchedule)
+    /** Grava os horários de uma equipe, em ordem de data, no lugar dos que começavam no dia do primeiro ou depois. */
+    fun replace(plant: PlantId, schedules: List<SectorSchedule>)
 }
 
 /** Perfis de acesso da fábrica e seus direitos. */

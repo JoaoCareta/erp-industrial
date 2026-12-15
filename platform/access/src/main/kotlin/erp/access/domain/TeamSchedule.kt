@@ -46,7 +46,20 @@ data class TeamSchedule(val since: LocalDate, val stations: Int, val shifts: Lis
 }
 
 /** O horário de uma equipe no setor que ela tinha ([sectorId]); a equipe pode já não existir. */
-data class SectorSchedule(val team: UUID, val sectorId: String, val schedule: TeamSchedule)
+data class SectorSchedule(val team: UUID, val sectorId: String, val schedule: TeamSchedule) {
+    /**
+     * O horário que corrige uma data passada da equipe que continua no setor: cada dia fica no setor que ela tinha nele
+     * ([history]), e as horas de antes de uma troca não vão para o setor de agora.
+     */
+    fun keepingSectorsOf(history: List<SectorSchedule>): List<SectorSchedule> {
+        val own = history.filter { it.team == team }.sortedBy { it.schedule.since }
+        val (before, after) = own.partition { it.schedule.since <= schedule.since }
+        val first = copy(sectorId = (before.lastOrNull() ?: own.firstOrNull() ?: this).sectorId)
+        return after.fold(listOf(first)) { kept, next ->
+            if (next.sectorId == kept.last().sectorId) kept else kept + next.copy(schedule = schedule.copy(since = next.schedule.since))
+        }
+    }
+}
 
 fun TeamInput.validateSchedule(today: LocalDate) {
     schedule?.validate(today)

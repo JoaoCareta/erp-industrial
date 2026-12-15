@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository
 import java.time.LocalDateTime
 import java.util.UUID
 
+/** ponytail: percorre os apontamentos da fábrica; com centenas de milhares deles, criar o índice `(plant_id, occurred_at)`. */
 @Repository
 class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
     private val live = """from production_stage_report r where r.plant_id=? and r.occurred_at>=? and r.occurred_at<?

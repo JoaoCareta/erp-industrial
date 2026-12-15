@@ -118,6 +118,7 @@ function ScheduleReach({ state }: Readonly<{ state: State }>) {
             max={STATIONS_MAX}
             value={draft.stations}
             onInteger={(stations) => change({ ...draft, stations })}
+            aria-invalid={!!problems?.stations || undefined}
           />
           {problems?.stations && (
             <span role="alert" className="ua-field-error">

@@ -118,6 +118,27 @@ class TeamScheduleTest {
         assertEquals(TeamSchedule(today, 2, emptyList()), current.endedOn(today))
     }
 
+    /** Corte até dia 8, Pintura desde o dia 9, com uma correção no dia 11; outra equipe não conta. */
+    @Test fun aCorrectedPastDateKeepsEachDayInItsSector() {
+        fun since(day: LocalDate, sector: String, rest: Int = 90, of: UUID = team) =
+            SectorSchedule(of, sector, schedule(shift(rest = rest), since = day))
+
+        val moved = monday.plusDays(2)
+        val history = listOf(
+            since(moved.plusDays(2), "pintura", 30),
+            since(moved, "pintura"),
+            since(monday, "corte"),
+            since(monday.plusDays(1), "lixa", of = UUID.randomUUID()),
+        )
+        fun corrected(day: LocalDate) = since(day, "pintura", 60).keepingSectorsOf(history)
+        assertEquals(listOf(since(monday.plusDays(1), "corte", 60), since(moved, "pintura", 60)), corrected(monday.plusDays(1)))
+        assertEquals(listOf(since(monday, "corte", 60), since(moved, "pintura", 60)), corrected(monday))
+        assertEquals(listOf(since(monday.minusDays(9), "corte", 60), since(moved, "pintura", 60)), corrected(monday.minusDays(9)))
+        assertEquals(listOf(since(moved, "pintura", 60)), corrected(moved))
+        assertEquals(listOf(since(today, "pintura", 60)), corrected(today))
+        assertEquals(listOf(since(monday, "pintura")), since(monday, "pintura").keepingSectorsOf(emptyList()))
+    }
+
     @Test fun aRepeatedCreationNeedsTheSameSchedule() {
         val current = schedule(shift())
         assertTrue(saved(current).replays(input(current)))

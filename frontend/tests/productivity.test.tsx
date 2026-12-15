@@ -66,14 +66,16 @@ type Backend = { report?: Report; board?: MachineBoard; history?: Maintenance[];
 
 /** O servidor da tela; o teste troca [backend] para mudar a resposta seguinte. */
 function open(backend: Backend = {}) {
-  const api = vi.fn(async (path: string, method = "GET") => {
-    const refusal = backend.refuse?.(path);
-    if (refusal) throw refusal;
-    if (method !== "GET") return undefined;
-    if (path === "productivity/machines") return backend.board ?? board;
-    if (path.startsWith("productivity/maintenance")) return { items: backend.history ?? [cleaned], next: null };
-    return backend.report ?? report;
-  });
+  const api = vi.fn<(path: string, method?: string, body?: unknown) => Promise<unknown>>(
+    async (path, method = "GET") => {
+      const refusal = backend.refuse?.(path);
+      if (refusal) throw refusal;
+      if (method !== "GET") return undefined;
+      if (path === "productivity/machines") return backend.board ?? board;
+      if (path.startsWith("productivity/maintenance")) return { items: backend.history ?? [cleaned], next: null };
+      return backend.report ?? report;
+    },
+  );
   renderWithPlant(<ProductivityPage />, { api });
   return api;
 }
@@ -175,6 +177,8 @@ test("o estorno pede confirmação, e a recusa do servidor fica junto do botão"
   await click(name);
   await click("Estornar manutenção");
   expect(await screen.findByText("Estornada")).toBeTruthy();
+  expect(screen.getByText("Manutenção estornada.")).toBeTruthy();
+  expect(document.activeElement?.textContent).toBe("Manutenções do período");
   expect(writes(api).at(-1)).toEqual(["productivity/maintenance/limpeza/reversal", "PUT"]);
   expect(screen.queryByRole("button", { name })).toBeNull();
 });
@@ -231,6 +235,9 @@ test("a máquina e a preventiva cadastradas se editam no lugar e se excluem depo
   await click("Excluir Laser 1 · Corte a Laser");
   expect(screen.getByText(/Laser 1 sai das listas com as preventivas/)).toBeTruthy();
   await click("Excluir máquina");
+  expect(await screen.findByText("Laser 1 · Corte a Laser: máquina excluída.")).toBeTruthy();
+  expect(screen.queryByText(/preventiva excluída/)).toBeNull();
+  expect(document.activeElement?.textContent).toBe("Máquinas cadastradas");
   expect(writes(api)).toEqual([
     ["productivity/machines/laser", "PUT", { name: "Laser grande", sectorId: "corte" }],
     [
@@ -241,6 +248,26 @@ test("a máquina e a preventiva cadastradas se editam no lugar e se excluem depo
     ["productivity/machines/laser/preventives/lentes", "DELETE"],
     ["productivity/machines/laser", "DELETE"],
   ]);
+});
+
+test("a edição recusada continua aberta, com o que foi digitado e o motivo", async () => {
+  const backend: Backend = {};
+  const api = open(backend);
+  await screen.findByText("Cadastrar máquina ou preventiva");
+  await click("Editar Laser 1 · Corte a Laser");
+  type(formOf("Salvar máquina"), "Nome da máquina", "Laser 2");
+  backend.refuse = (path) =>
+    path === "productivity/machines/laser" && new ApiError(409, "O setor já tem uma máquina com este nome");
+  await click("Salvar máquina");
+  expect(await screen.findByText("Operação recusada. O setor já tem uma máquina com este nome.")).toBeTruthy();
+  const name = within(formOf("Salvar máquina")).getByLabelText("Nome da máquina");
+  expect((name as HTMLInputElement).value).toBe("Laser 2");
+  backend.refuse = undefined;
+  type(formOf("Salvar máquina"), "Nome da máquina", "Laser 3");
+  await click("Salvar máquina");
+  expect(await screen.findByText("Alteração da máquina salva.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Salvar máquina" })).toBeNull();
+  expect(writes(api).map(([, , body]) => (body as { name: string }).name)).toEqual(["Laser 2", "Laser 3"]);
 });
 
 test("quem só consulta não vê registro, cadastro nem estorno", async () => {

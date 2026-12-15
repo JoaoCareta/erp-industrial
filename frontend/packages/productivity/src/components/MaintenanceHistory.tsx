@@ -7,6 +7,7 @@ import { productivityPaths, reverseMaintenance } from "../api";
 import { historyCells, historyColumns, reversalText, serviceName, type Maintenance } from "../domain/machines";
 import type { Period } from "../domain/productivity";
 import { ConfirmedAction } from "./ConfirmedAction";
+import { useOutcome } from "./useOutcome";
 
 function Reversal({ entry, changed }: Readonly<{ entry: Maintenance; changed: () => void }>) {
   const api = useApi();
@@ -40,12 +41,20 @@ function Entries({ items, changed }: Readonly<{ items: Maintenance[]; changed: (
 
 /** O que foi feito nas máquinas no período da tela, da mais recente para a mais antiga. */
 export function MaintenanceHistory({ period, revision, changed }: Readonly<Props>) {
+  const { title, announce, line } = useOutcome();
+  const reversed = () => {
+    announce("Manutenção estornada.");
+    changed();
+  };
   const history = usePagedRead<Maintenance>(useApi(), productivityPaths.maintenance(period), revision, byDate);
   if (history.items === "error") return <ReadError retry={history.reload} />;
   return (
     <div className="productivity-list">
-      <h3>Manutenções do período</h3>
-      {history.items ? <Entries items={history.items} changed={changed} /> : <p>Consultando manutenções…</p>}
+      <h3 ref={title} tabIndex={-1}>
+        Manutenções do período
+      </h3>
+      {line}
+      {history.items ? <Entries items={history.items} changed={reversed} /> : <p>Consultando manutenções…</p>}
       {history.nav}
     </div>
   );

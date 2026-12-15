@@ -101,6 +101,16 @@ class TeamScheduleFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
         assertEquals(listOf(510L), minutes("pintura", 2))
     }
 
+    /** A correção que alcança os dias de antes da troca não leva as horas deles ao setor de agora. */
+    @Test fun aCorrectedPastDateKeepsEachDayInItsSector() {
+        create(schedule(today.minusDays(4)))
+        save(1, schedule(today.minusDays(1)), sector = "pintura")
+        val corrected = save(2, schedule(today.minusDays(3), rest = 60), sector = "pintura")
+        assertEquals("${today.minusDays(1)}", corrected["schedule"]["since"].stringValue())
+        assertEquals(listOf(510L, 540L, 540L), minutes("corte", 4))
+        assertEquals(listOf(540L, 540L), minutes("pintura", 4))
+    }
+
     @Test fun aRemovedTeamKeepsThePastHoursAndStopsToday() {
         create(schedule(today.minusDays(2)))
         ask(HttpMethod.DELETE, "/teams/$team?revision=1", 204)

@@ -140,6 +140,8 @@ test("o horário recusado marca o campo, leva o foco a ele e não vai ao servido
   type(screen.getByLabelText("Vale desde"), "2026-12-01");
   type(screen.getByLabelText("Postos ao mesmo tempo"), "");
   expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 999 postos.");
+  await save();
+  expect(document.activeElement).toBe(screen.getByLabelText("Postos ao mesmo tempo"));
   expect(sent()).toEqual([]);
   type(screen.getByLabelText("Postos ao mesmo tempo"), "1");
   await save();

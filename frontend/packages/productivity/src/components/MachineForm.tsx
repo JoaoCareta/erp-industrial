@@ -1,4 +1,4 @@
-import React, { useState, type ReactNode } from "react";
+import React, { useRef, useState, type ReactNode } from "react";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm, type EntryField, type EntryValues } from "@erp/shared/ui/EntryForm";
@@ -14,6 +14,10 @@ import {
   type Preventive,
 } from "../domain/machines";
 import { ConfirmedAction } from "./ConfirmedAction";
+import { useOutcome } from "./useOutcome";
+
+/** O que o cadastro avisa: que mudou e, na exclusão, o texto que fica na lista, porque a linha sai da tela. */
+type Changes = { changed: () => void; excluded: (text: string) => void };
 
 type RegisteredProps = {
   id: string;
@@ -25,12 +29,14 @@ type RegisteredProps = {
   remove: () => Promise<unknown>;
   /** O que a exclusão tira e o que ela mantém. */
   children: ReactNode;
-  changed: () => void;
-};
+} & Changes;
 
 /** Um cadastro da lista, com a edição no lugar e a exclusão; salvo, o formulário fecha e fica a confirmação. */
-function Registered({ id, kind, name, fields, save, remove, children, changed }: Readonly<RegisteredProps>) {
+function Registered(props: Readonly<RegisteredProps>) {
+  const { id, kind, name, fields, save, remove, children, changed, excluded } = props;
   const [editing, setEditing] = useState(false);
+  // O formulário também avisa na recusa: só a alteração gravada o fecha, e a recusada fica com o que foi digitado.
+  const saved = useRef(false);
   const label = editing ? "Cancelar" : "Editar";
   return (
     <>
@@ -46,7 +52,10 @@ function Registered({ id, kind, name, fields, save, remove, children, changed }:
           confirm={"Excluir " + kind}
           cancel={"Manter " + kind}
           act={remove}
-          done={changed}
+          done={() => {
+            excluded(name + ": " + kind + " excluída.");
+            changed();
+          }}
         >
           {children}
         </ConfirmedAction>
@@ -57,9 +66,13 @@ function Registered({ id, kind, name, fields, save, remove, children, changed }:
           label={"Salvar " + kind}
           fields={fields}
           confirmation={"Alteração da " + kind + " salva."}
-          submit={(_, values) => save(values)}
+          submit={async (_, values) => {
+            saved.current = false;
+            await save(values);
+            saved.current = true;
+          }}
           done={() => {
-            setEditing(false);
+            if (saved.current) setEditing(false);
             changed();
           }}
         />
@@ -68,9 +81,9 @@ function Registered({ id, kind, name, fields, save, remove, children, changed }:
   );
 }
 
-type PreventiveProps = { machine: Machine; preventive: Preventive; changed: () => void };
+type PreventiveProps = { machine: Machine; preventive: Preventive } & Changes;
 
-function RegisteredPreventive({ machine, preventive, changed }: Readonly<PreventiveProps>) {
+function RegisteredPreventive({ machine, preventive, ...changes }: Readonly<PreventiveProps>) {
   const api = useApi();
   return (
     <Registered
@@ -80,16 +93,16 @@ function RegisteredPreventive({ machine, preventive, changed }: Readonly<Prevent
       fields={preventiveFields(preventive)}
       save={(values) => savePreventive(api, machine.id, preventive.id, values)}
       remove={() => removePreventive(api, machine.id, preventive.id)}
-      changed={changed}
+      {...changes}
     >
       {preventive.service} de {machine.name} sai das listas. As manutenções já registradas continuam no histórico.
     </Registered>
   );
 }
 
-type MachineProps = { machine: Machine; sectors: MachineBoard["sectors"]; changed: () => void };
+type MachineProps = { machine: Machine; sectors: MachineBoard["sectors"] } & Changes;
 
-function RegisteredMachine({ machine, sectors, changed }: Readonly<MachineProps>) {
+function RegisteredMachine({ machine, sectors, ...changes }: Readonly<MachineProps>) {
   const api = useApi();
   return (
     <li>
@@ -100,7 +113,7 @@ function RegisteredMachine({ machine, sectors, changed }: Readonly<MachineProps>
         fields={machineFields(sectors, machine)}
         save={(values) => saveMachine(api, machine.id, values)}
         remove={() => removeMachine(api, machine.id)}
-        changed={changed}
+        {...changes}
       >
         {machine.name} sai das listas com as preventivas. As manutenções já registradas continuam no histórico e na
         conta do setor.
@@ -109,7 +122,7 @@ function RegisteredMachine({ machine, sectors, changed }: Readonly<MachineProps>
         <ul>
           {machine.preventives.map((preventive) => (
             <li key={preventive.id}>
-              <RegisteredPreventive machine={machine} preventive={preventive} changed={changed} />
+              <RegisteredPreventive machine={machine} preventive={preventive} {...changes} />
             </li>
           ))}
         </ul>
@@ -123,6 +136,7 @@ type Props = { machines: Machine[]; sectors: MachineBoard["sectors"]; changed: (
 /** O cadastro das máquinas e das preventivas, nos setores em que a pessoa cadastra ([sectors]). */
 export function MachineForm({ machines, sectors, changed }: Readonly<Props>) {
   const api = useApi();
+  const { title, announce, line } = useOutcome();
   return (
     <details>
       <summary>Cadastrar máquina ou preventiva</summary>
@@ -144,13 +158,24 @@ export function MachineForm({ machines, sectors, changed }: Readonly<Props>) {
             submit={(id, { machine, ...values }) => savePreventive(api, String(machine), id, values)}
             done={changed}
           />
-          <h3>Máquinas cadastradas</h3>
-          <ul className="productivity-machines">
-            {machines.map((machine) => (
-              <RegisteredMachine key={machine.id} machine={machine} sectors={sectors} changed={changed} />
-            ))}
-          </ul>
+          <h3 ref={title} tabIndex={-1}>
+            Máquinas cadastradas
+          </h3>
         </>
+      )}
+      {line}
+      {machines.length > 0 && (
+        <ul className="productivity-machines">
+          {machines.map((machine) => (
+            <RegisteredMachine
+              key={machine.id}
+              machine={machine}
+              sectors={sectors}
+              changed={changed}
+              excluded={announce}
+            />
+          ))}
+        </ul>
       )}
     </details>
   );

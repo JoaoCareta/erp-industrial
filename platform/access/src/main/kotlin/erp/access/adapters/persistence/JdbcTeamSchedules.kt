@@ -37,16 +37,14 @@ class JdbcTeamSchedules(private val db: JdbcTemplate, private val json: ObjectMa
     override fun startedUntil(plant: PlantId, until: LocalDate): List<SectorSchedule> =
         db.query("$COLUMNS and s.since<=? order by s.team_id,s.since", { row, _ -> schedule(row) }, plant.value, until)
 
-    override fun replace(plant: PlantId, team: UUID, sector: String, schedule: TeamSchedule) {
-        db.update("delete from team_schedule where plant_id=? and team_id=? and since>=?", plant.value, team, schedule.since)
-        db.update(
+    override fun replace(plant: PlantId, schedules: List<SectorSchedule>) {
+        val first = schedules.first()
+        db.update("delete from team_schedule where plant_id=? and team_id=? and since>=?", plant.value, first.team, first.schedule.since)
+        db.batchUpdate(
             "insert into team_schedule(plant_id,team_id,since,sector_id,stations,shifts) values(?,?,?,?,?,?)",
-            plant.value,
-            team,
-            schedule.since,
-            sector,
-            schedule.stations,
-            json.writeValueAsString(schedule.shifts),
+            schedules.map { (team, sector, schedule) ->
+                arrayOf<Any>(plant.value, team, schedule.since, sector, schedule.stations, json.writeValueAsString(schedule.shifts))
+            },
         )
     }
 
