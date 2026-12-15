@@ -45,6 +45,7 @@ const directory = {
       rights: ["board.open"],
       memberIds: ["p1"],
       memberNames: ["Maria"],
+      schedule: null,
     },
   ],
   profiles: [
@@ -337,7 +338,16 @@ test("a busca de pessoa acima do limite é recusada pela tela, com o campo marca
 test("o cartão da equipe lista os integrantes pelo nome", async () => {
   const teams = [
     { ...directory.teams[0], memberIds: ["p1", "p2"], memberNames: ["Paulo", "Ana Souza"] },
-    { id: "t2", name: "Corte", sectorId: "s1", revision: 1, rights: [], memberIds: [], memberNames: [] },
+    {
+      id: "t2",
+      name: "Corte",
+      sectorId: "s1",
+      revision: 1,
+      rights: [],
+      memberIds: [],
+      memberNames: [],
+      schedule: null,
+    },
   ];
   renderWithPlant(<UserAdministration />, { api: server(() => ({ ...directory, teams })) });
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));

@@ -18,7 +18,8 @@ const DIGITS = /^\d+$/;
 
 /**
  * Campo de número inteiro (peças, kits): esvazia, tira o zero à esquerda e nunca troca o número digitado. Ponto, vírgula ou
- * valor fora de [min]..[max] ficam na tela como foram digitados, marcados com o aviso da faixa, e o formulário não envia.
+ * valor fora de [min]..[max] ficam na tela como foram digitados, marcados com o aviso da faixa, e o formulário não envia. A
+ * tela também marca o campo por uma regra dela (`aria-invalid`).
  */
 export function IntegerInput({ label, value, onInteger, min, max, ...props }: Readonly<Props>) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -45,7 +46,7 @@ export function IntegerInput({ label, value, onInteger, min, max, ...props }: Re
           inputMode="numeric"
           autoComplete="off"
           value={text}
-          aria-invalid={refusal !== ""}
+          aria-invalid={refusal !== "" || props["aria-invalid"] === true}
           aria-describedby={refusal ? hint : undefined}
           ref={(input) => input?.setCustomValidity(refusal)}
           onChange={(e) => {

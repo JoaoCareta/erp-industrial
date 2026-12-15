@@ -1,9 +1,10 @@
 import { currency, percent } from "@erp/shared/format/money";
+import { scheduleHistory } from "./schedule";
 
 /**
  * A alteração que o servidor grava em campos (`chave=valor;...`): o setor (`productionStep=true;...`), o canal de venda, a
  * condição do produto no canal, o preço base, a ficha da pessoa (`email= → julia@x`, só o que mudou: dia na fábrica,
- * A1-20) e a da equipe (`sector=pintura → lixamento`, R1-10). Taxas em pontos-base e dinheiro em centavos; vazio é o valor apagado.
+ * A1-20) e a da equipe (`sector=pintura → lixamento`, R1-10; o horário, em [scheduleHistory]). Taxas em pontos-base e dinheiro em centavos; vazio é o valor apagado.
  */
 export const FIELDS = /^[A-Za-z]+=/;
 
@@ -29,6 +30,7 @@ const labels: Record<string, string> = {
   administrator: "Tipo de acesso",
   sector: "Setor",
   members: "Integrantes",
+  schedule: "Horário",
 };
 /** Os campos gravados pelo id (equipes, perfil, setor e integrantes): a tela põe os nomes. */
 const namedFields = new Set(["teams", "profile", "sector", "members"]);
@@ -82,6 +84,7 @@ function change(key: string, value: string, named: (token: string) => string): s
       if (!text && key in emptyCents) return emptyCents[key];
       if (centFields.has(key)) return fieldValue(key, text);
       if (!text) return "(vazio)";
+      if (key === "schedule") return scheduleHistory(text);
       if (key === "administrator") return accessTypes[text] ?? text;
       if (key === "members") return text.split(",").map(named).sort(alphabetical.compare).join(", ");
       if (namedFields.has(key)) return text.split(",").map(named).join(", ");

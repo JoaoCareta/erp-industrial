@@ -14,6 +14,7 @@
     "./domain/plural": "./src/domain/plural.ts",
     "./domain/priceInUse": "./src/domain/priceInUse.ts",
     "./format/dates": "./src/format/dates.ts",
+    "./format/hours": "./src/format/hours.ts",
     "./format/money": "./src/format/money.ts",
     "./format/order": "./src/format/order.ts",
     "./format/quantity": "./src/format/quantity.ts",

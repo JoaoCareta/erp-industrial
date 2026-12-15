@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { counted } from "@erp/shared/domain/plural";
 import {
   grantableModules,
@@ -10,6 +10,7 @@ import {
   type TeamInput,
 } from "../domain/administration";
 import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
+import { ScheduleFields, useSchedule } from "./ScheduleFields";
 import { usePeopleSearch } from "./usePeopleSearch";
 import { formText } from "@erp/shared/ui/forms";
 
@@ -109,14 +110,23 @@ export function TeamEditor({
 }: Readonly<EditorProps<TeamInput> & { team?: Team; naming: { refused: boolean; edited: () => void } }>) {
   const [rights, setRights] = useState(team?.rights ?? []);
   const [members, setMembers] = useState(team?.memberIds ?? []);
-  const [tried, setTried] = useState(false);
+  const [tries, setTries] = useState(0);
+  const tried = tries > 0;
   const [sector, setSector] = useState(team?.sectorId ?? "");
+  const schedule = useSchedule(team?.schedule, tried);
+  const form = useRef<HTMLFormElement>(null);
+  // "Salvar equipe" fica no fim da ficha: o primeiro campo recusado volta para a tela.
+  useEffect(() => {
+    if (tries) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [tries]);
   const sectorProblem = tried && !sector ? "Escolha o setor da equipe." : "";
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    setTried(true);
-    if (nameProblem(formText(data, "name"), TEAM) || !sector) return;
+    if (nameProblem(formText(data, "name"), TEAM) || !sector || schedule.refused) {
+      setTries(tries + 1);
+      return;
+    }
     // Dia na fábrica, A1-09: a equipe vale no setor dela; só vai ao servidor o que vale num setor.
     const granted = offeredRights(grantableModules(directory, true), rights);
     onSave({
@@ -124,16 +134,18 @@ export function TeamEditor({
       sectorId: formText(data, "sector"),
       rights: granted,
       memberIds: members,
+      schedule: schedule.input,
     });
   }
   return (
-    <form className="ua-form" onSubmit={submit}>
+    <form ref={form} className="ua-form" noValidate onSubmit={submit}>
       <fieldset disabled={busy}>
         <legend>{team ? "Editar equipe" : "Criar equipe"}</legend>
         <div className="ua-grid">
           <NameField label="Nome da equipe" of={TEAM} defaultValue={team?.name} naming={naming} tried={tried} />
           <SectorField directory={directory} sector={sector} problem={sectorProblem} change={setSector} />
         </div>
+        <ScheduleFields state={schedule} />
         <MemberPicker directory={directory} members={members} change={setMembers} />
         <section className="ua-block">
           <h3>Acessos da equipe</h3>

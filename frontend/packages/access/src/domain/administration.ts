@@ -1,5 +1,6 @@
 import { ApiError, refusalDetail, Status } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
+import type { Schedule } from "./schedule";
 
 export type Capability =
   | "people.write"
@@ -40,6 +41,8 @@ export type Team = Named & {
   revision: number;
   memberIds: string[];
   memberNames: string[];
+  /** O horário em vigor; nulo quando a equipe nunca teve um. */
+  schedule: Schedule | null;
 };
 /** `unit`: vale na unidade inteira; `sectors`: só nos setores das equipes da pessoa. */
 export type ProfileScope = "unit" | "sectors";
@@ -69,7 +72,8 @@ export type PersonInput = Pick<Person, "name" | "login" | "administrator" | "tea
   profileId: string | null;
 };
 export type ProfileInput = Pick<Profile, "name" | "description" | "scope" | "rights">;
-export type TeamInput = Pick<Team, "name" | "sectorId" | "rights"> & { memberIds: string[] };
+/** Sem `schedule`, o horário da equipe fica como está. */
+export type TeamInput = Pick<Team, "name" | "sectorId" | "rights"> & { memberIds: string[]; schedule?: Schedule };
 export type Preview = {
   available: boolean;
   /** `product`: raia do roteiro do produto, separada da raia de peça com o mesmo nome. */
