@@ -101,13 +101,11 @@ class ProductOfPartsTest {
             listOf(timed("0.1", "2"), timed("0.1"), timed("4", "0")),
             minutes(sheet.copy(productSteps = listOf(packing, RouteStep("Conferência")))),
         )
+        val cut = StepParameter(ParameterKind.TIME, "Tempo de corte", minutes = "29.4".toBigDecimal(), every = 98)
         val old = PieceLine(
             house.id,
             3,
-            listOf(RouteStep("Corte Laser"), RouteStep("Dobra"), RouteStep("Pintura")),
-            piecesPerPlate = 49,
-            piecesPerCut = 98,
-            minutesPerCut = "9.8".toBigDecimal(),
+            listOf(RouteStep("Corte Laser", parameters = listOf(cut)), RouteStep("Dobra"), RouteStep("Pintura")),
             stageMinutes = mapOf("Dobra" to "6".toBigDecimal()),
         )
         assertEquals(listOf(timed("0.1", "2"), timed("0.1", "2", "0"), timed()), minutes(sheet.copy(pieces = listOf(sheet.pieces[0], old))))

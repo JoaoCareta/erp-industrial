@@ -98,7 +98,7 @@ class AccessSchemaTest @Autowired constructor(private val db: JdbcTemplate) {
         for ((id, parameters) in before) {
             db.update(
                 "insert into sector(plant_id,id,name,cutting,parameters) values('eduk',?,?,?,?)",
-                "v10-$id",
+                "v11-$id",
                 "V11 $id",
                 id != "comum",
                 parameters.joinToString(",", "[", "]"),
@@ -109,7 +109,7 @@ class AccessSchemaTest @Autowired constructor(private val db: JdbcTemplate) {
         fun names(parameters: String?) = Regex(""""kind": ?"(\w+)", ?"name": ?"([^"]+)"""").findAll(parameters.orEmpty())
             .map { it.groupValues.drop(1).joinToString(":") }.toList()
         val after = before.keys.associateWith { id ->
-            names(db.queryForObject("select parameters from sector where plant_id='eduk' and id=?", String::class.java, "v10-$id"))
+            names(db.queryForObject("select parameters from sector where plant_id='eduk' and id=?", String::class.java, "v11-$id"))
         }
         val expected = mapOf(
             "laser" to before.getValue("laser") + thickness,

@@ -30,7 +30,7 @@ async function edit(schedule: Schedule | null) {
     people: [],
     teams: [{ ...team, schedule }],
     profiles: [],
-    sectors: [{ id: "s1", name: "Corte a Laser", productionStep: true, cutting: true, parameters: [] }],
+    sectors: [{ id: "s1", name: "Corte a Laser", productionStep: true, parameters: [] }],
     modules: [],
   };
   const api = vi.fn((path: string, method = "GET", body?: unknown) => {

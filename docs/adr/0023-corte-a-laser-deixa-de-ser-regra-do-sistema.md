@@ -22,7 +22,7 @@ O setor marcado como "Setor de corte a laser" levava à etapa um bloco que o cli
 | Linha do produto no formato antigo (tempo por kit) | O ciclo em kits: 98 peças a 2 por kit são "57 min a cada 49 kits". Se não dividem, multiplicam-se os minutos: "171 min a cada 98 kits" |
 
 - A etapa de corte é a marcada na ficha; sem marca, a primeira que cita "cort" ou "laser", ou a primeira do roteiro. É a regra antiga, agora só da tradução. O parâmetro que o cliente já tem com o mesmo nome fica, e o traduzido ganha " (laser)".
-- **O setor que tinha a marca ganha os campos** "Espessura (mm)" e "Tempo de corte" (migração `V10__access_turn_cutting_into_parameters.sql`), para os valores traduzidos aparecerem dentro do setor, e não em "Fora do setor". O cliente pode apagar os dois.
+- **O setor que tinha a marca ganha os campos** "Espessura (mm)" e "Tempo de corte" (migração `V11__access_turn_cutting_into_parameters.sql`), para os valores traduzidos aparecerem dentro do setor, e não em "Fora do setor". O cliente pode apagar os dois.
 - **O custo do intermediário ao encerrar a OS passa a somar o tempo de corte.** A conta do encerramento soma os parâmetros Tempo da etapa, e o tempo do bloco ficava de fora. Vale para a OS criada depois da atualização.
 - A coluna `sector.cutting` e a restrição `ck_sector_cutting` ficam sem uso nesta entrega, porque a versão anterior ainda no ar as lê ([ADR 0011](0011-migracoes-por-modulo.md)). Uma migração da entrega seguinte as tira.
 
