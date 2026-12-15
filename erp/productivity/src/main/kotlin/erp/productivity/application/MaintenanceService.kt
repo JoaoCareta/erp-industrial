@@ -37,7 +37,7 @@ class MaintenanceService(
         val open = authorizer.scope(actor, Permission.PRODUCTIVITY_OPEN, plant)
         val maintain = authorizer.availableScope(actor, Permission.PRODUCTIVITY_MAINTAIN, plant)
         return maintenance.page(plant, range, open.sectors.takeUnless { open.unrestricted }, cursor)
-            .map { page -> page.map { it.maintainedIn(maintain::allows) } }
+            .map { page -> page.map { row -> row.maintainedIn { maintain.allows(it) } } }
     }
 
     /** O tempo parada sai do setor que a máquina tem agora, e fica nele mesmo que ela mude depois. */
