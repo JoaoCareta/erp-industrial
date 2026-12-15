@@ -286,6 +286,9 @@ erp.planning.domain.KitPart
 erp.planning.domain.PartCapacity
   {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","name":"name-a","perKit":7,"ready":7,"reserved":7,"free":7,"kits":7}
   {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","name":"name-b","perKit":3,"ready":3,"reserved":3,"free":3,"kits":3}
+erp.planning.domain.PlannedProduct
+  {"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","code":"code-a","name":"name-a","version":7,"removed":true}
+  {"productId":"c9066187-9d09-399d-ab90-878af8d7670a","code":"code-b","name":"name-b","version":3,"removed":false}
 erp.production.domain.ClosureEstimate
   {"total":"7.25","unitCosts":{"5bfd529d-6415-38c2-9885-07ac0fdd10d9":{"amount":7.25}},"service":"7.25"}
   {"total":"3.50","unitCosts":{"8655af4a-7826-3480-9d20-1e0d30e0fe4e":{"amount":3.50}},"service":"3.50"}
