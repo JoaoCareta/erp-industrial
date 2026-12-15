@@ -3,6 +3,7 @@ package erp
 import erp.access.api.AccountNames
 import erp.access.api.PlantSector
 import erp.access.api.PlantSectors
+import erp.access.api.SectorHours
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.StockCatalog
@@ -54,6 +55,7 @@ import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -96,6 +98,7 @@ class PortContractTest @Autowired constructor(
     private val pieceMovements: PieceMovements,
     private val db: JdbcTemplate,
     private val demand: PartDemand,
+    private val hours: SectorHours,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -284,6 +287,12 @@ class PortContractTest @Autowired constructor(
     @Test fun trustedIssuersIgnoreUnknownIssuers() = assertNull(issuers.jwks("https://desconhecido.example/realms/x"))
 
     @Test fun plantSectorsAreEmptyForANewPlant() = assertTrue(sectors.sectors(plant).isEmpty())
+
+    /** O setor sem horário em equipe nenhuma fica fora do mapa: a Produtividade pede o cadastro no lugar da porcentagem. */
+    @Test fun sectorsWithoutAScheduleHaveNoHours() {
+        val day = LocalDate.of(2026, 12, 7)
+        assertTrue(hours.minutes(plant, day, day).isEmpty())
+    }
 
     /** Volta ao 10/10, 7.2: a Engenharia oferece como etapa só o setor de produção; a marca chega pela porta. */
     @Test fun plantSectorsCarryTheProductionStepMark() {

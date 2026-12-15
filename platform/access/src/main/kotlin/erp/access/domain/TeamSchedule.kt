@@ -1,0 +1,75 @@
+package erp.access.domain
+
+import erp.shared.kernel.BusinessDate
+import erp.shared.kernel.ensure
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.UUID
+
+private val WEEK = 1..7
+private const val STATIONS_MAX = 999
+
+/** Um horário da equipe nos [days] da semana (1 é segunda, 7 é domingo): entrada, saída e intervalo, dentro do mesmo dia. */
+data class Shift(val days: Set<Int>, val start: LocalTime, val end: LocalTime, val breakMinutes: Int) {
+    fun minutes(): Long = Duration.between(start, end).toMinutes() - breakMinutes
+
+    fun validate() {
+        ensure(days.isNotEmpty() && days.all { it in WEEK }) { "Marque ao menos um dia do horário" }
+        ensure(end > start) { "A saída vem depois da entrada" }
+        ensure(breakMinutes >= 0 && minutes() > 0) { "O intervalo tem de ser menor que o turno" }
+    }
+
+    fun text() = "${days.sorted().joinToString("")} $start $end $breakMinutes"
+}
+
+/**
+ * O horário de trabalho da equipe de [since] em diante, até o próximo dela. [stations] são os postos ao mesmo tempo: três pessoas
+ * numa máquina são um posto, e contar integrantes contaria horas que não existem. Sem [shifts], a equipe não conta horas.
+ */
+data class TeamSchedule(val since: LocalDate, val stations: Int, val shifts: List<Shift>) {
+    fun validate(today: LocalDate) {
+        BusinessDate.of(since, today)
+        ensure(stations in 1..STATIONS_MAX) { "Informe de 1 a $STATIONS_MAX postos" }
+        shifts.forEach(Shift::validate)
+        val days = shifts.flatMap { it.days }
+        ensure(days.size == days.toSet().size) { "Um dia só pode estar em um horário" }
+    }
+
+    fun minutesOn(day: LocalDate): Long = stations * shifts.filter { day.dayOfWeek.value in it.days }.sumOf(Shift::minutes)
+
+    /** As horas param em [today]; as dos dias anteriores ficam. */
+    fun endedOn(today: LocalDate) = TeamSchedule(today, stations, emptyList())
+
+    /** O horário na trilha de auditoria; o Histórico de acessos o escreve por extenso. */
+    fun text() = "$since|$stations|${shifts.joinToString(",", transform = Shift::text)}"
+}
+
+/** O horário de uma equipe no setor que ela tinha ([sectorId]); a equipe pode já não existir. */
+data class SectorSchedule(val team: UUID, val sectorId: String, val schedule: TeamSchedule)
+
+fun TeamInput.validateSchedule(today: LocalDate) {
+    schedule?.validate(today)
+}
+
+/** O horário a gravar ao salvar a equipe: o informado ou, na troca de setor sem mexer nele, o atual, no setor novo desde hoje. */
+fun TeamInput.scheduleToSave(existing: AdminTeam?, today: LocalDate): TeamSchedule? =
+    schedule ?: existing?.takeIf { it.sectorId != sectorId }?.schedule?.copy(since = today)
+
+/**
+ * Minutos de trabalho de cada setor em cada dia do período: a soma, entre as equipes, do horário que valia no dia, no setor que a
+ * equipe tinha. O dia de folga vai com zero; o setor sem horário em dia nenhum fica fora do mapa.
+ */
+fun sectorMinutes(schedules: List<SectorSchedule>, from: LocalDate, until: LocalDate): Map<String, Map<LocalDate, Long>> {
+    val teams = schedules.groupBy { it.team }.values
+    val minutes = sortedMapOf<String, MutableMap<LocalDate, Long>>()
+    for (day in from.datesUntil(until.plusDays(1))) {
+        teams.mapNotNull { it.inForceOn(day) }.forEach { team ->
+            minutes.getOrPut(team.sectorId, ::mutableMapOf).merge(day, team.schedule.minutesOn(day), Long::plus)
+        }
+    }
+    return minutes
+}
+
+private fun List<SectorSchedule>.inForceOn(day: LocalDate): SectorSchedule? =
+    filter { it.schedule.since <= day }.maxByOrNull { it.schedule.since }?.takeIf { it.schedule.shifts.isNotEmpty() }

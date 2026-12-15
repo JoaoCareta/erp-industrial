@@ -35,12 +35,14 @@ class TeamAdministrationService(
     private val personPolicies: PersonPolicyRepository,
     private val policies: PolicyRepository,
     private val sectors: PlantSectors,
+    private val schedules: TeamSchedules,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun createTeam(actor: Actor, plant: PlantId, input: TeamInput): AdminTeam {
         val id = input.id ?: UUID.randomUUID()
         gate.lockedGroup(actor, plant)
         input.validate(gate.sectorIds(plant))
+        schedules.validate(plant, input)
         replayedCreation(teams.team(plant, id), teams.idTaken(id)) { it.replays(input) }?.let { return it }
         input.requireFreeName(id, teams.teams(plant))
         val members = gate.members(plant, input.memberIds)
@@ -52,6 +54,7 @@ class TeamAdministrationService(
     fun updateTeam(actor: Actor, plant: PlantId, id: UUID, input: TeamInput): AdminTeam {
         gate.lockedGroup(actor, plant)
         input.validate(gate.sectorIds(plant))
+        schedules.validate(plant, input)
         val existing = teams.team(plant, id)
         val members = gate.members(plant, input.memberIds)
         requireRevision(existing?.revision ?: notFound(TEAM_MISSING), input.revision)
@@ -63,7 +66,9 @@ class TeamAdministrationService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deleteTeam(actor: Actor, plant: PlantId, id: UUID, revision: Int) {
         gate.lockedGroup(actor, plant)
-        requireRevision(team(plant, id).revision, revision)
+        val team = team(plant, id)
+        requireRevision(team.revision, revision)
+        schedules.end(plant, team)
         teams.removeTeam(plant, id)
         gate.done(actor, AuditAction.TEAM_REMOVE, plant, id)
     }
@@ -117,6 +122,7 @@ class TeamAdministrationService(
         members: Map<UUID, JoiningMember>,
     ): AdminTeam {
         teams.replaceRights(id, input.rights)
+        schedules.save(plant, id, input, existing)
         setMembers(plant, id, MembershipChange.between(existing?.memberIds.orEmpty(), input.memberIds), members)
         gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, Decision.ALLOW) })
         val action = if (existing == null) AuditAction.TEAM_CREATE else AuditAction.TEAM_UPDATE

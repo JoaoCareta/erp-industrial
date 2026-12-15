@@ -1,0 +1,140 @@
+package erp
+
+import erp.access.domain.AdminTeam
+import erp.access.domain.SectorSchedule
+import erp.access.domain.Shift
+import erp.access.domain.TeamInput
+import erp.access.domain.TeamSchedule
+import erp.access.domain.scheduleToSave
+import erp.access.domain.sectorMinutes
+import erp.access.domain.teamChanges
+import erp.access.domain.validateSchedule
+import erp.shared.kernel.DomainError
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.UUID
+
+/** O horário da equipe: as horas de um dia, a vigência e as recusas, sem banco. */
+@Tag("unit")
+class TeamScheduleTest {
+    private val monday = LocalDate.of(2026, 12, 7)
+    private val today = LocalDate.of(2026, 12, 15)
+    private val weekdays = setOf(1, 2, 3, 4, 5)
+    private val team = UUID.randomUUID()
+
+    private fun shift(days: Set<Int> = weekdays, start: String = "07:00", end: String = "17:00", rest: Int = 90) =
+        Shift(days, LocalTime.parse(start), LocalTime.parse(end), rest)
+
+    private fun schedule(vararg shifts: Shift, since: LocalDate = monday, stations: Int = 1) =
+        TeamSchedule(since, stations, shifts.toList())
+
+    private fun input(schedule: TeamSchedule?, sector: String = "corte") = TeamInput("Corte A", sector, schedule = schedule)
+
+    private fun saved(schedule: TeamSchedule?) = AdminTeam(team, "Corte A", "corte", emptySet(), emptySet(), 1, schedule = schedule)
+
+    private fun refusal(schedule: TeamSchedule) = assertThrows<DomainError.Invalid> { input(schedule).validateSchedule(today) }.message
+
+    @Test fun sevenToFiveWithNinetyMinutesOffIsEightAndAHalfHours() {
+        assertEquals(510, shift().minutes())
+        assertEquals(510, schedule(shift()).minutesOn(monday))
+        assertEquals(0, schedule(shift()).minutesOn(monday.plusDays(5)))
+    }
+
+    @Test fun stationsMultiplyTheHoursOfTheDayInItsOwnRow() {
+        val week = schedule(shift(), shift(setOf(6), "07:00", "12:00", 0), stations = 3)
+        assertEquals(listOf(1530L, 900L, 0L), listOf(0L, 5L, 6L).map { week.minutesOn(monday.plusDays(it)) })
+    }
+
+    @Test fun theScheduleIsAcceptedUpToItsLimits() {
+        val full = schedule(shift(setOf(1), "00:00", "23:59", 0), shift(setOf(7), "07:00", "07:02", 1), since = today, stations = 999)
+        input(full).validateSchedule(today)
+        input(schedule()).validateSchedule(today)
+        input(null).validateSchedule(today)
+    }
+
+    @Test fun eachRefusalSaysWhatToFix() {
+        assertEquals("Marque ao menos um dia do horário", refusal(schedule(shift(emptySet()))))
+        assertEquals("Marque ao menos um dia do horário", refusal(schedule(shift(setOf(0)))))
+        assertEquals("Marque ao menos um dia do horário", refusal(schedule(shift(setOf(8)))))
+        assertEquals("A saída vem depois da entrada", refusal(schedule(shift(start = "22:00", end = "06:00"))))
+        assertEquals("A saída vem depois da entrada", refusal(schedule(shift(end = "07:00"))))
+        assertEquals("O intervalo tem de ser menor que o turno", refusal(schedule(shift(rest = 600))))
+        assertEquals("O intervalo tem de ser menor que o turno", refusal(schedule(shift(rest = -1))))
+        assertEquals("Um dia só pode estar em um horário", refusal(schedule(shift(), shift(setOf(5, 6)))))
+        assertEquals("Informe de 1 a 999 postos", refusal(schedule(shift(), stations = 0)))
+        assertEquals("Informe de 1 a 999 postos", refusal(schedule(shift(), stations = 1000)))
+        assertEquals("Informe uma data entre 01/01/2000 e hoje", refusal(schedule(shift(), since = today.plusDays(1))))
+    }
+
+    @Test fun eachDayUsesTheScheduleInForceInTheSectorOfThatDay() {
+        val other = UUID.randomUUID()
+        val history = listOf(
+            SectorSchedule(team, "pintura", schedule(shift(), since = monday.plusDays(2))),
+            SectorSchedule(team, "corte", schedule(shift(rest = 60), since = monday.minusDays(30))),
+            SectorSchedule(team, "pintura", schedule(since = monday.plusDays(4))),
+            SectorSchedule(other, "corte", schedule(shift(), since = monday.plusDays(1), stations = 2)),
+        )
+        assertEquals(
+            mapOf(
+                "corte" to mapOf(
+                    monday to 540L,
+                    monday.plusDays(1) to 540L + 1020L,
+                    monday.plusDays(2) to 1020L,
+                    monday.plusDays(3) to 1020L,
+                    monday.plusDays(4) to 1020L,
+                ),
+                "pintura" to mapOf(monday.plusDays(2) to 510L, monday.plusDays(3) to 510L),
+            ),
+            sectorMinutes(history, monday, monday.plusDays(4)),
+        )
+    }
+
+    @Test fun aScheduledSectorStaysInTheAnswerOnADayOff() {
+        val sunday = monday.plusDays(6)
+        assertEquals(
+            mapOf("corte" to mapOf(sunday to 0L)),
+            sectorMinutes(listOf(SectorSchedule(team, "corte", schedule(shift()))), sunday, sunday),
+        )
+        assertEquals(
+            emptyMap<String, Any>(),
+            sectorMinutes(listOf(SectorSchedule(team, "corte", schedule(shift()))), today.minusYears(1), monday.minusDays(1)),
+        )
+    }
+
+    @Test fun theScheduleIsSavedWhenInformedAndMovesWithTheSector() {
+        val current = schedule(shift(), stations = 2)
+        assertNull(input(null).scheduleToSave(null, today))
+        assertNull(input(null).scheduleToSave(saved(current), today))
+        assertNull(input(null, "pintura").scheduleToSave(saved(null), today))
+        assertEquals(current.copy(since = today), input(null, "pintura").scheduleToSave(saved(current), today))
+        assertEquals(current, input(current, "pintura").scheduleToSave(saved(schedule(shift(rest = 60))), today))
+        assertEquals(TeamSchedule(today, 2, emptyList()), current.endedOn(today))
+    }
+
+    @Test fun aRepeatedCreationNeedsTheSameSchedule() {
+        val current = schedule(shift())
+        assertTrue(saved(current).replays(input(current)))
+        assertTrue(saved(null).replays(input(null)))
+        assertFalse(saved(null).replays(input(current)))
+        assertFalse(saved(current).replays(input(current.copy(stations = 2))))
+    }
+
+    @Test fun theHistoryTellsTheScheduleChange() {
+        val before = schedule(shift(), shift(setOf(6), "07:00", "12:00", 0))
+        val after = schedule(shift(setOf(1, 3), rest = 60), since = today, stations = 2)
+        assertEquals("", teamChanges(saved(before), input(before)))
+        assertEquals("", teamChanges(saved(before), input(null)))
+        assertEquals(
+            "schedule=2026-12-07|1|12345 07:00 17:00 90,6 07:00 12:00 0 → 2026-12-15|2|13 07:00 17:00 60",
+            teamChanges(saved(before), input(after)),
+        )
+        assertEquals("schedule= → 2026-12-07|1|", teamChanges(saved(null), input(schedule())))
+    }
+}

@@ -3,6 +3,7 @@ package erp.access.api
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.SectorParameter
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -21,6 +22,14 @@ data class PlantSector(
 /** Setores da fábrica, usados para situar as etapas livres dos roteiros. */
 fun interface PlantSectors {
     fun sectors(plant: PlantId): List<PlantSector>
+}
+
+/**
+ * Minutos de trabalho de cada setor em cada dia do período, pelo horário das equipes que valia no dia (Permissões › Equipes). O
+ * dia de folga vai com zero; o setor sem horário no período, ou que a fábrica já não tem, fica fora do mapa.
+ */
+fun interface SectorHours {
+    fun minutes(plant: PlantId, from: LocalDate, until: LocalDate): Map<String, Map<LocalDate, Long>>
 }
 
 /** Prévia feita pelo administrador com a concessão real de outra pessoa; a identidade de quem consulta nunca é trocada. */

@@ -10523,6 +10523,28 @@ export interface components {
             profileId?: string | null;
             revision: number;
         };
+        /** @description Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo é menor que o turno. */
+        TeamShift: {
+            /** @description Dias da semana: 1 é segunda e 7 é domingo. Um dia só pode estar em um horário. */
+            days: number[];
+            /** @example 07:00:00 */
+            start: string;
+            /** @example 17:00:00 */
+            end: string;
+            breakMinutes: number;
+        };
+        /** @description O horário de trabalho da equipe de since em diante; os dias anteriores ficam com o horário que tinham. */
+        TeamSchedule: {
+            /**
+             * Format: date
+             * @description Até hoje, no dia da unidade.
+             */
+            since: string;
+            /** @description Postos ao mesmo tempo, que multiplicam as horas. */
+            stations: number;
+            /** @description Vazia, a equipe deixa de contar horas a partir de since. */
+            shifts: components["schemas"]["TeamShift"][];
+        };
         DirectoryTeam: {
             /** Format: uuid */
             id: string;
@@ -10533,6 +10555,8 @@ export interface components {
             memberIds: string[];
             /** @description Nomes dos integrantes, na ordem de memberIds. */
             memberNames: string[];
+            /** @description O horário em vigor, ou nulo sem nenhum. */
+            schedule: components["schemas"]["TeamSchedule"] | null;
         };
         CreateDirectoryTeam: {
             /** Format: uuid */
@@ -10541,6 +10565,8 @@ export interface components {
             sectorId: string;
             rights?: string[];
             memberIds?: string[];
+            /** @description O horário de trabalho; ausente ou nulo, a equipe não conta horas. */
+            schedule?: components["schemas"]["TeamSchedule"] | null;
         };
         UpdateDirectoryTeam: {
             name: string;
@@ -10548,6 +10574,8 @@ export interface components {
             rights?: string[];
             memberIds?: string[];
             revision: number;
+            /** @description O horário novo, desde a data dele; ausente ou nulo mantém o atual. */
+            schedule?: components["schemas"]["TeamSchedule"] | null;
         };
         DirectoryProfile: {
             /** Format: uuid */

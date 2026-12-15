@@ -1121,21 +1121,23 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         val target = "$path/teams/$team"
         val start = java.util.concurrent.CountDownLatch(1)
         val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
-        fun form(name: String) = """{"id":"$team","name":"$name","sectorId":"corte","rights":[],"revision":1}"""
+        val shift = """{"days":[1],"start":"07:00","end":"17:00","breakMinutes":90}"""
+        fun form(name: String, stations: Int) = """{"id":"$team","name":"$name","sectorId":"corte","rights":[],"revision":1,
+            "schedule":{"since":"2026-12-07","stations":$stations,"shifts":[$shift]}}"""
         try {
             mvc.post("$path/teams") {
                 with(principal(admin))
                 contentType = APPLICATION_JSON
-                content = form("Concorrência $team")
+                content = form("Concorrência $team", 1)
             }
                 .andExpect { status { isOk() } }
-            val saves = listOf("A", "B").map { suffix ->
+            val saves = listOf("A" to 2, "B" to 3).map { (suffix, stations) ->
                 pool.submit<Int> {
                     start.await()
                     mvc.put(target) {
                         with(principal(admin))
                         contentType = APPLICATION_JSON
-                        content = form("$team-$suffix")
+                        content = form("$team-$suffix", stations)
                     }
                         .andReturn().response.status
                 }
@@ -1143,8 +1145,12 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             start.countDown()
             assertEquals(listOf(200, 409), saves.map { it.get(12, java.util.concurrent.TimeUnit.SECONDS) }.sorted())
             assertEquals(2, db.queryForObject("select revision from access_team where id=?", Int::class.java, team))
+            // O horário que fica é um só, o de quem ganhou.
+            val winner = if (db.queryForObject("select name from access_team where id=?", String::class.java, team) == "$team-A") 2 else 3
+            assertEquals(listOf(winner), db.queryForList("select stations from team_schedule where team_id=?", Int::class.java, team))
         } finally {
             pool.shutdownNow()
+            db.update("delete from team_schedule where team_id=?", team)
             db.update("delete from access_team where id=?", team)
             db.rewritingLedger("access_audit") { db.update("delete from access_audit where target=?", "eduk/$team") }
         }

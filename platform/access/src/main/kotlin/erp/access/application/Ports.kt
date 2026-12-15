@@ -13,7 +13,9 @@ import erp.access.domain.PlantUnit
 import erp.access.domain.ProfileInput
 import erp.access.domain.RevisionFacts
 import erp.access.domain.Sector
+import erp.access.domain.SectorSchedule
 import erp.access.domain.TeamMember
+import erp.access.domain.TeamSchedule
 import erp.access.domain.TenantAddress
 import erp.access.domain.TenantRealm
 import erp.shared.kernel.Actor
@@ -21,6 +23,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Shown
+import java.time.LocalDate
 import java.util.UUID
 
 interface TenantRepository {
@@ -170,6 +173,15 @@ interface TeamRepository {
     fun sectorInUse(plant: PlantId, id: String): Boolean
 
     fun removeSector(plant: PlantId, id: String)
+}
+
+/** Os horários de trabalho das equipes, com vigência; os da equipe excluída ficam. */
+interface TeamScheduleRepository {
+    /** Os horários de todas as equipes da fábrica que começaram até [until]. */
+    fun startedUntil(plant: PlantId, until: LocalDate): List<SectorSchedule>
+
+    /** Grava o horário da equipe no setor, de [TeamSchedule.since] em diante, no lugar dos que começavam nesse dia ou depois. */
+    fun replace(plant: PlantId, team: UUID, sector: String, schedule: TeamSchedule)
 }
 
 /** Perfis de acesso da fábrica e seus direitos. */

@@ -113,14 +113,15 @@ fun personChanges(prior: AdminPerson, input: PersonInput): String = changes(
 )
 
 /**
- * O que a edição muda na equipe, para "Alterou equipe" (dia na fábrica, R1-10): nome, setor e integrantes, só o que mudou,
- * como em [personChanges]; o setor vai pelo código e os integrantes pelo id. Vazio na criação ([prior] nulo).
+ * O que a edição muda na equipe, para "Alterou equipe" (dia na fábrica, R1-10): nome, setor, integrantes e horário, só o que
+ * mudou, como em [personChanges]; o setor vai pelo código e os integrantes pelo id. Vazio na criação ([prior] nulo).
  */
 fun teamChanges(prior: AdminTeam?, input: TeamInput): String = prior?.let {
     changes(
         Triple("name", it.name, input.trimmedName),
         Triple("sector", it.sectorId, input.sectorId),
         Triple("members", ids(it.memberIds), ids(input.memberIds)),
+        Triple("schedule", it.schedule?.text().orEmpty(), (input.schedule ?: it.schedule)?.text().orEmpty()),
     )
 }.orEmpty()
 
