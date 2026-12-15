@@ -15,7 +15,7 @@ export function RecordMaintenance({ machines, today, changed }: Readonly<Props>)
         O tempo parada sai das horas do setor. Se a máquina parou por mais de um dia, faça um registro para cada dia.
       </p>
       <EntryForm
-        command="productivity.maintenance"
+        command="maintenance.record"
         label="Registrar manutenção"
         fields={(values) => maintenanceFields(machines, values.machine, today)}
         confirmation="Manutenção registrada. Ela entra no histórico e na conta quando o período da tela inclui a data dela."

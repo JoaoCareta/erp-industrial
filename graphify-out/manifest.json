@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/AuditTrailTest.kt": {
-    "mtime": 1797349662.0593388,
-    "seen": 1797361789.9918778,
-    "ast_hash": "78a3f8230ddbb4f6080c8984a80c1b54",
+    "mtime": 1797365148.4077194,
+    "seen": 1797365290.8114634,
+    "ast_hash": "f26637ac4031416bcaba19b25267a5f8",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/BoundariesTest.kt": {
@@ -1464,9 +1464,9 @@
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/UserAdministrationTest.kt": {
-    "mtime": 1797351424.5385058,
-    "seen": 1797361789.9919753,
-    "ast_hash": "0e72197018793c1bde58f43269f30dfa",
+    "mtime": 1797365141.5259032,
+    "seen": 1797365290.82791,
+    "ast_hash": "3f6981a341a43df0e25836f3435262f3",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/WorkbookCommercialTest.kt": {
@@ -5862,9 +5862,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/productivity/src/components/MachineForm.tsx": {
-    "mtime": 1797360958.2827158,
-    "seen": 1797361789.9927154,
-    "ast_hash": "11902b52cab2b6d9508a2e4f6b4e36a4",
+    "mtime": 1797365141.5244036,
+    "seen": 1797365290.9947503,
+    "ast_hash": "2be7d5c76c72f9fecdf2be582382e713",
     "semantic_hash": ""
   },
   "frontend/packages/productivity/src/components/Machines.tsx": {
@@ -5886,9 +5886,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/productivity/src/components/RecordMaintenance.tsx": {
-    "mtime": 1797360958.2637155,
-    "seen": 1797361789.9927206,
-    "ast_hash": "2ba5c2a836db76075c3f56e8112e195f",
+    "mtime": 1797365141.5249035,
+    "seen": 1797365290.9955719,
+    "ast_hash": "8d7ff6ea82e37ccf35608fecc15ab8f5",
     "semantic_hash": ""
   },
   "frontend/packages/productivity/src/components/SectorTable.tsx": {
@@ -5994,9 +5994,9 @@
     "semantic_hash": ""
   },
   "docs/comportamento/produtividade.md": {
-    "mtime": 1797361690.7636602,
-    "seen": 1797361789.9932237,
-    "ast_hash": "2a3adf7b6c7c6dc025f2469082dbcdc0",
+    "mtime": 1797365227.6402938,
+    "seen": 1797365291.095019,
+    "ast_hash": "533fd9fba40fcaadadbd3323c8554575",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-15-produtividade-e-manutencao.md": {

@@ -103,7 +103,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         mvc.get("/api/units/birigui/user-administration") { with(principal(admin)) }.andExpect { status { isForbidden() } }
         mvc.get(path) { with(principal(admin)) }.andExpect {
             status { isOk() }
-            jsonPath("$.modules.length()") { value(12) }
+            jsonPath("$.modules.length()") { value(13) }
             jsonPath("$.people") { doesNotExist() }
         }
         mvc.get("$path/people") { with(principal(leader)) }.andExpect { status { isForbidden() } }

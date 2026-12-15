@@ -67,7 +67,7 @@ Repetir a mesma ação não publica outro fato.
 ## Dados
 
 - `machine` e `machine_plan`: as máquinas e as preventivas; a excluída fica com `removed_at`.
-- `machine_maintenance` e `machine_maintenance_reversal`: as manutenções, com o setor da máquina e quem registrou, e os estornos; só aceitam inclusão.
+- `machine_maintenance` e `machine_maintenance_reversal`: as manutenções, com o setor da máquina e quem registrou, e os estornos; só aceitam inclusão (`AuditTrailTest#historyAndLedgersOnlyAcceptNewRows()`).
 - Os apontamentos são da Produção, os minutos da Engenharia e os horários do Acesso.
 
 ## Integrações e configuração

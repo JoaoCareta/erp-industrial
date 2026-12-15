@@ -145,7 +145,7 @@ export function MachineForm({ machines, sectors, changed }: Readonly<Props>) {
     <details>
       <summary>Cadastrar máquina ou preventiva</summary>
       <EntryForm
-        command="productivity.machine"
+        command="maintenance.machine"
         label="Cadastrar máquina"
         fields={machineFields(sectors)}
         confirmation="Máquina cadastrada."
@@ -155,7 +155,7 @@ export function MachineForm({ machines, sectors, changed }: Readonly<Props>) {
       {machines.length > 0 && (
         <>
           <EntryForm
-            command="productivity.preventive"
+            command="maintenance.preventive"
             label="Cadastrar preventiva"
             fields={newPreventiveFields(machines)}
             confirmation="Preventiva cadastrada."
