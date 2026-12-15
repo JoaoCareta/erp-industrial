@@ -1,9 +1,8 @@
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
 import { orderNumber } from "@erp/production";
-import { todayIn } from "@erp/shared/format/dates";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { outsourcingPaths } from "../api";
 import type { Shipment } from "../domain/lots";
@@ -12,7 +11,6 @@ import {
   lotCells,
   lotColumns,
   lotTotalCells,
-  openingFilter,
   openText,
   partnerCells,
   partnerColumns,
@@ -136,7 +134,8 @@ function Result({ filter, revision, open, choose }: Readonly<ResultProps>) {
     <>
       <h3>{filter.partner}</h3>
       {totals && totals.lots > 0 ? (
-        <PartnerLots filter={filter} totals={totals} revision={revision} open={open} />
+        // Outro terceiro começa do zero: a leitura paginada manteria os lotes do anterior até a resposta chegar.
+        <PartnerLots key={filter.partner} filter={filter} totals={totals} revision={revision} open={open} />
       ) : (
         empty
       )}
@@ -146,6 +145,9 @@ function Result({ filter, revision, open, choose }: Readonly<ResultProps>) {
 }
 
 type Props = {
+  /** Os filtros moram na página: uma falha que tira a tela do ar não os perde. */
+  filter: StatementFilter;
+  setFilter: (filter: StatementFilter) => void;
   /** Os terceiros já usados nas remessas. */
   names: string[];
   /** Cresce a cada registro da tela: o resumo é relido sem sair dela. */
@@ -155,9 +157,7 @@ type Props = {
 };
 
 /** O que foi entregue a cada terceiro e quanto pagar, por liberação ou por envio (pedido do cliente de 15/12/2026). */
-export function PartnerStatement({ names, revision, open }: Readonly<Props>) {
-  const zone = useTimeZone();
-  const [filter, setFilter] = useState(() => openingFilter(todayIn(zone)));
+export function PartnerStatement({ filter, setFilter, names, revision, open }: Readonly<Props>) {
   const select = useRef<HTMLSelectElement>(null);
   // Uma remessa com outra grafia do terceiro escolhido muda o nome dele na lista; o filtro acompanha.
   const named = (f: StatementFilter) => ({ ...f, partner: names.find((n) => samePartner(n, f.partner)) ?? f.partner });

@@ -46,11 +46,11 @@
 
 ## Task 2: Consulta e rotas
 
-**Files:** Create `application/PartnerStatements.kt` (porta `PartnerMovementRepository`, serviço `PartnerStatementService`), `adapters/persistence/JdbcPartnerMovements.kt`; Modify `JdbcExternalLots.kt`, `OutsourcingService.kt`, `OutsourcingController.kt`; Test `erp/app/src/test/kotlin/erp/PartnerStatementFlowTest.kt`, `UnitFieldProjectionTest.kt`, `TenantIsolationTest.kt`.
+**Files:** Create `application/PartnerStatements.kt` (porta `PartnerRepository`, serviço `PartnerStatementService`), `adapters/persistence/JdbcPartners.kt`; Modify `JdbcExternalLots.kt`, `OutsourcingService.kt`, `OutsourcingController.kt`; Test `erp/app/src/test/kotlin/erp/PartnerStatementFlowTest.kt`, `UnitFieldProjectionTest.kt`, `TenantIsolationTest.kt`.
 
 **Consumes:** tipos da Task 1. **Produces:**
 
-- `PartnerMovementRepository.partners(plant): Partners`, `.movements(plant, period): List<PartnerMovement>`.
+- `PartnerRepository.partners(plant): Partners`, `.movements(plant, period): List<PartnerMovement>`.
 - `GET /api/units/{plant}/outsourcing/partners` → `List<String>`.
 - `GET /api/units/{plant}/outsourcing/statement?by=&from=&until=` → `PartnerStatement` (`by` padrão `dispatch`).
 - `GET /api/units/{plant}/outsourcing` aceita também `partner`, `by`, `from`, `until`; `data class LotQuery(search: String?, partner: String?, period: LotPeriod)`.

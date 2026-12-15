@@ -286,6 +286,48 @@ test("a falha passageira do resumo oferece tentar de novo sem derrubar a tela", 
   expect(await screen.findByRole("table", { name: "Resumo por terceiro" })).toBeTruthy();
 });
 
+test("ao trocar de terceiro, os lotes do anterior não ficam sob o nome do novo enquanto a resposta não chega", async () => {
+  const both = { ...statement, partners: statement.partners.map((p) => ({ ...p, totals: bent })) };
+  const healthy = serve({ statement: both });
+  let answer: (page: unknown) => void = () => undefined;
+  const api = vi.fn(async (path: string, method?: string) =>
+    path.startsWith("outsourcing?partner=Solda")
+      ? new Promise((resolve) => {
+          answer = resolve;
+        })
+      : healthy(path, method),
+  );
+  renderWithPlant(<OutsourcingPage />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Dobra Fácil" }));
+  await screen.findByRole("button", { name: "Lote 15 · OS-0032" });
+  fireEvent.change(screen.getByLabelText("Terceiro", { selector: "select" }), { target: { value: "Solda Norte" } });
+  expect(await screen.findByRole("heading", { name: "Solda Norte" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Lote 15 · OS-0032" })).toBeNull();
+  await act(async () => answer({ items: [{ ...lot, id: "other", lotNumber: 21 }], next: null }));
+  expect(await screen.findByRole("button", { name: "Lote 21 · OS-0032" })).toBeTruthy();
+});
+
+test("os filtros do resumo continuam depois de uma falha que tira a tela do ar e do Tentar novamente", async () => {
+  let fails = false;
+  const healthy = serve({});
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (fails && path.startsWith("outsourcing?q=")) throw new Error("fora do ar");
+    return healthy(path, method);
+  });
+  renderWithPlant(<OutsourcingPage />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Dobra Fácil" }));
+  fireEvent.change(screen.getByLabelText("Período de"), { target: { value: "dispatch" } });
+  await screen.findByRole("table", { name: "Lotes de Dobra Fácil" });
+  fails = true;
+  fireEvent.change(screen.getByLabelText(/Pesquisar OS/), { target: { value: "x" } });
+  const retry = await screen.findByRole("button", { name: "Tentar novamente" });
+  expect(screen.queryByLabelText("Período de")).toBeNull();
+  fails = false;
+  fireEvent.click(retry);
+  expect(await screen.findByRole("table", { name: "Lotes de Dobra Fácil" })).toBeTruthy();
+  expect(screen.getByLabelText<HTMLSelectElement>("Período de").value).toBe("dispatch");
+});
+
 test("a frase do que falta entregar só existe com lote em aberto e cita só a unidade que falta", () => {
   expect(openText({ ...bent, openLots: 0, pieces: null, kits: null })).toBeNull();
   const kitsOnly = { ...bent, pieces: null, kits: { lots: 0, sent: 0, returned: 0, lost: 0, open: 1250 } };

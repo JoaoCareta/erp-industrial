@@ -1,11 +1,13 @@
 import React, { useRef, useState } from "react";
+import { todayIn } from "@erp/shared/format/dates";
 import { LastAction } from "@erp/shared/ui/EntryArea";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
+import { useApi, useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { outsourcingPaths } from "../api";
 import type { LotSummary, Shipment, SourceOrder } from "../domain/lots";
+import { openingFilter } from "../domain/statement";
 import { LotDetail, LotQuantities } from "./LotDetail";
 import { NewDispatch } from "./NewDispatch";
 import { PartnerStatement } from "./PartnerStatement";
@@ -39,6 +41,8 @@ function useLots(lotId: string | undefined) {
   const api = useApi();
   const summary = useRead<LotSummary[]>(api, outsourcingPaths.summary);
   const partners = useRead<string[]>(api, outsourcingPaths.partners);
+  const zone = useTimeZone();
+  const [filter, setFilter] = useState(() => openingFilter(todayIn(zone)));
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState("");
   const shipments = usePagedRead<Shipment>(api, outsourcingPaths.shipments(useDebounced(query.trim())));
@@ -50,7 +54,7 @@ function useLots(lotId: string | undefined) {
   return {
     summary,
     partners,
-    revision,
+    statement: { filter, setFilter, revision },
     shipments,
     rows,
     /** A busca rodou e não achou lote; a recusada não diz que nenhum foi encontrado. */
@@ -107,7 +111,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const orders = useRead<SourceOrder[]>(api, canWrite ? outsourcingPaths.orders : null);
-  const { summary, partners, revision, shipments, rows, empty, query, search, select, lot, refresh } = useLots(lotId);
+  const { summary, partners, statement, shipments, rows, empty, query, search, select, lot, refresh } = useLots(lotId);
   const heading = useRef<HTMLHeadingElement>(null);
   /** Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. */
   const focus = () => heading.current?.focus();
@@ -136,7 +140,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   return (
     <LastAction>
       <Overview summary={summary.value} />
-      <PartnerStatement names={partners.value} revision={revision} open={openLot} />
+      <PartnerStatement {...statement} names={partners.value} open={openLot} />
       <section className="lot-section">
         <h2 ref={heading} tabIndex={-1}>
           Detalhe do lote

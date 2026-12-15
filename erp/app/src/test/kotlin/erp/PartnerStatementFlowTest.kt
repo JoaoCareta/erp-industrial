@@ -202,6 +202,11 @@ class PartnerStatementFlowTest @Autowired constructor(
             assertEquals("A data inicial não pode ser posterior à data final.", inverted)
             get("${path}by=payment", 400)
         }
+        // Fora da faixa de datas do banco (o campo de data manda o ano 0002 enquanto a pessoa digita 2026), nada se perde.
+        for (from in listOf("0002-12-01", "-5000-01-01")) {
+            assertEquals(listOf(20, 5, 10, 50, 10), quantities("from=$from"))
+            assertEquals(3, get("$root/statement?by=dispatch&from=$from")["partners"].size())
+        }
     }
 
     @Test fun theTotalCoversMoreLotsThanOnePage() {
