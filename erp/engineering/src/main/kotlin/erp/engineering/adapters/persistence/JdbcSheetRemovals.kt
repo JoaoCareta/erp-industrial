@@ -43,14 +43,8 @@ class JdbcSheetRemovals(private val db: JdbcTemplate) : SheetRemovalRepository {
         return erased
     }
 
-    override fun lockAll(group: GroupId, owner: UUID) {
-        db.queryForList(
-            """select p.version from publication p join item i on i.id=p.product_id
-                where i.group_id=? and p.product_id=? order by p.version for update""",
-            Int::class.java,
-            group.value,
-            owner,
-        )
+    override fun lockAll(owner: UUID) {
+        db.queryForList("select version from publication where product_id=? order by version for update", Int::class.java, owner)
     }
 
     override fun removeAll(owner: UUID, actor: Actor): Boolean = unused {

@@ -157,7 +157,7 @@ interface SheetRemovalRepository {
     fun remove(owner: UUID, version: Int, draft: UUID, actor: Actor): Boolean
 
     /** Trava todas as versões da ficha de [owner], excluídas ou não. */
-    fun lockAll(group: GroupId, owner: UUID)
+    fun lockAll(owner: UUID)
 
     /** Apaga as versões e os rascunhos de [owner]; `false` quando uma OS usa alguma, e a transação tem de ser desfeita. */
     fun removeAll(owner: UUID, actor: Actor): Boolean

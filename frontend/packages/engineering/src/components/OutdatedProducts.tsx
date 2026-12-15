@@ -6,7 +6,7 @@ import { outdatedProductsPath, republishProduct, type OutdatedProduct } from "..
 import type { Run } from "./useRun";
 
 /**
- * Os produtos cuja última versão usa uma ficha anterior desta peça (composição, 4.5). "Publicar nova versão" publica a mesma
+ * Os produtos cuja última versão usa uma ficha diferente da atual desta peça (composição, 4.5). "Publicar nova versão" publica a mesma
  * ficha do produto, agora com a ficha publicada da peça; quem não publica fichas só vê a lista.
  */
 export function OutdatedProducts({ part, run }: Readonly<{ part: string; run: Run }>) {

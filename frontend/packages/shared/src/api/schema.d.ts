@@ -4020,7 +4020,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito de código ou revisão */
+                /** @description A versão foi excluída */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4083,7 +4083,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description A única versão da ficha, usada em outras fichas */
+                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer não pode mais ser publicada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4546,7 +4546,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito de revisão */
+                /** @description A versão foi excluída */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4609,7 +4609,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description A única versão da ficha, usada em outras fichas */
+                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um subproduto como matéria-prima */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4947,7 +4947,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar os produtos ativos cuja última versão congela uma ficha anterior à publicada da peça (composição, 4.5) */
+        /** Listar os produtos ativos cuja última versão congela uma ficha diferente da atual da peça (composição, 4.5) */
         get: {
             parameters: {
                 query?: never;
@@ -5125,7 +5125,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito de revisão */
+                /** @description A versão foi excluída */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5188,7 +5188,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description A única versão da ficha, usada em outras fichas */
+                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um subproduto como matéria-prima */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7180,6 +7180,14 @@ export interface paths {
                 query?: {
                     /** @description Busca por OS, lote, peça ou terceiro, até 100 caracteres */
                     q?: string;
+                    /** @description Terceiro inteiro, sem diferenciar caixa nem acento */
+                    partner?: string;
+                    /** @description Dia que o período conta: liberação para pagamento ou envio ao terceiro */
+                    by?: "release" | "dispatch";
+                    /** @description Data inicial; sem ela, desde o primeiro lote */
+                    from?: string;
+                    /** @description Data final; sem ela, até o último lote */
+                    until?: string;
                     /** @description Valor de next da página anterior */
                     after?: string;
                 };
@@ -8521,6 +8529,124 @@ export interface paths {
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/outsourcing/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Terceiros já usados nas remessas */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string[];
+                    };
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/outsourcing/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resumo por terceiro: o que foi e voltou e quanto pagar no período */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Dia que o período conta: liberação para pagamento ou envio ao terceiro */
+                    by?: "release" | "dispatch";
+                    /** @description Data inicial; sem ela, desde o primeiro lote */
+                    from?: string;
+                    /** @description Data final; sem ela, até o último lote */
+                    until?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerStatement"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10681,6 +10807,37 @@ export interface components {
         ShipmentPage: {
             items: components["schemas"]["Shipment"][];
             next: string | null;
+        };
+        /** @description Uma linha por terceiro com lote no período ou com serviço em aberto hoje, e o total de todos */
+        PartnerStatement: {
+            partners: {
+                partner: string;
+                totals: components["schemas"]["PartnerTotals"];
+            }[];
+            total: components["schemas"]["PartnerTotals"];
+        };
+        /** @description Peças e kits separados, nulos sem lote no período nem em aberto; payable é nulo sem ver custos e preços */
+        PartnerTotals: {
+            /** Format: int64 */
+            lots: number;
+            /** Format: int64 */
+            openLots: number;
+            pieces: components["schemas"]["UnitMovement"] | null;
+            kits: components["schemas"]["UnitMovement"] | null;
+            payable: string | null;
+        };
+        /** @description Do período: lotes, enviadas com os complementos, devolvidas e perdas; open é o pendente de hoje */
+        UnitMovement: {
+            /** Format: int64 */
+            lots: number;
+            /** Format: int64 */
+            sent: number;
+            /** Format: int64 */
+            returned: number;
+            /** Format: int64 */
+            lost: number;
+            /** Format: int64 */
+            open: number;
         };
         /** @description Totais de todos os lotes de uma unidade de contrato */
         LotSummary: {

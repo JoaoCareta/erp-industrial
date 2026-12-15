@@ -118,7 +118,7 @@ class CatalogService(
     @Transactional
     fun remove(group: GroupId, plant: PlantId, kind: Kind, id: UUID, actor: Actor) {
         sheets.lockCatalog(group)
-        removals.lockAll(group, id)
+        removals.lockAll(id)
         val item = items.lock(group, id, kind) ?: CatalogRules.missing(kind)
         CatalogRules.requireRemovable(item, sheets.mentions(group, id))
         CatalogRules.requireDeleted(item, removals.removeAll(id, actor) && items.delete(group, id, kind))

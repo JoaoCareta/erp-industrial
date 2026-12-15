@@ -37,8 +37,10 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   const [view, setView] = useState<V | null>(null);
   // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
   const [saved, setSaved] = useState<Outcome>(NO_OUTCOME);
+  const [removed, setRemoved] = useState<Outcome>(NO_OUTCOME);
   const change = (next: E | null) => {
     setSaved(NO_OUTCOME);
+    setRemoved(NO_OUTCOME);
     setSheet(next);
   };
   const resumable = draft && draft.baseVersion === view?.version ? draft : null;
@@ -76,10 +78,10 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   };
   const remove = (version: number) =>
     void run(
-      refusedNear(setSaved, async () => {
+      refusedNear(setRemoved, async () => {
         await removeVersion(api, model.owner, item, version);
         await open(item);
-        setSaved({ text: versionRemoved(version) });
+        setRemoved({ text: versionRemoved(version) });
       }),
     );
   const submit = (publish: boolean) =>
@@ -117,6 +119,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
     view,
     latest,
     saved,
+    removed,
     setSheet: change,
     choose,
     submit,

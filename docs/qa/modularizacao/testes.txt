@@ -338,6 +338,11 @@ integration|erp.PartStockTest#listsEveryActivePartAndThoseWithStock
 integration|erp.PartStockTest#replayingAMoveAnswersTheSameAndPublishesOnce
 integration|erp.PartStockTest#stockWritersAndAdministratorsMovePartsAndReadersSeeThem
 integration|erp.PartStockTest#usedInKeepsOnlyTheLatestKitSheetOfActiveProducts
+integration|erp.PartnerStatementFlowTest#amountsNeedCostsAndPricesAndAnotherUnitSeesNothing
+integration|erp.PartnerStatementFlowTest#theDispatchPeriodShowsWhatWentOutAndSumsOnlyReleasedLots
+integration|erp.PartnerStatementFlowTest#theLotsOfAPartnerComeUnderEverySpellingAndPeriod
+integration|erp.PartnerStatementFlowTest#theReleasePeriodSumsWhatIsDueToEachPartnerLikeManagement
+integration|erp.PartnerStatementFlowTest#theTotalCoversMoreLotsThanOnePage
 integration|erp.PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData
 integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
 integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
@@ -600,6 +605,16 @@ integration|erp.UserAdministrationTest#teamInheritanceIndividualDenialPromotionR
 integration|erp.UserAdministrationTest#theDirectoryReadsEveryTeamWithItsRightsAndMembersAtOnce
 integration|erp.UserAdministrationTest#theEmailForPasswordRecoveryIsSavedChangedAndCleared
 integration|erp.UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing
+integration|erp.VersionRemovalFlowTest#aPublishedItemNobodyUsesIsRemovedWhole
+integration|erp.VersionRemovalFlowTest#aVersionThatUsesAMaterialTurnedSubproductDoesNotReturn
+integration|erp.VersionRemovalFlowTest#aVersionThatWouldCloseACycleDoesNotReturn
+integration|erp.VersionRemovalFlowTest#aVersionWithoutOrdersLeavesTheDatabaseAndItsNumberDoesNotReturn
+integration|erp.VersionRemovalFlowTest#anOrderKeepsItsRemovedVersionFromReleaseToClosure
+integration|erp.VersionRemovalFlowTest#onlyTheAdministratorRemovesAndTheAuditKeepsTheSheet
+integration|erp.VersionRemovalFlowTest#removingTheNewestPartVersionMakesThePreviousCurrent
+integration|erp.VersionRemovalFlowTest#theDatabaseOnlyErasesARemovedVersion
+integration|erp.VersionRemovalFlowTest#theOnlyVersionUsedInAnotherSheetStays
+integration|erp.VersionRemovalFlowTest#thePublishedItemWithOrdersIsRefused
 integration|erp.WorkbookCommercialTest#aTypedPricePricesAMaterialUntilANewerPurchase
 integration|erp.WorkbookCommercialTest#costOfIntermediateAndChannelPricesUseAllPricedMaterials
 integration|erp.WorkbookCommercialTest#laborUsesTheElevenLaserTimesOfTheUnassembledVariant
@@ -1135,10 +1150,26 @@ ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D5: depend�
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > aceita o grafo válido
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto exporta só o index.ts, com o nome da pasta
 ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
+ui|tests/partner-statement.test.tsx#a falha passageira do resumo oferece tentar de novo sem derrubar a tela
+ui|tests/partner-statement.test.tsx#a frase do que falta entregar só existe com lote em aberto e cita só a unidade que falta
+ui|tests/partner-statement.test.tsx#a remessa sugere os terceiros já usados, e o registro relê o resumo com o nome novo
+ui|tests/partner-statement.test.tsx#ao trocar de terceiro, os lotes do anterior não ficam sob o nome do novo enquanto a resposta não chega
+ui|tests/partner-statement.test.tsx#o lote aberto por outra tela leva ao Detalhe do lote quando o resumo, que fica acima, termina de carregar
+ui|tests/partner-statement.test.tsx#o nome abre os lotes do terceiro com o total dele, e o lote abre o detalhe
+ui|tests/partner-statement.test.tsx#o período recusado mostra o motivo, marca as datas e mantém os filtros e o resto da tela
+ui|tests/partner-statement.test.tsx#o resumo abre com todos os terceiros, pela liberação, do primeiro dia do mês até hoje
+ui|tests/partner-statement.test.tsx#o terceiro só com serviço em aberto diz o que falta entregar, no plural
+ui|tests/partner-statement.test.tsx#os filtros do resumo continuam depois de uma falha que tira a tela do ar e do Tentar novamente
+ui|tests/partner-statement.test.tsx#outra página dos lotes volta ao começo da tabela, com o foco no nome do terceiro
+ui|tests/partner-statement.test.tsx#pelo envio, o lote aberto e o contrato antigo aparecem sem valor a pagar
+ui|tests/partner-statement.test.tsx#sem lote no período, o resumo diz qual dia o período conta
+ui|tests/partner-statement.test.tsx#sem lote pedido, a tela abre no topo; o clique no lote traz o detalhe para a parte visível
+ui|tests/partner-statement.test.tsx#sem ver preços, as colunas de valor não existem
 ui|tests/planning.test.tsx#Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits
 ui|tests/planning.test.tsx#a falha de rede da reposição continua com Tentar novamente e não marca as datas
 ui|tests/planning.test.tsx#a ficha aberta por um link que não existe mostra o motivo do servidor, e o Planejamento fica de pé
 ui|tests/planning.test.tsx#a reposição recusada mostra o motivo do servidor junto do formulário, e o Planejamento fica de pé
+ui|tests/planning.test.tsx#a versão excluída ainda em OS liberada aparece marcada no seletor
 ui|tests/planning.test.tsx#o componente com saldo negativo traz o aviso no detalhe da montagem
 ui|tests/planning.test.tsx#o período recusado marca as duas datas; mudar uma data tira a recusa e a marca, e a nova simulação segue
 ui|tests/planning.test.tsx#o resultado da reposição mostra as quantidades com vírgula e a unidade do material
@@ -1235,6 +1266,19 @@ ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta ant
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação
 ui|tests/reload-tab.test.tsx#formulário enviado ou fechado não conta como alteração pendente
 ui|tests/reload-tab.test.tsx#no modo estrito a janela de confirmação abre uma vez só
+ui|tests/remove-version.test.tsx#com a ficha em edição, a versão não pode ser excluída
+ui|tests/remove-version.test.tsx#o administrador que não edita fichas não vê o botão de excluir versão
+ui|tests/remove-version.test.tsx#parts: a recusa do servidor fica ao lado da versão, que continua
+ui|tests/remove-version.test.tsx#parts: a versão em consulta sai depois de confirmar, e a ficha volta à atual
+ui|tests/remove-version.test.tsx#parts: excluída a única versão, a ficha volta a ficar em branco para criar
+ui|tests/remove-version.test.tsx#parts: o cadastro excluído com a ficha aberta leva a ficha junto
+ui|tests/remove-version.test.tsx#products: a recusa do servidor fica ao lado da versão, que continua
+ui|tests/remove-version.test.tsx#products: a versão em consulta sai depois de confirmar, e a ficha volta à atual
+ui|tests/remove-version.test.tsx#products: excluída a única versão, a ficha volta a ficar em branco para criar
+ui|tests/remove-version.test.tsx#products: o cadastro excluído com a ficha aberta leva a ficha junto
+ui|tests/remove-version.test.tsx#quem não é administrador não vê o botão de excluir versão
+ui|tests/remove-version.test.tsx#subproducts: a versão em consulta sai depois de confirmar, e a ficha volta à atual
+ui|tests/remove-version.test.tsx#subproducts: excluída a única versão, a ficha volta a ficar em branco para criar
 ui|tests/sale-terms.test.ts#resume só as taxas configuradas e o líquido, arredondando cada percentual ao centavo
 ui|tests/sales.test.tsx#a busca recusada mostra o motivo do servidor junto do filtro, e o resto de Vendas fica de pé
 ui|tests/sales.test.tsx#a correção do inventário abaixo do comprometido diz o mínimo e marca o saldo inicial correto
@@ -1691,6 +1735,12 @@ unit|erp.PartSheetTest#thePlateOfTheCutNeedsThePiecesPerPlate
 unit|erp.PartSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
 unit|erp.PartSheetTest#theQuantityPerPieceTakesFourPlaces
 unit|erp.PartSheetTest#whatIsTypedInThePartSheetTakesAtMostTwoPlaces
+unit|erp.PartnerStatementTest#eachPartnerHasOneRowWithPiecesAndKitsApart
+unit|erp.PartnerStatementTest#namesThatDifferOnlyInCaseAndAccentAreOnePartnerWithTheLatestSpelling
+unit|erp.PartnerStatementTest#thePeriodRefusesInvertedDatesAndAnUnknownDay
+unit|erp.PartnerStatementTest#thePeriodTakesTwoDatesOneOrNone
+unit|erp.PartnerStatementTest#withoutMovementTheStatementIsEmpty
+unit|erp.PartnerStatementTest#withoutPricesNoAmountRemains
 unit|erp.PartnerStepsTest#kitsSentToThePartnerLeaveTheAssemblyAndTheCheck
 unit|erp.PartnerStepsTest#theOrderDoesNotCloseWithPiecesAtThePartner
 unit|erp.PartnerStepsTest#thePartnerReadsAndTheLotYieldCoverEveryPiece
@@ -1771,6 +1821,13 @@ unit|erp.ReadinessTest#notReadyWhileAnyModuleLacksMigrations
 unit|erp.ReadinessTest#notReadyWithAFailedMigration
 unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
 unit|erp.ReadinessTest#readyOnlyWithMigrationsAndDirectory
+unit|erp.RemovalTest#aNewOrderRefusesARemovedVersion
+unit|erp.RemovalTest#aVersionThatWouldMakeASubproductOfASubproductDoesNotReturn
+unit|erp.RemovalTest#oneOfTwoVersionsCanGoEvenWhenTheSheetIsUsed
+unit|erp.RemovalTest#theAuditSaysWhetherTheVersionWasKeptForTheOrders
+unit|erp.RemovalTest#theOnlyVersionUsedInOtherSheetsStays
+unit|erp.RemovalTest#thePreviousVersionReturnsOnlyWhenTheNewestLeaves
+unit|erp.RemovalTest#theReturningProductSheetSaysWhyItCouldNotBePublishedToday
 unit|erp.ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp
 unit|erp.ReportGateTest#whoWaitsForASlotHoldsNoConnection
 unit|erp.ReportMaterialsTest#eachStepCarriesThePlannedOfItsAvailable
@@ -1783,6 +1840,7 @@ unit|erp.ReportMaterialsTest#sectorOperatorConsumesOnlyTheMaterialsOfTheStep
 unit|erp.ReportMaterialsTest#sectorOperatorTypesTheMaterialTheBoardShowedForTheStep
 unit|erp.ReportMaterialsTest#theLegacyAdjustmentChangesThePlanned
 unit|erp.RepublicationTest#aProductIsOutdatedWhenItFreezesAnEarlierVersionOfThePart
+unit|erp.RepublicationTest#aProductThatFreezesARemovedNewerVersionIsOutdatedToo
 unit|erp.RepublicationTest#onlyTheLatestVersionOfTheProductIsRepublished
 unit|erp.RouteStepJsonTest#aStepWithoutNameReadsAsEmptyForTheRuleToRefuse
 unit|erp.RouteStepJsonTest#readsLegacyStringStepsAndNewRecords
@@ -1928,6 +1986,7 @@ unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrAL
 unit|erp.dashboard.domain.DashboardRulesTest#stagesShowOnlyWhereTheDashboardAndTheBoardReach
 unit|erp.dashboard.domain.PanelWaitsTest#eachPersonKeepsAtMostTenWaitsAndTheFactoryTwoHundred
 unit|erp.dashboard.domain.PanelWaitsTest#whoIsBehindGetsTheCurrentRevisionAndWhoIsUpToDateWaitsForTheNext
+unit|erp.planning.domain.PlanningRulesTest#aRemovedVersionStaysWhileAReleasedOrderUsesIt
 unit|erp.planning.domain.PlanningRulesTest#capacityIsLimitedByTheScarcestPart
 unit|erp.planning.domain.PlanningRulesTest#everyPartOfTheKitNeedsFreeBalance
 unit|erp.planning.domain.PlanningRulesTest#kitPartsComeFromThePublishedLinesAndEachLinePointsToItsPart

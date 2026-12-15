@@ -2,6 +2,7 @@ package erp.outsourcing.adapters.persistence
 
 import erp.outsourcing.application.ExternalLotRepository
 import erp.outsourcing.application.LotLabel
+import erp.outsourcing.application.LotQuery
 import erp.outsourcing.application.LotSummary
 import erp.outsourcing.application.PendingBalance
 import erp.outsourcing.domain.Closure
@@ -9,11 +10,14 @@ import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
+import erp.outsourcing.domain.LotPeriod
+import erp.outsourcing.domain.PeriodOf
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.production.api.PartnerStep
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
+import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
 import erp.shared.kernel.OrderLabel
@@ -35,39 +39,43 @@ import java.util.UUID
  * `external_lot_balance` soma os retornos da tabela inteira antes de filtrar a fábrica. É a única cópia da conta no SQL.
  */
 private const val OF_LOT = "plant_id=s.plant_id and shipment_id=s.id"
-private const val DELIVERED = "(select coalesce(sum(returned),0) from external_return where $OF_LOT)"
-private const val LOST = "(select coalesce(sum(lost),0) from external_return where $OF_LOT)"
-private const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
+internal const val DELIVERED = "(select coalesce(sum(returned),0) from external_return where $OF_LOT)"
+internal const val LOST = "(select coalesce(sum(lost),0) from external_return where $OF_LOT)"
+internal const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
 private const val BALANCE = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
-private const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
+internal const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
+
+/** A coluna do dia que o período conta; o lote ainda não liberado não tem o da liberação e fica fora dele. */
+internal val LotPeriod.column get() = when (by) {
+    PeriodOf.RELEASE -> "s.release_date"
+    PeriodOf.DISPATCH -> "s.shipped"
+}
+
+private const val HEADS = "select s.*,(select c.id from external_closure c where c.plant_id=s.plant_id and c.shipment_id=s.id) closure " +
+    "from external_shipment s where s.plant_id=?"
+private const val NEWEST = "s.shipped desc,s.plant_lot_number desc"
+
+/*
+ * Mesma busca da tela: OS (rótulo de OrderLabel), lote, terceiro e peça ou produto do kit, gravados no envio, sem diferenciar
+ * caixa nem acento. O `if` evita que o lpad corte um número com mais dígitos que o rótulo.
+ */
+private const val LABEL = "concat_ws(' ',concat('OS-',if(length(s.order_number)<${OrderLabel.DIGITS}," +
+    "lpad(s.order_number,${OrderLabel.DIGITS},'0'),s.order_number)),s.plant_lot_number,s.partner,s.lot_name)"
 
 @Repository
 class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     override fun lots(plant: PlantId, id: UUID?): List<ExternalLot> =
-        if (id == null) shipments(plant, "", emptyList()) else shipments(plant, " and s.id=?", listOf(id))
+        if (id == null) shipments(plant, "$HEADS order by $NEWEST", plant.value) else shipments(plant, "$HEADS and s.id=?", plant.value, id)
 
-    override fun page(plant: PlantId, search: String?, cursor: String?): Page<ExternalLot> {
+    override fun page(plant: PlantId, query: LotQuery, spellings: List<String>?, cursor: String?): Page<ExternalLot> {
         val after = pageCursor(cursor, 2) { listOf(LocalDate.parse(it[0]), it[1].toLong()) }
-        val where = StringBuilder()
-        val args = mutableListOf<Any>()
-        if (search != null) {
-            // Mesma busca da tela: OS (rótulo de OrderLabel), lote, terceiro e peça ou produto do kit, gravados no envio, sem
-            // diferenciar caixa nem acento.
-            // O `if` evita que o lpad corte um número com mais dígitos que o rótulo.
-            val digits = OrderLabel.DIGITS
-            where.append(
-                " and " + Search.like(
-                    """concat_ws(' ',concat('OS-',if(length(s.order_number)<$digits,lpad(s.order_number,$digits,'0'),s.order_number)),
-                    s.plant_lot_number,s.partner,s.lot_name)""",
-                ),
-            )
-            args.add(Search.contains(search))
-        }
-        if (after != null) {
-            where.append(" and (s.shipped,s.plant_lot_number)<(?,?)")
-            args.addAll(after)
-        }
-        return Page.of(shipments(plant, where.toString(), args, Page.SIZE + 1)) { listOf(it.date, it.lotNumber) }
+        val (sql, args) = FilteredQuery(HEADS, plant.value)
+            .and(Search.like(LABEL), query.search?.let(Search::contains))
+            .andAll("s.partner in (${spellings.orEmpty().joinToString(",") { "?" }})", spellings)
+            .andAll("${query.period.column} between ? and ?", listOf(query.period.from, query.period.until))
+            .andAll("(s.shipped,s.plant_lot_number)<(?,?)", after)
+            .page(NEWEST, Page.SIZE + 1)
+        return Page.of(shipments(plant, sql, *args)) { listOf(it.date, it.lotNumber) }
     }
 
     override fun summary(plant: PlantId): List<LotSummary> = db.query(
@@ -89,16 +97,9 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         plant.value,
     )
 
-    /** Lotes filtrados por [where] (sobre `s`), com os retornos e complementos só desses lotes. */
-    private fun shipments(plant: PlantId, where: String, args: List<Any>, limit: Int? = null): List<ExternalLot> {
-        val heads = db.query(
-            "select s.*,(select c.id from external_closure c where c.plant_id=s.plant_id and c.shipment_id=s.id) closure " +
-                "from external_shipment s where s.plant_id=?$where order by s.shipped desc,s.plant_lot_number desc" +
-                (if (limit == null) "" else " limit $limit"),
-            { row, _ -> head(row) },
-            plant.value,
-            *args.toTypedArray(),
-        ).toList()
+    /** Os lotes de [sql] (a partir de [HEADS]), com os retornos e complementos só deles. */
+    private fun shipments(plant: PlantId, sql: String, vararg args: Any): List<ExternalLot> {
+        val heads = db.query(sql, { row, _ -> head(row) }, *args).toList()
         if (heads.isEmpty()) return emptyList()
         val ids = heads.map { it.id }
         val among = " and shipment_id in (" + ids.joinToString(",") { "?" } + ")"

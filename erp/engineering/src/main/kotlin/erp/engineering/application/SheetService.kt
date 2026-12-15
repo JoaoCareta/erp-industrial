@@ -4,12 +4,12 @@ import erp.access.api.AccountNames
 import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.engineering.domain.CatalogRules
-import erp.engineering.domain.Composition
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PartVersion
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Removal
 import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
@@ -29,7 +29,7 @@ class SheetService(
     private val sheets: SheetRepository,
     private val catalog: CatalogService,
     private val accounts: AccountNames,
-    private val materials: MaterialReferenceRepository,
+    private val composition: SheetComposition,
     private val events: ApplicationEventPublisher,
     private val partSheets: PartSheetRepository,
     private val sectors: PlantSectors,
@@ -101,11 +101,7 @@ class SheetService(
         sheets.publishedVersion(id)?.let { return it }
         draft.sheet.requireSectors(Routing.knownSector(sectors.sectors(plant)))
         val snapshot = frozen(group, snapshot(group, product, draft.sheet))
-        val uses = materials.materialUses(group, null).filter { it.parent.id != product }
-            .mapNotNull { use -> use.output?.let { use.input.id to it.id } }
-            .groupBy({ it.first }) { it.second }.mapValues { it.value.toSet() }
-        Composition.requireAcyclic(draft.sheet, uses, snapshot.kitMaterials().map { it.names.material.id }.toSet())
-        Composition.requireOutputNotRaw(draft.sheet) { materials.inSubproductSheet(group, it) }
+        composition.require(group, product, snapshot)
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
         events.publishEvent(CatalogChanged(group))
@@ -133,8 +129,12 @@ class SheetService(
     fun version(group: GroupId, product: UUID, version: Int): PublicationRecord<PublicationSnapshot> =
         sheets.publication(group, product, version) ?: notFound("Versão publicada ausente")
 
-    fun publishedVersion(scope: RecordScope, product: UUID, version: Int): PublishedVersion =
-        accounts.published(scope, version(scope.group, product, version))
+    /** A versão para consultar na Engenharia; a excluída, guardada para as OS, é recusada. */
+    fun publishedVersion(scope: RecordScope, product: UUID, version: Int): PublishedVersion {
+        val record = version(scope.group, product, version)
+        Removal.requireCurrent(version, version !in versions(scope.group, product))
+        return accounts.published(scope, record)
+    }
 }
 
 /**

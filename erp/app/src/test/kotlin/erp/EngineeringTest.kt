@@ -234,7 +234,9 @@ class EngineeringTest @Autowired constructor(
         remove("part/${spare.id}", leader).andExpect { status { isForbidden() } }
         remove("part/${part.id}", actor).andExpect {
             status { isConflict() }
-            jsonPath("$.error") { value("part está em uma ficha técnica. Desative o cadastro em vez de excluí-lo.") }
+            jsonPath("$.error") {
+                value("part está em uma ficha técnica ou em uma versão guardada para as OS. Desative o cadastro em vez de excluí-lo.")
+            }
         }
         remove("category/${category.id}", actor).andExpect {
             status { isConflict() }

@@ -152,7 +152,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
             <button type="button" onClick={close}>
               Cancelar cadastro
             </button>
-            {editing && <RemoveItem item={editing} disabled={saving} remove={() => removeEditing(editing)} />}
+            {editing && <RemoveItem item={editing} kind={kind} disabled={saving} remove={removeEditing} />}
             <SaveFeedback feedback={feedback} />
           </>
         )}

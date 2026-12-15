@@ -69,6 +69,8 @@ async function open(path: keyof typeof sheets, versions: number[], actions = all
       remove(asked);
       if (refusal) throw new ApiError(409, refusal);
       left = left.filter((v) => !asked.endsWith("/" + v));
+      for (const [path, items] of Object.entries(reads))
+        reads[path] = (items as { id: string }[]).filter((i) => asked !== path + "/" + i.id);
       return undefined;
     }
     const base = path + "/" + owner.id;
@@ -103,7 +105,7 @@ test.each([
   await click("Excluir V1");
   await click("Excluir versão");
   expect(remove).toHaveBeenCalledExactlyOnceWith(path + "/" + sheets[path].owner.id + "/versions/1");
-  expect(screen.getByText("V1 excluída.")).toBeTruthy();
+  expect(document.activeElement?.textContent).toBe("V1 excluída.");
   expect(screen.queryByRole("button", { name: "Consultar V1" })).toBeNull();
   expect(button("Consultar V2").getAttribute("aria-pressed")).toBe("true");
 });
@@ -116,7 +118,8 @@ test.each(["products", "parts", "subproducts"] as const)(
     await click("Excluir versão");
     expect(screen.queryByRole("button", { name: /^Consultar V/ })).toBeNull();
     expect(button("Publicar ficha")).toBeTruthy();
-    expect(screen.getByText("V1 excluída.")).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("V1 excluída.");
+    expect(screen.getAllByText("V1 excluída.")).toHaveLength(1);
   },
 );
 
@@ -128,6 +131,8 @@ test.each(["products", "parts"] as const)(
     await click("Excluir versão");
     const refusal = screen.getByText("Esta é a única versão da ficha de RODA, usada em outras fichas.");
     expect(refusal.closest(".field-refusal")).toBeTruthy();
+    // O botão fica no fim da ficha, longe da frase: o foco a leva para a tela.
+    expect(document.activeElement?.contains(refusal)).toBe(true);
     expect(button("Consultar V1").getAttribute("aria-pressed")).toBe("true");
   },
 );
@@ -145,4 +150,21 @@ test("com a ficha em edição, a versão não pode ser excluída", async () => {
   await open("products", [1]);
   await click("Editar composição");
   expect(screen.queryByRole("button", { name: "Excluir V1" })).toBeNull();
+});
+
+test.each([
+  ["products", "product", "Vila Natalina", "Produto pai"],
+  ["parts", "part", "Roda", "Peça"],
+] as const)("%s: o cadastro excluído com a ficha aberta leva a ficha junto", async (path, kind, name, label) => {
+  const { remove } = await open(path, [1]);
+  await click("Cadastros");
+  fireEvent.change(screen.getByLabelText("Tipo"), { target: { value: kind } });
+  await click(sheets[path].owner.value.code + " · " + name);
+  await click("Excluir cadastro");
+  const dialog = screen.getByRole("dialog", { name: "Excluir cadastro?" });
+  expect(dialog.textContent).toContain("será excluído de vez, com as versões e os rascunhos da ficha dele. Para só");
+  await click("Excluir");
+  expect(remove).toHaveBeenCalledExactlyOnceWith("catalog/" + kind + "/" + sheets[path].owner.id);
+  expect(screen.queryByRole("button", { name: "Consultar V1" })).toBeNull();
+  expect(screen.getByLabelText<HTMLSelectElement>(label, { exact: true }).value).toBe("");
 });

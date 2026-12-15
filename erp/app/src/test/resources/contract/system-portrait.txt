@@ -1,7 +1,10 @@
 route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#errorHtml|auth=-|unit=-
 route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#error|auth=-|unit=-
 route|DELETE /api/units/{plant}/catalog/{kind}/{id}|erp.engineering.adapters.web.CatalogController#remove|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
+route|DELETE /api/units/{plant}/parts/{part}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#part|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|DELETE /api/units/{plant}/products/{product}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#product|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
+route|DELETE /api/units/{plant}/subproducts/{subproduct}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#subproduct|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#deletePerson|auth=Authorizer|unit=administration
 route|DELETE /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#deleteProfile|auth=Authorizer|unit=administration
 route|DELETE /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#deleteSector|auth=Authorizer|unit=administration
@@ -30,6 +33,8 @@ route|GET /api/units/{plant}/dashboard/current/stock-alerts|erp.dashboard.adapte
 route|GET /api/units/{plant}/dashboard/management/{metric}|erp.dashboard.adapters.web.DashboardController#management|auth=RequiresAction:dashboard.open+dashboard.data.management|unit=dashboard
 route|GET /api/units/{plant}/dashboard|erp.dashboard.adapters.web.DashboardController#events|auth=Authorizer|unit=dashboard
 route|GET /api/units/{plant}/outsourcing/orders|erp.outsourcing.adapters.web.OutsourcingController#choices|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
+route|GET /api/units/{plant}/outsourcing/partners|erp.outsourcing.adapters.web.OutsourcingController#partners|auth=RequiresAction:outsourcing.open|unit=outsourcing
+route|GET /api/units/{plant}/outsourcing/statement|erp.outsourcing.adapters.web.OutsourcingController#statement|auth=RequiresAction:outsourcing.open|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing/summary|erp.outsourcing.adapters.web.OutsourcingController#summary|auth=RequiresAction:outsourcing.open|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing/{key}|erp.outsourcing.adapters.web.OutsourcingController#shipment|auth=Authorizer|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing|erp.outsourcing.adapters.web.OutsourcingController#list|auth=Authorizer|unit=outsourcing
@@ -206,6 +211,7 @@ bean|jdbcMaterialReferenceRepository|erp.engineering.adapters.persistence.JdbcMa
 bean|jdbcMaterialWindows|erp.stock.adapters.persistence.JdbcMaterialWindows
 bean|jdbcOrders|erp.production.adapters.persistence.JdbcOrders
 bean|jdbcPartSheetRepository|erp.engineering.adapters.persistence.JdbcPartSheetRepository
+bean|jdbcPartners|erp.outsourcing.adapters.persistence.JdbcPartners
 bean|jdbcPersonPolicies|erp.access.adapters.persistence.JdbcPersonPolicies
 bean|jdbcPieceMovements|erp.stock.adapters.persistence.JdbcPieceMovements
 bean|jdbcPlantLockRepository|erp.access.adapters.persistence.JdbcPlantLockRepository
@@ -218,6 +224,7 @@ bean|jdbcReservations|erp.stock.adapters.persistence.JdbcReservations
 bean|jdbcSalesChannels|erp.costs.adapters.persistence.JdbcSalesChannels
 bean|jdbcSales|erp.sales.adapters.persistence.JdbcSales
 bean|jdbcSeparations|erp.stock.adapters.persistence.JdbcSeparations
+bean|jdbcSheetRemovals|erp.engineering.adapters.persistence.JdbcSheetRemovals
 bean|jdbcSheetRepository|erp.engineering.adapters.persistence.JdbcSheetRepository
 bean|jdbcStageRates|erp.costs.adapters.persistence.JdbcStageRates
 bean|jdbcStageReports|erp.production.adapters.persistence.JdbcStageReports
@@ -253,6 +260,7 @@ bean|partSheetController|erp.engineering.adapters.web.PartSheetController
 bean|partSheetService|erp.engineering.application.PartSheetService
 bean|partStockController|erp.stock.adapters.web.PartStockController
 bean|partStockService|erp.stock.application.PartStockService
+bean|partnerStatementService|erp.outsourcing.application.PartnerStatementService
 bean|pendingServiceQuery|erp.outsourcing.application.PendingServiceQuery
 bean|personAdministrationService|erp.access.application.PersonAdministrationService
 bean|personIdentity|erp.access.application.PersonIdentity
@@ -295,7 +303,10 @@ bean|sectorAdministrationController|erp.access.adapters.web.SectorAdministration
 bean|security|erp.shared.web.Security
 bean|separatedKitRoute|erp.production.application.SeparatedKitRoute
 bean|separationService|erp.planning.application.SeparationService
+bean|sheetComposition|erp.engineering.application.SheetComposition
 bean|sheetController|erp.engineering.adapters.web.SheetController
+bean|sheetRemovalController|erp.engineering.adapters.web.SheetRemovalController
+bean|sheetRemovalService|erp.engineering.application.SheetRemovalService
 bean|sheetService|erp.engineering.application.SheetService
 bean|shiftQuery|erp.dashboard.application.ShiftQuery
 bean|shortageCoverage|erp.stock.application.ShortageCoverage
@@ -448,6 +459,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|30|V30__s
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|31|V31__stock_separation_lost.sql|-1571376250
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|32|V32__production_kit_correction_replaced.sql|-943630893
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|33|V33__outsourcing_close_lot_with_loss.sql|179734091
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|34|V34__engineering_remove_publication.sql|1489742139
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -719,10 +731,13 @@ class|erp.engineering.adapters.persistence.JdbcItemSheetRepository
 class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
 class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepositoryKt
 class|erp.engineering.adapters.persistence.JdbcPartSheetRepository
+class|erp.engineering.adapters.persistence.JdbcSheetRemovals
+class|erp.engineering.adapters.persistence.JdbcSheetRemovals$Companion
 class|erp.engineering.adapters.persistence.JdbcSheetRepository
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$draftRow$lambda$0$$inlined$readValue$1
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$publication_PC8cKqI$lambda$0$0$$inlined$readValue$1
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$stored$lambda$0$$inlined$readValue$1
+class|erp.engineering.adapters.persistence.JdbcSheetRepositoryKt
 class|erp.engineering.adapters.persistence.JdbcSubproductSheetRepository
 class|erp.engineering.adapters.persistence.SheetTables
 class|erp.engineering.adapters.web.CatalogController
@@ -740,6 +755,7 @@ class|erp.engineering.adapters.web.PhotoRequest
 class|erp.engineering.adapters.web.RevisionRequest
 class|erp.engineering.adapters.web.RouteStepController
 class|erp.engineering.adapters.web.SheetController
+class|erp.engineering.adapters.web.SheetRemovalController
 class|erp.engineering.adapters.web.SubproductEditRequest
 class|erp.engineering.adapters.web.SubproductSheetController
 class|erp.engineering.api.CatalogEntry
@@ -789,6 +805,9 @@ class|erp.engineering.application.PublishedSheets
 class|erp.engineering.application.PublishedVersion
 class|erp.engineering.application.RepublicationService
 class|erp.engineering.application.RouteSteps
+class|erp.engineering.application.SheetComposition
+class|erp.engineering.application.SheetRemovalRepository
+class|erp.engineering.application.SheetRemovalService
 class|erp.engineering.application.SheetRepository
 class|erp.engineering.application.SheetService
 class|erp.engineering.application.SheetServiceKt
@@ -830,6 +849,7 @@ class|erp.engineering.domain.PublicationSnapshot$Companion
 class|erp.engineering.domain.PublicationSnapshot$stageMinutes$1$1$1
 class|erp.engineering.domain.PublicationSnapshot$stageMinutes$2$1
 class|erp.engineering.domain.PublishedPartSheet
+class|erp.engineering.domain.Removal
 class|erp.engineering.domain.Republication
 class|erp.engineering.domain.RouteChoice
 class|erp.engineering.domain.RouteRules
@@ -848,6 +868,8 @@ class|erp.engineering.domain.SubproductSnapshot
 class|erp.engineering.domain.SubproductSnapshot$Companion
 class|erp.outsourcing.adapters.persistence.JdbcExternalLots
 class|erp.outsourcing.adapters.persistence.JdbcExternalLotsKt
+class|erp.outsourcing.adapters.persistence.JdbcExternalLotsKt$WhenMappings
+class|erp.outsourcing.adapters.persistence.JdbcPartners
 class|erp.outsourcing.adapters.web.OutsourcingController
 class|erp.outsourcing.adapters.web.ReturnInput
 class|erp.outsourcing.adapters.web.ShipmentInput
@@ -864,9 +886,13 @@ class|erp.outsourcing.application.DispatchPiece
 class|erp.outsourcing.application.ExternalLotRepository
 class|erp.outsourcing.application.ExternalLotRepository$DefaultImpls
 class|erp.outsourcing.application.LotLabel
+class|erp.outsourcing.application.LotQuery
 class|erp.outsourcing.application.LotSummary
 class|erp.outsourcing.application.OutsourcedKits
 class|erp.outsourcing.application.OutsourcingService
+class|erp.outsourcing.application.OutsourcingServiceKt
+class|erp.outsourcing.application.PartnerRepository
+class|erp.outsourcing.application.PartnerStatementService
 class|erp.outsourcing.application.PendingBalance
 class|erp.outsourcing.application.PendingServiceQuery
 class|erp.outsourcing.application.Shipment
@@ -880,10 +906,25 @@ class|erp.outsourcing.domain.Dispatch$Companion
 class|erp.outsourcing.domain.ExternalLot
 class|erp.outsourcing.domain.ExternalLot$room$add$1
 class|erp.outsourcing.domain.ExternalLotKt
+class|erp.outsourcing.domain.LotPeriod
+class|erp.outsourcing.domain.LotPeriod$Companion
+class|erp.outsourcing.domain.PartnerMovement
+class|erp.outsourcing.domain.PartnerRow
+class|erp.outsourcing.domain.PartnerStatement
+class|erp.outsourcing.domain.PartnerStatement$Companion
+class|erp.outsourcing.domain.PartnerStatement$Companion$of$$inlined$compareBy$1
+class|erp.outsourcing.domain.PartnerTotals
+class|erp.outsourcing.domain.PartnerTotals$Companion
+class|erp.outsourcing.domain.Partners
+class|erp.outsourcing.domain.Partners$special$$inlined$sortedByDescending$1
+class|erp.outsourcing.domain.PeriodOf
+class|erp.outsourcing.domain.PeriodOf$Companion
 class|erp.outsourcing.domain.PieceService
 class|erp.outsourcing.domain.ReturnTarget
 class|erp.outsourcing.domain.ReturnTarget$Companion
+class|erp.outsourcing.domain.Spelling
 class|erp.outsourcing.domain.Supplement
+class|erp.outsourcing.domain.UnitMovement
 class|erp.planning.adapters.web.PlanningController
 class|erp.planning.adapters.web.SeparateKits
 class|erp.planning.api.AssemblyOption
@@ -900,8 +941,13 @@ class|erp.planning.application.SeparationService
 class|erp.planning.domain.AssemblyRules
 class|erp.planning.domain.Capacity
 class|erp.planning.domain.CapacityKt
+class|erp.planning.domain.CapacityKt$plannedProducts$$inlined$compareBy$1
+class|erp.planning.domain.CapacityKt$plannedProducts$$inlined$thenBy$1
+class|erp.planning.domain.CapacityKt$plannedProducts$$inlined$thenBy$2
+class|erp.planning.domain.CapacityKt$plannedProducts$$inlined$thenByDescending$1
 class|erp.planning.domain.KitPart
 class|erp.planning.domain.PartCapacity
+class|erp.planning.domain.PlannedProduct
 class|erp.planning.domain.RestockBasis
 class|erp.planning.domain.RestockQuery
 class|erp.planning.domain.RestockQuery$Companion
@@ -1421,6 +1467,7 @@ resource|db/erp/V30__stock_separation_held_and_assembled_before.sql|9f76523b816e
 resource|db/erp/V31__stock_separation_lost.sql|4a451744f2d31e7e1a3179fecd81d60df9c18126a511962b7094caed5e0ea631
 resource|db/erp/V32__production_kit_correction_replaced.sql|59b7a498bc374c39c1ab03a129a4b1394e049b329d0e71c813800238a9fa0b67
 resource|db/erp/V33__outsourcing_close_lot_with_loss.sql|73127e6b30510dfb3153baac629e8cd36e79bbc99612741075a71233ef1c2b75
+resource|db/erp/V34__engineering_remove_publication.sql|c191b46a8f98c7baa0822674c3cda7ec901437006e73ccf59fb98194cc1a999c
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0

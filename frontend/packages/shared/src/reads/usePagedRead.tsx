@@ -13,9 +13,14 @@ export function withCursor(path: string, cursor: string | undefined) {
 
 /** Rótulos dos botões de página: voltar (`back`) e avançar (`forward`). */
 export type PageLabels = { back: string; forward: string };
+/**
+ * Os rótulos e [turned], que roda ao trocar de página: a lista comprida leva a pessoa de volta ao começo, porque o botão
+ * clicado some com a página.
+ */
+export type PageOptions = PageLabels & { turned?: () => void };
 
 /** Lista da mais nova para a mais antiga (o padrão). */
-const byDate: PageLabels = { back: "Mais recentes", forward: "Mais antigos" };
+export const byDate: PageLabels = { back: "Mais recentes", forward: "Mais antigos" };
 /** Lista em ordem de nome. */
 export const byName: PageLabels = { back: "Anteriores", forward: "Próximos" };
 
@@ -58,7 +63,7 @@ function shownPage<T>(read: { value: Page<T> | "error" | null; refusal: string |
 const isPage = <T,>(value: Page<T> | "error" | null): value is Page<T> => value !== null && value !== "error";
 
 /** Lê uma lista paginada por cursor. A pilha de cursores permite voltar às páginas mais recentes. */
-export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey = 0, labels?: PageLabels) {
+export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey = 0, options?: PageOptions) {
   const [state, setState] = useState<{ path: string | null; cursors: string[] }>({ path, cursors: [] });
   // Outra lista (filtro novo) começa da primeira página.
   const cursors = state.path === path ? state.cursors : [];
@@ -68,10 +73,14 @@ export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey 
   if (isPage(read.value) && read.value !== shown) setShown(read.value);
   const value = shownPage(read, path === null ? null : shown);
   const page = isPage(value) ? value : null;
+  const go = (next: string[]) => {
+    setState({ path, cursors: next });
+    options?.turned?.();
+  };
   const nav = (
     <>
       {read.refusal !== null && <p role="alert">{read.refusal}</p>}
-      <PageNav cursors={cursors} next={page?.next ?? null} go={(c) => setState({ path, cursors: c })} labels={labels} />
+      <PageNav cursors={cursors} next={page?.next ?? null} go={go} labels={options} />
     </>
   );
   return { ...read, items: page ? page.items : (value as null | "error"), nav };
