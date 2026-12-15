@@ -84,7 +84,7 @@ function serve(backend: Backend) {
   });
 }
 
-const called = (api: ReturnType<typeof serve>, start: string) =>
+const called = (api: { mock: { calls: [string, string?][] } }, start: string) =>
   api.mock.calls.map(([path]) => path).filter((path) => path.startsWith(start));
 
 const rows = (table: HTMLElement) =>
@@ -326,6 +326,62 @@ test("os filtros do resumo continuam depois de uma falha que tira a tela do ar e
   fireEvent.click(retry);
   expect(await screen.findByRole("table", { name: "Lotes de Dobra Fácil" })).toBeTruthy();
   expect(screen.getByLabelText<HTMLSelectElement>("Período de").value).toBe("dispatch");
+});
+
+test("o lote aberto por outra tela leva ao Detalhe do lote quando o resumo, que fica acima, termina de carregar", async () => {
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  let answer: (statement: unknown) => void = () => undefined;
+  const healthy = serve({});
+  const api = vi.fn(async (path: string, method?: string) =>
+    path.startsWith("outsourcing/statement")
+      ? new Promise((resolve) => {
+          answer = resolve;
+        })
+      : healthy(path, method),
+  );
+  renderWithPlant(<OutsourcingPage lotId="bent" />, { api });
+  const heading = await screen.findByRole("heading", { name: "Detalhe do lote" });
+  expect(document.activeElement).not.toBe(heading);
+  await act(async () => answer(statement));
+  expect(document.activeElement).toBe(heading);
+  expect(scroll.mock.contexts).toEqual([heading]);
+  // Só na chegada: a nova leitura do resumo não tira a pessoa de onde ela está.
+  const filter = screen.getByLabelText("Período de");
+  filter.focus();
+  fireEvent.change(filter, { target: { value: "dispatch" } });
+  await waitFor(() => expect(called(api, "outsourcing/statement")).toHaveLength(2));
+  await act(async () => answer(statement));
+  expect(document.activeElement).toBe(filter);
+  scroll.mockRestore();
+});
+
+test("sem lote pedido, a tela abre no topo; o clique no lote traz o detalhe para a parte visível", async () => {
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  renderWithPlant(<OutsourcingPage />, { api: serve({}) });
+  fireEvent.click(await screen.findByRole("button", { name: "Dobra Fácil" }));
+  const opened = await screen.findByRole("button", { name: "Lote 15 · OS-0032" });
+  expect(scroll).not.toHaveBeenCalled();
+  fireEvent.click(opened);
+  expect(scroll.mock.contexts).toEqual([screen.getByRole("heading", { name: "Detalhe do lote" })]);
+  scroll.mockRestore();
+});
+
+test("outra página dos lotes volta ao começo da tabela, com o foco no nome do terceiro", async () => {
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  const healthy = serve({});
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (path.includes("after=")) return { items: [{ ...lot, id: "old", lotNumber: 2 }], next: null };
+    if (path.startsWith("outsourcing?partner=")) return { items: [lot], next: "2026-11-26~15" };
+    return healthy(path, method);
+  });
+  renderWithPlant(<OutsourcingPage />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Dobra Fácil" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Mais antigos" }));
+  const name = screen.getByRole("heading", { name: "Dobra Fácil" });
+  expect(document.activeElement).toBe(name);
+  expect(scroll.mock.contexts).toEqual([name]);
+  expect(await screen.findByRole("button", { name: "Lote 2 · OS-0032" })).toBeTruthy();
+  scroll.mockRestore();
 });
 
 test("a frase do que falta entregar só existe com lote em aberto e cita só a unidade que falta", () => {

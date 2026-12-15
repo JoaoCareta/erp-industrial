@@ -1,6 +1,6 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { orderNumber } from "@erp/production";
-import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
+import { byDate, useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -19,55 +19,9 @@ import {
   type Statement,
   type StatementFilter,
 } from "../domain/statement";
+import { goTo } from "./goTo";
+import { StatementFilters } from "./StatementFilters";
 import { StatementTable } from "./StatementTable";
-
-type FilterProps = {
-  filter: StatementFilter;
-  names: string[];
-  partner: React.RefObject<HTMLSelectElement | null>;
-  set: (filter: StatementFilter) => void;
-};
-
-function Filters({ filter, names, partner, set }: Readonly<FilterProps>) {
-  // O período que o servidor recusa fica marcado junto do motivo.
-  const inverted = filter.from !== "" && filter.until !== "" && filter.from > filter.until;
-  const date = (label: string, name: "from" | "until") => (
-    <label>
-      {label}{" "}
-      <input
-        type="date"
-        aria-invalid={inverted}
-        value={filter[name]}
-        onChange={(e) => set({ ...filter, [name]: e.target.value })}
-      />
-    </label>
-  );
-  return (
-    <div className="shift-dates">
-      <label>
-        Terceiro{" "}
-        <select ref={partner} value={filter.partner} onChange={(e) => set({ ...filter, partner: e.target.value })}>
-          <option value="">Todos</option>
-          {names.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Período de{" "}
-        <select
-          value={filter.by}
-          onChange={(e) => set({ ...filter, by: e.target.value === "release" ? "release" : "dispatch" })}
-        >
-          <option value="release">Liberação para pagamento</option>
-          <option value="dispatch">Envio ao terceiro</option>
-        </select>
-      </label>
-      {date("De", "from")}
-      {date("Até", "until")}
-    </div>
-  );
-}
 
 /** Uma linha por terceiro; o nome abre os lotes dele. */
 function AllPartners({ statement, choose }: Readonly<{ statement: Statement; choose: (partner: string) => void }>) {
@@ -89,11 +43,18 @@ function AllPartners({ statement, choose }: Readonly<{ statement: Statement; cho
   );
 }
 
-type LotsProps = { filter: StatementFilter; totals: PartnerTotals; revision: number; open: (id: string) => void };
+type LotsProps = {
+  filter: StatementFilter;
+  totals: PartnerTotals;
+  revision: number;
+  open: (id: string) => void;
+  /** Outra página: a tabela volta ao começo. */
+  turned: () => void;
+};
 
 /** Os lotes do terceiro no período, com o total de todos eles no pé, mesmo os das outras páginas. */
-function PartnerLots({ filter, totals, revision, open }: Readonly<LotsProps>) {
-  const lots = usePagedRead<Shipment>(useApi(), outsourcingPaths.partnerLots(filter), revision);
+function PartnerLots({ filter, totals, revision, open, turned }: Readonly<LotsProps>) {
+  const lots = usePagedRead<Shipment>(useApi(), outsourcingPaths.partnerLots(filter), revision, { ...byDate, turned });
   if (lots.items === "error") return <ReadError retry={lots.reload} />;
   if (!lots.items) return <p>Consultando lotes…</p>;
   return (
@@ -117,11 +78,19 @@ function PartnerLots({ filter, totals, revision, open }: Readonly<LotsProps>) {
   );
 }
 
-type ResultProps = Omit<LotsProps, "totals"> & { choose: (partner: string) => void };
+type ResultProps = Omit<LotsProps, "totals" | "turned"> & {
+  choose: (partner: string) => void;
+  shown: () => void;
+};
 
 /** O período recusado mostra só o motivo, e os filtros continuam na tela. */
-function Result({ filter, revision, open, choose }: Readonly<ResultProps>) {
+function Result({ filter, revision, open, choose, shown }: Readonly<ResultProps>) {
+  const title = useRef<HTMLHeadingElement>(null);
   const { value, refusal, reload } = useRead<Statement>(useApi(), outsourcingPaths.statement(filter), revision);
+  const answered = value !== null;
+  useEffect(() => {
+    if (answered) shown();
+  }, [answered, shown]);
   if (refusal !== null) return <p role="alert">{refusal}</p>;
   if (value === "error") return <ReadError retry={reload} />;
   if (!value) return <p>Consultando resumo…</p>;
@@ -132,10 +101,19 @@ function Result({ filter, revision, open, choose }: Readonly<ResultProps>) {
   const left = totals && openText(totals);
   return (
     <>
-      <h3>{filter.partner}</h3>
+      <h3 ref={title} tabIndex={-1}>
+        {filter.partner}
+      </h3>
       {totals && totals.lots > 0 ? (
         // Outro terceiro começa do zero: a leitura paginada manteria os lotes do anterior até a resposta chegar.
-        <PartnerLots key={filter.partner} filter={filter} totals={totals} revision={revision} open={open} />
+        <PartnerLots
+          key={filter.partner}
+          filter={filter}
+          totals={totals}
+          revision={revision}
+          open={open}
+          turned={() => goTo(title.current)}
+        />
       ) : (
         empty
       )}
@@ -154,10 +132,12 @@ type Props = {
   revision: number;
   /** Abre o lote no Detalhe do lote. */
   open: (id: string) => void;
+  /** O resumo chegou, e o que fica abaixo dele não muda mais de lugar. */
+  shown: () => void;
 };
 
 /** O que foi entregue a cada terceiro e quanto pagar, por liberação ou por envio (pedido do cliente de 15/12/2026). */
-export function PartnerStatement({ filter, setFilter, names, revision, open }: Readonly<Props>) {
+export function PartnerStatement({ filter, setFilter, names, revision, open, shown }: Readonly<Props>) {
   const select = useRef<HTMLSelectElement>(null);
   // Uma remessa com outra grafia do terceiro escolhido muda o nome dele na lista; o filtro acompanha.
   const named = (f: StatementFilter) => ({ ...f, partner: names.find((n) => samePartner(n, f.partner)) ?? f.partner });
@@ -165,11 +145,12 @@ export function PartnerStatement({ filter, setFilter, names, revision, open }: R
   return (
     <section className="lot-section lot-statement">
       <h2>Resumo por terceiro</h2>
-      <Filters filter={named(filter)} names={names} partner={select} set={setFilter} />
+      <StatementFilters filter={named(filter)} names={names} partner={select} set={setFilter} />
       <Result
         filter={settled}
         revision={revision}
         open={open}
+        shown={shown}
         choose={(partner) => {
           setFilter({ ...filter, partner });
           // O nome clicado sai da tela com a tabela: o foco vai ao filtro que agora o mostra.

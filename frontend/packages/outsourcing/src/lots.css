@@ -42,8 +42,21 @@
 .lot-statement .shift-dates :is(input, select) {
   min-height: 2.75rem;
 }
+/* Títulos aos quais a tela rola (goTo): param com um respiro do alto. */
+.lot-section > h2,
+.lot-statement h3 {
+  scroll-margin-top: 1rem;
+}
+.lot-statement .shift-dates select {
+  max-width: 24rem;
+}
 .lot-statement [data-label="Lote e OS"] button {
   white-space: nowrap;
+}
+/* O nome comprido sem espaço quebra, em vez de empurrar os números para fora. */
+.lot-statement [data-label="Terceiro"] button {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .lot-statement h3 {
   margin-block: 0 1rem;
@@ -70,7 +83,10 @@
 }
 @media (min-width: 34.01rem) {
   .lot-statement .shift-table {
-    min-width: 60rem;
+    min-width: 54rem;
+  }
+  .lot-statement th:first-child {
+    min-width: 9rem;
   }
 }
 @media (max-width: 34rem) {

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { todayIn } from "@erp/shared/format/dates";
+import { displayInteger } from "@erp/shared/format/quantity";
 import { LastAction } from "@erp/shared/ui/EntryArea";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -8,6 +9,7 @@ import { ReadError } from "@erp/shared/ui/ReadError";
 import { outsourcingPaths } from "../api";
 import type { LotSummary, Shipment, SourceOrder } from "../domain/lots";
 import { openingFilter } from "../domain/statement";
+import { goTo } from "./goTo";
 import { LotDetail, LotQuantities } from "./LotDetail";
 import { NewDispatch } from "./NewDispatch";
 import { PartnerStatement } from "./PartnerStatement";
@@ -25,7 +27,7 @@ function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
           <dl className="lot-numbers" key={unit}>
             <div>
               <dt>Lotes por {unit === "kit" ? "kit" : "peça"}</dt>
-              <dd>{group.lots}</dd>
+              <dd>{displayInteger(group.lots)}</dd>
             </div>
             <LotQuantities unit={unit} {...group} />
           </dl>
@@ -117,7 +119,13 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const focus = () => heading.current?.focus();
   const openLot = (id: string) => {
     select(id);
-    focus();
+    goTo(heading.current);
+  };
+  // O lote pedido por outra tela (Painel) fica abaixo do resumo: quando ele chega, a tela vai ao detalhe, uma vez só.
+  const arriving = useRef(lotId !== undefined);
+  const arrive = () => {
+    if (arriving.current) goTo(heading.current);
+    arriving.current = false;
   };
   if (
     orders.value === "error" ||
@@ -140,7 +148,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   return (
     <LastAction>
       <Overview summary={summary.value} />
-      <PartnerStatement {...statement} names={partners.value} open={openLot} />
+      <PartnerStatement {...statement} names={partners.value} open={openLot} shown={arrive} />
       <section className="lot-section">
         <h2 ref={heading} tabIndex={-1}>
           Detalhe do lote
