@@ -5,7 +5,7 @@ import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import type { FormKind, Item } from "../domain/catalog";
 
 /** Os cadastros que têm ficha: excluir um deles leva as versões e os rascunhos dela (ADR 0020). */
-const withSheet: FormKind[] = ["product", "subproduct", "part"];
+const withSheet = new Set<FormKind>(["product", "subproduct", "part"]);
 
 /**
  * Excluir o cadastro em edição. Só o administrador vê o botão; os demais tiram o cadastro de uso desmarcando Ativo.
@@ -36,8 +36,8 @@ export function RemoveItem({
             close={() => setConfirming(false)}
           >
             {item.value.code} · {item.value.name} será excluído de vez
-            {withSheet.includes(kind) && ", com as versões e os rascunhos da ficha dele"}. Para só tirá-lo de uso,
-            desmarque Ativo.
+            {withSheet.has(kind) && ", com as versões e os rascunhos da ficha dele"}. Para só tirá-lo de uso, desmarque
+            Ativo.
           </ConfirmDialog>,
           document.body,
         )}
