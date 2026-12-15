@@ -7,7 +7,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 
-private val WEEK = 1..7
+private val WEEKDAYS = 1..7
 private const val STATIONS_MAX = 999
 
 /** Um horário da equipe nos [days] da semana (1 é segunda, 7 é domingo): entrada, saída e intervalo, dentro do mesmo dia. */
@@ -15,7 +15,7 @@ data class Shift(val days: Set<Int>, val start: LocalTime, val end: LocalTime, v
     fun minutes(): Long = Duration.between(start, end).toMinutes() - breakMinutes
 
     fun validate() {
-        ensure(days.isNotEmpty() && days.all { it in WEEK }) { "Marque ao menos um dia do horário" }
+        ensure(days.isNotEmpty() && days.all { it in WEEKDAYS }) { "Marque ao menos um dia do horário" }
         ensure(end > start) { "A saída vem depois da entrada" }
         ensure(breakMinutes >= 0 && minutes() > 0) { "O intervalo tem de ser menor que o turno" }
     }
