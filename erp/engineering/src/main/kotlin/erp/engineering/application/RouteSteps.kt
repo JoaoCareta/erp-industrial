@@ -10,5 +10,5 @@ import org.springframework.stereotype.Service
 @Service
 class RouteSteps(private val sectors: PlantSectors) {
     fun sectorSteps(plant: PlantId): List<RouteSector> = Routing.sectorSteps(sectors.sectors(plant))
-        .map { RouteSector(it.id, it.name, it.cutting, it.parameters) }
+        .map { RouteSector(it.id, it.name, it.parameters) }
 }

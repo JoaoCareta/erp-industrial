@@ -12,7 +12,7 @@ import erp.shared.kernel.requireSheetQuantity
 import erp.shared.kernel.requireTyped
 import java.math.BigDecimal
 
-/** Casas decimais dos minutos e dos parâmetros de corte da ficha. */
+/** Casas decimais dos minutos e dos números da ficha. */
 internal const val DECIMAL_PLACES = 6
 
 internal fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= DECIMAL_PLACES
@@ -20,8 +20,8 @@ internal fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZero
 /** Positivo e dentro de [max]; o nulo não serve. */
 private fun BigDecimal?.positiveUpTo(max: BigDecimal) = this != null && signum() > 0 && fits(max)
 
-/** Inteiro de um ciclo ("a cada", "rende", "sai de"): vazio ou de 1 a [SheetLimits.PIECES_PER_PLATE]. */
-internal fun Int?.fitsCycle() = this == null || this in 1..SheetLimits.PIECES_PER_PLATE
+/** Inteiro de um ciclo ("a cada", "rende", "sai de"): vazio ou de 1 a [SheetLimits.PER_CYCLE]. */
+internal fun Int?.fitsCycle() = this == null || this in 1..SheetLimits.PER_CYCLE
 
 /** Informativo de 1 a [SheetLimits.INFO] caracteres, já limpo. */
 private fun String?.validInfo() = !isNullOrEmpty() && length <= SheetLimits.INFO && Text.clean(this) == this
@@ -54,7 +54,7 @@ internal object RouteRules {
                     "$label: o tempo da etapa $step deve ser positivo, até ${SheetLimits.MINUTES} minutos com duas casas"
                 }
                 ensure(parameter.every.fitsCycle()) {
-                    "$label: em a cada, use de 1 a ${SheetLimits.PIECES_PER_PLATE} na etapa $step"
+                    "$label: em a cada, use de 1 a ${SheetLimits.PER_CYCLE} na etapa $step"
                 }
             }
             ParameterKind.MATERIAL -> ensure(
@@ -108,13 +108,12 @@ private fun requireTyped(steps: List<RouteStep>, values: List<BigDecimal?>, quan
  * publicar, republicar e converter o que já existe.
  */
 fun Sheet.typed(): Sheet = also {
-    val lines = pieces.flatMap { listOf(it.thicknessMm, it.minutesPerCut) + it.stageMinutes.values }
-    requireTyped(pieces.flatMap { it.steps } + productSteps, lines, materials.map { it.quantity })
+    requireTyped(pieces.flatMap { it.steps } + productSteps, pieces.flatMap { it.stageMinutes.values }, materials.map { it.quantity })
 }
 
 /** Como [Sheet.typed], para a ficha da peça. */
 fun PartSheet.typed(): PartSheet = also {
-    requireTyped(steps, stageMinutes.values + listOf(thicknessMm, minutesPerCut), inputs.map { it.perPiece })
+    requireTyped(steps, stageMinutes.values.toList(), inputs.map { it.perPiece })
 }
 
 /** Como [Sheet.typed], para a ficha do subproduto. */

@@ -266,15 +266,7 @@ class EngineeringTest @Autowired constructor(
             )
         val second = Sheet(
             listOf(
-                PieceLine(
-                    part.id,
-                    4,
-                    listOf(RouteStep("corte"), RouteStep("lixa", "pintura"), RouteStep("pintura")),
-                    3.toBigDecimal(),
-                    20,
-                    40,
-                    5.toBigDecimal(),
-                ),
+                PieceLine(part.id, 4, listOf(cutStep(5.toBigDecimal(), 40, "corte"), RouteStep("lixa", "pintura"), RouteStep("pintura"))),
             ),
             listOf(MaterialLine(material.id, unit.id, "0.75".toBigDecimal())),
         )
@@ -419,9 +411,9 @@ class EngineeringTest @Autowired constructor(
             sheet.copy(pieces = emptyList()),
             sheet.copy(pieces = listOf(line, line)),
             sheet.copy(pieces = listOf(line.copy(quantity = 0))),
-            sheet.copy(pieces = listOf(line.copy(steps = emptyList(), piecesPerPlate = 33))),
+            sheet.copy(pieces = listOf(line.copy(steps = emptyList(), stageMinutes = mapOf("corte" to 1.toBigDecimal())))),
             sheet.copy(pieces = listOf(line.copy(steps = listOf(RouteStep(""))))),
-            sheet.copy(pieces = listOf(line.copy(minutesPerCut = (-1).toBigDecimal()))),
+            sheet.copy(pieces = listOf(line.copy(stageMinutes = mapOf("corte" to (-1).toBigDecimal())))),
         )) {
             assertThrows<DomainError> { sheets.create(GroupId("mundo-eduk"), product.id, bad) }
         }

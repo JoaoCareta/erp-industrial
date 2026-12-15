@@ -81,6 +81,45 @@ class AccessSchemaTest @Autowired constructor(private val db: JdbcTemplate) {
         assertEquals(holders("orders.correct"), holders("board.reverse"))
     }
 
+    /**
+     * ADR 0023: o setor marcado como corte a laser troca a marca pelos parâmetros do bloco, sem repetir o que ele já tem. O
+     * setor sem a marca e o de lista cheia não mudam, e rodar de novo não muda nada.
+     */
+    @Test fun theCuttingMarkBecomesParametersOfTheSector() {
+        val time = """{"kind":"time","name":"Tempo de corte"}"""
+        val thickness = """{"kind":"number","name":"Espessura (mm)"}"""
+        val full = List(20) { """{"kind":"info","name":"p$it"}""" }
+        val before = mapOf(
+            "laser" to listOf("""{"kind":"number","name":"Peças por placa"}""", """{"kind":"time","name":"Tempo de Corte"}"""),
+            "vazio" to emptyList(),
+            "cheio" to full,
+            "comum" to emptyList(),
+        )
+        for ((id, parameters) in before) {
+            db.update(
+                "insert into sector(plant_id,id,name,cutting,parameters) values('eduk',?,?,?,?)",
+                "v10-$id",
+                "V11 $id",
+                id != "comum",
+                parameters.joinToString(",", "[", "]"),
+            )
+        }
+        val correction = ResourceDatabasePopulator(ClassPathResource("db/platform/V11__access_turn_cutting_into_parameters.sql"))
+        repeat(2) { DatabasePopulatorUtils.execute(correction, checkNotNull(db.dataSource)) }
+        fun names(parameters: String?) = Regex(""""kind": ?"(\w+)", ?"name": ?"([^"]+)"""").findAll(parameters.orEmpty())
+            .map { it.groupValues.drop(1).joinToString(":") }.toList()
+        val after = before.keys.associateWith { id ->
+            names(db.queryForObject("select parameters from sector where plant_id='eduk' and id=?", String::class.java, "v10-$id"))
+        }
+        val expected = mapOf(
+            "laser" to before.getValue("laser") + thickness,
+            "vazio" to listOf(thickness, time),
+            "cheio" to full,
+            "comum" to emptyList(),
+        )
+        assertEquals(expected.mapValues { names(it.value.joinToString()) }, after)
+    }
+
     @Test fun aStockAccountNeverPointsToAMaterialOfAnotherGroup() {
         // P7.5: mesmo que a aplicação misture ids, o banco recusa o material da Mundo Eduk numa unidade do grupo-demo.
         val material = UUID.randomUUID()

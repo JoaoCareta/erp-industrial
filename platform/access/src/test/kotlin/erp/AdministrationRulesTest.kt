@@ -452,7 +452,7 @@ class AdministrationRulesTest {
         val view = DirectoryView(
             listOf(Capability.PEOPLE_WRITE),
             listOf(AdminTeam(uuid(1), "Corte A", "corte", setOf("planning.open"), setOf(uuid(2)), 3, listOf("Ana"))),
-            listOf(PlantSector("corte", "Corte", cutting = true, parameters = listOf(SectorParameter(ParameterKind.NUMBER, "Espessura")))),
+            listOf(PlantSector("corte", "Corte", parameters = listOf(SectorParameter(ParameterKind.NUMBER, "Espessura")))),
             PermissionCatalog.modules.filter { it.id == "planning" },
             listOf(AdminProfile(uuid(3), "Líder", "Turno", "unit", setOf("planning.open"), 2, members = 5)),
         )
@@ -460,7 +460,7 @@ class AdministrationRulesTest {
             """{"capabilities":["people.write"],""" +
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
                 """"memberIds":["${uuid(2)}"],"revision":3,"memberNames":["Ana"],"schedule":null}],""" +
-                """"sectors":[{"id":"corte","name":"Corte","productionStep":true,"cutting":true,""" +
+                """"sectors":[{"id":"corte","name":"Corte","productionStep":true,""" +
                 """"parameters":[{"kind":"number","name":"Espessura"}]}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[""" +
                 """{"key":"planning.open","label":"Consultar","bySector":false,"requires":[]},""" +
@@ -624,16 +624,16 @@ class AdministrationRulesTest {
         assertEquals("ana.oliveira.12", IdentityChange(prior, PersonInput("Ana", temporaryPassword = "ana.oliveira.12")).password)
     }
 
-    /** O setor guarda as marcas e os parâmetros que o cartão da etapa mostra; o que a troca não nomeia fica, e sem mudança nada grava. */
+    /** O setor guarda a marca e os parâmetros que o cartão da etapa mostra; o que a troca não nomeia fica, e sem mudança nada grava. */
     @Test fun aSectorChangeKeepsWhatItDoesNotNameAndCleansTheParameters() {
         val painting = PlantSector("pintura", "Pintura")
         val color = SectorParameter(ParameterKind.INFO, "Cor")
         val coats = SectorParameter(ParameterKind.NUMBER, "Demãos")
         assertEquals(null, painting.changed(SectorChange()))
-        assertEquals(null, painting.changed(SectorChange(productionStep = true, cutting = false, parameters = emptyList())))
+        assertEquals(null, painting.changed(SectorChange(productionStep = true, parameters = emptyList())))
         assertEquals(painting.copy(productionStep = false), painting.changed(SectorChange(productionStep = false)))
-        val changed = checkNotNull(painting.changed(SectorChange(cutting = true, parameters = listOf(color.copy(name = " Cor​ "), coats))))
-        assertEquals(painting.copy(cutting = true, parameters = listOf(color, coats)), changed)
+        val changed = checkNotNull(painting.changed(SectorChange(parameters = listOf(color.copy(name = " Cor​ "), coats))))
+        assertEquals(painting.copy(parameters = listOf(color, coats)), changed)
         assertEquals(null, changed.changed(SectorChange(parameters = listOf(color, coats))))
         assertEquals(changed.copy(productionStep = false), changed.changed(SectorChange(productionStep = false)))
         assertEquals(20, painting.changed(SectorChange(parameters = List(20) { color.copy(name = "p$it") }))?.parameters?.size)

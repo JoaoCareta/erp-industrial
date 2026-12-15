@@ -21,9 +21,11 @@ import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import erp.shared.kernel.Text
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -78,15 +80,12 @@ class PartSheetFlowTest @Autowired constructor(
     private val chalet by lazy { item(Kind.PART, "Chalé") }
     private val path by lazy { "/api/units/eduk/parts/${chalet.id}" }
 
-    /** O Chalé do plano: a placa pintada, 33 peças por placa, e cola na montagem. */
+    /** O Chalé do plano: a placa pintada, 33 peças por placa, 57 min a cada 66 peças, e cola na montagem. */
     private val sheet by lazy {
         PartSheet(
-            listOf(PartInput(painted.id, plate.id, plate = true), PartInput(glue.id, gram.id, "0.5".toBigDecimal(), "Montagem")),
-            listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
+            listOf(yieldInput(painted, 33), PartInput(glue.id, gram.id, "0.5".toBigDecimal(), "Montagem")),
+            listOf(cutStep(57.toBigDecimal(), 66), RouteStep("Montagem")),
             mapOf("Montagem" to "0.4".toBigDecimal()),
-            thicknessMm = "2.5".toBigDecimal(),
-            piecesPerPlate = 33,
-            minutesPerCut = 57.toBigDecimal(),
         )
     }
 
@@ -123,7 +122,8 @@ class PartSheetFlowTest @Autowired constructor(
         val open = read("$path/draft")["draft"]
         assertEquals(created.id.toString(), open["id"].stringValue())
         val (board, drop) = open["sheet"]["inputs"].toList()
-        assertTrue(board["plate"].booleanValue() && board["perPiece"].isNull && board["step"].isNull)
+        assertEquals(listOf(33, 2), listOf("piecesPerUnit", "unitsPerCycle").map { board[it].intValue() })
+        assertTrue(board["perPiece"].isNull && board["step"].isNull)
         assertEquals(0, "0.5".toBigDecimal().compareTo(drop["perPiece"].decimalValue()))
         assertEquals("Montagem", drop["step"].stringValue())
         refused(post("$path/drafts/${created.id}/publication", RevisionRequest(1)), 409, "O rascunho foi alterado")
@@ -136,7 +136,7 @@ class PartSheetFlowTest @Autowired constructor(
         assertEquals(1, version["version"].intValue())
         assertEquals("Chalé", version["part"]["value"]["name"].stringValue())
         assertEquals("Placa branca pintada", version["materials"][0]["material"]["value"]["name"].stringValue())
-        assertEquals(33, version["sheet"]["piecesPerPlate"].intValue())
+        assertEquals(33, version["sheet"]["inputs"][0]["piecesPerUnit"].intValue())
         assertEquals(0, "0.75".toBigDecimal().compareTo(version["sheet"]["stageMinutes"]["Montagem"].decimalValue()))
         mvc.get("$path/versions/2") { with(actor) }.andExpect { status { isNotFound() } }
     }
@@ -187,7 +187,45 @@ class PartSheetFlowTest @Autowired constructor(
             sheet.copy(inputs = listOf(sheet.inputs.first(), PartInput(glue.id, gram.id, perPiece.toBigDecimal(), "Montagem")))
         refused(post("$path/drafts", drop("0.00375")), 400, "Informe no máximo 4 casas decimais")
         val draft: PartDraft = json.readValue(ok(post("$path/drafts", drop("0.0037"))))
-        refused(put("$path/drafts/${draft.id}", edit(1, drop("0.0037").copy(minutesPerCut = "57.125".toBigDecimal()))), 400, typed)
+        val precise = drop("0.0037").copy(stageMinutes = mapOf("Montagem" to "0.125".toBigDecimal()))
+        refused(put("$path/drafts/${draft.id}", edit(1, precise)), 400, typed)
+    }
+
+    /**
+     * ADR 0023: a aba aberta desde antes manda a ficha com o bloco do laser e o servidor a grava já nos campos do cliente, com a
+     * mesma composição. A versão publicada com o corpo antigo sai como foi gravada e vale a mesma conta.
+     */
+    @Test fun aSheetWithTheOldLaserBlockBecomesTheFieldsOfTheClient() {
+        val old = mapOf(
+            "inputs" to listOf(mapOf("materialId" to painted.id, "unitId" to plate.id, "perPiece" to null, "plate" to true)),
+            "steps" to listOf("Montagem", mapOf("name" to "Chapa", "sectorId" to "corte-laser", "cutting" to true)),
+            "thicknessMm" to "2.5".toBigDecimal(),
+            "piecesPerPlate" to 33,
+            "minutesPerCut" to 57,
+        )
+        val draft: PartDraft = json.readValue(ok(post("$path/drafts", old)))
+        val thickness = StepParameter(ParameterKind.NUMBER, "Espessura (mm)", value = "2.5".toBigDecimal())
+        val chapa = cutStep(57.toBigDecimal(), 66, "Chapa")
+            .let { it.copy(sectorId = "corte-laser", parameters = it.parameters + thickness) }
+        val current = PartSheet(listOf(yieldInput(painted, 33).copy(step = "Chapa")), listOf(RouteStep("Montagem"), chapa))
+        assertEquals(current, draft.sheet)
+        ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(1)))
+        val translated = compositions.composition(group, chalet.id, null)
+        // A V2 como ela está em produção: o corpo com o bloco, que a publicação imutável guarda para sempre.
+        val stored: PartDraft = json.readValue(ok(post("$path/drafts", old)))
+        db.update(
+            """insert into publication(product_id,version,draft_id,actor,body)
+            select product_id,2,?,actor,json_set(body,'$.version',2,'$.sheet',json_compact(?)) from publication where draft_id=?""",
+            stored.id.toString(),
+            json.writeValueAsString(old),
+            draft.id.toString(),
+        )
+        assertEquals(json.valueToTree<JsonNode>(old).toString(), read("$path/versions/2")["sheet"].toString())
+        val legacy = compositions.composition(group, chalet.id, null)
+        assertEquals(translated.copy(version = 2), legacy)
+        val board = Quantity.of(BigDecimal.ONE.divide(33.toBigDecimal(), MathContext.DECIMAL128))
+        val cut = Quantity.of(57.toBigDecimal().divide(66.toBigDecimal(), MathContext.DECIMAL128))
+        assertEquals(listOf(board, cut), listOf(translated.inputs.single().perUnit, translated.stageMinutes.getValue("Chapa")))
     }
 
     /** O tempo por ciclo e o rendimento vão e voltam pela API, e o servidor recusa o "a cada" zero, com vírgula ou em texto. */
@@ -269,8 +307,8 @@ class PartSheetFlowTest @Autowired constructor(
     }
 
     /**
-     * Composição, 3.3: a porta entrega a última ficha publicada da peça como a do subproduto, por peça: a placa do corte é a
-     * fração 1/33, sem arredondar, e o corte leva os minutos por corte ÷ (2 × peças por placa).
+     * Composição, 3.3: a porta entrega a última ficha publicada da peça como a do subproduto, por peça: a placa que rende
+     * 33 peças é a fração 1/33, sem arredondar, e o corte leva os 57 minutos ÷ as 66 peças do ciclo.
      */
     @Test fun theCompositionOfAPartIsItsLastPublishedSheetPerPiece() {
         val draft = create()
@@ -285,7 +323,7 @@ class PartSheetFlowTest @Autowired constructor(
         val cut = Quantity.of(57.toBigDecimal().divide(66.toBigDecimal(), MathContext.DECIMAL128))
         assertEquals(mapOf("Corte Laser" to cut, "Montagem" to Quantity.of("0.4".toBigDecimal())), composition.stageMinutes)
         val saved = create()
-        val edited = sheet.copy(piecesPerPlate = 30)
+        val edited = sheet.copy(inputs = listOf(yieldInput(painted, 30), sheet.inputs.last()))
         ok(put("$path/drafts/${saved.id}", edit(1, edited)))
         val thirty = Quantity.of(BigDecimal.ONE.divide(30.toBigDecimal(), MathContext.DECIMAL128))
         assertEquals(thirty, compositions.composition(group, chalet.id, saved.id).inputs[0].perUnit)

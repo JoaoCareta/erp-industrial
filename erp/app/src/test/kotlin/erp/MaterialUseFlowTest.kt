@@ -21,7 +21,7 @@ import erp.stock.api.PartDemand
 import erp.stock.api.StockPart
 import erp.stock.api.StockWentNegative
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -104,12 +104,7 @@ class MaterialUseFlowTest @Autowired constructor(
     private fun read(path: String): JsonNode = ok(mvc.get(path) { with(admin) }.andReturn().response)
 
     private fun publishPart(part: Item, perPlate: Int, steps: List<String>, vararg others: PartInput) {
-        val sheet = PartSheet(
-            listOf(PartInput(painted.id, plate.id, plate = true)) + others,
-            steps.map(::RouteStep),
-            piecesPerPlate = perPlate,
-            minutesPerCut = (perPlate * 2).toBigDecimal().movePointLeft(1),
-        )
+        val sheet = cutPart(painted, perPlate, others.toList(), steps.drop(1).map(::RouteStep))
         val draft = parts.create(group, part.id, sheet)
         parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
     }
@@ -219,22 +214,18 @@ class MaterialUseFlowTest @Autowired constructor(
     }
 
     /**
-     * A OS aberta pelo bloco do laser antes desta mudança, cujo roteiro gravado nem tem o campo "a cada", segue com a reserva e
-     * a baixa dela depois que a peça e o produto passam para o rendimento.
+     * A OS aberta pelo bloco do laser, cujo roteiro gravado nem tem o campo "a cada" e ainda traz a marca do corte, segue com a
+     * reserva e a baixa dela depois que a peça e o produto passam para outro rendimento.
      */
     @Test fun theOrderOpenedByTheLaserBlockKeepsItsNumbers() {
         stockOf(painted, plate, "20")
         val time = StepParameter(ParameterKind.TIME, "Limpeza", minutes = BigDecimal.ONE)
-        val block = PartSheet(
-            listOf(PartInput(painted.id, plate.id, plate = true)),
-            listOf(RouteStep("Corte Laser", parameters = listOf(time))),
-            piecesPerPlate = 49,
-            minutesPerCut = 57.toBigDecimal(),
-        )
+        val block = PartSheet(listOf(yieldInput(painted, 49)), listOf(RouteStep("Corte Laser", parameters = listOf(time))))
         val order = released(publishHouse(block), 150)
         val id = order.substringAfterLast('/')
-        db.update("update production_order set pieces=replace(pieces,',\"every\":null','') where id=?", id)
-        assertFalse("every" in db.one("select pieces from production_order where id=?", String::class.java, id))
+        db.update("update production_order set pieces=replace(pieces,',\"every\":null}]','}],\"cutting\":true') where id=?", id)
+        val recorded = db.one("select pieces from production_order where id=?", String::class.java, id)
+        assertTrue("\"cutting\":true" in recorded && "every" !in recorded)
         publishHouse(yields(30))
         assertEquals(listOf("20", "8", "12"), balance(painted))
         ok(report(order, 0, 0, 98))

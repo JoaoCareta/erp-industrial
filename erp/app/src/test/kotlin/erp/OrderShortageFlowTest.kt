@@ -84,13 +84,7 @@ class OrderShortageFlowTest @Autowired constructor(
     private fun read(path: String): JsonNode = ok(mvc.get(path) { with(admin) }.andReturn().response)
 
     private fun publishPart(part: Item, perPlate: Int) {
-        val sheet = PartSheet(
-            listOf(PartInput(painted.id, plate.id, plate = true)),
-            listOf(RouteStep("Corte Laser")),
-            piecesPerPlate = perPlate,
-            minutesPerCut = (perPlate * 2).toBigDecimal().movePointLeft(1),
-        )
-        val draft = parts.create(group, part.id, sheet)
+        val draft = parts.create(group, part.id, cutPart(painted, perPlate))
         parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
     }
 

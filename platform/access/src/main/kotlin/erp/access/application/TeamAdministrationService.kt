@@ -84,7 +84,7 @@ class TeamAdministrationService(
         return sector(plant, input.code)
     }
 
-    /** Troca as marcas e os parâmetros do setor; a troca que nada muda devolve o setor sem gravar, auditar nem publicar. */
+    /** Troca a marca e os parâmetros do setor; a troca que nada muda devolve o setor sem gravar, auditar nem publicar. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun updateSector(actor: Actor, plant: PlantId, id: String, change: SectorChange): PlantSector {
         gate.lockedGroup(actor, plant)
@@ -97,7 +97,7 @@ class TeamAdministrationService(
             AuditAction.SECTOR_UPDATE,
             plant,
             id,
-            "productionStep=${changed.productionStep};cutting=${changed.cutting};parameters=$parameters",
+            "productionStep=${changed.productionStep};parameters=$parameters",
         )
         return changed
     }

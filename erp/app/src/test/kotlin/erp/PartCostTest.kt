@@ -6,6 +6,7 @@ import erp.engineering.application.SubproductSheetService
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.LegacyCut
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.SubproductMaterial
@@ -83,8 +84,7 @@ class PartCostTest @Autowired constructor(
     }
 
     /** A peça do plano com [perPlate] peças por placa de placa pintada; o corte não tem minutos, e o custo é só de material. */
-    private fun partSheet(perPlate: Int) =
-        PartSheet(listOf(PartInput(painted.id, plate.id, plate = true)), listOf(RouteStep("Corte Laser")), piecesPerPlate = perPlate)
+    private fun partSheet(perPlate: Int) = PartSheet(listOf(yieldInput(painted, perPlate)), listOf(RouteStep("Corte Laser")))
 
     private fun publishPart(name: String, perPlate: Int): Item {
         val part = item(Kind.PART, name)
@@ -119,21 +119,13 @@ class PartCostTest @Autowired constructor(
 
     /**
      * A FRENTE E FUNDO com os campos do cliente: o MDF de R$ 5,90 que rende 3 peças custa R$ 1,97 por peça, e 11 min a cada 6
-     * peças são 1,833333 min. Pelo bloco do laser, o custo é o mesmo.
+     * peças são 1,833333 min. A ficha antiga, do bloco do laser, custa o mesmo.
      */
     @Test fun theInputThatYieldsThreePiecesCostsAThirdOfTheBoard() {
         price(raw, "5.90")
-        val time = StepParameter(ParameterKind.TIME, "Tempo de corte", minutes = 11.toBigDecimal(), every = 6)
-        val free = PartSheet(
-            listOf(PartInput(raw.id, plate.id, piecesPerUnit = 3, unitsPerCycle = 2)),
-            listOf(RouteStep("Corte Laser", parameters = listOf(time))),
-        )
-        val block = PartSheet(
-            listOf(PartInput(raw.id, plate.id, plate = true)),
-            listOf(RouteStep("Corte Laser")),
-            piecesPerPlate = 3,
-            minutesPerCut = 11.toBigDecimal(),
-        )
+        val free = PartSheet(listOf(yieldInput(raw, 3)), listOf(cutStep(11.toBigDecimal(), 6)))
+        val block = LegacyCut(plates = setOf(raw.id), piecesPerPlate = 3, minutesPerCut = 11.toBigDecimal())
+            .part(PartSheet(listOf(PartInput(raw.id, plate.id)), listOf(RouteStep("Corte Laser"))))
         val part = item(Kind.PART, "Frente e fundo")
         val (byFields, byBlock) = listOf(free, block).map { cost(part.id, parts.create(group, part.id, it).id) }
         assertEquals("1.97", byFields["inputs"].single()["amount"].stringValue())

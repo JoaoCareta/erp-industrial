@@ -6,8 +6,8 @@ import erp.engineering.application.SheetService
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.LegacyCut
 import erp.engineering.domain.MaterialLine
-import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
@@ -71,16 +71,11 @@ class ConversionFlowTest @Autowired constructor(
     private val village by lazy { item(Kind.PRODUCT, "Vila Natalina 2") }
     private val castle by lazy { item(Kind.PRODUCT, "Castelo") }
 
-    private fun line(part: Item, quantity: Int, steps: List<String>, perPlate: Int, minutes: Map<String, Int> = emptyMap()) = PieceLine(
-        part.id,
-        quantity,
-        steps.map(::RouteStep),
-        piecesPerPlate = perPlate,
-        minutesPerCut = "6.6".toBigDecimal(),
-        stageMinutes = minutes.mapValues {
-            it.value.toBigDecimal()
-        },
-    )
+    /** A linha de uma ficha publicada antes da composição, com o corte como a leitura o traduz (ADR 0023). */
+    private fun line(part: Item, quantity: Int, steps: List<String>, perPlate: Int, minutes: Map<String, Int> = emptyMap()) =
+        LegacyCut(piecesPerPlate = perPlate, minutesPerCut = "6.6".toBigDecimal()).line(
+            PieceLine(part.id, quantity, steps.map(::RouteStep), minutes.mapValues { it.value.toBigDecimal() }),
+        )
 
     private fun publish(product: Item, sheet: Sheet): Int {
         val draft = sheets.create(group, product.id, sheet)
@@ -139,7 +134,7 @@ class ConversionFlowTest @Autowired constructor(
 
         val chaletSheet = json.treeToValue(first["sheet"], PartSheet::class.java)
         val houseSheet = json.treeToValue(second["sheet"], PartSheet::class.java)
-        val boardInput = listOf(PartInput(board.id, plate.id, plate = true))
+        val boardInput = listOf(yieldInput(board, 33))
         val request = mapOf(
             "version" to 1,
             "parts" to mapOf(chalet.id to chaletSheet.copy(inputs = boardInput), house.id to houseSheet.copy(inputs = boardInput)),
@@ -153,7 +148,8 @@ class ConversionFlowTest @Autowired constructor(
         )
         refused("products/${village.id}/conversion", request + ("version" to 2), 404, "Versão publicada ausente")
         // ADR 0016: a ficha da peça que a pessoa manda na conversão tem no máximo duas casas.
-        val typed = mapOf(chalet.id to chaletSheet.copy(inputs = boardInput, thicknessMm = "2.125".toBigDecimal()), house.id to houseSheet)
+        val precise = chaletSheet.copy(inputs = boardInput, stageMinutes = mapOf("Montagem" to "2.125".toBigDecimal()))
+        val typed = mapOf(chalet.id to precise, house.id to houseSheet)
         refused("products/${village.id}/conversion", request + ("parts" to typed), 400, "Informe no máximo 2 casas decimais")
         assertEquals(403, send("products/${village.id}/conversion", request, leader).first)
         val drafts = ok("products/${village.id}/conversion", request)
@@ -178,7 +174,7 @@ class ConversionFlowTest @Autowired constructor(
      * escolhida, aponta a linha para ela sem criar rascunho do Chalé; a ficha publicada da peça fica a mesma.
      */
     @Test fun aPublishedPartSheetIsChosenWithoutANewDraftOfThePart() {
-        val boardInput = listOf(PartInput(board.id, plate.id, plate = true))
+        val boardInput = listOf(yieldInput(board, 33))
         publish(village, Sheet(listOf(line(chalet, 3, listOf("Corte Laser", "Montagem"), 33, mapOf("Montagem" to 2))), emptyList()))
         publish(castle, Sheet(listOf(line(chalet, 1, listOf("Corte Laser", "Pintura"), 33, mapOf("Pintura" to 5))), emptyList()))
         val first = ok("products/${village.id}/conversion")["parts"][0]

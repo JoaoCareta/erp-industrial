@@ -44,31 +44,21 @@ data class ConversionProposal(val version: Int, val parts: List<PartProposal>, v
  */
 object Conversion {
     /**
-     * A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha, sem insumos, e os minutos por kit ÷ a
-     * quantidade, com a precisão cheia arredondada só no fim, nas duas casas do campo digitado (ADR 0016). A ficha antiga que
-     * só guarda as peças por corte leva o corte por peça para os minutos da etapa de corte, porque a ficha da peça conta o corte
-     * pelas peças por placa. Cada etapa mantém o setor e os parâmetros, com o tempo por peça; o material da etapa (por kit) vira
-     * insumo da peça "Consumido em" a etapa, por peça, nas quatro casas da quantidade de material (ADR 0018: 0,25 ÷ 3 dá
-     * 0,0833), porque a ficha da peça não tem material na etapa (D1). O mesmo material em duas etapas fica num insumo só, na
-     * primeira.
+     * A ficha da peça que a linha com roteiro vira: o roteiro da linha, sem insumos, e os minutos por kit ÷ a quantidade, com a
+     * precisão cheia arredondada só no fim, nas duas casas do campo digitado (ADR 0016). Cada etapa mantém o setor e os
+     * parâmetros, com o tempo por peça; o material da etapa (por kit) vira insumo da peça "Consumido em" a etapa, por peça, nas
+     * quatro casas da quantidade de material (ADR 0018: 0,25 ÷ 3 dá 0,0833), porque a ficha da peça não tem material na etapa
+     * (D1). O mesmo material em duas etapas fica num insumo só, na primeira.
      */
     fun partSheet(line: PieceLine): PartSheet {
         val quantity = line.quantity.toBigDecimal()
-        val minutes = line.stageMinutes.mapValues { perPiece(it.value, quantity) }
         val steps = line.steps.map { step ->
             step.copy(
                 parameters = step.parameters.filter { it.kind != ParameterKind.MATERIAL }
                     .map { if (it.kind == ParameterKind.TIME) it.timePerPiece(line.quantity) else it },
             )
         }
-        val inputs = stepInputs(line.steps, quantity)
-        val legacy = line.minutesPerCut?.takeIf { line.piecesPerPlate == null }
-        val capacity = line.cutCapacity()
-        if (legacy == null || capacity == null) {
-            return PartSheet(inputs, steps, minutes, line.thicknessMm, line.piecesPerPlate, line.minutesPerCut)
-        }
-        val cut = line.cuttingStep() to perPiece(legacy, capacity.toBigDecimal())
-        return PartSheet(inputs, steps, minutes + cut, line.thicknessMm)
+        return PartSheet(stepInputs(line.steps, quantity), steps, line.stageMinutes.mapValues { perPiece(it.value, quantity) })
     }
 
     /**
@@ -77,7 +67,7 @@ object Conversion {
      * campo, os minutos é que são divididos.
      */
     private fun StepParameter.timePerPiece(quantity: Int): StepParameter =
-        every?.toLong()?.times(quantity)?.takeIf { it <= SheetLimits.PIECES_PER_PLATE }?.let { copy(every = it.toInt()) }
+        every?.toLong()?.times(quantity)?.takeIf { it <= SheetLimits.PER_CYCLE }?.let { copy(every = it.toInt()) }
             ?: copy(minutes = minutes?.let { perPiece(it, quantity.toBigDecimal()) })
 
     /** O material das etapas da linha, por kit, como insumo por peça "Consumido em" a etapa; o repetido soma na primeira. */

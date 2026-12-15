@@ -201,15 +201,7 @@ class SubproductOrderFlowTest @Autowired constructor(
     private fun publishVillage() {
         val (chalet, house) = item(Kind.PART, "Chalé A Branca") to item(Kind.PART, "Casinha Branca")
         for ((part, perPlate) in listOf(chalet to 33, house to 49)) {
-            val input = listOf(PartInput(painted.id, plate.id, plate = true))
-            val sheet =
-                PartSheet(
-                    input,
-                    listOf(RouteStep("Corte Laser")),
-                    piecesPerPlate = perPlate,
-                    minutesPerCut = BigDecimal.valueOf(perPlate * 2L, 1),
-                )
-            val draft = parts.create(group, part.id, sheet)
+            val draft = parts.create(group, part.id, cutPart(painted, perPlate))
             parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
         }
         val kit = mapOf(

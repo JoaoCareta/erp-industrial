@@ -11,41 +11,21 @@ import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.materials
 import erp.shared.kernel.minutes
 import java.math.BigDecimal
-import java.math.MathContext
 import java.util.Locale
 import java.util.UUID
 
-/** Duas placas são cortadas juntas em cada ciclo do laser. */
-const val PLATES_PER_CUT = 2L
-
-private val cuttingNames = listOf("cort", "laser")
-
 /**
- * Linha de peça da ficha: quantidade por kit e, no formato antigo, roteiro em ordem, tempos por etapa e parâmetros de corte,
- * que calculam o tempo da etapa de corte pelo rendimento da placa. A linha sem roteiro é a peça pela ficha publicada dela
- * (composição, 4.1): etapas, corte, minutos e insumos vêm da ficha da peça. O tempo da etapa é a soma dos parâmetros de
- * tempo mais o [stageMinutes] das fichas antigas.
+ * Linha de peça da ficha: quantidade por kit e, no formato antigo, roteiro em ordem e tempos por etapa. A linha sem roteiro é a
+ * peça pela ficha publicada dela (composição, 4.1): etapas, minutos e insumos vêm da ficha da peça.
  */
 data class PieceLine(
     val partId: UUID,
     val quantity: Int,
     val steps: List<RouteStep> = emptyList(),
-    val thicknessMm: BigDecimal? = null,
-    val piecesPerPlate: Int? = null,
-    val piecesPerCut: Int? = null,
-    val minutesPerCut: BigDecimal? = null,
     val stageMinutes: Map<String, BigDecimal> = emptyMap(),
 ) {
-    /** Peças por ciclo de corte. Fichas antigas guardam só a capacidade por corte. */
-    fun cutCapacity(): Long? = piecesPerPlate?.toLong()?.times(PLATES_PER_CUT) ?: piecesPerCut?.toLong()
-
-    fun cuttingStep(): String = cuttingStep(steps)
-
-    /**
-     * Minutos por kit em cada etapa. Com os parâmetros de corte, a etapa de corte leva o tempo calculado pelo rendimento
-     * mais os parâmetros de tempo dela, e o [stageMinutes] antigo dela é ignorado.
-     */
-    fun minutesPerKit(): Map<String, BigDecimal> = routeMinutes(steps, stageMinutes, quantity.toBigDecimal(), cutCapacity(), minutesPerCut)
+    /** Minutos por kit em cada etapa. */
+    fun minutesPerKit(): Map<String, BigDecimal> = routeMinutes(steps, stageMinutes)
 
     /** [minutesPerKit] por peça: o tempo da linha vale para as [quantity] peças do kit. */
     fun minutesPerPiece(): Map<String, BigDecimal> =
@@ -58,61 +38,14 @@ data class PieceLine(
         ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size <= SheetLimits.STEPS) {
             "Peça $position: confira a quantidade e use de 1 a ${SheetLimits.STEPS} etapas"
         }
-        ensure(routed() || stageMinutes.isEmpty() && listOfNotNull(thicknessMm, piecesPerPlate, piecesPerCut, minutesPerCut).isEmpty()) {
-            "Peça $position: o roteiro e o corte vêm da ficha da peça"
-        }
+        ensure(routed() || stageMinutes.isEmpty()) { "Peça $position: o roteiro vem da ficha da peça" }
         requireRoute("Peça $position", steps, stageMinutes)
-        ensure(piecesPerCut == null || piecesPerCut.toLong() == piecesPerPlate?.toLong()?.times(PLATES_PER_CUT)) {
-            "O corte utiliza duas placas"
-        }
-        requireCut("Peça $position", thicknessMm, minutesPerCut, piecesPerPlate, piecesPerCut)
     }
 }
 
-/**
- * Etapa que recebe o tempo calculado pelo rendimento do corte: a primeira marcada pelo setor de corte a laser ([RouteStep.cutting]).
- * Sem marca (ficha antiga ou setor ainda não marcado), a primeira etapa cujo nome menciona corte ou laser, ou a primeira do roteiro.
- */
-internal fun cuttingStep(steps: List<RouteStep>): String = steps.firstOrNull { it.cutting }?.name
-    ?: steps.firstOrNull { step -> cuttingNames.any { step.name.contains(it, ignoreCase = true) } }?.name
-    ?: steps.first().name
-
-/**
- * Minutos de [quantity] peças em cada etapa: o [stageMinutes] antigo mais os parâmetros de tempo. Com [capacity] peças por corte de
- * [minutesPerCut], o corte é o calculado pelo rendimento mais os parâmetros de tempo dele, e o [stageMinutes] antigo dele é ignorado.
- */
-internal fun routeMinutes(
-    steps: List<RouteStep>,
-    stageMinutes: Map<String, BigDecimal>,
-    quantity: BigDecimal,
-    capacity: Long?,
-    minutesPerCut: BigDecimal?,
-): Map<String, BigDecimal> {
-    val times = steps.associate { it.name to (stageMinutes[it.name] ?: BigDecimal.ZERO) + it.minutes() }.toMutableMap()
-    if (capacity == null || minutesPerCut == null) return times
-    val cutting = cuttingStep(steps)
-    val calculated = minutesPerCut.multiply(quantity).divide(capacity.toBigDecimal(), MathContext.DECIMAL128)
-    times[cutting] = calculated + steps.first { it.name == cutting }.minutes()
-    return times
-}
-
-/** Parâmetros de corte de [owner] ("Peça 2", "Peça"): positivos, com teto e até seis casas. */
-internal fun requireCut(
-    owner: String,
-    thicknessMm: BigDecimal?,
-    minutesPerCut: BigDecimal?,
-    piecesPerPlate: Int?,
-    piecesPerCut: Int? = null,
-) {
-    val cut = listOfNotNull(thicknessMm, minutesPerCut, piecesPerPlate?.toBigDecimal(), piecesPerCut?.toBigDecimal())
-    ensure(cut.all { it.signum() > 0 }) { "$owner: parâmetros de corte devem ser positivos" }
-    ensure(
-        thicknessMm?.fits(SheetLimits.THICKNESS_MM) != false && minutesPerCut?.fits(SheetLimits.MINUTES) != false &&
-            (piecesPerPlate ?: 0) <= SheetLimits.PIECES_PER_PLATE,
-    ) {
-        "$owner: confira espessura, minutos por corte e peças por placa"
-    }
-}
+/** Minutos de cada etapa, por unidade da ficha: o [stageMinutes] das fichas antigas mais os parâmetros de tempo. */
+internal fun routeMinutes(steps: List<RouteStep>, stageMinutes: Map<String, BigDecimal>): Map<String, BigDecimal> =
+    steps.associate { it.name to (stageMinutes[it.name] ?: BigDecimal.ZERO) + it.minutes() }
 
 /** Consumo de matéria-prima por produto, na unidade de referência do material. */
 data class MaterialLine(val materialId: UUID, val unitId: UUID, val quantity: BigDecimal)
@@ -126,10 +59,9 @@ object SheetLimits {
     const val STEPS = 50
     const val INFO = 80
     const val PIECES_PER_KIT = 100_000
-    const val PIECES_PER_PLATE = 100_000
+    const val PER_CYCLE = 100_000
     val MINUTES = BigDecimal("100000")
     val NUMBER = BigDecimal("100000")
-    val THICKNESS_MM = BigDecimal("1000")
 }
 
 /**

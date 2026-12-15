@@ -1,5 +1,6 @@
 package erp
 
+import erp.engineering.adapters.SheetJson
 import erp.engineering.adapters.web.publishedVersion
 import erp.engineering.domain.PartVersion
 import erp.engineering.domain.PublicationSnapshot
@@ -55,7 +56,7 @@ class PublishedBodyTest {
     }
 
     private val domain = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
-        .keyedEnums().build()
+        .addModule(SheetJson().sheets()).keyedEnums().build()
 
     /** O corpo de uma Vila publicada antes da composição: roteiro e corte na linha da peça, a placa como material do produto. */
     private val beforeComposition =
@@ -71,8 +72,8 @@ class PublishedBodyTest {
             """"kind":"category","value":{"code":"MAD","name":"Madeira"}}}]}"""
 
     /**
-     * Composição, 4.6: o formato antigo é lido igual. Sem `partSheets`, a peça segue o roteiro e o corte da linha, e os
-     * materiais do kit são os do produto, com a quantidade gravada; a leitura da versão devolve o corpo como foi gravado.
+     * Composição, 4.6: o formato antigo é lido igual. Sem `partSheets`, a peça segue o roteiro da linha, com o corte dela já
+     * traduzido (ADR 0023), e os materiais do kit são os do produto, com a quantidade gravada; a leitura da versão devolve o corpo como foi gravado.
      */
     @Test fun theOldFormatWithRouteOnThePieceReadsTheSame() {
         val old = domain.readValue<PublicationSnapshot>(beforeComposition)

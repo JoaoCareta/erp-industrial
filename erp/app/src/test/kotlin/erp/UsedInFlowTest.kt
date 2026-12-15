@@ -104,10 +104,7 @@ class UsedInFlowTest @Autowired constructor(
         )
         val draft = subproducts.create(group, painted.id, made)
         subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
-        publishPart(
-            chalet,
-            PartSheet(listOf(PartInput(painted.id, plate.id, plate = true)), listOf(RouteStep("Corte Laser")), piecesPerPlate = 33),
-        )
+        publishPart(chalet, cutPart(painted, 33))
         publish(village, Sheet(listOf(PieceLine(chalet.id, 1)), listOf(MaterialLine(carton.id, box.id, BigDecimal.ONE))))
         val subproduct = "subproduct" to "Placa branca pintada"
         assertEquals(listOf(subproduct), usedIn(raw))

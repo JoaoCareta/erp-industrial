@@ -2017,9 +2017,7 @@ class ProductionOrderTest @Autowired constructor(
         val piece = PieceLine(
             wheel,
             2,
-            listOf(RouteStep("Corte"), RouteStep("Pintura")),
-            piecesPerPlate = 10,
-            minutesPerCut = 3.toBigDecimal(),
+            listOf(cutStep(3.toBigDecimal(), 10, "Corte"), RouteStep("Pintura")),
             stageMinutes = mapOf("Pintura" to "0.3".toBigDecimal()),
         )
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(piece), emptyList()))

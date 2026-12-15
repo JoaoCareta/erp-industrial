@@ -17,7 +17,7 @@ import java.util.UUID
 
 /**
  * Merge do #44 no #45: as etapas da ficha da peça e da de subproduto em registro. A etapa delas não leva Material (D1): o
- * material vai no insumo, com "Consumido em", ou na matéria-prima. O corte soma o calculado e os parâmetros Tempo (D4).
+ * material vai no insumo, com "Consumido em", ou na matéria-prima. Os parâmetros Tempo da etapa somam (D4).
  */
 @Tag("unit")
 class ItemSheetStepsTest {
@@ -28,13 +28,16 @@ class ItemSheetStepsTest {
         StepParameter(ParameterKind.MATERIAL, "Tinta", materialId = UUID.randomUUID(), unitId = plate, quantity = "1".toBigDecimal())
     private val color = StepParameter(ParameterKind.INFO, "Cor", text = "Branca")
 
-    /** O Chalé: 33 por placa, 57 min por corte (2 placas): 57 ÷ 66 por peça no corte, mais 0,5 min de ajuste. */
+    private val cut = time("57").copy(name = "Tempo de corte", every = 66)
+
+    /** O Chalé: 57 min a cada 66 peças no corte, mais 0,5 min de ajuste. */
     private val part = PartSheet(
-        listOf(PartInput(board, plate, plate = true)),
-        listOf(RouteStep("Corte Laser", "corte-laser", listOf(time("0.5"), color)), RouteStep("Limpeza", "pintura", listOf(time("0.4")))),
+        listOf(PartInput(board, plate, piecesPerUnit = 33, unitsPerCycle = 2)),
+        listOf(
+            RouteStep("Corte Laser", "corte-laser", listOf(cut, time("0.5"), color)),
+            RouteStep("Limpeza", "pintura", listOf(time("0.4"))),
+        ),
         mapOf("Corte Laser" to 9.toBigDecimal()),
-        piecesPerPlate = 33,
-        minutesPerCut = 57.toBigDecimal(),
     )
 
     @Test fun thePartStepTakesTimeAndInfoButNoMaterial() {
@@ -68,13 +71,11 @@ class ItemSheetStepsTest {
         assertEquals("Subproduto: a etapa Pintura não leva material; use a matéria-prima da ficha", refused.message)
     }
 
-    /** D4: no corte, o calculado (57 ÷ 66) mais o Tempo; o minuto antigo do corte (9) fica de fora, com parâmetros de corte. */
-    @Test fun theCuttingStepOfThePartAddsItsTimeToTheCalculatedCut() {
+    /** D4: os tempos da etapa somam, o do ciclo (57 ÷ 66) e o por peça, com o minuto antigo da etapa (9). */
+    @Test fun theTimesOfAStepOfThePartAddUp() {
         val minutes = part.minutesPerPiece()
-        val cut = 57.toBigDecimal().divide(66.toBigDecimal(), MathContext.DECIMAL128) + "0.5".toBigDecimal()
-        assertEquals(0, cut.compareTo(minutes.getValue("Corte Laser")))
+        val cutting = 57.toBigDecimal().divide(66.toBigDecimal(), MathContext.DECIMAL128) + "9.5".toBigDecimal()
+        assertEquals(0, cutting.compareTo(minutes.getValue("Corte Laser")))
         assertEquals(0, "0.4".toBigDecimal().compareTo(minutes.getValue("Limpeza")))
-        val uncut = part.copy(piecesPerPlate = null, minutesPerCut = null).minutesPerPiece()
-        assertEquals(0, "9.5".toBigDecimal().compareTo(uncut.getValue("Corte Laser")))
     }
 }

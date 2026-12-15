@@ -872,13 +872,13 @@ OPERADOR|GET /api/units/eduk/route-steps|403|e3b0c44298fc1c149afbf4c8996fb92427a
 LIDER|GET /api/units/eduk/route-steps|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/route-steps|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/route-steps|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/route-steps|200|fd2f864ae98587ebae06ef418f0f2adee21368a6c13d3783dfc8943d9e185b67|q=8
+ADMIN|GET /api/units/eduk/route-steps|200|9e3ad541f662d1dd542ad7a2d5358fb31fb6a37592951547f36e49266c6cd766|q=8
 ANONYMOUS|GET /api/units/birigui/route-steps|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/route-steps|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/route-steps|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 LIDER|GET /api/units/birigui/route-steps|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-REGIONAL|GET /api/units/birigui/route-steps|200|cd839b5c8770cc62e0ddee1fbe06ba54e33b111828ee7cd7615600840d27fda5|q=8
-GERENTE_BIRIGUI|GET /api/units/birigui/route-steps|200|cd839b5c8770cc62e0ddee1fbe06ba54e33b111828ee7cd7615600840d27fda5|q=8
+REGIONAL|GET /api/units/birigui/route-steps|200|dbba84b33ce813c7ac4e29bb281008453e1445f6ef70871949c493cac08f0b33|q=8
+GERENTE_BIRIGUI|GET /api/units/birigui/route-steps|200|dbba84b33ce813c7ac4e29bb281008453e1445f6ef70871949c493cac08f0b33|q=8
 ADMIN|GET /api/units/birigui/route-steps|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 ANONYMOUS|GET /api/units/eduk/sales|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/eduk/sales|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3

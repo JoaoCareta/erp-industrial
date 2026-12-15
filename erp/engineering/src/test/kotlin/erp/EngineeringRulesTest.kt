@@ -270,23 +270,18 @@ class EngineeringRulesTest {
         invalid { PublicationSnapshot.of(product, sheet.copy(pieces = emptyList()), ::lookup) }
     }
 
-    @Test fun draftTravelsWithEveryPieceAndItsCuttingParameters() {
+    @Test fun draftTravelsWithEveryPieceAndItsRoute() {
         val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
         val piece = PieceLine(
             id,
             2,
             listOf(RouteStep("Corte"), RouteStep("Pintura")),
-            "3".toBigDecimal(),
-            4,
-            8,
-            "1.5".toBigDecimal(),
             mapOf("Pintura" to "2".toBigDecimal()),
         )
         assertEquals(
             """{"id":"$id","revision":3,"sheet":{"pieces":[{"partId":"$id","quantity":2,"steps":""" +
-                """[{"name":"Corte","sectorId":null,"parameters":[],"cutting":false},""" +
-                """{"name":"Pintura","sectorId":null,"parameters":[],"cutting":false}],"thicknessMm":3,""" +
-                """"piecesPerPlate":4,"piecesPerCut":8,"minutesPerCut":1.5,"stageMinutes":{"Pintura":2}}],""" +
+                """[{"name":"Corte","sectorId":null,"parameters":[]},""" +
+                """{"name":"Pintura","sectorId":null,"parameters":[]}],"stageMinutes":{"Pintura":2}}],""" +
                 """"materials":[],"output":null,"productSteps":[]}}""",
             json.writeValueAsString(Draft(id, 3, Sheet(listOf(piece), emptyList()))),
         )

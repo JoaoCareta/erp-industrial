@@ -33,7 +33,7 @@ data class PartVersion(val version: Int, val snapshot: PartSnapshot)
 
 /**
  * Material do kit calculado da ficha: os nomes da publicação e a quantidade por kit, com a precisão cheia. No insumo com
- * rendimento (a placa do corte, por exemplo), [cuts] traz o ciclo de cada peça (composição, 5.3), e [loose] é só o resto.
+ * rendimento (a placa, por exemplo), [cuts] traz o ciclo de cada peça (composição, 5.3), e [loose] é só o resto.
  */
 data class KitMaterial(
     val names: MaterialNames,
@@ -116,7 +116,7 @@ data class PublicationSnapshot(
             val pieces = piece.quantity.toBigDecimal()
             part.sheet.inputs.zip(part.materials) { input, names ->
                 val consumed = part.sheet.consumed(input, pieces)
-                val cut = part.sheet.yieldOf(input)?.let { PublishedCut(piece.quantity, it.pieces, it.units) }
+                val cut = input.yields()?.let { PublishedCut(piece.quantity, it.pieces, it.units) }
                 cut?.let { KitMaterial(names, consumed, BigDecimal.ZERO, listOf(it)) } ?: KitMaterial(names, consumed)
             }
         }
