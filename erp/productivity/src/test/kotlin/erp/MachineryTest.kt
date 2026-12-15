@@ -3,10 +3,14 @@ package erp
 import erp.productivity.domain.Machine
 import erp.productivity.domain.Machinery
 import erp.productivity.domain.Maintenance
+import erp.productivity.domain.MaintenanceEntry
 import erp.productivity.domain.Preventive
+import erp.productivity.domain.RecordedMaintenance
 import erp.productivity.domain.Upkeep
 import erp.shared.kernel.DomainError
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -81,6 +85,7 @@ class MachineryTest {
         assertEquals(listOf(today.minusDays(14), done, today), upkeep(done).let { listOf(it.informed, it.lastDone, it.next) })
         assertEquals(0L, upkeep(done).dueIn)
         assertEquals(7L, upkeep(today).dueIn)
+        assertEquals(7, upkeep(today).everyDays)
         assertEquals(today.minusDays(14), upkeep(today.minusDays(30)).lastDone)
     }
 
@@ -90,7 +95,7 @@ class MachineryTest {
         val booth = Machine(UUID(0, 7), "Cabine", "extinto")
         val machines = Machinery(
             listOf(laser, booth),
-            listOf(lenses, filter),
+            listOf(filter, lenses),
             mapOf(filter.id to today),
         ).views(mapOf("corte" to "Corte"), today)
         assertEquals(listOf("Cabine" to null, "Laser 1" to "Corte"), machines.map { it.name to it.sector })
@@ -103,7 +108,33 @@ class MachineryTest {
         )
     }
 
+    /** A máquina de setor excluído, sem setor, só se altera por quem alcança a fábrica inteira. */
+    @Test fun whoConsultsActsOnlyWhereThePermissionReaches() {
+        val machines = Machinery(listOf(laser, laser.copy(sectorId = "extinto")), emptyList(), emptyMap())
+            .views(mapOf("corte" to "Corte"), today)
+        fun allowed(maintains: (String?) -> Boolean, edits: (String?) -> Boolean) =
+            machines.map { it.allowing(maintains, edits) }.map { it.canMaintain to it.canEdit }
+        assertEquals(listOf(true to false, false to true), allowed({ it == "corte" }, { it == null }))
+        assertEquals(listOf(false to false, false to false), machines.map { it.canMaintain to it.canEdit })
+    }
+
+    /** Estorna quem registra no setor da manutenção, e uma vez só. */
+    @Test fun aMaintenanceIsReversedOnceByWhoMaintainsItsSector() {
+        val entry = MaintenanceEntry(UUID(0, 3), today, "Laser 1", "corte", null, 90, "Feito", reversed = false)
+        fun reversible(row: MaintenanceEntry, sector: String) = row.maintainedIn { it == sector }.canReverse
+        assertTrue(reversible(entry, "corte"))
+        assertFalse(reversible(entry, "pintura"))
+        assertFalse(reversible(entry.copy(reversed = true), "corte"))
+        assertFalse(entry.canReverse)
+    }
+
+    @Test fun theAuditTellsWhichMaintenanceWasReversed() {
+        val recorded = RecordedMaintenance(maintenance(day = today.minusDays(1)), "corte", "Laser 1", reversed = false)
+        assertEquals("Manutenção de 2026-12-14, 90 min parada", recorded.reversalReason())
+    }
+
     @Test fun theMaintenanceHasADateTheStoppedTimeAndWhatWasDone() {
+        assertEquals(listOf(lenses.id, null), listOf(maintenance(), maintenance(preventive = null)).map { it.preventiveId })
         assertEquals("Lentes limpas", maintenance(note = " Lentes limpas ").note)
         assertEquals(listOf(0, 1440), listOf(maintenance(0), maintenance(1440)).map { it.stoppedMinutes })
         for (minutes in listOf(-1, 1441)) assertEquals("O tempo parada vai de 0 a 1.440 minutos", invalid { maintenance(minutes) })

@@ -71,7 +71,7 @@ class WorkedPeriod(
             produced.roundedTyped(0).longValueExact(),
             available?.let { percentOf(produced, it) },
             work.filter { timeOf(it).signum() == 0 }.sumOf { it.good },
-            activeDays.count { it !in hours[id].orEmpty() },
+            (activeDays - hours[id].orEmpty().keys).size,
         )
     }
 

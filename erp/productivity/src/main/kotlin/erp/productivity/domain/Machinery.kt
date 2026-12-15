@@ -82,7 +82,11 @@ data class MachineView(
     val preventives: List<Upkeep>,
     val canMaintain: Boolean = false,
     val canEdit: Boolean = false,
-)
+) {
+    /** A máquina para quem registra manutenção onde [maintains] alcança e cadastra onde [edits] alcança. */
+    fun allowing(maintains: (String?) -> Boolean, edits: (String?) -> Boolean) =
+        copy(canMaintain = maintains(sectorId), canEdit = edits(sectorId))
+}
 
 /** As máquinas em uso com as preventivas; [done] tem a manutenção não estornada mais recente de cada preventiva. */
 class Machinery(private val machines: List<Machine>, private val preventives: List<Preventive>, private val done: Map<UUID, LocalDate>) {

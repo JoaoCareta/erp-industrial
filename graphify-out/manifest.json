@@ -1290,9 +1290,9 @@
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/DomainJsonContractTest.kt": {
-    "mtime": 1797349662.0628533,
-    "seen": 1797361789.9918895,
-    "ast_hash": "dfc52d4a2461e2248bfafb40eaaf8222",
+    "mtime": 1797361837.1309183,
+    "seen": 1797362408.0322273,
+    "ast_hash": "95153749a479d7099fe7e1f60767be74",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/EngineeringTest.kt": {
@@ -5772,15 +5772,15 @@
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/application/MachineService.kt": {
-    "mtime": 1797355449.275596,
-    "seen": 1797361789.9922855,
-    "ast_hash": "a6da2cf66fbd416a8b353ef31cd2cf30",
+    "mtime": 1797362216.514546,
+    "seen": 1797362408.1016002,
+    "ast_hash": "f887ca039fdb386cb787db5dee023bc8",
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/application/MaintenanceService.kt": {
-    "mtime": 1797355194.1515906,
-    "seen": 1797361789.9922867,
-    "ast_hash": "fcded4c7b24b4d778b371fb00abf4257",
+    "mtime": 1797362216.5150468,
+    "seen": 1797362408.1016037,
+    "ast_hash": "bbb9c53d99683378685c65c3f7193363",
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/application/Ports.kt": {
@@ -5796,27 +5796,27 @@
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/domain/Machinery.kt": {
-    "mtime": 1797354349.5563884,
-    "seen": 1797361789.9922907,
-    "ast_hash": "901cae704c75fa955b52dc5bb97606ca",
+    "mtime": 1797362216.5125406,
+    "seen": 1797362408.102127,
+    "ast_hash": "42ab62fb2b57259e89c821ad72730edc",
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/domain/Maintenance.kt": {
-    "mtime": 1797354487.3147142,
-    "seen": 1797361789.9922922,
-    "ast_hash": "21616e14bd9679ba27c33d618272cd00",
+    "mtime": 1797362216.5130486,
+    "seen": 1797362408.1021297,
+    "ast_hash": "fb9da34e4c887d81dfb05874cfad68eb",
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/domain/WorkedPeriod.kt": {
-    "mtime": 1797360504.3356764,
-    "seen": 1797361789.9922934,
-    "ast_hash": "43374053fbb096adfc671198ed13d6bf",
+    "mtime": 1797362216.5135481,
+    "seen": 1797362408.102132,
+    "ast_hash": "1845f61997d68918004e23fea8529b75",
     "semantic_hash": ""
   },
   "erp/productivity/src/test/kotlin/erp/MachineryTest.kt": {
-    "mtime": 1797354364.870258,
-    "seen": 1797361789.9922943,
-    "ast_hash": "03930849d2b2acbd6b1994547be81a81",
+    "mtime": 1797362266.0901215,
+    "seen": 1797362408.1021338,
+    "ast_hash": "a5dc435288eb3f6240d9a63a2ea05d71",
     "semantic_hash": ""
   },
   "erp/productivity/src/test/kotlin/erp/WorkedPeriodTest.kt": {

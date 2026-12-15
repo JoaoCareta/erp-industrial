@@ -49,8 +49,7 @@ class MachineService(
         val views = Machinery(machines.machines(plant), machines.preventives(plant), maintenance.lastDone(plant))
             .views(known.associate { it.id to it.name }, today)
         return MachineBoard(
-            views.filter { open.reaches(it.sectorId) }
-                .map { it.copy(canMaintain = maintain.reaches(it.sectorId), canEdit = edit.reaches(it.sectorId)) },
+            views.filter { open.reaches(it.sectorId) }.map { it.allowing(maintain::reaches, edit::reaches) },
             known.filter { edit.allows(it.id) }.map { SectorOption(it.id, it.name) },
             today,
         )
