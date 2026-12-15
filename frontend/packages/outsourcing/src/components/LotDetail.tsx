@@ -3,6 +3,7 @@ import { orderNumber } from "@erp/production";
 import { counted } from "@erp/shared/domain/plural";
 import { formatDate, isoWeek } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
+import { displayInteger } from "@erp/shared/format/quantity";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
@@ -43,7 +44,7 @@ export function LotQuantities({
     <div key={label}>
       <dt>{label}</dt>
       <dd>
-        {value} <small>{unitOf(unit, value)}</small>
+        {displayInteger(value)} <small>{unitOf(unit, value)}</small>
       </dd>
     </div>
   ));

@@ -247,15 +247,36 @@ erp.outsourcing.domain.Dispatch
 erp.outsourcing.domain.ExternalLot
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","pieceIndex":7,"partner":"partner-a","date":"2026-11-20","quantity":7,"unitPrice":"7.25","unit":"piece","releasedOn":"2026-11-20","deliveries":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","returned":7,"lost":7,"note":"note-a","kitReceiptId":"9fa2e833-4d3e-377b-b4e9-48a4a0f7cc17"}],"supplements":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","quantity":7,"note":"note-a"}],"lotNumber":7,"releaseOnCompletion":true,"target":{"material":"68cb7ec4-c47f-3b3f-ad97-69eb2fe335f2","unit":"7b6a5caa-b5fe-3f54-a957-b7c897ccb4ec"},"stepIndex":7,"releaseEvent":"7e2c350a-f236-36a7-ac64-24af1cacd5d2","closure":"ad2344b9-d61e-37a2-867a-6d56ea0d081a","delivered":7,"pending":0,"serviceOnReturned":"50.75","withPartner":0}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","orderId":"8d917831-3202-3edd-a543-211c39bdd804","pieceIndex":3,"partner":"partner-b","date":"2026-11-21","quantity":3,"unitPrice":"3.50","unit":"kit","releasedOn":"2026-11-21","deliveries":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","returned":3,"lost":3,"note":"note-b","kitReceiptId":"3df7f6b6-30f6-30e3-9104-9ce89cf96841"}],"supplements":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","quantity":3,"note":"note-b"}],"lotNumber":3,"releaseOnCompletion":false,"target":{"material":"67c3aea1-20fa-356a-aae8-0a39067c0da3","unit":"65fbdff8-0a0b-3b58-8061-d8cc5acebeb8"},"stepIndex":3,"releaseEvent":"afdfc6b9-14f7-3c64-b074-3e6ca2330fb4","closure":"f4650902-3bd3-32a5-8f7d-ac7d8d4a1d22","delivered":3,"pending":0,"serviceOnReturned":"10.50","withPartner":0}
+erp.outsourcing.domain.LotPeriod
+  {"by":"release","from":"2026-11-20","until":"2026-11-20"}
+  {"by":"dispatch","from":"2026-11-21","until":"2026-11-21"}
+erp.outsourcing.domain.PartnerMovement
+  {"partner":"partner-a","unit":"piece","openLots":7,"moved":{"lots":7,"sent":7,"returned":7,"lost":7,"open":7},"payable":"7.25"}
+  {"partner":"partner-b","unit":"kit","openLots":3,"moved":{"lots":3,"sent":3,"returned":3,"lost":3,"open":3},"payable":"3.50"}
+erp.outsourcing.domain.PartnerRow
+  {"partner":"partner-a","totals":{"lots":7,"openLots":7,"pieces":{"lots":7,"sent":7,"returned":7,"lost":7,"open":7},"kits":{"lots":7,"sent":7,"returned":7,"lost":7,"open":7},"payable":"7.25"}}
+  {"partner":"partner-b","totals":{"lots":3,"openLots":3,"pieces":{"lots":3,"sent":3,"returned":3,"lost":3,"open":3},"kits":{"lots":3,"sent":3,"returned":3,"lost":3,"open":3},"payable":"3.50"}}
+erp.outsourcing.domain.PartnerStatement
+  {"partners":[{"partner":"partner-a","totals":{"lots":7,"openLots":7,"pieces":{"lots":7,"sent":7,"returned":7,"lost":7,"open":7},"kits":{"lots":7,"sent":7,"returned":7,"lost":7,"open":7},"payable":"7.25"}}],"total":{"lots":7,"openLots":7,"pieces":{"lots":7,"sent":7,"returned":7,"lost":7,"open":7},"kits":{"lots":7,"sent":7,"returned":7,"lost":7,"open":7},"payable":"7.25"}}
+  {"partners":[{"partner":"partner-b","totals":{"lots":3,"openLots":3,"pieces":{"lots":3,"sent":3,"returned":3,"lost":3,"open":3},"kits":{"lots":3,"sent":3,"returned":3,"lost":3,"open":3},"payable":"3.50"}}],"total":{"lots":3,"openLots":3,"pieces":{"lots":3,"sent":3,"returned":3,"lost":3,"open":3},"kits":{"lots":3,"sent":3,"returned":3,"lost":3,"open":3},"payable":"3.50"}}
+erp.outsourcing.domain.PartnerTotals
+  {"lots":7,"openLots":7,"pieces":{"lots":7,"sent":7,"returned":7,"lost":7,"open":7},"kits":{"lots":7,"sent":7,"returned":7,"lost":7,"open":7},"payable":"7.25"}
+  {"lots":3,"openLots":3,"pieces":{"lots":3,"sent":3,"returned":3,"lost":3,"open":3},"kits":{"lots":3,"sent":3,"returned":3,"lost":3,"open":3},"payable":"3.50"}
 erp.outsourcing.domain.PieceService
   {"pieceIndex":7,"stepIndex":7}
   {"pieceIndex":3,"stepIndex":3}
 erp.outsourcing.domain.ReturnTarget
   {"material":"68cb7ec4-c47f-3b3f-ad97-69eb2fe335f2","unit":"7b6a5caa-b5fe-3f54-a957-b7c897ccb4ec"}
   {"material":"67c3aea1-20fa-356a-aae8-0a39067c0da3","unit":"65fbdff8-0a0b-3b58-8061-d8cc5acebeb8"}
+erp.outsourcing.domain.Spelling
+  {"name":"name-a","latestLot":7}
+  {"name":"name-b","latestLot":3}
 erp.outsourcing.domain.Supplement
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","quantity":7,"note":"note-a"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","quantity":3,"note":"note-b"}
+erp.outsourcing.domain.UnitMovement
+  {"lots":7,"sent":7,"returned":7,"lost":7,"open":7}
+  {"lots":3,"sent":3,"returned":3,"lost":3,"open":3}
 erp.planning.domain.Capacity
   {"kits":7,"parts":[{"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","name":"name-a","perKit":7,"ready":7,"reserved":7,"free":7,"kits":7}]}
   {"kits":3,"parts":[{"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","name":"name-b","perKit":3,"ready":3,"reserved":3,"free":3,"kits":3}]}

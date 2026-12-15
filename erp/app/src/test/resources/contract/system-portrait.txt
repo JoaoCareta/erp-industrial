@@ -30,6 +30,8 @@ route|GET /api/units/{plant}/dashboard/current/stock-alerts|erp.dashboard.adapte
 route|GET /api/units/{plant}/dashboard/management/{metric}|erp.dashboard.adapters.web.DashboardController#management|auth=RequiresAction:dashboard.open+dashboard.data.management|unit=dashboard
 route|GET /api/units/{plant}/dashboard|erp.dashboard.adapters.web.DashboardController#events|auth=Authorizer|unit=dashboard
 route|GET /api/units/{plant}/outsourcing/orders|erp.outsourcing.adapters.web.OutsourcingController#choices|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
+route|GET /api/units/{plant}/outsourcing/partners|erp.outsourcing.adapters.web.OutsourcingController#partners|auth=RequiresAction:outsourcing.open|unit=outsourcing
+route|GET /api/units/{plant}/outsourcing/statement|erp.outsourcing.adapters.web.OutsourcingController#statement|auth=RequiresAction:outsourcing.open|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing/summary|erp.outsourcing.adapters.web.OutsourcingController#summary|auth=RequiresAction:outsourcing.open|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing/{key}|erp.outsourcing.adapters.web.OutsourcingController#shipment|auth=Authorizer|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing|erp.outsourcing.adapters.web.OutsourcingController#list|auth=Authorizer|unit=outsourcing
@@ -206,6 +208,7 @@ bean|jdbcMaterialReferenceRepository|erp.engineering.adapters.persistence.JdbcMa
 bean|jdbcMaterialWindows|erp.stock.adapters.persistence.JdbcMaterialWindows
 bean|jdbcOrders|erp.production.adapters.persistence.JdbcOrders
 bean|jdbcPartSheetRepository|erp.engineering.adapters.persistence.JdbcPartSheetRepository
+bean|jdbcPartners|erp.outsourcing.adapters.persistence.JdbcPartners
 bean|jdbcPersonPolicies|erp.access.adapters.persistence.JdbcPersonPolicies
 bean|jdbcPieceMovements|erp.stock.adapters.persistence.JdbcPieceMovements
 bean|jdbcPlantLockRepository|erp.access.adapters.persistence.JdbcPlantLockRepository
@@ -253,6 +256,7 @@ bean|partSheetController|erp.engineering.adapters.web.PartSheetController
 bean|partSheetService|erp.engineering.application.PartSheetService
 bean|partStockController|erp.stock.adapters.web.PartStockController
 bean|partStockService|erp.stock.application.PartStockService
+bean|partnerStatementService|erp.outsourcing.application.PartnerStatementService
 bean|pendingServiceQuery|erp.outsourcing.application.PendingServiceQuery
 bean|personAdministrationService|erp.access.application.PersonAdministrationService
 bean|personIdentity|erp.access.application.PersonIdentity
@@ -848,6 +852,8 @@ class|erp.engineering.domain.SubproductSnapshot
 class|erp.engineering.domain.SubproductSnapshot$Companion
 class|erp.outsourcing.adapters.persistence.JdbcExternalLots
 class|erp.outsourcing.adapters.persistence.JdbcExternalLotsKt
+class|erp.outsourcing.adapters.persistence.JdbcExternalLotsKt$WhenMappings
+class|erp.outsourcing.adapters.persistence.JdbcPartners
 class|erp.outsourcing.adapters.web.OutsourcingController
 class|erp.outsourcing.adapters.web.ReturnInput
 class|erp.outsourcing.adapters.web.ShipmentInput
@@ -864,9 +870,13 @@ class|erp.outsourcing.application.DispatchPiece
 class|erp.outsourcing.application.ExternalLotRepository
 class|erp.outsourcing.application.ExternalLotRepository$DefaultImpls
 class|erp.outsourcing.application.LotLabel
+class|erp.outsourcing.application.LotQuery
 class|erp.outsourcing.application.LotSummary
 class|erp.outsourcing.application.OutsourcedKits
 class|erp.outsourcing.application.OutsourcingService
+class|erp.outsourcing.application.OutsourcingServiceKt
+class|erp.outsourcing.application.PartnerRepository
+class|erp.outsourcing.application.PartnerStatementService
 class|erp.outsourcing.application.PendingBalance
 class|erp.outsourcing.application.PendingServiceQuery
 class|erp.outsourcing.application.Shipment
@@ -880,10 +890,25 @@ class|erp.outsourcing.domain.Dispatch$Companion
 class|erp.outsourcing.domain.ExternalLot
 class|erp.outsourcing.domain.ExternalLot$room$add$1
 class|erp.outsourcing.domain.ExternalLotKt
+class|erp.outsourcing.domain.LotPeriod
+class|erp.outsourcing.domain.LotPeriod$Companion
+class|erp.outsourcing.domain.PartnerMovement
+class|erp.outsourcing.domain.PartnerRow
+class|erp.outsourcing.domain.PartnerStatement
+class|erp.outsourcing.domain.PartnerStatement$Companion
+class|erp.outsourcing.domain.PartnerStatement$Companion$of$$inlined$compareBy$1
+class|erp.outsourcing.domain.PartnerTotals
+class|erp.outsourcing.domain.PartnerTotals$Companion
+class|erp.outsourcing.domain.Partners
+class|erp.outsourcing.domain.Partners$special$$inlined$sortedByDescending$1
+class|erp.outsourcing.domain.PeriodOf
+class|erp.outsourcing.domain.PeriodOf$Companion
 class|erp.outsourcing.domain.PieceService
 class|erp.outsourcing.domain.ReturnTarget
 class|erp.outsourcing.domain.ReturnTarget$Companion
+class|erp.outsourcing.domain.Spelling
 class|erp.outsourcing.domain.Supplement
+class|erp.outsourcing.domain.UnitMovement
 class|erp.planning.adapters.web.PlanningController
 class|erp.planning.adapters.web.SeparateKits
 class|erp.planning.api.AssemblyOption

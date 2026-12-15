@@ -51,6 +51,8 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
             "/api/units/birigui/production-orders",
             "/api/units/birigui/stock/materials",
             "/api/units/birigui/outsourcing",
+            "/api/units/birigui/outsourcing/partners",
+            "/api/units/birigui/outsourcing/statement",
             "/api/units/birigui/dashboard?from=2026-01-01&until=2026-01-02",
             "/api/units/birigui/user-administration",
             "/api/units/birigui/user-administration/people",

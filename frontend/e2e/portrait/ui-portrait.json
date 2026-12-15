@@ -105,13 +105,18 @@
       "outsourcing": {
         "headings": [
           "Detalhe do lote",
+          "Resumo por terceiro",
           "Serviços de terceiros",
           "Terceiros"
         ],
         "buttons": [],
         "columns": [],
         "fields": [
-          "Pesquisar OS, peça ou terceiro"
+          "Até",
+          "De",
+          "Período de",
+          "Pesquisar OS, peça ou terceiro",
+          "Terceiro"
         ]
       },
       "purchases": {
@@ -312,13 +317,18 @@
       "outsourcing": {
         "headings": [
           "Detalhe do lote",
+          "Resumo por terceiro",
           "Serviços de terceiros",
           "Terceiros"
         ],
         "buttons": [],
         "columns": [],
         "fields": [
-          "Pesquisar OS, peça ou terceiro"
+          "Até",
+          "De",
+          "Período de",
+          "Pesquisar OS, peça ou terceiro",
+          "Terceiro"
         ]
       },
       "sales": {

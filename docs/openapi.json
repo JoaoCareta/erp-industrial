@@ -4976,6 +4976,10 @@
             }
           },
           {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Busca por OS, lote, peça ou terceiro, até 100 caracteres"},
+          {"name": "partner", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Terceiro inteiro, sem diferenciar caixa nem acento"},
+          {"name": "by", "in": "query", "required": false, "schema": {"type": "string", "enum": ["release", "dispatch"], "default": "dispatch"}, "description": "Dia que o período conta: liberação para pagamento ou envio ao terceiro"},
+          {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data inicial; sem ela, desde o primeiro lote"},
+          {"name": "until", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data final; sem ela, até o último lote"},
           {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
@@ -6027,6 +6031,42 @@
           "409": {
             "description": "Conflito de saldo, chave ou revisão"
           }
+        }
+      }
+    },
+    "/api/units/{plant}/outsourcing/partners": {
+      "get": {
+        "summary": "Terceiros já usados nas remessas",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}
+          },
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão na fábrica"}
+        }
+      }
+    },
+    "/api/units/{plant}/outsourcing/statement": {
+      "get": {
+        "summary": "Resumo por terceiro: o que foi e voltou e quanto pagar no período",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "by", "in": "query", "required": false, "schema": {"type": "string", "enum": ["release", "dispatch"], "default": "dispatch"}, "description": "Dia que o período conta: liberação para pagamento ou envio ao terceiro"},
+          {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data inicial; sem ela, desde o primeiro lote"},
+          {"name": "until", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data final; sem ela, até o último lote"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PartnerStatement"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão na fábrica"}
         }
       }
     },
@@ -8347,6 +8387,49 @@
           "items",
           "next"
         ]
+      },
+      "PartnerStatement": {
+        "type": "object",
+        "description": "Uma linha por terceiro com lote no período ou com serviço em aberto hoje, e o total de todos",
+        "properties": {
+          "partners": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partner": {"type": "string"},
+                "totals": {"$ref": "#/components/schemas/PartnerTotals"}
+              },
+              "required": ["partner", "totals"]
+            }
+          },
+          "total": {"$ref": "#/components/schemas/PartnerTotals"}
+        },
+        "required": ["partners", "total"]
+      },
+      "PartnerTotals": {
+        "type": "object",
+        "description": "Peças e kits separados, nulos sem lote no período nem em aberto; payable é nulo sem ver custos e preços",
+        "properties": {
+          "lots": {"type": "integer", "format": "int64"},
+          "openLots": {"type": "integer", "format": "int64"},
+          "pieces": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/UnitMovement"}]},
+          "kits": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/UnitMovement"}]},
+          "payable": {"type": "string", "nullable": true}
+        },
+        "required": ["lots", "openLots", "pieces", "kits", "payable"]
+      },
+      "UnitMovement": {
+        "type": "object",
+        "description": "Do período: lotes, enviadas com os complementos, devolvidas e perdas; open é o pendente de hoje",
+        "properties": {
+          "lots": {"type": "integer", "format": "int64"},
+          "sent": {"type": "integer", "format": "int64"},
+          "returned": {"type": "integer", "format": "int64"},
+          "lost": {"type": "integer", "format": "int64"},
+          "open": {"type": "integer", "format": "int64"}
+        },
+        "required": ["lots", "sent", "returned", "lost", "open"]
       },
       "LotSummary": {
         "type": "object",
