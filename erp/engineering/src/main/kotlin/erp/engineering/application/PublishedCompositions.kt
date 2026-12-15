@@ -19,7 +19,7 @@ import java.util.UUID
 
 /**
  * A composição publicada para Custos: a última ficha de cada subproduto e de cada peça, com os nomes e as unidades da
- * publicação, por unidade do subproduto e por peça. A placa do corte vira a fração de uma peça (1/33), cheia, para a conta.
+ * publicação, por unidade do subproduto e por peça. O insumo com rendimento vira a fração de uma peça (1/33), cheia, para a conta.
  * O kit vem da versão do produto, com a ficha de cada peça congelada nela.
  */
 @Service

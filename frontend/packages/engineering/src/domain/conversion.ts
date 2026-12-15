@@ -1,7 +1,7 @@
 import type { components } from "@erp/shared/api/schema";
 import { editPart, toPartSheet, withPartRoute, type EditablePart } from "./part";
 import { minutesText } from "./cycle";
-import { normalizeSteps, stepMinutes } from "./sheet";
+import { normalizeSteps, stepMinutes, type RouteSector } from "./sheet";
 
 /** A proposta da conversão do produto no formato antigo para as fichas das peças (composição, 4.7). */
 export type ConversionProposal = components["schemas"]["ConversionProposal"];
@@ -15,11 +15,11 @@ export type Conversion = { version: number; parts: ConvertingPart[]; direct: str
 
 /**
  * Começa pela primeira opção de cada peça (a ficha publicada, se houver; senão o roteiro desta ficha, sem insumos) e com
- * todos os itens mantidos diretos.
+ * todos os itens mantidos diretos. A etapa sem setor entra no dos [sectors] com o nome dela, como no rascunho da peça.
  */
-export const startConversion = (proposal: ConversionProposal): Conversion => ({
+export const startConversion = (proposal: ConversionProposal, sectors: RouteSector[] = []): Conversion => ({
   version: proposal.version,
-  parts: proposal.parts.map((part) => ({ proposal: part, route: 0, editor: editPart(part.sheet) })),
+  parts: proposal.parts.map((part) => ({ proposal: part, route: 0, editor: editPart(part.sheet, sectors) })),
   direct: proposal.materials.map((material) => material.materialId),
 });
 
@@ -52,9 +52,9 @@ export const routeText = (sheet: ProposedSheet): string =>
     .join(" → ");
 
 /** Troca o roteiro da peça pelo de [routeOptions] na posição [route]; os insumos ficam. */
-export function chooseRoute(part: ConvertingPart, route: number): ConvertingPart {
+export function chooseRoute(part: ConvertingPart, route: number, sectors: RouteSector[] = []): ConvertingPart {
   const { sheet } = routeOptions(part.proposal)[route];
-  return { ...part, route, editor: withPartRoute(part.editor, editPart(sheet).route) };
+  return { ...part, route, editor: withPartRoute(part.editor, editPart(sheet, sectors).route) };
 }
 
 /** Mantém o item no produto ou o tira, para entrar nos insumos de alguma peça. */

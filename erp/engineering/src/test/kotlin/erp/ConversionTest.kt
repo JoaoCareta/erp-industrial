@@ -101,7 +101,8 @@ class ConversionTest {
 
     /**
      * A proposta lista só as peças com roteiro na linha. De outros produtos entram os roteiros diferentes da mesma peça, um
-     * de cada; o igual, o da peça já pela ficha dela e o do próprio produto ficam de fora. Os itens diretos vêm com os nomes.
+     * de cada; o igual, também o de mesmo tempo por peça noutro ciclo, o da peça já pela ficha dela e o do próprio produto ficam
+     * de fora. Os itens diretos vêm com os nomes.
      */
     @Test fun theProposalShowsTheRoutedPartsTheOtherRoutesAndTheDirectItems() {
         val snapshot = published(village, old)
@@ -109,12 +110,15 @@ class ConversionTest {
             steps = listOf(cut(22), RouteStep("Pintura")),
             stageMinutes = mapOf("Pintura" to 6.toBigDecimal()),
         )
+        val twice = cut(44).let { step -> step.copy(parameters = step.parameters.map { it.copy(minutes = "13.2".toBigDecimal()) }) }
+        val doubled = routed.copy(steps = listOf(twice, RouteStep("Montagem")))
         val (castle, twin, newer, again) = listOf("Castelo", "Gêmeo", "Novo", "Castelo 2").map { product(it.take(3), it) }
         val others = listOf(
             4 to published(castle, Sheet(listOf(painting), emptyList())),
             1 to published(twin, Sheet(listOf(routed), emptyList())),
             2 to published(newer, Sheet(listOf(PieceLine(chalet.id, 1)), emptyList())),
             3 to published(again, Sheet(listOf(painting), emptyList())),
+            5 to published(product("DOB", "Dobro"), Sheet(listOf(doubled), emptyList())),
             7 to snapshot,
         )
         val proposal = Conversion.propose(snapshot, 7, others, emptyMap())

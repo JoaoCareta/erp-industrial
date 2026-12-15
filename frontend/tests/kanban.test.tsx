@@ -434,16 +434,16 @@ test("o apontamento mostra tempo, material previsto, informativos e números da 
   expect(read("Furos").textContent).toBe("0");
 });
 
-test("o tempo a cada N peças aparece no cartão já dividido, o previsto e o por peça", async () => {
+test("o tempo a cada N peças aparece no cartão já dividido, o previsto com duas casas e o por peça", async () => {
   const parameters = [{ kind: "time", name: "Tempo de corte", minutes: 114, every: 98 }];
-  const step = { ...initial.pieces[0].steps[0], available: "98", parameters };
+  const step = { ...initial.pieces[0].steps[0], available: "6", parameters };
   const piece = { ...initial.pieces[0], total: "300", steps: [step, initial.pieces[0].steps[1]] };
   const work = { ...initial, quantity: 150, pieces: [piece] };
   portal((path) => (path === board ? [work] : work));
   await click("Kanban");
   await click(cut);
   const time = (await screen.findByText("Tempo de corte")).nextSibling;
-  expect(time?.textContent).toBe("57 min previstos (0,5816 min por peça)");
+  expect(time?.textContent).toBe("3,49 min previstos (0,5816 min por peça)");
 });
 
 /**

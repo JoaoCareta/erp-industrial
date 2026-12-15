@@ -208,8 +208,15 @@ test("o Tempo vale por peça ou a cada N peças, e a conta aparece ao lado do ca
   const parameters = [{ kind: "time", name: "Tempo de corte", minutes: 120, every: 474 }];
   const steps = [{ name: "Corte a Laser", sectorId: "corte", parameters }];
   expect(write).toHaveBeenCalledWith("parts/chale/drafts", "POST", expect.objectContaining({ steps }));
-  // Os minutos apagados guardam o "a cada" digitado; sem os dois, o parâmetro sai da etapa.
+  const minutes = screen.getByLabelText<HTMLInputElement>("Tempo de corte (min)");
+  const group = screen.getByText("Parâmetros de Corte a Laser").closest("details");
+  // Os minutos apagados guardam o "a cada" digitado e passam a ser pedidos, mesmo com os parâmetros recolhidos.
   change("Tempo de corte (min)", "");
+  if (group) group.open = false;
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect([write.mock.calls.length, minutes.validity.valueMissing, group?.open]).toEqual([1, true, true]);
   expect(screen.getByLabelText<HTMLInputElement>(EVERY).value).toBe("474");
   expect(screen.queryByText(/^= .* por peça$/)).toBeNull();
 });

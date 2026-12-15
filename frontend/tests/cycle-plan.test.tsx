@@ -36,9 +36,27 @@ it("contabiliza somente as etapas com tempo por ciclo", () => {
     { name: "Montagem final", quantity: 1, steps: [{ name: "Embalagem" }, { name: "Corte da caixa" }] },
   ];
   const view = render(<CyclePlanner pieces={pieces} />);
-  expect(within(view.container).queryByText("Montagem final")).toBeNull();
+  expect(within(view.container).queryByText(/Montagem final/)).toBeNull();
   view.rerender(<CyclePlanner pieces={[pieces[1]]} />);
   expect(within(view.container).getByText("Esta ficha não tem tempo por ciclo.")).toBeTruthy();
+});
+
+it("a peça que passa pela etapa sem tempo por ciclo aparece fora do total", () => {
+  const step = (minutes?: number) => ({
+    name: "corte laser",
+    parameters: minutes ? [{ kind: "time" as const, name: "Tempo", minutes }] : [],
+  });
+  const pieces = [
+    cutPiece("Casinha", 2, 57, 98),
+    { name: "Chalé", quantity: 1, steps: [step(), { name: "Limpeza" }] },
+    { name: "Telhado", quantity: 1, steps: [step(2)] },
+    { name: "Caixa", quantity: 1, steps: [{ name: "Limpeza" }] },
+  ];
+  const view = render(<CyclePlanner pieces={pieces} />);
+  const planner = within(view.container);
+  expect(planner.getByText("Sem tempo por ciclo, fora do total: Chalé, Telhado.")).toBeTruthy();
+  view.rerender(<CyclePlanner pieces={[pieces[0], pieces[3]]} />);
+  expect(planner.queryByText(/fora do total/)).toBeNull();
 });
 
 it("recalcula ciclos inteiros por peça nos limites do ciclo", () => {

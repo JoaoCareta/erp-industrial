@@ -11,7 +11,7 @@ type Props = { name: string; saved: StepParameter | undefined; set: (value: Fiel
 
 /**
  * O campo Tempo do setor: os minutos e a cada quantas peças eles valem (vazio, 1). A conta por peça fica ao lado, para o
- * "a cada" esquecido aparecer na hora. O campo só sai da etapa com os dois vazios.
+ * "a cada" esquecido aparecer na hora. O campo só sai da etapa com os dois vazios; "a cada" sem minutos os pede.
  */
 export function TimeField({ name, saved, set }: Readonly<Props>) {
   const { per } = useContext(StepUnit);
@@ -21,7 +21,12 @@ export function TimeField({ name, saved, set }: Readonly<Props>) {
   return (
     <div className="cycle-fields">
       <label>
-        {label} (min) <NumberInput value={time.minutes} onNumber={(minutes) => keep({ ...time, minutes })} />
+        {label} (min){" "}
+        <NumberInput
+          required={time.every !== undefined}
+          value={time.minutes}
+          onNumber={(minutes) => keep({ ...time, minutes })}
+        />
       </label>
       <IntegerInput
         label="a cada"

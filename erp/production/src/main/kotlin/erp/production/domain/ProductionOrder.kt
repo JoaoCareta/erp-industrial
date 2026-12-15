@@ -53,8 +53,8 @@ data class MaterialAvailability(
 data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus, val remaining: Int)
 
 /**
- * Linha de material da ficha publicada, antes de multiplicar pelo lote. Na placa do corte das peças (composição, decisão 2),
- * [cuts] traz o corte de cada peça e [loosePerKit] só a parte que não é placa do corte; nos demais, [loosePerKit] é [perKit].
+ * Linha de material da ficha publicada, antes de multiplicar pelo lote. No insumo com rendimento das peças (composição,
+ * decisão 2), [cuts] traz o ciclo de cada peça e [loosePerKit] só a parte sem rendimento; nos demais, [loosePerKit] é [perKit].
  */
 data class MaterialNeed(
     val materialId: UUID,
@@ -367,7 +367,7 @@ data class ProductionOrder(
 
         /**
          * Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque: a fração por
-         * kit × os kits e, na placa do corte, as placas inteiras de cada peça (composição, decisão 2).
+         * kit × os kits e, no insumo com rendimento, os ciclos inteiros de cada peça (composição, decisão 2).
          */
         fun materials(needs: List<MaterialNeed>, quantity: Int): List<OrderMaterial> = needs.groupBy { it.materialId }.map { (_, lines) ->
             val first = lines.first()

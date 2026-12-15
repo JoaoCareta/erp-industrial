@@ -93,7 +93,15 @@ export function SheetLineFields({ item, legend, all, focus, replace, remove, onC
       <QuantityInput item={item} replace={replace} />
       {piece ? (
         isRouted(item) && (
-          <PieceRouteFields piece={item} update={(next) => replace(lineRoute(next))} all={all} onCatalog={onCatalog} />
+          <>
+            <p>Os tempos desta linha são por kit: se mudar a quantidade por kit, confira-os.</p>
+            <PieceRouteFields
+              piece={item}
+              update={(next) => replace(lineRoute(next))}
+              all={all}
+              onCatalog={onCatalog}
+            />
+          </>
         )
       ) : (
         <span className="sheet-line-unit">{all.unit.find((u) => u.id === item.unitId)?.value.code}</span>

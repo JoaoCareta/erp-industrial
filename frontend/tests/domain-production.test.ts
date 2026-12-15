@@ -31,6 +31,7 @@ import {
   closureDefaults,
   closureLeftover,
   closureLosses,
+  cutRounding,
   initialChoice,
   quantityDifference,
   lotUnit,
@@ -146,6 +147,22 @@ test("intenção de conferência", () => {
 });
 
 describe("ordem de produção", () => {
+  test("a nota do necessário diz de quantas em quantas sai; com ciclos diferentes, só que é por ciclo inteiro", () => {
+    const uses = (...cycles: number[]) =>
+      cycles.map((platesPerCut) => ({
+        inputs: [{ materialId: "mdf", step: "Corte", piecesPerPlate: 9, platesPerCut }],
+      }));
+    const note = (...cycles: number[]) =>
+      cutRounding({ quantity: 1, pieces: uses(...cycles) } as unknown as Order, {
+        materialId: "mdf",
+        name: "MDF",
+        unitCode: "PL",
+        perKit: "0.5",
+        required: "7",
+      });
+    expect(note(2, 2)).toBe("Necessário arredondado: sai de 2 em 2 PL.");
+    expect(note(2, 5)).toBe("Necessário arredondado para ciclos inteiros de cada peça.");
+  });
   test("rótulos e unidade do lote", () => {
     expect(statusLabels).toEqual({ draft: "Rascunho", released: "Liberada", closed: "Encerrada" });
     expect(lotUnit({ output: { unitCode: "kg" }, partial: true })).toBe("kg");

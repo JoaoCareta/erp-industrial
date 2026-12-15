@@ -14,8 +14,10 @@ export type CycleRow = {
   cycles: bigint;
   minutes: number;
 };
-/** Uma etapa com tempo por ciclo: as cargas e o total dela. */
-export type CycleStage = { step: string; rows: CycleRow[]; minutes: number };
+/** Uma etapa com tempo por ciclo: as cargas, o total delas e as peças que passam pela etapa fora desse total. */
+export type CycleStage = { step: string; rows: CycleRow[]; minutes: number; outside: string[] };
+
+const key = (step: string) => step.toLocaleLowerCase("pt-BR");
 
 /** A carga do tempo [p]: a peça roda os próprios ciclos completos, inclusive o último, parcialmente ocupado. */
 function cycleRow(piece: CyclePiece, kits: number, p: StepParameter): CycleRow[] {
@@ -33,17 +35,19 @@ function cycleRow(piece: CyclePiece, kits: number, p: StepParameter): CycleRow[]
  * diferenciar maiúsculas. Os totais não se somam: cada etapa roda nas máquinas dela.
  */
 export function cycleStages(pieces: CyclePiece[], kits: number): CycleStage[] {
-  const stages = new Map<string, CycleStage>();
+  const stages = new Map<string, Omit<CycleStage, "outside">>();
   for (const piece of pieces)
     for (const { name: step, parameters = [] } of piece.steps)
       for (const row of parameters.flatMap((p) => cycleRow(piece, kits, p))) {
-        const key = step.toLocaleLowerCase("pt-BR");
-        const stage = stages.get(key) ?? { step, rows: [], minutes: 0 };
+        const stage = stages.get(key(step)) ?? { step, rows: [], minutes: 0 };
         stage.rows.push(row);
         stage.minutes += row.minutes;
-        stages.set(key, stage);
+        stages.set(key(step), stage);
       }
-  return [...stages.values()];
+  return [...stages].map(([name, stage]) => {
+    const through = pieces.filter((piece) => piece.steps.some((step) => key(step.name) === name));
+    return { ...stage, outside: through.filter((p) => stage.rows.every((r) => r.piece !== p)).map((p) => p.name) };
+  });
 }
 
 export function validLot(text: string): number | null {

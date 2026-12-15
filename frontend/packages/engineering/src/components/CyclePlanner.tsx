@@ -27,7 +27,7 @@ function Row({
   );
 }
 
-function Load({ stage: { step, rows, minutes } }: Readonly<{ stage: CycleStage }>) {
+function Load({ stage: { step, rows, minutes, outside } }: Readonly<{ stage: CycleStage }>) {
   return (
     <>
       <div className="industrial-table">
@@ -51,6 +51,7 @@ function Load({ stage: { step, rows, minutes } }: Readonly<{ stage: CycleStage }
         {format.format(minutes)} min · {Math.floor(minutes / MINUTES_PER_HOUR)} h{" "}
         {format.format(minutes % MINUTES_PER_HOUR)} min
       </output>
+      {outside.length > 0 && <p>Sem tempo por ciclo, fora do total: {outside.join(", ")}.</p>}
     </>
   );
 }

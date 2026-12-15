@@ -21,6 +21,8 @@ type Props = {
 };
 
 const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
+/** O tempo previsto do cartão, com as duas casas do minuto digitado: o "a cada" raramente divide exato. */
+const total = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 /** O tempo por unidade, com as quatro casas que a ficha mostra ao lado do campo. */
 const perUnit = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 
@@ -36,7 +38,7 @@ function value(parameter: StepParameter, card: Omit<Props, "parameters">): strin
   if (parameter.kind === "time") {
     const each = perUnit.format(plannedMinutes(parameter, 1, perKit));
     return (
-      decimal.format(plannedMinutes(parameter, cardQuantity, perKit)) +
+      total.format(plannedMinutes(parameter, cardQuantity, perKit)) +
       " min previstos (" +
       each +
       " min por " +

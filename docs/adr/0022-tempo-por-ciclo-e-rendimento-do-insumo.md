@@ -9,9 +9,9 @@ O bloco fixo "Cálculo do corte a laser" faz três contas que os campos do setor
 ## Decisão
 
 - **O Tempo ganha "a cada".** `StepParameter.every: Int?`: 120 min a cada 474 peças. Vazio vale 1, e todo Tempo que já existe continua igual. `StepParameter.minutesEach()` é a única divisão, em `DECIMAL128`; `RouteStep.minutes()` a soma. Vale em qualquer setor e nas três fichas, na unidade da ficha (peça, unidade do subproduto, kit). A publicação por kit multiplica só os minutos.
-- **O insumo da peça ganha o rendimento.** `PartInput.piecesPerUnit` (1 PL rende 237 peças) no lugar de `perPiece`, e `PartInput.unitsPerCycle` (sai de 2 em 2; vazio, 1). `consumed`, `published` e `kitMaterials` só perguntam a `PartSheet.yieldOf`, então a reserva, a baixa, o custo e a prévia dão o mesmo número.
+- **O insumo da peça ganha o rendimento.** `PartInput.piecesPerUnit` (1 PL rende 237 peças) no lugar de `perPiece`, e `PartInput.unitsPerCycle` (sai de 2 em 2; vazio, 1). `consumed`, `published` e `kitMaterials` só perguntam a `PartInput.yields()`, então a reserva, a baixa, o custo e a prévia dão o mesmo número.
 - **A Produção não muda.** A OS já recebia o rendimento de cada insumo (`PublishedInput.piecesPerPlate` e `platesPerCut`); o digitado chega pelos mesmos campos.
-- **Os três números são inteiros de 1 a 100.000** (`SheetLimits.PIECES_PER_PLATE`), na tela e na API. O leitor de JSON passou a recusar número quebrado em campo inteiro (`ACCEPT_FLOAT_AS_INT` desligado no `ValueJson`): antes, 4.5 virava 4 sem aviso, em qualquer rota.
+- **Os três números são inteiros de 1 a 100.000** (`SheetLimits.PER_CYCLE`), na tela e na API. O leitor de JSON passou a recusar número quebrado em campo inteiro (`ACCEPT_FLOAT_AS_INT` desligado no `ValueJson`): antes, 4.5 virava 4 sem aviso, em qualquer rota.
 - **A tela mostra a conta ao lado**: "= 0,2532 min por peça", "= 0,0042 PL por peça". É o que denuncia o "a cada" esquecido: "= 120 min por peça".
 - **O "Planejamento laser" vira "Planejamento por ciclo"** (`cyclePlan.ts`): uma linha por Tempo com "a cada"; uma tabela e um total por etapa, nunca somados.
 

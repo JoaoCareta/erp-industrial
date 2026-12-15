@@ -144,12 +144,12 @@ function MaterialFields(group: Readonly<GroupProps>) {
   );
 }
 
-/** Os campos que o setor da etapa cadastrou (Permissões › Setores). */
+/** Os campos que o setor da etapa cadastrou (Permissões › Setores); recolhidos, reabrem quando o navegador recusa um deles. */
 export function SectorFields({ sector, ...group }: Readonly<Props>) {
   if (!sector) return <p>Escolha o setor para ver os parâmetros da etapa.</p>;
   const fields = sector.parameters;
   return (
-    <details open>
+    <details open onInvalidCapture={(e) => (e.currentTarget.open = true)}>
       <summary>Parâmetros de {sector.name}</summary>
       <SimpleFields {...group} fields={fields.filter((field) => field.kind !== "material")} />
       <MaterialFields {...group} fields={fields.filter((field) => field.kind === "material")} />

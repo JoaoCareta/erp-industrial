@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
 import { decimalFromNumber } from "@erp/shared/domain/decimal";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -20,6 +20,7 @@ import {
   type ConvertingPart,
 } from "../domain/conversion";
 import { PartEditor } from "./PartEditor";
+import { SectorSteps } from "./SectorSteps";
 import type { Run } from "./useRun";
 
 type Props = {
@@ -34,6 +35,7 @@ type Material = ConversionProposal["materials"][number];
 
 /** Os roteiros da peça lado a lado, quando outro produto a faz de outro jeito. */
 function RouteChoices({ part, change }: Readonly<{ part: ConvertingPart; change: (part: ConvertingPart) => void }>) {
+  const sectors = useContext(SectorSteps);
   const options = routeOptions(part.proposal);
   if (options.length === 1) return null;
   return (
@@ -45,7 +47,7 @@ function RouteChoices({ part, change }: Readonly<{ part: ConvertingPart; change:
             type="radio"
             name={"route-" + part.proposal.partId}
             checked={part.route === index}
-            onChange={() => change(chooseRoute(part, index))}
+            onChange={() => change(chooseRoute(part, index, sectors))}
           />
           <strong>{option.label}</strong> <span>{routeText(option.sheet)}</span>
         </label>
@@ -85,11 +87,12 @@ function MaterialChoice({
 export function ConversionPanel({ product, all, run, close, done, onCatalog }: Readonly<Props>) {
   const api = useApi();
   const read = useRead<ConversionProposal>(api, conversionPath(product));
+  const sectors = useContext(SectorSteps);
   const [edited, setEdited] = useState<Conversion | null>(null);
   if (read.value === "error") return <ReadError retry={read.reload} message="Não foi possível ler a conversão." />;
   if (!read.value) return <StatusLine>Consultando a conversão…</StatusLine>;
   const { materials } = read.value;
-  const conversion = edited ?? startConversion(read.value);
+  const conversion = edited ?? startConversion(read.value, sectors);
   const replace = (next: ConvertingPart) =>
     setEdited({
       ...conversion,

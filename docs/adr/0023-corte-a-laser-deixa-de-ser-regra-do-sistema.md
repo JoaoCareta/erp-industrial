@@ -30,7 +30,7 @@ O setor marcado como "Setor de corte a laser" levava à etapa um bloco que o cli
 
 - Um setor novo, com qualquer nome, faz tudo o que o corte a laser fazia.
 - As fichas antigas dão os mesmos minutos, material, reserva e custo, conferidos com as fichas de produção e com a planilha da Vila Natalina (150 kits, 34 ciclos, 2.458 min).
-- O planejamento por ciclo perde as colunas Espessura e Peças/placa e o aviso "Parâmetros pendentes": sem Tempo "a cada", não há ciclo a mostrar.
+- O planejamento por ciclo perde as colunas Espessura e Peças/placa e o aviso "Parâmetros pendentes", que só o corte tinha. Em toda etapa com tempo por ciclo, as peças que passam por ela sem ele aparecem fora do total: "Sem tempo por ciclo, fora do total: Chalé, Telhado."
 - Na ficha nova, o insumo sem "Consumido em" é consumido na primeira etapa, a placa inclusive.
 - A ficha antiga publicada sem marcar a "Placa do corte" continua com 1 placa por peça: o sistema não adivinha o que não foi marcado. O cliente publica outra versão com o rendimento.
 - A OS guarda os nomes internos `piecesPerPlate` e `platesPerCut` dos insumos: estão nas OS abertas e não aparecem para ninguém.

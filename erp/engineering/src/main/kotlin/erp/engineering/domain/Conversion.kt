@@ -8,6 +8,7 @@ import erp.shared.kernel.StepParameter
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.materials
+import erp.shared.kernel.minutesEach
 import erp.shared.kernel.roundedTyped
 import java.math.BigDecimal
 import java.math.MathContext
@@ -70,6 +71,17 @@ object Conversion {
         every?.toLong()?.times(quantity)?.takeIf { it <= SheetLimits.PER_CYCLE }?.let { copy(every = it.toInt()) }
             ?: copy(minutes = minutes?.let { perPiece(it, quantity.toBigDecimal()) })
 
+    /** O roteiro como a escolha o mostra: 6,6 min a cada 66 peças e 13,2 a cada 132 são o mesmo 0,1 min por peça. */
+    private fun PartSheet.byMinutes() = copy(
+        steps = steps.map { step ->
+            step.copy(
+                parameters = step.parameters.map {
+                    if (it.every == null) it else it.copy(minutes = it.minutesEach().stripTrailingZeros(), every = null)
+                },
+            )
+        },
+    )
+
     /** O material das etapas da linha, por kit, como insumo por peça "Consumido em" a etapa; o repetido soma na primeira. */
     private fun stepInputs(steps: List<RouteStep>, quantity: BigDecimal): List<PartInput> =
         steps.flatMap { step -> step.materials().map { step.name to it } }.groupBy { (_, use) -> use.materialId }
@@ -106,7 +118,7 @@ object Conversion {
                 other.sheet.pieces.filter { it.partId == line.partId && it.routed() }
                     .map { RouteChoice(other.product.id, other.product.value.name, otherVersion, partSheet(it)) }
             }
-            val choices = alternatives.filter { it.sheet != sheet }.distinctBy { it.sheet }
+            val choices = alternatives.distinctBy { it.sheet.byMinutes() }.filter { it.sheet.byMinutes() != sheet.byMinutes() }
             val current = latest[part.id]?.let { PublishedPartSheet(it.version, it.snapshot.sheet) }
             PartProposal(part.id, part.value.name, line.quantity, sheet, choices, current)
         }

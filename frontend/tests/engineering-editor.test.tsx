@@ -376,6 +376,9 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e grava o cort
   fireEvent.keyDown(cut, { key: "ArrowLeft" });
   expect(stepNames()).toEqual(["corte", "Pintura"]);
   expect(card("corte").getByText("Tempo de corte · Tempo · 3 min a cada 4 kits")).toBeTruthy();
+  expect(
+    piece().getByText("Os tempos desta linha são por kit: se mudar a quantidade por kit, confira-os."),
+  ).toBeTruthy();
   fireEvent.change(card("Pintura").getByLabelText("Secagem (min)"), { target: { value: "3" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));

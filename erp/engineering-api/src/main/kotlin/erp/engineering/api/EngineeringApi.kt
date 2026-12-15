@@ -33,13 +33,13 @@ data class PublishedPiece(
 )
 
 /**
- * O insumo com rendimento de uma peça, como a placa do corte (composição, decisão 2): a peça entra [piecesPerKit] vezes no kit,
+ * O insumo com rendimento de uma peça (composição, decisão 2; ADR 0022): a peça entra [piecesPerKit] vezes no kit,
  * cada unidade rende [piecesPerPlate] peças e cada ciclo leva [platesPerCut] unidades inteiras.
  */
 data class PublishedCut(val piecesPerKit: Int, val piecesPerPlate: Int, val platesPerCut: Int)
 
 /**
- * Material da ficha por kit, com as seis casas do estoque. Quando ele tem rendimento em alguma peça (a placa do corte), [cuts]
+ * Material da ficha por kit, com as seis casas do estoque. Quando ele tem rendimento em alguma peça, [cuts]
  * traz cada uma, e [loosePerKit] é só o resto (o item direto, o insumo com quantidade por peça), que segue a fração.
  */
 data class PublishedRequirement(
@@ -107,7 +107,7 @@ interface ProductionCatalog {
 
 /**
  * Insumo da ficha publicada de um item, por unidade dele, na unidade do cadastro do insumo, com os nomes da publicação: a
- * matéria-prima do subproduto ou, na peça, a matéria-prima ou o subproduto (a placa do corte vem como a fração cheia de uma peça).
+ * matéria-prima do subproduto ou, na peça, a matéria-prima ou o subproduto (o rendimento vem como a fração cheia de uma peça).
  * No kit, a peça pela ficha dela também é uma linha, sem unidade ([unitId] e [unitCode] nulos), pela quantidade por kit.
  */
 data class CompositionInput(

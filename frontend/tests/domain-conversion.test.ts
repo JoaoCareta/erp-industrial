@@ -85,6 +85,14 @@ describe("conversão para as fichas das peças", () => {
     expect(routeText(proposal.parts[1].sheet)).toBe("Corte Laser");
   });
 
+  test("a etapa da ficha antiga, sem setor, entra no setor com o nome dela, também ao trocar de roteiro", () => {
+    const sectors = ["Corte Laser", "Pintura"].map((name) => ({ id: name.toLowerCase(), name, parameters: [] }));
+    const [chalet] = startConversion(proposal, sectors).parts;
+    const found = ({ editor }: typeof chalet) => editor.route.steps.map((s) => s.sectorId);
+    expect(found(chalet)).toEqual(["corte laser", null]);
+    expect(found(chooseRoute(chalet, 1, sectors))).toEqual(["corte laser", "pintura"]);
+  });
+
   test("escolher outro roteiro troca o roteiro e mantém os insumos; o insumo da etapa que saiu volta ao padrão", () => {
     const [chalet] = startConversion(proposal).parts;
     const withGlue = { ...chalet, editor: { ...chalet.editor, lines: [glue] } };
