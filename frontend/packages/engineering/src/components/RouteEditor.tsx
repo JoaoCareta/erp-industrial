@@ -1,9 +1,10 @@
 import React, { useContext, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Catalog, Kind } from "../domain/catalog";
+import type { Per } from "../domain/cycle";
 import { cleanText, normalizeSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
 import { SectorSteps, TypedSteps } from "./SectorSteps";
 import { StepCard } from "./StepCard";
-import { StepUnit, type Per } from "./StepUnit";
+import { StepUnit } from "./StepUnit";
 
 type Props = {
   title?: string;

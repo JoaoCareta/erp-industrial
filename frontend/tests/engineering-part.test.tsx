@@ -134,7 +134,7 @@ test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e a pl
   expect(assembly.getByText(/^Cola · 0,01 KG por peça/)).toBeTruthy();
   expect(assembly.queryByLabelText("Quantidade de Cola por peça")).toBeNull();
   expect(within(screen.getByRole("group", { name: "Corte Laser" })).getByText("Cálculo do corte a laser")).toBeTruthy();
-  fireEvent.change(assembly.getByLabelText("Montar (min por peça)"), { target: { value: "2" } });
+  fireEvent.change(assembly.getByLabelText("Montar (min)"), { target: { value: "2" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -168,6 +168,116 @@ test("a versão publicada mostra os insumos, onde são consumidos e o custo por 
   expect(within(block).getByText("Total por peça")).toBeTruthy();
   expect(within(block).getByText("R$ 1,34")).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Custo por unidade" })).toBeNull();
+});
+
+/** O setor de corte só com os campos que o cliente criou, sem a marca de corte a laser (plano 1a). */
+const ownFields = [
+  { kind: "time", name: "Tempo de corte" },
+  { kind: "material", name: "Placa" },
+];
+const freeCut = {
+  "route-steps": [{ id: "corte", name: "Corte a Laser", cutting: false, parameters: ownFields }],
+};
+const EVERY = "Tempo de corte a cada (peças)";
+
+test("o Tempo vale por peça ou a cada N peças, e a conta aparece ao lado do campo", async () => {
+  const { write } = await openPart([], ["engineering.edit"], freeCut);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Corte a Laser" }));
+  expect(screen.queryByText(/^= .* por peça$/)).toBeNull();
+  // O "a cada" esquecido salta aos olhos: 120 min por peça.
+  change("Tempo de corte (min)", "120");
+  expect(screen.getByText("= 120 min por peça")).toBeTruthy();
+  change(EVERY, "474");
+  expect(screen.getByText("= 0,2532 min por peça")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "cola" } });
+  fireEvent.click(button("COLA · Cola"));
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const parameters = [{ kind: "time", name: "Tempo de corte", minutes: 120, every: 474 }];
+  const steps = [{ name: "Corte a Laser", sectorId: "corte", parameters }];
+  expect(write).toHaveBeenCalledWith("parts/chale/drafts", "POST", expect.objectContaining({ steps }));
+  // Os minutos apagados guardam o "a cada" digitado; sem os dois, o parâmetro sai da etapa.
+  change("Tempo de corte (min)", "");
+  expect(screen.getByLabelText<HTMLInputElement>(EVERY).value).toBe("474");
+  expect(screen.queryByText(/^= .* por peça$/)).toBeNull();
+});
+
+test("a cada com vírgula ou zero mostra a frase do campo inteiro e o rascunho não sai", async () => {
+  const { write } = await openPart([], ["engineering.edit"], freeCut);
+  fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "cola" } });
+  fireEvent.click(button("COLA · Cola"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Corte a Laser" }));
+  change("Tempo de corte (min)", "120");
+  for (const typed of ["4,5", "0"]) {
+    change(EVERY, typed);
+    expect(screen.getByRole("alert").textContent).toBe("Informe um número inteiro de 1 a 100.000.");
+    await act(async () => {
+      fireEvent.click(button("Salvar rascunho"));
+    });
+    expect(write).not.toHaveBeenCalled();
+  }
+});
+
+test("o insumo por Rendimento diz quantas peças 1 unidade rende e de quantas em quantas sai", async () => {
+  const { write } = await openPart([], ["engineering.edit"], freeCut);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Corte a Laser" }));
+  fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "placa" } });
+  fireEvent.click(button("PBP · Placa branca pintada"));
+  const choice = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
+  expect(choice("Quantidade").checked).toBe(true);
+  fireEvent.click(choice("Rendimento"));
+  expect(screen.queryByLabelText("Quantidade por peça")).toBeNull();
+  const save = async () =>
+    act(async () => {
+      fireEvent.click(button("Salvar rascunho"));
+    });
+  await save();
+  expect(write).not.toHaveBeenCalled();
+  change("1 PL rende", "237");
+  expect(screen.getByText("= 0,0042 PL por peça")).toBeTruthy();
+  change("sai de", "2");
+  expect(screen.getByText("em 2 PL")).toBeTruthy();
+  expect(screen.getByText(/^Placa branca pintada · 1 PL a cada 237 peças, de 2 em 2/)).toBeTruthy();
+  await save();
+  const input = { materialId: "pintada", unitId: "pl" };
+  const inputs = [{ ...input, piecesPerUnit: 237, unitsPerCycle: 2 }];
+  expect(write).toHaveBeenLastCalledWith("parts/chale/drafts", "POST", expect.objectContaining({ inputs }));
+  // Voltar para Quantidade limpa o rendimento: nada dele sobra escondido.
+  fireEvent.click(choice("Quantidade"));
+  change("Quantidade por peça", "0,5");
+  await save();
+  expect(write.mock.lastCall?.[2]).toMatchObject({ sheet: { inputs: [{ ...input, perPiece: 0.5 }] } });
+  expect(JSON.stringify(write.mock.lastCall?.[2])).not.toContain("piecesPerUnit");
+  fireEvent.click(choice("Rendimento"));
+  expect(screen.getByLabelText<HTMLInputElement>("1 PL rende").value).toBe("");
+  expect(screen.getByLabelText<HTMLInputElement>("sai de").value).toBe("");
+});
+
+test("a placa do corte esconde a escolha entre quantidade e rendimento", async () => {
+  await openPart([], ["engineering.edit"]);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Placa do corte" }));
+  expect(screen.queryByRole("radio")).toBeNull();
+});
+
+test("a versão publicada mostra o rendimento do insumo e o tempo por ciclo da etapa", async () => {
+  const mdf = item("mdf", "MDF6", "MDF CRÚ 6MM", { unitId: "pl" });
+  const time = { kind: "time", name: "Tempo de corte", minutes: 120, every: 474 };
+  const own = {
+    inputs: [{ materialId: "mdf", unitId: "pl", piecesPerUnit: 237, unitsPerCycle: 2 }],
+    steps: [
+      { name: "Corte a Laser", parameters: [time, { kind: "number", name: "Espessura", value: 6 }] },
+      { name: "Montagem", parameters: [{ kind: "time", name: "Montar", minutes: 2 }] },
+    ],
+  };
+  const version = { ...snapshot, sheet: own, materials: [{ material: mdf, unit: plate, category: plate }] };
+  await openPart([1], [], { "parts/chale/versions/1": version });
+  const published = within(screen.getByRole("article"));
+  expect(
+    published.getByText("MDF CRÚ 6MM · 1 PL a cada 237 peças, de 2 em 2 · Consumido em Corte a Laser"),
+  ).toBeTruthy();
+  expect(published.getByText("Tempo de corte · 120 min a cada 474 peças")).toBeTruthy();
+  expect(published.getByText("Montar · 2 min por peça")).toBeTruthy();
 });
 
 test("a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão", async () => {

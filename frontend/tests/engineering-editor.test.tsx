@@ -375,7 +375,7 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tem
   fireEvent.keyDown(cut, { key: "ArrowLeft" });
   expect(stepNames()).toEqual(["corte", "Pintura"]);
   for (const label of ["Espessura (mm)", "Peças por placa", "Minutos por corte"]) change(label, "2");
-  fireEvent.change(card("Pintura").getByLabelText("Secagem (min por kit)"), { target: { value: "3" } });
+  fireEvent.change(card("Pintura").getByLabelText("Secagem (min)"), { target: { value: "3" } });
   change("Espessura (mm)", "");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
@@ -447,7 +447,7 @@ test("o cartão mostra os campos do setor da etapa e envia só os preenchidos no
   const paint = () => card("Pintura");
   expect(paint().getByText("Parâmetros de Pintura")).toBeTruthy();
   expect(paint().queryByRole("button", { name: "Incluir parâmetro" })).toBeNull();
-  fireEvent.change(paint().getByLabelText("Secagem (min por kit)"), { target: { value: "2.5" } });
+  fireEvent.change(paint().getByLabelText("Secagem (min)"), { target: { value: "2.5" } });
   const chooseInk = () => {
     fireEvent.change(paint().getByLabelText("Tinta azul"), { target: { value: "MDF" } });
     fireEvent.click(paint().getByRole("button", { name: "MDF · Madeira" }));
@@ -499,6 +499,7 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
     { kind: "info", name: "Velho", text: "5,00" },
     { kind: "number", name: "Furos", value: 3 },
     { kind: "time", name: "Espera", minutes: 1.5 },
+    { kind: "time", name: "Forno", minutes: 30, every: 200 },
     { kind: "material", name: "Cola", materialId: "mdf", unitId: "pl", quantity: 0.0037 },
     { kind: "material", name: "Fita", materialId: "sumiu", quantity: 1 },
   ];
@@ -520,6 +521,7 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
     "Velho · Informativo · 5,00",
     "Furos · Número · 3",
     "Espera · Tempo · 1,5 min por kit",
+    "Forno · Tempo · 30 min a cada 200 kits",
     "Cola · Material · Madeira · 0,0037 PL por kit",
     "Fita · Material · material · 1 por kit",
   ])

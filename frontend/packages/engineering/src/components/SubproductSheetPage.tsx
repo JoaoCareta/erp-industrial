@@ -11,6 +11,7 @@ import {
   type PublishedSubproduct,
   type SubproductSnapshot,
 } from "../domain/subproduct";
+import { minutesText } from "../domain/cycle";
 import { normalizeSteps, stepMinutes } from "../domain/sheet";
 import { ItemSheetPage } from "./ItemSheetPage";
 import { SubproductEditor } from "./SubproductEditor";
@@ -44,7 +45,7 @@ function PublishedSubproduct({ view }: Readonly<{ view: SubproductSnapshot }>) {
         ))}
         {steps.map((step) => (
           <li key={step.name}>
-            {step.name} · {displayQuantity(decimalFromNumber(stepMinutes(step)), "min")}
+            {step.name} · {minutesText(stepMinutes(step))}
           </li>
         ))}
       </ul>

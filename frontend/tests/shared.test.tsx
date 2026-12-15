@@ -18,7 +18,7 @@ import {
   typedDecimal,
   typedNumber,
 } from "../packages/shared/src/domain/decimal";
-import { timeName } from "../packages/shared/src/domain/parameters";
+import { minutesEach, timeName } from "../packages/shared/src/domain/parameters";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money, moneyText } from "../packages/shared/src/format/money";
@@ -379,6 +379,13 @@ test("o nome do Tempo perde a unidade escrita no cadastro do setor, e só ela", 
   expect(timeName("Secagem (minutos) ")).toBe("Secagem");
   expect(timeName("Secagem (forno)")).toBe("Secagem (forno)");
   expect(timeName("(min)")).toBe("(min)");
+});
+
+test("os minutos do Tempo valem pelo a cada: vazio, por uma unidade só", () => {
+  expect(minutesEach({ minutes: 57, every: 98 })).toBe(57 / 98);
+  expect(minutesEach({ minutes: 2.5 })).toBe(2.5);
+  expect(minutesEach({ minutes: 2.5, every: null })).toBe(2.5);
+  expect(minutesEach({ every: 98 })).toBe(0);
 });
 
 /** Terceiro dia, Q2-05 (ADR 0019): com a frase na tela, a bolha do navegador não abre; sem ela, o navegador decide. */

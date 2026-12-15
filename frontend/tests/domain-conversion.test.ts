@@ -52,7 +52,15 @@ const proposal: ConversionProposal = {
     { materialId: "cola", code: "COLA", name: "Cola", unitCode: "KG", quantity: 0.01 },
   ],
 };
-const glue = { key: 1, materialId: "cola", unitId: "kg", perPiece: "0.01", step: "Montagem", plate: false };
+const glue = {
+  key: 1,
+  materialId: "cola",
+  unitId: "kg",
+  perPiece: "0.01",
+  step: "Montagem",
+  plate: false,
+  yields: false,
+};
 
 describe("conversão para as fichas das peças", () => {
   test("começa pelo roteiro desta ficha em cada peça, sem insumos, com todos os itens mantidos diretos", () => {
@@ -78,6 +86,9 @@ describe("conversão para as fichas das peças", () => {
     expect(routeOptions(proposal.parts[1])).toEqual([
       { label: "Desta ficha", sheet: proposal.parts[1].sheet, published: false },
     ]);
+    const cut = { kind: "time" as const, name: "Tempo de corte", minutes: 120, every: 474 };
+    const cycle = { inputs: [], steps: [{ name: "Corte", parameters: [cut] }] };
+    expect(routeText(cycle)).toBe("Corte 0,253165 min");
     expect(routeText(own)).toBe(
       "Corte Laser → Montagem 0,666667 min · 2,5 mm · 33 peças por placa · 6,6 min por corte",
     );

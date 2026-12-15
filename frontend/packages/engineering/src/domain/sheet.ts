@@ -8,6 +8,7 @@ import {
   typedDecimal,
   typedNumber,
 } from "@erp/shared/domain/decimal";
+import { minutesEach } from "@erp/shared/domain/parameters";
 import { displayInteger } from "@erp/shared/format/quantity";
 import type { Item } from "./catalog";
 import { cutCapacity, cuttingStep, type CutParameters } from "./cutting";
@@ -96,9 +97,9 @@ export const blankMaterial = (): MaterialLine => ({ materialId: "", quantity: "1
 export const firstSheet = (): EditableSheet => ({ lines: [{ key: 1, item: blankPiece() }], productSteps: [] });
 export const isPiece = (item: Piece | MaterialLine): item is Piece => "partId" in item;
 export const stepName = (step: StoredStep) => (typeof step === "string" ? step : step.name);
-/** Tempo da etapa: a soma dos parâmetros de tempo. */
+/** Tempo da etapa: a soma dos parâmetros de tempo, cada um dividido pelo "a cada" dele. */
 export const stepMinutes = (step: RouteStep) =>
-  (step.parameters ?? []).reduce((sum, p) => sum + (p.kind === "time" ? (p.minutes ?? 0) : 0), 0);
+  (step.parameters ?? []).reduce((sum, p) => sum + (p.kind === "time" ? minutesEach(p) : 0), 0);
 
 const sectorKey = (text: string) => text.trim().toLocaleLowerCase("pt-BR");
 

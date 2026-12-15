@@ -115,7 +115,7 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem m
   // O material da etapa do subproduto vai na matéria-prima: o cartão só avisa.
   expect(screen.getByText("Tinta (material): informe nas matérias-primas do subproduto.")).toBeTruthy();
   expect(screen.queryByLabelText("Quantidade de Tinta por unidade")).toBeNull();
-  change("Tempo (min por unidade)", "10");
+  change("Tempo (min)", "10");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -213,6 +213,9 @@ test("o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a d
     "route-steps": [{ id: "pintura", name: "Pintura", cutting: false, parameters: named }],
   });
   fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
-  expect(screen.getByLabelText("Tempo (min por unidade)", { exact: true })).toBeTruthy();
+  expect(screen.getByLabelText("Tempo (min)", { exact: true })).toBeTruthy();
   expect(screen.queryByText(/\(min por peça\)/)).toBeNull();
+  change("Tempo (min)", "30");
+  change("Tempo a cada (unidades)", "200");
+  expect(screen.getByText("= 0,15 min por unidade")).toBeTruthy();
 });

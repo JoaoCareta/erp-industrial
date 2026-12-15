@@ -1,6 +1,6 @@
 import React, { useContext, type ReactNode } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
-import { timeName, type SectorParameter } from "@erp/shared/domain/parameters";
+import type { SectorParameter } from "@erp/shared/domain/parameters";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { keyed } from "@erp/shared/ui/keyed";
@@ -8,6 +8,7 @@ import type { Catalog, Kind } from "../domain/catalog";
 import { fieldValue, withField, type FieldValue } from "../domain/sectorFields";
 import { cleanText, INFO_MAX, type RouteSector, type RouteStep } from "../domain/sheet";
 import { PartInputs, StepUnit } from "./StepUnit";
+import { TimeField } from "./TimeField";
 
 type Catalogs = { all: Catalog; onCatalog: (kind: Kind) => void };
 type FieldProps = Catalogs & { step: RouteStep; field: SectorParameter; set: (value: FieldValue | undefined) => void };
@@ -21,8 +22,8 @@ type Props = Catalogs & {
 
 /** Campo Tempo, Número ou Informativo do setor; vazio, o parâmetro não fica na etapa. */
 function SimpleField({ step, field, set }: Readonly<FieldProps>) {
-  const { per } = useContext(StepUnit);
   const saved = fieldValue(step, field);
+  if (field.kind === "time") return <TimeField name={field.name} saved={saved} set={set} />;
   if (field.kind === "info")
     return (
       <label>
@@ -35,16 +36,12 @@ function SimpleField({ step, field, set }: Readonly<FieldProps>) {
         />
       </label>
     );
-  const time = field.kind === "time";
   return (
     <label>
-      {time ? `${timeName(field.name)} (min por ${per})` : field.name}{" "}
+      {field.name}{" "}
       <NumberInput
-        value={(time ? saved?.minutes : saved?.value) ?? undefined}
-        onNumber={(typed) => {
-          if (typed === undefined) set(undefined);
-          else set(time ? { minutes: typed } : { value: typed });
-        }}
+        value={saved?.value ?? undefined}
+        onNumber={(value) => set(value === undefined ? undefined : { value })}
       />
     </label>
   );

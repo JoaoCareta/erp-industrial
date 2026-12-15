@@ -3,9 +3,9 @@ import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import type { Catalog, Kind } from "../domain/catalog";
 import { cutCapacity, cuttingMinutesPerKit, cuttingStep } from "../domain/cutting";
+import type { Per } from "../domain/cycle";
 import { PIECES_PER_PLATE_MAX, type Piece } from "../domain/sheet";
 import { RouteEditor } from "./RouteEditor";
-import type { Per } from "./StepUnit";
 
 type Props = {
   piece: Piece;

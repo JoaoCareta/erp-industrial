@@ -254,6 +254,37 @@
   }
 }
 
+/*
+ * O "a cada N peças" do Tempo e o rendimento do insumo: os campos, as palavras entre eles e a conta, na altura dos campos e
+ * numa linha só deles. O aviso do campo inteiro vai para a linha de baixo, sem separar o número da palavra que o segue.
+ */
+.cycle-fields {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.35rem 0.6rem;
+}
+fieldset > .cycle-fields {
+  margin-block: 0.35rem 0.65rem;
+}
+.cycle-fields label {
+  margin: 0;
+}
+.cycle-fields label input[inputmode] {
+  width: 8.5rem;
+}
+.cycle-fields > :is(span, strong) {
+  line-height: 2.65rem;
+}
+.cycle-fields > small {
+  order: 1;
+}
+/* Com um número recusado na tela, a conta some: ela seria a do campo vazio. */
+.cycle-fields:has(> small) > strong {
+  visibility: hidden;
+}
+
 /* Prévia de materiais: o arquivo que não dá para ler avisa dentro da caixa, com a cor de erro dos Cadastros. */
 .material-preview [role="alert"] {
   border-inline-start: 3px solid #ffb7af;

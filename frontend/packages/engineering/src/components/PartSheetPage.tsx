@@ -1,8 +1,10 @@
-import { counted } from "@erp/shared/domain/plural";
 import React from "react";
 import { decimalFromNumber } from "@erp/shared/domain/decimal";
+import { timeName } from "@erp/shared/domain/parameters";
 import { displayQuantity } from "@erp/shared/format/quantity";
+import { keyed } from "@erp/shared/ui/keyed";
 import type { Catalog, Kind } from "../domain/catalog";
+import { timeText, yieldText } from "../domain/cycle";
 import {
   blankPartLine,
   consumedAt,
@@ -28,8 +30,18 @@ const model: SheetModel<EditablePart, PublishedPart> = {
   request: toPartSheet,
 };
 
+/** Quanto do insumo vai na peça: a placa do corte e o rendimento contam as peças que 1 unidade rende. */
+function amountText(sheet: PublishedPart, input: PublishedPart["inputs"][number], unit: string): string {
+  if (input.plate) return yieldText(unit, Number(sheet.piecesPerPlate));
+  if (input.piecesPerUnit) return yieldText(unit, input.piecesPerUnit, input.unitsPerCycle);
+  return displayQuantity(decimalFromNumber(input.perPiece ?? 0), unit);
+}
+
 function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
   const { sheet, materials } = view;
+  const times = sheet.steps.flatMap((step) =>
+    (step.parameters ?? []).filter((p) => p.kind === "time").map((time) => ({ step: step.name, time })),
+  );
   return (
     <article className="published-sheet">
       <h3>
@@ -37,19 +49,20 @@ function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
       </h3>
       <ul>
         {sheet.inputs.map((input, i) => {
-          const unit = materials[i].unit.value.code;
           const line = { ...blankPartLine(i), step: input.step ?? "", plate: input.plate ?? false };
           return (
             <li key={input.materialId}>
-              {materials[i].material.value.name} ·{" "}
-              {line.plate
-                ? "1 " + unit + " a cada " + counted(Number(sheet.piecesPerPlate), "peça", "peças")
-                : displayQuantity(decimalFromNumber(input.perPiece ?? 0), unit)}{" "}
-              · Consumido em {consumedAt(line, sheet.steps)}
+              {materials[i].material.value.name} · {amountText(sheet, input, materials[i].unit.value.code)} · Consumido
+              em {consumedAt(line, sheet.steps)}
             </li>
           );
         })}
         <li>Roteiro: {sheet.steps.map((step) => step.name).join(" → ")}</li>
+        {keyed(times, ({ step, time }) => step + time.name).map(({ key, item: { step, time } }) => (
+          <li key={key}>
+            {timeName(time.name)} · {timeText(time, "peça")} <small>· {step}</small>
+          </li>
+        ))}
       </ul>
     </article>
   );
