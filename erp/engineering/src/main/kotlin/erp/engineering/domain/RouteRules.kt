@@ -20,6 +20,9 @@ internal fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZero
 /** Positivo e dentro de [max]; o nulo não serve. */
 private fun BigDecimal?.positiveUpTo(max: BigDecimal) = this != null && signum() > 0 && fits(max)
 
+/** Inteiro de um ciclo ("a cada", "rende", "sai de"): vazio ou de 1 a [SheetLimits.PIECES_PER_PLATE]. */
+internal fun Int?.fitsCycle() = this == null || this in 1..SheetLimits.PIECES_PER_PLATE
+
 /** Informativo de 1 a [SheetLimits.INFO] caracteres, já limpo. */
 private fun String?.validInfo() = !isNullOrEmpty() && length <= SheetLimits.INFO && Text.clean(this) == this
 
@@ -50,7 +53,7 @@ internal object RouteRules {
                 ensure(parameter.minutes.positiveUpTo(SheetLimits.MINUTES)) {
                     "$label: o tempo da etapa $step deve ser positivo, até ${SheetLimits.MINUTES} minutos com duas casas"
                 }
-                ensure(parameter.every == null || parameter.every in 1..SheetLimits.PIECES_PER_PLATE) {
+                ensure(parameter.every.fitsCycle()) {
                     "$label: em a cada, use de 1 a ${SheetLimits.PIECES_PER_PLATE} na etapa $step"
                 }
             }

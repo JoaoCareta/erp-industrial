@@ -11,8 +11,9 @@ import java.util.UUID
 data class PublishedProduct(val productId: UUID, val code: String, val name: String, val version: Int, val outputUnitCode: String? = null)
 
 /**
- * Insumo da peça para a baixa automática (composição, 7.1): sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, na
- * placa do corte, por corte inteiro: [piecesPerPlate] peças por placa e [platesPerCut] placas em cada corte (decisão 2).
+ * Insumo da peça para a baixa automática (composição, 7.1): sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, com
+ * rendimento, por ciclo inteiro: cada unidade rende [piecesPerPlate] peças e cada ciclo leva [platesPerCut] unidades. Os nomes
+ * vêm da placa do corte a laser, o primeiro caso, e estão gravados nas OS.
  */
 data class PublishedInput(
     val materialId: UUID,
@@ -32,14 +33,14 @@ data class PublishedPiece(
 )
 
 /**
- * A placa do corte de uma peça pela ficha dela (composição, decisão 2): a peça entra [piecesPerKit] vezes no kit, cada placa
- * rende [piecesPerPlate] peças e cada corte leva [platesPerCut] placas inteiras.
+ * O insumo com rendimento de uma peça, como a placa do corte (composição, decisão 2): a peça entra [piecesPerKit] vezes no kit,
+ * cada unidade rende [piecesPerPlate] peças e cada ciclo leva [platesPerCut] unidades inteiras.
  */
 data class PublishedCut(val piecesPerKit: Int, val piecesPerPlate: Int, val platesPerCut: Int)
 
 /**
- * Material da ficha por kit, com as seis casas do estoque. Quando ele é a placa do corte de alguma peça, [cuts] traz cada uma, e
- * [loosePerKit] é só a parte que não é placa do corte (o item direto, o insumo por peça), que segue a fração.
+ * Material da ficha por kit, com as seis casas do estoque. Quando ele tem rendimento em alguma peça (a placa do corte), [cuts]
+ * traz cada uma, e [loosePerKit] é só o resto (o item direto, o insumo com quantidade por peça), que segue a fração.
  */
 data class PublishedRequirement(
     val materialId: UUID,

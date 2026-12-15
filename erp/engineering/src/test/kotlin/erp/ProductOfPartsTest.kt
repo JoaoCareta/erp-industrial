@@ -175,6 +175,24 @@ class ProductOfPartsTest {
     }
 
     /**
+     * Duas peças na mesma placa, uma pelo bloco do laser e a outra pelo rendimento do insumo: o kit traz o corte das duas e a
+     * mesma soma exata por kit que as duas pelo bloco.
+     */
+    @Test fun thePlateByTheBlockAndThePlateByTheYieldAddUpInTheKit() {
+        val free = houseSheet.copy(
+            inputs = listOf(PartInput(painted.id, plate.id, piecesPerUnit = 49, unitsPerCycle = 2)),
+            piecesPerPlate = null,
+            minutesPerCut = null,
+        )
+        val frozen = published + (house.id to PartVersion(2, PartSnapshot.of(house, free, found)))
+        val kit = PublicationSnapshot.of(product, sheet, ::lookup).freezing(frozen).kitMaterials()
+        val board = kit.single { it.names.material.id == painted.id }
+        assertEquals(listOf(PublishedCut(1, 33, 2), PublishedCut(2, 49, 2)), board.cuts)
+        assertEquals(0, board.loose.signum())
+        assertEquals(BigDecimal.ONE.over(33).add(2.toBigDecimal().over(49)), board.perKit)
+    }
+
+    /**
      * Composição, 7.1: cada peça pela ficha dela leva à OS os insumos com a etapa "Consumido em" — a placa do corte no corte,
      * pelas peças por placa e as 2 placas de cada corte; a cola na etapa marcada, por peça. A linha antiga não tem insumos.
      */

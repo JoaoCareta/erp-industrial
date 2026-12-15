@@ -32,8 +32,8 @@ data class OutputMaterial(val materialId: UUID, val materialCode: String, val ma
 data class PartVersion(val version: Int, val snapshot: PartSnapshot)
 
 /**
- * Material do kit calculado da ficha: os nomes da publicação e a quantidade por kit, com a precisão cheia. Na placa do corte de
- * uma peça, [cuts] traz o corte de cada peça (composição, 5.3), e [loose] é só a parte que não é placa do corte.
+ * Material do kit calculado da ficha: os nomes da publicação e a quantidade por kit, com a precisão cheia. No insumo com
+ * rendimento (a placa do corte, por exemplo), [cuts] traz o ciclo de cada peça (composição, 5.3), e [loose] é só o resto.
  */
 data class KitMaterial(
     val names: MaterialNames,
@@ -47,7 +47,7 @@ data class KitMaterial(
      */
     fun ledger(): BigDecimal = perKit.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
 
-    /** A parte que não é placa do corte ([loose]), com as seis casas do estoque, como [ledger]. */
+    /** A parte que não sai por ciclo inteiro ([loose]), com as seis casas do estoque, como [ledger]. */
     fun looseLedger(): BigDecimal = loose.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
 }
 
@@ -106,8 +106,8 @@ data class PublicationSnapshot(
 
     /**
      * Os materiais do kit (composição, 4.2): o consumo da ficha (itens diretos e materiais das etapas, na ordem de [materials])
-     * mais a quantidade por kit × o insumo por peça de cada ficha congelada, somados por material, com a precisão cheia (a
-     * placa entra como a fração das peças por placa).
+     * mais a quantidade por kit × o insumo por peça de cada ficha congelada, somados por material, com a precisão cheia (o
+     * insumo com rendimento entra como a fração das peças que ele rende).
      */
     fun kitMaterials(): List<KitMaterial> {
         val direct = sheet.materialTotals().zip(materials) { line, names -> KitMaterial(names, line.quantity) }
@@ -116,9 +116,7 @@ data class PublicationSnapshot(
             val pieces = piece.quantity.toBigDecimal()
             part.sheet.inputs.zip(part.materials) { input, names ->
                 val consumed = part.sheet.consumed(input, pieces)
-                val cut = part.sheet.piecesPerPlate?.takeIf {
-                    input.plate
-                }?.let { PublishedCut(piece.quantity, it, PLATES_PER_CUT.toInt()) }
+                val cut = part.sheet.yieldOf(input)?.let { PublishedCut(piece.quantity, it.pieces, it.units) }
                 cut?.let { KitMaterial(names, consumed, BigDecimal.ZERO, listOf(it)) } ?: KitMaterial(names, consumed)
             }
         }

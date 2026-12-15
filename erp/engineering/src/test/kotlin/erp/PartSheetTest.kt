@@ -130,18 +130,69 @@ class PartSheetTest {
         for (value in listOf("0", "-1", "0.0000001", "1000000000000")) {
             assertEquals(quantity, problem(sheet.copy(inputs = listOf(board, drop.copy(perPiece = value.toBigDecimal())))))
         }
-        assertEquals(quantity, problem(sheet.copy(inputs = listOf(board, drop.copy(perPiece = null)))))
         val lines = (1..SheetLimits.LINES).map { PartInput(UUID.randomUUID(), gram.id, BigDecimal.ONE) }
         sheet.copy(inputs = lines).validate()
         val more = lines + PartInput(UUID.randomUUID(), gram.id, BigDecimal.ONE)
         assertEquals("Use no máximo ${SheetLimits.LINES} insumos na ficha", problem(sheet.copy(inputs = more)))
     }
 
+    /**
+     * O insumo que rende N peças e o tempo por ciclo, com os campos do cliente, dão os mesmos minutos, o mesmo material e a
+     * mesma baixa na OS que o bloco fixo do laser: as peças por placa e os minutos por corte das fichas dele.
+     */
+    @Test fun theYieldAndTheTimePerCycleCountTheSameAsTheLaserBlock() {
+        for ((perPlate, minutes) in listOf(3 to 11, 237 to 120, 850 to 45, 49 to 57)) {
+            val time = StepParameter(ParameterKind.TIME, "Tempo de corte", minutes = minutes.toBigDecimal(), every = perPlate * 2)
+            val block =
+                PartSheet(listOf(board), listOf(RouteStep("Corte")), piecesPerPlate = perPlate, minutesPerCut = minutes.toBigDecimal())
+            val input = board.copy(plate = false, piecesPerUnit = perPlate, unitsPerCycle = 2)
+            val free = PartSheet(listOf(input), listOf(RouteStep("Corte", parameters = listOf(time))))
+            free.validate()
+            assertEquals(block.minutesPerPiece(), free.minutesPerPiece())
+            assertEquals(block.consumed(board, 300.toBigDecimal()), free.consumed(input, 300.toBigDecimal()))
+            assertEquals(block.published(), free.published())
+        }
+    }
+
+    /** O insumo diz quanto leva por peça ou quantas peças rende, nunca os dois; "sai de" vazio vale 1. */
+    @Test fun anInputHasAQuantityOrAYield() {
+        fun with(input: PartInput) = sheet.copy(inputs = listOf(input, board))
+        val yields = drop.copy(perPiece = null, piecesPerUnit = 270)
+        val either = "Insumo 1: informe a quantidade por peça ou o rendimento"
+        for (bad in listOf(drop.copy(piecesPerUnit = 270), drop.copy(perPiece = null), drop.copy(unitsPerCycle = 2))) {
+            assertEquals(either, problem(with(bad)))
+        }
+        assertEquals(either, problem(with(drop.copy(perPiece = null, unitsPerCycle = 2))))
+        for (pieces in listOf(0, 100_001)) {
+            assertEquals("Insumo 1: o rendimento vai de 1 a 100000 peças", problem(with(yields.copy(piecesPerUnit = pieces))))
+        }
+        for (units in listOf(0, 100_001)) {
+            assertEquals("Insumo 1: em sai de, use de 1 a 100000", problem(with(yields.copy(unitsPerCycle = units))))
+        }
+        for (good in listOf(yields, yields.copy(piecesPerUnit = 1, unitsPerCycle = 1), yields.copy(100_000, 100_000))) with(good).validate()
+        assertEquals(listOf(270, 1), with(yields).published().first().let { listOf(it.piecesPerPlate, it.platesPerCut) })
+        val second = board.copy(plate = false, piecesPerUnit = 33, unitsPerCycle = 2)
+        sheet.copy(inputs = listOf(yields, second), piecesPerPlate = null).validate()
+    }
+
+    private fun PartInput.copy(pieces: Int, units: Int) = copy(piecesPerUnit = pieces, unitsPerCycle = units)
+
+    /** Na transição, o bloco do laser e o tempo por ciclo na mesma etapa somam, como o bloco e o tempo comum já somam. */
+    @Test fun theLaserBlockAndTheTimePerCycleAddUp() {
+        val time = StepParameter(ParameterKind.TIME, "Tempo", minutes = BigDecimal.TEN, every = 10)
+        val both = sheet.copy(steps = listOf(RouteStep("Corte", parameters = listOf(time))), piecesPerPlate = 49, stageMinutes = emptyMap())
+        both.validate()
+        val cut = 57.toBigDecimal().divide(98.toBigDecimal(), MathContext.DECIMAL128)
+        assertEquals(0, (cut + BigDecimal.ONE).compareTo(both.minutesPerPiece()["Corte"]))
+    }
+
     /** A placa do corte não leva quantidade por peça, e é uma só: a fração sai das peças por placa. */
     @Test fun thePlateOfTheCutNeedsThePiecesPerPlate() {
         val counted = "Insumo 1: a placa do corte é contada pelas peças por placa; informe-as e deixe a quantidade por peça vazia"
         assertEquals(counted, problem(sheet.copy(piecesPerPlate = null)))
-        assertEquals(counted, problem(sheet.copy(inputs = listOf(board.copy(perPiece = BigDecimal.ONE), drop))))
+        for (bad in listOf(board.copy(perPiece = BigDecimal.ONE), board.copy(piecesPerUnit = 33), board.copy(unitsPerCycle = 2))) {
+            assertEquals(counted, problem(sheet.copy(inputs = listOf(bad, drop))))
+        }
         val twoPlates = sheet.copy(inputs = listOf(board, drop.copy(plate = true, perPiece = null)))
         assertEquals("Marque uma placa só para o corte", problem(twoPlates))
         sheet.copy(inputs = listOf(drop), piecesPerPlate = null).validate()
