@@ -38,7 +38,7 @@ object MaterialUse {
 
     /** O que as primeiras [pieces] apontadas na etapa do insumo consomem dele; com rendimento, por lote + excedente, pelo ciclo inteiro. */
     private fun PieceInput.consumed(pieces: Pieces): BigDecimal = piecesPerPlate?.let { perPlate ->
-        val cut = checkNotNull(platesPerCut) { "Insumo com rendimento sem as unidades do ciclo" }.toLong()
+        val cut = checkNotNull(platesPerCut) { "Placa do corte sem placas por corte" }.toLong()
         (Math.ceilDiv(pieces.all, perPlate * cut) * cut).toBigDecimal()
     } ?: (checkNotNull(perPiece) { "Insumo sem quantidade por peça" }.value * pieces.all.toBigDecimal())
 

@@ -213,10 +213,13 @@ test("o Tempo vale por peça ou a cada N peças, e a conta aparece ao lado do ca
   // Os minutos apagados guardam o "a cada" digitado e passam a ser pedidos, mesmo com os parâmetros recolhidos.
   change("Tempo de corte (min)", "");
   if (group) group.open = false;
+  const report = vi.spyOn(minutes, "reportValidity");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
   expect([write.mock.calls.length, minutes.validity.valueMissing, group?.open]).toEqual([1, true, true]);
+  // Aberto o grupo, o navegador volta ao campo recusado, com o foco e o aviso dele.
+  await waitFor(() => expect(report).toHaveBeenCalledOnce());
   expect(screen.getByLabelText<HTMLInputElement>(EVERY).value).toBe("474");
   expect(screen.queryByText(/^= .* por peça$/)).toBeNull();
 });

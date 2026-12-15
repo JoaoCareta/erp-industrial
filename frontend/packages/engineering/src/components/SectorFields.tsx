@@ -144,12 +144,25 @@ function MaterialFields(group: Readonly<GroupProps>) {
   );
 }
 
-/** Os campos que o setor da etapa cadastrou (Permissões › Setores); recolhidos, reabrem quando o navegador recusa um deles. */
+/**
+ * Recolhido, o grupo reabre quando o navegador recusa um campo dele. Ele abre com animação, e o campo só aceita o foco no segundo
+ * quadro: aí o navegador aponta de novo o campo recusado.
+ */
+function reopen({ currentTarget: group, target }: React.InvalidEvent<HTMLDetailsElement>) {
+  if (group.open) return;
+  const refused = target as Element;
+  group.open = true;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => refused instanceof HTMLInputElement && refused.reportValidity()),
+  );
+}
+
+/** Os campos que o setor da etapa cadastrou (Permissões › Setores). */
 export function SectorFields({ sector, ...group }: Readonly<Props>) {
   if (!sector) return <p>Escolha o setor para ver os parâmetros da etapa.</p>;
   const fields = sector.parameters;
   return (
-    <details open onInvalidCapture={(e) => (e.currentTarget.open = true)}>
+    <details open onInvalidCapture={reopen}>
       <summary>Parâmetros de {sector.name}</summary>
       <SimpleFields {...group} fields={fields.filter((field) => field.kind !== "material")} />
       <MaterialFields {...group} fields={fields.filter((field) => field.kind === "material")} />

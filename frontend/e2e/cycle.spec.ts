@@ -55,7 +55,14 @@ test("a peça só com os campos do setor reserva por ciclo, custa a fração exa
   await button("Incluir etapa").click();
   await stepTime(page, step, "45");
   await expect(stepCard(page, step).getByText("= 45 min por peça", { exact: true })).toBeVisible();
-  await stepCard(page, step).getByLabel("Tempo a cada (peças)", { exact: true }).fill("1700");
+  const every = stepCard(page, step).getByLabel("Tempo a cada (peças)", { exact: true });
+  // Com os parâmetros recolhidos, o campo recusado reabre o grupo e recebe o foco.
+  await every.fill("4,5");
+  await page.getByText("Parâmetros de " + step, { exact: true }).click();
+  await expect(every).toBeHidden();
+  await button("Publicar ficha").click();
+  await expect(every).toBeFocused();
+  await every.fill("1700");
   await expect(stepCard(page, step).getByText("= 0,0265 min por peça", { exact: true })).toBeVisible();
   await button("Publicar ficha").click();
   await expect(page.getByRole("heading", { name: "Tiras Laterais " + suffix + " · V1" })).toBeVisible();
@@ -79,7 +86,7 @@ test("a peça só com os campos do setor reserva por ciclo, custa a fração exa
   await page.getByText("Planejamento por ciclo", { exact: true }).click();
   await field("Quantidade de kits").fill("3");
   const load = page.getByRole("table", { name: step + " · carga por ciclo da ficha publicada" });
-  await expect(load.locator("tbody td")).toHaveText(["1700", "45", "3", "1", "0,0265", "45"]);
+  await expect(load.locator("tbody td")).toHaveText(["1.700", "45", "3", "1", "0,0265", "45"]);
 
   await button("Ordens de produção").click();
   await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
