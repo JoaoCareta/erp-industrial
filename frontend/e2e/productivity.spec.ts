@@ -1,8 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect as patient, test } from "@playwright/test";
 import { addCatalogItem, loginToFactory, publishSheet, stepSectors } from "./catalog";
 
 const unit = "/api/units/eduk";
+/**
+ * A tela faz três leituras juntas, e no Docker do Windows uma resposta às vezes fica presa no repasse da porta (dentro da rede do
+ * Docker, nenhuma em 3.600): a espera cobre a releitura de 10 s do AppShell, que a solta.
+ */
+const expect = patient.configure({ timeout: 15_000 });
+test.setTimeout(90_000);
 
 /**
  * ADR 0021: com um posto de 8 h hoje, as 120 peças de 3 min do setor são 6 h, 75%. A máquina cadastrada nele para 2 h na
@@ -25,8 +31,8 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   const administration = await (await page.request.get(unit + "/user-administration", { headers })).json();
   const sectorId = (administration.sectors as { id: string; name: string }[]).find((s) => s.name === sector)?.id;
   const step = { name: sector, sectorId, parameters: [{ kind: "time", name: "Tempo", minutes: "3" }] };
-  await publishSheet(page.request, authorization, "/parts/" + partId, { inputs: [], steps: [step] });
-  await publishSheet(page.request, authorization, "/products/" + productId, { pieces: [{ partId, quantity: 1 }] });
+  const pieces = [{ partId, quantity: 1, steps: [step] }];
+  await publishSheet(page.request, authorization, "/products/" + productId, { pieces, materials: [] });
   const order = unit + "/production-orders/" + randomUUID();
   await expect(await page.request.put(order, { headers, data: { productId, version: 1, quantity: 120 } })).toBeOK();
   await expect(await page.request.put(order + "/release", { headers })).toBeOK();
@@ -95,11 +101,13 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   await page.getByRole("dialog").getByRole("button", { name: "Estornar manutenção", exact: true }).click();
   await percent("75%");
   await expect(upkeep).toContainText("Vencida há");
-  await expect(page.getByRole("row").filter({ hasText: "Lentes limpas" })).toContainText("Estornada");
+  await expect(page.getByRole("row").filter({ hasText: machine }).filter({ hasText: "Lentes limpas" })).toContainText(
+    "Estornada",
+  );
 
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  expect(overflow).toBe(0);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
