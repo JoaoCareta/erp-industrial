@@ -48,6 +48,7 @@ it("a peça que passa pela etapa sem tempo por ciclo aparece fora do total", () 
   });
   const pieces = [
     cutPiece("Casinha", 2, 57, 98),
+    cutPiece("Moinho", 1, 93, 32),
     { name: "Chalé", quantity: 1, steps: [step(), { name: "Limpeza" }] },
     { name: "Telhado", quantity: 1, steps: [step(2)] },
     { name: "Caixa", quantity: 1, steps: [{ name: "Limpeza" }] },
@@ -55,7 +56,7 @@ it("a peça que passa pela etapa sem tempo por ciclo aparece fora do total", () 
   const view = render(<CyclePlanner pieces={pieces} />);
   const planner = within(view.container);
   expect(planner.getByText("Sem tempo por ciclo, fora do total: Chalé, Telhado.")).toBeTruthy();
-  view.rerender(<CyclePlanner pieces={[pieces[0], pieces[3]]} />);
+  view.rerender(<CyclePlanner pieces={[pieces[0], pieces[4]]} />);
   expect(planner.queryByText(/fora do total/)).toBeNull();
 });
 

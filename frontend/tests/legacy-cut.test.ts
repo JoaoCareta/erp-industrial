@@ -100,6 +100,7 @@ describe("o corte a laser das fichas antigas", () => {
     const step = (...steps: unknown[]) =>
       (line(1, steps, { piecesPerPlate: 10, minutesPerCut: 4 }).steps as RouteStep[]).find((s) => s.parameters)?.name;
     expect(step("Recorte", { name: "Chapa", cutting: true }, { name: "Fresa", cutting: true })).toBe("Chapa");
+    expect(step({ name: "Dobra", cutting: false }, { name: "Chapa", cutting: true })).toBe("Chapa");
     expect(step("Lixa", "Laser CNC", "Corte")).toBe("Laser CNC");
     expect(step("Lixa", "Recorte")).toBe("Recorte");
     expect(step("Pintura", "Lixa")).toBe("Pintura");
@@ -116,6 +117,8 @@ describe("o corte a laser das fichas antigas", () => {
       steps: [],
       stageMinutes: {},
     });
+    const unrouted = line(2, [], { piecesPerPlate: 49, minutesPerCut: 57 });
+    expect(unrouted).toStrictEqual({ partId: "p", quantity: 2, steps: [] });
   });
 
   test("a ficha da peça congelada no produto também é traduzida", () => {

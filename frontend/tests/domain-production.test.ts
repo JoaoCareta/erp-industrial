@@ -152,14 +152,18 @@ describe("ordem de produção", () => {
       cycles.map((platesPerCut) => ({
         inputs: [{ materialId: "mdf", step: "Corte", piecesPerPlate: 9, platesPerCut }],
       }));
-    const note = (...cycles: number[]) =>
-      cutRounding({ quantity: 1, pieces: uses(...cycles) } as unknown as Order, {
+    const noteOf = (required: string, ...cycles: number[]) =>
+      cutRounding({ quantity: 2, pieces: uses(...cycles) } as unknown as Order, {
         materialId: "mdf",
         name: "MDF",
         unitCode: "PL",
         perKit: "0.5",
-        required: "7",
+        required,
       });
+    const note = (...cycles: number[]) => noteOf("7", ...cycles);
+    // 0,5 × 2 kits = 1: sem arredondar, e no insumo sem rendimento, não há nota.
+    expect(noteOf("1", 2)).toBeUndefined();
+    expect(note()).toBeUndefined();
     expect(note(2, 2)).toBe("Necessário arredondado: sai de 2 em 2 PL.");
     expect(note(2, 5)).toBe("Necessário arredondado para ciclos inteiros de cada peça.");
   });
