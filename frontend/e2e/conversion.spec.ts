@@ -5,7 +5,7 @@ import { addCatalogItem, countingUnit, loginToFactory, stepSectors } from "./cat
 /**
  * Composição, 4.7: a Vila no formato antigo tem o Chalé com corte e montagem na linha (3 por kit, 2 minutos de montagem por
  * kit) e a placa branca pintada como item direto. "Converter para fichas de peça" cria o rascunho da ficha do Chalé, com a
- * placa do corte distribuída nela e 0,67 minuto de montagem por peça (duas casas, ADR 0016), e o da Vila; nenhuma versão é publicada.
+ * placa distribuída nela, o corte antigo nos campos do cliente (ADR 0023) e 0,67 minuto de montagem por peça (duas casas, ADR 0016), e o da Vila; nenhuma versão é publicada.
  */
 test("a conversão assistida cria os rascunhos das fichas das peças sem publicar", async ({ page }) => {
   const authorization = await loginToFactory(page);
@@ -65,7 +65,9 @@ test("a conversão assistida cria os rascunhos das fichas das peças sem publica
   await part.getByRole("button", { name: "Adicionar insumo", exact: true }).click();
   await part.getByRole("textbox", { name: "Insumo da peça", exact: true }).fill("PBP-" + suffix);
   await part.getByRole("button", { name: "PBP-" + suffix + " · Placa branca pintada " + suffix, exact: true }).click();
-  await part.getByRole("checkbox", { name: "Placa do corte", exact: true }).check();
+  await part.getByRole("radio", { name: "Rendimento", exact: true }).check();
+  await part.getByLabel("1 PL rende", { exact: true }).fill("33");
+  await part.getByLabel("sai de", { exact: true }).fill("2");
   const item = form.getByRole("group", { name: "Placa branca pintada " + suffix + " · 0,1 PL por kit", exact: true });
   await item.getByRole("radio", { name: "Distribuir nas peças", exact: true }).check();
   await form.getByRole("button", { name: "Criar rascunhos", exact: true }).click();
@@ -75,9 +77,10 @@ test("a conversão assistida cria os rascunhos das fichas das peças sem publica
   const versions = await page.request.get(unit + "/products/" + village + "/versions", { headers });
   expect(await versions.json()).toEqual([1]);
   const partDraft = await page.request.get(unit + "/parts/" + chalet + "/draft", { headers });
-  type Step = { name: string; parameters: { kind: string; minutes?: number }[] };
+  type Step = { name: string; parameters: { kind: string; minutes?: number; every?: number }[] };
   const { draft: open } = (await partDraft.json()) as { draft: { sheet: { steps: Step[] } } };
-  // Os 2 min por kit da montagem, ÷ 3 Chalés, viram o Tempo da etapa na ficha da peça.
-  const times = open.sheet.steps.find((step) => step.name === assembly)?.parameters.filter((p) => p.kind === "time");
-  expect(times?.map((p) => p.minutes)).toEqual([0.67]);
+  const times = (name: string) => open.sheet.steps.find((step) => step.name === name)?.parameters;
+  // Os 2 min por kit da montagem, ÷ 3 Chalés, viram o Tempo da etapa; o corte volta de 22 kits para as 66 peças do ciclo.
+  expect(times(assembly)).toMatchObject([{ kind: "time", minutes: 0.67 }]);
+  expect(times(cutting)).toMatchObject([{ kind: "time", minutes: 6.6, every: 66 }]);
 });

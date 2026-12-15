@@ -116,15 +116,9 @@ export async function finishRouting(request: APIRequestContext, authorization: s
 export const stepCard = (page: Page, step: string, scope: Page | Locator = page) =>
   scope.locator("fieldset.route-step").filter({ has: page.locator("legend").getByText(step, { exact: true }) });
 
-/**
- * Preenche o campo Tempo que o setor da etapa [step] cadastrou ([stepSectors]) com [minutes] minutos por [per] (peça,
- * unidade ou kit), no cartão dela.
- */
-export async function stepTime(page: Page, step: string, minutes: string, per = "peça") {
-  await stepCard(page, step)
-    .getByLabel("Tempo (min por " + per + ")", { exact: true })
-    .fill(minutes);
-}
+/** Preenche o campo Tempo que o setor da etapa [step] cadastrou ([stepSectors]) com [minutes] minutos, no cartão dela. */
+export const stepTime = (page: Page, step: string, minutes: string) =>
+  stepCard(page, step).getByLabel("Tempo (min)", { exact: true }).fill(minutes);
 
 /**
  * Economia: um material de 10 PL numa OS de 1 kit que reserva 5,5 PL e um apontamento que informa 12 PL de consumo real. A

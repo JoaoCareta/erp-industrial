@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, stepSectors, stepTime } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, stepCard, stepSectors, stepTime } from "./catalog";
 
 /**
  * Composição, Fase 3: o Chalé leva 1/33 da placa branca pintada (subproduto de R$ 49,10, como no subproduct-cost.spec) e
@@ -83,7 +83,9 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
     await page.getByRole("button", { name: code + "-" + suffix + " · " + name + " " + suffix, exact: true }).click();
   };
   await choose(0, "PBP", "Placa branca pintada");
-  await page.getByRole("checkbox", { name: "Placa do corte", exact: true }).check();
+  await page.getByRole("radio", { name: "Rendimento", exact: true }).check();
+  await field("1 PL rende").fill("33");
+  await field("sai de").fill("2");
   await page.getByRole("button", { name: "Adicionar insumo", exact: true }).click();
   await choose(1, "COLA", "Cola");
   await field("Quantidade por peça").fill("0,01");
@@ -92,8 +94,8 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
     await page.getByRole("button", { name: "Incluir etapa", exact: true }).click();
   }
   await select("Consumido em").nth(1).selectOption(assembly);
-  await field("Peças por placa").fill("33");
-  await field("Minutos por corte").fill("57");
+  await stepTime(page, cutting, "57");
+  await stepCard(page, cutting).getByLabel("Tempo a cada (peças)", { exact: true }).fill("66");
   await stepTime(page, assembly, "2");
   await page.getByRole("button", { name: "Salvar rascunho", exact: true }).click();
 

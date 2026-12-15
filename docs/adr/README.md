@@ -26,6 +26,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0020](0020-versao-publicada-pode-ser-excluida.md) | A versão publicada pode ser excluída: some das listas e o número não volta; a usada por OS fica guardada para ela, a sem OS sai do banco |
 | [0021](0021-produtividade-e-manutencao.md) | A produtividade do setor é o tempo da ficha das peças boas sobre as horas das equipes menos a máquina parada; o horário fica na equipe, com vigência, e a manutenção só se desfaz por estorno |
 | [0022](0022-tempo-por-ciclo-e-rendimento-do-insumo.md) | O Tempo da etapa vale "a cada N peças" e o insumo da peça aceita rendimento ("1 PL rende 237 peças, sai de 2 em 2"); os campos do setor fazem a conta do corte a laser |
+| [0023](0023-corte-a-laser-deixa-de-ser-regra-do-sistema.md) | O corte a laser deixa de ser regra do sistema: sai o bloco fixo, a ficha antiga é lida pelos campos do cliente e o corpo gravado não muda |
 
 ## Formato
 
