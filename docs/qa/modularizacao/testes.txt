@@ -135,6 +135,7 @@ e2e|production.spec.ts#o excedente do corte vai para o estoque e a OS liberada a
 e2e|production.spec.ts#o real corrigido passa da reserva, é estornado, e o encerramento com perda fecha a economia da OS
 e2e|production.spec.ts#o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe os kits
 e2e|purchase-price.spec.ts#o preço digitado em Compras vale até uma compra no mesmo dia ou depois
+e2e|remove-version.spec.ts#a versão errada sai da Engenharia e da Nova OS, e a OS criada com ela continua
 e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
 e2e|stock.spec.ts#o material que a produção deixou negativo volta ao saldo pela devolução de apontamento
@@ -163,10 +164,12 @@ integration|erp.AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards
 integration|erp.CommandRacesTest#aConversionRacingTheRemovalOfAnInputKeepsTheInputOrRefuses
 integration|erp.CommandRacesTest#aMoveAndASeparationCannotTakeTheLastFreePartTwice
 integration|erp.CommandRacesTest#aPendingRecountIsResolvedOnce
+integration|erp.CommandRacesTest#aPublishedProductLeavesWholeOrStaysForTheNewOrder
 integration|erp.CommandRacesTest#aRepeatedPurchaseIsRecordedAndReversedOnce
 integration|erp.CommandRacesTest#aRepeatedReceiptEntersTheStockOnce
 integration|erp.CommandRacesTest#aReversalAndAStockLossNeverTakeTheSameExcess
 integration|erp.CommandRacesTest#aTeamIsRemovedOnce
+integration|erp.CommandRacesTest#aVersionLeavesOnceAndNeverFromUnderANewOrder
 integration|erp.CommandRacesTest#anInternalOrderTakesOneEstimateAndOneEqualCorrection
 integration|erp.CommandRacesTest#anItemEditedTwiceKeepsOneWholeEditAndIsRemovedOnce
 integration|erp.CommandRacesTest#anOrderIsCreatedOnceAndItsKitsAreReceivedAndRecountedOnce
@@ -1993,6 +1996,7 @@ unit|erp.planning.domain.PlanningRulesTest#kitPartsComeFromThePublishedLinesAndE
 unit|erp.planning.domain.PlanningRulesTest#planningListsOnlyKitSheets
 unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissing
 unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
+unit|erp.planning.domain.PlanningRulesTest#theSeparationTakesFirstWhatTheOrderHolds
 unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseWorthNothingIsRefusedAndOneCentIsAccepted

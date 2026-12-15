@@ -52,6 +52,14 @@ class PlanningRulesTest {
         conflict { AssemblyRules.replayed(active, 3) }
     }
 
+    /** R2-07: a separação tira primeiro as prontas que a OS guarda, até o que os kits pedem; a peça sem nenhuma guardada fica de fora. */
+    @Test fun theSeparationTakesFirstWhatTheOrderHolds() {
+        val (cover, base, axle, wheel) = List(4) { id() }
+        val parts = mapOf(cover to 2, base to 1, axle to 3, wheel to 1)
+        val held = mapOf(cover to 10L, base to 3L, axle to 0L, id() to 5L)
+        assertEquals(mapOf(cover to 8, base to 3), AssemblyRules.fromHeld(4, parts, held))
+    }
+
     @Test fun everyPartOfTheKitNeedsFreeBalance() {
         val other = id()
         val parts = listOf(KitPart(part, "Tampa", 2), KitPart(other, "Base", 1))
@@ -156,11 +164,12 @@ class PlanningRulesTest {
      * são separadas e devolvidas. Só o corpo dela é lido, e a excluída que abastece material segue de fora.
      */
     @Test fun aRemovedVersionStaysWhileAReleasedOrderUsesIt() {
-        val (village, house, painted) = List(3) { id() }
+        val (village, house, painted, other) = List(4) { id() }
         val published = listOf(PublishedProduct(village, "VN2", "Vila", 3), PublishedProduct(village, "VN2", "Vila", 1))
         val removed = listOf(
             PublishedProduct(village, "VN2", "Vila", 2),
-            PublishedProduct(house, "CAS", "Casinha", 1),
+            PublishedProduct(house, "ZC", "Casinha", 1),
+            PublishedProduct(other, "VN1", "Vila", 1),
             PublishedProduct(painted, "PBP", "Placa pintada", 1, "PL"),
         )
         val inUse = (removed + published.first()).mapTo(HashSet()) { SheetVersion(it.productId, it.version) }
@@ -168,9 +177,9 @@ class PlanningRulesTest {
             assertEquals(removed.mapTo(HashSet()) { SheetVersion(it.productId, it.version) }, asked)
             removed.map { ProductionSheet(it, emptyList(), emptyList(), emptyMap()) }
         }
-        val labels = planned.map { Triple(it.name, it.version, it.removed) }
-        val expected = listOf(Triple("Casinha", 1, true), Triple("Vila", 3, false), Triple("Vila", 2, true), Triple("Vila", 1, false))
-        assertEquals(expected, labels)
+        // Por nome, depois por código, e a versão mais nova primeiro.
+        val expected = listOf("Casinha ZC 1 true", "Vila VN1 1 true", "Vila VN2 3 false", "Vila VN2 2 true", "Vila VN2 1 false")
+        assertEquals(expected, planned.map { "${it.name} ${it.code} ${it.version} ${it.removed}" })
         assertEquals(2, plannedProducts(published, emptySet()) { emptyList() }.size)
     }
 }
