@@ -338,6 +338,11 @@ integration|erp.PartStockTest#listsEveryActivePartAndThoseWithStock
 integration|erp.PartStockTest#replayingAMoveAnswersTheSameAndPublishesOnce
 integration|erp.PartStockTest#stockWritersAndAdministratorsMovePartsAndReadersSeeThem
 integration|erp.PartStockTest#usedInKeepsOnlyTheLatestKitSheetOfActiveProducts
+integration|erp.PartnerStatementFlowTest#amountsNeedCostsAndPricesAndAnotherUnitSeesNothing
+integration|erp.PartnerStatementFlowTest#theDispatchPeriodShowsWhatWentOutAndSumsOnlyReleasedLots
+integration|erp.PartnerStatementFlowTest#theLotsOfAPartnerComeUnderEverySpellingAndPeriod
+integration|erp.PartnerStatementFlowTest#theReleasePeriodSumsWhatIsDueToEachPartnerLikeManagement
+integration|erp.PartnerStatementFlowTest#theTotalCoversMoreLotsThanOnePage
 integration|erp.PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData
 integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
 integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
@@ -1135,6 +1140,21 @@ ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D5: depend�
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > aceita o grafo válido
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto exporta só o index.ts, com o nome da pasta
 ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
+ui|tests/partner-statement.test.tsx#a falha passageira do resumo oferece tentar de novo sem derrubar a tela
+ui|tests/partner-statement.test.tsx#a frase do que falta entregar só existe com lote em aberto e cita só a unidade que falta
+ui|tests/partner-statement.test.tsx#a remessa sugere os terceiros já usados, e o registro relê o resumo com o nome novo
+ui|tests/partner-statement.test.tsx#ao trocar de terceiro, os lotes do anterior não ficam sob o nome do novo enquanto a resposta não chega
+ui|tests/partner-statement.test.tsx#o lote aberto por outra tela leva ao Detalhe do lote quando o resumo, que fica acima, termina de carregar
+ui|tests/partner-statement.test.tsx#o nome abre os lotes do terceiro com o total dele, e o lote abre o detalhe
+ui|tests/partner-statement.test.tsx#o período recusado mostra o motivo, marca as datas e mantém os filtros e o resto da tela
+ui|tests/partner-statement.test.tsx#o resumo abre com todos os terceiros, pela liberação, do primeiro dia do mês até hoje
+ui|tests/partner-statement.test.tsx#o terceiro só com serviço em aberto diz o que falta entregar, no plural
+ui|tests/partner-statement.test.tsx#os filtros do resumo continuam depois de uma falha que tira a tela do ar e do Tentar novamente
+ui|tests/partner-statement.test.tsx#outra página dos lotes volta ao começo da tabela, com o foco no nome do terceiro
+ui|tests/partner-statement.test.tsx#pelo envio, o lote aberto e o contrato antigo aparecem sem valor a pagar
+ui|tests/partner-statement.test.tsx#sem lote no período, o resumo diz qual dia o período conta
+ui|tests/partner-statement.test.tsx#sem lote pedido, a tela abre no topo; o clique no lote traz o detalhe para a parte visível
+ui|tests/partner-statement.test.tsx#sem ver preços, as colunas de valor não existem
 ui|tests/planning.test.tsx#Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits
 ui|tests/planning.test.tsx#a falha de rede da reposição continua com Tentar novamente e não marca as datas
 ui|tests/planning.test.tsx#a ficha aberta por um link que não existe mostra o motivo do servidor, e o Planejamento fica de pé
@@ -1691,6 +1711,12 @@ unit|erp.PartSheetTest#thePlateOfTheCutNeedsThePiecesPerPlate
 unit|erp.PartSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
 unit|erp.PartSheetTest#theQuantityPerPieceTakesFourPlaces
 unit|erp.PartSheetTest#whatIsTypedInThePartSheetTakesAtMostTwoPlaces
+unit|erp.PartnerStatementTest#eachPartnerHasOneRowWithPiecesAndKitsApart
+unit|erp.PartnerStatementTest#namesThatDifferOnlyInCaseAndAccentAreOnePartnerWithTheLatestSpelling
+unit|erp.PartnerStatementTest#thePeriodRefusesInvertedDatesAndAnUnknownDay
+unit|erp.PartnerStatementTest#thePeriodTakesTwoDatesOneOrNone
+unit|erp.PartnerStatementTest#withoutMovementTheStatementIsEmpty
+unit|erp.PartnerStatementTest#withoutPricesNoAmountRemains
 unit|erp.PartnerStepsTest#kitsSentToThePartnerLeaveTheAssemblyAndTheCheck
 unit|erp.PartnerStepsTest#theOrderDoesNotCloseWithPiecesAtThePartner
 unit|erp.PartnerStepsTest#thePartnerReadsAndTheLotYieldCoverEveryPiece

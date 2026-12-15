@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { todayIn } from "../format/dates";
 import { moneyText } from "../format/money";
 import { useTimeZone } from "../session/PlantSession";
@@ -61,6 +61,7 @@ const inputType = (kind: EntryField["kind"]) => (kind === "integer" ? "number" :
 
 export function EntryInput({ field, stored, storedLabel, invalid = false, onInvalid }: Readonly<InputProps>) {
   const bounds = useBounds(field);
+  const suggestions = useId();
   if (field.options)
     return (
       <EntrySelect
@@ -94,6 +95,7 @@ export function EntryInput({ field, stored, storedLabel, invalid = false, onInva
         required={!field.optional}
         name={field.name}
         type={type}
+        list={field.suggestions && suggestions}
         step={field.kind === "integer" ? "1" : undefined}
         min={bounds.min}
         max={bounds.max}
@@ -101,6 +103,13 @@ export function EntryInput({ field, stored, storedLabel, invalid = false, onInva
         onInvalid={onInvalid}
         defaultValue={stored ?? field.defaultValue ?? ""}
       />
+      {field.suggestions && (
+        <datalist id={suggestions}>
+          {field.suggestions.map((text) => (
+            <option key={text} value={text} />
+          ))}
+        </datalist>
+      )}
     </label>
   );
 }

@@ -15,6 +15,8 @@ export type EntryField = {
   max?: string;
   options?: { value: string; label: string }[];
   maxLength?: number;
+  /** Textos já usados que o navegador sugere enquanto se digita; outro texto continua valendo. */
+  suggestions?: string[];
   defaultValue?: string;
   /** Decimal que pode ficar vazio: vazio segue como texto vazio. */
   optional?: boolean;

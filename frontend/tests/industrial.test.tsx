@@ -13,6 +13,7 @@ import { SalesPage } from "../packages/sales/src";
 import { ApiError } from "../packages/shared/src/api/http";
 import { EntryForm } from "../packages/shared/src/ui/EntryForm";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { emptyStatement, withoutPartners } from "./support/withoutPartners";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
 
@@ -163,7 +164,7 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
             ? page([s, { ...s, id: "done" }])
             : s,
   );
-  show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);
+  show(<OutsourcingPage />, withoutPartners(m.fn), ["outsourcing.write"]);
   expect(
     await screen.findByText(/Peças da OS sem vínculo com o cadastro não vão a terceiros: OS-0007 · Eixo/),
   ).toBeTruthy();
@@ -171,7 +172,7 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   // R1-07: a remessa por peça escolhe a etapa que o terceiro faz.
   expect(screen.getByRole("option", { name: "OS-0007 · Kit · Roda · Pintura por peça" })).toBeTruthy();
   await field("OS e serviço", "os|0|1");
-  await field("Terceiro", "Oficina");
+  fireEvent.change(await screen.findByLabelText("Terceiro", { selector: "input" }), { target: { value: "Oficina" } });
   await field("Data de envio", "2026-11-27");
   await field("Quantidade enviada", "100");
   await field("Valor unitário do serviço", "2");
@@ -232,7 +233,7 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
             lot,
           ]),
   );
-  show(<OutsourcingPage lotId="kit" />, m.fn, ["outsourcing.write"]);
+  show(<OutsourcingPage lotId="kit" />, withoutPartners(m.fn), ["outsourcing.write"]);
   expect(await screen.findByText("95% concluído")).toBeTruthy();
   expect(screen.getByText("Semana ISO do envio · 53/2020")).toBeTruthy();
   expect(screen.getByText(/liberação aguarda/i)).toBeTruthy();
@@ -248,7 +249,7 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
   expect(screen.getByText("Semana ISO do envio · 1/2025")).toBeTruthy();
   expect(screen.getByText(/Substituição de avarias/)).toBeTruthy();
   await field("OS e serviço", "os|kit");
-  await field("Terceiro", "Oficina");
+  fireEvent.change(await screen.findByLabelText("Terceiro", { selector: "input" }), { target: { value: "Oficina" } });
   await field("Data de envio", "2026-11-27");
   await field("Quantidade enviada", "100");
   await field("Valor unitário do serviço", "2");
@@ -967,9 +968,11 @@ test("mostra módulos liberados no menu do posto", async () => {
                 ? { capabilities: [], teams: [], profiles: [], sectors: [], modules: [] }
                 : url.includes("user-administration/people")
                   ? { items: [], next: null }
-                  : url.includes("dashboard/current/")
-                    ? { asOf: "2026-11-27T12:00:00Z", rows: [] }
-                    : [],
+                  : url.includes("outsourcing/statement")
+                    ? emptyStatement
+                    : url.includes("dashboard/current/")
+                      ? { asOf: "2026-11-27T12:00:00Z", rows: [] }
+                      : [],
           ),
         ),
     ),
@@ -1044,7 +1047,7 @@ test("terceiros somam as perdas do lote e mostram datas no formato brasileiro", 
         ? [{ contractUnit: "piece", lots: 1, planned: 150, delivered: 100, pending: 50, lost: 4 }]
         : page([lot]),
   );
-  show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);
+  show(<OutsourcingPage />, withoutPartners(m.fn), ["outsourcing.write"]);
   expect(await screen.findByText(/Envio em 02\/12\/2026/)).toBeTruthy();
   expect(screen.getByText("03/12/2026")).toBeTruthy();
   const losses = screen.getAllByText("Perdas").map((dt) => dt.nextElementSibling?.textContent);
