@@ -20,15 +20,10 @@ const step = (name: string, minutes?: number) => ({
 });
 
 /** A Vila no formato antigo: o Chalé com corte e montagem, que o Castelo pinta, e a Casinha só com corte. */
-const own = {
-  inputs: [],
-  steps: named("Corte Laser", "Montagem"),
-  stageMinutes: { Montagem: 0.666667 },
-  thicknessMm: 2.5,
-  piecesPerPlate: 33,
-  minutesPerCut: 6.6,
-};
-const castle = { inputs: [], steps: named("Corte Laser", "Pintura"), stageMinutes: { Pintura: 6 }, thicknessMm: 3 };
+const cut = { kind: "time" as const, name: "Tempo de corte", minutes: 6.6, every: 66 };
+const laser = { name: "Corte Laser", sectorId: null, parameters: [cut] };
+const own = { inputs: [], steps: [laser, { name: "Montagem" }], stageMinutes: { Montagem: 0.666667 } };
+const castle = { inputs: [], steps: named("Corte Laser", "Pintura"), stageMinutes: { Pintura: 6 } };
 const proposal: ConversionProposal = {
   version: 7,
   parts: [
@@ -58,7 +53,6 @@ const glue = {
   unitId: "kg",
   perPiece: "0.01",
   step: "Montagem",
-  plate: false,
   yields: false,
 };
 
@@ -74,25 +68,20 @@ describe("conversão para as fichas das peças", () => {
       proposal.parts[1],
       0,
     ]);
-    const { inputs, stageMinutes, ...route } = own;
-    expect([inputs, stageMinutes]).toEqual([[], { Montagem: 0.666667 }]);
     // ADR 0016: o tempo antigo de 0,666667 min abre no editor com duas casas; o roteiro lado a lado o mostra inteiro.
-    const steps = [step("Corte Laser"), step("Montagem", 0.67)];
-    expect(chalet.editor).toEqual({ route: { partId: "", quantity: 1, ...route, steps }, lines: [] });
+    const steps = [laser, step("Montagem", 0.67)];
+    expect(chalet.editor).toEqual({ route: { partId: "", quantity: 1, steps }, lines: [] });
   });
 
-  test("os roteiros lado a lado: o desta ficha e os de outros produtos, com etapas, minutos e corte", () => {
+  test("os roteiros lado a lado: o desta ficha e os de outros produtos, com as etapas e os minutos", () => {
     expect(routeOptions(proposal.parts[0]).map((option) => option.label)).toEqual(["Desta ficha", "Castelo V4"]);
     expect(routeOptions(proposal.parts[1])).toEqual([
       { label: "Desta ficha", sheet: proposal.parts[1].sheet, published: false },
     ]);
-    const cut = { kind: "time" as const, name: "Tempo de corte", minutes: 120, every: 474 };
-    const cycle = { inputs: [], steps: [{ name: "Corte", parameters: [cut] }] };
+    const cycle = { inputs: [], steps: [{ name: "Corte", parameters: [{ ...cut, minutes: 120, every: 474 }] }] };
     expect(routeText(cycle)).toBe("Corte 0,253165 min");
-    expect(routeText(own)).toBe(
-      "Corte Laser → Montagem 0,666667 min · 2,5 mm · 33 peças por placa · 6,6 min por corte",
-    );
-    expect(routeText(castle)).toBe("Corte Laser → Pintura 6 min · 3 mm");
+    expect(routeText(own)).toBe("Corte Laser 0,1 min → Montagem 0,666667 min");
+    expect(routeText(castle)).toBe("Corte Laser → Pintura 6 min");
     expect(routeText(proposal.parts[1].sheet)).toBe("Corte Laser");
   });
 
@@ -105,13 +94,10 @@ describe("conversão para as fichas das peças", () => {
       partId: "",
       quantity: 1,
       steps: [step("Corte Laser"), step("Pintura", 6)],
-      thicknessMm: 3,
-      piecesPerPlate: undefined,
-      minutesPerCut: undefined,
     });
     expect(painted.editor.lines).toEqual([{ ...glue, step: "" }]);
     const back = chooseRoute(painted, 0);
-    expect([back.route, back.editor.route.steps]).toEqual([0, [step("Corte Laser"), step("Montagem", 0.67)]]);
+    expect([back.route, back.editor.route.steps]).toEqual([0, [laser, step("Montagem", 0.67)]]);
   });
 
   test("a ficha publicada da peça vem primeiro e é o padrão; escolhida, a peça fica fora do pedido e não ganha rascunho", () => {
@@ -136,10 +122,7 @@ describe("conversão para as fichas das peças", () => {
     expect([chalet.route, usesPublished(chalet), usesPublished(house)]).toEqual([0, true, false]);
     expect(Object.keys(conversionRequest(conversion).parts)).toEqual(["casinha"]);
     const own = chooseRoute(chalet, 1);
-    expect([usesPublished(own), own.editor.route.steps]).toEqual([
-      false,
-      [step("Corte Laser"), step("Montagem", 0.67)],
-    ]);
+    expect([usesPublished(own), own.editor.route.steps]).toEqual([false, [laser, step("Montagem", 0.67)]]);
     expect(Object.keys(conversionRequest({ ...conversion, parts: [own, house] }).parts)).toEqual(["chale", "casinha"]);
   });
 
@@ -161,10 +144,7 @@ describe("conversão para as fichas das peças", () => {
       parts: {
         chale: {
           inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.01, step: "Montagem" }],
-          steps: [step("Corte Laser"), step("Montagem", 0.67)],
-          thicknessMm: 2.5,
-          piecesPerPlate: 33,
-          minutesPerCut: 6.6,
+          steps: [laser, step("Montagem", 0.67)],
         },
         casinha: { inputs: [], steps: [step("Corte Laser")] },
       },

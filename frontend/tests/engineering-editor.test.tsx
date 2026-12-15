@@ -37,8 +37,8 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
     "catalog/unit": [unit],
     "catalog/part": [house, roof],
     "route-steps": [
-      { id: "pintura", name: "Pintura", cutting: false, parameters: paintFields },
-      { id: "estampa", name: "Estampa", cutting: false, parameters: [] },
+      { id: "pintura", name: "Pintura", parameters: paintFields },
+      { id: "estampa", name: "Estampa", parameters: [] },
     ],
     "products/kit/versions": published ? [1] : [],
     "products/kit/versions/1": {
@@ -196,9 +196,11 @@ const routes = () => screen.getAllByRole("list", { name: "Prévia do roteiro" })
 const stepNames = (route = 0) => [...routes()[route].querySelectorAll("legend")].map((legend) => legend.textContent);
 const card = (name: string) => within(screen.getByRole("group", { name }));
 const piece = () => card("Peça 1");
-/** A linha antiga com o corte, como ela volta no rascunho salvo. */
-const oldLine = { partId: "casa", quantity: 2, piecesPerPlate: 4, minutesPerCut: 3 };
-const corte = { name: "corte", sectorId: null, parameters: [] };
+/** A linha antiga, como ela volta no rascunho salvo. */
+const oldLine = { partId: "casa", quantity: 2 };
+/** O bloco do laser da linha antiga: 3 min a cada 2 placas de 4 peças são 3 min a cada 4 kits de 2 peças. */
+const cutTime = { kind: "time", name: "Tempo de corte", minutes: 3, every: 4 };
+const corte = { name: "corte", sectorId: null, parameters: [cutTime] };
 
 test("o roteiro da linha antiga oferece os setores-etapa e as digitadas; Excluir etapa tira a digitada da tela", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
@@ -243,12 +245,11 @@ test("a peça nova leva só a peça e a quantidade por kit; a linha antiga sem e
   fireEvent.click(button("Adicionar item"));
   const added = within(screen.getByRole("group", { name: "Peça 2" }));
   expect(added.queryByLabelText("Nova etapa")).toBeNull();
-  expect(added.queryByText("Cálculo do corte a laser")).toBeNull();
   fireEvent.change(added.getByLabelText("Peça do kit"), { target: { value: "tel" } });
   fireEvent.click(added.getByRole("button", { name: "TEL · Telhado" }));
   fireEvent.change(added.getByLabelText("Quantidade por kit"), { target: { value: "3" } });
   const old = within(screen.getByRole("group", { name: "Peça 1" }));
-  expect(old.getByText("Cálculo do corte a laser")).toBeTruthy();
+  expect(old.getByLabelText("Nova etapa")).toBeTruthy();
   fireEvent.click(card("corte").getByRole("button", { name: "Excluir etapa" }));
   expect(old.queryByLabelText("Nova etapa")).toBeNull();
   const direct = within(screen.getByRole("group", { name: "Item direto 1" }));
@@ -358,7 +359,7 @@ test("os cartões do roteiro, empilhados, sobem e descem pelas setas ↑ e ↓, 
   expect(stepNames()).toEqual(["corte", "Pintura"]);
 });
 
-test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tempo calculado do corte", async () => {
+test("a linha antiga reordena o roteiro arrastando e pelo teclado e grava o corte como tempo da etapa", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
   const toggle = (step: string) => fireEvent.click(piece().getByRole("checkbox", { name: step }));
   toggle("Pintura");
@@ -374,9 +375,8 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tem
   fireEvent.keyDown(paint, { key: "ArrowRight" });
   fireEvent.keyDown(cut, { key: "ArrowLeft" });
   expect(stepNames()).toEqual(["corte", "Pintura"]);
-  for (const label of ["Espessura (mm)", "Peças por placa", "Minutos por corte"]) change(label, "2");
+  expect(card("corte").getByText("Tempo de corte · Tempo · 3 min a cada 4 kits")).toBeTruthy();
   fireEvent.change(card("Pintura").getByLabelText("Secagem (min)"), { target: { value: "3" } });
-  change("Espessura (mm)", "");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -386,8 +386,6 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tem
       {
         ...oldLine,
         steps: [corte, { name: "Pintura", sectorId: "pintura", parameters: [secagem] }],
-        piecesPerPlate: 2,
-        minutesPerCut: 2,
       },
     ],
     materials: [savedMaterial],
@@ -494,7 +492,7 @@ test("o cartão mostra os campos do setor da etapa e envia só os preenchidos no
   });
 });
 
-test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o setor não tem fica em Fora do setor", async () => {
+test("o corte antigo entra nos campos que o setor tem e o parâmetro que ele não tem fica em Fora do setor", async () => {
   const old = [
     { kind: "info", name: "Velho", text: "5,00" },
     { kind: "number", name: "Furos", value: 3 },
@@ -504,19 +502,17 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
     { kind: "material", name: "Fita", materialId: "sumiu", quantity: 1 },
   ];
   const sectors = [
-    { id: "pintura", name: "Pintura", cutting: false, parameters: paintFields },
-    { id: "laser", name: "Laser", cutting: true, parameters: [] },
+    { id: "pintura", name: "Pintura", parameters: paintFields },
+    { id: "laser", name: "Laser", parameters: [{ kind: "time", name: "Tempo de corte" }] },
   ];
   const write = await openProduct(
     true,
     [{ ...routed[0], steps: ["corte", { name: "Chapa", sectorId: "laser", parameters: old }] }],
     { "route-steps": sectors },
   );
-  expect(card("corte").queryByText("Cálculo do corte a laser")).toBeNull();
   expect(card("corte").getByText("Escolha o setor para ver os parâmetros da etapa.")).toBeTruthy();
   const plate = () => card("Chapa");
   expect(plate().getByText("Parâmetros de Laser")).toBeTruthy();
-  expect(plate().getByText("Cálculo do corte a laser")).toBeTruthy();
   for (const text of [
     "Velho · Informativo · 5,00",
     "Furos · Número · 3",
@@ -531,13 +527,9 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
   expect(plate().queryByText("Fora do setor")).toBeNull();
   const sector = (value: string) => fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value } });
   sector("laser");
-  expect(card("corte").getByText("Cálculo do corte a laser")).toBeTruthy();
-  // Sem setor, a etapa mantém a marca de corte gravada até a pessoa escolher outro setor.
-  sector("");
-  expect(card("corte").getByText("Parâmetros da etapa")).toBeTruthy();
-  expect(card("corte").getByText("Cálculo do corte a laser")).toBeTruthy();
-  sector("laser");
-  expect(plate().queryByText("Cálculo do corte a laser")).toBeNull();
+  expect(card("corte").getByLabelText<HTMLInputElement>("Tempo de corte (min)").value).toBe("3");
+  expect(card("corte").getByLabelText<HTMLInputElement>("Tempo de corte a cada (kits)").value).toBe("4");
+  expect(card("corte").queryByText("Fora do setor")).toBeNull();
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -546,8 +538,8 @@ test("o setor de corte a laser leva o cálculo do corte e o parâmetro que o set
       {
         ...oldLine,
         steps: [
-          { ...corte, sectorId: "laser", cutting: true },
-          { name: "Chapa", sectorId: "laser", parameters: [], cutting: true },
+          { ...corte, sectorId: "laser" },
+          { name: "Chapa", sectorId: "laser", parameters: [] },
         ],
       },
     ],

@@ -1,4 +1,4 @@
-import React, { useContext, type ReactNode } from "react";
+import React, { useContext } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import type { SectorParameter } from "@erp/shared/domain/parameters";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
@@ -16,8 +16,6 @@ type Props = Catalogs & {
   step: RouteStep;
   sector: RouteSector | undefined;
   update: (step: RouteStep) => void;
-  /** O bloco do corte, na etapa de corte. */
-  children?: ReactNode;
 };
 
 /** Campo Tempo, Número ou Informativo do setor; vazio, o parâmetro não fica na etapa. */
@@ -146,17 +144,16 @@ function MaterialFields(group: Readonly<GroupProps>) {
   );
 }
 
-/** Os campos que o setor da etapa cadastrou (Permissões › Setores) e, na etapa de corte, o bloco do corte. */
-export function SectorFields({ sector, children, ...group }: Readonly<Props>) {
-  const fields = sector?.parameters ?? [];
-  if (!sector && !children) return <p>Escolha o setor para ver os parâmetros da etapa.</p>;
+/** Os campos que o setor da etapa cadastrou (Permissões › Setores). */
+export function SectorFields({ sector, ...group }: Readonly<Props>) {
+  if (!sector) return <p>Escolha o setor para ver os parâmetros da etapa.</p>;
+  const fields = sector.parameters;
   return (
     <details open>
-      <summary>{sector ? `Parâmetros de ${sector.name}` : "Parâmetros da etapa"}</summary>
-      {children}
+      <summary>Parâmetros de {sector.name}</summary>
       <SimpleFields {...group} fields={fields.filter((field) => field.kind !== "material")} />
       <MaterialFields {...group} fields={fields.filter((field) => field.kind === "material")} />
-      {sector && !fields.length && !children && (
+      {!fields.length && (
         <p>O setor {sector.name} não tem parâmetros. Cadastre em Permissões › Gerenciar equipes › Setores.</p>
       )}
     </details>

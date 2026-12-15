@@ -1,6 +1,7 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { SavedPrice } from "@erp/shared/domain/priceInUse";
 import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
+import { currentProduct } from "./domain/legacyCut";
 import { toSheet, type EditableSheet, type PublishedSheet, type RouteSector, type Snapshot } from "./domain/sheet";
 import type { conversionRequest } from "./domain/conversion";
 import type { Reference } from "./domain/materialFile";
@@ -43,8 +44,9 @@ export function materialCatalogs(api: ApiClient): Promise<[Reference[], Referenc
 export const productVersions = (api: ApiClient, product: string) =>
   api<number[]>(urlPath("products", product, "versions"));
 
-export const productVersion = (api: ApiClient, product: string, version: number) =>
-  api<Snapshot>(urlPath("products", product, "versions", version));
+/** A versão vem com o corpo como foi gravado; o corte a laser das antigas chega pelos campos do cliente. */
+export const productVersion = async (api: ApiClient, product: string, version: number) =>
+  currentProduct(await api<Snapshot>(urlPath("products", product, "versions", version)));
 
 /** Cria o rascunho ou grava nova revisão dele. A revisão evita sobrescrever edição concorrente. */
 export function saveDraft(api: ApiClient, product: string, draft: DraftRef | null, editor: EditableSheet) {

@@ -5,8 +5,8 @@ import { displayQuantity } from "@erp/shared/format/quantity";
 import { keyed } from "@erp/shared/ui/keyed";
 import type { Catalog, Kind } from "../domain/catalog";
 import { timeText, yieldText } from "../domain/cycle";
+import { currentPart } from "../domain/legacyCut";
 import {
-  blankPartLine,
   consumedAt,
   editPart,
   firstPart,
@@ -25,20 +25,20 @@ type Props = { all: Catalog; catalog: React.ReactNode; run: Run; onCatalog: (kin
 
 const model: SheetModel<EditablePart, PublishedPart> = {
   owner: "parts",
-  edit: editPart,
+  edit: (sheet, sectors) => editPart(currentPart(sheet), sectors),
   first: firstPart,
   request: toPartSheet,
 };
 
-/** Quanto do insumo vai na peça: a placa do corte e o rendimento contam as peças que 1 unidade rende. */
-function amountText(sheet: PublishedPart, input: PublishedPart["inputs"][number], unit: string): string {
-  if (input.plate) return yieldText(unit, Number(sheet.piecesPerPlate));
+/** Quanto do insumo vai na peça: o rendimento conta as peças que 1 unidade rende. */
+function amountText(input: PublishedPart["inputs"][number], unit: string): string {
   if (input.piecesPerUnit) return yieldText(unit, input.piecesPerUnit, input.unitsPerCycle);
   return displayQuantity(decimalFromNumber(input.perPiece ?? 0), unit);
 }
 
 function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
-  const { sheet, materials } = view;
+  const { materials } = view;
+  const sheet = currentPart(view.sheet);
   const times = sheet.steps.flatMap((step) =>
     (step.parameters ?? []).filter((p) => p.kind === "time").map((time) => ({ step: step.name, time })),
   );
@@ -48,15 +48,12 @@ function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
         {view.part.value.name} · V{view.version}
       </h3>
       <ul>
-        {sheet.inputs.map((input, i) => {
-          const line = { ...blankPartLine(i), step: input.step ?? "", plate: input.plate ?? false };
-          return (
-            <li key={input.materialId}>
-              {materials[i].material.value.name} · {amountText(sheet, input, materials[i].unit.value.code)} · Consumido
-              em {consumedAt(line, sheet.steps)}
-            </li>
-          );
-        })}
+        {sheet.inputs.map((input, i) => (
+          <li key={input.materialId}>
+            {materials[i].material.value.name} · {amountText(input, materials[i].unit.value.code)} · Consumido em{" "}
+            {consumedAt(input, sheet.steps)}
+          </li>
+        ))}
         <li>Roteiro: {sheet.steps.map((step) => step.name).join(" → ")}</li>
         {keyed(times, ({ step, time }) => step + time.name).map(({ key, item: { step, time } }) => (
           <li key={key}>

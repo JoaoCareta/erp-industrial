@@ -173,12 +173,11 @@
 .route-step details p {
   font-size: 0.9rem;
 }
-/* Os grupos do bloco (corte, campos simples, materiais) separados por uma linha tracejada. */
+/* Os grupos do bloco (campos simples, materiais) separados por uma linha tracejada. */
 .route-step details > :not(summary) + :not(summary) {
   padding-top: 0.75rem;
   border-top: 1px dashed var(--edge);
 }
-.step-cut,
 .step-materials {
   display: grid;
   gap: 0.75rem;

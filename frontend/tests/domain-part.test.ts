@@ -20,29 +20,20 @@ const step = (name: string, minutes?: number) => ({
 /** O Chalé do plano: 1/33 da placa branca pintada no corte e 0,01 kg de cola na montagem. */
 const published = {
   inputs: [
-    { materialId: "pintada", unitId: "pl", perPiece: null, step: null, plate: true },
-    { materialId: "cola", unitId: "kg", perPiece: 0.01, step: "montagem", plate: false },
+    { materialId: "pintada", unitId: "pl", perPiece: null, step: null, piecesPerUnit: 33, unitsPerCycle: 2 },
+    { materialId: "cola", unitId: "kg", perPiece: 0.01, step: "montagem" },
   ],
   steps: [{ name: "corte" }, { name: "montagem" }],
   stageMinutes: { montagem: 2 },
-  thicknessMm: 3,
-  piecesPerPlate: 33,
-  minutesPerCut: 57,
 };
 /** No editor, os minutos antigos da montagem viram o parâmetro "Tempo da etapa". */
-const route = {
-  partId: "",
-  quantity: 1,
-  steps: [step("corte"), step("montagem", 2)],
-  thicknessMm: 3,
-  piecesPerPlate: 33,
-  minutesPerCut: 57,
-};
+const route = { partId: "", quantity: 1, steps: [step("corte"), step("montagem", 2)] };
+const board = { key: 1, materialId: "pintada", unitId: "pl", perPiece: "", step: "", yields: true };
 const editor: EditablePart = {
   route,
   lines: [
-    { key: 1, materialId: "pintada", unitId: "pl", perPiece: "", step: "", plate: true, yields: false },
-    { key: 2, materialId: "cola", unitId: "kg", perPiece: "0,01", step: "montagem", plate: false, yields: false },
+    { ...board, piecesPerUnit: 33, unitsPerCycle: 2 },
+    { key: 2, materialId: "cola", unitId: "kg", perPiece: "0,01", step: "montagem", yields: false },
   ],
 };
 const sent = (sheet: EditablePart) => JSON.parse(toJson(toPartSheet(sheet))) as unknown;
@@ -51,52 +42,44 @@ describe("ficha da peça no editor", () => {
   test("começa com um insumo em branco e sem etapas, com o roteiro de uma peça", () => {
     expect(firstPart()).toEqual({
       route: { partId: "", quantity: 1, steps: [] },
-      lines: [{ key: 1, materialId: "", unitId: "", perPiece: "1", step: "", plate: false, yields: false }],
+      lines: [{ key: 1, materialId: "", unitId: "", perPiece: "1", step: "", yields: false }],
     });
   });
 
-  test("abre a versão publicada com a quantidade por peça em texto e a placa sem quantidade", () => {
+  test("abre a versão publicada com a quantidade por peça em texto e o rendimento sem quantidade", () => {
     expect(editPart(published)).toEqual({
       route,
       lines: [
-        { key: 1, materialId: "pintada", unitId: "pl", perPiece: "", step: "", plate: true, yields: false },
-        { key: 2, materialId: "cola", unitId: "kg", perPiece: "0.01", step: "montagem", plate: false, yields: false },
+        { ...board, piecesPerUnit: 33, unitsPerCycle: 2 },
+        { key: 2, materialId: "cola", unitId: "kg", perPiece: "0.01", step: "montagem", yields: false },
       ],
     });
-    const sectors = [{ id: "mont", name: "Montagem", cutting: false, parameters: [] }];
+    const sectors = [{ id: "mont", name: "Montagem", parameters: [] }];
     const bare = editPart(
       { inputs: [{ materialId: "cola", unitId: "kg", perPiece: 1 }], steps: [{ name: "montagem" }] },
       sectors,
     );
     expect(bare).toEqual({
       route: { partId: "", quantity: 1, steps: [{ ...step("montagem"), sectorId: "mont" }] },
-      lines: [{ key: 1, materialId: "cola", unitId: "kg", perPiece: "1", step: "", plate: false, yields: false }],
+      lines: [{ key: 1, materialId: "cola", unitId: "kg", perPiece: "1", step: "", yields: false }],
     });
   });
 
-  test("envia a quantidade por peça como número JSON exato; a placa vai sem quantidade e o padrão sem etapa", () => {
+  test("envia a quantidade por peça como número JSON exato; o rendimento vai sem quantidade e o padrão sem etapa", () => {
     expect(sent(editor)).toEqual({
       inputs: [
-        { materialId: "pintada", unitId: "pl", plate: true },
+        { materialId: "pintada", unitId: "pl", piecesPerUnit: 33, unitsPerCycle: 2 },
         { materialId: "cola", unitId: "kg", perPiece: 0.01, step: "montagem" },
       ],
       steps: [step("corte"), step("montagem", 2)],
-      thicknessMm: 3,
-      piecesPerPlate: 33,
-      minutesPerCut: 57,
     });
     expect(toJson(toPartSheet(editor))).toContain('"perPiece":0.01');
-    const plain = { ...editor, route: { partId: "", quantity: 1, steps: [step("montagem")], piecesPerCut: 66 } };
-    expect(sent({ ...plain, lines: [editor.lines[1]] })).toEqual({
-      inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.01, step: "montagem" }],
-      steps: [step("montagem")],
-    });
   });
 
   test("o insumo por rendimento abre e envia quantas peças 1 unidade rende e de quantas em quantas sai, sem quantidade", () => {
     const input = { materialId: "mdf", unitId: "pl", piecesPerUnit: 237, unitsPerCycle: 2 };
     const opened = editPart({ inputs: [{ ...input, perPiece: null, step: null }], steps: [{ name: "corte" }] });
-    expect(opened.lines).toEqual([{ ...input, key: 1, perPiece: "", step: "", plate: false, yields: true }]);
+    expect(opened.lines).toEqual([{ ...input, key: 1, perPiece: "", step: "", yields: true }]);
     expect(sent(opened)).toEqual({ inputs: [input], steps: [step("corte")] });
     const single = { ...opened, lines: [{ ...opened.lines[0], unitsPerCycle: undefined, step: "corte" }] };
     expect(sent(single)).toMatchObject({
@@ -105,19 +88,14 @@ describe("ficha da peça no editor", () => {
     expect(toJson(toPartSheet(single))).not.toContain("unitsPerCycle");
   });
 
-  test("recusa o rendimento vazio antes de enviar; na placa do corte ele não vale", () => {
+  test("recusa o rendimento vazio antes de enviar", () => {
     const line = { ...editor.lines[1], yields: true, piecesPerUnit: undefined };
     expect(() => toPartSheet({ ...editor, lines: [editor.lines[0], line] })).toThrow(
       "Insumo 2: informe quantas peças 1 unidade rende, de 1 a 100.000.",
     );
-    const plate = { ...editor.lines[0], yields: true, piecesPerUnit: 9, unitsPerCycle: 3 };
-    expect(sent({ ...editor, lines: [plate] })).toMatchObject({
-      inputs: [{ materialId: "pintada", unitId: "pl", plate: true }],
-    });
-    expect(toJson(toPartSheet({ ...editor, lines: [plate] }))).not.toContain("piecesPerUnit");
   });
 
-  test("o cartão da etapa descreve o insumo pela quantidade, pela placa ou pelo rendimento", () => {
+  test("o cartão da etapa descreve o insumo pela quantidade ou pelo rendimento", () => {
     const item = (id: string, code: string, name: string) => ({ id, value: { code, name, active: true } });
     const all = {
       material: [item("pintada", "PBP", "Placa pintada"), item("cola", "COLA", "Cola"), item("mdf", "MDF", "MDF cru")],
@@ -130,7 +108,7 @@ describe("ficha da peça no editor", () => {
     expect(at({ unitsPerCycle: 2 })[1]).toBe("MDF cru · 1 PL a cada 1.700 peças, de 2 em 2");
     expect(at({ piecesPerUnit: 1, unitsPerCycle: 1 })[1]).toBe("MDF cru · 1 PL a cada 1 peça");
     expect(at({ piecesPerUnit: undefined })[1]).toBe("MDF cru · rendimento a informar");
-    expect(inputsAt(editor, all, "corte")).toEqual(["Placa pintada · placa do corte"]);
+    expect(inputsAt(editor, all, "corte")).toEqual(["Placa pintada · 1 PL a cada 33 peças, de 2 em 2"]);
   });
 
   test("recusa a quantidade por peça fora do formato antes de enviar", () => {
@@ -151,34 +129,26 @@ describe("ficha da peça no editor", () => {
       ...published,
       inputs: [published.inputs[0], { ...published.inputs[1], perPiece: 0.00375 }],
       stageMinutes: { montagem: 0.666667 },
-      thicknessMm: 2.125,
-      minutesPerCut: 57.005,
     };
     const opened = editPart(precise);
-    expect(opened.route).toEqual({
-      ...route,
-      steps: [step("corte"), step("montagem", 0.67)],
-      thicknessMm: 2.13,
-      minutesPerCut: 57.01,
-    });
+    expect(opened.route).toEqual({ ...route, steps: [step("corte"), step("montagem", 0.67)] });
     expect(opened.lines[1].perPiece).toBe("0.0038");
-    const typed = "Informe no máximo 2 casas decimais.";
     for (const perPiece of ["0,00375", "1.0000001"]) {
       const lines = [editor.lines[0], { ...editor.lines[1], perPiece }];
       expect(() => toPartSheet({ ...editor, lines })).toThrow("Informe no máximo 4 casas decimais.");
     }
     const painted = [editor.lines[0], { ...editor.lines[1], perPiece: "0,0037" }];
     expect(toJson(toPartSheet({ ...editor, lines: painted }))).toContain('"perPiece":0.0037');
-    expect(() => toPartSheet({ ...editor, route: { ...route, thicknessMm: 2.125 } })).toThrow(typed);
-    expect(() => toPartSheet({ ...editor, route: { ...route, steps: [step("montagem", 0.001)] } })).toThrow(typed);
+    expect(() => toPartSheet({ ...editor, route: { ...route, steps: [step("montagem", 0.001)] } })).toThrow(
+      "Informe no máximo 2 casas decimais.",
+    );
   });
 
-  test("Consumido em, sem escolha, é a etapa de corte para a placa e a primeira etapa para os demais", () => {
+  test("Consumido em, sem escolha, é a primeira etapa", () => {
     const steps = ["lixamento", "Corte a laser", "montagem"].map((name) => ({ name }));
-    expect(consumedAt(editor.lines[0], steps)).toBe("Corte a laser");
-    expect(consumedAt({ ...editor.lines[1], step: "" }, steps)).toBe("lixamento");
+    expect(consumedAt(editor.lines[0], steps)).toBe("lixamento");
+    expect(consumedAt({ step: null }, steps)).toBe("lixamento");
     expect(consumedAt(editor.lines[1], steps)).toBe("montagem");
-    expect(consumedAt(editor.lines[0], [{ name: "lixamento" }])).toBe("lixamento");
     expect(consumedAt(editor.lines[0], [])).toBe("");
   });
 

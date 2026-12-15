@@ -1,7 +1,4 @@
-import { counted } from "@erp/shared/domain/plural";
 import type { components } from "@erp/shared/api/schema";
-import { decimalFromNumber } from "@erp/shared/domain/decimal";
-import { displayQuantity } from "@erp/shared/format/quantity";
 import { editPart, toPartSheet, withPartRoute, type EditablePart } from "./part";
 import { minutesText } from "./cycle";
 import { normalizeSteps, stepMinutes } from "./sheet";
@@ -45,19 +42,14 @@ export const routeOptions = (part: PartProposal) => [
 /** A peça usa a ficha publicada dela: fica fora do pedido e não ganha rascunho. */
 export const usesPublished = (part: ConvertingPart) => routeOptions(part.proposal)[part.route].published;
 
-/** O roteiro em uma linha: as etapas com os minutos por peça (os antigos e os parâmetros de tempo), a espessura e o corte. */
-export function routeText(sheet: ProposedSheet): string {
-  const steps = normalizeSteps(sheet.steps, sheet.stageMinutes, []).map((step) => {
-    const perPiece = stepMinutes(step);
-    return perPiece ? step.name + " " + minutesText(perPiece) : step.name;
-  });
-  const cut = [
-    sheet.thicknessMm && displayQuantity(decimalFromNumber(sheet.thicknessMm), "mm"),
-    sheet.piecesPerPlate && counted(sheet.piecesPerPlate, "peça", "peças") + " por placa",
-    sheet.minutesPerCut && minutesText(sheet.minutesPerCut) + " por corte",
-  ];
-  return [steps.join(" → "), ...cut].filter(Boolean).join(" · ");
-}
+/** O roteiro em uma linha: as etapas com os minutos por peça (os antigos e os parâmetros de tempo). */
+export const routeText = (sheet: ProposedSheet): string =>
+  normalizeSteps(sheet.steps, sheet.stageMinutes, [])
+    .map((step) => {
+      const perPiece = stepMinutes(step);
+      return perPiece ? step.name + " " + minutesText(perPiece) : step.name;
+    })
+    .join(" → ");
 
 /** Troca o roteiro da peça pelo de [routeOptions] na posição [route]; os insumos ficam. */
 export function chooseRoute(part: ConvertingPart, route: number): ConvertingPart {

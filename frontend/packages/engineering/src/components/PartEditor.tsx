@@ -22,7 +22,7 @@ type LineProps = Pick<Props, "all" | "onCatalog"> & {
   remove: () => void;
 };
 
-/** Um insumo da peça: matéria-prima ou subproduto, a quantidade, o rendimento ou a placa do corte, e a etapa que o consome. */
+/** Um insumo da peça: matéria-prima ou subproduto, a quantidade ou o rendimento, e a etapa que o consome. */
 function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: Readonly<LineProps>) {
   const unit = all.unit.find((u) => u.id === line.unitId)?.value.code;
   return (
@@ -37,16 +37,8 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
         }
         create={{ label: "Cadastrar material", open: () => onCatalog("material") }}
       />
-      <label>
-        <input type="checkbox" checked={line.plate} onChange={(e) => replace({ ...line, plate: e.target.checked })} />
-        <span>Placa do corte</span>
-      </label>
-      {line.plate ? (
-        <span>Contada pelas peças por placa</span>
-      ) : (
-        <InputAmount line={line} unit={unit} replace={replace} />
-      )}
-      {(line.plate || !line.yields) && <span className="sheet-line-unit">{unit}</span>}
+      <InputAmount line={line} unit={unit} replace={replace} />
+      {!line.yields && <span className="sheet-line-unit">{unit}</span>}
       <label>
         Consumido em{" "}
         <select value={consumedAt(line, steps)} onChange={(e) => replace({ ...line, step: e.target.value })}>

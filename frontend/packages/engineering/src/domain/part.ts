@@ -6,19 +6,17 @@ import {
   parsePositiveDecimal,
   SHEET_QUANTITY_DIGITS,
   typedDecimal,
-  typedNumber,
 } from "@erp/shared/domain/decimal";
 import { moneyValue } from "@erp/shared/format/money";
 import type { Catalog, Item } from "./catalog";
-import { cuttingStep } from "./cutting";
 import { eachText, yieldText } from "./cycle";
-import { editRoute, type Piece, type RouteSector, type RouteStep } from "./sheet";
+import { normalizeSteps, type Piece, type RouteSector, type RouteStep } from "./sheet";
 import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 /**
  * Insumo da peça no editor: matéria-prima ou subproduto, com a quantidade por peça em texto decimal ou, com [yields], o
- * rendimento: 1 unidade rende [piecesPerUnit] peças e sai de [unitsPerCycle] em [unitsPerCycle] (vazio, 1). A placa do corte
- * ([plate]) não tem nenhum dos dois: é contada pelas peças por placa. [step] vazio é o "Consumido em" padrão.
+ * rendimento: 1 unidade rende [piecesPerUnit] peças e sai de [unitsPerCycle] em [unitsPerCycle] (vazio, 1). [step] vazio é o
+ * "Consumido em" padrão.
  */
 export type PartLine = {
   key: number;
@@ -26,12 +24,11 @@ export type PartLine = {
   unitId: string;
   perPiece: string;
   step: string;
-  plate: boolean;
   yields: boolean;
   piecesPerUnit?: number;
   unitsPerCycle?: number;
 };
-/** Ficha da peça no editor: o roteiro e os parâmetros de corte de uma peça, como na ficha do produto, e os insumos. */
+/** Ficha da peça no editor: o roteiro de uma peça, como na ficha do produto, e os insumos. */
 export type EditablePart = { route: Piece; lines: PartLine[] };
 /** Ficha da peça como o contrato a grava. */
 export type PublishedPart = components["schemas"]["PartSheet"];
@@ -49,7 +46,6 @@ export const blankPartLine = (key: number): PartLine => ({
   unitId: "",
   perPiece: "1",
   step: "",
-  plate: false,
   yields: false,
 });
 export const firstPart = (): EditablePart => ({ route: onePiece([]), lines: [blankPartLine(1)] });
@@ -59,32 +55,23 @@ export const firstPart = (): EditablePart => ({ route: onePiece([]), lines: [bla
  * salvos com mais de duas casas arredondados meio para cima (ADR 0016).
  */
 export function editPart(sheet: PublishedPart, sectors: RouteSector[] = []): EditablePart {
-  const cut = {
-    thicknessMm: typedNumber(sheet.thicknessMm ?? undefined),
-    piecesPerPlate: sheet.piecesPerPlate ?? undefined,
-    minutesPerCut: typedNumber(sheet.minutesPerCut ?? undefined),
-  };
-  const steps = typedSteps(editRoute({ quantity: 1, steps: sheet.steps, ...cut }, sheet.stageMinutes, sectors));
-  const route: Piece = { ...onePiece(steps), ...cut };
-  const lines = sheet.inputs.map(
-    ({ materialId, unitId, perPiece, step, plate, piecesPerUnit, unitsPerCycle }, index) => ({
-      key: index + 1,
-      materialId,
-      unitId,
-      perPiece: typeof perPiece === "number" ? typedDecimal(decimalFromNumber(perPiece), SHEET_QUANTITY_DIGITS) : "",
-      step: step ?? "",
-      plate: plate ?? false,
-      yields: typeof piecesPerUnit === "number",
-      piecesPerUnit: piecesPerUnit ?? undefined,
-      unitsPerCycle: unitsPerCycle ?? undefined,
-    }),
-  );
+  const route = onePiece(typedSteps(normalizeSteps(sheet.steps, sheet.stageMinutes, sectors)));
+  const lines = sheet.inputs.map(({ materialId, unitId, perPiece, step, piecesPerUnit, unitsPerCycle }, index) => ({
+    key: index + 1,
+    materialId,
+    unitId,
+    perPiece: typeof perPiece === "number" ? typedDecimal(decimalFromNumber(perPiece), SHEET_QUANTITY_DIGITS) : "",
+    step: step ?? "",
+    yields: typeof piecesPerUnit === "number",
+    piecesPerUnit: piecesPerUnit ?? undefined,
+    unitsPerCycle: unitsPerCycle ?? undefined,
+  }));
   return { route, lines };
 }
 
-/** "Consumido em" sem escolha, pela regra do servidor: a etapa de corte para a placa e a primeira etapa para os demais. */
-export const consumedAt = (line: PartLine, steps: { name: string; cutting?: boolean }[]) =>
-  line.step || ((line.plate ? cuttingStep(steps) : steps[0]?.name) ?? "");
+/** "Consumido em": a etapa escolhida ou, sem escolha, a primeira do roteiro, pela regra do servidor. */
+export const consumedAt = (line: { step?: string | null }, steps: { name: string }[]) =>
+  line.step || (steps[0]?.name ?? "");
 
 /** A ficha com um insumo novo no fim, consumido em [step] ou, vazio, no "Consumido em" padrão. */
 export const withInput = (editor: EditablePart, step = ""): EditablePart => ({
@@ -92,9 +79,8 @@ export const withInput = (editor: EditablePart, step = ""): EditablePart => ({
   lines: [...editor.lines, { ...blankPartLine((editor.lines.at(-1)?.key ?? 0) + 1), step }],
 });
 
-/** Quanto do insumo vai na peça, como o cartão da etapa mostra: a placa do corte, o rendimento ou a quantidade. */
+/** Quanto do insumo vai na peça, como o cartão da etapa mostra: o rendimento ou a quantidade. */
 function amountText(line: PartLine, unit: string): string {
-  if (line.plate) return "placa do corte";
   if (line.yields)
     return line.piecesPerUnit ? yieldText(unit, line.piecesPerUnit, line.unitsPerCycle) : "rendimento a informar";
   return eachText(Number(moneyValue(line.perPiece)), unit, "peça");
@@ -111,12 +97,11 @@ export function inputsAt(editor: EditablePart, all: Catalog, step: string): stri
     });
 }
 
-/** O pedido do rascunho: a placa e o rendimento vão sem quantidade, e o insumo no "Consumido em" padrão vai sem etapa. */
+/** O pedido do rascunho: o rendimento vai sem quantidade, e o insumo no "Consumido em" padrão vai sem etapa. */
 export function toPartSheet(editor: EditablePart) {
-  requireTypedRoute(editor.route);
-  const inputs = editor.lines.map(({ materialId, unitId, perPiece, step, plate, ...line }, index) => {
+  requireTypedRoute(editor.route.steps);
+  const inputs = editor.lines.map(({ materialId, unitId, perPiece, step, ...line }, index) => {
     const input = { materialId, unitId, ...(step ? { step } : {}) };
-    if (plate) return { ...input, plate };
     if (line.yields) {
       const { piecesPerUnit, unitsPerCycle } = line;
       if (!piecesPerUnit)
@@ -134,8 +119,7 @@ export function toPartSheet(editor: EditablePart) {
       );
     return { ...input, perPiece: new JsonDecimal(quantity) };
   });
-  const { steps, thicknessMm, piecesPerPlate, minutesPerCut } = editor.route;
-  return { inputs, steps, thicknessMm, piecesPerPlate, minutesPerCut };
+  return { inputs, steps: editor.route.steps };
 }
 
 /** Troca o roteiro; o insumo consumido numa etapa que saiu volta ao "Consumido em" padrão. */

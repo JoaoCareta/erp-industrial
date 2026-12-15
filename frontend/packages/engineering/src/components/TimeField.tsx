@@ -4,7 +4,7 @@ import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import { eachText, perMany } from "../domain/cycle";
 import type { FieldValue } from "../domain/sectorFields";
-import { PIECES_PER_PLATE_MAX, type StepParameter } from "../domain/sheet";
+import { PER_CYCLE_MAX, type StepParameter } from "../domain/sheet";
 import { StepUnit } from "./StepUnit";
 
 type Props = { name: string; saved: StepParameter | undefined; set: (value: FieldValue | undefined) => void };
@@ -28,7 +28,7 @@ export function TimeField({ name, saved, set }: Readonly<Props>) {
         aria-label={`${label} a cada (${perMany[per]})`}
         placeholder="1"
         min={1}
-        max={PIECES_PER_PLATE_MAX}
+        max={PER_CYCLE_MAX}
         value={time.every}
         onInteger={(every) => keep({ ...time, every })}
       />

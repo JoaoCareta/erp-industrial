@@ -61,7 +61,7 @@ export function editSubproduct(sheet: PublishedSubproduct, sectors: RouteSector[
 
 /** O pedido do rascunho, com quantidades exatas; o tempo de cada etapa vai nos parâmetros dela. */
 export function toSubproductSheet(editor: EditableSubproduct) {
-  requireTypedRoute({ steps: editor.steps });
+  requireTypedRoute(editor.steps);
   const materials = editor.lines.map(({ materialId, unitId, perUnit, step }, index) => {
     const quantity = parsePositiveDecimal(perUnit, SHEET_QUANTITY_DIGITS);
     if (quantity === null)

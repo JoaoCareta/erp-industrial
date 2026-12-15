@@ -6,39 +6,23 @@ import { cycleStages, validLot, type CyclePiece, type CycleRow, type CycleStage 
 const MINUTES_PER_HOUR = 60;
 
 const format = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
-/** O parâmetro da ficha com vírgula, ou o traço quando falta. */
-const shown = (value: number | null | undefined) => (value == null ? "—" : format.format(value));
-const columns = [
-  "Peça",
-  "Espessura (mm)",
-  "Peças/placa",
-  "Peças/ciclo",
-  "Min/ciclo",
-  "Necessidade",
-  "Ciclos",
-  "Min/kit",
-  "Minutos",
-];
+const columns = ["Peça", "Peças/ciclo", "Min/ciclo", "Necessidade", "Ciclos", "Min/kit", "Minutos"];
 
-/** A espessura e as peças por placa são do bloco do laser; a linha de um parâmetro do setor não as tem. */
 function Row({
   row: { piece, time, perCycle, minutesPerCycle, required, cycles, minutes },
 }: Readonly<{ row: CycleRow }>) {
-  const block = time === undefined;
   return (
     <tr>
       <th>
         {piece.name}
-        {time && <small> · {time}</small>}
+        <small> · {time}</small>
       </th>
-      <td>{shown(block ? piece.thicknessMm : null)}</td>
-      <td>{(block && piece.piecesPerPlate) || "—"}</td>
-      <td>{perCycle ?? "—"}</td>
-      <td>{shown(minutesPerCycle)}</td>
+      <td>{perCycle}</td>
+      <td>{format.format(minutesPerCycle)}</td>
       <td>{String(required)}</td>
-      <td>{cycles?.toString() ?? "—"}</td>
-      <td>{shown(minutesPerCycle && perCycle ? (minutesPerCycle * piece.quantity) / perCycle : null)}</td>
-      <td>{minutes === null ? "Parâmetros pendentes" : format.format(minutes)}</td>
+      <td>{String(cycles)}</td>
+      <td>{format.format((minutesPerCycle * piece.quantity) / perCycle)}</td>
+      <td>{format.format(minutes)}</td>
     </tr>
   );
 }
@@ -57,21 +41,15 @@ function Load({ stage: { step, rows, minutes } }: Readonly<{ stage: CycleStage }
             </tr>
           </thead>
           <tbody>
-            {keyed(rows, ({ piece, time }) => piece.name + (time ?? "")).map(({ key, item }) => (
+            {keyed(rows, ({ piece, time }) => piece.name + time).map(({ key, item }) => (
               <Row key={key} row={item} />
             ))}
           </tbody>
         </table>
       </div>
       <output>
-        {minutes !== null
-          ? format.format(minutes) +
-            " min · " +
-            Math.floor(minutes / MINUTES_PER_HOUR) +
-            " h " +
-            format.format(minutes % MINUTES_PER_HOUR) +
-            " min"
-          : "Total pendente. Confira os parâmetros de corte de cada peça."}
+        {format.format(minutes)} min · {Math.floor(minutes / MINUTES_PER_HOUR)} h{" "}
+        {format.format(minutes % MINUTES_PER_HOUR)} min
       </output>
     </>
   );

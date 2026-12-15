@@ -6,7 +6,7 @@ import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import { eachText } from "../domain/cycle";
 import type { PartLine } from "../domain/part";
-import { PIECES_PER_PLATE_MAX } from "../domain/sheet";
+import { PER_CYCLE_MAX } from "../domain/sheet";
 
 type Props = { line: PartLine; unit: string | undefined; replace: (line: PartLine) => void };
 
@@ -19,7 +19,7 @@ function YieldFields({ line, unit = "unidade", replace }: Readonly<Props>) {
         label={`1 ${unit} rende`}
         required
         min={1}
-        max={PIECES_PER_PLATE_MAX}
+        max={PER_CYCLE_MAX}
         value={piecesPerUnit}
         onInteger={(pieces) => replace({ ...line, piecesPerUnit: pieces })}
       />
@@ -28,7 +28,7 @@ function YieldFields({ line, unit = "unidade", replace }: Readonly<Props>) {
         label="sai de"
         placeholder="1"
         min={1}
-        max={PIECES_PER_PLATE_MAX}
+        max={PER_CYCLE_MAX}
         value={unitsPerCycle}
         onInteger={(units) => replace({ ...line, unitsPerCycle: units })}
       />

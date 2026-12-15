@@ -55,8 +55,8 @@ export type Profile = Named & {
   members: number;
 };
 /**
- * Setor da unidade: `productionStep` falso é setor administrativo, fora das etapas do roteiro da Engenharia; `cutting` e
- * `parameters` são o bloco do corte a laser e os campos que o cartão da etapa do setor mostra na ficha.
+ * Setor da unidade: `productionStep` falso é setor administrativo, fora das etapas do roteiro da Engenharia; `parameters` são
+ * os campos que o cartão da etapa do setor mostra na ficha.
  */
 export type DirectorySector = components["schemas"]["DirectorySector"];
 export type Directory = {

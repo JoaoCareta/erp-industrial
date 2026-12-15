@@ -37,7 +37,7 @@ describe("ficha do subproduto no editor", () => {
   });
 
   test("abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome", () => {
-    expect(editSubproduct(published, [{ id: "pint", name: "Pintura", cutting: false, parameters: [] }])).toEqual({
+    expect(editSubproduct(published, [{ id: "pint", name: "Pintura", parameters: [] }])).toEqual({
       lines: [
         { key: 1, materialId: "mdf", unitId: "pl", perUnit: "1", step: "" },
         { key: 2, materialId: "tinta", unitId: "l", perUnit: "0.15", step: "" },
@@ -77,7 +77,7 @@ describe("ficha do subproduto no editor", () => {
   test("a ficha do subproduto abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas", () => {
     const precise = { ...published, materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.00375 }] };
     const opened = editSubproduct({ ...precise, stageMinutes: { pintura: 1.005 } }, [
-      { id: "pint", name: "Pintura", cutting: false, parameters: [] },
+      { id: "pint", name: "Pintura", parameters: [] },
     ]);
     expect(opened).toEqual({
       lines: [{ key: 1, materialId: "tinta", unitId: "l", perUnit: "0.0038", step: "" }],

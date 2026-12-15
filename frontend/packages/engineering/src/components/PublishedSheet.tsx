@@ -3,7 +3,7 @@ import {
   frozenPart,
   materialTotals,
   normalizeSteps,
-  pieceRoute,
+  pieceSteps,
   stepName,
   type Snapshot,
   type StoredStep,
@@ -19,10 +19,13 @@ const quantity = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
  */
 export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
   const productSteps = view.sheet.productSteps ?? [];
-  const pieces = view.sheet.pieces.map((p, i) => ({ ...pieceRoute(view, p), name: view.parts[i].value.name }));
-  // O roteiro do produto conta kits. Só as etapas com tempo entram: o bloco do laser é das peças.
-  const timed = normalizeSteps(productSteps, undefined, []).filter((s) => s.parameters?.some((p) => p.kind === "time"));
-  const kit = { name: view.product.value.name, quantity: 1, steps: timed };
+  const pieces = view.sheet.pieces.map((p, i) => ({
+    name: view.parts[i].value.name,
+    quantity: p.quantity,
+    steps: pieceSteps(view, p),
+  }));
+  // O roteiro do produto conta kits.
+  const kit = { name: view.product.value.name, quantity: 1, steps: normalizeSteps(productSteps, undefined, []) };
   return (
     <article className="published-sheet">
       <h3>

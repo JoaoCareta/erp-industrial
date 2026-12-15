@@ -20,13 +20,18 @@ const cutRows = Array.from({ length: 11 }, (_, index) => index + 7);
 // The order of these public process names comes from Estrutura Roteiros I55:K55 and I66:K66.
 const route = ["Corte Laser", "Limpeza", "Emb. Parcial"];
 const finishing = ["Checklist", "Embalagem Final", "Etiquetagem"];
+/** O corte da linha: H minutos a cada G peças (as duas placas do ciclo). */
+const cutTime = (row: number) => ({
+  kind: "time" as const,
+  name: "Tempo de corte",
+  minutes: numberAt(14, "H" + row),
+  every: numberAt(14, "G" + row),
+});
 const parts = () =>
   cutRows.map((row) => ({
     name: "Peça " + row,
     quantity: numberAt(14, "D" + row),
-    piecesPerPlate: numberAt(14, "F" + row),
-    minutesPerCut: numberAt(14, "H" + row),
-    steps: route.map((name) => ({ name })),
+    steps: route.map((name) => ({ name, ...(name === route[0] && { parameters: [cutTime(row)] }) })),
   }));
 const portuguese = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 
@@ -40,9 +45,9 @@ it("confere necessidade, rendimento, cortes, minutos por kit e carga das onze li
     const quantities = within(rows[i])
       .getAllByRole("cell")
       .map((cell) => cell.textContent);
-    // F,G,H,E,C,I are the Excel detail columns in the order presented by the ERP.
-    expect(quantities.slice(1), "Planejamento Laser PCP, linha " + row).toEqual([
-      ...["F", "G", "H", "E", "C"].map((column) => String(numberAt(14, column + row))),
+    // G,H,E,C,I are the Excel detail columns in the order presented by the ERP.
+    expect(quantities, "Planejamento Laser PCP, linha " + row).toEqual([
+      ...["G", "H", "E", "C"].map((column) => String(numberAt(14, column + row))),
       portuguese.format(numberAt(2, "M" + (55 + i))),
       String(numberAt(14, "I" + row)),
     ]);

@@ -15,13 +15,7 @@ import {
   type ItemValue,
   type Kind,
 } from "../packages/engineering/src/domain/catalog";
-import {
-  cutCapacity,
-  cuttingMinutesPerKit,
-  cuttingStep,
-  isCuttingName,
-} from "../packages/engineering/src/domain/cutting";
-import { outsideSector, withField, withSector } from "../packages/engineering/src/domain/sectorFields";
+import { outsideSector, withField } from "../packages/engineering/src/domain/sectorFields";
 import { hasUntypedNumber } from "../packages/engineering/src/domain/typedRoute";
 import { cycleStages, validLot, type CyclePiece } from "../packages/engineering/src/domain/cyclePlan";
 import {
@@ -35,14 +29,12 @@ import {
   frozenPart,
   isRouted,
   lineRoute,
-  pieceRoute,
+  pieceSteps,
   stepName,
   toSheet,
   type Snapshot,
 } from "../packages/engineering/src/domain/sheet";
 import { JsonDecimal } from "../packages/shared/src/domain/decimal";
-
-const steps = (...names: string[]) => names.map((name) => ({ name }));
 
 const item = (id: string, kind: Kind, value: Partial<ItemValue>): Item => ({
   id,
@@ -107,8 +99,7 @@ describe("catálogo", () => {
 describe("campos do setor na etapa", () => {
   const color = { kind: "info", name: "Cor" } as const;
   const coats = { kind: "number", name: "Demãos" } as const;
-  const laser = { id: "laser", name: "Laser", cutting: true, parameters: [color] };
-  const paint = { id: "pintura", name: "Pintura", cutting: false, parameters: [color, coats] };
+  const paint = { id: "pintura", name: "Pintura", parameters: [color, coats] };
 
   test("o valor do campo entra no lugar do anterior e o campo vazio sai da etapa", () => {
     const old = { kind: "time", name: "Velho", minutes: 2 } as const;
@@ -128,98 +119,21 @@ describe("campos do setor na etapa", () => {
     expect(outsideSector(fresh, paint)).toEqual([]);
   });
 
-  test("a etapa leva a marca de corte do setor escolhido; o setor fora da lista mantém a gravada", () => {
-    const step = { name: "Chapa", sectorId: null, parameters: [] };
-    const cut = withSector(step, "laser", [laser, paint]);
-    expect(cut).toEqual({ ...step, sectorId: "laser", cutting: true });
-    expect(withSector(cut, "pintura", [laser, paint])).toEqual({ ...step, sectorId: "pintura" });
-    expect(withSector(cut, "antigo", [paint])).toEqual({ ...step, sectorId: "antigo", cutting: true });
-    expect(normalizeSteps([{ name: "Chapa", sectorId: "pintura", cutting: true }], undefined, [paint])).toEqual([
+  test("a etapa abre só com nome, setor e parâmetros: a marca de corte gravada não volta para a ficha", () => {
+    const marked = { name: "Chapa", sectorId: "pintura", cutting: true };
+    expect(normalizeSteps([marked], undefined, [paint])).toStrictEqual([
       { name: "Chapa", sectorId: "pintura", parameters: [] },
     ]);
   });
 });
 
-describe("corte", () => {
-  test("etapa de corte pelo nome ou a primeira do roteiro", () => {
-    expect(cuttingStep(steps("lixa", "Laser", "corte"))).toBe("Laser");
-    expect(cuttingStep(steps("lixa", "pintura"))).toBe("lixa");
-    expect(cuttingStep([])).toBeUndefined();
-    // A etapa do setor de corte a laser leva o corte, antes da regra do nome.
-    expect(cuttingStep([{ name: "Recorte" }, { name: "Chapa", cutting: true }, { name: "Fresa", cutting: true }])).toBe(
-      "Chapa",
-    );
-    expect(isCuttingName("Recorte")).toBe(true);
-    expect(isCuttingName("LASER")).toBe(true);
-    expect(isCuttingName("pintura")).toBe(false);
-  });
-
-  test("capacidade do corte", () => {
-    expect(cutCapacity({ quantity: 1, piecesPerPlate: 3, piecesPerCut: 9 })).toBe(6);
-    expect(cutCapacity({ quantity: 1, piecesPerPlate: 0, piecesPerCut: 5 })).toBe(5);
-    expect(cutCapacity({ quantity: 1, piecesPerPlate: null, piecesPerCut: null })).toBeUndefined();
-    expect(cutCapacity({ quantity: 1 })).toBeUndefined();
-  });
-
-  test("minutos por kit só na etapa de corte com rendimento e tempo", () => {
-    const piece = { quantity: 3, minutesPerCut: 10, piecesPerPlate: 2, steps: steps("lixa", "corte") };
-    expect(cuttingMinutesPerKit(piece, "corte")).toBe(7.5);
-    expect(cuttingMinutesPerKit(piece, "lixa")).toBeUndefined();
-    expect(cuttingMinutesPerKit({ ...piece, minutesPerCut: null }, "corte")).toBeUndefined();
-    expect(cuttingMinutesPerKit({ ...piece, piecesPerPlate: null }, "corte")).toBeUndefined();
-  });
-});
-
 describe("planejamento por ciclo", () => {
-  const piece = (name: string, patch: Partial<CyclePiece>): CyclePiece => ({ name, quantity: 2, ...patch });
+  const piece = (name: string, patch: Partial<CyclePiece>): CyclePiece => ({ name, quantity: 2, steps: [], ...patch });
   const time = (minutes: number | undefined, every?: number | null, name = "Tempo") => ({
     kind: "time" as const,
     name,
     minutes,
     every,
-  });
-  const names = (pieces: CyclePiece[]) =>
-    cycleStages(pieces, 1).flatMap((stage) => stage.rows.map((row) => row.piece.name));
-
-  test("o bloco do laser entra com algum campo preenchido, e o corte sem tempo nenhum entra pendente", () => {
-    const pieces = [
-      piece("sem roteiro", {}),
-      piece("pintura", { steps: steps("pintura") }),
-      piece("corte", { steps: steps("corte", "pintura") }),
-      piece("tempo", { steps: steps("pintura"), minutesPerCut: 5 }),
-      piece("placa zero", { steps: steps("pintura"), piecesPerPlate: 0 }),
-      piece("por corte", { steps: steps("pintura"), piecesPerCut: 4 }),
-      piece("nulos", { steps: steps("pintura"), minutesPerCut: null, piecesPerPlate: null, piecesPerCut: null }),
-      // O corte medido por peça já tem o tempo dele, sem ciclo: não é pendência.
-      piece("corte por peça", { steps: [{ name: "corte", parameters: [time(2)] }] }),
-      piece("corte só com número", { steps: [{ name: "corte", parameters: [{ kind: "number", name: "Furos" }] }] }),
-    ];
-    expect(names(pieces)).toEqual(["sem roteiro", "corte", "corte só com número", "tempo", "placa zero", "por corte"]);
-  });
-
-  test("ciclos completos por peça e o total da etapa, pendente enquanto falta um tempo", () => {
-    const pieces = [
-      piece("a", { quantity: 3, piecesPerPlate: 2, minutesPerCut: 1.5 }),
-      piece("b", { quantity: 4, piecesPerCut: 4 }),
-      piece("c", { steps: steps("corte") }),
-    ];
-    const row = { time: undefined, minutesPerCycle: undefined };
-    expect(cycleStages(pieces, 3)).toEqual([
-      {
-        step: "Corte",
-        minutes: null,
-        rows: [
-          { ...row, piece: pieces[0], perCycle: 4, minutesPerCycle: 1.5, required: 9n, cycles: 3n, minutes: 4.5 },
-          { ...row, piece: pieces[1], perCycle: 4, required: 12n, cycles: 3n, minutes: null },
-          { ...row, piece: pieces[2], perCycle: undefined, required: 6n, cycles: null, minutes: null },
-        ],
-      },
-    ]);
-    const single = (patch: Partial<CyclePiece>) => cycleStages([piece("d", patch)], 2)[0].rows[0];
-    expect(single({ piecesPerCut: 4, minutesPerCut: 2 })).toMatchObject({ cycles: 1n, minutes: 2 });
-    expect(single({ minutesPerCut: 3 })).toMatchObject({ cycles: null, minutes: null });
-    const done = [pieces[0], { ...pieces[1], minutesPerCut: 2 }];
-    expect(cycleStages(done, 3)[0].minutes).toBe(10.5);
   });
 
   test("cada Tempo com a cada é uma linha da etapa dele; duas etapas são dois totais, nunca somados", () => {
@@ -261,30 +175,26 @@ describe("planejamento por ciclo", () => {
     expect(stages[1].rows).toMatchObject([{ piece: house, time: "Secagem", required: 300n, cycles: 2n, minutes: 60 }]);
   });
 
-  test("o bloco do laser e o Tempo com a cada na mesma etapa são duas linhas que somam", () => {
+  test("dois tempos na mesma etapa somam, com os ciclos completos de cada um", () => {
     const both = piece("Casinha", {
-      piecesPerPlate: 49,
-      minutesPerCut: 57,
-      steps: [{ name: "Lixa" }, { name: "Corte", cutting: true, parameters: [time(10, 10)] }],
+      quantity: 3,
+      steps: [{ name: "Lixa" }, { name: "Corte", parameters: [time(1.5, 4), time(10, 9, "Troca")] }],
     });
-    expect(cycleStages([both], 49)).toMatchObject([
+    expect(cycleStages([both], 3)).toMatchObject([
       {
         step: "Corte",
-        minutes: 57 + 100,
+        minutes: 14.5,
         rows: [
-          { time: undefined, cycles: 1n },
-          { time: "Tempo", cycles: 10n },
+          { cycles: 3n, minutes: 4.5 },
+          { cycles: 1n, minutes: 10 },
         ],
       },
     ]);
   });
 
-  test("sem a cada e sem corte não há etapa; o Tempo com a cada e sem minutos fica pendente", () => {
-    expect(cycleStages([piece("a", { steps: [{ name: "Montagem", parameters: [time(2)] }] })], 1)).toEqual([]);
-    const missing = piece("a", { steps: [{ name: "Forno", parameters: [time(undefined, 200)] }] });
-    expect(cycleStages([missing], 1)).toMatchObject([
-      { step: "Forno", minutes: null, rows: [{ cycles: 1n, minutes: null }] },
-    ]);
+  test("sem tempo por ciclo não há etapa", () => {
+    const parameters = [time(2), time(undefined, 200), { kind: "number" as const, name: "Furos", value: 3, every: 9 }];
+    expect(cycleStages([piece("a", { steps: [{ name: "Corte", parameters }, { name: "Pintura" }] })], 1)).toEqual([]);
   });
 
   test("lote válido entre 1 e o maior inteiro do contrato", () => {
@@ -300,8 +210,8 @@ describe("planejamento por ciclo", () => {
 
 describe("ficha técnica", () => {
   const sectors = [
-    { id: "pintura", name: "Pintura", cutting: false, parameters: [] },
-    { id: "usinagem", name: "Usinagem", cutting: false, parameters: [] },
+    { id: "pintura", name: "Pintura", parameters: [] },
+    { id: "usinagem", name: "Usinagem", parameters: [] },
   ];
   const step = (name: string, sectorId: string | null = null, parameters = []) => ({ name, sectorId, parameters });
 
@@ -339,13 +249,11 @@ describe("ficha técnica", () => {
     expect(stepName({ name: "Solda" })).toBe("Solda");
   });
 
-  test("ficha publicada vira editor com peças por placa e etapas em registro", () => {
+  test("ficha publicada vira editor com as etapas em registro", () => {
     const sheet = {
       output: { materialId: "m9", unitId: "u9" },
       pieces: [
-        { partId: "a", quantity: 1, steps: [], piecesPerCut: 4 },
-        { partId: "b", quantity: 1, steps: [], piecesPerCut: 3 },
-        { partId: "c", quantity: 1, steps: [], piecesPerPlate: 5, piecesPerCut: 4 },
+        { partId: "a", quantity: 1, steps: [] },
         { partId: "d", quantity: 1, steps: ["corte", "pintura"], stageMinutes: { pintura: 3 } },
       ],
       materials: [{ materialId: "m1", quantity: 0.1, unitId: "u1" }],
@@ -355,11 +263,9 @@ describe("ficha técnica", () => {
     // Composição, 6.4: o editor não tem destino da produção; a versão nova de uma ficha antiga com destino sai sem ele.
     expect(editPublishedSheet(sheet, sectors)).toStrictEqual({
       lines: [
-        { key: 1, item: { partId: "a", quantity: 1, steps: [], piecesPerPlate: 2 } },
-        { key: 2, item: { partId: "b", quantity: 1, steps: [] } },
-        { key: 3, item: { partId: "c", quantity: 1, steps: [], piecesPerPlate: 5 } },
+        { key: 1, item: { partId: "a", quantity: 1, steps: [] } },
         {
-          key: 4,
+          key: 2,
           item: {
             partId: "d",
             quantity: 1,
@@ -369,36 +275,12 @@ describe("ficha técnica", () => {
             ],
           },
         },
-        { key: 5, item: { materialId: "m1", quantity: "0.1", unitId: "u1" } },
+        { key: 3, item: { materialId: "m1", quantity: "0.1", unitId: "u1" } },
       ],
       productSteps: [step("Embalagem")],
     });
     expect(sheet).toEqual(before);
     expect(editPublishedSheet({ pieces: [], materials: [] }, sectors).productSteps).toEqual([]);
-  });
-
-  test("com parâmetros de corte, os minutos antigos da etapa de corte ficam de fora, como no servidor", () => {
-    const time = (minutes: number) => [{ kind: "time", name: "Tempo da etapa", minutes }] as never;
-    const legacy = {
-      partId: "a",
-      quantity: 2,
-      steps: ["lixa", "corte", "montagem"],
-      stageMinutes: { lixa: 1, corte: 5, montagem: 3 },
-    };
-    const lines = (piece: object) => editPublishedSheet({ pieces: [piece as never], materials: [] }, []).lines;
-    expect(lines({ ...legacy, piecesPerCut: 4, minutesPerCut: 2 })[0].item).toStrictEqual({
-      partId: "a",
-      quantity: 2,
-      minutesPerCut: 2,
-      piecesPerPlate: 2,
-      steps: [step("lixa", null, time(1)), step("corte"), step("montagem", null, time(3))],
-    });
-    expect(lines({ ...legacy, piecesPerPlate: 3, minutesPerCut: 2 })[0].item).toMatchObject({
-      steps: [step("lixa", null, time(1)), step("corte"), step("montagem", null, time(3))],
-    });
-    const kept = [step("lixa", null, time(1)), step("corte", null, time(5)), step("montagem", null, time(3))];
-    expect(lines({ ...legacy, piecesPerPlate: 3 })[0].item).toMatchObject({ steps: kept });
-    expect(lines({ ...legacy, minutesPerCut: 2 })[0].item).toMatchObject({ steps: kept });
   });
 
   test("editor volta agrupado por tipo com decimais exatos e o roteiro do produto", () => {
@@ -434,9 +316,6 @@ describe("ficha técnica", () => {
       quantity: 3,
       steps: ["corte", "lixa", { name: "pintura", parameters: [paint, drying, color] }],
       stageMinutes: { lixa: 0.666667 },
-      thicknessMm: 2.125,
-      piecesPerPlate: 33,
-      minutesPerCut: 57.125,
     };
     const editor = editPublishedSheet(
       { pieces: [piece], materials: [{ materialId: "m1", quantity: 0.083333, unitId: "u1" }] },
@@ -446,9 +325,6 @@ describe("ficha técnica", () => {
       {
         partId: "a",
         quantity: 3,
-        thicknessMm: 2.13,
-        piecesPerPlate: 33,
-        minutesPerCut: 57.13,
         steps: [
           step("corte"),
           step("lixa", null, [{ kind: "time", name: "Tempo da etapa", minutes: 0.67 }] as never),
@@ -467,9 +343,9 @@ describe("ficha técnica", () => {
       ...editor,
       lines: [{ key: 1, item: { ...line.item, ...changed } }, material],
     });
-    expect(() => toSheet(withPiece({ thicknessMm: 2.125 }))).toThrow(typed);
-    expect(() => toSheet(withPiece({ minutesPerCut: 0.001 }))).toThrow(typed);
     expect(() => toSheet(withPiece({ steps: [step("corte", null, [{ ...drying }] as never)] }))).toThrow(typed);
+    const thickness = { kind: "number", name: "Espessura (mm)", value: 2.125 };
+    expect(() => toSheet(withPiece({ steps: [step("corte", null, [thickness] as never)] }))).toThrow(typed);
     expect(() => toSheet({ ...editor, productSteps: [step("Embalagem", null, [paint] as never)] })).toThrow(
       sheetQuantity,
     );
@@ -494,12 +370,12 @@ describe("ficha técnica", () => {
         { kind: "time", minutes: 1.25 },
       ],
     };
-    const sheet = { pieces: [{ quantity: 3, thicknessMm: 2.5, steps: [step] }], materials: [{ quantity: 0.0037 }] };
+    const sheet = { pieces: [{ quantity: 3, steps: [step] }], materials: [{ quantity: 0.0037 }] };
     expect(hasUntypedNumber(sheet)).toBe(false);
     expect(hasUntypedNumber({ inputs: [{ perPiece: 0.0037 }], materials: [{ perUnit: 0.0037 }] })).toBe(false);
     expect(hasUntypedNumber({ materials: [{ quantity: 0.00375 }] })).toBe(true);
     expect(hasUntypedNumber({ inputs: [{ perPiece: 0.00375 }] })).toBe(true);
-    expect(hasUntypedNumber({ ...sheet, pieces: [{ ...sheet.pieces[0], thicknessMm: 2.125 }] })).toBe(true);
+    expect(hasUntypedNumber({ steps: [{ parameters: [{ kind: "number", value: 2.125 }] }] })).toBe(true);
     expect(hasUntypedNumber({ steps: [{ parameters: [{ kind: "time", minutes: 0.0037 }] }] })).toBe(true);
   });
 
@@ -553,34 +429,28 @@ describe("ficha técnica", () => {
   });
 
   test("a linha sem roteiro segue a ficha da peça; a antiga que perde as etapas também", () => {
-    const old = { partId: "p", quantity: 2, steps: [step("corte")], piecesPerPlate: 4, minutesPerCut: 3 };
+    const old = { partId: "p", quantity: 2, steps: [step("corte")] };
     expect([isRouted(old), isRouted(blankPiece())]).toEqual([true, false]);
     expect(lineRoute(old)).toBe(old);
     expect(lineRoute({ ...old, steps: [] })).toStrictEqual({ partId: "p", quantity: 2, steps: [] });
   });
 
-  test("o roteiro e o corte da peça vêm da ficha congelada na versão ou, no formato antigo, da linha", () => {
+  test("as etapas da peça vêm da ficha congelada na versão ou, no formato antigo, da linha", () => {
+    const time = (minutes: number, every?: number) => ({ kind: "time" as const, name: "Corte", minutes, every });
+    const cut = (every?: number) => [{ name: "corte", parameters: [time(57, every)] }];
     const part = item("chale", "part", {});
-    const sheet = { inputs: [], steps: ["Corte Laser", "Limpeza"], stageMinutes: { Limpeza: 1 }, thicknessMm: 2.5 };
-    const frozen = { version: 3, snapshot: { part, sheet: { ...sheet, piecesPerPlate: 33, minutesPerCut: 60 } } };
-    const old = { partId: "casa", quantity: 2, steps: ["corte"], piecesPerCut: 98, minutesPerCut: 57 };
+    const sheet = { inputs: [], steps: [...cut(66), { name: "Limpeza" }], stageMinutes: { Limpeza: 1 } };
+    const frozen = { version: 3, snapshot: { part, sheet } };
     const view = { partSheets: [frozen] } as unknown as Snapshot;
-    const line = { partId: "chale", quantity: 1, steps: [] };
+    const line = { partId: "chale", quantity: 2, steps: [] };
     expect(frozenPart(view, line)).toBe(frozen);
-    expect(pieceRoute(view, line)).toStrictEqual({
-      quantity: 1,
-      steps: [
-        step("Corte Laser"),
-        step("Limpeza", null, [{ kind: "time", name: "Tempo da etapa", minutes: 1 }] as never),
-      ],
-      thicknessMm: 2.5,
-      piecesPerPlate: 33,
-      minutesPerCut: 60,
-    });
-    // A ficha antiga traz o texto e os minutos na linha; o minuto antigo do corte calculado fica de fora, como no servidor.
-    const legacy = { ...old, stageMinutes: { corte: 9 } };
-    expect(pieceRoute(view, legacy)).toStrictEqual({ ...legacy, steps: [step("corte")] });
-    expect(pieceRoute({} as Snapshot, line)).toStrictEqual(line);
+    const cleaning = step("Limpeza", null, [{ kind: "time", name: "Tempo da etapa", minutes: 1 }] as never);
+    expect(pieceSteps(view, line)).toStrictEqual([step("corte", null, [time(57, 66)] as never), cleaning]);
+    // O "a cada" da linha antiga conta kits: 49 kits de 2 peças são 98 peças por ciclo.
+    const old = { partId: "casa", quantity: 2, steps: [...cut(49), "Limpeza"], stageMinutes: { Limpeza: 1 } };
+    expect(pieceSteps(view, old)).toStrictEqual([step("corte", null, [time(57, 98)] as never), cleaning]);
+    expect(pieceSteps(view, { ...old, steps: cut() })[0].parameters).toStrictEqual([time(57)]);
+    expect(pieceSteps({} as Snapshot, line)).toStrictEqual([]);
     expect(frozenPart({} as Snapshot, line)).toBeUndefined();
   });
 });

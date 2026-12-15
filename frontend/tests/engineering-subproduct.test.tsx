@@ -80,7 +80,7 @@ async function openSubproduct(
   const reads: Record<string, unknown> = {
     "catalog/material": [raw, paint, painted],
     "catalog/unit": [plate, liter],
-    "route-steps": [{ id: "pintura", name: "Pintura", cutting: false, parameters: paintFields }],
+    "route-steps": [{ id: "pintura", name: "Pintura", parameters: paintFields }],
     "subproducts/pintada/versions": versions,
     "subproducts/pintada/versions/1": snapshot,
     "subproducts/pintada/draft": { draft: null },
@@ -139,9 +139,9 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem m
  * a primeira, e o pedido só leva a etapa escolhida. O apontamento de cada etapa pede então só o material dela.
  */
 test("a matéria-prima do subproduto escolhe a etapa em que é consumida", async () => {
-  const sanding = { id: "lixamento", name: "Lixamento", cutting: false, parameters: [{ kind: "time", name: "Tempo" }] };
+  const sanding = { id: "lixamento", name: "Lixamento", parameters: [{ kind: "time", name: "Tempo" }] };
   const { write } = await openSubproduct([], ["engineering.edit"], {
-    "route-steps": [sanding, { id: "pintura", name: "Pintura", cutting: false, parameters: paintFields }],
+    "route-steps": [sanding, { id: "pintura", name: "Pintura", parameters: paintFields }],
   });
   change("Matéria-prima do subproduto", "a");
   fireEvent.click(button("TB · Tinta branca"));
@@ -210,7 +210,7 @@ test("quem não abre Custos não consulta o custo calculado", async () => {
 test("o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a da ficha", async () => {
   const named = [{ kind: "time", name: "Tempo (min por peça)" }];
   await openSubproduct([], ["engineering.edit"], {
-    "route-steps": [{ id: "pintura", name: "Pintura", cutting: false, parameters: named }],
+    "route-steps": [{ id: "pintura", name: "Pintura", parameters: named }],
   });
   fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
   expect(screen.getByLabelText("Tempo (min)", { exact: true })).toBeTruthy();
