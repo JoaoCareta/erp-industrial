@@ -48,6 +48,7 @@ const historyLabels: Record<string, string> = {
   "costs.stage-rate.change": "Alterou R$/hora das etapas",
   "costs.base-price.change": "Alterou preço base de venda",
   "engineering.catalog.remove": "Excluiu cadastro",
+  "engineering.sheet.remove": "Excluiu versão da ficha",
   "stock.opening.correct": "Corrigiu saldo inicial",
   "costs.estimate.correct": "Corrigiu estimativa de custo",
 };

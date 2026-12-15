@@ -23,6 +23,7 @@ function SheetPicker({ selection, select }: Readonly<{ selection: string; select
         {products.value?.map((p) => (
           <option key={p.productId + p.version} value={p.productId + "|" + p.version}>
             {p.name} · V{p.version}
+            {p.removed && " (excluída)"}
           </option>
         ))}
       </select>

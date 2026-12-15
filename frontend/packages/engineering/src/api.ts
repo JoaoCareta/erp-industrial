@@ -92,6 +92,16 @@ export const convertProduct = (api: ApiClient, product: string, request: ReturnT
 /** Cadastro com ficha própria que não é produto: o subproduto e a peça, com as mesmas rotas de rascunho e versões. */
 export type SheetOwner = "subproducts" | "parts";
 
+/** Exclui a versão publicada da ficha, só para administrador; as OS criadas com ela continuam (ADR 0020). */
+export async function removeVersion(
+  api: ApiClient,
+  owner: SheetOwner | "products",
+  id: string,
+  version: number,
+): Promise<void> {
+  await api(urlPath(owner, id, "versions", version), "DELETE");
+}
+
 export const itemVersionsPath = (owner: SheetOwner, id: string) => urlPath(owner, id, "versions");
 
 /** As rotas da ficha do cadastro [owner]: versões publicadas, rascunho em aberto, gravação e publicação do rascunho. */

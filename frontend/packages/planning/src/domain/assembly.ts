@@ -20,7 +20,8 @@ export type AssemblyOrder = {
   separations: Separation[];
   held: Held;
 };
-export type PublishedSheet = { productId: string; version: number; name: string };
+/** [removed]: a versão já foi excluída na Engenharia e fica enquanto uma OS liberada a usa (ADR 0020). */
+export type PublishedSheet = { productId: string; version: number; name: string; removed?: boolean };
 
 /** Componentes que limitam a capacidade: os que montam exatamente a capacidade da ficha. */
 export function limitingParts(capacity: Capacity): string[] {

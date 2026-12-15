@@ -9,6 +9,7 @@ import { ConversionPanel } from "./ConversionPanel";
 import { DiscardDraft } from "./DiscardDraft";
 import { KitPreview } from "./KitPreview";
 import { PublishedSheet } from "./PublishedSheet";
+import { RemoveVersion } from "./RemoveVersion";
 import { SheetEditor } from "./SheetEditor";
 import { useProductSheet } from "./useProductSheet";
 import type { Run } from "./useRun";
@@ -39,8 +40,9 @@ const convertible = ({ view, versions, resumable }: State) =>
   view?.version === Math.max(...(versions ?? [])) &&
   view.sheet.pieces.some((piece) => piece.steps.length > 0);
 
-/** Os botões de começar: editar ou retomar o rascunho, excluí-lo e converter o formato antigo. */
+/** Os botões de começar: editar ou retomar o rascunho, excluí-lo, converter o formato antigo e excluir a versão em consulta. */
 function StartEditing({ state, convert }: Readonly<{ state: State; convert: () => void }>) {
+  const { view } = state;
   if (!state.canStartEditing) return null;
   return (
     <>
@@ -52,6 +54,12 @@ function StartEditing({ state, convert }: Readonly<{ state: State; convert: () =
         <button type="button" onClick={convert}>
           Converter para fichas de peça
         </button>
+      )}
+      {view && (
+        <RemoveVersion name={view.product.value.name} version={view.version} remove={() => state.remove(view.version)}>
+          Ela sai da Engenharia, da Nova OS e de Custos, e não volta. As OS já criadas com a V{view.version} continuam
+          abrindo normalmente.
+        </RemoveVersion>
       )}
     </>
   );

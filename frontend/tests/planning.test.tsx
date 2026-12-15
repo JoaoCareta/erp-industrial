@@ -156,3 +156,18 @@ test("o componente com saldo negativo traz o aviso no detalhe da montagem", asyn
     "Saldo negativo em Parede. Confira as conferências, as separações e as perdas.",
   );
 });
+
+/** ADR 0020: a versão que a Engenharia excluiu fica no seletor, marcada, enquanto uma OS liberada a usa. */
+test("a versão excluída ainda em OS liberada aparece marcada no seletor", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path !== "planning/products") return [];
+    const product = { productId: "toy", code: "KIT", name: "Kit" };
+    return [
+      { ...product, version: 2, removed: true },
+      { ...product, version: 1, removed: false },
+    ];
+  });
+  renderWithPlant(<PlanningPage />, { api });
+  expect(await screen.findByRole("option", { name: "Kit · V2 (excluída)" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Kit · V1" })).toBeTruthy();
+});
