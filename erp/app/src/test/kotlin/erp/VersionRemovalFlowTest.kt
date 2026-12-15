@@ -7,10 +7,12 @@ import erp.engineering.application.SubproductSheetService
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
 import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.shared.adapters.persistence.one
@@ -157,7 +159,10 @@ class VersionRemovalFlowTest @Autowired constructor(
                 "quantity" to 1,
             ),
         )
-        assertEquals("A V2 desta ficha foi excluída. Escolha outra versão.", refused["error"].stringValue())
+        val gone = "A V2 desta ficha foi excluída. Escolha outra versão."
+        assertEquals(gone, refused["error"].stringValue())
+        // A ficha aberta antes da exclusão em outra tela também não a consulta mais.
+        assertEquals(gone, ask(HttpMethod.GET, "$versions/2", 409)["error"].stringValue())
         // Repetir a criação devolve a OS que já existe.
         put(order, mapOf("productId" to village.id, "version" to 2, "quantity" to 2))
         assertEquals(6, get(order)["pieces"][0]["perKit"].intValue() * 2)
@@ -195,7 +200,8 @@ class VersionRemovalFlowTest @Autowired constructor(
     @Test fun theOnlyVersionUsedInAnotherSheetStays() {
         publishPainted("1")
         publishSupport("0.1")
-        val only = "Esta é a única versão da ficha de ${painted.value.code}, usada em outras fichas. Publique outra antes de excluir esta."
+        val only = "Esta é a única versão da ficha de ${painted.value.code}, usada em outras fichas ou em versões guardadas para as OS. " +
+            "Publique outra antes de excluir esta."
         assertEquals(only, refusal("subproducts/${painted.id}/versions/1"))
         assertEquals(2, publishPainted("2"))
         remove("subproducts/${painted.id}/versions/1")
@@ -204,6 +210,47 @@ class VersionRemovalFlowTest @Autowired constructor(
         remove("parts/${support.id}/versions/1")
         assertEquals("[]", get("parts/${support.id}/versions").toString())
         assertEquals(2, publishSupport("0.2"))
+    }
+
+    /** Revisão de 15/12/2026: a V1 usa a placa crua, que virou subproduto enquanto a V2 valia; excluir a V2 a traria de volta. */
+    @Test fun aVersionThatUsesAMaterialTurnedSubproductDoesNotReturn() {
+        publishPainted("1")
+        val other = item(Kind.MATERIAL, "Chapa branca", plate)
+        val sheet = SubproductSheet(listOf(SubproductMaterial(other.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Pintura")))
+        val draft = subproducts.create(group, painted.id, sheet)
+        subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
+        catalog.save(group, Kind.MATERIAL, raw.value.copy(isSubproduct = true), raw.id)
+        val code = raw.value.code
+        assertEquals(
+            "Sem a V2 volta a valer a V1, que usa $code como matéria-prima, e $code agora é um subproduto. " +
+                "Publique outra versão antes de excluir a V2.",
+            refusal("subproducts/${painted.id}/versions/2"),
+        )
+        remove("subproducts/${painted.id}/versions/1")
+        remove("subproducts/${painted.id}/versions/2")
+    }
+
+    /** O mesmo na ficha antiga de produto, que produz material de estoque: a V1 fecharia um ciclo com a ficha de outro produto. */
+    @Test fun aVersionThatWouldCloseACycleDoesNotReturn() {
+        val other = item(Kind.PRODUCT, "Outra")
+        val (first, second) = item(Kind.MATERIAL, "Verniz", plate) to item(Kind.MATERIAL, "Selador", plate)
+        fun publish(product: Item, consumes: Item, produces: Item) {
+            val line = PieceLine(support.id, 1, listOf(RouteStep("Corte")))
+            val sheet = Sheet(listOf(line), listOf(MaterialLine(consumes.id, plate.id, BigDecimal.ONE)), StockOutput(produces.id, plate.id))
+            val draft = sheets.create(group, product.id, sheet)
+            sheets.publish(group, product.id, draft.id, draft.revision, author, PlantId("eduk"))
+        }
+        publish(village, second, first)
+        publish(village, raw, first)
+        publish(other, first, second)
+        assertEquals(
+            "Sem a V2 volta a valer a V1, que hoje não poderia ser publicada. A ficha forma um ciclo com outra ficha publicada. " +
+                "Publique outra versão antes de excluir a V2.",
+            refusal("$versions/2"),
+        )
+        remove("products/${other.id}/versions/1")
+        remove("$versions/2")
+        assertEquals("[1]", get(versions).toString())
     }
 
     @Test fun onlyTheAdministratorRemovesAndTheAuditKeepsTheSheet() {
@@ -231,7 +278,7 @@ class VersionRemovalFlowTest @Autowired constructor(
         publishSupport("0.2")
         remove("parts/${support.id}/versions/1")
         assertEquals(
-            "${painted.value.code} está em uma ficha técnica. Desative o cadastro em vez de excluí-lo.",
+            "${painted.value.code} está em uma ficha técnica ou em uma versão guardada para as OS. Desative o cadastro em vez de excluí-lo.",
             refusal("catalog/material/${painted.id}"),
         )
         assertEquals(1, count("publication", painted))

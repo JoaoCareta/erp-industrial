@@ -67,7 +67,10 @@ class EngineeringRulesTest {
         CatalogRules.requireRemovable(material, inSheets = false)
         CatalogRules.requireDeleted(material, deleted = true)
         val inSheet = assertThrows<DomainError.Conflict> { CatalogRules.requireRemovable(material, inSheets = true) }
-        assertEquals("MDF está em uma ficha técnica. Desative o cadastro em vez de excluí-lo", inSheet.message)
+        assertEquals(
+            "MDF está em uma ficha técnica ou em uma versão guardada para as OS. Desative o cadastro em vez de excluí-lo",
+            inSheet.message,
+        )
         val used = assertThrows<DomainError.Conflict> { CatalogRules.requireDeleted(material, deleted = false) }
         assertEquals("MDF já foi usado em outros registros. Desative o cadastro em vez de excluí-lo", used.message)
     }
@@ -162,7 +165,7 @@ class EngineeringRulesTest {
         assertEquals(setOf(part.id, material.id, unit.id, cut.id), sheet.references())
         assertSame(material, CatalogRules.pick(items, material.id, Kind.MATERIAL))
         val otherKind = assertThrows<DomainError.NotFound> { CatalogRules.pick(items, material.id, Kind.PART) }
-        assertEquals("Cadastro ausente: ${Kind.PART}", otherKind.message)
+        assertEquals("Cadastro ausente: peça", otherKind.message)
         assertThrows<DomainError.NotFound> { CatalogRules.pick(items, UUID.randomUUID(), Kind.UNIT) }
     }
 

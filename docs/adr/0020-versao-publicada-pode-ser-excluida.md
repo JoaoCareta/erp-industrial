@@ -14,6 +14,7 @@ Cada correção na Engenharia publica uma versão e nenhuma saía: a errada cont
 - A publicação continua imutável: o gatilho `immutable_publication_delete` só deixa apagar a versão que está em `removed_publication`, e nenhuma pode ser alterada.
 - A OS nova recusa a versão excluída (`ProductionCatalog.lockSheet`). A exclusão trava a linha da publicação, e a criação da OS a lê com trava compartilhada: ou a OS nasce e a versão fica para ela, ou a OS é recusada.
 - A única versão de uma peça ou subproduto citado na ficha de outro cadastro não sai.
+- Excluída a mais nova, a anterior volta a valer e passa de novo pela regra de quem publica: a ficha de subproduto cuja matéria-prima virou subproduto não volta, nem a de produto que fecharia um ciclo, e a exclusão é recusada.
 - "Excluir cadastro" deixa de contar a própria ficha e leva junto as versões e os rascunhos, se nenhuma OS usou alguma.
 - O Planejamento mantém a versão excluída, marcada "(excluída)", enquanto uma OS liberada a usa: é ali que as peças dela são separadas.
 
@@ -24,6 +25,7 @@ Cada correção na Engenharia publica uma versão e nenhuma saía: a errada cont
 
 ## Consequências
 
-- Toda leitura nova de "última versão" ou de lista usa `current_publication`. A que lê a tabela oferece versão excluída.
+- Toda leitura nova de "última versão" ou de lista usa `current_publication`. A que lê a tabela oferece versão excluída. A consulta da Engenharia, que lê pelo número, recusa a excluída.
+- As etapas com R$/hora em Custos e a sugestão de estimativa da OS de subproduto seguem a versão atual, como já seguiam quando uma versão nova mudava a etapa: a OS antiga mantém a taxa e a estimativa gravadas.
 - O produto que congelou a versão excluída de uma peça fica desatualizado: a regra compara com a versão atual da peça por diferença, não por "anterior".
 - Não há restauração. Para voltar ao conteúdo, publica-se uma versão nova.

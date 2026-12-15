@@ -230,9 +230,17 @@ class SubproductSheetFlowTest @Autowired constructor(
     @Test fun aRawMaterialOfASubproductSheetStaysInTheCatalog() {
         val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
         val deleting = { mvc.delete("/api/units/eduk/catalog/material/${paint.id}") { with(actor) } }
-        refused(deleting(), 409, "Tinta branca-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
+        refused(
+            deleting(),
+            409,
+            "Tinta branca-$code está em uma ficha técnica ou em uma versão guardada para as OS. Desative o cadastro em vez de excluí-lo",
+        )
         ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision)))
-        refused(deleting(), 409, "Tinta branca-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
+        refused(
+            deleting(),
+            409,
+            "Tinta branca-$code está em uma ficha técnica ou em uma versão guardada para as OS. Desative o cadastro em vez de excluí-lo",
+        )
     }
 
     /** Composição, 2.3: a porta entrega a última versão publicada de cada subproduto pedido, com os nomes da publicação. */

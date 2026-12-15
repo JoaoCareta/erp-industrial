@@ -34,8 +34,10 @@ export function useProductSheet(initialProduct: string, run: Run) {
   const [view, setView] = useState<Snapshot | null>(null);
   // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
   const [saved, setSaved] = useState<Outcome>(NO_OUTCOME);
+  const [removed, setRemoved] = useState<Outcome>(NO_OUTCOME);
   const change = (next: EditableSheet | null) => {
     setSaved(NO_OUTCOME);
+    setRemoved(NO_OUTCOME);
     setSheet(next);
   };
   const resumable = draft && draft.baseVersion === view?.version ? draft : null;
@@ -84,10 +86,10 @@ export function useProductSheet(initialProduct: string, run: Run) {
   };
   const remove = (version: number) =>
     void run(
-      refusedNear(setSaved, async () => {
+      refusedNear(setRemoved, async () => {
         await removeVersion(api, "products", product, version);
         await open(product);
-        setSaved({ text: versionRemoved(version) });
+        setRemoved({ text: versionRemoved(version) });
       }),
     );
   const discard = () =>
@@ -130,6 +132,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
     versions,
     view,
     saved,
+    removed,
     setSheet: change,
     choose,
     submit,

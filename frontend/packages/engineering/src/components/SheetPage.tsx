@@ -9,6 +9,7 @@ import { ConversionPanel } from "./ConversionPanel";
 import { DiscardDraft } from "./DiscardDraft";
 import { KitPreview } from "./KitPreview";
 import { PublishedSheet } from "./PublishedSheet";
+import { RemovalOutcome } from "./RemovalOutcome";
 import { RemoveVersion } from "./RemoveVersion";
 import { SheetEditor } from "./SheetEditor";
 import { useProductSheet } from "./useProductSheet";
@@ -45,7 +46,7 @@ function StartEditing({ state, convert }: Readonly<{ state: State; convert: () =
   const { view } = state;
   if (!state.canStartEditing) return null;
   return (
-    <>
+    <div className="row">
       <button type="button" onClick={state.edit}>
         {state.editLabel}
       </button>
@@ -61,7 +62,7 @@ function StartEditing({ state, convert }: Readonly<{ state: State; convert: () =
           abrindo normalmente.
         </RemoveVersion>
       )}
-    </>
+    </div>
   );
 }
 
@@ -134,6 +135,7 @@ function ProductSheet({ state, all, run, onCatalog }: SheetProps & Readonly<{ ru
           </button>
         ))}
       </div>
+      <RemovalOutcome outcome={state.removed} />
       {!sheet && state.saved.text && <StatusLine refusal={state.saved.refusal}>{state.saved.text}</StatusLine>}
       {view && !sheet && <PublishedKit product={state.product} view={view} latest={Math.max(...(versions ?? []))} />}
       {canEdit && <StartEditing state={state} convert={() => setConversion("open")} />}
@@ -149,6 +151,8 @@ function ProductSheet({ state, all, run, onCatalog }: SheetProps & Readonly<{ ru
 export function SheetPage({ all, initialProduct, catalog, run, onCatalog }: Readonly<Props>) {
   const canEdit = usePermission("engineering.edit");
   const state = useProductSheet(initialProduct, run);
+  // O produto excluído em "Cadastros" com a ficha dele aberta leva a ficha junto.
+  const open = all.product.some((i) => i.id === state.product);
   return (
     <section>
       <h2>Ficha do produto e roteiro</h2>
@@ -164,7 +168,7 @@ export function SheetPage({ all, initialProduct, catalog, run, onCatalog }: Read
         {canEdit && <button onClick={() => onCatalog("product")}>Novo</button>}
       </div>
       {catalog}
-      {state.product && <ProductSheet key={state.product} state={state} all={all} run={run} onCatalog={onCatalog} />}
+      {open && <ProductSheet key={state.product} state={state} all={all} run={run} onCatalog={onCatalog} />}
     </section>
   );
 }

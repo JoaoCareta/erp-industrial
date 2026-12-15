@@ -19,6 +19,9 @@ import java.util.UUID
 class SheetRemovalService(
     private val sheets: SheetRepository,
     private val removals: SheetRemovalRepository,
+    private val composition: SheetComposition,
+    private val subproducts: SubproductSheetRepository,
+    private val materials: MaterialReferenceRepository,
     private val catalog: CatalogService,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
@@ -34,9 +37,31 @@ class SheetRemovalService(
         val item = catalog.get(group, owner, kind)
         if (removals.removed(group, owner, version)) return
         val draft = removals.lock(owner, version) ?: notFound("Versão publicada ausente")
-        Removal.requireSparable(item, removals.current(owner)) { sheets.mentions(group, owner) }
+        val current = removals.current(owner)
+        Removal.requireSparable(item, current) { sheets.mentions(group, owner) }
+        requireReturnable(group, owner, version, current)
         val erased = removals.remove(owner, version, draft, actor)
         audit.record(actor, AuditedOperation.SHEET_REMOVE, "$plant/catalog/$kind/$owner/$version", Removal.detail(item, version, erased))
         events.publishEvent(CatalogChanged(group))
+    }
+
+    /**
+     * A versão que volta a valer ainda cabe entre as fichas de hoje. Cada leitura só acha a ficha do seu tipo; a da peça não
+     * tem regra que dependa das outras fichas.
+     */
+    private fun requireReturnable(group: GroupId, owner: UUID, version: Int, current: List<Int>) {
+        val returning = Removal.returning(version, current) ?: return
+        requireProduct(group, owner, version, returning)
+        requireSubproduct(group, owner, version, returning)
+    }
+
+    private fun requireProduct(group: GroupId, owner: UUID, version: Int, returning: Int) {
+        val sheet = sheets.publication(group, owner, returning)?.snapshot ?: return
+        Removal.requirePublishable(version, returning) { composition.require(group, owner, sheet) }
+    }
+
+    private fun requireSubproduct(group: GroupId, owner: UUID, version: Int, returning: Int) {
+        val sheet = subproducts.publication(group, owner, returning)?.snapshot ?: return
+        Removal.requireRawInputs(version, returning, sheet, materials.subproducts(group))
     }
 }

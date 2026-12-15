@@ -232,9 +232,17 @@ class PartSheetFlowTest @Autowired constructor(
     @Test fun anInputOfAPartSheetStaysInTheCatalog() {
         val draft = create()
         val deleting = { mvc.delete("/api/units/eduk/catalog/material/${glue.id}") { with(actor) } }
-        refused(deleting(), 409, "Cola-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
+        refused(
+            deleting(),
+            409,
+            "Cola-$code está em uma ficha técnica ou em uma versão guardada para as OS. Desative o cadastro em vez de excluí-lo",
+        )
         ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision)))
-        refused(deleting(), 409, "Cola-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
+        refused(
+            deleting(),
+            409,
+            "Cola-$code está em uma ficha técnica ou em uma versão guardada para as OS. Desative o cadastro em vez de excluí-lo",
+        )
     }
 
     /**

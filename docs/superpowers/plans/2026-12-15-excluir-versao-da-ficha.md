@@ -16,7 +16,7 @@
 - O número não volta: próxima versão = maior entre `publication` e `removed_publication`, mais um.
 - Publicação continua imutável: o gatilho de alteração não muda; o de exclusão aceita só a versão que está em `removed_publication`.
 - Recusa da OS nova: "A V2 desta ficha foi excluída. Escolha outra versão."
-- Recusa da única versão citada: "Esta é a única versão da ficha de SUB-10, usada em outras fichas. Publique outra antes de excluir esta."
+- Recusa da única versão citada: "Esta é a única versão da ficha de SUB-10, usada em outras fichas ou em versões guardadas para as OS. Publique outra antes de excluir esta."
 - Confirmação (prévia aprovada): título "Excluir a V2 de Vila Natalina?"; texto "Ela sai da Engenharia, da Nova OS e de Custos, e não volta. As OS já criadas com a V2 continuam abrindo normalmente."; na ficha de peça, mais "Os produtos publicados com ela seguem com ela até serem publicados de novo."; botões "Excluir versão" e "Manter versão". Um texto só, com ou sem OS: vale nos dois casos e dispensa perguntar à Produção antes.
 - Ordem das travas: catálogo do grupo, publicação, rascunho, cadastro. A criação da OS toca publicação e depois cadastro, nessa ordem.
 - Padrão do `AGENTS.md`; migração nova nunca edita uma já publicada; contrato, tipos do front e documentos no mesmo commit da rota.

@@ -4020,7 +4020,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito de código ou revisão */
+                /** @description A versão foi excluída */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4083,7 +4083,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description A única versão da ficha, usada em outras fichas */
+                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer não pode mais ser publicada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4546,7 +4546,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito de revisão */
+                /** @description A versão foi excluída */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4609,7 +4609,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description A única versão da ficha, usada em outras fichas */
+                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um subproduto como matéria-prima */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4947,7 +4947,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar os produtos ativos cuja última versão congela uma ficha anterior à publicada da peça (composição, 4.5) */
+        /** Listar os produtos ativos cuja última versão congela uma ficha diferente da atual da peça (composição, 4.5) */
         get: {
             parameters: {
                 query?: never;
@@ -5125,7 +5125,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito de revisão */
+                /** @description A versão foi excluída */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5188,7 +5188,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description A única versão da ficha, usada em outras fichas */
+                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um subproduto como matéria-prima */
                 409: {
                     headers: {
                         [name: string]: unknown;

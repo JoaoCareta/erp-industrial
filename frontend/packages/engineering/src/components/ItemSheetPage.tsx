@@ -3,6 +3,7 @@ import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { Item } from "../domain/catalog";
+import { RemovalOutcome } from "./RemovalOutcome";
 import { RemoveVersion } from "./RemoveVersion";
 import { SheetForm } from "./SheetForm";
 import type { ItemSheet } from "./useItemSheet";
@@ -56,7 +57,7 @@ function ItemActions<E, S, V extends { version: number; sheet: S }>(
   const owner = owners.find((i) => i.id === state.item);
   if (!state.canStartEditing) return null;
   return (
-    <>
+    <div className="row">
       <button type="button" onClick={state.edit}>
         {state.editLabel}
       </button>
@@ -65,7 +66,7 @@ function ItemActions<E, S, V extends { version: number; sheet: S }>(
           {removal(view.version)}
         </RemoveVersion>
       )}
-    </>
+    </div>
   );
 }
 
@@ -84,6 +85,7 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
           </button>
         ))}
       </div>
+      <RemovalOutcome outcome={state.removed} />
       <ItemPublished per={per} state={state} published={published} />
       {canEdit && <ItemActions {...props} />}
       {canEdit && sheet && (
@@ -124,7 +126,7 @@ export function ItemSheetPage<E, S, V extends { version: number; sheet: S }>(pro
         </label>
       </div>
       {catalog}
-      {state.item && <ItemSheetBody {...props} />}
+      {owners.some((i) => i.id === state.item) && <ItemSheetBody {...props} />}
     </section>
   );
 }

@@ -73,7 +73,7 @@ export const removeDraft = (api: ApiClient, product: string, draft: DraftRef) =>
 export const publishDraft = (api: ApiClient, product: string, draft: DraftRef) =>
   api<number>(urlPath("products", product, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });
 
-/** Produto cuja última versão ([version]) congela uma ficha anterior da peça ([partVersion]) (composição, 4.5). */
+/** Produto cuja última versão ([version]) congela uma ficha diferente da atual da peça ([partVersion]) (composição, 4.5). */
 export type OutdatedProduct = { productId: string; code: string; name: string; version: number; partVersion: number };
 
 export const outdatedProductsPath = (part: string) => urlPath("parts", part, "outdated-products");

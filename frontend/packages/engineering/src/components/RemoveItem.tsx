@@ -2,7 +2,10 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { usePermission } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
-import type { Item } from "../domain/catalog";
+import type { FormKind, Item } from "../domain/catalog";
+
+/** Os cadastros que têm ficha: excluir um deles leva as versões e os rascunhos dela (ADR 0020). */
+const withSheet: FormKind[] = ["product", "subproduct", "part"];
 
 /**
  * Excluir o cadastro em edição. Só o administrador vê o botão; os demais tiram o cadastro de uso desmarcando Ativo.
@@ -10,9 +13,10 @@ import type { Item } from "../domain/catalog";
  */
 export function RemoveItem({
   item,
+  kind,
   disabled,
   remove,
-}: Readonly<{ item: Item; disabled: boolean; remove: () => void }>) {
+}: Readonly<{ item: Item; kind: FormKind; disabled: boolean; remove: (item: Item) => void }>) {
   const canRemove = usePermission("admin.open");
   const [confirming, setConfirming] = useState(false);
   if (!canRemove) return null;
@@ -28,10 +32,12 @@ export function RemoveItem({
             title="Excluir cadastro?"
             confirm="Excluir"
             cancel="Manter cadastro"
-            onConfirm={remove}
+            onConfirm={() => remove(item)}
             close={() => setConfirming(false)}
           >
-            {item.value.code} · {item.value.name} será excluído de vez. Para só tirá-lo de uso, desmarque Ativo.
+            {item.value.code} · {item.value.name} será excluído de vez
+            {withSheet.includes(kind) && ", com as versões e os rascunhos da ficha dele"}. Para só tirá-lo de uso,
+            desmarque Ativo.
           </ConfirmDialog>,
           document.body,
         )}
