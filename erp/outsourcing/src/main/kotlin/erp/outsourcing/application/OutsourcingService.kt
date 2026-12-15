@@ -14,6 +14,7 @@ import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
+import erp.outsourcing.domain.LotPeriod
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.outsourcing.domain.kitsRoom
@@ -29,7 +30,6 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.Search
 import erp.shared.kernel.Shown
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
@@ -51,12 +51,18 @@ data class PendingBalance(
     val pending: Int,
 )
 
+/** Filtros da lista de lotes: [search] procura OS, lote, peça ou terceiro; [partner] é o terceiro inteiro, em qualquer grafia. */
+data class LotQuery(val search: String?, val partner: String?, val period: LotPeriod)
+
+/** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */
+internal fun RecordScope.showsServicePrices() = shows(Permission.OUTSOURCING_COSTS, Permission.OUTSOURCING_PRICES)
+
 interface ExternalLotRepository {
     /** Lotes da fábrica, do envio mais recente para o mais antigo; com [id], somente aquele lote. */
     fun lots(plant: PlantId, id: UUID? = null): List<ExternalLot>
 
-    /** Lotes do envio mais recente para o mais antigo; [search] procura OS, lote, peça ou terceiro. */
-    fun page(plant: PlantId, search: String?, cursor: String?): Page<ExternalLot>
+    /** Lotes da [query], do envio mais recente para o mais antigo; [spellings] são as grafias do terceiro dela. */
+    fun page(plant: PlantId, query: LotQuery, spellings: List<String>?, cursor: String?): Page<ExternalLot>
 
     /** Totais de todos os lotes por unidade de contrato, para o resumo que a página não cobre. */
     fun summary(plant: PlantId): List<LotSummary>
@@ -156,6 +162,7 @@ data class Shipment(
 @Service
 class OutsourcingService(
     private val lots: ExternalLotRepository,
+    private val partners: PartnerRepository,
     private val orders: ProductionOrders,
     private val stock: MaterialStock,
     private val receipts: KitReceiving,
@@ -166,10 +173,10 @@ class OutsourcingService(
         DispatchOrder(order.id, order.number, order.productName, pieces, kits = order.output == null)
     }
 
-    /** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun list(plant: PlantId, scope: RecordScope, search: String?, cursor: String?): Page<Shipment> {
-        val page = lots.page(plant, Search.of(search), cursor)
+    fun list(plant: PlantId, scope: RecordScope, query: LotQuery, cursor: String?): Page<Shipment> {
+        val spellings = query.partner?.let { partners.partners(plant).spellings(it) }
+        val page = lots.page(plant, query, spellings, cursor)
         val index = orders.views(plant, page.items.map { it.orderId }.toSet())
         return page.map { rows -> rows.map { projected(scope, Shipment.of(it, index.getValue(it.orderId))) } }
     }
@@ -180,10 +187,8 @@ class OutsourcingService(
         return projected(scope, Shipment.of(lot, orders.get(plant, lot.orderId)))
     }
 
-    private fun projected(scope: RecordScope, shipment: Shipment): Shipment {
-        val money = scope.shows(Permission.OUTSOURCING_COSTS, Permission.OUTSOURCING_PRICES)
-        return if (money) shipment else shipment.copy(unitPrice = null, serviceOnReturned = null)
-    }
+    private fun projected(scope: RecordScope, shipment: Shipment): Shipment =
+        if (scope.showsServicePrices()) shipment else shipment.copy(unitPrice = null, serviceOnReturned = null)
 
     fun summary(plant: PlantId): List<LotSummary> = lots.summary(plant)
 

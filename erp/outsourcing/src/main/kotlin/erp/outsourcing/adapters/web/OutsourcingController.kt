@@ -9,17 +9,22 @@ import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.outsourcing.application.DispatchOrder
+import erp.outsourcing.application.LotQuery
 import erp.outsourcing.application.LotSummary
 import erp.outsourcing.application.OutsourcingService
+import erp.outsourcing.application.PartnerStatementService
 import erp.outsourcing.application.Shipment
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
+import erp.outsourcing.domain.LotPeriod
+import erp.outsourcing.domain.PartnerStatement
 import erp.outsourcing.domain.PieceService
 import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Search
 import erp.shared.kernel.Text
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
@@ -55,10 +60,13 @@ data class SupplementInput(val date: LocalDate, val quantity: JsonNode, val note
 @UnitRoutes(UnitModule.OUTSOURCING)
 class OutsourcingController(
     private val outsourcing: OutsourcingService,
+    private val statements: PartnerStatementService,
     private val authorizer: Authorizer,
     private val calendar: PlantDirectory,
 ) {
     private fun PlantAccess.day(date: LocalDate) = BusinessDate.of(date, calendar.today(plant))
+
+    private fun scope(plant: PlantId) = authorizer.unitScope(currentActor(), Permission.OUTSOURCING_OPEN, plant)
 
     @ScopedProjection
     @GetMapping("/orders")
@@ -70,14 +78,35 @@ class OutsourcingController(
     fun list(
         @PathVariable plant: String,
         @RequestParam(required = false) q: String?,
+        @RequestParam(required = false) partner: String?,
+        @RequestParam(defaultValue = "dispatch") by: String,
+        @RequestParam(required = false) from: LocalDate?,
+        @RequestParam(required = false) until: LocalDate?,
         @RequestParam(required = false) after: String?,
     ): Page<Shipment> =
-        outsourcing.list(PlantId(plant), authorizer.unitScope(currentActor(), Permission.OUTSOURCING_OPEN, PlantId(plant)), q, after)
+        outsourcing.list(PlantId(plant), scope(PlantId(plant)), LotQuery(Search.of(q), partner, LotPeriod.of(by, from, until)), after)
+
+    /** Os terceiros já usados nas remessas: só os nomes, que a lista já mostra. */
+    @ScopedProjection
+    @GetMapping("/partners")
+    @RequiresAction(Permission.OUTSOURCING_OPEN)
+    fun partners(access: PlantAccess): List<String> = statements.names(access.plant)
+
+    /** O resumo por terceiro no período da liberação ([by] `release`) ou do envio (`dispatch`). */
+    @ScopedProjection
+    @GetMapping("/statement")
+    @RequiresAction(Permission.OUTSOURCING_OPEN)
+    fun statement(
+        access: PlantAccess,
+        @RequestParam(defaultValue = "dispatch") by: String,
+        @RequestParam(required = false) from: LocalDate?,
+        @RequestParam(required = false) until: LocalDate?,
+    ): PartnerStatement = statements.statement(access.plant, scope(access.plant), LotPeriod.of(by, from, until))
 
     @ScopedProjection
     @GetMapping("/{key}")
     fun shipment(@PathVariable plant: String, @PathVariable key: UUID): Shipment =
-        outsourcing.shipment(PlantId(plant), authorizer.unitScope(currentActor(), Permission.OUTSOURCING_OPEN, PlantId(plant)), key)
+        outsourcing.shipment(PlantId(plant), scope(PlantId(plant)), key)
 
     /** Só contagens, sem valores: quem abre a lista com campos restritos também vê o resumo. */
     @ScopedProjection
