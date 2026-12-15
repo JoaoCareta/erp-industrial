@@ -38,6 +38,13 @@
 .lot-statement .shift-dates {
   margin-block: 1rem 1.75rem;
 }
+/* O campo de data é mais alto que o seletor: com a mesma altura, os rótulos ficam na mesma linha. */
+.lot-statement .shift-dates :is(input, select) {
+  min-height: 2.75rem;
+}
+.lot-statement [data-label="Lote e OS"] button {
+  white-space: nowrap;
+}
 .lot-statement h3 {
   margin-block: 0 1rem;
 }
