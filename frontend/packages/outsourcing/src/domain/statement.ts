@@ -68,7 +68,7 @@ export const lotColumns = (prices: boolean): Column[] => [
 
 const NONE = "—";
 const noMovement = pieces.map(() => NONE);
-const numbers = (...values: number[]) => values.map(displayInteger);
+const numbers = (...values: number[]) => values.map((n) => displayInteger(n));
 /** Sem lote daquela unidade no período, as três colunas dela ficam com o traço. */
 const inPeriod = (unit: UnitMovement | null) =>
   unit && unit.lots > 0 ? numbers(unit.sent, unit.returned, unit.lost) : noMovement;
