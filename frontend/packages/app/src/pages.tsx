@@ -6,6 +6,7 @@ import { EngineeringPage } from "@erp/engineering";
 import { OutsourcingPage } from "@erp/outsourcing";
 import { PlanningPage } from "@erp/planning";
 import { KanbanBoard, NewOrder, OrderDetail, OrderList } from "@erp/production";
+import { ProductivityPage } from "@erp/productivity";
 import { PurchasesPage } from "@erp/purchasing";
 import { SalesPage } from "@erp/sales";
 import { StockPage } from "@erp/stock";
@@ -43,6 +44,7 @@ const screens: Screens = {
   ),
   access: () => <UserAdministration />,
   dashboard: () => <ShiftDashboard />,
+  productivity: () => <ProductivityPage />,
   costs: (_, sale) => <CostsPage sale={sale} />,
   planning: ({ productId, version }) => (
     <PlanningPage sheet={productId && version ? { productId, version } : undefined} />

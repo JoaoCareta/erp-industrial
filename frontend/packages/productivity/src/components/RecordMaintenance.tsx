@@ -1,0 +1,27 @@
+import React from "react";
+import { useApi } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { recordMaintenance } from "../api";
+import { maintenanceFields, type Machine } from "../domain/machines";
+
+type Props = { machines: Machine[]; today: string; changed: () => void };
+
+export function RecordMaintenance({ machines, today, changed }: Readonly<Props>) {
+  const api = useApi();
+  return (
+    <details>
+      <summary>Registrar manutenção</summary>
+      <p>
+        O tempo parada sai das horas do setor. Se a máquina parou por mais de um dia, faça um registro para cada dia.
+      </p>
+      <EntryForm
+        command="productivity.maintenance"
+        label="Registrar manutenção"
+        fields={(values) => maintenanceFields(machines, values.machine, today)}
+        confirmation="Manutenção registrada."
+        submit={(id, values) => recordMaintenance(api, id, values)}
+        done={changed}
+      />
+    </details>
+  );
+}

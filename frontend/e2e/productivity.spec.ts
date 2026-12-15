@@ -1,0 +1,105 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { addCatalogItem, loginToFactory, publishSheet, stepSectors } from "./catalog";
+
+const unit = "/api/units/eduk";
+
+/**
+ * ADR 0021: com um posto de 8 h hoje, as 120 peças de 3 min do setor são 6 h, 75%. A máquina cadastrada nele para 2 h na
+ * preventiva e as mesmas 6 h viram 100% de 6 h; o estorno devolve as horas e a data da preventiva.
+ */
+test("o horário e o apontamento dão a porcentagem, e a manutenção desconta as horas da máquina parada", async ({
+  page,
+}) => {
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const suffix = randomUUID().slice(0, 8);
+  const sector = "Corte " + suffix;
+  const machine = "Laser " + suffix;
+  const productId = await addCatalogItem(page.request, authorization, "product", {
+    code: "PV-" + suffix,
+    name: "Vila",
+  });
+  const partId = await addCatalogItem(page.request, authorization, "part", { code: "PC-" + suffix, name: "Chassi" });
+  await stepSectors(page.request, authorization, [sector]);
+  const administration = await (await page.request.get(unit + "/user-administration", { headers })).json();
+  const sectorId = (administration.sectors as { id: string; name: string }[]).find((s) => s.name === sector)?.id;
+  const step = { name: sector, sectorId, parameters: [{ kind: "time", name: "Tempo", minutes: "3" }] };
+  await publishSheet(page.request, authorization, "/parts/" + partId, { inputs: [], steps: [step] });
+  await publishSheet(page.request, authorization, "/products/" + productId, { pieces: [{ partId, quantity: 1 }] });
+  const order = unit + "/production-orders/" + randomUUID();
+  await expect(await page.request.put(order, { headers, data: { productId, version: 1, quantity: 120 } })).toBeOK();
+  await expect(await page.request.put(order + "/release", { headers })).toBeOK();
+  const report = { pieceIndex: 0, stepIndex: 0, quantity: 120, consumption: null };
+  await expect(await page.request.put(order + "/reports/" + randomUUID(), { headers, data: report })).toBeOK();
+
+  const button = (label: string) => page.getByRole("button", { name: label, exact: true });
+  await button("Produtividade").click();
+  const until = page.getByLabel("Fim do período", { exact: true });
+  const today = (await (await page.request.get(unit + "/productivity/machines", { headers })).json()).today as string;
+  await until.fill(today);
+  await page.getByLabel("Início do período", { exact: true }).fill(today);
+  const row = page.getByRole("row").filter({ hasText: sector });
+  await expect(row.first()).toContainText("Cadastre o horário em Permissões › Equipes");
+
+  // O horário entra pela tela da equipe: todos os dias, das 7h às 16h com 1 h de almoço.
+  await button("Permissões").click();
+  await button("Gerenciar equipes").click();
+  await button("Criar equipe").click();
+  await page.getByLabel("Nome da equipe", { exact: true }).fill("Turno " + suffix);
+  await page.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: sector });
+  await button("Adicionar horário").click();
+  const shift = page.getByRole("group", { name: "Horário 1" });
+  for (const day of await shift.getByRole("checkbox").all()) await day.check();
+  await shift.getByLabel("Entrada", { exact: true }).fill("07:00");
+  await shift.getByLabel("Saída", { exact: true }).fill("16:00");
+  await shift.getByLabel("Intervalo (min)", { exact: true }).fill("60");
+  await button("Salvar equipe").click();
+  await expect(page.getByText("56 h por semana", { exact: false }).first()).toBeVisible();
+
+  await button("Produtividade").click();
+  await until.fill(today);
+  await page.getByLabel("Início do período", { exact: true }).fill(today);
+  const percent = (value: string) => expect(row.first().getByText(value, { exact: true })).toBeVisible();
+  await percent("75%");
+  await expect(page.getByText("Hoje ainda está em andamento", { exact: false })).toBeVisible();
+
+  await page.getByText("Cadastrar máquina ou preventiva", { exact: true }).click();
+  const form = (label: string) => page.locator("form").filter({ has: button(label) });
+  await form("Cadastrar máquina").getByLabel("Nome da máquina", { exact: true }).fill(machine);
+  await form("Cadastrar máquina").getByLabel("Setor", { exact: true }).selectOption({ label: sector });
+  await button("Cadastrar máquina").click();
+  await expect(page.getByText("Máquina cadastrada.", { exact: true })).toBeVisible();
+  const option = machine + " · " + sector;
+  await form("Cadastrar preventiva").getByLabel("Máquina", { exact: true }).selectOption({ label: option });
+  await form("Cadastrar preventiva").getByLabel("Serviço", { exact: true }).fill("Limpeza das lentes");
+  await form("Cadastrar preventiva").getByLabel("Repete a cada (dias)", { exact: true }).fill("7");
+  await form("Cadastrar preventiva").getByLabel("Última vez feita", { exact: true }).fill("2026-01-01");
+  await button("Cadastrar preventiva").click();
+  const upkeep = page.getByRole("row").filter({ hasText: machine }).filter({ hasText: "a cada 7 dias" });
+  await expect(upkeep).toContainText("Vencida há");
+
+  await page.locator("summary").getByText("Registrar manutenção", { exact: true }).click();
+  await form("Registrar manutenção").getByLabel("Máquina", { exact: true }).selectOption({ label: option });
+  await form("Registrar manutenção")
+    .getByLabel("Serviço", { exact: true })
+    .selectOption({ label: "Limpeza das lentes (preventiva)" });
+  await form("Registrar manutenção").getByLabel("Tempo parada (min)", { exact: true }).fill("120");
+  await form("Registrar manutenção").getByLabel("O que foi feito", { exact: true }).fill("Lentes limpas");
+  await button("Registrar manutenção").click();
+  await expect(page.getByText("Manutenção registrada.", { exact: true })).toBeVisible();
+  await percent("100%");
+  await expect(upkeep).toContainText("Em 7 dias");
+
+  await button("Estornar Limpeza das lentes (preventiva) de " + machine).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Estornar manutenção", exact: true }).click();
+  await percent("75%");
+  await expect(upkeep).toContainText("Vencida há");
+  await expect(page.getByRole("row").filter({ hasText: "Lentes limpas" })).toContainText("Estornada");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});

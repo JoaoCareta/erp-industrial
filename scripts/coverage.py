@@ -23,6 +23,7 @@ CONTEXTS = {
     "backend/custos": ("erp/costs/", ["erp/costs", "erp/costs-api"]),
     "frontend/custos": ["costs"],
     "backend/produtividade": ("erp/productivity/", ["erp/productivity", "erp/productivity-api"]),
+    "frontend/produtividade": ["productivity"],
     "backend/painel": ("erp/dashboard/", ["erp/dashboard"]),
     "frontend/painel": ["dashboard"],
     "backend/fundacao": ("erp/", ["platform/kernel", "platform/persistence", "platform/web", "erp/app"]),

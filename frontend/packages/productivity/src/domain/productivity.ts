@@ -1,0 +1,90 @@
+import type { components } from "@erp/shared/api/schema";
+import { counted, pluralOf } from "@erp/shared/domain/plural";
+import { daysBefore, formatDate } from "@erp/shared/format/dates";
+import { displayHours } from "@erp/shared/format/hours";
+import { displayInteger } from "@erp/shared/format/quantity";
+
+type Schemas = components["schemas"];
+export type Report = Schemas["ProductivityReport"];
+export type SectorRow = Schemas["SectorProductivity"];
+export type Period = { from: string; until: string };
+
+const WEEK = 7;
+/** Mais dias do que isso viram a contagem e o intervalo: a lista de um ano não ajuda ninguém. */
+const LISTED_DAYS = 7;
+const NONE = "—";
+
+/** A tela abre nos 7 dias até ontem: o dia em andamento ainda não tem a produção toda. */
+export const openingPeriod = (today: string): Period => ({
+  from: daysBefore(today, WEEK),
+  until: daysBefore(today, 1),
+});
+
+export const sectorColumns = [
+  "Setor",
+  "Peças boas",
+  "Perdas",
+  "Horas das equipes",
+  "Máquina parada",
+  "Disponível",
+  "Produzido",
+  "Produtividade",
+];
+
+const hours = (minutes: number | null) => (minutes === null ? NONE : displayHours(minutes));
+
+export const sectorName = (row: SectorRow) => row.sector ?? "Sem setor";
+
+/** As células de um setor depois do nome; sem horário cadastrado não há horas nem porcentagem. */
+export const sectorCells = (row: SectorRow): string[] => [
+  displayInteger(row.good),
+  displayInteger(row.lost),
+  hours(row.teamMinutes),
+  hours(row.teamMinutes === null ? null : row.stoppedMinutes),
+  hours(row.availableMinutes),
+  displayHours(row.producedMinutes),
+  row.percent === null ? NONE : displayInteger(row.percent) + "%",
+];
+
+const texts = (notes: (string | false)[]) => notes.filter((note) => note !== false);
+
+function scheduleNote(row: SectorRow): string | false {
+  if (row.sectorId === null) return "Etapas sem setor na ficha, ou de setor excluído";
+  if (row.teamMinutes === null) return "Cadastre o horário em Permissões › Equipes";
+  return row.availableMinutes === 0 && "Sem hora disponível no período";
+}
+
+/** O que falta para a porcentagem do setor existir ou dizer tudo. */
+export const sectorNotes = (row: SectorRow): string[] =>
+  texts([
+    scheduleNote(row),
+    row.untimed > 0 &&
+      displayInteger(row.untimed) +
+        pluralOf(row.untimed, " peça", " peças") +
+        " sem tempo na ficha" +
+        (row.percent === null ? "" : ": a produtividade real é maior"),
+  ]);
+
+function discounted(days: string[]): string {
+  const dates = days.map((day) => formatDate(day));
+  if (dates.length > LISTED_DAYS)
+    return (
+      counted(dates.length, "dia", "dias de trabalho sem nenhum apontamento na fábrica, entre ") +
+      [dates[0], dates.at(-1)].join(" e ") +
+      ", não contaram horas."
+    );
+  return (
+    "Sem nenhum apontamento na fábrica em " +
+    new Intl.ListFormat("pt-BR").format(dates) +
+    pluralOf(dates.length, ": o dia não contou horas.", ": esses dias não contaram horas.")
+  );
+}
+
+/** O que a conta do período deixou de fora, ou ainda não tem por inteiro. */
+export const periodNotes = (period: Period, { today, discountedDays }: Report): string[] =>
+  texts([
+    period.from <= today &&
+      today <= period.until &&
+      "Hoje ainda está em andamento: as horas das equipes já contam o dia inteiro.",
+    discountedDays.length > 0 && discounted(discountedDays),
+  ]);

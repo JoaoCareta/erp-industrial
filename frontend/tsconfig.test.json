@@ -11,6 +11,7 @@
     { "path": "packages/outsourcing" },
     { "path": "packages/planning" },
     { "path": "packages/production" },
+    { "path": "packages/productivity" },
     { "path": "packages/purchasing" },
     { "path": "packages/sales" },
     { "path": "packages/shared" },

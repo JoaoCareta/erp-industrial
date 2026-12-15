@@ -1,0 +1,75 @@
+/* As datas e as tabelas são as do Painel (.shift-*); as de manutenção têm texto, alinhado à esquerda. */
+.productivity > :is(p, details) {
+  margin: 0;
+}
+.productivity [data-label="Produtividade"] {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.productivity .shift-table td {
+  vertical-align: top;
+}
+.productivity-list .shift-table :is(td, th) {
+  text-align: left;
+}
+.productivity-list .late {
+  color: #ffb7af;
+}
+/* O botão da linha é um link na altura do texto. */
+.productivity-list .shift-table button {
+  min-height: 0;
+  padding: 0;
+}
+.productivity-list [data-label="O que foi feito"] {
+  overflow-wrap: anywhere;
+}
+.productivity .entry-form > fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+.productivity .entry-form label {
+  margin: 0;
+}
+/* O campo de data é mais alto que os outros: com a mesma altura, os rótulos ficam na mesma linha. */
+.productivity .entry-form :is(input, select) {
+  min-height: 2.75rem;
+}
+.productivity .entry-form label:has(> [name="note"]) {
+  flex: 0 1 28rem;
+  min-width: 0;
+}
+.productivity .entry-form input[name="note"] {
+  width: 100%;
+}
+.productivity > details > p {
+  margin-block: 0 0.75rem;
+}
+.productivity-machines,
+.productivity-machines ul {
+  list-style: none;
+  padding: 0;
+}
+.productivity-machines ul {
+  padding-inline-start: 1.5rem;
+}
+.productivity-machines li {
+  margin-block: 0.5rem;
+}
+.productivity-machines .row > span {
+  overflow-wrap: anywhere;
+}
+.productivity .productivity-machines button {
+  margin: 0;
+}
+.productivity-machines .entry-form {
+  margin-block-start: 0.5rem;
+}
+@media (max-width: 34rem) {
+  /* O setor e os avisos dele ficam à direita do rótulo, como os números. */
+  .productivity [data-label="Setor"] > div {
+    flex: 1;
+    text-align: right;
+  }
+}
