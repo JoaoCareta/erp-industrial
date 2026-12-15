@@ -29,5 +29,6 @@ O cliente pediu a produtividade de cada setor e o registro da manutenção das m
 - Passar de 100% é possível, quando o tempo da ficha é folgado, e aparece como é.
 - Pessoas que vão para onde há serviço a cada dia entram divididas nos postos; a porcentagem de um setor sozinho pode enganar.
 - O turno que passa da meia-noite é recusado: o apontamento da madrugada contaria no dia seguinte.
+- O que o setor produziu antes do **Vale desde** entra na conta sem horas e sobe a porcentagem. A conta não descarta a produção: a linha do setor avisa em quantos dias faltou horário, e o administrador corrige a data.
 - A parada desconta as horas do setor inteiro, não as do posto daquela máquina: num setor com várias máquinas, 2 horas de uma parada são 2 horas a menos do setor.
 - `MachineryTest` e `MachineMaintenanceFlowTest` protegem as máquinas e as manutenções. `WorkedPeriodTest` protege a conta, `ProductivityFlowTest` o caminho do horário à porcentagem e `PortContractTest` as respostas das portas sem registro.

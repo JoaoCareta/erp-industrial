@@ -41,7 +41,7 @@ class WorkedPeriodTest {
 
     @Test fun eachColumnComesFromItsSource() {
         val work = period(stops = listOf(Stop("laser", monday, 60)))
-        assertEquals(SectorProductivity("laser", "Corte a Laser", 240, 3, 480, 60, 420, 360, 86, 0), laser(work))
+        assertEquals(SectorProductivity("laser", "Corte a Laser", 240, 3, 480, 60, 420, 360, 86, 0, 0), laser(work))
     }
 
     @Test fun sixHoursOutOfEightAreSeventyFivePercent() = assertEquals(75L, laser(period()).percent)
@@ -84,6 +84,14 @@ class WorkedPeriodTest {
         assertEquals(360L, row.producedMinutes)
     }
 
+    /** Horário cadastrado só a partir de terça: o feito na segunda entra sem horas, e a folga com horário não é falta dele. */
+    @Test fun daysBeforeTheScheduleAreCounted() {
+        val sunday = monday.minusDays(1)
+        val hours = mapOf("laser" to mapOf(tuesday to 480L, sunday to 0L))
+        assertEquals(1, laser(period(hours = hours, activeDays = setOf(sunday, monday, tuesday))).unscheduledDays)
+        assertEquals(0, laser(period()).unscheduledDays)
+    }
+
     @Test fun noHoursLeftHasNoPercent() {
         val row = laser(period(stops = listOf(Stop("laser", monday, 480))))
         assertEquals(0L, row.availableMinutes)
@@ -106,7 +114,7 @@ class WorkedPeriodTest {
         val done = listOf(StageDone(stage, null, 10, 1), StageDone(stage, "pintura", 5, 0), StageDone(stage, "acabamento", 5, 0))
         val rows = period(done = done).sectors(names)
         assertEquals(listOf("Área de acabamento", "Corte a Laser", "Pintura", null), rows.map { it.sector })
-        assertEquals(SectorProductivity(null, null, 10, 1, null, 0, null, 15, null, 0), rows.last())
+        assertEquals(SectorProductivity(null, null, 10, 1, null, 0, null, 15, null, 0, 1), rows.last())
     }
 
     /** A parada aparece mesmo sem produção; a de setor que a fábrica já não tem não abre linha. */

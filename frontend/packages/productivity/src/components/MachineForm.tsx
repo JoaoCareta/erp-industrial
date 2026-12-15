@@ -35,14 +35,16 @@ type RegisteredProps = {
 function Registered(props: Readonly<RegisteredProps>) {
   const { id, kind, name, fields, save, remove, children, changed, excluded } = props;
   const [editing, setEditing] = useState(false);
-  // O formulário também avisa na recusa: só a alteração gravada o fecha, e a recusada fica com o que foi digitado.
+  // O formulário também avisa na recusa: só a alteração gravada o fecha e relê a lista, que poderia tirar da tela, com a linha, o
+  // que foi digitado e o motivo.
   const saved = useRef(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const label = editing ? "Cancelar" : "Editar";
   return (
     <>
       <div className="row">
         <span>{name}</span>
-        <button type="button" aria-label={label + " " + name} onClick={() => setEditing(!editing)}>
+        <button ref={toggle} type="button" aria-label={label + " " + name} onClick={() => setEditing(!editing)}>
           {label}
         </button>
         <ConfirmedAction
@@ -72,7 +74,9 @@ function Registered(props: Readonly<RegisteredProps>) {
             saved.current = true;
           }}
           done={() => {
-            if (saved.current) setEditing(false);
+            if (!saved.current) return;
+            setEditing(false);
+            toggle.current?.focus();
             changed();
           }}
         />

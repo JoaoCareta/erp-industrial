@@ -8425,7 +8425,7 @@
           },
           "bySector": {
             "type": "boolean",
-            "description": "O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade."
+            "description": "O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno, Produtividade); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade."
           }
         },
         "required": ["id", "name", "actions", "fields", "bySector"]
@@ -8782,9 +8782,10 @@
           "availableMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos das equipes menos os de máquina parada"},
           "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
           "percent": {"type": ["integer", "null"], "format": "int64", "description": "Produzido ÷ disponível, em porcento; nulo sem horário ou sem hora disponível"},
-          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"}
+          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"},
+          "unscheduledDays": {"type": "integer", "format": "int32", "description": "Dias com apontamento na fábrica em que nenhuma equipe do setor tinha horário: o que ele fez neles entra sem horas"}
         },
-        "required": ["sectorId", "sector", "good", "lost", "teamMinutes", "stoppedMinutes", "availableMinutes", "producedMinutes", "percent", "untimed"]
+        "required": ["sectorId", "sector", "good", "lost", "teamMinutes", "stoppedMinutes", "availableMinutes", "producedMinutes", "percent", "untimed", "unscheduledDays"]
       },
       "MachineBoard": {
         "type": "object",

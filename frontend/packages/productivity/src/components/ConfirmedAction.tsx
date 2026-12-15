@@ -1,4 +1,5 @@
 import React, { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ApiError, refusalDetail } from "@erp/shared/api/http";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
@@ -46,17 +47,20 @@ export function ConfirmedAction({ label, of, title, confirm, cancel, children, a
         {label}
       </button>
       {failure && <StatusLine refusal>{failure}</StatusLine>}
-      {confirming && (
-        <ConfirmDialog
-          title={title}
-          confirm={confirm}
-          cancel={cancel}
-          onConfirm={() => void run()}
-          close={() => setConfirming(false)}
-        >
-          {children}
-        </ConfirmDialog>
-      )}
+      {/* Fora da lista, que dá aos botões das linhas a aparência de link. */}
+      {confirming &&
+        createPortal(
+          <ConfirmDialog
+            title={title}
+            confirm={confirm}
+            cancel={cancel}
+            onConfirm={() => void run()}
+            close={() => setConfirming(false)}
+          >
+            {children}
+          </ConfirmDialog>,
+          document.body,
+        )}
     </>
   );
 }

@@ -11129,7 +11129,7 @@ export interface components {
                 /** @description As caixas do mesmo módulo que a permissão exige para valer: o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque), os campos do módulo. A tela as marca junto, e o servidor recusa o perfil, a equipe ou a regra pessoal sem elas. */
                 requires: components["schemas"]["PermissionKey"][];
             }[];
-            /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
+            /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno, Produtividade); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
             bySector: boolean;
         };
         DirectoryPerson: {
@@ -11412,6 +11412,11 @@ export interface components {
              * @description Peças boas de etapas sem minutos na ficha, fora do produzido
              */
             untimed: number;
+            /**
+             * Format: int32
+             * @description Dias com apontamento na fábrica em que nenhuma equipe do setor tinha horário: o que ele fez neles entra sem horas
+             */
+            unscheduledDays: number;
         };
         MachineBoard: {
             /** @description Por nome */

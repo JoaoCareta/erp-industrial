@@ -54,15 +54,21 @@ function scheduleNote(row: SectorRow): string | false {
   return row.availableMinutes === 0 && "Sem hora disponível no período";
 }
 
+/** O que o setor produziu em dia sem horário entra na conta sem horas: é a primeira semana de quem acabou de cadastrá-lo. */
+const uncovered = (row: SectorRow) => !!row.percent && row.unscheduledDays > 0;
+
 /** O que falta para a porcentagem do setor existir ou dizer tudo. */
 export const sectorNotes = (row: SectorRow): string[] =>
   texts([
     scheduleNote(row),
+    uncovered(row) &&
+      `Sem horário em ${counted(row.unscheduledDays, "dia", "dias")} com apontamento na fábrica: ` +
+        "a produtividade real pode ser menor",
     row.untimed > 0 &&
       displayInteger(row.untimed) +
         pluralOf(row.untimed, " peça", " peças") +
         " sem tempo na ficha" +
-        (row.percent === null ? "" : ": a produtividade real é maior"),
+        (row.percent === null || uncovered(row) ? "" : ": a produtividade real é maior"),
   ]);
 
 function discounted(days: string[]): string {

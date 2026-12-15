@@ -14,8 +14,9 @@ data class Stop(val sectorId: String, val day: LocalDate, val minutes: Int)
 
 /**
  * Um setor no período. Sem horário nas equipes dele, [teamMinutes] e [availableMinutes] são nulos; [percent], também quando não
- * sobra hora disponível. [untimed] são as peças boas de etapas sem tempo na ficha: a produtividade real é maior. Sem [sectorId],
- * a linha soma as etapas que já não têm setor.
+ * sobra hora disponível. [untimed] são as peças boas de etapas sem tempo na ficha: a produtividade real é maior.
+ * [unscheduledDays] são os dias com apontamento na fábrica em que nenhuma equipe do setor tinha horário: o que ele fez neles entra
+ * sem horas. Sem [sectorId], a linha soma as etapas que já não têm setor.
  */
 data class SectorProductivity(
     val sectorId: String?,
@@ -28,6 +29,7 @@ data class SectorProductivity(
     val producedMinutes: Long,
     val percent: Long?,
     val untimed: Long,
+    val unscheduledDays: Int,
 )
 
 /**
@@ -69,6 +71,7 @@ class WorkedPeriod(
             produced.roundedTyped(0).longValueExact(),
             available?.let { percentOf(produced, it) },
             work.filter { timeOf(it).signum() == 0 }.sumOf { it.good },
+            activeDays.count { it !in hours[id].orEmpty() },
         )
     }
 

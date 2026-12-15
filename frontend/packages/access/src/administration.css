@@ -256,6 +256,10 @@
   color: #ffb7af;
   font-size: 0.9rem;
 }
+/* O campo de número já disse a faixa: a recusa ao salvar seria a mesma frase de novo. */
+.field-refusal + .ua-field-error {
+  display: none;
+}
 @media (max-width: 42rem) {
   .ua-shift {
     grid-template-columns: 1fr 1fr;

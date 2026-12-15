@@ -19,7 +19,7 @@ export type Rule = { key: string; sectorId: string | null; decision: "allow" | "
  * módulo que ela exige para valer, que a tela marca junto.
  */
 export type Permission = { key: string; label: string; bySector: boolean; requires: string[] };
-/** `bySector`: o módulo abre por setor (Ordens, Kanban, Equipe, Painel); os demais só na unidade inteira. */
+/** `bySector`: o módulo abre por setor (Ordens, Kanban, Equipe, Painel, Produtividade); os demais só na unidade inteira. */
 export type AccessModule = Named & { bySector: boolean; actions: Permission[]; fields: Permission[] };
 export type Person = Named & {
   login: string;

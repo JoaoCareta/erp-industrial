@@ -209,6 +209,17 @@ class ProductivityFlowTest @Autowired constructor(
         assertEquals(listOf("${first.plusDays(1)}"), period["discountedDays"].values().map { it.stringValue() })
     }
 
+    /** O horário vale só desde ontem: as peças de antes entram na conta sem horas, e o dia delas vem contado à parte. */
+    @Test fun aReportBeforeTheScheduleIsFlagged() {
+        val (before, yesterday) = today.minusDays(3) to today.minusDays(1)
+        team("laser", yesterday)
+        listOf(before, yesterday).forEach { day ->
+            cutAt(day.atTime(LocalTime.NOON).atZone(zone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(), 160)
+        }
+        val row = productivity(before, yesterday).row("laser")
+        assertEquals(listOf(320L, 480L, 100L, 1L), row.numbers("good", "teamMinutes", "percent", "unscheduledDays"))
+    }
+
     /** A versão excluída da Engenharia segue na OS, e os minutos dela também (ADR 0020). */
     @Test fun anOrderOfARemovedVersionKeepsItsMinutes() {
         report(0, 0, 40)

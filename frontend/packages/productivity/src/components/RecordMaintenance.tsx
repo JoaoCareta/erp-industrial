@@ -18,7 +18,7 @@ export function RecordMaintenance({ machines, today, changed }: Readonly<Props>)
         command="productivity.maintenance"
         label="Registrar manutenção"
         fields={(values) => maintenanceFields(machines, values.machine, today)}
-        confirmation="Manutenção registrada."
+        confirmation="Manutenção registrada. Ela entra no histórico e na conta quando o período da tela inclui a data dela."
         submit={(id, values) => recordMaintenance(api, id, values)}
         done={changed}
       />

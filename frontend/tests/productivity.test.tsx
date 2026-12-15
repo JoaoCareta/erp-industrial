@@ -25,6 +25,7 @@ const report: Report = {
       producedMinutes: 3308,
       percent: 75,
       untimed: 240,
+      unscheduledDays: 0,
     },
   ],
   discountedDays: [],
@@ -138,7 +139,9 @@ test("registrar manutenção manda a preventiva escolhida e relê a conta, as da
   type(form, "O que foi feito", "Lentes limpas e alinhadas");
   const before = api.mock.calls.length;
   await click("Registrar manutenção");
-  expect(await screen.findByText("Manutenção registrada.")).toBeTruthy();
+  const recorded =
+    "Manutenção registrada. Ela entra no histórico e na conta quando o período da tela inclui a data dela.";
+  expect(await screen.findByText(recorded)).toBeTruthy();
   expect(writes(api)).toEqual([
     [
       expect.stringMatching(/^productivity\/maintenance\/[0-9a-f-]{36}$/),
@@ -222,6 +225,7 @@ test("a máquina e a preventiva cadastradas se editam no lugar e se excluem depo
   await click("Salvar máquina");
   expect(await screen.findByText("Alteração da máquina salva.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Salvar máquina" })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Editar Laser 1 · Corte a Laser" }));
   await click("Editar " + preventive);
   const last = within(formOf("Salvar preventiva")).getByLabelText("Última vez feita");
   expect((last as HTMLInputElement).value).toBe(daysBefore(today, 20));
@@ -268,6 +272,22 @@ test("a edição recusada continua aberta, com o que foi digitado e o motivo", a
   expect(await screen.findByText("Alteração da máquina salva.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Salvar máquina" })).toBeNull();
   expect(writes(api).map(([, , body]) => (body as { name: string }).name)).toEqual(["Laser 2", "Laser 3"]);
+});
+
+test("a máquina excluída em outra aba não leva embora a edição nem o motivo", async () => {
+  const backend: Backend = {};
+  open(backend);
+  await screen.findByText("Cadastrar máquina ou preventiva");
+  await click("Editar Laser 1 · Corte a Laser");
+  type(formOf("Salvar máquina"), "Nome da máquina", "Laser 2");
+  backend.refuse = (path) =>
+    path === "productivity/machines/laser" && new ApiError(404, "Máquina não encontrada. Ela pode ter sido excluída.");
+  backend.board = { ...board, machines: [] };
+  await click("Salvar máquina");
+  expect(
+    await screen.findByText("Operação recusada. Máquina não encontrada. Ela pode ter sido excluída."),
+  ).toBeTruthy();
+  expect(formOf("Salvar máquina")).toBeTruthy();
 });
 
 test("quem só consulta não vê registro, cadastro nem estorno", async () => {

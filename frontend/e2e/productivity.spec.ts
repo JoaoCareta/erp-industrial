@@ -93,7 +93,7 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   await form("Registrar manutenção").getByLabel("Tempo parada (min)", { exact: true }).fill("120");
   await form("Registrar manutenção").getByLabel("O que foi feito", { exact: true }).fill("Lentes limpas");
   await button("Registrar manutenção").click();
-  await expect(page.getByText("Manutenção registrada.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Manutenção registrada.")).toBeVisible();
   await percent("100%");
   await expect(upkeep).toContainText("Em 7 dias");
 

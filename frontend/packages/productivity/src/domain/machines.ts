@@ -119,7 +119,7 @@ export const historyCells = (entry: Maintenance): string[] => [
 
 /** Qual manutenção é e o que o estorno dela desfaz. */
 export function reversalText(entry: Maintenance): string {
-  const what = entry.machine + ", " + serviceName(entry) + ", em " + formatDate(entry.day) + ".";
+  const what = entry.machine + ", " + serviceName(entry) + ", em " + formatDate(entry.day) + `: “${entry.note}”.`;
   const time = entry.stoppedMinutes > 0 ? " O tempo parada volta às horas do setor." : "";
   return what + time + (entry.service === null ? "" : " A preventiva volta à data anterior.");
 }

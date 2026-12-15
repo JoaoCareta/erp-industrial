@@ -36,6 +36,7 @@ const cutting: SectorRow = {
   producedMinutes: 3308,
   percent: 75,
   untimed: 0,
+  unscheduledDays: 0,
 };
 const noSchedule: SectorRow = {
   ...cutting,
@@ -77,6 +78,17 @@ test("cada setor diz o que falta na conta dele", () => {
   expect(sectorNotes({ ...noSchedule, sectorId: null, sector: null })).toEqual([
     "Etapas sem setor na ficha, ou de setor excluído",
   ]);
+});
+
+test("a produção de antes do horário é avisada, porque infla a porcentagem", () => {
+  const uncovered = "Sem horário em 4 dias com apontamento na fábrica: a produtividade real pode ser menor";
+  expect(sectorNotes({ ...cutting, unscheduledDays: 4 })).toEqual([uncovered]);
+  expect(sectorNotes({ ...cutting, unscheduledDays: 1, untimed: 2 })).toEqual([
+    "Sem horário em 1 dia com apontamento na fábrica: a produtividade real pode ser menor",
+    "2 peças sem tempo na ficha",
+  ]);
+  expect(sectorNotes({ ...cutting, unscheduledDays: 4, producedMinutes: 0, percent: 0 })).toEqual([]);
+  expect(sectorNotes({ ...noSchedule, unscheduledDays: 4 })).toEqual(["Cadastre o horário em Permissões › Equipes"]);
 });
 
 test("o período diz se hoje está nele e quais dias não contaram horas", () => {
@@ -213,10 +225,12 @@ test("o histórico nomeia o serviço e o estorno diz o que volta", () => {
     canReverse: true,
   };
   expect(historyCells(entry)).toEqual(["10/12/2026", "Laser 1", "Limpeza (preventiva)", "2 h", "Feito"]);
-  const what = "Laser 1, Limpeza (preventiva), em 10/12/2026.";
+  const what = "Laser 1, Limpeza (preventiva), em 10/12/2026: “Feito”.";
   const time = " O tempo parada volta às horas do setor.";
   const renewed = " A preventiva volta à data anterior.";
   expect(reversalText(entry)).toBe(what + time + renewed);
   expect(reversalText({ ...entry, stoppedMinutes: 0 })).toBe(what + renewed);
-  expect(reversalText({ ...entry, service: null })).toBe("Laser 1, Conserto (corretiva), em 10/12/2026." + time);
+  expect(reversalText({ ...entry, service: null })).toBe(
+    "Laser 1, Conserto (corretiva), em 10/12/2026: “Feito”." + time,
+  );
 });
