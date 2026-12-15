@@ -159,6 +159,35 @@ class PublishedBodyTest {
         )
     }
 
+    /**
+     * O corpo com os campos do tempo por ciclo e do rendimento: a Casinha com 49 peças por placa, de 2 em 2, e 9,8 min a cada 98
+     * peças dá o mesmo kit que o bloco do laser do corpo de cima, com as mesmas placas inteiras para a OS.
+     */
+    @Test fun theBodyWithTheTimePerCycleAndTheYieldReadsTheSame() {
+        val yieldInput = plateInput.replace(""""plate":true}""", """"plate":false,"piecesPerUnit":49,"unitsPerCycle":2}""")
+        val step =
+            """{"name":"Corte Laser","sectorId":"corte-laser","parameters":[{"kind":"time","name":"Tempo de corte","minutes":9.8,""" +
+                """"every":98}],"cutting":true}"""
+        val byFields = byParts.replace(
+            """{"inputs":[$plateInput],"steps":["Corte Laser"],"stageMinutes":{},"thicknessMm":null,"piecesPerPlate":49,"minutesPerCut":9.8}""",
+            """{"inputs":[$yieldInput],"steps":[$step],"stageMinutes":{},"thicknessMm":null,"piecesPerPlate":null,"minutesPerCut":null}""",
+        )
+        val house = domain.readValue<PublicationSnapshot>(byFields).partSheets.last().snapshot.sheet
+        val time = house.steps.single().parameters.single()
+        val input = house.inputs.single()
+        assertEquals(listOf(98, 49, 2), listOf(time.every, input.piecesPerUnit, input.unitsPerCycle))
+        val (byBlock, free) = listOf(byParts, byFields).map { domain.readValue<PublicationSnapshot>(it) }
+        assertEquals(byBlock.kitMaterials(), free.kitMaterials())
+        assertEquals(byBlock.sheet.pieces.map(byBlock::inputs), free.sheet.pieces.map(free::inputs))
+        fun shown(kit: PublicationSnapshot) = kit.stageMinutes().mapValues { it.value.stripTrailingZeros().toPlainString() }
+        assertEquals(shown(byBlock), shown(free))
+        val at = LocalDateTime.of(2026, 12, 15, 9, 30)
+        assertEquals(
+            byFields.dropLast(1) + ""","version":5,"publishedAt":"2026-12-15T09:30:00+00:00"}""",
+            json.writeValueAsString(json.publishedVersion(byFields, 5, at, null)),
+        )
+    }
+
     @Test fun actorIsLeftOutWithoutPeopleAccess() {
         val published = json.publishedVersion("""{"product":{"code":"KIT"}}""", 1, LocalDateTime.of(2026, 1, 2, 3, 4, 5), null)
         assertEquals(

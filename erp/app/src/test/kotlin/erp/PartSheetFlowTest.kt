@@ -190,6 +190,29 @@ class PartSheetFlowTest @Autowired constructor(
         refused(put("$path/drafts/${draft.id}", edit(1, drop("0.0037").copy(minutesPerCut = "57.125".toBigDecimal()))), 400, typed)
     }
 
+    /** O tempo por ciclo e o rendimento vão e voltam pela API, e o servidor recusa o "a cada" zero, com vírgula ou em texto. */
+    @Test fun theTimePerCycleAndTheYieldTravelAndRefuseWhatIsNotAWholeNumber() {
+        fun body(every: Any?, pieces: Any? = 237) = mapOf(
+            "inputs" to listOf(mapOf("materialId" to painted.id, "unitId" to plate.id, "piecesPerUnit" to pieces, "unitsPerCycle" to 2)),
+            "steps" to listOf(
+                mapOf(
+                    "name" to "Corte Laser",
+                    "parameters" to listOf(mapOf("kind" to "time", "name" to "Tempo de corte", "minutes" to 120, "every" to every)),
+                ),
+            ),
+        )
+        ok(post("$path/drafts", body(474)))
+        val saved = read("$path/draft")["draft"]["sheet"]
+        assertEquals(474, saved["steps"][0]["parameters"][0]["every"].intValue())
+        assertEquals(listOf(237, 2), listOf("piecesPerUnit", "unitsPerCycle").map { saved["inputs"][0][it].intValue() })
+        refused(post("$path/drafts", body(0)), 400, "Peça: em a cada, use de 1 a 100000 na etapa Corte Laser")
+        refused(post("$path/drafts", body(474, 0)), 400, "Insumo 1: o rendimento vai de 1 a 100000 peças")
+        for (wrong in listOf(4.5, "muitas")) {
+            post("$path/drafts", body(wrong)).andExpect { status { isBadRequest() } }
+            post("$path/drafts", body(474, wrong)).andExpect { status { isBadRequest() } }
+        }
+    }
+
     /** O produto Vila, com o Chalé na ficha de kit, e o Chalé com a ficha dele publicada, para as leituras abaixo. */
     private fun publishBoth(): Item {
         val product = item(Kind.PRODUCT, "Vila")

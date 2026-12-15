@@ -12023,7 +12023,7 @@ export interface components {
             /** @description Insumos da ficha da peça que o apontamento baixa sozinho (composição, 7.1); ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado */
             inputs?: components["schemas"]["PieceInput"][];
         };
-        /** @description Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, na placa do corte, por corte inteiro de platesPerCut placas com piecesPerPlate peças por placa */
+        /** @description Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, com rendimento, por ciclo inteiro de platesPerCut unidades que rendem piecesPerPlate peças cada (na placa do corte, as 2 placas de cada corte) */
         PieceInput: {
             /** Format: uuid */
             materialId: string;
@@ -12364,6 +12364,8 @@ export interface components {
             text?: string | null;
             /** @description Valor do parâmetro Número: positivo, até 100000 com duas casas */
             value?: number | null;
+            /** @description No parâmetro Tempo, a cada quantas unidades da ficha (peças, kits) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só */
+            every?: number | null;
         };
         PieceLine: {
             /** Format: uuid */
@@ -12510,8 +12512,12 @@ export interface components {
             materialId: string;
             /** Format: uuid */
             unitId: string;
-            /** @description Quantidade do insumo por peça, na unidade do cadastro dele; vazia na placa do corte */
+            /** @description Quantidade do insumo por peça, na unidade do cadastro dele; vazia na placa do corte e no insumo com rendimento (piecesPerUnit) */
             perPiece?: number | null;
+            /** @description Rendimento: quantas peças 1 unidade do insumo rende, no lugar da quantidade por peça; a conta divide pelas peças sem arredondar */
+            piecesPerUnit?: number | null;
+            /** @description Só com piecesPerUnit: de quantas em quantas unidades inteiras a OS reserva e baixa o insumo; vazio, de 1 em 1 */
+            unitsPerCycle?: number | null;
             /** @description Consumido em: a etapa do roteiro que consome o insumo; sem ela, a etapa de corte para a placa e a primeira etapa para os demais */
             step?: string | null;
             /** @description Placa do corte: contada pelas peças por placa da ficha, só na hora da conta; no máximo uma por ficha */

@@ -16,6 +16,7 @@ import tools.jackson.core.JsonGenerator
 import tools.jackson.core.JsonParser
 import tools.jackson.core.StreamReadConstraints
 import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.SerializationContext
 import tools.jackson.databind.ValueDeserializer
 import tools.jackson.databind.ValueSerializer
@@ -46,6 +47,10 @@ class ValueJson {
 
     @Bean
     fun keyedEnums() = JsonMapperBuilderCustomizer { it.keyedEnums() }
+
+    /** Número quebrado em campo inteiro ("a cada 4.5 peças") é recusado com 400; o padrão do Jackson o cortaria para 4. */
+    @Bean
+    fun wholeNumbers() = JsonMapperBuilderCustomizer { it.disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT) }
 }
 
 /**

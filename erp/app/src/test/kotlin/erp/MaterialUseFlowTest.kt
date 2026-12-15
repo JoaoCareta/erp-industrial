@@ -7,10 +7,13 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
 import erp.shared.kernel.Text
 import erp.stock.api.NegativeStock
@@ -18,6 +21,7 @@ import erp.stock.api.PartDemand
 import erp.stock.api.StockPart
 import erp.stock.api.StockWentNegative
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -35,6 +39,7 @@ import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.math.BigDecimal
 import java.util.UUID
 
 /**
@@ -169,6 +174,73 @@ class MaterialUseFlowTest @Autowired constructor(
             listOf(painted, glue, carton).map(::balance),
         )
         assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "4", "Cola" to "5"), used(order))
+    }
+
+    /** A Vila só com a Casinha, 2 por kit: [inputs] e o corte da ficha dela, na versão seguinte da peça e do produto. */
+    private fun publishHouse(sheet: PartSheet, perKit: Int = 2): Int {
+        val part = parts.create(group, house.id, sheet)
+        parts.publish(group, house.id, part.id, part.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
+        val kit = mapOf("pieces" to listOf(mapOf("partId" to house.id, "quantity" to perKit)), "materials" to emptyList<Any>())
+        val draft = ok(post("$units/products/${product.id}/drafts", kit))["id"].stringValue()
+        return ok(post("$units/products/${product.id}/drafts/$draft/publication", mapOf("revision" to 1))).intValue()
+    }
+
+    private fun yields(perPlate: Int) = PartSheet(
+        listOf(PartInput(painted.id, plate.id, piecesPerUnit = perPlate, unitsPerCycle = 2)),
+        listOf(RouteStep("Corte Laser")),
+    )
+
+    private fun released(version: Int, kits: Int): String {
+        val order = "$orders/${UUID.randomUUID()}"
+        ok(put(order, mapOf("productId" to product.id, "version" to version, "quantity" to kits)))
+        ok(put("$order/release"))
+        return order
+    }
+
+    /**
+     * O insumo com rendimento, sem o bloco do laser, reserva e baixa pelo ciclo inteiro: 150 kits de 2 peças, 1 PL rende 49 e sai
+     * de 2 em 2, são 4 ciclos (8 PL); as primeiras 98 peças levam 2 PL, e a 99ª abre o segundo ciclo.
+     */
+    @Test fun theInputWithAYieldIsReservedAndConsumedByTheWholeCycle() {
+        stockOf(painted, plate, "20")
+        val order = released(publishHouse(yields(49)), 150)
+        assertEquals(listOf("20", "8", "12"), balance(painted))
+        ok(report(order, 0, 0, 98))
+        assertEquals(listOf("18", "6", "12"), balance(painted))
+        ok(report(order, 0, 0, 1))
+        assertEquals(listOf("16", "4", "12"), balance(painted))
+    }
+
+    /** Uma OS de 3 peças de uma placa que rende 237 reserva o ciclo inteiro: 2 PL. */
+    @Test fun aSmallOrderReservesTheWholeCycle() {
+        stockOf(painted, plate, "20")
+        released(publishHouse(yields(237), perKit = 3), 1)
+        assertEquals(listOf("20", "2", "18"), balance(painted))
+    }
+
+    /**
+     * A OS aberta pelo bloco do laser antes desta mudança, cujo roteiro gravado nem tem o campo "a cada", segue com a reserva e
+     * a baixa dela depois que a peça e o produto passam para o rendimento.
+     */
+    @Test fun theOrderOpenedByTheLaserBlockKeepsItsNumbers() {
+        stockOf(painted, plate, "20")
+        val time = StepParameter(ParameterKind.TIME, "Limpeza", minutes = BigDecimal.ONE)
+        val block = PartSheet(
+            listOf(PartInput(painted.id, plate.id, plate = true)),
+            listOf(RouteStep("Corte Laser", parameters = listOf(time))),
+            piecesPerPlate = 49,
+            minutesPerCut = 57.toBigDecimal(),
+        )
+        val order = released(publishHouse(block), 150)
+        val id = order.substringAfterLast('/')
+        db.update("update production_order set pieces=replace(pieces,',\"every\":null','') where id=?", id)
+        assertFalse("every" in db.one("select pieces from production_order where id=?", String::class.java, id))
+        publishHouse(yields(30))
+        assertEquals(listOf("20", "8", "12"), balance(painted))
+        ok(report(order, 0, 0, 98))
+        assertEquals(listOf("18", "6", "12"), balance(painted))
+        ok(report(order, 0, 0, 1))
+        assertEquals(listOf("16", "4", "12"), balance(painted))
     }
 
     /**

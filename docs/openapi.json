@@ -9989,7 +9989,7 @@
       },
       "PieceInput": {
         "type": "object",
-        "description": "Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, na placa do corte, por corte inteiro de platesPerCut placas com piecesPerPlate peças por placa",
+        "description": "Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, com rendimento, por ciclo inteiro de platesPerCut unidades que rendem piecesPerPlate peças cada (na placa do corte, as 2 placas de cada corte)",
         "required": [
           "materialId",
           "step"
@@ -10809,7 +10809,8 @@
           "unitId": {"type": "string", "format": "uuid", "nullable": true},
           "quantity": {"type": "number", "nullable": true},
           "text": {"type": "string", "nullable": true},
-          "value": {"type": "number", "nullable": true, "description": "Valor do parâmetro Número: positivo, até 100000 com duas casas"}
+          "value": {"type": "number", "nullable": true, "description": "Valor do parâmetro Número: positivo, até 100000 com duas casas"},
+          "every": {"type": "integer", "minimum": 1, "maximum": 100000, "nullable": true, "description": "No parâmetro Tempo, a cada quantas unidades da ficha (peças, kits) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só"}
         }
       },
       "PieceLine": {
@@ -11319,7 +11320,21 @@
             "maximum": 1000000000000,
             "exclusiveMaximum": true,
             "nullable": true,
-            "description": "Quantidade do insumo por peça, na unidade do cadastro dele; vazia na placa do corte"
+            "description": "Quantidade do insumo por peça, na unidade do cadastro dele; vazia na placa do corte e no insumo com rendimento (piecesPerUnit)"
+          },
+          "piecesPerUnit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "nullable": true,
+            "description": "Rendimento: quantas peças 1 unidade do insumo rende, no lugar da quantidade por peça; a conta divide pelas peças sem arredondar"
+          },
+          "unitsPerCycle": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "nullable": true,
+            "description": "Só com piecesPerUnit: de quantas em quantas unidades inteiras a OS reserva e baixa o insumo; vazio, de 1 em 1"
           },
           "step": {
             "type": "string",
