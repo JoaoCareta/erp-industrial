@@ -29,11 +29,12 @@ data class WorkRange(val from: LocalDate, val until: LocalDate) {
  */
 data class ProductivityReport(val rows: List<SectorProductivity>, val discountedDays: List<LocalDate>, val today: LocalDate)
 
-/** Quem alcança alguns setores só recebe as linhas, as horas e os dias parados deles. */
+/** Quem alcança alguns setores só recebe as linhas, as horas e as paradas deles. */
 @Service
 class ProductivityQuery(
     private val output: StageOutput,
     private val times: StageTimes,
+    private val maintenance: MaintenanceRepository,
     private val hours: SectorHours,
     private val sectors: PlantSectors,
     private val directory: PlantDirectory,
@@ -45,7 +46,7 @@ class ProductivityQuery(
             done,
             times.minutes(scope.group, done.map { it.stage.sheet }.toSet()),
             hours.minutes(plant, range.from, range.until).filterKeys(scope::allows),
-            emptyList(),
+            maintenance.stops(plant, range).filter { scope.allows(it.sectorId) },
             output.activeDays(plant, range.from, range.until),
         )
         val today = directory.today(plant)

@@ -111,7 +111,7 @@ class WorkedPeriodTest {
 
     /** A parada aparece mesmo sem produção; a de setor que a fábrica já não tem não abre linha. */
     @Test fun aStoppedSectorHasItsRowAndARemovedOneDoesNot() {
-        val stops = listOf(Stop("pintura", monday, 30), Stop("extinto", monday, 30), Stop(null, monday, 30))
+        val stops = listOf(Stop("pintura", monday, 30), Stop("extinto", monday, 30))
         assertEquals(listOf("laser", "pintura"), period(stops = stops).sectors(names).map { it.sectorId })
     }
 }

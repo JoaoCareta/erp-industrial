@@ -1,6 +1,7 @@
 package erp.productivity.api
 
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import java.time.LocalDate
@@ -38,3 +39,12 @@ interface StageOutput {
 fun interface StageTimes {
     fun minutes(group: GroupId, sheets: Set<OrderSheet>): Map<StageKey, Quantity>
 }
+
+/** Uma máquina ou uma preventiva dela foi cadastrada, alterada ou excluída. */
+data class MachineChanged(override val plant: PlantId, val machineId: UUID) : PlantEvent
+
+/** Uma manutenção foi registrada numa máquina. */
+data class MaintenanceRecorded(override val plant: PlantId, val maintenanceId: UUID, val machineId: UUID) : PlantEvent
+
+/** Uma manutenção foi estornada: o tempo parada volta ao setor e a preventiva, à data anterior. */
+data class MaintenanceReversed(override val plant: PlantId, val maintenanceId: UUID, val machineId: UUID) : PlantEvent

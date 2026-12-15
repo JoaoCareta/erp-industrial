@@ -14,6 +14,8 @@ O cliente pediu a produtividade de cada setor e o registro da manutenção das m
 - A etapa é identificada pelos índices do apontamento, não pelo nome: duas peças têm a etapa "Corte" com minutos diferentes.
 - `StageTimes` lê a versão pelo número, na tabela das publicações: a excluída ([0020](0020-versao-publicada-pode-ser-excluida.md)) continua valendo para a OS que a usou.
 - O dia sem nenhum apontamento na fábrica não conta horas. É o feriado sem cadastro de feriado; a tela diz quais dias ficaram de fora.
+- A máquina é de um setor e a manutenção guarda o setor que ela tinha: o tempo parada sai das horas dele mesmo depois de a máquina mudar. A manutenção é lançamento, só se desfaz por estorno; a próxima preventiva é calculada das não estornadas, sem data gravada para manter em dia.
+- Registrar manutenção e cadastrar máquina são permissões separadas, e valem por setor.
 - O que falta é dito, não escondido: peça de etapa sem minutos na ficha é contada à parte, e setor sem horário fica sem porcentagem.
 
 ## Alternativas
@@ -27,4 +29,5 @@ O cliente pediu a produtividade de cada setor e o registro da manutenção das m
 - Passar de 100% é possível, quando o tempo da ficha é folgado, e aparece como é.
 - Pessoas que vão para onde há serviço a cada dia entram divididas nos postos; a porcentagem de um setor sozinho pode enganar.
 - O turno que passa da meia-noite é recusado: o apontamento da madrugada contaria no dia seguinte.
-- `WorkedPeriodTest` protege a conta, `ProductivityFlowTest` o caminho do horário à porcentagem e `PortContractTest` as respostas das portas sem registro.
+- A parada desconta as horas do setor inteiro, não as do posto daquela máquina: num setor com várias máquinas, 2 horas de uma parada são 2 horas a menos do setor.
+- `MachineryTest` e `MachineMaintenanceFlowTest` protegem as máquinas e as manutenções. `WorkedPeriodTest` protege a conta, `ProductivityFlowTest` o caminho do horário à porcentagem e `PortContractTest` as respostas das portas sem registro.

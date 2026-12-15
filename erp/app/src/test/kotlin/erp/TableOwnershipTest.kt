@@ -80,6 +80,7 @@ class TableOwnershipTest {
                 "production_stage_report",
                 "stage_report_author",
             ),
+            "productivity" to setOf("machine", "machine_plan", "machine_maintenance", "machine_maintenance_reversal"),
             "purchasing" to setOf("material_purchase", "material_price", "purchasing_shift_event"),
             "sales" to setOf(
                 "product_sale",
@@ -185,7 +186,7 @@ class TableOwnershipTest {
             "material_purchase", "purchasing_shift_event", "product_sale", "sale_dispatch", "sale_return_event", "sale_inspection_reversal",
             "sales_management_posting", "sales_shift_event", "assembly_component", "assembly_receipt", "assembly_separation",
             "assembly_separation_balance", "internal_consumption", "internal_receipt", "internal_receipt_author", "stock_movement",
-            "stock_reservation", "stock_reversal",
+            "stock_reservation", "stock_reversal", "machine_maintenance", "machine_maintenance_reversal",
         )
         val bounded = setOf(
             "account", "assignment", "business_group", "effective_action", "effective_role", "job_role", "operational_action",
@@ -193,6 +194,7 @@ class TableOwnershipTest {
             "access_team", "access_team_member", "access_team_right", "access_profile", "access_profile_right", "account_display",
             "tenant", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price", "catalog_lock", "item",
             "item_label", "item_photo", "finished_stock", "piece_account", "stock_account", "material_price", "team_schedule",
+            "machine", "machine_plan",
         )
 
         /** Toda tabela diz se cresce com o uso ou se é cadastro; tabela nova sem marcação reprova. */

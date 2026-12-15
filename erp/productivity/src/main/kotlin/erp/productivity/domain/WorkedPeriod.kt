@@ -10,7 +10,7 @@ import java.math.MathContext
 import java.time.LocalDate
 
 /** Máquina parada para manutenção: os minutos saem, no dia, do setor que ela tinha. */
-data class Stop(val sectorId: String?, val day: LocalDate, val minutes: Int)
+data class Stop(val sectorId: String, val day: LocalDate, val minutes: Int)
 
 /**
  * Um setor no período. Sem horário nas equipes dele, [teamMinutes] e [availableMinutes] são nulos; [percent], também quando não
@@ -43,7 +43,7 @@ class WorkedPeriod(
 ) {
     /** Uma linha por setor de [names] com horário, produção ou parada, por nome; a sem setor, só com produção, no fim. */
     fun sectors(names: Map<String, String>): List<SectorProductivity> {
-        val stopped = stops.mapNotNull { it.sectorId }.filter(names::containsKey)
+        val stopped = stops.map { it.sectorId }.filter(names::containsKey)
         val rows = (done.map { it.sectorId } + hours.keys + stopped).distinct().map { row(it, names[it]) }
         return rows.sortedWith(compareBy<SectorProductivity> { it.sectorId == null }.thenBy(Text.ALPHABETICAL) { it.sector.orEmpty() })
     }

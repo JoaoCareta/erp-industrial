@@ -182,6 +182,21 @@ class ProductivityFlowTest @Autowired constructor(
         assertTrue(rows["discountedDays"].isEmpty)
     }
 
+    /** 2 h de máquina parada em 8 h: as mesmas 6 h produzidas passam de 75% para 100%, e o estorno devolve a conta. */
+    @Test fun theStoppedMachineLeavesTheSectorHours() {
+        team("laser", today)
+        report(0, 0, 240)
+        val machine = UUID.randomUUID()
+        val done = UUID.randomUUID()
+        ask(HttpMethod.PUT, "$unit/productivity/machines/$machine", mapOf("name" to "Laser 1", "sectorId" to "laser"), 204)
+        val stopped = mapOf("machineId" to machine, "day" to today, "stoppedMinutes" to 120, "note" to "Cabo trocado")
+        ask(HttpMethod.PUT, "$unit/productivity/maintenance/$done", stopped, 204)
+        val columns = arrayOf("stoppedMinutes", "availableMinutes", "percent")
+        assertEquals(listOf(120L, 360L, 100L), productivity(today).row("laser").numbers(*columns))
+        ask(HttpMethod.PUT, "$unit/productivity/maintenance/$done/reversal", status = 204)
+        assertEquals(listOf(0L, 480L, 75L), productivity(today).row("laser").numbers(*columns))
+    }
+
     /** 23h30 em São Paulo já é o dia seguinte em UTC: o apontamento conta no dia da fábrica, e o dia sem nenhum fica de fora. */
     @Test fun aLateReportBelongsToThePlantDay() {
         val (first, last) = today.minusDays(3) to today.minusDays(1)

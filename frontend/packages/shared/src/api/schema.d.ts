@@ -8660,6 +8660,489 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/productivity/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Máquinas e a situação das preventivas, nos setores que a pessoa alcança */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MachineBoard"];
+                    };
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/machines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cadastra ou altera uma máquina; o id é a chave de repetição */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MachineInput"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Máquina excluída */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Nome já usado no setor */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Exclui uma máquina das listas; o histórico fica */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/machines/{id}/preventives/{preventive}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cadastra ou altera uma preventiva da máquina; o id dela é a chave de repetição */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    preventive: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PreventiveInput"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Máquina ou preventiva excluída */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Serviço já cadastrado na máquina */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Exclui uma preventiva das listas; o histórico fica */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    preventive: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Máquina excluída */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manutenções do período, da mais recente para a mais antiga */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Primeiro dia */
+                    from: string;
+                    /** @description Último dia, até 1 ano depois do primeiro */
+                    until: string;
+                    /** @description Cursor da próxima página */
+                    after?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaintenancePage"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/maintenance/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Registra uma manutenção; o id é a chave de repetição */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MaintenanceInput"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Máquina excluída */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Chave de outra manutenção ou preventiva que a máquina não tem */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/maintenance/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Estorna uma manutenção: o tempo parada volta ao setor e a preventiva, à data anterior */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Manutenção não encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/outsourcing/statement": {
         parameters: {
             query?: never;
@@ -10929,6 +11412,117 @@ export interface components {
              * @description Peças boas de etapas sem minutos na ficha, fora do produzido
              */
             untimed: number;
+        };
+        MachineBoard: {
+            /** @description Por nome */
+            machines: components["schemas"]["Machine"][];
+            /** @description Setores em que a pessoa cadastra máquinas */
+            sectors: {
+                id: string;
+                name: string;
+            }[];
+            /**
+             * Format: date
+             * @description Dia corrente da fábrica
+             */
+            today: string;
+        };
+        Machine: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Nulo quando o setor foi excluído */
+            sectorId: string | null;
+            /** @description Nome do setor */
+            sector: string | null;
+            /** @description Da que vence antes à que vence depois */
+            preventives: components["schemas"]["Preventive"][];
+            /** @description Quem consulta registra manutenção nela */
+            canMaintain: boolean;
+            /** @description Quem consulta altera o cadastro dela */
+            canEdit: boolean;
+        };
+        Preventive: {
+            /** Format: uuid */
+            id: string;
+            service: string;
+            /** Format: int32 */
+            everyDays: number;
+            /**
+             * Format: date
+             * @description Última vez informada no cadastro
+             */
+            informed: string;
+            /**
+             * Format: date
+             * @description Última vez feita, pelo cadastro ou por uma manutenção não estornada
+             */
+            lastDone: string;
+            /**
+             * Format: date
+             * @description Quando vence
+             */
+            next: string;
+            /**
+             * Format: int64
+             * @description Dias que faltam; negativo na vencida
+             */
+            dueIn: number;
+        };
+        MachineInput: {
+            name: string;
+            sectorId: string;
+        };
+        PreventiveInput: {
+            service: string;
+            /** Format: int32 */
+            everyDays: number;
+            /**
+             * Format: date
+             * @description Última vez feita, até hoje
+             */
+            lastDone: string;
+        };
+        MaintenanceInput: {
+            /** Format: uuid */
+            machineId: string;
+            /**
+             * Format: uuid
+             * @description A preventiva feita; sem ela, é um conserto
+             */
+            preventiveId?: string | null;
+            /**
+             * Format: date
+             * @description Até hoje
+             */
+            day: string;
+            /** Format: int32 */
+            stoppedMinutes: number;
+            /** @description O que foi feito */
+            note: string;
+        };
+        MaintenancePage: {
+            items: components["schemas"]["Maintenance"][];
+            /** @description Cursor da próxima página; nulo na última */
+            next: string | null;
+        };
+        Maintenance: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            day: string;
+            /** @description Nome da máquina, mesmo a excluída */
+            machine: string;
+            /** @description Setor que a máquina tinha */
+            sectorId: string;
+            /** @description Serviço da preventiva; nulo no conserto */
+            service: string | null;
+            /** Format: int32 */
+            stoppedMinutes: number;
+            note: string;
+            reversed: boolean;
+            /** @description Quem consulta ainda pode estorná-la */
+            canReverse: boolean;
         };
         /** @description Uma linha por terceiro com lote no período ou com serviço em aberto hoje, e o total de todos */
         PartnerStatement: {
