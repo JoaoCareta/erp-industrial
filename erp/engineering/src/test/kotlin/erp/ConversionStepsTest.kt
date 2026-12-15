@@ -55,6 +55,19 @@ class ConversionStepsTest {
         sheet.validate()
     }
 
+    /**
+     * O tempo por ciclo da linha é por kit: 9 min a cada 5 kits de 2 peças são 9 min a cada 10 peças, sem arredondar os
+     * minutos. Se as peças do ciclo passam do teto do campo, quem divide são os minutos, como no tempo sem "a cada".
+     */
+    @Test fun theTimePerCycleOfTheLineCountsThePiecesInsteadOfTheKits() {
+        fun converted(kits: Int) = Conversion.partSheet(
+            PieceLine(chalet.id, 2, listOf(RouteStep("Pintura", parameters = listOf(time("9").copy(every = kits))))),
+        ).steps.single().parameters.single()
+        assertEquals(time("9").copy(every = 10), converted(5))
+        assertEquals(time("9").copy(every = 100_000), converted(50_000))
+        assertEquals(time("4.50").copy(every = 50_001), converted(50_001))
+    }
+
     /** O material da etapa sem item ou sem unidade não vira insumo da peça: só o completo vai para ela. */
     @Test fun aStepMaterialWithoutItemOrUnitDoesNotBecomeAnInput() {
         val noItem = StepParameter(ParameterKind.MATERIAL, "Verniz", unitId = liter.id, quantity = "1".toBigDecimal())

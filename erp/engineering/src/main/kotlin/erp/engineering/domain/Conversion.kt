@@ -4,6 +4,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.materials
@@ -57,15 +58,7 @@ object Conversion {
         val steps = line.steps.map { step ->
             step.copy(
                 parameters = step.parameters.filter { it.kind != ParameterKind.MATERIAL }
-                    .map {
-                        if (it.kind ==
-                            ParameterKind.TIME
-                        ) {
-                            it.copy(minutes = it.minutes?.let { time -> perPiece(time, quantity) })
-                        } else {
-                            it
-                        }
-                    },
+                    .map { if (it.kind == ParameterKind.TIME) it.timePerPiece(line.quantity) else it },
             )
         }
         val inputs = stepInputs(line.steps, quantity)
@@ -77,6 +70,15 @@ object Conversion {
         val cut = line.cuttingStep() to perPiece(legacy, capacity.toBigDecimal())
         return PartSheet(inputs, steps, minutes + cut, line.thicknessMm)
     }
+
+    /**
+     * O tempo da linha, por kit de [quantity] peças, como tempo da peça. O tempo por ciclo passa a contar peças no lugar de kits
+     * (9 min a cada 5 kits de 2 são 9 min a cada 10 peças), sem arredondar; sem ciclo, ou se as peças dele passam do teto do
+     * campo, os minutos é que são divididos.
+     */
+    private fun StepParameter.timePerPiece(quantity: Int): StepParameter =
+        every?.toLong()?.times(quantity)?.takeIf { it <= SheetLimits.PIECES_PER_PLATE }?.let { copy(every = it.toInt()) }
+            ?: copy(minutes = minutes?.let { perPiece(it, quantity.toBigDecimal()) })
 
     /** O material das etapas da linha, por kit, como insumo por peça "Consumido em" a etapa; o repetido soma na primeira. */
     private fun stepInputs(steps: List<RouteStep>, quantity: BigDecimal): List<PartInput> =

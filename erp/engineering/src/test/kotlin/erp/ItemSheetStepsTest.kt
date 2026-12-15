@@ -44,6 +44,17 @@ class ItemSheetStepsTest {
         assertEquals("Peça: a etapa Corte Laser não leva material; use o insumo com Consumido em", refused.message)
     }
 
+    /** Tempo por ciclo: "a cada" é um inteiro de 1 a 100.000, em qualquer ficha; vazio, o tempo é por peça. */
+    @Test fun aTimePerCycleGoesFromOneToTheLimit() {
+        fun every(units: Int) =
+            part.copy(steps = listOf(RouteStep("Corte", parameters = listOf(time("120").copy(every = units)))), stageMinutes = emptyMap())
+        for (units in listOf(1, 100_000)) every(units).validate()
+        for (units in listOf(-1, 0, 100_001)) {
+            val refused = assertThrows<DomainError.Invalid> { every(units).validate() }
+            assertEquals("Peça: em a cada, use de 1 a 100000 na etapa Corte", refused.message)
+        }
+    }
+
     @Test fun theSubproductStepTakesNoMaterialEither() {
         val sheet =
             SubproductSheet(

@@ -46,8 +46,13 @@ internal object RouteRules {
             "$label: use nomes de parâmetro com até ${Limits.STEP_NAME} caracteres na etapa $step"
         }
         when (parameter.kind) {
-            ParameterKind.TIME -> ensure(parameter.minutes.positiveUpTo(SheetLimits.MINUTES)) {
-                "$label: o tempo da etapa $step deve ser positivo, até ${SheetLimits.MINUTES} minutos com duas casas"
+            ParameterKind.TIME -> {
+                ensure(parameter.minutes.positiveUpTo(SheetLimits.MINUTES)) {
+                    "$label: o tempo da etapa $step deve ser positivo, até ${SheetLimits.MINUTES} minutos com duas casas"
+                }
+                ensure(parameter.every == null || parameter.every in 1..SheetLimits.PIECES_PER_PLATE) {
+                    "$label: em a cada, use de 1 a ${SheetLimits.PIECES_PER_PLATE} na etapa $step"
+                }
             }
             ParameterKind.MATERIAL -> ensure(
                 parameter.materialId != null && parameter.unitId != null && parameter.quantity?.fitsMaterialLedger() == true,
