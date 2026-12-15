@@ -109,6 +109,7 @@ e2e|assembly.spec.ts#painel abre a ficha de montagem, simula um kit e confirma a
 e2e|assembly.spec.ts#simulação de reposição mantém a ação à direita do formulário
 e2e|channel-pricing.spec.ts#salva a comissão na própria linha e leva o preço negociado ao rascunho da venda
 e2e|conversion.spec.ts#a conversão assistida cria os rascunhos das fichas das peças sem publicar
+e2e|cycle.spec.ts#a peça só com os campos do setor reserva por ciclo, custa a fração exata e entra no planejamento
 e2e|dashboard-layout.spec.ts#o painel alinha as etiquetas por coluna, preserva as palavras e reserva uma linha para terceiros
 e2e|dashboard-live.spec.ts#a reserva e a entrada em outro posto atualizam os materiais no painel aberto
 e2e|dashboard.spec.ts#o consumo além da reserva e do livre abre o alerta de estoque negativo, e a entrada o fecha
@@ -129,11 +130,12 @@ e2e|pricing-layout.spec.ts#abre o editor imediatamente após a taxa acionada e d
 e2e|pricing-layout.spec.ts#alinha o cálculo industrial aos campos e permite a quebra de linha no celular
 e2e|production.spec.ts#conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta
 e2e|production.spec.ts#liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis
-e2e|production.spec.ts#o Planejamento laser da Vila feita pelas fichas das peças lê o corte congelado na versão
 e2e|production.spec.ts#o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
 e2e|production.spec.ts#o excedente do corte vai para o estoque e a OS liberada antes o recebe na etapa seguinte
+e2e|production.spec.ts#o planejamento por ciclo da Vila feita pelas fichas das peças lê o corte congelado na versão
 e2e|production.spec.ts#o real corrigido passa da reserva, é estornado, e o encerramento com perda fecha a economia da OS
 e2e|production.spec.ts#o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe os kits
+e2e|productivity.spec.ts#o horário e o apontamento dão a porcentagem, e a manutenção desconta as horas da máquina parada
 e2e|purchase-price.spec.ts#o preço digitado em Compras vale até uma compra no mesmo dia ou depois
 e2e|remove-version.spec.ts#a versão errada sai da Engenharia e da Nova OS, e a OS criada com ela continua
 e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
@@ -156,6 +158,7 @@ integration|erp.AccessSchemaTest#aStockAccountNeverPointsToAMaterialOfAnotherGro
 integration|erp.AccessSchemaTest#auditPreservesUtcMicrosecondsAfter2038
 integration|erp.AccessSchemaTest#duplicateGrantsAreRejectedAtEveryScope
 integration|erp.AccessSchemaTest#oidcIdentityUsesExactStringComparison
+integration|erp.AccessSchemaTest#theCuttingMarkBecomesParametersOfTheSector
 integration|erp.AccessSchemaTest#whoCorrectedReceiptsKeepsReversingReports
 integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
 integration|erp.AuditTrailTest#historyAndLedgersOnlyAcceptNewRows
@@ -308,6 +311,7 @@ integration|erp.MaterialPriceTest#competingEqualPricesAuditOnce
 integration|erp.MaterialPriceTest#onlyWhoSeesPricesChangesThem
 integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase
 integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
+integration|erp.MaterialUseFlowTest#aSmallOrderReservesTheWholeCycle
 integration|erp.MaterialUseFlowTest#consumptionBeyondTheReserveGoesNegativeAndAlerts
 integration|erp.MaterialUseFlowTest#eachReportConsumesTheInputsOfItsStepFromTheReservation
 integration|erp.MaterialUseFlowTest#readyStockAfterAReportTakesTheBoxOfTheKitsItCompletes
@@ -316,10 +320,12 @@ integration|erp.MaterialUseFlowTest#reportStoresPlannedActualAndAverageCost
 integration|erp.MaterialUseFlowTest#reversingAReportKeepsTheBoxOfTheReadyStockKits
 integration|erp.MaterialUseFlowTest#separatedKitsGoThroughTheProductRouteAndTakeItsMaterials
 integration|erp.MaterialUseFlowTest#theBoardReadsTheExactPlannedOfTheTypedPieces
+integration|erp.MaterialUseFlowTest#theInputWithAYieldIsReservedAndConsumedByTheWholeCycle
 integration|erp.MaterialUseFlowTest#theLossAddsToTheShortageAndTheArrivalCoversIt
 integration|erp.MaterialUseFlowTest#theMigrationCopiesEachOldReportFromItsStockDebit
 integration|erp.MaterialUseFlowTest#theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss
 integration|erp.MaterialUseFlowTest#theOrderCopiesTheInputsOfEachPartWithTheirStep
+integration|erp.MaterialUseFlowTest#theOrderOpenedByTheLaserBlockKeepsItsNumbers
 integration|erp.MaterialUseFlowTest#theReversalThatUndoesKitsOfANewerReportWaitsForIt
 integration|erp.MaterialUseFlowTest#theReversalThatUndoesKitsTheReadyStockPaidIsRefused
 integration|erp.MaterialUseFlowTest#theTypedConsumptionIsCheckedBeforeAnythingLeaves
@@ -329,15 +335,18 @@ integration|erp.OrderShortageFlowTest#theOrderNeedsTheCuttingPlateByWholeCut
 integration|erp.OrderShortageFlowTest#theOrderReleasedWithShortageReservesWhatArrivesOldestFirst
 integration|erp.OrderShortageFlowTest#theOrderShowsWhatIsRequiredAvailableAndMissing
 integration|erp.OutdatedProductsFlowTest#aRepublishedPartListsTheProductsThatFreezeTheOldSheetUntilEachIsRepublished
+integration|erp.PartCostTest#theInputThatYieldsThreePiecesCostsAThirdOfTheBoard
 integration|erp.PartCostTest#thePartsOfThePlanCostTheirShareOfThePaintedPlate
 integration|erp.PartSheetFlowTest#aPartSheetIsDraftedEditedAndPublishedOnce
 integration|erp.PartSheetFlowTest#aPartSheetPublishesOnlyWithTheSectorOfEachStep
 integration|erp.PartSheetFlowTest#aPartSheetTakesTwoPlacesAndFourInTheQuantityPerPiece
+integration|erp.PartSheetFlowTest#aSheetWithTheOldLaserBlockBecomesTheFieldsOfTheClient
 integration|erp.PartSheetFlowTest#anInputOfAPartSheetStaysInTheCatalog
 integration|erp.PartSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoThePart
 integration|erp.PartSheetFlowTest#theCompositionOfAPartIsItsLastPublishedSheetPerPiece
 integration|erp.PartSheetFlowTest#thePartIsNotAProductOfTheNewOrder
 integration|erp.PartSheetFlowTest#theProductReadingsDoNotShowAPartSheet
+integration|erp.PartSheetFlowTest#theTimePerCycleAndTheYieldTravelAndRefuseWhatIsNotAWholeNumber
 integration|erp.PartStageStockTest#capacityIgnoresPartsStoppedAtOtherStages
 integration|erp.PartStageStockTest#oldMovementsWithoutStageStayReady
 integration|erp.PartStageStockTest#openingByStageShowsBalanceAndAverageCost
@@ -368,6 +377,7 @@ integration|erp.PortContractTest#aMovementWithoutPurchaseHasNoOrigin
 integration|erp.PortContractTest#aNewPlantHasNoNegativeStock
 integration|erp.PortContractTest#aPartWithoutMovementsHasNoStagesNorAverages
 integration|erp.PortContractTest#aPlantWithoutRatesHasNoHourlyRates
+integration|erp.PortContractTest#aPlantWithoutReportsHasNoOutput
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
 integration|erp.PortContractTest#anItemWithoutAPublishedSheetUsesNoMaterial
 integration|erp.PortContractTest#anOrderOfAnotherPlantHasNoNumber
@@ -392,8 +402,10 @@ integration|erp.PortContractTest#restoringAReportWithoutConsumptionWritesNothing
 integration|erp.PortContractTest#reversingPartsOutsideATransactionIsRefused
 integration|erp.PortContractTest#reversingPartsWithoutFreeBalanceIsAConflict
 integration|erp.PortContractTest#salesChannelsRefuseUnknownChannels
+integration|erp.PortContractTest#sectorsWithoutAScheduleHaveNoHours
 integration|erp.PortContractTest#stageLocatorAnswersEmptyForUnknownReports
 integration|erp.PortContractTest#trustedIssuersIgnoreUnknownIssuers
+integration|erp.PortContractTest#unknownVersionsHaveNoStageTimes
 integration|erp.ProductOfPartsFlowTest#aPartWithoutPublishedSheetOrInactiveRefusesThePublication
 integration|erp.ProductOfPartsFlowTest#costsListsTheStagesOfEverySheetInForce
 integration|erp.ProductOfPartsFlowTest#theEditorPreviewsTheKitOfTheSavedDraft
@@ -566,6 +578,7 @@ integration|erp.SubproductOrderFlowTest#eachStepOfTheSubproductOrderAsksOnlyForI
 integration|erp.SubproductOrderFlowTest#readySubproductExcessEntersThroughTheCheck
 integration|erp.SubproductOrderFlowTest#theCheckWarnsOfTheMissingEstimateAndTheRouteLossIsNotLeftToCheck
 integration|erp.SubproductOrderFlowTest#theOpenOrdersOfASubproductAreListedForTheShortageNotice
+integration|erp.SubproductOrderFlowTest#theSubproductOrderCountsInProductivity
 integration|erp.SubproductOrderFlowTest#theSubproductOrderEstimateComesFilledWithTheCalculatedCost
 integration|erp.SubproductOrderFlowTest#theSubproductOrderOpenedFromTheShortageCoversIt
 integration|erp.SubproductOrderFlowTest#theSubproductSheetOpensAnOrderThatProducesTheSubproduct
@@ -582,6 +595,15 @@ integration|erp.SubproductSheetFlowTest#theCompositionIsTheLastPublishedSubprodu
 integration|erp.SubproductSheetFlowTest#theProductSheetRoutesDoNotShowASubproductSheet
 integration|erp.SubproductSheetFlowTest#theProductionCatalogReadsTheSubproductSheetAsItsOwnOutput
 integration|erp.SubproductSheetFlowTest#theStockReadingsSeeTheSubproductSheetAsItsOwnOutput
+integration|erp.TeamScheduleFlowTest#aCorrectedPastDateKeepsEachDayInItsSector
+integration|erp.TeamScheduleFlowTest#aPastDateReplacesTheScheduleFromThereOn
+integration|erp.TeamScheduleFlowTest#aRemovedSectorLeavesTheHours
+integration|erp.TeamScheduleFlowTest#aRemovedTeamKeepsThePastHoursAndStopsToday
+integration|erp.TeamScheduleFlowTest#aRepeatedCreationNeedsTheSameSchedule
+integration|erp.TeamScheduleFlowTest#anInvalidScheduleIsRefusedWithTheReason
+integration|erp.TeamScheduleFlowTest#anotherSectorKeepsThePastHoursInTheOldOne
+integration|erp.TeamScheduleFlowTest#theHistoryRecordsTheScheduleChange
+integration|erp.TeamScheduleFlowTest#theScheduleIsSavedWithTheTeamAndStaysWhenLeftOut
 integration|erp.TenantIsolationTest#aSuspendedClientLosesAccessAtOnceAndComesBackWhenReactivated
 integration|erp.TenantIsolationTest#aTokenOfOneClientReachesNoPlantOfTheOther
 integration|erp.TenantIsolationTest#anAccountOnlyCountsWithTheIssuerOfItsOwnGroup
@@ -620,7 +642,7 @@ integration|erp.UserAdministrationTest#managementRequiresAnAdministratorInTheSel
 integration|erp.UserAdministrationTest#onlyProductionSectorsAreOfferedAsRouteSteps
 integration|erp.UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone
 integration|erp.UserAdministrationTest#readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit
-integration|erp.UserAdministrationTest#sectorParametersAndTheCuttingMarkReachTheRouteSteps
+integration|erp.UserAdministrationTest#sectorParametersReachTheRouteStepsAndTheOldCuttingMarkIsIgnored
 integration|erp.UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem
 integration|erp.UserAdministrationTest#staleDirectoryRequestsCannotOverwriteOrRecreateRecords
 integration|erp.UserAdministrationTest#stalePasswordResetFromAnotherLegacyPlantRequiresReloadingThePerson
@@ -735,6 +757,14 @@ ui|tests/channel-visibility.test.tsx#ao recarregar configurações com visibilid
 ui|tests/channel-visibility.test.tsx#margens e comissão autorizadas não exibem preço, custo nem canais inativos
 ui|tests/channel-visibility.test.tsx#preços liberados aparecem sem taxas, margens, custos ou resultado calculado
 ui|tests/channel-visibility.test.tsx#vendas preserva quantidade e expedição quando os preços foram ocultados
+ui|tests/cycle-plan.test.tsx#a Vila Natalina 1 em 150 kits dá 34 ciclos e 2.458 min na versão antiga e pelos campos do setor
+ui|tests/cycle-plan.test.tsx#a ficha só com campos do setor mostra uma tabela e um total por etapa, do produto inclusive
+ui|tests/cycle-plan.test.tsx#a peça que passa pela etapa sem tempo por ciclo aparece fora do total
+ui|tests/cycle-plan.test.tsx#a versão antiga mostra o corte da linha e o da ficha congelada pelos campos do cliente, com a mesma carga
+ui|tests/cycle-plan.test.tsx#arredonda cada peça para ciclos inteiros antes de somar os minutos
+ui|tests/cycle-plan.test.tsx#contabiliza somente as etapas com tempo por ciclo
+ui|tests/cycle-plan.test.tsx#explica o lote inválido
+ui|tests/cycle-plan.test.tsx#recalcula ciclos inteiros por peça nos limites do ciclo
 ui|tests/dashboard-access.test.tsx#painel acompanha concessões de módulo, setor e valores financeiros
 ui|tests/dashboard-access.test.tsx#sem nenhum movimento liberado, o painel avisa no lugar das datas e não consulta os movimentos
 ui|tests/dashboard-access.test.tsx#trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos
@@ -792,12 +822,13 @@ ui|tests/domain-access.test.ts#regras de acesso > num setor só aparecem as perm
 ui|tests/domain-access.test.ts#regras de acesso > num setor só aparecem os módulos que abrem por setor
 ui|tests/domain-access.test.ts#regras de acesso > setAllowed grava só a diferença para a base
 ui|tests/domain-access.test.ts#rótulo da ação ou a própria chave
+ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > a etapa da ficha antiga, sem setor, entra no setor com o nome dela, também ao trocar de roteiro
 ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > a ficha publicada da peça vem primeiro e é o padrão; escolhida, a peça fica fora do pedido e não ganha rascunho
 ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > começa pelo roteiro desta ficha em cada peça, sem insumos, com todos os itens mantidos diretos
 ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > escolher outro roteiro troca o roteiro e mantém os insumos; o insumo da etapa que saiu volta ao padrão
 ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > o item direto fica no produto ou vai para as peças, sem repetir
 ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > o pedido leva a ficha de cada peça pelo id e os itens mantidos; a recusa do editor diz de qual peça é
-ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > os roteiros lado a lado: o desta ficha e os de outros produtos, com etapas, minutos e corte
+ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > os roteiros lado a lado: o desta ficha e os de outros produtos, com as etapas e os minutos
 ui|tests/domain-costs.test.ts#arredondamento > as contas de dinheiro das telas moram no @erp/shared
 ui|tests/domain-costs.test.ts#arredondamento > percentageOf com resultados positivos, nulos e negativos
 ui|tests/domain-costs.test.ts#arredondamento > portion arredonda ao centavo mais próximo, meio centavo para cima
@@ -844,30 +875,27 @@ ui|tests/domain-dashboard.test.ts#indicadores > grupos de movimentos
 ui|tests/domain-dashboard.test.ts#indicadores > montagem final entre colchetes
 ui|tests/domain-dashboard.test.ts#indicadores > plural simples
 ui|tests/domain-dashboard.test.ts#indicadores > totais em centavos ou inteiros
-ui|tests/domain-engineering.test.ts#campos do setor na etapa > a etapa leva a marca de corte do setor escolhido; o setor fora da lista mantém a gravada
+ui|tests/domain-engineering.test.ts#campos do setor na etapa > a etapa abre só com nome, setor e parâmetros: a marca de corte gravada não volta para a ficha
 ui|tests/domain-engineering.test.ts#campos do setor na etapa > a etapa nova, ainda sem parâmetros gravados, recebe o primeiro campo e não tem nada fora do setor
 ui|tests/domain-engineering.test.ts#campos do setor na etapa > o valor do campo entra no lugar do anterior e o campo vazio sai da etapa
 ui|tests/domain-engineering.test.ts#catálogo > a classificação só acompanha materiais
 ui|tests/domain-engineering.test.ts#catálogo > busca por código e nome sem diferenciar maiúsculas
 ui|tests/domain-engineering.test.ts#catálogo > itens por tipo do formulário
 ui|tests/domain-engineering.test.ts#catálogo > rótulos, tipos e valores iniciais
-ui|tests/domain-engineering.test.ts#corte > capacidade do corte
-ui|tests/domain-engineering.test.ts#corte > etapa de corte pelo nome ou a primeira do roteiro
-ui|tests/domain-engineering.test.ts#corte > minutos por kit só na etapa de corte com rendimento e tempo
 ui|tests/domain-engineering.test.ts#ficha técnica > a ficha abre com duas casas, quatro na quantidade de material, e recusa antes de enviar o número com mais casas
 ui|tests/domain-engineering.test.ts#ficha técnica > a ficha só publica com o setor de cada etapa, das peças e do produto
 ui|tests/domain-engineering.test.ts#ficha técnica > a linha sem roteiro segue a ficha da peça; a antiga que perde as etapas também
 ui|tests/domain-engineering.test.ts#ficha técnica > a quantidade de material com quatro casas não pede gravar o rascunho de novo
-ui|tests/domain-engineering.test.ts#ficha técnica > com parâmetros de corte, os minutos antigos da etapa de corte ficam de fora, como no servidor
+ui|tests/domain-engineering.test.ts#ficha técnica > as etapas da peça vêm da ficha congelada na versão ou, no formato antigo, da linha
 ui|tests/domain-engineering.test.ts#ficha técnica > editor volta agrupado por tipo com decimais exatos e o roteiro do produto
-ui|tests/domain-engineering.test.ts#ficha técnica > ficha publicada vira editor com peças por placa e etapas em registro
+ui|tests/domain-engineering.test.ts#ficha técnica > ficha publicada vira editor com as etapas em registro
 ui|tests/domain-engineering.test.ts#ficha técnica > material repetido entre etapas soma no total previsto
 ui|tests/domain-engineering.test.ts#ficha técnica > normaliza etapas antigas, leva o tempo para parâmetro e acha o setor pelo nome
-ui|tests/domain-engineering.test.ts#ficha técnica > o roteiro e o corte da peça vêm da ficha congelada na versão ou, no formato antigo, da linha
 ui|tests/domain-engineering.test.ts#ficha técnica > valores iniciais
-ui|tests/domain-engineering.test.ts#plano do laser > cortes completos por peça e minutos totais
-ui|tests/domain-engineering.test.ts#plano do laser > lote válido entre 1 e o maior inteiro do contrato
-ui|tests/domain-engineering.test.ts#plano do laser > peças com corte no roteiro ou com parâmetros
+ui|tests/domain-engineering.test.ts#planejamento por ciclo > cada Tempo com a cada é uma linha da etapa dele; duas etapas são dois totais, nunca somados
+ui|tests/domain-engineering.test.ts#planejamento por ciclo > dois tempos na mesma etapa somam, com os ciclos completos de cada um
+ui|tests/domain-engineering.test.ts#planejamento por ciclo > lote válido entre 1 e o maior inteiro do contrato
+ui|tests/domain-engineering.test.ts#planejamento por ciclo > sem tempo por ciclo não há etapa
 ui|tests/domain-material-file.test.ts#conferência do arquivo > cabeçalho e colunas obrigatórios
 ui|tests/domain-material-file.test.ts#conferência do arquivo > códigos repetidos apontam as linhas
 ui|tests/domain-material-file.test.ts#conferência do arquivo > o código compara como o servidor, sem caixa nem acento: o já cadastrado com outra grafia não é material novo
@@ -901,12 +929,15 @@ ui|tests/domain-operations.test.ts#plural > singular só para um
 ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
 ui|tests/domain-operations.test.ts#remessas > texto do pagamento
 ui|tests/domain-operations.test.ts#remessas > totais, perdas e conclusão
-ui|tests/domain-part.test.ts#ficha da peça no editor > Consumido em, sem escolha, é a etapa de corte para a placa e a primeira etapa para os demais
+ui|tests/domain-part.test.ts#ficha da peça no editor > Consumido em, sem escolha, é a primeira etapa
 ui|tests/domain-part.test.ts#ficha da peça no editor > a ficha da peça abre com duas casas, quatro na quantidade por peça, e recusa antes de enviar o número com mais casas
-ui|tests/domain-part.test.ts#ficha da peça no editor > abre a versão publicada com a quantidade por peça em texto e a placa sem quantidade
+ui|tests/domain-part.test.ts#ficha da peça no editor > abre a versão publicada com a quantidade por peça em texto e o rendimento sem quantidade
 ui|tests/domain-part.test.ts#ficha da peça no editor > começa com um insumo em branco e sem etapas, com o roteiro de uma peça
-ui|tests/domain-part.test.ts#ficha da peça no editor > envia a quantidade por peça como número JSON exato; a placa vai sem quantidade e o padrão sem etapa
+ui|tests/domain-part.test.ts#ficha da peça no editor > envia a quantidade por peça como número JSON exato; o rendimento vai sem quantidade e o padrão sem etapa
+ui|tests/domain-part.test.ts#ficha da peça no editor > o cartão da etapa descreve o insumo pela quantidade ou pelo rendimento
+ui|tests/domain-part.test.ts#ficha da peça no editor > o insumo por rendimento abre e envia quantas peças 1 unidade rende e de quantas em quantas sai, sem quantidade
 ui|tests/domain-part.test.ts#ficha da peça no editor > recusa a quantidade por peça fora do formato antes de enviar
+ui|tests/domain-part.test.ts#ficha da peça no editor > recusa o rendimento vazio antes de enviar
 ui|tests/domain-part.test.ts#ficha da peça no editor > tirar do roteiro a etapa escolhida em Consumido em volta o insumo ao padrão
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > a Nova OS abre com a última versão e a quantidade; sem ficha, em branco
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima
@@ -964,6 +995,7 @@ ui|tests/domain-production.test.ts#kanban > as raias seguem a ordem dos roteiros
 ui|tests/domain-production.test.ts#kanban > chave da raia
 ui|tests/domain-production.test.ts#kanban > raias do produto vêm depois das peças mesmo com o mesmo nome
 ui|tests/domain-production.test.ts#kanban > raias por etapa e concluídos pela última etapa do roteiro inteiro
+ui|tests/domain-production.test.ts#ordem de produção > a nota do necessário diz de quantas em quantas sai; com ciclos diferentes, só que é por ciclo inteiro
 ui|tests/domain-production.test.ts#ordem de produção > produtos pela versão mais recente e revisões da mais nova para a mais antiga
 ui|tests/domain-production.test.ts#ordem de produção > rótulos e unidade do lote
 ui|tests/domain-production.test.ts#ordem de produção > texto da liberação
@@ -983,6 +1015,22 @@ ui|tests/domain-sales-refusals.test.ts#a inspeção cabe nos kits estornados ain
 ui|tests/domain-sales-refusals.test.ts#a inspeção pede ao menos um kit, e a primeira recusa da lista vale
 ui|tests/domain-sales-refusals.test.ts#a quantidade acima do limite diz quanto cabe; no limite, segue
 ui|tests/domain-sales-refusals.test.ts#o inventário inicial já registrado recusa o produto, mesmo com 0 kits; sem registro, segue
+ui|tests/domain-schedule.test.ts#a primeira linha nova vem de segunda a sexta, e a segunda sem dia
+ui|tests/domain-schedule.test.ts#as horas saem como a fábrica fala
+ui|tests/domain-schedule.test.ts#das 7h às 17h com 90 minutos, de segunda a sexta, dá 42 h 30 por semana
+ui|tests/domain-schedule.test.ts#dois horários na semana somam, e o encerrado não conta
+ui|tests/domain-schedule.test.ts#horário intervalo do turno todo é recusado com o motivo no campo
+ui|tests/domain-schedule.test.ts#horário saída na entrada é recusado com o motivo no campo
+ui|tests/domain-schedule.test.ts#horário sem dia é recusado com o motivo no campo
+ui|tests/domain-schedule.test.ts#horário sem entrada é recusado com o motivo no campo
+ui|tests/domain-schedule.test.ts#horário sem intervalo é recusado com o motivo no campo
+ui|tests/domain-schedule.test.ts#horário sem saída é recusado com o motivo no campo
+ui|tests/domain-schedule.test.ts#horário virando a noite é recusado com o motivo no campo
+ui|tests/domain-schedule.test.ts#o Histórico de acessos escreve a troca do horário por extenso
+ui|tests/domain-schedule.test.ts#o horário em vigor abre para edição valendo desde hoje e volta igual
+ui|tests/domain-schedule.test.ts#os dias saem em sequência ou um a um
+ui|tests/domain-schedule.test.ts#postos em branco e data futura ou vazia impedem salvar
+ui|tests/domain-schedule.test.ts#um dia só pode estar em um horário, e a frase fica na linha que o repete
 ui|tests/domain-subproduct.test.ts#custo por unidade > diz o que falta para calcular, preços antes das etapas
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a ficha do subproduto abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome
@@ -1006,7 +1054,7 @@ ui|tests/engineering-editor.test.tsx#Cadastrar peça traz o painel de cadastros 
 ui|tests/engineering-editor.test.tsx#a composição não tem destino da produção: a ficha antiga com destino vira rascunho sem ele (composição, 6.4)
 ui|tests/engineering-editor.test.tsx#a etapa nova digitada numa linha antiga vira opção nas outras linhas antigas
 ui|tests/engineering-editor.test.tsx#a etapa sem setor pede setor e a ficha só publica com setor
-ui|tests/engineering-editor.test.tsx#a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tempo calculado do corte
+ui|tests/engineering-editor.test.tsx#a linha antiga reordena o roteiro arrastando e pelo teclado e grava o corte como tempo da etapa
 ui|tests/engineering-editor.test.tsx#a peça nova leva só a peça e a quantidade por kit; a linha antiga sem etapas passa a seguir a ficha da peça
 ui|tests/engineering-editor.test.tsx#a quantidade por kit da peça tem o teto do servidor: acima de 100.000 fica marcada, com o teto no aviso, e nada sai
 ui|tests/engineering-editor.test.tsx#a quantidade por kit da peça é inteira: esvazia, não põe zero à esquerda e nunca troca o que se digitou
@@ -1018,25 +1066,31 @@ ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicaç�
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
 ui|tests/engineering-editor.test.tsx#com peça sem ficha publicada, o custo do kit fica fora da tela até publicar a ficha
+ui|tests/engineering-editor.test.tsx#mudar a quantidade por kit da linha antiga refaz o ciclo com as mesmas peças, sem acumular o que se digita
 ui|tests/engineering-editor.test.tsx#o cartão mostra os campos do setor da etapa e envia só os preenchidos no rascunho
+ui|tests/engineering-editor.test.tsx#o corte antigo entra nos campos que o setor tem e o parâmetro que ele não tem fica em Fora do setor
 ui|tests/engineering-editor.test.tsx#o rascunho salvo mostra os materiais e os minutos do kit calculados e o custo do kit
 ui|tests/engineering-editor.test.tsx#o roteiro da linha antiga oferece os setores-etapa e as digitadas; Excluir etapa tira a digitada da tela
 ui|tests/engineering-editor.test.tsx#o roteiro do produto aceita Limpeza e Embalagem depois das peças
-ui|tests/engineering-editor.test.tsx#o setor de corte a laser leva o cálculo do corte e o parâmetro que o setor não tem fica em Fora do setor
 ui|tests/engineering-editor.test.tsx#o setor gravado fora da lista aparece no cartão como está no estado
 ui|tests/engineering-editor.test.tsx#os cartões do roteiro, empilhados, sobem e descem pelas setas ↑ e ↓, e a dica diz quais setas
 ui|tests/engineering-editor.test.tsx#salvar o rascunho e publicar a ficha confirmam na tela, e a confirmação some ao voltar a editar
+ui|tests/engineering-part.test.tsx#a cada com vírgula ou zero mostra a frase do campo inteiro e o rascunho não sai
 ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão
-ui|tests/engineering-part.test.tsx#a ficha da peça leva subproduto e matéria-prima, com Consumido em e a placa do corte, e grava a publicação
+ui|tests/engineering-part.test.tsx#a ficha da peça leva subproduto e matéria-prima, com Consumido em e o rendimento da placa, e grava a publicação
 ui|tests/engineering-part.test.tsx#a peça republicada lista os produtos que usam a ficha anterior e publica a nova versão de cada um
+ui|tests/engineering-part.test.tsx#a versão publicada com o bloco do laser abre e grava pelos campos do cliente
+ui|tests/engineering-part.test.tsx#a versão publicada mostra o rendimento do insumo e o tempo por ciclo da etapa
 ui|tests/engineering-part.test.tsx#a versão publicada mostra os insumos, onde são consumidos e o custo por peça
+ui|tests/engineering-part.test.tsx#o Tempo vale por peça ou a cada N peças, e a conta aparece ao lado do campo
 ui|tests/engineering-part.test.tsx#o cartão da etapa cria o insumo já consumido nela
+ui|tests/engineering-part.test.tsx#o insumo por Rendimento diz quantas peças 1 unidade rende e de quantas em quantas sai
 ui|tests/engineering-part.test.tsx#o rascunho da peça com mais de duas casas retomado e publicado grava antes o valor arredondado
-ui|tests/engineering-part.test.tsx#peças por placa tem o teto do servidor: acima de 100.000 fica marcada e nada sai com número diferente do digitado
-ui|tests/engineering-part.test.tsx#peças por placa é inteira a partir de 1: o zero fica marcado e o rascunho não sai
+ui|tests/engineering-part.test.tsx#o rendimento é inteiro de 1 ao teto do servidor: fora dele o campo fica marcado e nada sai
 ui|tests/engineering-part.test.tsx#quem não publica fichas vê os produtos desatualizados sem o botão
 ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem material, e grava rascunho e publicação
 ui|tests/engineering-subproduct.test.tsx#a matéria-prima do subproduto escolhe a etapa em que é consumida
+ui|tests/engineering-subproduct.test.tsx#a versão publicada diz o ciclo digitado ao lado dos minutos por unidade
 ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
 ui|tests/engineering-subproduct.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
 ui|tests/engineering-subproduct.test.tsx#o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a da ficha
@@ -1137,16 +1191,21 @@ ui|tests/kanban.test.tsx#o histórico de apontamentos fica oculto para quem só 
 ui|tests/kanban.test.tsx#o histórico de apontamentos mostra o excedente e o destino dele
 ui|tests/kanban.test.tsx#o previsto exato do servidor substitui o estimado
 ui|tests/kanban.test.tsx#o previsto exato pede o material do excedente
+ui|tests/kanban.test.tsx#o tempo a cada N peças aparece no cartão já dividido, o previsto com duas casas e o por peça
 ui|tests/kanban.test.tsx#os rótulos do consumo real têm espaço entre si no cartão da etapa
 ui|tests/kanban.test.tsx#quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas
 ui|tests/kanban.test.tsx#recusa do estorno mostra a mensagem do servidor
 ui|tests/kanban.test.tsx#uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave
 ui|tests/kanban.test.tsx#valida quantidade e consumo, atualiza saldos recusados e registra uma etapa sem material
-ui|tests/laser.test.tsx#arredonda cada peça para cortes inteiros antes de somar os minutos
-ui|tests/laser.test.tsx#contabiliza somente as operações de corte do roteiro
-ui|tests/laser.test.tsx#explica parâmetros incompletos e lote inválido
-ui|tests/laser.test.tsx#lê o corte da peça congelado na versão ao lado da linha antiga, que traz o próprio corte
-ui|tests/laser.test.tsx#recalcula cortes inteiros por peça nos limites de fichas atuais e antigas
+ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > a etapa é a marcada; sem marca, a que cita corte ou laser, ou a primeira
+ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > a ficha da peça congelada no produto também é traduzida
+ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > a ficha sem nada do laser e a linha sem roteiro ficam como estão
+ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > a linha antiga conta o ciclo em kits
+ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > a peça publicada vira os campos do cliente
+ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > com outra quantidade por kit o ciclo tem as mesmas peças; o tempo por kit e a quantidade vazia ficam como estão
+ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > o minuto antigo da etapa de corte sai com o bloco completo e fica sem ele
+ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > o parâmetro do cliente com o mesmo nome fica e o traduzido ganha (laser)
+ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > só os minutos ou só as peças por placa ficam guardados como Número
 ui|tests/lint-rules.test.ts#lint do front > não deixa comentário calar uma regra
 ui|tests/lint-rules.test.ts#lint do front > reprova conta de dinheiro fora de @erp/shared
 ui|tests/lint-rules.test.ts#lint do front > reprova moeda e porcentagem formatadas fora de @erp/shared
@@ -1254,7 +1313,7 @@ ui|tests/production.test.tsx#o PCP sem custos encerra a OS de intermediário e o
 ui|tests/production.test.tsx#o aviso do estorno de uma peça fica no singular
 ui|tests/production.test.tsx#o encerramento do intermediário traz o custo calculado com a perda, e sem alteração o servidor grava o calculado
 ui|tests/production.test.tsx#o lote da Nova OS fora da faixa marca o campo e o Criar OS não envia
-ui|tests/production.test.tsx#o necessário arredondado para cortes inteiros diz isso na linha do material, no rascunho e na OS liberada
+ui|tests/production.test.tsx#o necessário arredondado para ciclos inteiros diz isso na linha do material, no rascunho e na OS liberada
 ui|tests/production.test.tsx#o saldo de 1 kit na conferência fica no singular
 ui|tests/production.test.tsx#o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Consumo
 ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa consulta, criação e liberação
@@ -1378,6 +1437,7 @@ ui|tests/shared.test.tsx#o pedido nunca sai de /api/ na própria origem
 ui|tests/shared.test.tsx#o redirecionamento atrasado não desfaz a tela que o menu abriu
 ui|tests/shared.test.tsx#o texto em reais corta o sinal de menos, a não ser que o campo peça para mantê-lo na frente
 ui|tests/shared.test.tsx#os kits aparecem com separador de milhar
+ui|tests/shared.test.tsx#os minutos do Tempo valem pelo a cada: vazio, por uma unidade só
 ui|tests/shared.test.tsx#preço em uso > ao salvar, diz quando a compra continua valendo no lugar do preço digitado
 ui|tests/shared.test.tsx#preço em uso > mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado
 ui|tests/shared.test.tsx#preço em uso > o subproduto com ficha publicada não tem preço em Compras: o custo é calculado pela ficha
@@ -1505,6 +1565,7 @@ ui|tests/user-administration.test.tsx#num setor a ação que só vale na unidade
 ui|tests/user-administration.test.tsx#num setor o módulo que só abre na unidade inteira não aparece marcado
 ui|tests/user-administration.test.tsx#não apresenta cadastros, prévias ou operações quando a leitura falha
 ui|tests/user-administration.test.tsx#o acesso efetivo mostra cada ação com os setores onde ela vale
+ui|tests/user-administration.test.tsx#o botão conta os parâmetros do setor, e o setor sem nenhum não mostra os títulos da lista
 ui|tests/user-administration.test.tsx#o campo do setor novo fica travado enquanto o cadastro não responde
 ui|tests/user-administration.test.tsx#o cartão da equipe lista os integrantes pelo nome
 ui|tests/user-administration.test.tsx#o histórico de acessos mostra quem fez o quê, soma negativas e pagina para trás
@@ -1526,8 +1587,7 @@ ui|tests/user-administration.test.tsx#o parâmetro repetido marca os campos e a 
 ui|tests/user-administration.test.tsx#o perfil escolhido já marca os acessos dele, e a ficha envia o perfil
 ui|tests/user-administration.test.tsx#o perfil por setor oferece só o que vale num setor e pede ao menos um acesso
 ui|tests/user-administration.test.tsx#o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê
-ui|tests/user-administration.test.tsx#o setor cadastra os parâmetros do cartão da etapa e a marca de corte a laser
-ui|tests/user-administration.test.tsx#o setor de corte a laser conta o bloco do laser e a conta do tempo sai sem ambiguidade
+ui|tests/user-administration.test.tsx#o setor cadastra os parâmetros do cartão da etapa
 ui|tests/user-administration.test.tsx#o setor recusado fica no campo e o reenvio leva a mesma chave
 ui|tests/user-administration.test.tsx#o setor sem nome ou com nome acima de 128 caracteres é recusado na tela, com o campo marcado
 ui|tests/user-administration.test.tsx#os setores da sessão mudam e Permissões relê o diretório mantendo o rascunho
@@ -1589,8 +1649,8 @@ unit|erp.AuthorityTest#withoutASectorTheGrantMustReachTheWholePlant
 unit|erp.ConversionStepsTest#aStepMaterialWithoutItemOrUnitDoesNotBecomeAnInput
 unit|erp.ConversionStepsTest#theConvertedSheetKeepsTheProductRouteAndTheStepMaterialMustGoIntoThePart
 unit|erp.ConversionStepsTest#theRoutedLineKeepsSectorAndParametersAndItsMaterialBecomesAnInputConsumedAtTheStep
+unit|erp.ConversionStepsTest#theTimePerCycleOfTheLineCountsThePiecesInsteadOfTheKits
 unit|erp.ConversionTest#aDistributedItemMustGoIntoSomePart
-unit|erp.ConversionTest#aLegacyCutByPiecesPerCutBecomesTheMinutesOfTheCuttingStep
 unit|erp.ConversionTest#aPartWithAPublishedSheetIsOfferedAndUsedWithoutANewDraft
 unit|erp.ConversionTest#aRoutedLineBecomesAPartSheetWithTheMinutesPerPiece
 unit|erp.ConversionTest#eachPartSheetIsCheckedAndTheRefusalNamesThePart
@@ -1655,7 +1715,7 @@ unit|erp.EngineeringRulesTest#aStepIsKnownByItsSectorOrByTheNameOfASingleSector
 unit|erp.EngineeringRulesTest#aStockedMaterialKeepsItsUnit
 unit|erp.EngineeringRulesTest#catalogRulesDependOnTheKind
 unit|erp.EngineeringRulesTest#draftEditsAdvanceTheRevisionUntilPublished
-unit|erp.EngineeringRulesTest#draftTravelsWithEveryPieceAndItsCuttingParameters
+unit|erp.EngineeringRulesTest#draftTravelsWithEveryPieceAndItsRoute
 unit|erp.EngineeringRulesTest#onlyAMaterialCarriesTheSubproductFlag
 unit|erp.EngineeringRulesTest#onlyTheCurrentUnpublishedDraftIsRemoved
 unit|erp.EngineeringRulesTest#onlyUnusedItemsAreRemoved
@@ -1706,9 +1766,10 @@ unit|erp.FoundationRulesTest#positiveDecimalsRejectZero
 unit|erp.FoundationRulesTest#requestsWithoutTokenAreForbidden
 unit|erp.FoundationRulesTest#signedDecimalsKeepTheSignAndRejectZero
 unit|erp.FoundationRulesTest#unavailableDependencyAnswers503WithMessage
-unit|erp.ItemSheetStepsTest#theCuttingStepOfThePartAddsItsTimeToTheCalculatedCut
+unit|erp.ItemSheetStepsTest#aTimePerCycleGoesFromOneToTheLimit
 unit|erp.ItemSheetStepsTest#thePartStepTakesTimeAndInfoButNoMaterial
 unit|erp.ItemSheetStepsTest#theSubproductStepTakesNoMaterialEither
+unit|erp.ItemSheetStepsTest#theTimesOfAStepOfThePartAddUp
 unit|erp.KernelInputsTest#aCeilingIsAlsoWrittenAsTheScreenWritesAmounts
 unit|erp.KernelInputsTest#aCeilingIsWrittenInBillions
 unit|erp.KernelInputsTest#aListInAMessageReadsLikeASentence
@@ -1740,12 +1801,24 @@ unit|erp.KernelValuesTest#wholeDivisionRoundsHalfAwayFromZero
 unit|erp.KitCostTest#theKitOfThePlanCostsFiveReaisAndFourteenCents
 unit|erp.KitCostTest#theLaborOfThePartsCountsInTheKitStages
 unit|erp.KitCostTest#theSimulationSumsTheKitMaterialsWithFullPrecision
+unit|erp.LegacyCutTest#aBrokenOldSheetIsRefusedByTheCurrentRules
+unit|erp.LegacyCutTest#aParameterOfTheClientWithTheSameNameStays
+unit|erp.LegacyCutTest#aSheetWithoutTheOldCutIsReadAsItIs
+unit|erp.LegacyCutTest#halfACutIsKeptAsNumbersWithoutATime
+unit|erp.LegacyCutTest#theCutBecomesATimePerCycleAndTheThicknessANumber
+unit|erp.LegacyCutTest#theCuttingPlateBecomesAnInputWithAYield
+unit|erp.LegacyCutTest#theLineCountsTheCycleInKits
+unit|erp.LegacyCutTest#theOldMinutesOfTheCuttingStepLeaveWithTheWholeBlock
+unit|erp.LegacyCutTest#theSheetsInProductionKeepTheirNumbers
+unit|erp.LegacyCutTest#theTimeGoesToTheStepTheOldRuleChose
+unit|erp.LegacyCutTest#theVillageInTheOldFormatKeepsItsMinutes
 unit|erp.MachineryTest#aMaintenanceIsReversedOnceByWhoMaintainsItsSector
 unit|erp.MachineryTest#theAuditTellsWhichMaintenanceWasReversed
 unit|erp.MachineryTest#theMachineHasANameAndASector
 unit|erp.MachineryTest#theMachinesComeByNameWithTheMostLateFirst
 unit|erp.MachineryTest#theMaintenanceHasADateTheStoppedTimeAndWhatWasDone
 unit|erp.MachineryTest#theNameIsUniqueInItsSector
+unit|erp.MachineryTest#theNextDateFollowsTheLastOneDone
 unit|erp.MachineryTest#thePreventiveDoneIsOneOfTheMachine
 unit|erp.MachineryTest#thePreventiveHasAServiceAnIntervalAndALastDate
 unit|erp.MachineryTest#theSameKeyOnlyRepeatsTheSameMaintenance
@@ -1782,17 +1855,18 @@ unit|erp.OutsourcingRulesTest#thePieceDispatchNamesTheStepThePartnerDoes
 unit|erp.OutsourcingRulesTest#thePieceOfTheOrderGoesOrTheKitsDo
 unit|erp.OutsourcingRulesTest#theReturnEntersTheMaterialOrTheOrderKits
 unit|erp.PartSheetTest#aPartNeedsAStepAndAnInput
+unit|erp.PartSheetTest#anInputHasAQuantityOrAYield
 unit|erp.PartSheetTest#anInputIsAnActiveMaterialInItsUnit
 unit|erp.PartSheetTest#anInputIsNotRepeatedAndItsQuantityFitsTheStock
 unit|erp.PartSheetTest#eachInputIsConsumedAtAStepOfTheRoute
 unit|erp.PartSheetTest#onlyAPartHasAPartSheet
-unit|erp.PartSheetTest#theCutMinutesComeFromTwoPlatesPerCut
-unit|erp.PartSheetTest#theCutParametersFollowTheProductSheetRules
+unit|erp.PartSheetTest#theInputWithAYieldIsCountedByThePiecesItMakes
+unit|erp.PartSheetTest#theMinutesOfACycleAreSharedByItsPieces
 unit|erp.PartSheetTest#thePartDraftKeepsTheRevisionRules
-unit|erp.PartSheetTest#thePlateIsCountedByThePiecesPerPlate
-unit|erp.PartSheetTest#thePlateOfTheCutNeedsThePiecesPerPlate
 unit|erp.PartSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
 unit|erp.PartSheetTest#theQuantityPerPieceTakesFourPlaces
+unit|erp.PartSheetTest#theYieldAndTheTimePerCycleCountTheClientSheets
+unit|erp.PartSheetTest#twoTimesOfAStepAddUpEachByItsCycle
 unit|erp.PartSheetTest#whatIsTypedInThePartSheetTakesAtMostTwoPlaces
 unit|erp.PartnerStatementTest#eachPartnerHasOneRowWithPiecesAndKitsApart
 unit|erp.PartnerStatementTest#namesThatDifferOnlyInCaseAndAccentAreOnePartnerWithTheLatestSpelling
@@ -1875,6 +1949,7 @@ unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhat
 unit|erp.PublishedBodyTest#aBodyWithoutKindIsAProductSheetAndStaysAsRecorded
 unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
 unit|erp.PublishedBodyTest#publishedBodyIsReturnedAsRecorded
+unit|erp.PublishedBodyTest#theBodyWithTheTimePerCycleAndTheYieldReadsTheSame
 unit|erp.PublishedBodyTest#theFormatByPartSheetsReadsTheSame
 unit|erp.PublishedBodyTest#theOldFormatWithRouteOnThePieceReadsTheSame
 unit|erp.ReadinessTest#notReadyWhileAnyModuleLacksMigrations
@@ -1904,11 +1979,12 @@ unit|erp.RepublicationTest#aProductThatFreezesARemovedNewerVersionIsOutdatedToo
 unit|erp.RepublicationTest#onlyTheLatestVersionOfTheProductIsRepublished
 unit|erp.RouteStepJsonTest#aStepWithoutNameReadsAsEmptyForTheRuleToRefuse
 unit|erp.RouteStepJsonTest#readsLegacyStringStepsAndNewRecords
-unit|erp.RouteStepJsonTest#readsTheCuttingMarkAndTheNumberParameter
+unit|erp.RouteStepJsonTest#readsTheNumberParameterAndIgnoresTheOldCuttingMark
 unit|erp.RouteStepJsonTest#sumsTimesAndPicksMaterials
 unit|erp.RouteStepJsonTest#writesStepsAsRecords
 unit|erp.RouteTest#fieldsAndKindKeys
 unit|erp.RouteTest#materialsAreOnlyTheMaterialParameters
+unit|erp.RouteTest#minutesAreDividedByTheUnitsOfEachCycle
 unit|erp.RouteTest#minutesSumOnlyTheTimeParameters
 unit|erp.RoutingRulesTest#aRepeatedKeyIsAcceptedOnlyWithTheSameData
 unit|erp.RoutingRulesTest#aReversedLastStepGivesBackItsCompletedParts
@@ -1957,15 +2033,12 @@ unit|erp.SheetTest#publishingRefusesACycleBetweenSheets
 unit|erp.SheetTest#rejectsBlankSteps
 unit|erp.SheetTest#rejectsDuplicateParts
 unit|erp.SheetTest#requireSectorsNamesTheFirstStepWithout
-unit|erp.SheetTest#routingTimesUseTwoPlatesAndKeepOtherStages
 unit|erp.SheetTest#sameMaterialInTwoStepsAndTheProductListIsSummed
 unit|erp.SheetTest#sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines
 unit|erp.SheetTest#stepMaterialsJoinReferencesAndTheCycleCheck
-unit|erp.SheetTest#theFirstStepMentioningCutOrLaserTakesTheCuttingTime
 unit|erp.SheetTest#theMaterialOfTheSheetTakesFourPlaces
 unit|erp.SheetTest#theOutputIsNotARawMaterialOfAPublishedSubproduct
-unit|erp.SheetTest#theStepMarkedByTheCuttingSectorTakesTheCuttingTimeBeforeTheNameRule
-unit|erp.SheetTest#timeParametersAddToTheStageAndTheCuttingStepAddsThemToTheCalculatedTime
+unit|erp.SheetTest#timeParametersAddToTheStageEachByItsCycle
 unit|erp.SheetTest#whatIsTypedInTheSheetTakesAtMostTwoPlaces
 unit|erp.StageProjectionTest#aPartialReporterReportsOnlyInItsSectors
 unit|erp.StageProjectionTest#aPieceFinishesOnTheLastStepOfTheWholeRouting
