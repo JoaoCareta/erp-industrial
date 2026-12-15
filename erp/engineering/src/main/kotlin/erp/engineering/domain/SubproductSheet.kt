@@ -83,6 +83,12 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
         )
     }
 
+    /** Os minutos por unidade de cada etapa, na única peça da OS do subproduto (ADR 0021). */
+    fun stepMinutes(): List<List<BigDecimal>> {
+        val perUnit = sheet.minutesPerUnit()
+        return listOf(sheet.steps.map { perUnit.getValue(it.name) })
+    }
+
     private fun inputs() =
         sheet.materials.map { PublishedInput(it.materialId, it.step ?: sheet.steps.first().name, Quantity.of(it.perUnit)) }
 

@@ -122,6 +122,9 @@ interface ItemSheetRepository<S, P> {
 
     fun publication(group: GroupId, owner: UUID, version: Int): PublicationRecord<P>?
 
+    /** Só as [versions] pedidas, em lotes de `IN_CHUNK`, também as excluídas; a que o grupo não tem fica de fora. */
+    fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication<P>>
+
     /** A última versão publicada de cada um dos [owners] do grupo, em lotes de `IN_CHUNK`. */
     fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>>
 

@@ -35,6 +35,8 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 /**
@@ -332,6 +334,26 @@ class SubproductOrderFlowTest @Autowired constructor(
         ok(put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 2, "lost" to 1)))
         assertEquals(listOf(2, 1, 0), read(receipts).let { b -> listOf("received", "lost", "remaining").map { b[it].intValue() } })
         assertEquals(409, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1, "lost" to 0)).status)
+    }
+
+    /**
+     * ADR 0021: a OS de subproduto conta na Produtividade com os minutos por unidade da ficha dele. A etapa sem setor soma na
+     * linha própria, e a placa perdida não produz: 3 boas de 10 min são 30 min a mais.
+     */
+    @Test fun theSubproductOrderCountsInProductivity() {
+        publishSubproduct()
+        val id = createSubproductOrder(4)
+        stockOf(raw, plate, "4")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$id/release"))
+        val today = LocalDate.now(ZoneId.of("America/Sao_Paulo"))
+        val fields = listOf("good", "lost", "producedMinutes", "untimed")
+        fun totals() = read("$units/productivity?from=$today&until=$today")["rows"].values().let { rows ->
+            fields.map { field -> rows.sumOf { it[field].longValue() } }
+        }
+        val before = totals()
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1)))
+        assertEquals(listOf(3L, 1L, 30L, 0L), totals().zip(before) { after, earlier -> after - earlier })
     }
 
     /**

@@ -1,0 +1,30 @@
+# 0021: a produtividade compara os minutos da ficha com as horas das equipes
+
+Data: 15/12/2026. Situação: aceita.
+
+## Contexto
+
+O cliente pediu a produtividade de cada setor e o registro da manutenção das máquinas. O ERP sabia quantas peças cada setor apontou, mas não quanto tempo ele tinha: não havia horário de trabalho, máquina nem parada. Cronometrar cada apontamento mudaria a rotina de todo operador.
+
+## Decisão
+
+- Produtividade = minutos produzidos ÷ minutos disponíveis, por setor e período. Produzidos são as peças boas × os minutos da etapa na versão da ficha que a OS seguiu. Disponíveis são as horas das equipes menos as de máquina parada.
+- O horário é da equipe e fica no Acesso (`team_schedule`), com vigência e com o setor gravado: mudar o horário ou o setor hoje não altera o passado. "Postos ao mesmo tempo" diz quantos trabalham juntos, em vez de contar os integrantes, que se repetem entre equipes.
+- O contexto `productivity` não lê tabela de ninguém. Ele pede `StageOutput` à Produção e `StageTimes` à Engenharia, portas na API dele ([0002](0002-api-publicada-por-contexto.md)), e as horas a `SectorHours`, do Acesso. Os tipos delas (`OrderSheet`, `StageKey`) são próprios: usar os da Engenharia ou da Produção faria as APIs dependerem em ciclo.
+- A etapa é identificada pelos índices do apontamento, não pelo nome: duas peças têm a etapa "Corte" com minutos diferentes.
+- `StageTimes` lê a versão pelo número, na tabela das publicações: a excluída ([0020](0020-versao-publicada-pode-ser-excluida.md)) continua valendo para a OS que a usou.
+- O dia sem nenhum apontamento na fábrica não conta horas. É o feriado sem cadastro de feriado; a tela diz quais dias ficaram de fora.
+- O que falta é dito, não escondido: peça de etapa sem minutos na ficha é contada à parte, e setor sem horário fica sem porcentagem.
+
+## Alternativas
+
+- Cronômetro por apontamento: mais exato, mas muda a rotina de todo operador.
+- Contar as pessoas da equipe: automático e errado, porque três pessoas revezam numa máquina e as mesmas estão em várias equipes.
+- Ler o horário do cadastro do setor: um lugar só, mas sem separar turnos.
+
+## Consequências
+
+- Passar de 100% é possível, quando o tempo da ficha é folgado, e aparece como é.
+- Pessoas que vão para onde há serviço a cada dia entram divididas nos postos; a porcentagem de um setor sozinho pode enganar.
+- O turno que passa da meia-noite é recusado: o apontamento da madrugada contaria no dia seguinte.
+- `WorkedPeriodTest` protege a conta, `ProductivityFlowTest` o caminho do horário à porcentagem e `PortContractTest` as respostas das portas sem registro.

@@ -8596,6 +8596,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/productivity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Produtividade por setor: o que foi produzido contra as horas das equipes no período */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Primeiro dia, no calendário da fábrica */
+                    from: string;
+                    /** @description Último dia, até 1 ano depois do primeiro */
+                    until: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductivityReport"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/outsourcing/statement": {
         parameters: {
             query?: never;
@@ -10544,12 +10608,12 @@ export interface components {
          * @description Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).
          * @enum {string}
          */
-        WorkAction: "access.operations" | "admin.open" | "admin.unit" | "board.open" | "board.report" | "board.reverse" | "board.unit" | "costs.open" | "costs.read" | "costs.simulate" | "costs.simulate.unit" | "costs.unit" | "costs.write" | "costs.write.unit" | "dashboard.data.costs" | "dashboard.data.management" | "dashboard.data.prices" | "dashboard.management" | "dashboard.open" | "dashboard.read" | "dashboard.unit" | "engineering.edit" | "engineering.open" | "engineering.publish" | "engineering.read" | "engineering.unit" | "orders.close" | "orders.correct" | "orders.correct.unit" | "orders.create" | "orders.data.costs" | "orders.open" | "orders.receive" | "orders.release" | "orders.unit" | "outsourcing.open" | "outsourcing.read" | "outsourcing.unit" | "outsourcing.write" | "outsourcing.write.unit" | "planning.open" | "planning.read" | "planning.unit" | "planning.write" | "production.close" | "production.correct" | "production.create" | "production.read" | "production.receive" | "production.release" | "production.report" | "purchases.open" | "purchases.read" | "purchases.unit" | "purchases.write" | "purchases.write.unit" | "sales.open" | "sales.read" | "sales.stock.unit" | "sales.unit" | "sales.write" | "sales.write.unit" | "stock.open" | "stock.read" | "stock.unit" | "stock.write" | "stock.write.unit" | "team.open" | "team.read" | "team.unit";
+        WorkAction: "access.operations" | "admin.open" | "admin.unit" | "board.open" | "board.report" | "board.reverse" | "board.unit" | "costs.open" | "costs.read" | "costs.simulate" | "costs.simulate.unit" | "costs.unit" | "costs.write" | "costs.write.unit" | "dashboard.data.costs" | "dashboard.data.management" | "dashboard.data.prices" | "dashboard.management" | "dashboard.open" | "dashboard.read" | "dashboard.unit" | "engineering.edit" | "engineering.open" | "engineering.publish" | "engineering.read" | "engineering.unit" | "orders.close" | "orders.correct" | "orders.correct.unit" | "orders.create" | "orders.data.costs" | "orders.open" | "orders.receive" | "orders.release" | "orders.unit" | "outsourcing.open" | "outsourcing.read" | "outsourcing.unit" | "outsourcing.write" | "outsourcing.write.unit" | "planning.open" | "planning.read" | "planning.unit" | "planning.write" | "production.close" | "production.correct" | "production.create" | "production.read" | "production.receive" | "production.release" | "production.report" | "productivity.machines" | "productivity.maintain" | "productivity.open" | "productivity.read" | "productivity.unit" | "purchases.open" | "purchases.read" | "purchases.unit" | "purchases.write" | "purchases.write.unit" | "sales.open" | "sales.read" | "sales.stock.unit" | "sales.unit" | "sales.write" | "sales.write.unit" | "stock.open" | "stock.read" | "stock.unit" | "stock.write" | "stock.write.unit" | "team.open" | "team.read" | "team.unit";
         /**
          * @description Chave do catálogo de permissões: `<módulo>.<ação>` ou `<módulo>.data.<campo>`.
          * @enum {string}
          */
-        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.reverse" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
+        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.reverse" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "productivity.open" | "productivity.maintain" | "productivity.machines" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
         /**
          * @description Operação que a tela de administração oferece.
          * @enum {string}
@@ -10807,6 +10871,64 @@ export interface components {
         ShipmentPage: {
             items: components["schemas"]["Shipment"][];
             next: string | null;
+        };
+        /** @description Uma linha por setor com horário, produção ou parada, só dos setores que a pessoa alcança */
+        ProductivityReport: {
+            rows: components["schemas"]["SectorProductivity"][];
+            /** @description Dias de trabalho sem nenhum apontamento na fábrica (feriado, recesso), que não contaram horas */
+            discountedDays: string[];
+            /**
+             * Format: date
+             * @description Dia corrente da fábrica
+             */
+            today: string;
+        };
+        /** @description Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit */
+        SectorProductivity: {
+            /** @description Nulo na linha das etapas que já não têm setor */
+            sectorId: string | null;
+            /** @description Nome do setor */
+            sector: string | null;
+            /**
+             * Format: int64
+             * @description Peças boas, com o excedente
+             */
+            good: number;
+            /**
+             * Format: int64
+             * @description Peças perdidas, com as do excedente
+             */
+            lost: number;
+            /**
+             * Format: int64
+             * @description Minutos de trabalho das equipes; nulo sem horário cadastrado
+             */
+            teamMinutes: number | null;
+            /**
+             * Format: int64
+             * @description Minutos de máquina parada, até as horas de cada dia
+             */
+            stoppedMinutes: number;
+            /**
+             * Format: int64
+             * @description Minutos das equipes menos os de máquina parada
+             */
+            availableMinutes: number | null;
+            /**
+             * Format: int64
+             * @description Peças boas × minutos da etapa na versão da OS
+             */
+            producedMinutes: number;
+            /**
+             * Format: int64
+             * @description Produzido ÷ disponível, em porcento; nulo sem horário ou sem hora disponível
+             */
+            percent: number | null;
+            /**
+             * Format: int64
+             * @description Peças boas de etapas sem minutos na ficha, fora do produzido
+             */
+            untimed: number;
         };
         /** @description Uma linha por terceiro com lote no período ou com serviço em aberto hoje, e o total de todos */
         PartnerStatement: {

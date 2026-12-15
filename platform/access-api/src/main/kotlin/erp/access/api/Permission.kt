@@ -41,6 +41,10 @@ enum class Permission(override val key: String) : Keyed {
     DASHBOARD_PRICES("dashboard.data.prices"),
     DASHBOARD_PEOPLE("dashboard.data.people"),
 
+    PRODUCTIVITY_OPEN("productivity.open"),
+    PRODUCTIVITY_MAINTAIN("productivity.maintain"),
+    PRODUCTIVITY_MACHINES("productivity.machines"),
+
     PLANNING_OPEN("planning.open"),
     PLANNING_WRITE("planning.write"),
 

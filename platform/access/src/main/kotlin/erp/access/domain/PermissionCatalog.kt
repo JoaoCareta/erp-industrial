@@ -29,11 +29,17 @@ data class PermissionModule(
 )
 
 /** Consultas dos módulos que abrem por setor. */
-private val SECTOR_OPENS = setOf(Permission.ORDERS_OPEN, Permission.BOARD_OPEN, Permission.TEAM_OPEN, Permission.DASHBOARD_OPEN)
+private val SECTOR_OPENS = setOf(
+    Permission.ORDERS_OPEN,
+    Permission.BOARD_OPEN,
+    Permission.TEAM_OPEN,
+    Permission.DASHBOARD_OPEN,
+    Permission.PRODUCTIVITY_OPEN,
+)
 
 /**
- * O que vale num setor: a consulta dos módulos por setor, o apontamento e o estorno do apontamento no Kanban e os campos que
- * seguem o setor da linha. Criar, liberar, conferir, corrigir e encerrar OS e os campos do Painel são verificados na unidade
+ * O que vale num setor: a consulta dos módulos por setor, o apontamento e o estorno do apontamento no Kanban, a manutenção e o
+ * cadastro das máquinas na Produtividade e os campos que seguem o setor da linha. Criar, liberar, conferir, corrigir e encerrar OS e os campos do Painel são verificados na unidade
  * inteira.
  */
 private val SECTOR_KEYS = SECTOR_OPENS + setOf(
@@ -46,6 +52,8 @@ private val SECTOR_KEYS = SECTOR_OPENS + setOf(
     Permission.BOARD_MARGIN,
     Permission.BOARD_PEOPLE,
     Permission.TEAM_PEOPLE,
+    Permission.PRODUCTIVITY_MAINTAIN,
+    Permission.PRODUCTIVITY_MACHINES,
 )
 
 /**
@@ -127,6 +135,13 @@ object PermissionCatalog {
             "Painel do turno",
             listOf(Permission.DASHBOARD_MANAGEMENT, Permission.DASHBOARD_COSTS, Permission.DASHBOARD_PRICES, Permission.DASHBOARD_PEOPLE),
             Permission.DASHBOARD_OPEN to "Consultar painel",
+        ),
+        module(
+            "Produtividade",
+            emptyList(),
+            Permission.PRODUCTIVITY_OPEN to "Consultar",
+            Permission.PRODUCTIVITY_MAINTAIN to "Registrar manutenção",
+            Permission.PRODUCTIVITY_MACHINES to "Cadastrar máquinas",
         ),
         module(
             "Planejamento",

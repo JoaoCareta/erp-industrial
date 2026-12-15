@@ -6203,6 +6203,25 @@
         }
       }
     },
+    "/api/units/{plant}/productivity": {
+      "get": {
+        "summary": "Produtividade por setor: o que foi produzido contra as horas das equipes no período",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "from", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Primeiro dia, no calendário da fábrica"},
+          {"name": "until", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Último dia, até 1 ano depois do primeiro"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProductivityReport"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão na fábrica"}
+        }
+      }
+    },
     "/api/units/{plant}/outsourcing/statement": {
       "get": {
         "summary": "Resumo por terceiro: o que foi e voltou e quanto pagar no período",
@@ -8117,6 +8136,11 @@
           "production.receive",
           "production.release",
           "production.report",
+          "productivity.machines",
+          "productivity.maintain",
+          "productivity.open",
+          "productivity.read",
+          "productivity.unit",
           "purchases.open",
           "purchases.read",
           "purchases.unit",
@@ -8170,6 +8194,9 @@
           "dashboard.data.costs",
           "dashboard.data.prices",
           "dashboard.data.people",
+          "productivity.open",
+          "productivity.maintain",
+          "productivity.machines",
           "planning.open",
           "planning.write",
           "outsourcing.open",
@@ -8586,6 +8613,37 @@
           "items",
           "next"
         ]
+      },
+      "ProductivityReport": {
+        "type": "object",
+        "description": "Uma linha por setor com horário, produção ou parada, só dos setores que a pessoa alcança",
+        "properties": {
+          "rows": {"type": "array", "items": {"$ref": "#/components/schemas/SectorProductivity"}},
+          "discountedDays": {
+            "type": "array",
+            "items": {"type": "string", "format": "date"},
+            "description": "Dias de trabalho sem nenhum apontamento na fábrica (feriado, recesso), que não contaram horas"
+          },
+          "today": {"type": "string", "format": "date", "description": "Dia corrente da fábrica"}
+        },
+        "required": ["rows", "discountedDays", "today"]
+      },
+      "SectorProductivity": {
+        "type": "object",
+        "description": "Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit",
+        "properties": {
+          "sectorId": {"type": ["string", "null"], "description": "Nulo na linha das etapas que já não têm setor"},
+          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
+          "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
+          "teamMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos de trabalho das equipes; nulo sem horário cadastrado"},
+          "stoppedMinutes": {"type": "integer", "format": "int64", "description": "Minutos de máquina parada, até as horas de cada dia"},
+          "availableMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos das equipes menos os de máquina parada"},
+          "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
+          "percent": {"type": ["integer", "null"], "format": "int64", "description": "Produzido ÷ disponível, em porcento; nulo sem horário ou sem hora disponível"},
+          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"}
+        },
+        "required": ["sectorId", "sector", "good", "lost", "teamMinutes", "stoppedMinutes", "availableMinutes", "producedMinutes", "percent", "untimed"]
       },
       "PartnerStatement": {
         "type": "object",

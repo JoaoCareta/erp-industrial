@@ -83,6 +83,33 @@ class ProductOfPartsTest {
     private fun BigDecimal.over(divisor: Int) = divide(divisor.toBigDecimal(), MathContext.DECIMAL128)
 
     /**
+     * ADR 0021: a Produtividade lê os minutos de cada etapa pelos índices da OS, por peça nas peças (pela ficha congelada ou pela
+     * linha antiga, que guarda o tempo do kit) e por kit no roteiro do produto, que vem no fim; a etapa sem tempo vem com zero.
+     */
+    @Test fun eachStageHasTheMinutesOfWhatIsReportedInIt() {
+        fun minutes(sheet: Sheet) = PublicationSnapshot.of(product, sheet, ::lookup).freezing(published).stepMinutes()
+            .map { steps -> steps.map(Quantity::of) }
+
+        fun timed(vararg minutes: String) = minutes.map { Quantity.of(it.toBigDecimal()) }
+        val packing =
+            RouteStep("Embalagem", parameters = listOf(StepParameter(ParameterKind.TIME, "Embalar", minutes = "4".toBigDecimal())))
+        assertEquals(
+            listOf(timed("0.1", "2"), timed("0.1"), timed("4", "0")),
+            minutes(sheet.copy(productSteps = listOf(packing, RouteStep("Conferência")))),
+        )
+        val old = PieceLine(
+            house.id,
+            3,
+            listOf(RouteStep("Corte Laser"), RouteStep("Dobra"), RouteStep("Pintura")),
+            piecesPerPlate = 49,
+            piecesPerCut = 98,
+            minutesPerCut = "9.8".toBigDecimal(),
+            stageMinutes = mapOf("Dobra" to "6".toBigDecimal()),
+        )
+        assertEquals(listOf(timed("0.1", "2"), timed("0.1", "2", "0"), timed()), minutes(sheet.copy(pieces = listOf(sheet.pieces[0], old))))
+    }
+
+    /**
      * Os materiais do kit são os itens diretos mais a quantidade por kit × o insumo por peça, somados por material, com a
      * precisão cheia (a placa entra como a fração 1/33 + 2/49); os minutos, a quantidade por kit × os minutos por peça.
      */

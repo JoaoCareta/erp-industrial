@@ -44,6 +44,7 @@ enum class UnitModule(override val key: String) : Keyed {
     ORDERS("orders"),
     OUTSOURCING("outsourcing"),
     PLANNING("planning"),
+    PRODUCTIVITY("productivity"),
     PURCHASES("purchases"),
     SALES("sales"),
     STOCK("stock"),

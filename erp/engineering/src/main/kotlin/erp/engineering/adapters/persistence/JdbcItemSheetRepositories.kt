@@ -1,5 +1,6 @@
 package erp.engineering.adapters.persistence
 
+import erp.engineering.api.SheetVersion
 import erp.engineering.application.ItemSheetRepository
 import erp.engineering.application.PublicationAuthor
 import erp.engineering.application.PublicationRecord
@@ -74,6 +75,16 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         owner,
     )
 
+    override fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication<P>> =
+        versions.chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                "select p.product_id,p.version,p.body $owned and (p.product_id,p.version) in (${chunk.joinToString(",") { "(?,?)" }})",
+                storedRow,
+                group.value,
+                *chunk.flatMap { listOf<Any>(it.productId, it.version) }.toTypedArray(),
+            )
+        }
+
     override fun publication(group: GroupId, owner: UUID, version: Int): PublicationRecord<P>? = db.query(
         "select ${SheetTables.RECORD} $owned and p.product_id=? and p.version=?",
         { row, _ -> SheetTables.record(row) { snapshots.readValue<P>(it) } },
@@ -82,7 +93,7 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         version,
     ).firstOrNull()
 
-    private val latestRow = RowMapper { row, _ ->
+    private val storedRow = RowMapper { row, _ ->
         StoredPublication(
             row.getObject("product_id", UUID::class.java),
             row.getInt("version"),
@@ -96,10 +107,10 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
     override fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>> = owners
         .chunked(IN_CHUNK)
         .flatMap { chunk ->
-            db.query("$latest and p.product_id in (${chunk.joinToString(",") { "?" }})", latestRow, group.value, *chunk.toTypedArray())
+            db.query("$latest and p.product_id in (${chunk.joinToString(",") { "?" }})", storedRow, group.value, *chunk.toTypedArray())
         }
 
-    override fun latest(group: GroupId): List<StoredPublication<P>> = db.query(latest, latestRow, group.value)
+    override fun latest(group: GroupId): List<StoredPublication<P>> = db.query(latest, storedRow, group.value)
 }
 
 /**
