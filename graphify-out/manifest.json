@@ -3198,8 +3198,8 @@
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/api/schema.d.ts": {
-    "mtime": 1797360924.8479273,
-    "seen": 1797361789.992768,
+    "mtime": 1797368290.1049337,
+    "seen": 1797369838.3036451,
     "ast_hash": "be9e19b2dfcc7227c5c1be251e44379a",
     "semantic_hash": ""
   },
@@ -5718,9 +5718,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/PeriodOutput.kt": {
-    "mtime": 1797353026.140381,
-    "seen": 1797361789.9922242,
-    "ast_hash": "09cde2bbb197989aeacc5466f752a874",
+    "mtime": 1797369352.2424648,
+    "seen": 1797369838.2144842,
+    "ast_hash": "1b68761b7e9d70a7a0a5a98d74137175",
     "semantic_hash": ""
   },
   "erp/productivity-api/build.gradle.kts": {
@@ -5772,21 +5772,15 @@
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/application/MachineService.kt": {
-    "mtime": 1797364292.3177462,
-    "seen": 1797364544.6996324,
-    "ast_hash": "00e5068f467f2b786210f36d17ec8b25",
+    "mtime": 1797368987.8418114,
+    "seen": 1797369838.2244916,
+    "ast_hash": "eeda4f6eec9f89b784c850856a67383a",
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/application/MaintenanceService.kt": {
-    "mtime": 1797364292.3182192,
-    "seen": 1797364544.6996365,
-    "ast_hash": "2c30c3384d67938209f7151e3d404d5a",
-    "semantic_hash": ""
-  },
-  "erp/productivity/src/main/kotlin/erp/productivity/application/Ports.kt": {
-    "mtime": 1797354434.3041358,
-    "seen": 1797361789.9922886,
-    "ast_hash": "642be8c0fbe49bb75d322c46ebe5e884",
+    "mtime": 1797368987.941869,
+    "seen": 1797369838.2244942,
+    "ast_hash": "4c9505e00d6a4f49b11c7a9527090adb",
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/application/ProductivityQuery.kt": {
@@ -5832,15 +5826,15 @@
     "semantic_hash": ""
   },
   "frontend/packages/access/src/components/ScheduleFields.tsx": {
-    "mtime": 1797357623.5894058,
-    "seen": 1797361789.9924557,
-    "ast_hash": "85019434cd9e9f81ba778e6ad68786f3",
+    "mtime": 1797369352.243469,
+    "seen": 1797369838.2519245,
+    "ast_hash": "dbcc53542fda65108b80db495862cc62",
     "semantic_hash": ""
   },
   "frontend/packages/access/src/domain/schedule.ts": {
-    "mtime": 1797359332.618813,
-    "seen": 1797361789.9924803,
-    "ast_hash": "b5815041e791ef2fe3f476e7872c29a8",
+    "mtime": 1797369497.836656,
+    "seen": 1797369838.255096,
+    "ast_hash": "ee2626dc41569dfac25dc69842c8d129",
     "semantic_hash": ""
   },
   "frontend/packages/productivity/package.json": {
@@ -5952,9 +5946,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/productivity.test.tsx": {
-    "mtime": 1797360960.8704183,
-    "seen": 1797361789.9929152,
-    "ast_hash": "faf93eb2f3bc7c27c8f82ca8db04919a",
+    "mtime": 1797369352.2424648,
+    "seen": 1797369838.326723,
+    "ast_hash": "60f83ce461a1299ac4c3882c89ddde8f",
     "semantic_hash": ""
   },
   "frontend/tests/team-schedule.test.tsx": {

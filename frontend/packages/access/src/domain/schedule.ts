@@ -116,8 +116,8 @@ const minutesOf = (shift: Pick<ShiftRow, "start" | "end" | "breakMinutes">) =>
 export function dayList(days: number[]): string {
   const sorted = inOrder(days);
   const names = sorted.map((day) => weekDays[day - 1].name);
-  const [first, last] = [names[0], names[names.length - 1]];
-  const span = sorted[sorted.length - 1] - sorted[0] + 1;
+  const [first, last] = [names[0], names.at(-1)];
+  const span = Math.max(...sorted) - sorted[0] + 1;
   if (sorted.length >= RUN_DAYS && span === sorted.length) return `${first} a ${last}`;
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} e ${last}` : (first ?? "");
 }

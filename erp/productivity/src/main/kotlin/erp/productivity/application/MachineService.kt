@@ -28,6 +28,26 @@ data class SectorOption(val id: String, val name: String)
 /** As máquinas que a pessoa vê, os setores em que ela cadastra máquinas e o dia corrente da fábrica. */
 data class MachineBoard(val machines: List<MachineView>, val sectors: List<SectorOption>, val today: LocalDate)
 
+/** As máquinas em uso e as preventivas delas; a excluída só volta no histórico das manutenções. */
+interface MachineRepository {
+    fun machines(plant: PlantId): List<Machine>
+
+    fun preventives(plant: PlantId): List<Preventive>
+
+    /** A chave é de uma máquina ou preventiva da fábrica, em uso ou excluída. */
+    fun taken(plant: PlantId, id: UUID): Boolean
+
+    /** Inclui ou altera. */
+    fun save(plant: PlantId, machine: Machine)
+
+    fun save(plant: PlantId, preventive: Preventive)
+
+    /** Tira a máquina das listas, com as preventivas dela. */
+    fun removeMachine(plant: PlantId, id: UUID)
+
+    fun removePreventive(plant: PlantId, id: UUID)
+}
+
 /** O cadastro das máquinas e das preventivas, cada uma no alcance do setor dela, sob o bloqueio da fábrica. */
 @Service
 class MachineService(

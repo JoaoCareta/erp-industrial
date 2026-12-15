@@ -11,6 +11,8 @@ import erp.productivity.api.MaintenanceRecorded
 import erp.productivity.api.MaintenanceReversed
 import erp.productivity.domain.Maintenance
 import erp.productivity.domain.MaintenanceEntry
+import erp.productivity.domain.RecordedMaintenance
+import erp.productivity.domain.Stop
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -19,7 +21,26 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 import java.util.UUID
+
+/** Os lançamentos de manutenção: só se incluem, e o estorno é outro lançamento. */
+interface MaintenanceRepository {
+    fun find(plant: PlantId, id: UUID): RecordedMaintenance?
+
+    /** As do período, da mais recente para a mais antiga; com [sectors], só as feitas quando a máquina era de um deles. */
+    fun page(plant: PlantId, range: WorkRange, sectors: Set<String>?, cursor: String?): Page<MaintenanceEntry>
+
+    /** O dia da última manutenção não estornada de cada preventiva. */
+    fun lastDone(plant: PlantId): Map<UUID, LocalDate>
+
+    /** O tempo parada das não estornadas do período, por setor e dia. */
+    fun stops(plant: PlantId, range: WorkRange): List<Stop>
+
+    fun insert(plant: PlantId, maintenance: Maintenance, sectorId: String, actor: Actor)
+
+    fun reverse(plant: PlantId, id: UUID, actor: Actor)
+}
 
 /** As manutenções feitas, no alcance do setor que a máquina tinha, sob o bloqueio da fábrica. */
 @Service

@@ -155,7 +155,7 @@ test("registrar manutenção manda a preventiva escolhida e relê a conta, as da
       },
     ],
   ]);
-  await waitFor(() => expect(api.mock.calls.length).toBe(before + 4));
+  await waitFor(() => expect(api.mock.calls).toHaveLength(before + 4));
 });
 
 test("o estorno pede confirmação, e a recusa do servidor fica junto do botão", async () => {

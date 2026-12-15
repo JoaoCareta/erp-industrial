@@ -62,7 +62,7 @@ function ShiftFields({ row, title, problem, change, remove }: Readonly<RowProps 
     </label>
   );
   return (
-    <div role="group" aria-label={title} aria-describedby={problem ? explanation : undefined}>
+    <fieldset aria-label={title} aria-describedby={problem ? explanation : undefined}>
       <div className="ua-shift">
         <div>
           <span className="ua-shift-title">Dias</span>
@@ -101,7 +101,7 @@ function ShiftFields({ row, title, problem, change, remove }: Readonly<RowProps 
           {problem.text}
         </span>
       )}
-    </div>
+    </fieldset>
   );
 }
 
@@ -133,7 +133,7 @@ function ScheduleReach({ state }: Readonly<{ state: State }>) {
       )}
       <div>
         <label>
-          Vale desde
+          {"Vale desde"}
           <input
             type="date"
             min={FIRST_DAY}

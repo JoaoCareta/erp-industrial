@@ -19,7 +19,7 @@ data class StageOutputRow(val stage: StageKey, val name: String, val sectorId: S
 interface StageOutputRepository {
     fun output(plant: PlantId, start: LocalDateTime, end: LocalDateTime): List<StageOutputRow>
 
-    /** O início de cada quarto de hora com apontamento, uma vez. Todo fuso começa o dia num deles. */
+    /** O início de cada quarto de hora com apontamento, uma vez. Qualquer fuso começa o dia num deles. */
     fun activeQuarters(plant: PlantId, start: LocalDateTime, end: LocalDateTime): List<LocalDateTime>
 }
 
