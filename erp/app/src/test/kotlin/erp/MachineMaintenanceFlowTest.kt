@@ -186,6 +186,13 @@ class MachineMaintenanceFlowTest @Autowired constructor(val mvc: MockMvc, val db
         machine(booth, "Cabine", "corte", status = 403, actor = own)
         preventive(UUID.randomUUID(), booth, "Filtro", status = 403, actor = own)
         ask(HttpMethod.DELETE, "/machines/$booth", status = 403, actor = own)
+        val denied = db.queryForList(
+            "select distinct action from access_audit where plant_id=? and result='denied' and target=? order by action",
+            String::class.java,
+            plant,
+            "$plant/pintura",
+        )
+        assertEquals(listOf("productivity.machines", "productivity.maintain"), denied)
     }
 
     @Test fun whoOnlyConsultsChangesNothing() {

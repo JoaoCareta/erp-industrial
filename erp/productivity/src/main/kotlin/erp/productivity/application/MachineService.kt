@@ -12,7 +12,6 @@ import erp.productivity.domain.Machinery
 import erp.productivity.domain.Preventive
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.forbidden
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -60,13 +59,13 @@ class MachineService(
     /** Cadastra a máquina ou a altera; quem a muda de setor precisa alcançar os dois. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun save(actor: Actor, plant: PlantId, id: UUID, name: String, sectorId: String) {
-        val scope = authorizer.scope(actor, Permission.PRODUCTIVITY_MACHINES, plant)
-        plants.lock(plant)
+        lock(actor, plant)
         val active = machines.machines(plant)
         val machine = Machine.of(id, name, sectorId, sectors.sectors(plant).map { it.id }.toSet())
-        val before = active.find { it.id == id } ?: unused(plant, id, MACHINE_MISSING)
-        if (!listOfNotNull(before, machine).all { scope.allows(it.sectorId) }) forbidden()
-        if (before == machine) return
+        val before = inUse(plant, id, active) ?: machine
+        requireSector(actor, plant, before)
+        requireSector(actor, plant, machine)
+        if (machine in active) return
         machine.requireFreeName(active)
         machines.save(plant, machine)
         events.publishEvent(MachineChanged(plant, id))
@@ -75,10 +74,9 @@ class MachineService(
     /** Repetir a exclusão não muda nada. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun remove(actor: Actor, plant: PlantId, id: UUID) {
-        val scope = authorizer.scope(actor, Permission.PRODUCTIVITY_MACHINES, plant)
-        plants.lock(plant)
+        lock(actor, plant)
         val machine = machines.machines(plant).find { it.id == id } ?: return
-        if (!scope.allows(machine.sectorId)) forbidden()
+        requireSector(actor, plant, machine)
         machines.removeMachine(plant, id)
         events.publishEvent(MachineChanged(plant, id))
     }
@@ -86,9 +84,9 @@ class MachineService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun savePreventive(actor: Actor, plant: PlantId, machineId: UUID, id: UUID, request: Preventive.Request) {
         requireMachine(actor, plant, machineId)
-        val active = machines.preventives(plant)
+        val active = preventives(plant, machineId)
         val preventive = Preventive.of(id, machineId, request, directory.today(plant))
-        val before = active.find { it.id == id && it.machineId == machineId } ?: unused(plant, id, PREVENTIVE_MISSING)
+        val before = active.find { it.id == id } ?: unused(plant, id, PREVENTIVE_MISSING)
         if (before == preventive) return
         preventive.requireFreeService(active)
         machines.save(plant, preventive)
@@ -99,18 +97,30 @@ class MachineService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun removePreventive(actor: Actor, plant: PlantId, machineId: UUID, id: UUID) {
         requireMachine(actor, plant, machineId)
-        if (machines.preventives(plant).none { it.id == id && it.machineId == machineId }) return
+        if (preventives(plant, machineId).none { it.id == id }) return
         machines.removePreventive(plant, id)
         events.publishEvent(MachineChanged(plant, machineId))
     }
 
+    private fun preventives(plant: PlantId, machineId: UUID) = machines.preventives(plant).filter { it.machineId == machineId }
+
+    /** Bloqueia a fábrica, depois de conferir que a pessoa cadastra máquinas em algum setor. */
+    private fun lock(actor: Actor, plant: PlantId) {
+        authorizer.scope(actor, Permission.PRODUCTIVITY_MACHINES, plant)
+        plants.lock(plant)
+    }
+
+    private fun requireSector(actor: Actor, plant: PlantId, machine: Machine) {
+        authorizer.require(actor, Permission.PRODUCTIVITY_MACHINES, plant, machine.sectorId)
+    }
+
     /** Bloqueia a fábrica e exige a máquina em uso num setor em que a pessoa cadastra máquinas. */
     private fun requireMachine(actor: Actor, plant: PlantId, id: UUID) {
-        val scope = authorizer.scope(actor, Permission.PRODUCTIVITY_MACHINES, plant)
-        plants.lock(plant)
-        val machine = machines.machines(plant).find { it.id == id } ?: notFound(MACHINE_MISSING)
-        if (!scope.allows(machine.sectorId)) forbidden()
+        lock(actor, plant)
+        requireSector(actor, plant, machines.machines(plant).find { it.id == id } ?: notFound(MACHINE_MISSING))
     }
+
+    private fun inUse(plant: PlantId, id: UUID, active: List<Machine>) = active.find { it.id == id } ?: unused(plant, id, MACHINE_MISSING)
 
     /** Nulo na chave nova; a de um cadastro excluído, ou de outro, não volta. */
     private fun unused(plant: PlantId, id: UUID, missing: String): Nothing? = if (machines.taken(plant, id)) notFound(missing) else null

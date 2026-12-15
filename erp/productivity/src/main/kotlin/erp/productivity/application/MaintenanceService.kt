@@ -14,7 +14,6 @@ import erp.productivity.domain.MaintenanceEntry
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.forbidden
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -44,12 +43,12 @@ class MaintenanceService(
     /** O tempo parada sai do setor que a máquina tem agora, e fica nele mesmo que ela mude depois. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun record(actor: Actor, plant: PlantId, id: UUID, request: Maintenance.Request) {
-        val scope = authorizer.scope(actor, Permission.PRODUCTIVITY_MAINTAIN, plant)
+        authorizer.scope(actor, Permission.PRODUCTIVITY_MAINTAIN, plant)
         val done = Maintenance.of(id, request, directory.today(plant))
         plants.lock(plant)
         maintenance.find(plant, id)?.let { return done.requireSameAs(it.maintenance) }
         val machine = machines.machines(plant).find { it.id == done.machineId } ?: notFound(MACHINE_MISSING)
-        if (!scope.allows(machine.sectorId)) forbidden()
+        authorizer.require(actor, Permission.PRODUCTIVITY_MAINTAIN, plant, machine.sectorId)
         done.requirePreventive(machines.preventives(plant).find { it.id == done.preventiveId })
         maintenance.insert(plant, done, machine.sectorId, actor)
         events.publishEvent(MaintenanceRecorded(plant, id, machine.id))
@@ -58,10 +57,10 @@ class MaintenanceService(
     /** Uma manutenção se estorna uma vez: a repetição responde igual, sem auditar de novo. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun reverse(actor: Actor, plant: PlantId, id: UUID) {
-        val scope = authorizer.scope(actor, Permission.PRODUCTIVITY_MAINTAIN, plant)
+        authorizer.scope(actor, Permission.PRODUCTIVITY_MAINTAIN, plant)
         plants.lock(plant)
         val recorded = maintenance.find(plant, id) ?: notFound("Manutenção não encontrada")
-        if (!scope.allows(recorded.sectorId)) forbidden()
+        authorizer.require(actor, Permission.PRODUCTIVITY_MAINTAIN, plant, recorded.sectorId)
         if (recorded.reversed) return
         maintenance.reverse(plant, id, actor)
         val target = "$plant/$id/${auditSegment(recorded.machine)}"
