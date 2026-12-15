@@ -88,9 +88,14 @@ data class SheetVersion(val productId: UUID, val version: Int)
 
 /** Leitura das publicações imutáveis, inclusive os nomes e as unidades vigentes em cada versão. */
 interface ProductionCatalog {
+    /** As versões que a Engenharia oferece; a excluída (ADR 0020) fica de fora. */
     fun products(group: GroupId): List<PublishedProduct>
 
+    /** A ficha da versão, mesmo excluída: as OS criadas com ela continuam. */
     fun sheet(group: GroupId, product: UUID, version: Int): ProductionSheet
+
+    /** Como [sheet], para uma OS nova: recusa a versão excluída e a trava contra a exclusão até o fim da transação. */
+    fun lockSheet(group: GroupId, product: UUID, version: Int): ProductionSheet
 
     /** As versões das fichas de kit (sem saída intermediária), lidas de uma vez para comparar alternativas de montagem. */
     fun kitSheets(group: GroupId): List<ProductionSheet>

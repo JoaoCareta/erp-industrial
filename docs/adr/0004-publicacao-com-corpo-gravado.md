@@ -1,6 +1,6 @@
 # 0004: a versão publicada é devolvida com o corpo gravado
 
-Data: 02/12/2026. Situação: aceita.
+Data: 02/12/2026. Situação: aceita; revisada pela [0020](0020-versao-publicada-pode-ser-excluida.md) (a versão pode ser excluída, nunca alterada).
 
 ## Contexto
 

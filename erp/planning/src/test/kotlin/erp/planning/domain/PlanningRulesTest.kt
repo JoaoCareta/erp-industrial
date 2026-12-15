@@ -1,7 +1,9 @@
 package erp.planning.domain
 
+import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
+import erp.engineering.api.SheetVersion
 import erp.production.api.OrderOutput
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
@@ -147,5 +149,28 @@ class PlanningRulesTest {
         val kit = PublishedProduct(id(), "VN2", "Vila Natalina 2", 1)
         val painted = PublishedProduct(id(), "PBP", "Placa branca pintada", 1, "PL")
         assertEquals(listOf(kit), kitProducts(listOf(painted, kit)))
+    }
+
+    /**
+     * ADR 0020: a versão excluída na Engenharia fica, marcada, enquanto uma OS liberada a usa, porque é aqui que as peças dela
+     * são separadas e devolvidas. Só o corpo dela é lido, e a excluída que abastece material segue de fora.
+     */
+    @Test fun aRemovedVersionStaysWhileAReleasedOrderUsesIt() {
+        val (village, house, painted) = List(3) { id() }
+        val published = listOf(PublishedProduct(village, "VN2", "Vila", 3), PublishedProduct(village, "VN2", "Vila", 1))
+        val removed = listOf(
+            PublishedProduct(village, "VN2", "Vila", 2),
+            PublishedProduct(house, "CAS", "Casinha", 1),
+            PublishedProduct(painted, "PBP", "Placa pintada", 1, "PL"),
+        )
+        val inUse = (removed + published.first()).mapTo(HashSet()) { SheetVersion(it.productId, it.version) }
+        val planned = plannedProducts(published, inUse) { asked ->
+            assertEquals(removed.mapTo(HashSet()) { SheetVersion(it.productId, it.version) }, asked)
+            removed.map { ProductionSheet(it, emptyList(), emptyList(), emptyMap()) }
+        }
+        val labels = planned.map { Triple(it.name, it.version, it.removed) }
+        val expected = listOf(Triple("Casinha", 1, true), Triple("Vila", 3, false), Triple("Vila", 2, true), Triple("Vila", 1, false))
+        assertEquals(expected, labels)
+        assertEquals(2, plannedProducts(published, emptySet()) { emptyList() }.size)
     }
 }

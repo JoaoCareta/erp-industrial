@@ -28,6 +28,12 @@ class RepublicationTest {
         assertEquals(emptyList<FrozenPart>(), Republication.outdated(listOf(village), 1))
     }
 
+    /** Excluída a versão mais nova da peça, a anterior volta a ser a atual, e o produto que congelou a excluída também muda. */
+    @Test fun aProductThatFreezesARemovedNewerVersionIsOutdatedToo() {
+        val newer = frozen("Casinha", 3)
+        assertEquals(listOf(newer), Republication.outdated(listOf(newer, frozen("Chalé avulso", 2)), 2))
+    }
+
     /** A tela velha, que ainda mostra uma versão anterior do produto, recebe 409 em vez de publicar por cima da nova. */
     @Test fun onlyTheLatestVersionOfTheProductIsRepublished() {
         Republication.requireLatest(3, 3)

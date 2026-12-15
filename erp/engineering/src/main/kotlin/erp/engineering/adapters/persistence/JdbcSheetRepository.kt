@@ -37,10 +37,11 @@ import java.util.UUID
 
 @Repository
 class JdbcSheetRepository(private val db: JdbcTemplate, private val json: ObjectMapper) : SheetRepository {
-    private val ownedPublication = "from publication p join item i on i.id=p.product_id where i.group_id=?"
-
     /** Só as publicações de ficha de produto; a do subproduto mora na mesma tabela (composição, 2.2). */
-    private val productPublication = "$ownedPublication and i.kind='product'"
+    private val productPublication = "from publication p $OWNED and i.kind='product'"
+
+    /** As que a Engenharia oferece, sem as excluídas (ADR 0020); a leitura por número usa a tabela inteira, pelas OS. */
+    private val currentProduct = "from current_publication p $OWNED and i.kind='product'"
 
     override fun insertDraft(draft: Draft, product: UUID) {
         db.update(SheetTables.INSERT_DRAFT, draft.id, product, draft.revision, json.writeValueAsString(draft.sheet))
@@ -73,17 +74,24 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
 
     override fun mentions(group: GroupId, item: UUID): Boolean = db.one(
         """select exists(select 1 from draft d join item i on i.id=d.product_id
-                where i.group_id=? and json_search(d.body,'one',?) is not null)
-            or exists(select 1 $ownedPublication and json_search(p.body,'one',?) is not null)""",
+                where i.group_id=? and i.id<>? and json_search(d.body,'one',?) is not null)
+            or exists(select 1 from publication p $OWNED and i.id<>? and json_search(p.body,'one',?) is not null)""",
         Boolean::class.java,
         group.value,
+        item,
         item.toString(),
         group.value,
+        item,
         item.toString(),
     )
 
-    override fun nextVersion(product: UUID): Int =
-        db.one("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product)
+    override fun nextVersion(product: UUID): Int = db.one(
+        """select greatest(coalesce((select max(version) from publication where product_id=?),0),
+            coalesce((select max(version) from removed_publication where product_id=?),0))+1""",
+        Int::class.java,
+        product,
+        product,
+    )
 
     /**
      * Uma ficha sem destino de estoque não grava a chave `output`, e a do formato antigo, sem peça pela ficha dela, não grava
@@ -97,7 +105,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
     }
 
     override fun versions(group: GroupId, product: UUID): List<Int> = db.query(
-        "select p.version $productPublication and p.product_id=? order by p.version",
+        "select p.version $currentProduct and p.product_id=? order by p.version",
         { row, _ -> row.getInt(1) },
         group.value,
         product,
@@ -133,7 +141,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         }
 
     override fun kitPublications(group: GroupId): List<StoredPublication<PublicationSnapshot>> = db.query(
-        """select p.product_id,p.version,p.body $productPublication and json_extract(p.body,'$.output.materialId') is null
+        """select p.product_id,p.version,p.body $currentProduct and json_extract(p.body,'$.output.materialId') is null
             order by i.code,p.product_id,p.version desc""",
         stored,
         group.value,
@@ -143,7 +151,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         """select p.product_id,p.version,json_unquote(json_extract(p.body,'$.product.value.code')) as code,
             json_unquote(json_extract(p.body,'$.product.value.name')) as name,
             json_unquote(json_extract(p.body,'$.output.unitCode')) as output_unit
-            $productPublication order by name,code,p.product_id,p.version desc""",
+            $currentProduct order by name,code,p.product_id,p.version desc""",
         { row, _ ->
             PublishedProductRow(
                 row.getObject("product_id", UUID::class.java),
@@ -156,6 +164,9 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         group.value,
     )
 }
+
+/** O dono da publicação `p`, no grupo. */
+private const val OWNED = "join item i on i.id=p.product_id where i.group_id=?"
 
 /** O rascunho e a publicação das fichas do produto e do subproduto: as mesmas instruções, com o corpo já serializado. */
 internal object SheetTables {

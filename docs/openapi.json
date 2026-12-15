@@ -1706,7 +1706,7 @@
     },
     "/api/units/{plant}/catalog/{kind}/{id}": {
       "delete": {
-        "summary": "Excluir cadastro sem uso; só o administrador do grupo",
+        "summary": "Excluir cadastro sem uso, com as fichas dele; só o administrador do grupo",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
           {"in": "path", "name": "kind", "required": true, "schema": {"$ref": "#/components/schemas/Kind"}},
@@ -1718,7 +1718,7 @@
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige engineering.edit e administrador em todas as unidades do grupo"},
           "404": {"description": "Registro ausente"},
-          "409": {"description": "Cadastro em ficha técnica ou já usado em outros registros; desative-o"}
+          "409": {"description": "Cadastro na ficha de outro ou já usado em outros registros; desative-o"}
         }
       },
       "put": {
@@ -2395,6 +2395,57 @@
       }
     },
     "/api/units/{plant}/products/{product}/versions/{version}": {
+      "delete": {
+        "summary": "Excluir uma versão publicada da ficha do produto; só o administrador do grupo",
+        "description": "A versão sai das listas e o número dela não volta. A usada por alguma OS fica guardada para ela. Repetir a exclusão não muda nada.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Versão excluída"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Exige engineering.edit e administrador em todas as unidades do grupo"
+          },
+          "404": {
+            "description": "Produto ou versão ausente"
+          },
+          "409": {
+            "description": "A única versão da ficha, usada em outras fichas"
+          }
+        }
+      },
       "get": {
         "summary": "Consultar composição e roteiro históricos",
         "parameters": [
@@ -2793,6 +2844,57 @@
       }
     },
     "/api/units/{plant}/subproducts/{subproduct}/versions/{version}": {
+      "delete": {
+        "summary": "Excluir uma versão publicada da ficha do subproduto; só o administrador do grupo",
+        "description": "A versão sai das listas e o número dela não volta. A usada por alguma OS fica guardada para ela. Repetir a exclusão não muda nada.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subproduct",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Versão excluída"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Exige engineering.edit e administrador em todas as unidades do grupo"
+          },
+          "404": {
+            "description": "Subproduto ou versão ausente"
+          },
+          "409": {
+            "description": "A única versão da ficha, usada em outras fichas"
+          }
+        }
+      },
       "get": {
         "summary": "Consultar a ficha histórica do subproduto",
         "parameters": [
@@ -3236,6 +3338,57 @@
       }
     },
     "/api/units/{plant}/parts/{part}/versions/{version}": {
+      "delete": {
+        "summary": "Excluir uma versão publicada da ficha da peça; só o administrador do grupo",
+        "description": "A versão sai das listas e o número dela não volta. A usada por alguma OS fica guardada para ela. Repetir a exclusão não muda nada.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Versão excluída"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Exige engineering.edit e administrador em todas as unidades do grupo"
+          },
+          "404": {
+            "description": "Peça ou versão ausente"
+          },
+          "409": {
+            "description": "A única versão da ficha, usada em outras fichas"
+          }
+        }
+      },
       "get": {
         "summary": "Consultar a ficha histórica da peça",
         "parameters": [
@@ -5189,7 +5342,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ProductionProduct"
+                    "$ref": "#/components/schemas/PlannedProduct"
                   }
                 }
               }
@@ -9119,6 +9272,38 @@
           "outputUnitCode": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "PlannedProduct": {
+        "type": "object",
+        "required": [
+          "productId",
+          "code",
+          "name",
+          "version",
+          "removed"
+        ],
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "Versão excluída na Engenharia, listada enquanto uma OS liberada a usa"
           }
         }
       },

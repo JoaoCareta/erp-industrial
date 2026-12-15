@@ -6,7 +6,6 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
-import erp.engineering.api.PublishedProduct
 import erp.planning.api.PlanningWeek
 import erp.planning.application.AssemblyOrder
 import erp.planning.application.PartPlanning
@@ -14,6 +13,7 @@ import erp.planning.application.Replenishment
 import erp.planning.application.Restock
 import erp.planning.application.SeparationService
 import erp.planning.domain.Capacity
+import erp.planning.domain.PlannedProduct
 import erp.planning.domain.RestockQuery
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.ensure
@@ -45,7 +45,7 @@ class PlanningController(
     @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Permission.PLANNING_OPEN)
-    fun products(access: PlantAccess): List<PublishedProduct> = planning.products(access.group)
+    fun products(access: PlantAccess): List<PlannedProduct> = planning.products(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/capacity")

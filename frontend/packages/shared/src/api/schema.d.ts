@@ -3084,7 +3084,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Excluir cadastro sem uso; só o administrador do grupo */
+        /** Excluir cadastro sem uso, com as fichas dele; só o administrador do grupo */
         delete: {
             parameters: {
                 query?: never;
@@ -3133,7 +3133,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Cadastro em ficha técnica ou já usado em outros registros; desative-o */
+                /** @description Cadastro na ficha de outro ou já usado em outros registros; desative-o */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4031,7 +4031,67 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Excluir uma versão publicada da ficha do produto; só o administrador do grupo
+         * @description A versão sai das listas e o número dela não volta. A usada por alguma OS fica guardada para ela. Repetir a exclusão não muda nada.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Versão excluída */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige engineering.edit e administrador em todas as unidades do grupo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A única versão da ficha, usada em outras fichas */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4497,7 +4557,67 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Excluir uma versão publicada da ficha do subproduto; só o administrador do grupo
+         * @description A versão sai das listas e o número dela não volta. A usada por alguma OS fica guardada para ela. Repetir a exclusão não muda nada.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    subproduct: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Versão excluída */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige engineering.edit e administrador em todas as unidades do grupo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A única versão da ficha, usada em outras fichas */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -5016,7 +5136,67 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Excluir uma versão publicada da ficha da peça; só o administrador do grupo
+         * @description A versão sai das listas e o número dela não volta. A usada por alguma OS fica guardada para ela. Repetir a exclusão não muda nada.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Versão excluída */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige engineering.edit e administrador em todas as unidades do grupo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A única versão da ficha, usada em outras fichas */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -7305,7 +7485,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ProductionProduct"][];
+                        "application/json": components["schemas"]["PlannedProduct"][];
                     };
                 };
                 /** @description Dados inválidos */
@@ -10800,6 +10980,16 @@ export interface components {
             /** Format: int32 */
             version: number;
             outputUnitCode?: string | null;
+        };
+        PlannedProduct: {
+            /** Format: uuid */
+            productId: string;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            version: number;
+            /** @description Versão excluída na Engenharia, listada enquanto uma OS liberada a usa */
+            removed: boolean;
         };
         CreateOrder: {
             /** Format: uuid */

@@ -23,6 +23,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0017](0017-etapa-e-reserva-automatica-no-estoque-de-pecas.md) | O saldo de peças guarda a etapa e o custo médio, a peça do estoque é reservada sozinha para a OS liberada há mais tempo, e quem tem `stock.write` lança peças |
 | [0018](0018-quantidade-da-ficha-com-quatro-casas.md) | A quantidade de matéria-prima digitada nas fichas tem quatro casas (0,0037 GL de tinta por placa); o resto do que se digita segue com duas |
 | [0019](0019-validacao-nativa-e-so-apoio-a-frase-e-da-tela.md) | A validação nativa do navegador é só apoio: onde a tela já tem a frase da recusa, ela a mostra, marca o campo e cala a bolha (`quiet`) |
+| [0020](0020-versao-publicada-pode-ser-excluida.md) | A versão publicada pode ser excluída: some das listas e o número não volta; a usada por OS fica guardada para ela, a sem OS sai do banco |
 
 ## Formato
 

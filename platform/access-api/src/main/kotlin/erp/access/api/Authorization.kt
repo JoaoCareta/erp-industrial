@@ -151,6 +151,7 @@ enum class AuditedOperation(override val key: String) : Keyed {
     STAGE_RATE_CHANGE("costs.stage-rate.change"),
     BASE_PRICE_CHANGE("costs.base-price.change"),
     CATALOG_REMOVE("engineering.catalog.remove"),
+    SHEET_REMOVE("engineering.sheet.remove"),
 }
 
 /** Grava a operação na auditoria do Acesso, na mesma transação do comando. */
