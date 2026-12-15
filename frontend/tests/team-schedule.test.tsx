@@ -136,7 +136,7 @@ test("o horário recusado marca o campo, leva o foco a ele e não vai ao servido
   fireEvent.click(row(2).getByLabelText("sex"));
   fireEvent.click(row(2).getByLabelText("sáb"));
   type(screen.getByLabelText("Vale desde"), "2026-12-16");
-  expect(screen.getByRole("alert").textContent).toBe("Informe uma data até hoje.");
+  expect(screen.getByRole("alert").textContent).toBe("Informe uma data entre 01/01/2000 e hoje.");
   type(screen.getByLabelText("Vale desde"), "2026-12-01");
   type(screen.getByLabelText("Postos ao mesmo tempo"), "");
   expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 999 postos.");

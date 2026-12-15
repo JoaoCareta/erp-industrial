@@ -6,6 +6,7 @@ import {
   blocked,
   BREAK_MAX,
   draftOf,
+  FIRST_DAY,
   scheduleOf,
   scheduleProblems,
   scheduleSummary,
@@ -134,6 +135,7 @@ function ScheduleReach({ state }: Readonly<{ state: State }>) {
           Vale desde
           <input
             type="date"
+            min={FIRST_DAY}
             max={today}
             value={draft.since}
             aria-invalid={!!problems?.since || undefined}

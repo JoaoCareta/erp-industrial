@@ -114,9 +114,13 @@ test("um dia só pode estar em um horário, e a frase fica na linha que o repete
 test("postos em branco e data futura ou vazia impedem salvar", () => {
   const draft = { rows: [row()], stations: undefined, since: "2026-12-16" };
   const problems = scheduleProblems(draft, TODAY);
-  expect([problems.stations, problems.since]).toEqual(["Informe de 1 a 999 postos.", "Informe uma data até hoje."]);
+  expect([problems.stations, problems.since]).toEqual([
+    "Informe de 1 a 999 postos.",
+    "Informe uma data entre 01/01/2000 e hoje.",
+  ]);
   expect(blocked(problems)).toBe(true);
-  expect(scheduleProblems({ ...draft, since: "" }, TODAY).since).toBe("Informe uma data até hoje.");
+  for (const since of ["", "1999-12-31"])
+    expect(scheduleProblems({ ...draft, since }, TODAY).since).toBe("Informe uma data entre 01/01/2000 e hoje.");
   expect(scheduleProblems({ ...draft, since: TODAY }, TODAY).since).toBe("");
 });
 

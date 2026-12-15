@@ -18,6 +18,8 @@ const RUN_DAYS = 3;
 const HOUR_MINUTES = 60;
 const CLOCK_LENGTH = "07:00".length;
 export const STATIONS_MAX = 999;
+/** A primeira data de negócio que o servidor aceita. */
+export const FIRST_DAY = "2000-01-01";
 /** O intervalo cabe no dia. */
 export const BREAK_MAX = 1439;
 
@@ -68,7 +70,7 @@ export function scheduleProblems(draft: ScheduleDraft, today: string): ScheduleP
     for (const day of row.days) taken.add(day);
   }
   const stations = draft.stations === undefined ? `Informe de 1 a ${STATIONS_MAX} postos.` : "";
-  const since = !draft.since || draft.since > today ? "Informe uma data até hoje." : "";
+  const since = draft.since < FIRST_DAY || draft.since > today ? "Informe uma data entre 01/01/2000 e hoje." : "";
   return { rows, stations, since };
 }
 
