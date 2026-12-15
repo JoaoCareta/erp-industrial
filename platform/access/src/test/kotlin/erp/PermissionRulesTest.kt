@@ -206,11 +206,11 @@ class PermissionRulesTest {
     /**
      * Varredura V06: Planejamento, Terceiros, Estoque e os demais módulos de registro só abrem na unidade inteira (o menu
      * exige `<módulo>.unit`); concedidos só num setor, a ficha mostra "Sem acesso". Ordens, Kanban, Equipe e Painel abrem
-     * por setor e mostram onde valem.
+     * por setor, como a Produtividade, e mostram onde valem.
      */
     @Test fun summaryShowsSectorGrantsOnlyForModulesThatOpenBySector() {
         val sectorOnly = listOf("planning", "outsourcing", "stock", "costs", "purchases", "sales", "engineering")
-        val bySector = listOf("orders", "board", "team", "dashboard")
+        val bySector = listOf("orders", "board", "team", "dashboard", "productivity")
         val actor = managed.copy(inherited = (sectorOnly + bySector).map { "$it.open" to "a" }.toSet() + ("stock.write" to "a"))
         val summary = actor.summary().associateBy { it.moduleId }
         for (module in sectorOnly) {
@@ -227,13 +227,14 @@ class PermissionRulesTest {
 
     /** Revalidação R2AN03: o catálogo diz à tela quais módulos abrem por setor, para que "Editar usuário" só os mostre num setor. */
     @Test fun theCatalogTellsWhichModulesOpenBySector() {
-        assertEquals(listOf("orders", "board", "team", "dashboard"), PermissionCatalog.modules.filter { it.bySector }.map { it.id })
+        val bySector = listOf("orders", "board", "team", "dashboard", "productivity")
+        assertEquals(bySector, PermissionCatalog.modules.filter { it.bySector }.map { it.id })
     }
 
     /**
      * Revalidação R3AN01: num setor só valem a consulta e os campos dos módulos por setor e o apontamento e o estorno do
      * apontamento no Kanban (dia na fábrica, A1-10); criar, liberar, conferir, corrigir e encerrar OS e os campos do Painel
-     * exigem a unidade inteira.
+     * exigem a unidade inteira. Na Produtividade valem num setor também a manutenção e o cadastro das máquinas (ADR 0021).
      */
     @Test fun onlySomePermissionsHoldInASector() {
         val bySector = PermissionCatalog.modules.flatMap { it.actions + it.fields }.filter { it.bySector }.map { it.key.key }
@@ -241,7 +242,7 @@ class PermissionRulesTest {
             listOf(
                 "orders.open", "orders.data.costs", "orders.data.people", "board.open", "board.report", "board.reverse",
                 "board.data.costs", "board.data.prices", "board.data.margin", "board.data.people", "team.open", "team.data.people",
-                "dashboard.open",
+                "dashboard.open", "productivity.open", "productivity.maintain", "productivity.machines",
             ),
             bySector,
         )

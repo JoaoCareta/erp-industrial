@@ -33,6 +33,7 @@ const parsers: Record<Page, (text: Read) => Route> = {
   team: () => ({ page: "team" }),
   access: () => ({ page: "access" }),
   dashboard: () => ({ page: "dashboard" }),
+  productivity: () => ({ page: "productivity" }),
   costs: () => ({ page: "costs" }),
   planning,
   outsourcing: (text) => ({ page: "outsourcing", lotId: text("lotId") }),

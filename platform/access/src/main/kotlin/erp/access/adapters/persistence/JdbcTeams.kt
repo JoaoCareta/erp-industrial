@@ -18,10 +18,11 @@ import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
 @Repository
-class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper) : TeamRepository {
-    override fun teams(plant: PlantId): List<AdminTeam> = db.teams(plant, null)
+class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper, private val schedules: JdbcTeamSchedules) :
+    TeamRepository {
+    override fun teams(plant: PlantId): List<AdminTeam> = schedules.attach(plant, null, db.teams(plant, null))
 
-    override fun team(plant: PlantId, id: UUID): AdminTeam? = db.teams(plant, id).firstOrNull()
+    override fun team(plant: PlantId, id: UUID): AdminTeam? = schedules.attach(plant, id, db.teams(plant, id)).firstOrNull()
 
     override fun idTaken(id: UUID) = db.one("select count(*) from access_team where id=?", Int::class.java, id) > 0
 

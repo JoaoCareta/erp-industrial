@@ -290,6 +290,17 @@ integration|erp.KitSeparationFlowTest#kitsSentToAPartnerTakeTheOrdersReadyParts
 integration|erp.KitSeparationFlowTest#theKitsToSeparateAreTheOnesTheSeparationAccepts
 integration|erp.KitSeparationFlowTest#theRecountAndItsReconciliationGoToTheAccessHistory
 integration|erp.KitSeparationFlowTest#theSeparationPreviewKnowsWhichPartsTheOrderHolds
+integration|erp.MachineMaintenanceFlowTest#eachChangePublishesItsFactOnce
+integration|erp.MachineMaintenanceFlowTest#repeatedNamesAndKeysAreRefused
+integration|erp.MachineMaintenanceFlowTest#theExclusionAndTheMaintenanceDoNotCross
+integration|erp.MachineMaintenanceFlowTest#theHistoryIsPaged
+integration|erp.MachineMaintenanceFlowTest#theHistoryKeepsWhatWasDoneEvenAfterTheMachineLeaves
+integration|erp.MachineMaintenanceFlowTest#theMaintenanceMovesTheNextDateAndItsReversalBringsItBack
+integration|erp.MachineMaintenanceFlowTest#theRecordStaysInTheSectorTheMachineHad
+integration|erp.MachineMaintenanceFlowTest#theSameMaintenanceIsRecordedAndReversedOnce
+integration|erp.MachineMaintenanceFlowTest#twoEqualNamesAtTheSameTimeLeaveOne
+integration|erp.MachineMaintenanceFlowTest#whoHasOneSectorWorksOnlyInIt
+integration|erp.MachineMaintenanceFlowTest#whoOnlyConsultsChangesNothing
 integration|erp.MaterialPriceTest#aMaterialWithOnlyATypedPriceIsDeletedWithItsPrice
 integration|erp.MaterialPriceTest#aPurchaseWorthNothingIsRefusedAndOneCentIsRecorded
 integration|erp.MaterialPriceTest#aTypedPriceIsAuditedWithThePreviousValueAndARepeatChangesNothing
@@ -496,6 +507,15 @@ integration|erp.ProductionOrderTest#stageTotalsPreserveEveryPieceAtTheCeilings
 integration|erp.ProductionOrderTest#thePartnerDoesOneStepOfThePieceAndTheOrderNeverGoesAboveTheLot
 integration|erp.ProductionOrderTest#theSummaryPendingIsTheSumOfEachLotPending
 integration|erp.ProductionOrderTest#validatesPartialShipmentsDatesQuantitiesAndConflictingRetries
+integration|erp.ProductivityFlowTest#aLateReportBelongsToThePlantDay
+integration|erp.ProductivityFlowTest#aReportBeforeTheScheduleIsFlagged
+integration|erp.ProductivityFlowTest#aReversedReportLeavesTheCount
+integration|erp.ProductivityFlowTest#anOrderOfARemovedVersionKeepsItsMinutes
+integration|erp.ProductivityFlowTest#theOtherStagesCountTheirPiecesAndKits
+integration|erp.ProductivityFlowTest#thePeriodHasOrderAndLimit
+integration|erp.ProductivityFlowTest#theStoppedMachineLeavesTheSectorHours
+integration|erp.ProductivityFlowTest#theTeamScheduleAndTheReportsGiveThePercentage
+integration|erp.ProductivityFlowTest#whoSeesOneSectorGetsOnlyItsRowAndItsDays
 integration|erp.PublicationTest#concurrentRetryAndImmutableHistory
 integration|erp.PublicationTest#publicationsOfTheSameGroupNeverRunTogether
 integration|erp.QueryLimitsTest#everyConnectionStopsAQueryAfterThirtySeconds
@@ -948,6 +968,15 @@ ui|tests/domain-production.test.ts#ordem de produção > produtos pela versão m
 ui|tests/domain-production.test.ts#ordem de produção > rótulos e unidade do lote
 ui|tests/domain-production.test.ts#ordem de produção > texto da liberação
 ui|tests/domain-production.test.ts#ordem de produção > título da liberação
+ui|tests/domain-productivity.test.ts#a edição parte do cadastro, com a data informada nele, e o novo começa vazio
+ui|tests/domain-productivity.test.ts#a preventiva mais vencida vem primeiro e a máquina sem preventiva fica no fim
+ui|tests/domain-productivity.test.ts#a produção de antes do horário é avisada, porque infla a porcentagem
+ui|tests/domain-productivity.test.ts#a tela abre nos 7 dias até ontem, e o período pede datas em ordem e até 1 ano
+ui|tests/domain-productivity.test.ts#cada setor diz o que falta na conta dele
+ui|tests/domain-productivity.test.ts#o histórico nomeia o serviço e o estorno diz o que volta
+ui|tests/domain-productivity.test.ts#o período diz se hoje está nele e quais dias não contaram horas
+ui|tests/domain-productivity.test.ts#o registro oferece as preventivas da máquina escolhida e o conserto
+ui|tests/domain-productivity.test.ts#o setor mostra as horas e a porcentagem; sem horário, só o que produziu
 ui|tests/domain-sales-refusals.test.ts#a correção abaixo do comprometido diz o mínimo; no mínimo, ou sem venda, segue
 ui|tests/domain-sales-refusals.test.ts#a data não pode ficar antes da data de origem; no mesmo dia, ou vazia, segue
 ui|tests/domain-sales-refusals.test.ts#a inspeção cabe nos kits estornados ainda não inspecionados, contando os avariados
@@ -1235,6 +1264,17 @@ ui|tests/production.test.tsx#recupera a criação após perda de resposta usando
 ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
 ui|tests/production.test.tsx#sem Estornar apontamento a OS lista os apontamentos sem Estornar
 ui|tests/production.test.tsx#sem orders.data.costs a aba mostra só quantidades
+ui|tests/productivity.test.tsx#a edição recusada continua aberta, com o que foi digitado e o motivo
+ui|tests/productivity.test.tsx#a máquina e a preventiva cadastradas se editam no lugar e se excluem depois de confirmar
+ui|tests/productivity.test.tsx#a máquina excluída em outra aba não leva embora a edição nem o motivo
+ui|tests/productivity.test.tsx#a tela abre na última semana com a porcentagem, as preventivas e o histórico
+ui|tests/productivity.test.tsx#cada leitura que falha oferece nova tentativa sem derrubar as outras
+ui|tests/productivity.test.tsx#cadastrar a primeira máquina abre o cadastro da preventiva dela
+ui|tests/productivity.test.tsx#o estorno pede confirmação, e a recusa do servidor fica junto do botão
+ui|tests/productivity.test.tsx#o período errado não consulta, e o recusado pelo servidor mostra o motivo e mantém as máquinas
+ui|tests/productivity.test.tsx#quem só consulta não vê registro, cadastro nem estorno
+ui|tests/productivity.test.tsx#registrar manutenção manda a preventiva escolhida e relê a conta, as datas e o histórico
+ui|tests/productivity.test.tsx#sem nada no período a tela diz, e o menu mostra a Produtividade a quem a consulta
 ui|tests/purchases-summary.test.tsx#Alterar preço abre com o preço em uso no campo
 ui|tests/purchases-summary.test.tsx#Alterar preço grava o preço digitado em reais e relê o preço em uso
 ui|tests/purchases-summary.test.tsx#Alterar preço mostra a recusa do servidor
@@ -1402,6 +1442,11 @@ ui|tests/subproduct-order.test.tsx#a OS em rascunho oferece a OS de subproduto p
 ui|tests/subproduct-order.test.tsx#a OS liberada com falta da placa pintada cria a OS de subproduto com a falta arredondada para cima
 ui|tests/subproduct-order.test.tsx#a OS liberada com falta segue somando o estoque negativo no atalho, como no rascunho
 ui|tests/subproduct-order.test.tsx#a faixa de falta avisa das OS abertas do subproduto, com link, antes de oferecer outra
+ui|tests/team-schedule.test.tsx#das 7h às 17h com 90 minutos de intervalo: a tela soma 42 h 30 e envia o horário desde hoje
+ui|tests/team-schedule.test.tsx#mudar a data corrige as semanas já apontadas, com o mesmo horário
+ui|tests/team-schedule.test.tsx#o cartão mostra as horas, os postos e os dias, e salvar sem mexer no bloco não envia horário
+ui|tests/team-schedule.test.tsx#o horário recusado marca o campo, leva o foco a ele e não vai ao servidor
+ui|tests/team-schedule.test.tsx#remover as linhas tira o horário de hoje em diante; a linha aberta e fechada numa equipe sem horário não envia
 ui|tests/tenant.test.ts#endereço sem empresa não inicia login, e falha da API não vira empresa
 ui|tests/tenant.test.ts#o endereço leva à empresa e ao realm do seu login
 ui|tests/ui.test.tsx#Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada
@@ -1695,6 +1740,17 @@ unit|erp.KernelValuesTest#wholeDivisionRoundsHalfAwayFromZero
 unit|erp.KitCostTest#theKitOfThePlanCostsFiveReaisAndFourteenCents
 unit|erp.KitCostTest#theLaborOfThePartsCountsInTheKitStages
 unit|erp.KitCostTest#theSimulationSumsTheKitMaterialsWithFullPrecision
+unit|erp.MachineryTest#aMaintenanceIsReversedOnceByWhoMaintainsItsSector
+unit|erp.MachineryTest#theAuditTellsWhichMaintenanceWasReversed
+unit|erp.MachineryTest#theMachineHasANameAndASector
+unit|erp.MachineryTest#theMachinesComeByNameWithTheMostLateFirst
+unit|erp.MachineryTest#theMaintenanceHasADateTheStoppedTimeAndWhatWasDone
+unit|erp.MachineryTest#theNameIsUniqueInItsSector
+unit|erp.MachineryTest#thePreventiveDoneIsOneOfTheMachine
+unit|erp.MachineryTest#thePreventiveHasAServiceAnIntervalAndALastDate
+unit|erp.MachineryTest#theSameKeyOnlyRepeatsTheSameMaintenance
+unit|erp.MachineryTest#theServiceIsUniqueInItsMachine
+unit|erp.MachineryTest#whoConsultsActsOnlyWhereThePermissionReaches
 unit|erp.MaterialUseTest#anOldOrderWithoutInputsKeepsTheInformedConsumption
 unit|erp.MaterialUseTest#eachInputLeavesOnlyAtItsStepForTheDoneAndLostPieces
 unit|erp.MaterialUseTest#theAdjustmentAddsALossOrSubtractsALeftoverUpToTheAutomaticUse
@@ -1778,6 +1834,7 @@ unit|erp.PhotoContentTest#unreadableContentIsRejected
 unit|erp.ProductOfPartsTest#aCycleCountsTheInputsOfTheParts
 unit|erp.ProductOfPartsTest#aPartWithoutPublishedSheetRefusesThePublication
 unit|erp.ProductOfPartsTest#eachPartTellsTheOrderWhatItConsumesAtWhichStep
+unit|erp.ProductOfPartsTest#eachStageHasTheMinutesOfWhatIsReportedInIt
 unit|erp.ProductOfPartsTest#theDraftPreviewLeavesOutThePartsWithoutPublishedSheet
 unit|erp.ProductOfPartsTest#theKitTakesTheStepMaterialsOfTheRoutedLineAndOfTheProductRoute
 unit|erp.ProductOfPartsTest#theKitTellsWhichMaterialIsTheCuttingPlateOfEachPart
@@ -1961,6 +2018,7 @@ unit|erp.StockPartsRulesTest#targetFollowsTheDestinationRoute
 unit|erp.SubproductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
 unit|erp.SubproductSheetTest#aSubproductNeedsARawMaterialAndAStep
 unit|erp.SubproductSheetTest#eachRawMaterialIsConsumedInTheStepMarkedForIt
+unit|erp.SubproductSheetTest#eachStageHasTheMinutesOfOneUnit
 unit|erp.SubproductSheetTest#onlyAClassifiedSubproductHasASubproductSheet
 unit|erp.SubproductSheetTest#onlyRawMaterialsGoIntoASubproduct
 unit|erp.SubproductSheetTest#thePaintedPlateNamesItsReferencesAndMinutes
@@ -1971,6 +2029,16 @@ unit|erp.SubproductSheetTest#theStepsFollowTheRouteRules
 unit|erp.SubproductSheetTest#theSubproductDraftKeepsTheRevisionRules
 unit|erp.SubproductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
 unit|erp.SubproductSheetTest#whatIsTypedInTheSubproductSheetTakesAtMostTwoPlaces
+unit|erp.TeamScheduleTest#aCorrectedPastDateKeepsEachDayInItsSector
+unit|erp.TeamScheduleTest#aRepeatedCreationNeedsTheSameSchedule
+unit|erp.TeamScheduleTest#aScheduledSectorStaysInTheAnswerOnADayOff
+unit|erp.TeamScheduleTest#eachDayUsesTheScheduleInForceInTheSectorOfThatDay
+unit|erp.TeamScheduleTest#eachRefusalSaysWhatToFix
+unit|erp.TeamScheduleTest#sevenToFiveWithNinetyMinutesOffIsEightAndAHalfHours
+unit|erp.TeamScheduleTest#stationsMultiplyTheHoursOfTheDayInItsOwnRow
+unit|erp.TeamScheduleTest#theHistoryTellsTheScheduleChange
+unit|erp.TeamScheduleTest#theScheduleIsAcceptedUpToItsLimits
+unit|erp.TeamScheduleTest#theScheduleIsSavedWhenInformedAndMovesWithTheSector
 unit|erp.TenantLoginsTest#aSingleClientAnswersAnyAddressButNotWhenAnotherIsSuspended
 unit|erp.TenantLoginsTest#theAddressChoosesItsClientIgnoringCase
 unit|erp.TenantLoginsTest#theLoginCarriesTheShownNameAndTheRealm
@@ -1981,6 +2049,19 @@ unit|erp.UnitProjectionGuardTest#theControllerModuleGoesToTheWholeRecordsCheck
 unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
 unit|erp.WebErrorsTest#everyRefusalEndsWithAFullStop
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
+unit|erp.WorkedPeriodTest#aDayWithoutReportsHasNoHours
+unit|erp.WorkedPeriodTest#aSectorWithoutScheduleHasNoPercent
+unit|erp.WorkedPeriodTest#aStopIsCappedByTheHoursOfItsDay
+unit|erp.WorkedPeriodTest#aStoppedSectorHasItsRowAndARemovedOneDoesNot
+unit|erp.WorkedPeriodTest#daysBeforeTheScheduleAreCounted
+unit|erp.WorkedPeriodTest#eachColumnComesFromItsSource
+unit|erp.WorkedPeriodTest#noHoursLeftHasNoPercent
+unit|erp.WorkedPeriodTest#onlyPastWorkDaysAreDiscounted
+unit|erp.WorkedPeriodTest#overOneHundredStaysAsItIs
+unit|erp.WorkedPeriodTest#piecesWithoutTimeAreCountedApart
+unit|erp.WorkedPeriodTest#repeatingDecimalsLoseNothing
+unit|erp.WorkedPeriodTest#sixHoursOutOfEightAreSeventyFivePercent
+unit|erp.WorkedPeriodTest#theSectorlessRowComesLastWithoutPercent
 unit|erp.dashboard.domain.DashboardRulesTest#columnsShowOnlyCardsOfPermittedSectors
 unit|erp.dashboard.domain.DashboardRulesTest#onlyAManagedAccountNeedsTheDashboardField
 unit|erp.dashboard.domain.DashboardRulesTest#shiftKindsFollowTheDashboardTheBoardAndTheSourceScopes

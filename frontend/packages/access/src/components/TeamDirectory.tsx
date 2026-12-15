@@ -1,5 +1,6 @@
 import React from "react";
 import { type Directory, type Team } from "../domain/administration";
+import { scheduleSummary } from "../domain/schedule";
 import { counted } from "@erp/shared/domain/plural";
 import { SectorManager } from "./Sectors";
 import type { Administration } from "./useAdministration";
@@ -27,6 +28,11 @@ export function TeamDirectory({
               ? `${counted(team.memberIds.length, "pessoa", "pessoas")}: ${members(team)}`
               : "Sem integrantes"}
           </p>
+          {scheduleSummary(team.schedule).map((line) => (
+            <p key={line} className="ua-hours">
+              {line}
+            </p>
+          ))}
           <div className="ua-tools">
             {directory.capabilities.includes("teams.write") && (
               <button onClick={() => edit(team)}>Editar equipe</button>

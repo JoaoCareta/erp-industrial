@@ -2,6 +2,8 @@ route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorCon
 route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#error|auth=-|unit=-
 route|DELETE /api/units/{plant}/catalog/{kind}/{id}|erp.engineering.adapters.web.CatalogController#remove|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/parts/{part}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#part|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
+route|DELETE /api/units/{plant}/productivity/machines/{id}/preventives/{preventive}|erp.productivity.adapters.web.MachineController#removePreventive|auth=Authorizer|unit=productivity
+route|DELETE /api/units/{plant}/productivity/machines/{id}|erp.productivity.adapters.web.MachineController#remove|auth=Authorizer|unit=productivity
 route|DELETE /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|DELETE /api/units/{plant}/products/{product}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#product|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/subproducts/{subproduct}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#subproduct|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
@@ -62,6 +64,9 @@ route|GET /api/units/{plant}/production-orders/{id}/planned-materials|erp.produc
 route|GET /api/units/{plant}/production-orders/{id}/receipt-lines|erp.production.adapters.web.ReceiptController#lines|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders/{id}|erp.production.adapters.web.ProductionOrderController#detail|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders|erp.production.adapters.web.ProductionOrderController#list|auth=Authorizer|unit=orders
+route|GET /api/units/{plant}/productivity/machines|erp.productivity.adapters.web.MachineController#board|auth=Authorizer|unit=productivity
+route|GET /api/units/{plant}/productivity/maintenance|erp.productivity.adapters.web.MaintenanceController#history|auth=Authorizer|unit=productivity
+route|GET /api/units/{plant}/productivity|erp.productivity.adapters.web.ProductivityController#report|auth=Authorizer|unit=productivity
 route|GET /api/units/{plant}/products/{product}/conversion|erp.engineering.adapters.web.CompositionController#proposal|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|GET /api/units/{plant}/products/{product}/drafts/{id}/preview|erp.engineering.adapters.web.SheetController#preview|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|GET /api/units/{plant}/products/{product}/draft|erp.engineering.adapters.web.SheetController#openDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
@@ -130,6 +135,10 @@ route|PUT /api/units/{plant}/production-orders/{id}/release|erp.production.adapt
 route|PUT /api/units/{plant}/production-orders/{id}/report-reversals/{requestId}|erp.production.adapters.web.ExecutionController#reverse|auth=Authorizer|unit=orders
 route|PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}|erp.production.adapters.web.ExecutionController#report|auth=Authorizer|unit=orders
 route|PUT /api/units/{plant}/production-orders/{id}|erp.production.adapters.web.ProductionOrderController#create|auth=Authorizer|unit=orders
+route|PUT /api/units/{plant}/productivity/machines/{id}/preventives/{preventive}|erp.productivity.adapters.web.MachineController#savePreventive|auth=Authorizer|unit=productivity
+route|PUT /api/units/{plant}/productivity/machines/{id}|erp.productivity.adapters.web.MachineController#save|auth=Authorizer|unit=productivity
+route|PUT /api/units/{plant}/productivity/maintenance/{id}/reversal|erp.productivity.adapters.web.MaintenanceController#reverse|auth=Authorizer|unit=productivity
+route|PUT /api/units/{plant}/productivity/maintenance/{id}|erp.productivity.adapters.web.MaintenanceController#record|auth=Authorizer|unit=productivity
 route|PUT /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#edit|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|PUT /api/units/{plant}/purchases/prices/{materialId}|erp.purchasing.adapters.web.PurchaseController#price|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
 route|PUT /api/units/{plant}/purchases/{id}/reversal|erp.purchasing.adapters.web.PurchaseController#reverse|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
@@ -205,6 +214,8 @@ bean|jdbcInternalCosts|erp.costs.adapters.persistence.JdbcInternalCosts
 bean|jdbcInternalLots|erp.stock.adapters.persistence.JdbcInternalLots
 bean|jdbcItemPhotoRepository|erp.engineering.adapters.persistence.JdbcItemPhotoRepository
 bean|jdbcKitReceipts|erp.production.adapters.persistence.JdbcKitReceipts
+bean|jdbcMachines|erp.productivity.adapters.persistence.JdbcMachines
+bean|jdbcMaintenance|erp.productivity.adapters.persistence.JdbcMaintenance
 bean|jdbcMaterialAccounts|erp.stock.adapters.persistence.JdbcMaterialAccounts
 bean|jdbcMaterialPrices|erp.purchasing.adapters.persistence.JdbcMaterialPrices
 bean|jdbcMaterialReferenceRepository|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
@@ -226,13 +237,19 @@ bean|jdbcSales|erp.sales.adapters.persistence.JdbcSales
 bean|jdbcSeparations|erp.stock.adapters.persistence.JdbcSeparations
 bean|jdbcSheetRemovals|erp.engineering.adapters.persistence.JdbcSheetRemovals
 bean|jdbcSheetRepository|erp.engineering.adapters.persistence.JdbcSheetRepository
+bean|jdbcStageOutput|erp.production.adapters.persistence.JdbcStageOutput
 bean|jdbcStageRates|erp.costs.adapters.persistence.JdbcStageRates
 bean|jdbcStageReports|erp.production.adapters.persistence.JdbcStageReports
 bean|jdbcStockPartOrders|erp.production.adapters.persistence.JdbcStockPartOrders
 bean|jdbcSubproductSheetRepository|erp.engineering.adapters.persistence.JdbcSubproductSheetRepository
+bean|jdbcTeamSchedules|erp.access.adapters.persistence.JdbcTeamSchedules
 bean|jdbcTeams|erp.access.adapters.persistence.JdbcTeams
 bean|jdbcTenants|erp.access.adapters.persistence.JdbcTenants
 bean|keycloakDirectory|erp.access.adapters.directory.KeycloakDirectory
+bean|machineController|erp.productivity.adapters.web.MachineController
+bean|machineService|erp.productivity.application.MachineService
+bean|maintenanceController|erp.productivity.adapters.web.MaintenanceController
+bean|maintenanceService|erp.productivity.application.MaintenanceService
 bean|managementQuery|erp.dashboard.application.ManagementQuery
 bean|materialLedgerService|erp.stock.application.MaterialLedgerService
 bean|materialPriceService|erp.purchasing.application.MaterialPriceService
@@ -262,6 +279,7 @@ bean|partStockController|erp.stock.adapters.web.PartStockController
 bean|partStockService|erp.stock.application.PartStockService
 bean|partnerStatementService|erp.outsourcing.application.PartnerStatementService
 bean|pendingServiceQuery|erp.outsourcing.application.PendingServiceQuery
+bean|periodOutput|erp.production.application.PeriodOutput
 bean|personAdministrationService|erp.access.application.PersonAdministrationService
 bean|personIdentity|erp.access.application.PersonIdentity
 bean|plannedMaterialsController|erp.production.adapters.web.PlannedMaterialsController
@@ -275,9 +293,12 @@ bean|productStockController|erp.stock.adapters.web.ProductStockController
 bean|productionOrderController|erp.production.adapters.web.ProductionOrderController
 bean|productionStageRates|erp.costs.application.ProductionStageRates
 bean|productionVisibility|erp.production.application.ProductionVisibility
+bean|productivityController|erp.productivity.adapters.web.ProductivityController
+bean|productivityQuery|erp.productivity.application.ProductivityQuery
 bean|profileAdministrationService|erp.access.application.ProfileAdministrationService
 bean|publishedCompositions|erp.engineering.application.PublishedCompositions
 bean|publishedSheets|erp.engineering.application.PublishedSheets
+bean|publishedStageTimes|erp.engineering.application.PublishedStageTimes
 bean|purchasableMaterials|erp.purchasing.application.PurchasableMaterials
 bean|purchaseController|erp.purchasing.adapters.web.PurchaseController
 bean|purchaseService|erp.purchasing.application.PurchaseService
@@ -318,6 +339,7 @@ bean|subproductSheetController|erp.engineering.adapters.web.SubproductSheetContr
 bean|subproductSheetService|erp.engineering.application.SubproductSheetService
 bean|teamAdministrationService|erp.access.application.TeamAdministrationService
 bean|teamQuery|erp.access.application.TeamQuery
+bean|teamSchedules|erp.access.application.TeamSchedules
 bean|tenantController|erp.access.adapters.web.TenantController
 bean|tenantLoginQuery|erp.access.application.TenantLoginQuery
 bean|userAdministrationController|erp.access.adapters.web.UserAdministrationController
@@ -360,6 +382,9 @@ permission|outsourcing.open
 permission|outsourcing.write
 permission|planning.open
 permission|planning.write
+permission|productivity.machines
+permission|productivity.maintain
+permission|productivity.open
 permission|purchases.data.prices
 permission|purchases.open
 permission|purchases.write
@@ -394,6 +419,9 @@ event|erp.production.api.ReceiptRecounted
 event|erp.production.api.RecountResolved
 event|erp.production.api.StageReportReversed
 event|erp.production.api.StageReported
+event|erp.productivity.api.MachineChanged
+event|erp.productivity.api.MaintenanceRecorded
+event|erp.productivity.api.MaintenanceReversed
 event|erp.purchasing.api.MaterialPriceChanged
 event|erp.purchasing.api.PurchaseRecorded
 event|erp.purchasing.api.PurchaseReversed
@@ -425,6 +453,7 @@ flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_pla
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|7|V7__access_add_sector_parameters.sql|-450266387
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|8|V8__access_add_sector_request_key.sql|-1069716503
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|9|V9__access_add_board_reverse.sql|1878596234
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|10|V10__access_add_team_schedule.sql|-130514218
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|0|<< Flyway Baseline >>|null
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|1|V1__erp_baseline_tables.sql|591002255
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp_baseline_views.sql|-839194888
@@ -460,6 +489,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|31|V31__s
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|32|V32__production_kit_correction_replaced.sql|-943630893
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|33|V33__outsourcing_close_lot_with_loss.sql|179734091
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|34|V34__engineering_remove_publication.sql|1489742139
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|35|V35__productivity_add_machines.sql|676964154
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -504,6 +534,9 @@ class|erp.access.adapters.persistence.JdbcPoliciesKt
 class|erp.access.adapters.persistence.JdbcPolicyRepository
 class|erp.access.adapters.persistence.JdbcProfiles
 class|erp.access.adapters.persistence.JdbcProfilesKt
+class|erp.access.adapters.persistence.JdbcTeamSchedules
+class|erp.access.adapters.persistence.JdbcTeamSchedulesKt
+class|erp.access.adapters.persistence.JdbcTeamSchedulesKt$shifts$1
 class|erp.access.adapters.persistence.JdbcTeams
 class|erp.access.adapters.persistence.JdbcTeamsKt
 class|erp.access.adapters.persistence.JdbcTenants
@@ -538,6 +571,7 @@ class|erp.access.api.PlantSectors
 class|erp.access.api.RecordScope
 class|erp.access.api.RequiresAction
 class|erp.access.api.ScopedProjection
+class|erp.access.api.SectorHours
 class|erp.access.api.UnitModule
 class|erp.access.api.UnitRoutes
 class|erp.access.application.AccountReader
@@ -573,6 +607,8 @@ class|erp.access.application.TeamAdministrationService
 class|erp.access.application.TeamAdministrationServiceKt
 class|erp.access.application.TeamQuery
 class|erp.access.application.TeamRepository
+class|erp.access.application.TeamScheduleRepository
+class|erp.access.application.TeamSchedules
 class|erp.access.application.TenantLoginQuery
 class|erp.access.application.TenantRepository
 class|erp.access.application.WorkContextQuery
@@ -613,8 +649,15 @@ class|erp.access.domain.ProfileScope$Companion
 class|erp.access.domain.Sector
 class|erp.access.domain.SectorChange
 class|erp.access.domain.SectorInput
+class|erp.access.domain.SectorSchedule
+class|erp.access.domain.SectorSchedule$keepingSectorsOf$$inlined$sortedBy$1
+class|erp.access.domain.Shift
 class|erp.access.domain.TeamInput
 class|erp.access.domain.TeamMember
+class|erp.access.domain.TeamSchedule
+class|erp.access.domain.TeamSchedule$text$1
+class|erp.access.domain.TeamScheduleKt
+class|erp.access.domain.TeamScheduleKt$sectorMinutes$2$2
 class|erp.access.domain.TenantAddress
 class|erp.access.domain.TenantLogin
 class|erp.access.domain.TenantLogin$Companion
@@ -802,6 +845,7 @@ class|erp.engineering.application.PublicationRecord
 class|erp.engineering.application.PublishedCompositions
 class|erp.engineering.application.PublishedProductRow
 class|erp.engineering.application.PublishedSheets
+class|erp.engineering.application.PublishedStageTimes
 class|erp.engineering.application.PublishedVersion
 class|erp.engineering.application.RepublicationService
 class|erp.engineering.application.RouteSteps
@@ -955,6 +999,8 @@ class|erp.planning.domain.RestockQueryKt
 class|erp.production.adapters.persistence.JdbcKitReceipts
 class|erp.production.adapters.persistence.JdbcOrders
 class|erp.production.adapters.persistence.JdbcRecounts
+class|erp.production.adapters.persistence.JdbcStageOutput
+class|erp.production.adapters.persistence.JdbcStageOutput$Companion
 class|erp.production.adapters.persistence.JdbcStageReports
 class|erp.production.adapters.persistence.JdbcStockPartOrders
 class|erp.production.adapters.persistence.ProductionRowsKt
@@ -1050,6 +1096,7 @@ class|erp.production.application.OrderStockParts
 class|erp.production.application.OrderStockParts$atRelease$parts$1
 class|erp.production.application.OrderStockParts$preview$1
 class|erp.production.application.OrderWaitingList
+class|erp.production.application.PeriodOutput
 class|erp.production.application.PreviewCard
 class|erp.production.application.PreviewLane
 class|erp.production.application.ProductionVisibility
@@ -1068,6 +1115,8 @@ class|erp.production.application.ReportReversals
 class|erp.production.application.ReversalGuard
 class|erp.production.application.ReversedParts
 class|erp.production.application.SeparatedKitRoute
+class|erp.production.application.StageOutputRepository
+class|erp.production.application.StageOutputRow
 class|erp.production.application.StageReportEntry
 class|erp.production.application.StageReports
 class|erp.production.application.StageReports$DefaultImpls
@@ -1128,6 +1177,53 @@ class|erp.production.domain.StepUsage
 class|erp.production.domain.StockParts
 class|erp.production.domain.StockPartsUsage
 class|erp.production.domain.StockPartsUsage$Companion
+class|erp.productivity.adapters.persistence.JdbcMachines
+class|erp.productivity.adapters.persistence.JdbcMaintenance
+class|erp.productivity.adapters.persistence.JdbcMaintenanceKt
+class|erp.productivity.adapters.web.MachineController
+class|erp.productivity.adapters.web.MachineInput
+class|erp.productivity.adapters.web.MaintenanceController
+class|erp.productivity.adapters.web.ProductivityController
+class|erp.productivity.api.MachineChanged
+class|erp.productivity.api.MaintenanceRecorded
+class|erp.productivity.api.MaintenanceReversed
+class|erp.productivity.api.OrderSheet
+class|erp.productivity.api.StageDone
+class|erp.productivity.api.StageKey
+class|erp.productivity.api.StageOutput
+class|erp.productivity.api.StageTimes
+class|erp.productivity.application.MachineBoard
+class|erp.productivity.application.MachineRepository
+class|erp.productivity.application.MachineService
+class|erp.productivity.application.MachineServiceKt
+class|erp.productivity.application.MaintenanceRepository
+class|erp.productivity.application.MaintenanceService
+class|erp.productivity.application.ProductivityQuery
+class|erp.productivity.application.ProductivityReport
+class|erp.productivity.application.SectorOption
+class|erp.productivity.application.WorkRange
+class|erp.productivity.domain.Machine
+class|erp.productivity.domain.Machine$Companion
+class|erp.productivity.domain.MachineView
+class|erp.productivity.domain.Machinery
+class|erp.productivity.domain.Machinery$views$$inlined$compareBy$1
+class|erp.productivity.domain.Machinery$views$lambda$3$$inlined$sortedBy$1
+class|erp.productivity.domain.Maintenance
+class|erp.productivity.domain.Maintenance$Companion
+class|erp.productivity.domain.Maintenance$Request
+class|erp.productivity.domain.MaintenanceEntry
+class|erp.productivity.domain.Preventive
+class|erp.productivity.domain.Preventive$Companion
+class|erp.productivity.domain.Preventive$Request
+class|erp.productivity.domain.RecordedMaintenance
+class|erp.productivity.domain.SectorProductivity
+class|erp.productivity.domain.Stop
+class|erp.productivity.domain.Upkeep
+class|erp.productivity.domain.Upkeep$Companion
+class|erp.productivity.domain.WorkedPeriod
+class|erp.productivity.domain.WorkedPeriod$Companion
+class|erp.productivity.domain.WorkedPeriod$sectors$$inlined$compareBy$1
+class|erp.productivity.domain.WorkedPeriod$sectors$$inlined$thenBy$1
 class|erp.purchasing.adapters.persistence.JdbcMaterialPrices
 class|erp.purchasing.adapters.persistence.JdbcPurchases
 class|erp.purchasing.adapters.web.MaterialPriceInput
@@ -1468,6 +1564,7 @@ resource|db/erp/V31__stock_separation_lost.sql|4a451744f2d31e7e1a3179fecd81d60df
 resource|db/erp/V32__production_kit_correction_replaced.sql|59b7a498bc374c39c1ab03a129a4b1394e049b329d0e71c813800238a9fa0b67
 resource|db/erp/V33__outsourcing_close_lot_with_loss.sql|73127e6b30510dfb3153baac629e8cd36e79bbc99612741075a71233ef1c2b75
 resource|db/erp/V34__engineering_remove_publication.sql|c191b46a8f98c7baa0822674c3cda7ec901437006e73ccf59fb98194cc1a999c
+resource|db/erp/V35__productivity_add_machines.sql|8c2d34d645520e20f3c34a4d4a7cda621d54570dc1cdf1b9fb23fcfa5ace9791
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
@@ -1475,6 +1572,7 @@ resource|db/erp/V6__purchasing_add_material_price.sql|4a45b354a89544644e13e93e88
 resource|db/erp/V7__purchasing_copy_opening_cost.sql|3b2f4ecaa447a5d86b0df5b68c22e3cbf6582ffbe7dfc7f72c8a19012e4e7295
 resource|db/erp/V8__production_add_order_shortage.sql|664dc51ac7963cd68ee6ca1f1b4c816f0936f3de2f4e08b69dfe77f9e385276e
 resource|db/erp/V9__production_allow_signed_material_adjustment.sql|866df2ae9c00a2d5f35c009d5050114a2903d1bead10b361f2e914b4f5ca2852
+resource|db/platform/V10__access_add_team_schedule.sql|e9cc9459ced6dcfdc37d12d9c625c9cdc28db5248b61ef95b36d40361fb5d9a1
 resource|db/platform/V1__platform_baseline_tables.sql|6ac6eb890aa8c08fb080e9ac7925fa404cd6af154f2889f96fe96193adbb49a4
 resource|db/platform/V2__platform_baseline_views.sql|e05595a9e53c7fc91b1bd3ff7ff940bf89ce4fd7459146ceaef6d920a7e3994d
 resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea312f3bae550a9809890c6dc9ae6d8474836d7419

@@ -47,6 +47,10 @@ data class PieceLine(
      */
     fun minutesPerKit(): Map<String, BigDecimal> = routeMinutes(steps, stageMinutes, quantity.toBigDecimal(), cutCapacity(), minutesPerCut)
 
+    /** [minutesPerKit] por peça: o tempo da linha vale para as [quantity] peças do kit. */
+    fun minutesPerPiece(): Map<String, BigDecimal> =
+        minutesPerKit().mapValues { it.value.divide(quantity.toBigDecimal(), MathContext.DECIMAL128) }
+
     /** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça. */
     fun routed(): Boolean = steps.isNotEmpty()
 

@@ -17,4 +17,4 @@ Notação (lida pelo `scripts/behavior_map.py`): rota `` `GET /api/units/{plant}
 
 ## Arquivos
 
-[plataforma](plataforma.md) · [acesso](acesso.md) · [engenharia](engenharia.md) · [estoque](estoque.md) · [produção](producao.md) · [compras](compras.md) · [planejamento](planejamento.md) · [terceiros](terceiros.md) · [custos](custos.md) · [vendas](vendas.md) · [painel](painel.md)
+[plataforma](plataforma.md) · [acesso](acesso.md) · [engenharia](engenharia.md) · [estoque](estoque.md) · [produção](producao.md) · [compras](compras.md) · [planejamento](planejamento.md) · [terceiros](terceiros.md) · [custos](custos.md) · [vendas](vendas.md) · [painel](painel.md) · [produtividade](produtividade.md)

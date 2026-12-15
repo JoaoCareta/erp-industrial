@@ -21,6 +21,7 @@ import java.nio.file.Files
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
@@ -107,6 +108,7 @@ class DomainJsonContractTest {
             UUID::class to { name -> uuid("${name}true") to uuid("${name}false") },
             LocalDate::class to { _ -> LocalDate.of(2026, 11, 20) to LocalDate.of(2026, 11, 21) },
             LocalDateTime::class to { _ -> LocalDateTime.of(2026, 11, 20, 8, 30) to LocalDateTime.of(2026, 11, 21, 8, 30) },
+            LocalTime::class to { _ -> LocalTime.of(7, 0) to LocalTime.of(16, 30) },
             Instant::class to { _ -> Instant.parse("2026-11-20T11:30:00Z") to Instant.parse("2026-11-21T11:30:00Z") },
             ZoneId::class to { _ -> ZoneOffset.ofHours(-3) to ZoneOffset.ofHours(0) },
         )

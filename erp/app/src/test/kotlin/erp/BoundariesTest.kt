@@ -166,7 +166,10 @@ class BoundariesTest {
 
     companion object {
         private val contexts =
-            setOf("access", "costs", "dashboard", "engineering", "outsourcing", "planning", "production", "purchasing", "sales", "stock")
+            setOf(
+                "access", "costs", "dashboard", "engineering", "outsourcing", "planning", "production", "productivity", "purchasing",
+                "sales", "stock",
+            )
 
         private fun JavaClass.context() = packageName.split('.').getOrNull(1)?.takeIf { it in contexts }
 

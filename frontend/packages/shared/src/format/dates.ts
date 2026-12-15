@@ -26,8 +26,16 @@ export function currentWeek(timeZone: string, now = new Date()): { from: string;
   const end = new Date(todayIn(timeZone, now) + "T00:00:00Z");
   const start = new Date(end);
   start.setUTCDate(end.getUTCDate() - end.getUTCDay());
-  const civil = (date: Date) => date.toISOString().slice(0, ISO_DATE_LENGTH);
   return { from: civil(start), until: civil(end) };
+}
+
+const civil = (date: Date) => date.toISOString().slice(0, ISO_DATE_LENGTH);
+
+/** A data civil [days] dias antes de [day]. */
+export function daysBefore(day: string, days: number): string {
+  const date = new Date(day + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() - days);
+  return civil(date);
 }
 
 /** O servidor aceita no máximo 1 ano entre o início e o fim de um período (29/02 conta até 28/02 do ano seguinte). */
@@ -35,6 +43,12 @@ export function withinYear(from: string, until: string): boolean {
   const [year, month, day] = from.split("-");
   const limit = `${Number(year) + 1}-${month}-${month === "02" && day === "29" ? "28" : day}`;
   return until <= limit;
+}
+
+/** O que falta nas datas do período antes de consultar, ou nulo. */
+export function periodProblem(from: string, until: string): string | null {
+  if (!from || !until || from > until) return "Confira as datas do período.";
+  return withinYear(from, until) ? null : "O período máximo é de 1 ano.";
 }
 
 /** Semana ISO `semana/ano`. A semana pertence ao ano da sua quinta-feira. */

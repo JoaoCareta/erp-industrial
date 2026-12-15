@@ -27,7 +27,7 @@ JUNIT = re.compile(r"([\w$.]+)#(\w+)\(\)")
 # Pacote do dono (erp.<contexto>.…) → arquivo do mapa; o resto (a base comum, o Spring) é da plataforma.
 CONTEXTS = {"access": "acesso.md", "engineering": "engenharia.md", "stock": "estoque.md", "production": "producao.md",
             "purchasing": "compras.md", "planning": "planejamento.md", "outsourcing": "terceiros.md", "costs": "custos.md",
-            "sales": "vendas.md", "dashboard": "painel.md"}
+            "sales": "vendas.md", "dashboard": "painel.md", "productivity": "produtividade.md"}
 NEW_ROW = "| `{}` | **a descrever** | **a descrever** | **sem prova** |"
 NEW_ROWS = {"rota": ROUTES, "fato": FACTS}
 PORTRAIT = Path("erp/app/src/test/resources/contract/system-portrait.txt")

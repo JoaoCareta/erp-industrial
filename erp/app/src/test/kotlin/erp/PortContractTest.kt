@@ -3,6 +3,7 @@ package erp
 import erp.access.api.AccountNames
 import erp.access.api.PlantSector
 import erp.access.api.PlantSectors
+import erp.access.api.SectorHours
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.StockCatalog
@@ -18,6 +19,11 @@ import erp.production.api.MaterialCosts
 import erp.production.api.StageHourlyRates
 import erp.production.api.StageLocator
 import erp.production.api.StageTotals
+import erp.productivity.api.OrderSheet
+import erp.productivity.api.StageDone
+import erp.productivity.api.StageKey
+import erp.productivity.api.StageOutput
+import erp.productivity.api.StageTimes
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.shared.kernel.Actor
@@ -54,6 +60,7 @@ import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -96,6 +103,9 @@ class PortContractTest @Autowired constructor(
     private val pieceMovements: PieceMovements,
     private val db: JdbcTemplate,
     private val demand: PartDemand,
+    private val hours: SectorHours,
+    private val output: StageOutput,
+    private val times: StageTimes,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -284,6 +294,26 @@ class PortContractTest @Autowired constructor(
     @Test fun trustedIssuersIgnoreUnknownIssuers() = assertNull(issuers.jwks("https://desconhecido.example/realms/x"))
 
     @Test fun plantSectorsAreEmptyForANewPlant() = assertTrue(sectors.sectors(plant).isEmpty())
+
+    /** O setor sem horário em equipe nenhuma fica fora do mapa: a Produtividade pede o cadastro no lugar da porcentagem. */
+    @Test fun sectorsWithoutAScheduleHaveNoHours() {
+        val day = LocalDate.of(2026, 12, 7)
+        assertTrue(hours.minutes(plant, day, day).isEmpty())
+    }
+
+    /** Sem apontamento, a Produtividade não tem produção nem dia de trabalho na fábrica. */
+    @Test fun aPlantWithoutReportsHasNoOutput() {
+        val day = LocalDate.of(2026, 12, 7)
+        assertEquals(emptyList<StageDone>(), output.done(plant, day, day))
+        assertEquals(emptySet<LocalDate>(), output.activeDays(plant, day, day))
+    }
+
+    /** A versão que o grupo não tem fica fora do mapa, e a Produtividade conta as peças dela como sem tempo na ficha. */
+    @Test fun unknownVersionsHaveNoStageTimes() {
+        val group = GroupId("mundo-eduk")
+        assertEquals(emptyMap<StageKey, Quantity>(), times.minutes(group, emptySet()))
+        assertEquals(emptyMap<StageKey, Quantity>(), times.minutes(group, setOf(OrderSheet(UUID.randomUUID(), 1))))
+    }
 
     /** Volta ao 10/10, 7.2: a Engenharia oferece como etapa só o setor de produção; a marca chega pela porta. */
     @Test fun plantSectorsCarryTheProductionStepMark() {

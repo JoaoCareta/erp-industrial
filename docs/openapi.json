@@ -6203,6 +6203,166 @@
         }
       }
     },
+    "/api/units/{plant}/productivity": {
+      "get": {
+        "summary": "Produtividade por setor: o que foi produzido contra as horas das equipes no período",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "from", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Primeiro dia, no calendário da fábrica"},
+          {"name": "until", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Último dia, até 1 ano depois do primeiro"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProductivityReport"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão na fábrica"}
+        }
+      }
+    },
+    "/api/units/{plant}/productivity/machines": {
+      "get": {
+        "summary": "Máquinas e a situação das preventivas, nos setores que a pessoa alcança",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MachineBoard"}}}
+          },
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão na fábrica"}
+        }
+      }
+    },
+    "/api/units/{plant}/productivity/machines/{id}": {
+      "put": {
+        "summary": "Cadastra ou altera uma máquina; o id é a chave de repetição",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MachineInput"}}}
+        },
+        "responses": {
+          "204": {"description": "Operação confirmada"},
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão no setor da máquina"},
+          "404": {"description": "Máquina excluída"},
+          "409": {"description": "Nome já usado no setor"}
+        }
+      },
+      "delete": {
+        "summary": "Exclui uma máquina das listas; o histórico fica",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "204": {"description": "Operação confirmada"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão no setor da máquina"}
+        }
+      }
+    },
+    "/api/units/{plant}/productivity/machines/{id}/preventives/{preventive}": {
+      "put": {
+        "summary": "Cadastra ou altera uma preventiva da máquina; o id dela é a chave de repetição",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "preventive", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PreventiveInput"}}}
+        },
+        "responses": {
+          "204": {"description": "Operação confirmada"},
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão no setor da máquina"},
+          "404": {"description": "Máquina ou preventiva excluída"},
+          "409": {"description": "Serviço já cadastrado na máquina"}
+        }
+      },
+      "delete": {
+        "summary": "Exclui uma preventiva das listas; o histórico fica",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "preventive", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "204": {"description": "Operação confirmada"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão no setor da máquina"},
+          "404": {"description": "Máquina excluída"}
+        }
+      }
+    },
+    "/api/units/{plant}/productivity/maintenance": {
+      "get": {
+        "summary": "Manutenções do período, da mais recente para a mais antiga",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "from", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Primeiro dia"},
+          {"name": "until", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Último dia, até 1 ano depois do primeiro"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Cursor da próxima página"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MaintenancePage"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão na fábrica"}
+        }
+      }
+    },
+    "/api/units/{plant}/productivity/maintenance/{id}": {
+      "put": {
+        "summary": "Registra uma manutenção; o id é a chave de repetição",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MaintenanceInput"}}}
+        },
+        "responses": {
+          "204": {"description": "Operação confirmada"},
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão no setor da máquina"},
+          "404": {"description": "Máquina excluída"},
+          "409": {"description": "Chave de outra manutenção ou preventiva que a máquina não tem"}
+        }
+      }
+    },
+    "/api/units/{plant}/productivity/maintenance/{id}/reversal": {
+      "put": {
+        "summary": "Estorna uma manutenção: o tempo parada volta ao setor e a preventiva, à data anterior",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "204": {"description": "Operação confirmada"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem concessão no setor da máquina"},
+          "404": {"description": "Manutenção não encontrada"}
+        }
+      }
+    },
     "/api/units/{plant}/outsourcing/statement": {
       "get": {
         "summary": "Resumo por terceiro: o que foi e voltou e quanto pagar no período",
@@ -8117,6 +8277,11 @@
           "production.receive",
           "production.release",
           "production.report",
+          "productivity.machines",
+          "productivity.maintain",
+          "productivity.open",
+          "productivity.read",
+          "productivity.unit",
           "purchases.open",
           "purchases.read",
           "purchases.unit",
@@ -8170,6 +8335,9 @@
           "dashboard.data.costs",
           "dashboard.data.prices",
           "dashboard.data.people",
+          "productivity.open",
+          "productivity.maintain",
+          "productivity.machines",
           "planning.open",
           "planning.write",
           "outsourcing.open",
@@ -8257,7 +8425,7 @@
           },
           "bySector": {
             "type": "boolean",
-            "description": "O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade."
+            "description": "O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno, Produtividade); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade."
           }
         },
         "required": ["id", "name", "actions", "fields", "bySector"]
@@ -8329,6 +8497,37 @@
         },
         "required": ["name", "revision"]
       },
+      "TeamShift": {
+        "type": "object",
+        "description": "Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo é menor que o turno.",
+        "properties": {
+          "days": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "items": {"type": "integer", "minimum": 1, "maximum": 7},
+            "description": "Dias da semana: 1 é segunda e 7 é domingo. Um dia só pode estar em um horário."
+          },
+          "start": {"type": "string", "example": "07:00:00"},
+          "end": {"type": "string", "example": "17:00:00"},
+          "breakMinutes": {"type": "integer", "minimum": 0}
+        },
+        "required": ["days", "start", "end", "breakMinutes"]
+      },
+      "TeamSchedule": {
+        "type": "object",
+        "description": "O horário de trabalho da equipe de since em diante; os dias anteriores ficam com o horário que tinham.",
+        "properties": {
+          "since": {"type": "string", "format": "date", "description": "Até hoje, no dia da unidade."},
+          "stations": {"type": "integer", "minimum": 1, "maximum": 999, "description": "Postos ao mesmo tempo, que multiplicam as horas."},
+          "shifts": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TeamShift"},
+            "description": "Vazia, a equipe deixa de contar horas a partir de since."
+          }
+        },
+        "required": ["since", "stations", "shifts"]
+      },
       "DirectoryTeam": {
         "type": "object",
         "properties": {
@@ -8338,9 +8537,14 @@
           "revision": {"type": "integer", "minimum": 0},
           "rights": {"type": "array", "items": {"type": "string"}},
           "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
-          "memberNames": {"type": "array", "items": {"type": "string"}, "description": "Nomes dos integrantes, na ordem de memberIds."}
+          "memberNames": {"type": "array", "items": {"type": "string"}, "description": "Nomes dos integrantes, na ordem de memberIds."},
+          "schedule": {
+            "nullable": true,
+            "description": "O horário em vigor, ou nulo sem nenhum.",
+            "allOf": [{"$ref": "#/components/schemas/TeamSchedule"}]
+          }
         },
-        "required": ["id", "name", "sectorId", "revision", "rights", "memberIds", "memberNames"]
+        "required": ["id", "name", "sectorId", "revision", "rights", "memberIds", "memberNames", "schedule"]
       },
       "CreateDirectoryTeam": {
         "type": "object",
@@ -8349,7 +8553,12 @@
           "name": {"type": "string", "minLength": 1, "maxLength": 128},
           "sectorId": {"type": "string"},
           "rights": {"type": "array", "items": {"type": "string"}},
-          "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}}
+          "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+          "schedule": {
+            "nullable": true,
+            "description": "O horário de trabalho; ausente ou nulo, a equipe não conta horas.",
+            "allOf": [{"$ref": "#/components/schemas/TeamSchedule"}]
+          }
         },
         "required": ["name", "sectorId"]
       },
@@ -8360,7 +8569,12 @@
           "sectorId": {"type": "string"},
           "rights": {"type": "array", "items": {"type": "string"}},
           "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
-          "revision": {"type": "integer", "minimum": 0}
+          "revision": {"type": "integer", "minimum": 0},
+          "schedule": {
+            "nullable": true,
+            "description": "O horário novo, desde a data dele; ausente ou nulo mantém o atual.",
+            "allOf": [{"$ref": "#/components/schemas/TeamSchedule"}]
+          }
         },
         "required": ["name", "sectorId", "revision"]
       },
@@ -8540,6 +8754,133 @@
           "items",
           "next"
         ]
+      },
+      "ProductivityReport": {
+        "type": "object",
+        "description": "Uma linha por setor com horário, produção ou parada, só dos setores que a pessoa alcança",
+        "properties": {
+          "rows": {"type": "array", "items": {"$ref": "#/components/schemas/SectorProductivity"}},
+          "discountedDays": {
+            "type": "array",
+            "items": {"type": "string", "format": "date"},
+            "description": "Dias de trabalho sem nenhum apontamento na fábrica (feriado, recesso), que não contaram horas"
+          },
+          "today": {"type": "string", "format": "date", "description": "Dia corrente da fábrica"}
+        },
+        "required": ["rows", "discountedDays", "today"]
+      },
+      "SectorProductivity": {
+        "type": "object",
+        "description": "Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit",
+        "properties": {
+          "sectorId": {"type": ["string", "null"], "description": "Nulo na linha das etapas que já não têm setor"},
+          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
+          "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
+          "teamMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos de trabalho das equipes; nulo sem horário cadastrado"},
+          "stoppedMinutes": {"type": "integer", "format": "int64", "description": "Minutos de máquina parada, até as horas de cada dia"},
+          "availableMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos das equipes menos os de máquina parada"},
+          "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
+          "percent": {"type": ["integer", "null"], "format": "int64", "description": "Produzido ÷ disponível, em porcento; nulo sem horário ou sem hora disponível"},
+          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"},
+          "unscheduledDays": {"type": "integer", "format": "int32", "description": "Dias com apontamento na fábrica em que nenhuma equipe do setor tinha horário: o que ele fez neles entra sem horas"}
+        },
+        "required": ["sectorId", "sector", "good", "lost", "teamMinutes", "stoppedMinutes", "availableMinutes", "producedMinutes", "percent", "untimed", "unscheduledDays"]
+      },
+      "MachineBoard": {
+        "type": "object",
+        "properties": {
+          "machines": {"type": "array", "items": {"$ref": "#/components/schemas/Machine"}, "description": "Por nome"},
+          "sectors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+              "required": ["id", "name"]
+            },
+            "description": "Setores em que a pessoa cadastra máquinas"
+          },
+          "today": {"type": "string", "format": "date", "description": "Dia corrente da fábrica"}
+        },
+        "required": ["machines", "sectors", "today"]
+      },
+      "Machine": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string"},
+          "sectorId": {"type": ["string", "null"], "description": "Nulo quando o setor foi excluído"},
+          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "preventives": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/Preventive"},
+            "description": "Da que vence antes à que vence depois"
+          },
+          "canMaintain": {"type": "boolean", "description": "Quem consulta registra manutenção nela"},
+          "canEdit": {"type": "boolean", "description": "Quem consulta altera o cadastro dela"}
+        },
+        "required": ["id", "name", "sectorId", "sector", "preventives", "canMaintain", "canEdit"]
+      },
+      "Preventive": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "service": {"type": "string"},
+          "everyDays": {"type": "integer", "format": "int32"},
+          "informed": {"type": "string", "format": "date", "description": "Última vez informada no cadastro"},
+          "lastDone": {"type": "string", "format": "date", "description": "Última vez feita, pelo cadastro ou por uma manutenção não estornada"},
+          "next": {"type": "string", "format": "date", "description": "Quando vence"},
+          "dueIn": {"type": "integer", "format": "int64", "description": "Dias que faltam; negativo na vencida"}
+        },
+        "required": ["id", "service", "everyDays", "informed", "lastDone", "next", "dueIn"]
+      },
+      "MachineInput": {
+        "type": "object",
+        "properties": {"name": {"type": "string", "maxLength": 160}, "sectorId": {"type": "string"}},
+        "required": ["name", "sectorId"]
+      },
+      "PreventiveInput": {
+        "type": "object",
+        "properties": {
+          "service": {"type": "string", "maxLength": 160},
+          "everyDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 3650},
+          "lastDone": {"type": "string", "format": "date", "description": "Última vez feita, até hoje"}
+        },
+        "required": ["service", "everyDays", "lastDone"]
+      },
+      "MaintenanceInput": {
+        "type": "object",
+        "properties": {
+          "machineId": {"type": "string", "format": "uuid"},
+          "preventiveId": {"type": ["string", "null"], "format": "uuid", "description": "A preventiva feita; sem ela, é um conserto"},
+          "day": {"type": "string", "format": "date", "description": "Até hoje"},
+          "stoppedMinutes": {"type": "integer", "format": "int32", "minimum": 0, "maximum": 1440},
+          "note": {"type": "string", "maxLength": 500, "description": "O que foi feito"}
+        },
+        "required": ["machineId", "day", "stoppedMinutes", "note"]
+      },
+      "MaintenancePage": {
+        "type": "object",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Maintenance"}},
+          "next": {"type": ["string", "null"], "description": "Cursor da próxima página; nulo na última"}
+        },
+        "required": ["items", "next"]
+      },
+      "Maintenance": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "day": {"type": "string", "format": "date"},
+          "machine": {"type": "string", "description": "Nome da máquina, mesmo a excluída"},
+          "sectorId": {"type": "string", "description": "Setor que a máquina tinha"},
+          "service": {"type": ["string", "null"], "description": "Serviço da preventiva; nulo no conserto"},
+          "stoppedMinutes": {"type": "integer", "format": "int32"},
+          "note": {"type": "string"},
+          "reversed": {"type": "boolean"},
+          "canReverse": {"type": "boolean", "description": "Quem consulta ainda pode estorná-la"}
+        },
+        "required": ["id", "day", "machine", "sectorId", "service", "stoppedMinutes", "note", "reversed", "canReverse"]
       },
       "PartnerStatement": {
         "type": "object",

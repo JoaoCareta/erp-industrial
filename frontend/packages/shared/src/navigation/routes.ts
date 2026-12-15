@@ -6,6 +6,7 @@ export type Route =
   | { page: "team" }
   | { page: "access" }
   | { page: "dashboard" }
+  | { page: "productivity" }
   | { page: "costs" }
   | { page: "planning"; productId?: string; version?: number }
   | { page: "outsourcing"; lotId?: string }

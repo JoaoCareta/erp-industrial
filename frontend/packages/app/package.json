@@ -11,6 +11,7 @@
     "@erp/outsourcing": "*",
     "@erp/planning": "*",
     "@erp/production": "*",
+    "@erp/productivity": "*",
     "@erp/purchasing": "*",
     "@erp/sales": "*",
     "@erp/shared": "*",

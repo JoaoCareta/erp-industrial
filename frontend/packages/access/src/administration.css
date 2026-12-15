@@ -197,7 +197,23 @@
   flex: none;
   margin: 0;
 }
-.ua-form :is(.ua-check, .ua-checks label) {
+.ua-shift {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) 7.5rem 7.5rem 9rem auto;
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+.ua-shift-title {
+  color: var(--muted);
+}
+.ua-shift-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.8rem;
+  min-height: 2.65rem;
+}
+.ua-form :is(.ua-check, .ua-checks label, .ua-shift-days label) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -240,7 +256,17 @@
   color: #ffb7af;
   font-size: 0.9rem;
 }
+/* O campo de número já disse a faixa: a recusa ao salvar seria a mesma frase de novo. */
+.field-refusal + .ua-field-error {
+  display: none;
+}
 @media (max-width: 42rem) {
+  .ua-shift {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ua-shift > :first-child {
+    grid-column: 1/-1;
+  }
   .ua-directory {
     grid-template-columns: 1fr;
   }
@@ -259,6 +285,7 @@
   .ua-section button,
   .ua-form summary,
   .ua-checks label,
+  .ua-shift-days label,
   .ua-check {
     min-height: 44px;
   }

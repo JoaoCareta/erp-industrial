@@ -12,6 +12,8 @@ export const menu: Entry[] = [
   { page: "team", label: "Equipe", managed: "team.open", sectors: true },
   { page: "access", label: "Permissões", action: "access.operations", managed: "access.operations" },
   { page: "dashboard", label: "Painel do turno", action: "dashboard.read", managed: "dashboard.read" },
+  // A conta antiga não tem concessão de Produtividade: nela, só o administrador a alcança.
+  { page: "productivity", label: "Produtividade", action: "access.operations", managed: "productivity.open" },
   { page: "costs", label: "Custos e preços", action: "costs.read", managed: "costs.unit" },
   { page: "planning", label: "Planejamento", action: "planning.read", managed: "planning.unit" },
   { page: "outsourcing", label: "Terceiros", action: "outsourcing.read", managed: "outsourcing.unit" },

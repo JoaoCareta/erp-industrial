@@ -173,6 +173,8 @@ data class TeamInput(
     val memberIds: Set<UUID> = emptySet(),
     val revision: Int? = null,
     val id: UUID? = null,
+    /** O horário de trabalho; sem ele, o que a equipe já tem continua. */
+    val schedule: TeamSchedule? = null,
 ) {
     val trimmedName get() = name.trim()
 
@@ -209,10 +211,12 @@ data class AdminTeam(
     val memberIds: Set<UUID>,
     val revision: Int,
     val memberNames: List<String> = emptyList(),
+    /** O horário de trabalho em vigor; nulo na equipe que nunca teve um. */
+    val schedule: TeamSchedule? = null,
 ) {
     /** Uma criação repetida com a mesma ficha devolve a equipe já criada, desde que ela ainda não tenha sido editada. */
     fun replays(input: TeamInput) = revision == 1 && name == input.trimmedName && sectorId == input.sectorId &&
-        rights == input.rights && memberIds == input.memberIds
+        rights == input.rights && memberIds == input.memberIds && schedule == input.schedule
 
     /** Direitos da equipe expressos como regras do setor, para a trilha de auditoria. */
     fun asRules() = rights.map { PersonRule(it, sectorId, Decision.ALLOW) }

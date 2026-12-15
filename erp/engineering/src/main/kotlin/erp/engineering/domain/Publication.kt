@@ -95,6 +95,16 @@ data class PublicationSnapshot(
     }
 
     /**
+     * Os minutos de cada etapa pelos índices da OS (ADR 0021): os de uma peça, por peça da ficha, e, no fim, os de um kit no
+     * roteiro do produto. A linha do formato antigo guarda o tempo por kit, que se divide pelas peças por kit.
+     */
+    fun stepMinutes(): List<List<BigDecimal>> = sheet.pieces.map { piece ->
+        frozen(piece)?.sheet?.let { it.steps.timed(it.minutesPerPiece()) } ?: piece.steps.timed(piece.minutesPerPiece())
+    } + listOf(sheet.productSteps.map { it.minutes() })
+
+    private fun List<RouteStep>.timed(minutes: Map<String, BigDecimal>) = map { minutes.getValue(it.name) }
+
+    /**
      * Os materiais do kit (composição, 4.2): o consumo da ficha (itens diretos e materiais das etapas, na ordem de [materials])
      * mais a quantidade por kit × o insumo por peça de cada ficha congelada, somados por material, com a precisão cheia (a
      * placa entra como a fração das peças por placa).

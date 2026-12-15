@@ -55,6 +55,12 @@ class SubproductSheetTest {
     private fun snapshot(sheet: SubproductSheet, items: Map<UUID, Item> = found, subproducts: Set<UUID> = setOf(painted.id)) =
         SubproductSnapshot.of(painted, sheet, items, subproducts)
 
+    /** ADR 0021: na OS do subproduto há uma peça só, com os minutos por unidade de cada etapa. */
+    @Test fun eachStageHasTheMinutesOfOneUnit() {
+        val steps = sheet.copy(steps = listOf(RouteStep("Pintura"), RouteStep("Secagem")))
+        assertEquals(listOf(listOf("10".toBigDecimal(), BigDecimal.ZERO)), snapshot(steps).stepMinutes())
+    }
+
     /** ADR 0016: o tempo digitado tem no máximo duas casas; a ficha antiga segue válida. */
     @Test fun whatIsTypedInTheSubproductSheetTakesAtMostTwoPlaces() {
         assertSame(sheet, sheet.typed())

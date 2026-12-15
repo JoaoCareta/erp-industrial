@@ -8596,6 +8596,553 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/productivity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Produtividade por setor: o que foi produzido contra as horas das equipes no período */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Primeiro dia, no calendário da fábrica */
+                    from: string;
+                    /** @description Último dia, até 1 ano depois do primeiro */
+                    until: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductivityReport"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Máquinas e a situação das preventivas, nos setores que a pessoa alcança */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MachineBoard"];
+                    };
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/machines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cadastra ou altera uma máquina; o id é a chave de repetição */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MachineInput"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Máquina excluída */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Nome já usado no setor */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Exclui uma máquina das listas; o histórico fica */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/machines/{id}/preventives/{preventive}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cadastra ou altera uma preventiva da máquina; o id dela é a chave de repetição */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    preventive: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PreventiveInput"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Máquina ou preventiva excluída */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Serviço já cadastrado na máquina */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Exclui uma preventiva das listas; o histórico fica */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    preventive: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Máquina excluída */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manutenções do período, da mais recente para a mais antiga */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Primeiro dia */
+                    from: string;
+                    /** @description Último dia, até 1 ano depois do primeiro */
+                    until: string;
+                    /** @description Cursor da próxima página */
+                    after?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaintenancePage"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/maintenance/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Registra uma manutenção; o id é a chave de repetição */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MaintenanceInput"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Máquina excluída */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Chave de outra manutenção ou preventiva que a máquina não tem */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/productivity/maintenance/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Estorna uma manutenção: o tempo parada volta ao setor e a preventiva, à data anterior */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão no setor da máquina */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Manutenção não encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/outsourcing/statement": {
         parameters: {
             query?: never;
@@ -10544,12 +11091,12 @@ export interface components {
          * @description Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).
          * @enum {string}
          */
-        WorkAction: "access.operations" | "admin.open" | "admin.unit" | "board.open" | "board.report" | "board.reverse" | "board.unit" | "costs.open" | "costs.read" | "costs.simulate" | "costs.simulate.unit" | "costs.unit" | "costs.write" | "costs.write.unit" | "dashboard.data.costs" | "dashboard.data.management" | "dashboard.data.prices" | "dashboard.management" | "dashboard.open" | "dashboard.read" | "dashboard.unit" | "engineering.edit" | "engineering.open" | "engineering.publish" | "engineering.read" | "engineering.unit" | "orders.close" | "orders.correct" | "orders.correct.unit" | "orders.create" | "orders.data.costs" | "orders.open" | "orders.receive" | "orders.release" | "orders.unit" | "outsourcing.open" | "outsourcing.read" | "outsourcing.unit" | "outsourcing.write" | "outsourcing.write.unit" | "planning.open" | "planning.read" | "planning.unit" | "planning.write" | "production.close" | "production.correct" | "production.create" | "production.read" | "production.receive" | "production.release" | "production.report" | "purchases.open" | "purchases.read" | "purchases.unit" | "purchases.write" | "purchases.write.unit" | "sales.open" | "sales.read" | "sales.stock.unit" | "sales.unit" | "sales.write" | "sales.write.unit" | "stock.open" | "stock.read" | "stock.unit" | "stock.write" | "stock.write.unit" | "team.open" | "team.read" | "team.unit";
+        WorkAction: "access.operations" | "admin.open" | "admin.unit" | "board.open" | "board.report" | "board.reverse" | "board.unit" | "costs.open" | "costs.read" | "costs.simulate" | "costs.simulate.unit" | "costs.unit" | "costs.write" | "costs.write.unit" | "dashboard.data.costs" | "dashboard.data.management" | "dashboard.data.prices" | "dashboard.management" | "dashboard.open" | "dashboard.read" | "dashboard.unit" | "engineering.edit" | "engineering.open" | "engineering.publish" | "engineering.read" | "engineering.unit" | "orders.close" | "orders.correct" | "orders.correct.unit" | "orders.create" | "orders.data.costs" | "orders.open" | "orders.receive" | "orders.release" | "orders.unit" | "outsourcing.open" | "outsourcing.read" | "outsourcing.unit" | "outsourcing.write" | "outsourcing.write.unit" | "planning.open" | "planning.read" | "planning.unit" | "planning.write" | "production.close" | "production.correct" | "production.create" | "production.read" | "production.receive" | "production.release" | "production.report" | "productivity.machines" | "productivity.maintain" | "productivity.open" | "productivity.read" | "productivity.unit" | "purchases.open" | "purchases.read" | "purchases.unit" | "purchases.write" | "purchases.write.unit" | "sales.open" | "sales.read" | "sales.stock.unit" | "sales.unit" | "sales.write" | "sales.write.unit" | "stock.open" | "stock.read" | "stock.unit" | "stock.write" | "stock.write.unit" | "team.open" | "team.read" | "team.unit";
         /**
          * @description Chave do catálogo de permissões: `<módulo>.<ação>` ou `<módulo>.data.<campo>`.
          * @enum {string}
          */
-        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.reverse" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
+        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.reverse" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "productivity.open" | "productivity.maintain" | "productivity.machines" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
         /**
          * @description Operação que a tela de administração oferece.
          * @enum {string}
@@ -10582,7 +11129,7 @@ export interface components {
                 /** @description As caixas do mesmo módulo que a permissão exige para valer: o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque), os campos do módulo. A tela as marca junto, e o servidor recusa o perfil, a equipe ou a regra pessoal sem elas. */
                 requires: components["schemas"]["PermissionKey"][];
             }[];
-            /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
+            /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno, Produtividade); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
             bySector: boolean;
         };
         DirectoryPerson: {
@@ -10649,6 +11196,28 @@ export interface components {
             profileId?: string | null;
             revision: number;
         };
+        /** @description Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo é menor que o turno. */
+        TeamShift: {
+            /** @description Dias da semana: 1 é segunda e 7 é domingo. Um dia só pode estar em um horário. */
+            days: number[];
+            /** @example 07:00:00 */
+            start: string;
+            /** @example 17:00:00 */
+            end: string;
+            breakMinutes: number;
+        };
+        /** @description O horário de trabalho da equipe de since em diante; os dias anteriores ficam com o horário que tinham. */
+        TeamSchedule: {
+            /**
+             * Format: date
+             * @description Até hoje, no dia da unidade.
+             */
+            since: string;
+            /** @description Postos ao mesmo tempo, que multiplicam as horas. */
+            stations: number;
+            /** @description Vazia, a equipe deixa de contar horas a partir de since. */
+            shifts: components["schemas"]["TeamShift"][];
+        };
         DirectoryTeam: {
             /** Format: uuid */
             id: string;
@@ -10659,6 +11228,8 @@ export interface components {
             memberIds: string[];
             /** @description Nomes dos integrantes, na ordem de memberIds. */
             memberNames: string[];
+            /** @description O horário em vigor, ou nulo sem nenhum. */
+            schedule: components["schemas"]["TeamSchedule"] | null;
         };
         CreateDirectoryTeam: {
             /** Format: uuid */
@@ -10667,6 +11238,8 @@ export interface components {
             sectorId: string;
             rights?: string[];
             memberIds?: string[];
+            /** @description O horário de trabalho; ausente ou nulo, a equipe não conta horas. */
+            schedule?: components["schemas"]["TeamSchedule"] | null;
         };
         UpdateDirectoryTeam: {
             name: string;
@@ -10674,6 +11247,8 @@ export interface components {
             rights?: string[];
             memberIds?: string[];
             revision: number;
+            /** @description O horário novo, desde a data dele; ausente ou nulo mantém o atual. */
+            schedule?: components["schemas"]["TeamSchedule"] | null;
         };
         DirectoryProfile: {
             /** Format: uuid */
@@ -10779,6 +11354,180 @@ export interface components {
         ShipmentPage: {
             items: components["schemas"]["Shipment"][];
             next: string | null;
+        };
+        /** @description Uma linha por setor com horário, produção ou parada, só dos setores que a pessoa alcança */
+        ProductivityReport: {
+            rows: components["schemas"]["SectorProductivity"][];
+            /** @description Dias de trabalho sem nenhum apontamento na fábrica (feriado, recesso), que não contaram horas */
+            discountedDays: string[];
+            /**
+             * Format: date
+             * @description Dia corrente da fábrica
+             */
+            today: string;
+        };
+        /** @description Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit */
+        SectorProductivity: {
+            /** @description Nulo na linha das etapas que já não têm setor */
+            sectorId: string | null;
+            /** @description Nome do setor */
+            sector: string | null;
+            /**
+             * Format: int64
+             * @description Peças boas, com o excedente
+             */
+            good: number;
+            /**
+             * Format: int64
+             * @description Peças perdidas, com as do excedente
+             */
+            lost: number;
+            /**
+             * Format: int64
+             * @description Minutos de trabalho das equipes; nulo sem horário cadastrado
+             */
+            teamMinutes: number | null;
+            /**
+             * Format: int64
+             * @description Minutos de máquina parada, até as horas de cada dia
+             */
+            stoppedMinutes: number;
+            /**
+             * Format: int64
+             * @description Minutos das equipes menos os de máquina parada
+             */
+            availableMinutes: number | null;
+            /**
+             * Format: int64
+             * @description Peças boas × minutos da etapa na versão da OS
+             */
+            producedMinutes: number;
+            /**
+             * Format: int64
+             * @description Produzido ÷ disponível, em porcento; nulo sem horário ou sem hora disponível
+             */
+            percent: number | null;
+            /**
+             * Format: int64
+             * @description Peças boas de etapas sem minutos na ficha, fora do produzido
+             */
+            untimed: number;
+            /**
+             * Format: int32
+             * @description Dias com apontamento na fábrica em que nenhuma equipe do setor tinha horário: o que ele fez neles entra sem horas
+             */
+            unscheduledDays: number;
+        };
+        MachineBoard: {
+            /** @description Por nome */
+            machines: components["schemas"]["Machine"][];
+            /** @description Setores em que a pessoa cadastra máquinas */
+            sectors: {
+                id: string;
+                name: string;
+            }[];
+            /**
+             * Format: date
+             * @description Dia corrente da fábrica
+             */
+            today: string;
+        };
+        Machine: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Nulo quando o setor foi excluído */
+            sectorId: string | null;
+            /** @description Nome do setor */
+            sector: string | null;
+            /** @description Da que vence antes à que vence depois */
+            preventives: components["schemas"]["Preventive"][];
+            /** @description Quem consulta registra manutenção nela */
+            canMaintain: boolean;
+            /** @description Quem consulta altera o cadastro dela */
+            canEdit: boolean;
+        };
+        Preventive: {
+            /** Format: uuid */
+            id: string;
+            service: string;
+            /** Format: int32 */
+            everyDays: number;
+            /**
+             * Format: date
+             * @description Última vez informada no cadastro
+             */
+            informed: string;
+            /**
+             * Format: date
+             * @description Última vez feita, pelo cadastro ou por uma manutenção não estornada
+             */
+            lastDone: string;
+            /**
+             * Format: date
+             * @description Quando vence
+             */
+            next: string;
+            /**
+             * Format: int64
+             * @description Dias que faltam; negativo na vencida
+             */
+            dueIn: number;
+        };
+        MachineInput: {
+            name: string;
+            sectorId: string;
+        };
+        PreventiveInput: {
+            service: string;
+            /** Format: int32 */
+            everyDays: number;
+            /**
+             * Format: date
+             * @description Última vez feita, até hoje
+             */
+            lastDone: string;
+        };
+        MaintenanceInput: {
+            /** Format: uuid */
+            machineId: string;
+            /**
+             * Format: uuid
+             * @description A preventiva feita; sem ela, é um conserto
+             */
+            preventiveId?: string | null;
+            /**
+             * Format: date
+             * @description Até hoje
+             */
+            day: string;
+            /** Format: int32 */
+            stoppedMinutes: number;
+            /** @description O que foi feito */
+            note: string;
+        };
+        MaintenancePage: {
+            items: components["schemas"]["Maintenance"][];
+            /** @description Cursor da próxima página; nulo na última */
+            next: string | null;
+        };
+        Maintenance: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            day: string;
+            /** @description Nome da máquina, mesmo a excluída */
+            machine: string;
+            /** @description Setor que a máquina tinha */
+            sectorId: string;
+            /** @description Serviço da preventiva; nulo no conserto */
+            service: string | null;
+            /** Format: int32 */
+            stoppedMinutes: number;
+            note: string;
+            reversed: boolean;
+            /** @description Quem consulta ainda pode estorná-la */
+            canReverse: boolean;
         };
         /** @description Uma linha por terceiro com lote no período ou com serviço em aberto hoje, e o total de todos */
         PartnerStatement: {

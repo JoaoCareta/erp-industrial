@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { todayIn, withinYear } from "@erp/shared/format/dates";
+import { periodProblem, todayIn } from "@erp/shared/format/dates";
 import { useLiveRefresh } from "@erp/shared/reads/useLiveRefresh";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
+import { PeriodFields } from "@erp/shared/ui/PeriodFields";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { dashboardAccess } from "../domain/access";
 import type { ShiftEvent } from "../domain/indicators";
@@ -48,9 +49,6 @@ function Management({ metrics, query, refresh, waiting }: Readonly<ManagementPro
   );
 }
 
-/** O que falta nas datas antes de consultar. */
-const periodProblem = (ordered: boolean) => (ordered ? "O período máximo é de 1 ano." : "Confira as datas do período.");
-
 /**
  * Painel do turno: situação atual e movimentos do período no calendário da fábrica. Revalida a cada
  * avanço da revisão da fábrica, no foco, ao voltar à aba e a cada 30 s com a aba visível.
@@ -59,18 +57,16 @@ export function ShiftDashboard() {
   const api = useApi();
   const { plant } = usePlantSession();
   const timeZone = useTimeZone();
-  const [from, setFrom] = useState(() => todayIn(timeZone));
-  const [until, setUntil] = useState(() => todayIn(timeZone));
+  const [period, setPeriod] = useState(() => ({ from: todayIn(timeZone), until: todayIn(timeZone) }));
   const { revision: refresh, refresh: update } = useLiveRefresh(REFRESH_MS);
   const { whole, metrics: visible, periodNotice } = dashboardAccess(plant);
   const crowded = useDashboardChanges(api, update, whole);
-  const ordered = Boolean(from && until && from <= until);
-  const valid = ordered && withinYear(from, until);
-  const query = new URLSearchParams({ from, until }).toString();
-  const result = useRead<ShiftEvent[]>(api, valid && !periodNotice ? "dashboard?" + query : null, refresh);
+  const problem = periodProblem(period.from, period.until);
+  const query = new URLSearchParams(period).toString();
+  const result = useRead<ShiftEvent[]>(api, problem || periodNotice ? null : "dashboard?" + query, refresh);
   // O período que o servidor recusa (fora de 2000 a 2100) mostra o motivo junto das datas; o painel fica de pé. As datas
   // ficam marcadas e a Gestão diz que espera um período válido, em vez de sumir (Terceiro dia, T1-14).
-  const notice = valid ? result.refusal : periodProblem(ordered);
+  const notice = problem ?? result.refusal;
   return (
     <div className="shift-dashboard">
       <div className="shift-title">
@@ -84,29 +80,7 @@ export function ShiftDashboard() {
         <p>{periodNotice}</p>
       ) : (
         <>
-          <div className="shift-dates">
-            <label>
-              Início do período{" "}
-              <input
-                type="date"
-                value={from}
-                aria-invalid={Boolean(notice)}
-                onInput={(e) => setFrom(e.currentTarget.value)}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </label>
-            <label>
-              Fim do período{" "}
-              <input
-                type="date"
-                value={until}
-                aria-invalid={Boolean(notice)}
-                onInput={(e) => setUntil(e.currentTarget.value)}
-                onChange={(e) => setUntil(e.target.value)}
-              />
-            </label>
-            <span>Calendário da fábrica · {timeZone}</span>
-          </div>
+          <PeriodFields {...period} set={setPeriod} invalid={Boolean(notice)} />
           {notice ? (
             <p role={result.refusal ? "alert" : undefined}>{notice}</p>
           ) : (
