@@ -50,7 +50,8 @@
   flex-basis: 100%;
   margin: 0;
 }
-.productivity .entry-form select {
+/* O nome comprido de uma máquina não toma a linha dos outros campos. */
+.productivity .entry-form label:has(> select) {
   max-width: min(100%, 24rem);
 }
 .productivity .entry-form label {
