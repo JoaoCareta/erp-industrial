@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { INT_MAX } from "@erp/shared/commands/intent";
 import { keyed } from "@erp/shared/ui/keyed";
 import { cycleStages, validLot, type CyclePiece, type CycleRow, type CycleStage } from "../domain/cyclePlan";
@@ -17,10 +17,10 @@ function Row({
         {piece.name}
         <small> · {time}</small>
       </th>
-      <td>{perCycle}</td>
+      <td>{format.format(perCycle)}</td>
       <td>{format.format(minutesPerCycle)}</td>
-      <td>{String(required)}</td>
-      <td>{String(cycles)}</td>
+      <td>{format.format(required)}</td>
+      <td>{format.format(cycles)}</td>
       <td>{format.format((minutesPerCycle * piece.quantity) / perCycle)}</td>
       <td>{format.format(minutes)}</td>
     </tr>
@@ -28,11 +28,13 @@ function Row({
 }
 
 function Load({ stage: { step, rows, minutes, outside } }: Readonly<{ stage: CycleStage }>) {
+  // O título fica fora da caixa que rola, para quebrar linha no celular.
+  const title = useId();
   return (
     <>
+      <h4 id={title}>{step} · carga por ciclo da ficha publicada</h4>
       <div className="industrial-table">
-        <table>
-          <caption>{step} · carga por ciclo da ficha publicada</caption>
+        <table aria-labelledby={title}>
           <thead>
             <tr>
               {columns.map((h) => (

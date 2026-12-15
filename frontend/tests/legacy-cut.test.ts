@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { currentPart, currentProduct } from "../packages/engineering/src/domain/legacyCut";
+import { currentPart, currentProduct, withKitQuantity } from "../packages/engineering/src/domain/legacyCut";
 import type { PublishedPart } from "../packages/engineering/src/domain/part";
 import type { PublishedPiece, RouteStep, Snapshot } from "../packages/engineering/src/domain/sheet";
 
@@ -75,6 +75,17 @@ describe("o corte a laser das fichas antigas", () => {
       "Pintura",
       { name: "Corte", parameters: [time(3, 5)] },
     ]);
+  });
+
+  test("com outra quantidade por kit o ciclo tem as mesmas peças; o tempo por kit e a quantidade vazia ficam como estão", () => {
+    const own = { kind: "time" as const, name: "Montagem", minutes: 2 };
+    const steps = [{ name: STEP, parameters: [time(1.1, 4) as typeof own, own] }, { name: "Dobra" }];
+    const cycles = (from: number, to: number) => withKitQuantity(steps, from, to)[0].parameters;
+    expect(cycles(2, 4)).toEqual([time(1.1, 2), own]);
+    expect(cycles(2, 3)).toEqual([time(3.3, 8), own]);
+    expect(cycles(2, 0)).toEqual([time(1.1, 4), own]);
+    expect(cycles(0, 2)).toEqual([time(1.1, 4), own]);
+    expect(withKitQuantity(steps, 2, 4)[1]).toEqual({ name: "Dobra" });
   });
 
   test("o minuto antigo da etapa de corte sai com o bloco completo e fica sem ele", () => {

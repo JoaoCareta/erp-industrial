@@ -1,5 +1,6 @@
 import React from "react";
 import { decimalFromNumber } from "@erp/shared/domain/decimal";
+import { timeName } from "@erp/shared/domain/parameters";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { itemsOf, type Catalog, type Kind } from "../domain/catalog";
 import {
@@ -11,7 +12,7 @@ import {
   type PublishedSubproduct,
   type SubproductSnapshot,
 } from "../domain/subproduct";
-import { minutesText } from "../domain/cycle";
+import { minutesText, timeText } from "../domain/cycle";
 import { normalizeSteps, stepMinutes } from "../domain/sheet";
 import { ItemSheetPage } from "./ItemSheetPage";
 import { SubproductEditor } from "./SubproductEditor";
@@ -46,6 +47,15 @@ function PublishedSubproduct({ view }: Readonly<{ view: SubproductSnapshot }>) {
         {steps.map((step) => (
           <li key={step.name}>
             {step.name} · {minutesText(stepMinutes(step))}
+            {step.parameters?.map(
+              (p) =>
+                (p.every ?? 1) > 1 && (
+                  <small key={p.name}>
+                    {" "}
+                    · {timeName(p.name)} {timeText(p, "unidade")}
+                  </small>
+                ),
+            )}
           </li>
         ))}
       </ul>

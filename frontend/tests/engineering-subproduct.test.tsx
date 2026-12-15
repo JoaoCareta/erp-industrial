@@ -156,6 +156,14 @@ test("a matéria-prima do subproduto escolhe a etapa em que é consumida", async
   expect(body.materials).toEqual([{ materialId: "tinta", unitId: "l", perUnit: 1, step: "Pintura" }]);
 });
 
+test("a versão publicada diz o ciclo digitado ao lado dos minutos por unidade", async () => {
+  const time = { kind: "time", name: "Tempo de corte", minutes: 120, every: 474 };
+  const cut = { ...snapshot, sheet: { ...snapshot.sheet, steps: [{ name: "Corte", parameters: [time] }] } };
+  await openSubproduct([1], ["engineering.open"], { "subproducts/pintada/versions/1": cut });
+  const line = within(screen.getByRole("article")).getByText(/^Corte · /);
+  expect(line.textContent).toBe("Corte · 0,253165 min · Tempo de corte 120 min a cada 474 unidades");
+});
+
 test("a versão publicada mostra a composição e o custo por unidade a quem vê custos", async () => {
   const { api } = await openSubproduct(
     [1],

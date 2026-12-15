@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -15,6 +15,7 @@ import {
   type MaterialLine,
   type Piece,
 } from "../domain/sheet";
+import { withKitQuantity } from "../domain/legacyCut";
 import "../engineering.css";
 import { PieceRouteFields } from "./PieceRouteFields";
 
@@ -59,6 +60,17 @@ function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace
  */
 export function SheetLineFields({ item, legend, all, focus, replace, remove, onCatalog }: Readonly<Props>) {
   const piece = isPiece(item);
+  // A linha antiga antes de mexer na quantidade: cada tecla refaz os ciclos a partir dela, sem acumular a conta.
+  const origin = useRef<Piece | null>(null);
+  const requantify = (next: Piece | MaterialLine) => {
+    if (!isPiece(item) || !isPiece(next) || !isRouted(item)) return replace(next);
+    const { steps, quantity } = (origin.current ??= item);
+    replace({ ...next, steps: withKitQuantity(steps, quantity, next.quantity) });
+  };
+  const reroute = (next: Piece) => {
+    origin.current = null;
+    replace(lineRoute(next));
+  };
   return (
     <fieldset>
       <legend>{legend}</legend>
@@ -90,17 +102,12 @@ export function SheetLineFields({ item, legend, all, focus, replace, remove, onC
           open: () => onCatalog(piece ? "part" : "material"),
         }}
       />
-      <QuantityInput item={item} replace={replace} />
+      <QuantityInput item={item} replace={requantify} />
       {piece ? (
         isRouted(item) && (
           <>
-            <p>Os tempos desta linha são por kit: se mudar a quantidade por kit, confira-os.</p>
-            <PieceRouteFields
-              piece={item}
-              update={(next) => replace(lineRoute(next))}
-              all={all}
-              onCatalog={onCatalog}
-            />
+            <p>Ao mudar a quantidade por kit, o tempo “a cada” se refaz; os outros tempos são por kit: confira-os.</p>
+            <PieceRouteFields piece={item} update={reroute} all={all} onCatalog={onCatalog} />
           </>
         )
       ) : (

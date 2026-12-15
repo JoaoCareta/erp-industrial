@@ -377,7 +377,9 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e grava o cort
   expect(stepNames()).toEqual(["corte", "Pintura"]);
   expect(card("corte").getByText("Tempo de corte · Tempo · 3 min a cada 4 kits")).toBeTruthy();
   expect(
-    piece().getByText("Os tempos desta linha são por kit: se mudar a quantidade por kit, confira-os."),
+    piece().getByText(
+      "Ao mudar a quantidade por kit, o tempo “a cada” se refaz; os outros tempos são por kit: confira-os.",
+    ),
   ).toBeTruthy();
   fireEvent.change(card("Pintura").getByLabelText("Secagem (min)"), { target: { value: "3" } });
   await act(async () => {
@@ -394,6 +396,23 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e grava o cort
     materials: [savedMaterial],
     productSteps: [],
   });
+});
+
+test("mudar a quantidade por kit da linha antiga refaz o ciclo com as mesmas peças, sem acumular o que se digita", async () => {
+  await openProduct(true, routed.slice(0, 1));
+  const cycleAt = (quantity: string) => {
+    fireEvent.change(piece().getByLabelText("Quantidade por kit"), { target: { value: quantity } });
+    return card("corte").getByText(/^Tempo de corte · Tempo/).textContent;
+  };
+  expect(cycleAt("")).toBe("Tempo de corte · Tempo · 3 min a cada 4 kits");
+  expect(cycleAt("4")).toBe("Tempo de corte · Tempo · 3 min a cada 2 kits");
+  // 8 peças por ciclo não dividem por 3: os minutos é que se multiplicam.
+  expect(cycleAt("3")).toBe("Tempo de corte · Tempo · 9 min a cada 8 kits");
+  expect(cycleAt("2")).toBe("Tempo de corte · Tempo · 3 min a cada 4 kits");
+  // Mexer no roteiro vale dali em diante: o ciclo de 3 por kit, já digitado, é o ponto de partida.
+  cycleAt("4");
+  fireEvent.click(piece().getByRole("checkbox", { name: "Pintura" }));
+  expect(cycleAt("1")).toBe("Tempo de corte · Tempo · 3 min a cada 8 kits");
 });
 
 /**

@@ -1,3 +1,4 @@
+import { typedNumber } from "@erp/shared/domain/decimal";
 import type { PublishedPart } from "./part";
 import { isRouted, stepName, type RouteStep, type Snapshot, type StepParameter, type StoredStep } from "./sheet";
 
@@ -28,11 +29,19 @@ const numbers = (values: [name: string, value: number | null | undefined][]): St
   values.flatMap(([name, value]) => (value ? [{ kind: "number", name, value }] : []));
 
 /** O ciclo em unidades da ficha: 98 peças a 2 por kit são 49 kits; se não dividem, os minutos é que se multiplicam. */
-function cutTime(minutes: number, pieces: number, quantity: number): StepParameter {
-  const cycle =
-    pieces % quantity === 0 ? { minutes, every: pieces / quantity } : { minutes: minutes * quantity, every: pieces };
-  return { kind: "time", name: "Tempo de corte", ...cycle };
-}
+const cycleOf = (minutes: number, pieces: number, quantity: number) =>
+  pieces % quantity === 0
+    ? { minutes, every: pieces / quantity }
+    : { minutes: typedNumber(minutes * quantity), every: pieces };
+
+/** O roteiro da linha antiga com [to] peças por kit no lugar de [from]: cada ciclo continua com as mesmas peças. */
+export const withKitQuantity = (steps: RouteStep[], from: number, to: number): RouteStep[] =>
+  steps.map((step) => ({
+    ...step,
+    parameters: step.parameters?.map((p) =>
+      p.minutes && p.every && from && to ? { ...p, ...cycleOf(p.minutes, p.every * from, to) } : p,
+    ),
+  }));
 
 const nameKey = (parameter: StepParameter) => parameter.name.toLocaleLowerCase("pt-BR");
 
@@ -49,7 +58,10 @@ function withBlock(stored: StoredStep, block: StepParameter[]): RouteStep {
 function currentRoute<T extends LegacyRoute>(route: T, quantity: number) {
   const { thicknessMm, piecesPerPlate, piecesPerCut, minutesPerCut, ...kept } = route;
   const pieces = piecesPerPlate ? piecesPerPlate * PLATES_PER_CUT : piecesPerCut;
-  const cycle = minutesPerCut && pieces ? cutTime(minutesPerCut, pieces, quantity) : undefined;
+  const cycle: StepParameter | undefined =
+    minutesPerCut && pieces
+      ? { kind: "time", name: "Tempo de corte", ...cycleOf(minutesPerCut, pieces, quantity) }
+      : undefined;
   // Só os minutos ou só as peças nunca fizeram conta: ficam guardados como número.
   const loose = numbers([
     ["Minutos por corte", minutesPerCut],
