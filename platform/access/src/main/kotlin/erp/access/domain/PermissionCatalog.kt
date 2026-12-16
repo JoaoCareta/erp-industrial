@@ -54,6 +54,7 @@ private val SECTOR_KEYS = SECTOR_OPENS + setOf(
     Permission.TEAM_PEOPLE,
     Permission.PRODUCTIVITY_MAINTAIN,
     Permission.PRODUCTIVITY_MACHINES,
+    Permission.PRODUCTIVITY_PEOPLE,
 )
 
 /**
@@ -138,7 +139,7 @@ object PermissionCatalog {
         ),
         module(
             "Produtividade",
-            emptyList(),
+            listOf(Permission.PRODUCTIVITY_PEOPLE),
             Permission.PRODUCTIVITY_OPEN to "Consultar",
             Permission.PRODUCTIVITY_MAINTAIN to "Registrar manutenção",
             Permission.PRODUCTIVITY_MACHINES to "Cadastrar máquinas",

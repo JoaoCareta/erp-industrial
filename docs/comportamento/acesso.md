@@ -115,7 +115,7 @@ Ação: `<módulo>.<ação>`; campo protegido: `<módulo>.data.<campo>`. Rótulo
 | Custos e preços | `costs.open` Consultar, `costs.simulate` Simular custos e preços, `costs.write` Editar canais, taxas e preços | `costs.data.costs`, `costs.data.prices`, `costs.data.margin` |
 | Equipe | `team.open` Consultar integrantes (exige `team.data.people`, e o campo exige a consulta: o par se marca junto, terceiro dia, Q2-08) | `team.data.people` |
 | Painel do turno | `dashboard.open` Consultar painel | `dashboard.data.management`, `dashboard.data.costs`, `dashboard.data.prices`, `dashboard.data.people` |
-| Produtividade | `productivity.open` Consultar, `productivity.maintain` Registrar manutenção, `productivity.machines` Cadastrar máquinas (as três valem num setor, `PermissionRulesTest#onlySomePermissionsHoldInASector()`) | — |
+| Produtividade | `productivity.open` Consultar, `productivity.maintain` Registrar manutenção, `productivity.machines` Cadastrar máquinas (valem num setor, como o campo, `PermissionRulesTest#onlySomePermissionsHoldInASector()`) | `productivity.data.people` (quem apontou o quê; ninguém além do administrador a tem sem marcar, `PermissionRulesTest#theNamesInProductivityNeedTheirOwnBox()`) |
 | Planejamento | `planning.open` Consultar, `planning.write` Separar peças para montagem | — |
 | Terceiros | `outsourcing.open` Consultar remessas, `outsourcing.write` Movimentar remessas | `outsourcing.data.costs`, `outsourcing.data.prices` |
 | Compras | `purchases.open` Consultar, `purchases.write` Registrar compras | `purchases.data.prices` |

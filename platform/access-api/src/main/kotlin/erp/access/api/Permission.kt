@@ -44,6 +44,7 @@ enum class Permission(override val key: String) : Keyed {
     PRODUCTIVITY_OPEN("productivity.open"),
     PRODUCTIVITY_MAINTAIN("productivity.maintain"),
     PRODUCTIVITY_MACHINES("productivity.machines"),
+    PRODUCTIVITY_PEOPLE("productivity.data.people"),
 
     PLANNING_OPEN("planning.open"),
     PLANNING_WRITE("planning.write"),
