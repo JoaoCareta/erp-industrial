@@ -3,6 +3,8 @@ import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { Item } from "../domain/catalog";
+import type { Filled } from "../domain/filled";
+import { DraftNotice } from "./DraftNotice";
 import { RemovalOutcome } from "./RemovalOutcome";
 import { RemoveVersion } from "./RemoveVersion";
 import { SheetForm } from "./SheetForm";
@@ -20,12 +22,14 @@ type Props<E, S, V extends { version: number; sheet: S }> = {
   removal: (version: number) => string;
   /** A versão consultada ([ItemSheet.view]), mostrada enquanto nenhuma ficha está em edição. */
   published: React.ReactNode;
+  /** O que uma ficha tem preenchido, para o aviso do rascunho salvo. */
+  filled: (sheet: E) => Filled;
   /** Os campos da ficha em edição ([ItemSheet.sheet]). */
   fields: React.ReactNode;
 };
 type Body<E, S, V extends { version: number; sheet: S }> = Pick<
   Props<E, S, V>,
-  "owners" | "per" | "state" | "published" | "fields" | "removal"
+  "owners" | "per" | "state" | "published" | "filled" | "fields" | "removal"
 >;
 
 /** Fora da edição: a confirmação da publicação e a versão consultada; a mais recente mostra o custo. */
@@ -72,7 +76,7 @@ function ItemActions<E, S, V extends { version: number; sheet: S }>(
 
 /** Versões, consulta, custo calculado e edição da ficha do cadastro escolhido. */
 function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Readonly<Body<E, S, V>>) {
-  const { per, state, published, fields } = props;
+  const { per, state, published, filled, fields } = props;
   const canEdit = usePermission("engineering.edit");
   const canPublish = usePermission("engineering.publish");
   const { item, sheet, view, draft } = state;
@@ -88,6 +92,7 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
       <RemovalOutcome outcome={state.removed} />
       <ItemPublished per={per} state={state} published={published} />
       {canEdit && <ItemActions {...props} />}
+      {canEdit && sheet && draft && <DraftNotice savedAt={draft.savedAt} filled={filled(draft.saved)} />}
       {canEdit && sheet && (
         <SheetForm
           canPublish={canPublish}

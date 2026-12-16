@@ -120,6 +120,7 @@ class PartSheetFlowTest @Autowired constructor(
         assertEquals(2, saved.revision)
         refused(put("$path/drafts/${created.id}", edit(1, sheet)), 409, "O rascunho foi alterado ou já publicado")
         val open = read("$path/draft")["draft"]
+        assertFalse(read("$path/draft")["savedAt"].isNull)
         assertEquals(created.id.toString(), open["id"].stringValue())
         val (board, drop) = open["sheet"]["inputs"].toList()
         assertEquals(listOf(33, 2), listOf("piecesPerUnit", "unitsPerCycle").map { board[it].intValue() })

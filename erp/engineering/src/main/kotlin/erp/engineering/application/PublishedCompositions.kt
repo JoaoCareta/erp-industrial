@@ -81,7 +81,7 @@ class PublishedCompositions(
     }
 
     private fun SubproductSnapshot.composition(item: UUID, version: Int?): ItemComposition {
-        val inputs = sheet.materials.zip(materials) { line, names -> input(names, line.materialId, line.unitId, line.perUnit) }
+        val inputs = sheet.materials.zip(materials) { line, names -> input(names, line.materialId, line.unitId, line.consumed()) }
         return ItemComposition(item, version, inputs, sheet.minutesPerUnit().mapValues { Quantity.of(it.value) })
     }
 

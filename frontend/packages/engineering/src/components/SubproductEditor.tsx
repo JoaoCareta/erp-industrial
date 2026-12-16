@@ -1,20 +1,21 @@
 import React from "react";
-import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
-import { moneyText } from "@erp/shared/format/money";
-import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { itemsOf, type Catalog, type Kind } from "../domain/catalog";
+import type { Words } from "../domain/cycle";
 import { blankSubproductLine, materialStep, type EditableSubproduct, type SubproductLine } from "../domain/subproduct";
 import "../engineering.css";
+import { MaterialAmount } from "./MaterialAmount";
 import { RouteEditor } from "./RouteEditor";
 
 type Props = {
   sheet: EditableSubproduct;
+  /** A unidade do subproduto em palavras, para o rendimento: `placa`, `placas`. */
+  words: Words;
   all: Catalog;
   change: (sheet: EditableSubproduct) => void;
   onCatalog: (kind: Kind) => void;
 };
-type LineProps = Pick<Props, "all" | "onCatalog"> & {
+type LineProps = Pick<Props, "all" | "words" | "onCatalog"> & {
   line: SubproductLine;
   steps: EditableSubproduct["steps"];
   legend: string;
@@ -26,7 +27,7 @@ type LineProps = Pick<Props, "all" | "onCatalog"> & {
  * Uma matéria-prima do subproduto: só matéria-prima entra, nunca outro subproduto. Com o roteiro, ela diz a etapa que a
  * consome (dia na fábrica, A2-25).
  */
-function MaterialFields({ line, steps, legend, all, replace, remove, onCatalog }: Readonly<LineProps>) {
+function MaterialFields({ line, steps, legend, all, words, replace, remove, onCatalog }: Readonly<LineProps>) {
   return (
     <fieldset>
       <legend>{legend}</legend>
@@ -39,16 +40,12 @@ function MaterialFields({ line, steps, legend, all, replace, remove, onCatalog }
         }
         create={{ label: "Cadastrar matéria-prima", open: () => onCatalog("material") }}
       />
-      <label>
-        Quantidade por unidade{" "}
-        <AmountInput
-          required
-          places={SHEET_QUANTITY_DIGITS}
-          value={moneyText(line.perUnit, SHEET_QUANTITY_DIGITS)}
-          onValue={(perUnit) => replace({ ...line, perUnit })}
-        />
-      </label>
-      <span className="sheet-line-unit">{all.unit.find((u) => u.id === line.unitId)?.value.code}</span>
+      <MaterialAmount
+        line={line}
+        unit={all.unit.find((u) => u.id === line.unitId)?.value.code}
+        words={words}
+        replace={replace}
+      />
       {steps.length > 0 && (
         <label>
           Consumido em{" "}
@@ -69,7 +66,7 @@ function MaterialFields({ line, steps, legend, all, replace, remove, onCatalog }
 }
 
 /** Campos da ficha do subproduto: matérias-primas e etapas com setor e tempo, tudo por unidade do subproduto. */
-export function SubproductEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
+export function SubproductEditor({ sheet, words, all, change, onCatalog }: Readonly<Props>) {
   const replace = (next: SubproductLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === next.key ? next : line)) });
   return (
@@ -83,6 +80,7 @@ export function SubproductEditor({ sheet, all, change, onCatalog }: Readonly<Pro
           steps={sheet.steps}
           legend={"Matéria-prima " + (index + 1)}
           all={all}
+          words={words}
           replace={replace}
           remove={() => change({ ...sheet, lines: sheet.lines.filter((other) => other.key !== line.key) })}
           onCatalog={onCatalog}

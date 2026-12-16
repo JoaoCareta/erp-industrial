@@ -30,7 +30,8 @@ enum class OrderStatus(override val key: String) : Keyed {
 
 /**
  * Insumo de uma peça da OS (composição, 7.1), copiado da ficha dela: sai na etapa [step] ("Consumido em"), [perPiece] por peça
- * ou, com rendimento (ADR 0022), por ciclo inteiro de [platesPerCut] unidades, que rendem [piecesPerPlate] peças cada uma.
+ * ou, com rendimento (ADR 0022), [piecesPerPlate] peças por unidade, em ciclos inteiros de [platesPerCut] unidades ou, sem
+ * ciclo, na fração exata.
  */
 data class PieceInput(
     val materialId: UUID,

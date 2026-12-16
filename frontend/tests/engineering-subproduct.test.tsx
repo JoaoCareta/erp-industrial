@@ -156,6 +156,64 @@ test("a matéria-prima do subproduto escolhe a etapa em que é consumida", async
   expect(body.materials).toEqual([{ materialId: "tinta", unitId: "l", perUnit: 1, step: "Pintura" }]);
 });
 
+/** O pedido do cliente: "1 GL rende 270 placas", no lugar da fração 0,0037, com a conta ao lado. */
+test("a matéria-prima por Rendimento diz quantas placas 1 unidade rende", async () => {
+  const { write } = await openSubproduct([], ["engineering.edit"]);
+  change("Matéria-prima do subproduto", "a");
+  fireEvent.click(button("TB · Tinta branca"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Rendimento" }));
+  expect(screen.queryByLabelText("Quantidade por unidade")).toBeNull();
+  const yields = screen.getByLabelText("1 L rende");
+  expect(yields.closest(".cycle-fields")?.textContent).toBe("1 L rende placas");
+  change("1 L rende", "270");
+  expect(screen.getByText("= 0,0037 L por placa")).toBeTruthy();
+  // Não há "sai de": a OS leva a fração exata, e não o galão inteiro.
+  expect(screen.queryByLabelText("sai de")).toBeNull();
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const [, , body] = write.mock.calls[0] as [string, string, { materials: unknown[] }];
+  expect(body.materials).toEqual([{ materialId: "tinta", unitId: "l", unitsYielded: 270 }]);
+  fireEvent.click(screen.getByRole("radio", { name: "Quantidade" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Quantidade por unidade").value).toBe("1");
+});
+
+test("a versão publicada mostra o rendimento como foi digitado", async () => {
+  const [first] = snapshot.sheet.materials;
+  const yields = { materialId: "tinta", unitId: "l", perUnit: null, unitsYielded: 270 };
+  const version = { ...snapshot, sheet: { ...snapshot.sheet, materials: [first, yields] } };
+  await openSubproduct([1], ["engineering.open"], { "subproducts/pintada/versions/1": version });
+  const published = within(screen.getByRole("article"));
+  expect(published.getByText("Tinta branca · 1 L a cada 270 placas · Consumido em pintura")).toBeTruthy();
+});
+
+/**
+ * O subproduto sem versão abre direto na edição: a ficha que vem de um rascunho salvo antes diz que é dele, de quando e o que já
+ * veio preenchido, para a matéria-prima não parecer escolhida pelo sistema.
+ */
+test("a ficha aberta de um rascunho salvo avisa de quando ele é e o que já veio preenchido", async () => {
+  const sheet = { materials: [{ materialId: "mdf", unitId: "pl", perUnit: 1 }], steps: ["Pintura"] };
+  await openSubproduct([], ["engineering.edit"], {
+    "subproducts/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: "2026-12-16T00:40:00Z" },
+  });
+  const notice = screen.getByRole("note", { name: "Rascunho salvo" });
+  expect(notice.textContent).toContain("rascunho salvo em 15/12/2026, 21:40");
+  const filled = within(notice).getAllByRole("listitem");
+  expect(filled.map((block) => block.textContent)).toEqual(["Matérias-primas: Placa crua", "Etapas: Pintura"]);
+  // Salvo de novo, o rascunho passa a ser o que a pessoa acabou de fazer.
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(screen.queryByRole("note", { name: "Rascunho salvo" })).toBeNull();
+});
+
+test("a ficha em branco não fala de rascunho", async () => {
+  await openSubproduct([], ["engineering.edit"]);
+  expect(screen.getByText("Composição do subproduto")).toBeTruthy();
+  expect(screen.queryByRole("note", { name: "Rascunho salvo" })).toBeNull();
+});
+
 test("a versão publicada diz o ciclo digitado ao lado dos minutos por unidade", async () => {
   const time = { kind: "time", name: "Tempo de corte", minutes: 120, every: 474 };
   const cut = { ...snapshot, sheet: { ...snapshot.sheet, steps: [{ name: "Corte", parameters: [time] }] } };

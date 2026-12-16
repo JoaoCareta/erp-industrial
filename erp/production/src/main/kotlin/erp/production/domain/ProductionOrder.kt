@@ -13,6 +13,7 @@ import erp.production.api.PartnerStep
 import erp.production.api.StageReport
 import erp.production.api.routeAt
 import erp.shared.kernel.Caps
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
@@ -25,6 +26,8 @@ import erp.shared.kernel.isMoneyText
 import erp.stock.api.Separation
 import erp.stock.api.StockPart
 import erp.stock.api.WaitingReservation
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Instant
 import java.util.UUID
 
@@ -84,9 +87,14 @@ data class MaterialNeed(
     }
 }
 
-/** As placas inteiras de [kits] kits: os cortes que cobrem as peças, arredondados para cima, × as placas de cada corte. */
-private fun PublishedCut.plates(kits: Int): Long =
-    Math.ceilDiv(piecesPerKit.toLong() * kits, piecesPerPlate.toLong() * platesPerCut) * platesPerCut
+/**
+ * Quanto [pieces] peças levam do insumo que rende [perUnit] peças por unidade (ADR 0022): os ciclos inteiros de [perCycle]
+ * unidades que as cobrem ou, sem ciclo, a fração exata, dividida só aqui, nas seis casas do estoque. A reserva e a baixa usam a
+ * mesma conta, sobre o total das peças, e por isso a OS inteira consome o que reservou.
+ */
+internal fun yieldedUnits(pieces: Long, perUnit: Int, perCycle: Int?): BigDecimal =
+    perCycle?.let { (Math.ceilDiv(pieces, perUnit.toLong() * it) * it).toBigDecimal() }
+        ?: pieces.toBigDecimal().divide(perUnit.toBigDecimal(), Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
 
 /**
  * Ordem de produção. Fixa o roteiro e os materiais da ficha publicada; a liberação reserva os materiais e o encerramento
@@ -373,8 +381,9 @@ data class ProductionOrder(
             val first = lines.first()
             val perKit = lines.fold(Quantity.ZERO) { sum, line -> sum + line.perKit }
             val loose = lines.fold(Quantity.ZERO) { sum, line -> sum + line.loosePerKit }
-            val plates = lines.flatMap { it.cuts }.sumOf { it.plates(quantity) }
-            val required = loose.value * quantity.toBigDecimal() + plates.toBigDecimal()
+            val yielded = lines.flatMap { it.cuts }
+                .sumOf { yieldedUnits(it.piecesPerKit.toLong() * quantity, it.piecesPerPlate, it.platesPerCut) }
+            val required = loose.value * quantity.toBigDecimal() + yielded
             ensureNoConflict(required.fitsMaterialLedger()) {
                 "A necessidade de ${first.name} excede a precisão do estoque. Revise a ficha ou o lote."
             }

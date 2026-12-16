@@ -41,6 +41,8 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.readValue
+import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 @SpringBootTest
@@ -304,13 +306,19 @@ class EngineeringTest @Autowired constructor(
         val product = item(Kind.PRODUCT)
         val path = "products/${product.id}"
         fun sheet(pieces: Int) = Sheet(listOf(PieceLine(part.id, pieces, listOf(RouteStep("corte")))), emptyList())
-        fun current() = json.readTree(
+        fun open() = json.readTree(
             mvc.get("/api/units/eduk/$path/draft") { with(actor) }.andExpect { status { isOk() } }.andReturn().response.contentAsString,
-        )["draft"]
+        )
+        fun current() = open()["draft"]
+        fun savedAt() = Instant.parse(open()["savedAt"].stringValue())
         fun remove(id: UUID, revision: Int) = mvc.delete("/api/units/eduk/$path/drafts/$id?revision=$revision") { with(actor) }
-        assertTrue(current().isNull)
+        assertTrue(current().isNull && open()["savedAt"].isNull)
         val first: Draft = json.readValue(post("$path/drafts", sheet(1)))
+        // A data de gravação, para a tela dizer que a ficha aberta é um rascunho salvo: a da última gravação, em UTC.
+        val created = savedAt()
+        assertTrue(Duration.between(created, Instant.now()).abs() < Duration.ofMinutes(5))
         put("$path/drafts/${first.id}", EditRequest(1, sheet(2)))
+        assertTrue(savedAt() > created)
         assertEquals(Draft(first.id, 2, sheet(2)), json.treeToValue(current(), Draft::class.java))
         val second: Draft = json.readValue(post("$path/drafts", sheet(3)))
         assertEquals(second.id.toString(), current()["id"].stringValue())

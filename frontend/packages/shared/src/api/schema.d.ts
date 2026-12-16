@@ -3173,6 +3173,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             draft: components["schemas"]["Draft"] | null;
+                            /**
+                             * Format: date-time
+                             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
+                             */
+                            savedAt: string | null;
                         };
                     };
                 };
@@ -4123,6 +4128,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             draft: components["schemas"]["SubproductDraft"] | null;
+                            /**
+                             * Format: date-time
+                             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
+                             */
+                            savedAt: string | null;
                         };
                     };
                 };
@@ -4649,6 +4659,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             draft: components["schemas"]["PartDraft"] | null;
+                            /**
+                             * Format: date-time
+                             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
+                             */
+                            savedAt: string | null;
                         };
                     };
                 };
@@ -12452,8 +12467,10 @@ export interface components {
             materialId: string;
             /** Format: uuid */
             unitId: string;
-            /** @description Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela */
-            perUnit: number;
+            /** @description Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela; vazia na matéria-prima com rendimento (unitsYielded) */
+            perUnit?: number | null;
+            /** @description Rendimento: quantas unidades do subproduto 1 unidade da matéria-prima rende, no lugar da quantidade por unidade; a OS reserva e baixa a fração exata, sem arredondar para a unidade inteira */
+            unitsYielded?: number | null;
             /** @description Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira */
             step?: string;
         };

@@ -12,6 +12,7 @@ import erp.engineering.api.ItemPhoto
 import erp.engineering.api.RouteSector
 import erp.engineering.application.CatalogService
 import erp.engineering.application.KitPreview
+import erp.engineering.application.OpenDraft
 import erp.engineering.application.PublishedVersion
 import erp.engineering.application.RouteSteps
 import erp.engineering.application.SheetService
@@ -103,9 +104,6 @@ data class RevisionRequest(val revision: Int)
 
 data class EditRequest(val revision: Int, val sheet: Sheet)
 
-/** Rascunho em aberto do produto; nulo quando não há. */
-data class OpenDraft(val draft: Draft?)
-
 /**
  * Versão publicada com autoria e instante. O corpo sai como foi gravado na publicação, sem reserializar,
  * para que versões publicadas por releases anteriores continuem idênticas. Sem acesso a
@@ -140,7 +138,7 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     @ScopedProjection
     @GetMapping("/draft")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
-    fun openDraft(access: PlantAccess, @PathVariable product: UUID): OpenDraft = OpenDraft(sheets.openDraft(access.group, product))
+    fun openDraft(access: PlantAccess, @PathVariable product: UUID): OpenDraft<Draft> = sheets.openDraft(access.group, product)
 
     @ScopedProjection
     @GetMapping("/drafts/{id}/preview")
@@ -183,9 +181,6 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
 
 data class SubproductEditRequest(val revision: Int, val sheet: SubproductSheet)
 
-/** Rascunho em aberto da ficha do subproduto; nulo quando não há. */
-data class OpenSubproductDraft(val draft: SubproductDraft?)
-
 /** Ficha do subproduto: as mesmas rotas e permissões da ficha do produto, no material classificado como subproduto. */
 @RestController
 @RequestMapping("/api/units/{plant}/subproducts/{subproduct}")
@@ -210,7 +205,8 @@ class SubproductSheetController(
     @ScopedProjection
     @GetMapping("/draft")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
-    fun openDraft(access: PlantAccess, @PathVariable subproduct: UUID) = OpenSubproductDraft(sheets.openDraft(access.group, subproduct))
+    fun openDraft(access: PlantAccess, @PathVariable subproduct: UUID): OpenDraft<SubproductDraft> =
+        sheets.openDraft(access.group, subproduct)
 
     @ScopedProjection
     @PostMapping("/drafts/{id}/publication")

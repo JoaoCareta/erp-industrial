@@ -1,11 +1,13 @@
 package erp.engineering.domain
 
 import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedCut
 import erp.engineering.api.PublishedInput
 import erp.engineering.api.PublishedOutput
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
 import erp.engineering.api.PublishedRequirement
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.ensure
@@ -13,13 +15,35 @@ import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.minutes
 import erp.shared.kernel.notFound
 import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
 import java.util.UUID
 
 /**
- * Matéria-prima consumida por unidade do subproduto, na unidade de referência do cadastro dela. [step] é a etapa em que ela é
- * consumida ("Consumido em", dia na fábrica, A2-25); sem ela, a primeira.
+ * Matéria-prima do subproduto, na unidade de referência do cadastro dela: a quantidade por unidade do subproduto ou o
+ * rendimento (1 GL rende [unitsYielded] = 270 placas). O rendimento não tem "sai de": a OS leva a fração exata, e não a
+ * unidade inteira. [step] é a etapa em que ela é consumida ("Consumido em", dia na fábrica, A2-25); sem ela, a primeira.
  */
-data class SubproductMaterial(val materialId: UUID, val unitId: UUID, val perUnit: BigDecimal, val step: String? = null)
+data class SubproductMaterial(
+    val materialId: UUID,
+    val unitId: UUID,
+    val perUnit: BigDecimal? = null,
+    val step: String? = null,
+    val unitsYielded: Int? = null,
+) {
+    /** Quanto vai numa unidade do subproduto, com a precisão cheia: só a saída arredonda. */
+    fun consumed(): BigDecimal = unitsYielded?.let { BigDecimal.ONE.divide(it.toBigDecimal(), MathContext.DECIMAL128) }
+        ?: checkNotNull(perUnit) { "Matéria-prima sem quantidade por unidade" }
+
+    /** Quantidade por unidade ou rendimento, um dos dois. [line] é o nome da linha nas recusas. */
+    internal fun validate(line: String) {
+        ensure((perUnit == null) != (unitsYielded == null)) { "$line: informe a quantidade por unidade ou o rendimento" }
+        ensure(perUnit?.fitsMaterialLedger() != false) {
+            "$line: informe uma quantidade positiva com até 12 inteiros e quatro casas decimais"
+        }
+        ensure(unitsYielded.fitsCycle()) { "$line: o rendimento vai de 1 a ${SheetLimits.PER_CYCLE} unidades" }
+    }
+}
 
 /**
  * Ficha do subproduto: as matérias-primas por unidade e as etapas que a fábrica faz para produzi-lo, com os minutos por
@@ -39,11 +63,7 @@ data class SubproductSheet(
         ensure(materials.isNotEmpty()) { "Inclua uma matéria-prima" }
         ensure(materials.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} matérias-primas na ficha" }
         ensure(materials.distinctBy { it.materialId }.size == materials.size) { "Matéria-prima repetida" }
-        materials.forEachIndexed { index, line ->
-            ensure(line.perUnit.fitsMaterialLedger()) {
-                "Matéria-prima ${index + 1}: informe uma quantidade positiva com até 12 inteiros e quatro casas decimais"
-            }
-        }
+        materials.forEachIndexed { index, line -> line.validate("Matéria-prima ${index + 1}") }
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }
         requireRoute("Subproduto", steps, stageMinutes)
         requireNoStepMaterial("Subproduto", steps, "use a matéria-prima da ficha")
@@ -72,7 +92,10 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
     fun production(version: Int, unitCode: String): ProductionSheet {
         val (code, name) = subproduct.value.code to subproduct.value.name
         val requirements = sheet.materials.zip(materials) { line, names ->
-            PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, Quantity.of(line.perUnit))
+            val perUnit = Quantity.of(line.consumed().setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP))
+            val cuts = listOfNotNull(line.unitsYielded?.let { PublishedCut(1, it) })
+            val loose = if (cuts.isEmpty()) perUnit else Quantity.ZERO
+            PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, perUnit, cuts, loose)
         }
         return ProductionSheet(
             PublishedProduct(subproduct.id, code, name, version, unitCode),
@@ -89,8 +112,9 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
         return listOf(sheet.steps.map { perUnit.getValue(it.name) })
     }
 
-    private fun inputs() =
-        sheet.materials.map { PublishedInput(it.materialId, it.step ?: sheet.steps.first().name, Quantity.of(it.perUnit)) }
+    private fun inputs() = sheet.materials.map {
+        PublishedInput(it.materialId, it.step ?: sheet.steps.first().name, it.perUnit?.let(Quantity::of), it.unitsYielded)
+    }
 
     companion object {
         /**

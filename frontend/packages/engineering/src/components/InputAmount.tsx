@@ -40,20 +40,27 @@ function YieldFields({ line, unit = "unidade", replace }: Readonly<Props>) {
   );
 }
 
+/** A escolha entre dizer a quantidade de cada um e dizer quantos 1 unidade rende. */
+export function AmountChoice({ yields, choose }: Readonly<{ yields: boolean; choose: (yields: boolean) => void }>) {
+  const group = useId();
+  return (
+    <div className="row">
+      <label>
+        <input type="radio" name={group} checked={!yields} onChange={() => choose(false)} /> Quantidade
+      </label>
+      <label>
+        <input type="radio" name={group} checked={yields} onChange={() => choose(true)} /> Rendimento
+      </label>
+    </div>
+  );
+}
+
 /** Quanto do insumo vai em cada peça: a quantidade ou o rendimento. Trocar de um para o outro limpa o rendimento. */
 export function InputAmount({ line, unit, replace }: Readonly<Props>) {
-  const group = useId();
   const choose = (yields: boolean) => replace({ ...line, yields, piecesPerUnit: undefined, unitsPerCycle: undefined });
   return (
     <>
-      <div className="row">
-        <label>
-          <input type="radio" name={group} checked={!line.yields} onChange={() => choose(false)} /> Quantidade
-        </label>
-        <label>
-          <input type="radio" name={group} checked={line.yields} onChange={() => choose(true)} /> Rendimento
-        </label>
-      </div>
+      <AmountChoice yields={line.yields} choose={choose} />
       {line.yields ? (
         <YieldFields line={line} unit={unit} replace={replace} />
       ) : (

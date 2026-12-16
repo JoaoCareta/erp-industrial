@@ -64,9 +64,12 @@ export const versionPreviewPath = (product: string, version: number) =>
 export const draftPreviewPath = (product: string, draft: string) =>
   urlPath("products", product, "drafts", draft, "preview");
 
-/** Rascunho em aberto mais recente do produto, gravado no servidor: sobrevive a recarregar a página. */
+/** O rascunho em aberto mais recente de uma ficha ([S]), gravado no servidor, e quando foi gravado. */
+type OpenDraft<S> = { draft: (DraftRef & { sheet: S }) | null; savedAt: string | null };
+
+/** Rascunho em aberto do produto: sobrevive a recarregar a página. */
 export const openDraft = (api: ApiClient, product: string) =>
-  api<{ draft: (DraftRef & { sheet: PublishedSheet }) | null }>(urlPath("products", product, "draft"));
+  api<OpenDraft<PublishedSheet>>(urlPath("products", product, "draft"));
 
 export const removeDraft = (api: ApiClient, product: string, draft: DraftRef) =>
   api(urlPath("products", product, "drafts", draft.id) + "?revision=" + draft.revision, "DELETE");
@@ -110,7 +113,7 @@ export const itemVersionsPath = (owner: SheetOwner, id: string) => urlPath(owner
 export const itemSheetApi = (api: ApiClient, owner: SheetOwner) => ({
   versions: (id: string) => api<number[]>(itemVersionsPath(owner, id)),
   version: <V>(id: string, version: number) => api<V>(urlPath(owner, id, "versions", version)),
-  openDraft: <S>(id: string) => api<{ draft: (DraftRef & { sheet: S }) | null }>(urlPath(owner, id, "draft")),
+  openDraft: <S>(id: string) => api<OpenDraft<S>>(urlPath(owner, id, "draft")),
   /** Cria o rascunho ou grava nova revisão dele; [sheet] já é o pedido do contrato. */
   saveDraft: (id: string, draft: DraftRef | null, sheet: unknown) =>
     draft

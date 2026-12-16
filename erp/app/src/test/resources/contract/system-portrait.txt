@@ -798,9 +798,6 @@ class|erp.engineering.adapters.web.ConversionRequest
 class|erp.engineering.adapters.web.EditRequest
 class|erp.engineering.adapters.web.EngineeringControllersKt
 class|erp.engineering.adapters.web.ItemRequest
-class|erp.engineering.adapters.web.OpenDraft
-class|erp.engineering.adapters.web.OpenPartDraft
-class|erp.engineering.adapters.web.OpenSubproductDraft
 class|erp.engineering.adapters.web.PartEditRequest
 class|erp.engineering.adapters.web.PartSheetController
 class|erp.engineering.adapters.web.PhotoRequest
@@ -846,6 +843,7 @@ class|erp.engineering.application.ItemSheetService
 class|erp.engineering.application.KitPreview
 class|erp.engineering.application.MaterialReferenceRepository
 class|erp.engineering.application.MaterialReferences
+class|erp.engineering.application.OpenDraft
 class|erp.engineering.application.PartSheetService
 class|erp.engineering.application.PortsKt
 class|erp.engineering.application.PreviewMaterial

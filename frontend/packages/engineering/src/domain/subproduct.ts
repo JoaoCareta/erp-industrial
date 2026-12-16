@@ -1,3 +1,4 @@
+import type { components } from "@erp/shared/api/schema";
 import {
   decimalFromNumber,
   decimalRefusal,
@@ -11,15 +12,24 @@ import { normalizeSteps, type RouteSector, type RouteStep, type StoredStep } fro
 import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 /**
- * Matéria-prima na ficha do subproduto; no editor a quantidade por unidade é texto decimal, como na ficha do produto. [step]
- * é a etapa que a consome ("Consumido em", dia na fábrica, A2-25); vazia, a primeira.
+ * Matéria-prima na ficha do subproduto: no editor a quantidade por unidade é texto decimal, como na ficha do produto, ou, com
+ * [yields], o rendimento: 1 unidade dela rende [unitsYielded] unidades do subproduto. [step] é a etapa que a consome
+ * ("Consumido em", dia na fábrica, A2-25); vazia, a primeira.
  */
-export type SubproductLine = { key: number; materialId: string; unitId: string; perUnit: string; step: string };
+export type SubproductLine = {
+  key: number;
+  materialId: string;
+  unitId: string;
+  perUnit: string;
+  step: string;
+  yields: boolean;
+  unitsYielded?: number;
+};
 /** Ficha do subproduto no editor: as etapas em cartões, com setor e o tempo por unidade nos parâmetros de tempo. */
 export type EditableSubproduct = { lines: SubproductLine[]; steps: RouteStep[] };
 /** Ficha do subproduto como o contrato a grava: quantidades por unidade em número JSON; a antiga traz minutos por etapa. */
 export type PublishedSubproduct = {
-  materials: { materialId: string; unitId: string; perUnit: number; step?: string }[];
+  materials: components["schemas"]["SubproductMaterial"][];
   steps: StoredStep[];
   stageMinutes?: Record<string, number>;
 };
@@ -36,6 +46,7 @@ export const blankSubproductLine = (key: number): SubproductLine => ({
   unitId: "",
   perUnit: "1",
   step: "",
+  yields: false,
 });
 
 /** A etapa que consome a matéria-prima: a marcada, se ainda estiver no roteiro, ou a primeira. */
@@ -49,20 +60,30 @@ export const firstSubproduct = (): EditableSubproduct => ({ lines: [blankSubprod
  */
 export function editSubproduct(sheet: PublishedSubproduct, sectors: RouteSector[] = []): EditableSubproduct {
   return {
-    lines: sheet.materials.map((m, index) => ({
-      ...m,
-      step: m.step ?? "",
+    lines: sheet.materials.map(({ materialId, unitId, perUnit, step, unitsYielded }, index) => ({
       key: index + 1,
-      perUnit: typedDecimal(decimalFromNumber(m.perUnit), SHEET_QUANTITY_DIGITS),
+      materialId,
+      unitId,
+      perUnit: typeof perUnit === "number" ? typedDecimal(decimalFromNumber(perUnit), SHEET_QUANTITY_DIGITS) : "",
+      step: step ?? "",
+      yields: typeof unitsYielded === "number",
+      unitsYielded: unitsYielded ?? undefined,
     })),
     steps: typedSteps(normalizeSteps(sheet.steps, sheet.stageMinutes, sectors)),
   };
 }
 
-/** O pedido do rascunho, com quantidades exatas; o tempo de cada etapa vai nos parâmetros dela. */
+/** O pedido do rascunho, com quantidades exatas e o rendimento sem quantidade; o tempo de cada etapa vai nos parâmetros dela. */
 export function toSubproductSheet(editor: EditableSubproduct) {
   requireTypedRoute(editor.steps);
-  const materials = editor.lines.map(({ materialId, unitId, perUnit, step }, index) => {
+  const materials = editor.lines.map(({ materialId, unitId, perUnit, step, yields, unitsYielded }, index) => {
+    const line = { materialId, unitId, ...(editor.steps.some((s) => s.name === step) ? { step } : {}) };
+    if (yields) {
+      if (unitsYielded) return { ...line, unitsYielded };
+      throw new Error(
+        `Matéria-prima ${index + 1}: informe quantas unidades do subproduto 1 unidade rende, de 1 a 100.000.`,
+      );
+    }
     const quantity = parsePositiveDecimal(perUnit, SHEET_QUANTITY_DIGITS);
     if (quantity === null)
       throw new Error(
@@ -74,8 +95,7 @@ export function toSubproductSheet(editor: EditableSubproduct) {
           SHEET_QUANTITY_DIGITS,
         ),
       );
-    const chosen = editor.steps.some((s) => s.name === step) ? { step } : {};
-    return { materialId, unitId, perUnit: new JsonDecimal(quantity), ...chosen };
+    return { ...line, perUnit: new JsonDecimal(quantity) };
   });
   return { materials, steps: editor.steps };
 }

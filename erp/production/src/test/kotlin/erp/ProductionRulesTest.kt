@@ -239,6 +239,16 @@ class ProductionRulesTest {
         assertEquals(listOf("7.1119"), fraction.map { "${it.required}" })
     }
 
+    /**
+     * ADR 0022: na matéria-prima do subproduto o rendimento não tem ciclo. 1 GL rende 270 placas: 10 placas reservam 0,037037 GL,
+     * e não o galão inteiro; 270, exatamente 1 GL, e não 270 × 0,003704.
+     */
+    @Test fun theYieldWithoutACycleReservesTheExactFraction() {
+        val paint = MaterialNeed(id(), "Tinta", id(), "GL", q("0.003704"), q("0"), listOf(PublishedCut(1, 270)))
+        val required = listOf(1, 10, 270, 271, 540).map { "${ProductionOrder.materials(listOf(paint), it).single().required}" }
+        assertEquals(listOf("0.003704", "0.037037", "1", "1.003704", "2"), required)
+    }
+
     /** Composição, 5.5a: a OS liberada com falta mostra o que faltou, até ser encerrada. */
     @Test fun theOrderReleasedWithShortageShowsIt() {
         val missing = listOf(MaterialShortage(id(), "Placa branca pintada", "PL", q("4")))

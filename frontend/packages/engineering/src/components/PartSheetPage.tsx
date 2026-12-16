@@ -5,6 +5,7 @@ import { displayQuantity } from "@erp/shared/format/quantity";
 import { keyed } from "@erp/shared/ui/keyed";
 import type { Catalog, Kind } from "../domain/catalog";
 import { timeText, yieldText } from "../domain/cycle";
+import { filledPart } from "../domain/filled";
 import { currentPart } from "../domain/legacyCut";
 import {
   consumedAt,
@@ -90,6 +91,7 @@ export function PartSheetPage({ all, catalog, run, onCatalog }: Readonly<Props>)
           </>
         )
       }
+      filled={(sheet) => filledPart(sheet, all)}
       fields={state.sheet && <PartEditor sheet={state.sheet} all={all} change={state.setSheet} onCatalog={onCatalog} />}
     />
   );

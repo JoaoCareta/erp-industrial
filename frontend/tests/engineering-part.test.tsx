@@ -381,11 +381,16 @@ test("quem não publica fichas vê os produtos desatualizados sem o botão", asy
 test("o rascunho da peça com mais de duas casas retomado e publicado grava antes o valor arredondado", async () => {
   const precise = { ...sheet, inputs: [sheet.inputs[0], { ...sheet.inputs[1], perPiece: 0.133333 }] };
   const { write } = await openPart([1], ["engineering.edit", "engineering.publish"], {
-    "parts/chale/draft": { draft: { id: "d9", revision: 4, sheet: precise } },
+    "parts/chale/draft": { draft: { id: "d9", revision: 4, sheet: precise }, savedAt: "2026-12-16T00:40:00Z" },
   });
   await act(async () => {
     fireEvent.click(button("Retomar rascunho"));
   });
+  const filled = within(screen.getByRole("note", { name: "Rascunho salvo" })).getAllByRole("listitem");
+  expect(filled.map((block) => block.textContent)).toEqual([
+    "Insumos: Placa branca pintada, Cola",
+    "Etapas: corte, montagem",
+  ]);
   expect(screen.getByDisplayValue("0,1333")).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));

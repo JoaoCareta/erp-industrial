@@ -10,6 +10,16 @@
   color: #ffc2b7;
 }
 
+/* A ficha aberta veio de um rascunho salvo: de quando ele é e o que já veio preenchido. */
+.draft-notice {
+  margin-block: 1rem;
+  padding: 0.55rem 0.9rem;
+  border-inline-start: 3px solid var(--accent);
+}
+.draft-notice > * {
+  margin-block: 0.25rem;
+}
+
 /*
  * Na linha da composição, a busca de material (alinhada pelo topo, sem margem) define o topo da linha. Os rótulos
  * têm 0,35rem de margem e o campo começa 1,65rem abaixo do topo do rótulo: com 2rem, a unidade e o botão de remover

@@ -81,6 +81,27 @@ class MaterialUseTest {
         assertEquals(listOf(painted.materialId to "6"), debit(command(1, 0, 200)))
     }
 
+    /**
+     * O rendimento sem ciclo (a tinta do subproduto: 1 GL rende 270 placas) sai na fração exata, pelas placas já apontadas: três
+     * apontamentos de 90 fecham em 1 GL, o que a OS reservou, e a perda conta como a feita.
+     */
+    @Test fun theYieldWithoutACycleLeavesByTheExactFraction() {
+        val paint = OrderMaterial(UUID.randomUUID(), "Tinta", UUID.randomUUID(), "GL", q("0.003704"), q("1"))
+        val plate = OrderPiece(
+            "Placa pintada",
+            1,
+            listOf(RouteStep("Pintura")),
+            inputs = listOf(PieceInput(paint.materialId, "Pintura", piecesPerPlate = 270)),
+        )
+        val painting = order.copy(quantity = 270, pieces = listOf(plate), materials = listOf(paint))
+        val (first, second) = listOf(report(0, 0, 90), report(0, 0, 80, lost = 10))
+        fun leaves(reports: List<StageReport>) = lines(painting, reports, command(0, 0, 90)).map { it.quantity.toString() }
+        assertEquals(listOf("0.333333"), leaves(emptyList()))
+        assertEquals(listOf("0.333334"), leaves(listOf(first)))
+        assertEquals(listOf("0.333333"), leaves(listOf(first, second)))
+        assertEquals(listOf("0.037037"), lines(painting, emptyList(), command(0, 0, 10)).map { it.quantity.toString() })
+    }
+
     /** A cola sai na montagem, 0,5 g por peça feita ou perdida; o corte do Chalé não baixa cola nem caixa; 9 kits, 9 caixas. */
     @Test fun eachInputLeavesOnlyAtItsStepForTheDoneAndLostPieces() {
         assertEquals(listOf(glue.materialId to "5.5"), debit(command(0, 1, 10, lost = 1)))

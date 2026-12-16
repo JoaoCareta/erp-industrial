@@ -15,8 +15,16 @@ import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
 import { DRAFT_SAVED, NO_OUTCOME, refusedNear, sheetPublished, versionRemoved, type Outcome, type Run } from "./useRun";
 
-/** [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). */
-type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number; rounded?: boolean };
+/**
+ * [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). [savedAt]:
+ * quando foi gravado o que veio do servidor; salvo nesta tela, sem data, para o aviso de rascunho sair.
+ */
+type Draft = DraftRef & {
+  saved: EditableSheet;
+  baseVersion?: number;
+  rounded?: boolean;
+  savedAt?: string | null;
+};
 
 /**
  * Estado da ficha de um produto: versões publicadas, versão em consulta e rascunho em edição.
@@ -56,14 +64,15 @@ export function useProductSheet(initialProduct: string, run: Run) {
   };
   /** Rascunho em aberto do servidor, retomável sobre [base]; quem não edita fichas não o consulta. */
   const loadDraft = async (id: string, base?: number) => {
-    const open = canEdit ? (await openDraft(api, id)).draft : null;
-    const loaded = open
+    const read = canEdit ? await openDraft(api, id) : null;
+    const loaded = read?.draft
       ? {
-          id: open.id,
-          revision: open.revision,
-          saved: editPublishedSheet(open.sheet, sectors),
+          id: read.draft.id,
+          revision: read.draft.revision,
+          saved: editPublishedSheet(read.draft.sheet, sectors),
           baseVersion: base,
-          rounded: hasUntypedNumber(open.sheet),
+          rounded: hasUntypedNumber(read.draft.sheet),
+          savedAt: read.savedAt,
         }
       : null;
     setDraft(loaded);

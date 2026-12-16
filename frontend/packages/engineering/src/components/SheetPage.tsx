@@ -3,10 +3,12 @@ import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { Catalog, Item, Kind } from "../domain/catalog";
+import { filledProduct } from "../domain/filled";
 import type { EditableSheet, Snapshot } from "../domain/sheet";
 import { draftPreviewPath, versionPreviewPath } from "../api";
 import { ConversionPanel } from "./ConversionPanel";
 import { DiscardDraft } from "./DiscardDraft";
+import { DraftNotice } from "./DraftNotice";
 import { KitPreview } from "./KitPreview";
 import { PublishedSheet } from "./PublishedSheet";
 import { RemovalOutcome } from "./RemovalOutcome";
@@ -87,6 +89,7 @@ function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: Editabl
   const { product, draft } = state;
   return (
     <>
+      {draft && <DraftNotice savedAt={draft.savedAt} filled={filledProduct(draft.saved, all)} />}
       <SheetEditor
         sheet={sheet}
         all={all}

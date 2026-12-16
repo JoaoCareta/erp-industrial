@@ -12,8 +12,8 @@ data class PublishedProduct(val productId: UUID, val code: String, val name: Str
 
 /**
  * Insumo da peça para a baixa automática (composição, 7.1): sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, com
- * rendimento, por ciclo inteiro: cada unidade rende [piecesPerPlate] peças e cada ciclo leva [platesPerCut] unidades. Os nomes
- * vêm da placa do corte a laser, o primeiro caso, e estão gravados nas OS.
+ * rendimento, cada unidade rende [piecesPerPlate] peças. Ele sai por ciclo inteiro de [platesPerCut] unidades ou, sem ciclo (a
+ * matéria-prima do subproduto), na fração exata. Os nomes vêm da placa do corte a laser, o primeiro caso, e estão gravados nas OS.
  */
 data class PublishedInput(
     val materialId: UUID,
@@ -34,9 +34,9 @@ data class PublishedPiece(
 
 /**
  * O insumo com rendimento de uma peça (composição, decisão 2; ADR 0022): a peça entra [piecesPerKit] vezes no kit,
- * cada unidade rende [piecesPerPlate] peças e cada ciclo leva [platesPerCut] unidades inteiras.
+ * cada unidade rende [piecesPerPlate] peças e cada ciclo leva [platesPerCut] unidades inteiras; sem ciclo, a fração exata.
  */
-data class PublishedCut(val piecesPerKit: Int, val piecesPerPlate: Int, val platesPerCut: Int)
+data class PublishedCut(val piecesPerKit: Int, val piecesPerPlate: Int, val platesPerCut: Int? = null)
 
 /**
  * Material da ficha por kit, com as seis casas do estoque. Quando ele tem rendimento em alguma peça, [cuts]

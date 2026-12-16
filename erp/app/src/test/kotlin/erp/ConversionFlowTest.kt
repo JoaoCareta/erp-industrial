@@ -156,10 +156,10 @@ class ConversionFlowTest @Autowired constructor(
 
         assertEquals("[1]", ok("products/${village.id}/versions").toString())
         assertEquals(recorded, publishedBody(village, 1))
-        val product = checkNotNull(sheets.openDraft(group, village.id))
+        val product = checkNotNull(sheets.openDraft(group, village.id).draft)
         assertEquals(drafts["productDraft"].stringValue(), product.id.toString())
         assertEquals(Sheet(listOf(PieceLine(chalet.id, 3), PieceLine(house.id, 2)), listOf(villageSheet.materials[1])), product.sheet)
-        val chaletDraft = checkNotNull(parts.openDraft(group, chalet.id))
+        val chaletDraft = checkNotNull(parts.openDraft(group, chalet.id).draft)
         assertEquals(drafts["partDrafts"][chalet.id.toString()].stringValue(), chaletDraft.id.toString())
         assertEquals(chaletSheet.copy(inputs = boardInput), chaletDraft.sheet)
         assertEquals(emptyList<Int>(), parts.versions(group, chalet.id))
@@ -188,7 +188,7 @@ class ConversionFlowTest @Autowired constructor(
                 "direct" to emptyList<UUID>(),
             ),
         )
-        val draft = checkNotNull(parts.openDraft(group, chalet.id))
+        val draft = checkNotNull(parts.openDraft(group, chalet.id).draft)
         assertEquals(drafts["partDrafts"][chalet.id.toString()].stringValue(), draft.id.toString())
         parts.publish(group, chalet.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
 
@@ -204,9 +204,9 @@ class ConversionFlowTest @Autowired constructor(
             ),
         )
         assertEquals(0, converted["partDrafts"].size())
-        assertEquals(null, parts.openDraft(group, chalet.id))
+        assertEquals(null, parts.openDraft(group, chalet.id).draft)
         assertEquals(listOf(1), parts.versions(group, chalet.id))
-        assertEquals(Sheet(listOf(PieceLine(chalet.id, 1)), emptyList()), checkNotNull(sheets.openDraft(group, castle.id)).sheet)
+        assertEquals(Sheet(listOf(PieceLine(chalet.id, 1)), emptyList()), checkNotNull(sheets.openDraft(group, castle.id).draft).sheet)
     }
 
     /** O produto sem versão publicada não tem o que converter. */

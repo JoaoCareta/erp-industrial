@@ -2,6 +2,7 @@ import { minutesEach } from "@erp/shared/domain/parameters";
 import { pluralOf } from "@erp/shared/domain/plural";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import { displayInteger } from "@erp/shared/format/quantity";
+import type { Item } from "./catalog";
 import type { StepParameter } from "./sheet";
 
 /** Por quanto valem o tempo e o material da etapa: o kit na ficha do produto, a peça ou a unidade do subproduto. */
@@ -13,8 +14,22 @@ export const perMany: Record<Per, string> = { kit: "kits", peça: "peças", unid
 export const sheetDecimal = (value: number | null | undefined) =>
   (value ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: SHEET_QUANTITY_DIGITS });
 
-/** O resultado da conta para uma unidade da ficha: `0,2532 min por peça`. */
-export const eachText = (value: number, unit: string, per: Per) => `${sheetDecimal(value)} ${unit} por ${per}`;
+/** O resultado da conta para uma unidade da ficha ([per], uma palavra): `0,2532 min por peça`, `0,0037 GL por placa`. */
+export const eachText = (value: number, unit: string, per: string) => `${sheetDecimal(value)} ${unit} por ${per}`;
+
+/** O que o insumo rende, no singular e no plural: as peças da ficha da peça ou a unidade do subproduto. */
+export type Words = readonly [one: string, many: string];
+const PIECES: Words = ["peça", "peças"];
+
+/**
+ * A unidade do cadastro em palavras, para o rendimento dizer "270 placas": a de uma palavra só terminada em vogal ganha o "s".
+ * O plural das outras ("Galão", "Metro quadrado") não é certo, e elas ficam com o código.
+ */
+export function unitWords(unit: Item | undefined): Words {
+  if (!unit) return ["unidade", "unidades"];
+  const name = unit.value.name.toLocaleLowerCase("pt-BR");
+  return /^\p{L}*[^\P{L}ã][aeio]$/u.test(name) ? [name, name + "s"] : [unit.value.code, unit.value.code];
+}
 
 /** Minutos somados da etapa, com as seis casas dos minutos que o servidor publica: `0,253165 min`. */
 export const minutesText = (value: number) => value.toLocaleString("pt-BR", { maximumFractionDigits: 6 }) + " min";
@@ -25,8 +40,11 @@ export const timeText = (time: StepParameter, per: Per) =>
     ? `${sheetDecimal(time.minutes)} min a cada ${displayInteger(time.every ?? 1)} ${perMany[per]}`
     : eachText(minutesEach(time), "min", per);
 
-/** O rendimento do insumo, com a saída de [units] em [units]: `1 PL a cada 237 peças, de 2 em 2`. */
-export function yieldText(unit: string, pieces: number, units?: number | null): string {
-  const each = `1 ${unit} a cada ${displayInteger(pieces)} ${pluralOf(pieces, "peça", "peças")}`;
+/**
+ * O rendimento do insumo, com a saída de [units] em [units]: `1 PL a cada 237 peças, de 2 em 2`; na matéria-prima do
+ * subproduto, pela unidade dele ([words]): `1 GL a cada 270 placas`.
+ */
+export function yieldText(unit: string, pieces: number, units?: number | null, words: Words = PIECES): string {
+  const each = `1 ${unit} a cada ${displayInteger(pieces)} ${pluralOf(pieces, ...words)}`;
   return units && units > 1 ? `${each}, de ${displayInteger(units)} em ${displayInteger(units)}` : each;
 }

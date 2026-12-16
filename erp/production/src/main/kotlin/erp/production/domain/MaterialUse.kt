@@ -17,8 +17,9 @@ import java.util.UUID
 
 /**
  * Baixa automática do material no apontamento (composição, 7.2). Cada insumo da peça sai na etapa marcada em "Consumido em":
- * N peças apontadas (feitas + perdidas) consomem N × o insumo por peça; o insumo com rendimento sai por ciclo inteiro (decisão 2),
- * as unidades que cobrem as peças já apontadas na etapa (lote + excedente) menos as que já saíram. Assim, a OS inteira consome o que reservou.
+ * N peças apontadas (feitas + perdidas) consomem N × o insumo por peça; o insumo com rendimento sai por ciclo inteiro (decisão 2)
+ * ou, sem ciclo, pela fração exata: as unidades que cobrem as peças já apontadas na etapa (lote + excedente) menos as que já
+ * saíram. Assim, a OS inteira consome o que reservou.
  *
  * O material da etapa da ficha do produto (decisão D2 do ajuste de etapas) sai no apontamento da etapa, uma vez só: na etapa da
  * peça, a quantidade por kit ÷ as peças por kit, por peça apontada; no roteiro do produto, a quantidade por kit, por kit apontado.
@@ -36,11 +37,9 @@ object MaterialUse {
         operator fun plus(other: Pieces) = Pieces(lot + other.lot, excess + other.excess)
     }
 
-    /** O que as primeiras [pieces] apontadas na etapa do insumo consomem dele; com rendimento, por lote + excedente, pelo ciclo inteiro. */
-    private fun PieceInput.consumed(pieces: Pieces): BigDecimal = piecesPerPlate?.let { perPlate ->
-        val cut = checkNotNull(platesPerCut) { "Placa do corte sem placas por corte" }.toLong()
-        (Math.ceilDiv(pieces.all, perPlate * cut) * cut).toBigDecimal()
-    } ?: (checkNotNull(perPiece) { "Insumo sem quantidade por peça" }.value * pieces.all.toBigDecimal())
+    /** O que as primeiras [pieces] apontadas na etapa do insumo, lote + excedente, consomem dele; com rendimento, por [yieldedUnits]. */
+    private fun PieceInput.consumed(pieces: Pieces): BigDecimal = piecesPerPlate?.let { yieldedUnits(pieces.all, it, platesPerCut) }
+        ?: (checkNotNull(perPiece) { "Insumo sem quantidade por peça" }.value * pieces.all.toBigDecimal())
 
     /** O consumo de cada material de [pieces] apontadas na etapa [stepIndex] da [piece], depois de [before] já apontadas. */
     private fun automatic(piece: OrderPiece, stepIndex: Int, before: Pieces, pieces: Pieces): Map<UUID, BigDecimal> =

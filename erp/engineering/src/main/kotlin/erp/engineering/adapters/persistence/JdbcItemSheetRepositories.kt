@@ -2,6 +2,7 @@ package erp.engineering.adapters.persistence
 
 import erp.engineering.api.SheetVersion
 import erp.engineering.application.ItemSheetRepository
+import erp.engineering.application.OpenDraft
 import erp.engineering.application.PublicationAuthor
 import erp.engineering.application.PublicationRecord
 import erp.engineering.application.PublishedProductRow
@@ -63,7 +64,7 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         db.update(SheetTables.UPDATE_DRAFT, draft.revision, body(draft.sheet), draft.id)
     }
 
-    override fun openDraft(owner: UUID): ItemDraft<S>? = db.query(SheetTables.OPEN_DRAFT, draftRow, owner).firstOrNull()
+    override fun openDraft(owner: UUID): OpenDraft<ItemDraft<S>> = SheetTables.openDraft(db, owner, draftRow)
 
     override fun publish(owner: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: P) =
         SheetTables.publish(db, owner, version, draft, author, body(snapshot))
