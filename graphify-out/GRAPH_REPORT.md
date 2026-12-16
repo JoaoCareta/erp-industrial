@@ -1,7 +1,7 @@
 # Graph Report - produtividade-funcionario  (2026-12-16)
 
 ## Corpus Check
-- 1054 files · ~881,654 words
+- 1054 files · ~881,746 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 64 file(s) not represented in the graph (top: .lockfile 27, .css 17, (none) 6)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b3793d96`
+- Built from commit: `948830e5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1355,7 +1355,7 @@ Nodes (29): Balance, MaterialBalance, MaterialBalances, MaterialPosted, Material
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `PlantId` connect `PlantId` to `CatalogService`, `VersionRemovalFlowTest.kt`, `PartSheetFlowTest.kt`, `ProductivityFlowTest.kt`, `ExcessStockFlowTest`, `StockLedgerRegressionTest`, `SalesService.kt`, `UserAdministrationController.kt`, `TeamSchedule`, `Money`, `IndustrialCostingTest.kt`, `ProductionStockServices.kt`, `currentActor`, `UnitRoutes`, `ProductionOrder`, `CommandRacesTest`, `RoutingRulesTest`, `ProductionRulesTest`, `SheetVersion`, `ProductOfPartsFlowTest.kt`, `MaterialLedgerService`, `SalesChannelSettingsTest.kt`, `Shown`, `KitBalance`, `EntryIntegrityTest.kt`, `DashboardQueries.kt`, `EngineeringControllers.kt`, `JdbcAccess.kt`, `SubproductSheetFlowTest.kt`, `erp/app: MockMvc`, `DashboardChangesTest.kt`, `OrderService`, `PlantAccess`, `OrderShortageFlowTest.kt`, `RequiresAction`, `PartnerStatementTest.kt`, `UnitProjectionGuardTest.kt`, `AdminTeam`, `BoundariesTest`, `StageKey`, `PartCostTest.kt`, `ReceiptService`, `Actor`, `requestparam`, `JdbcAccounts.kt`, `PriceMethod`, `SubproductOrderFlowTest.kt`, `InternalCost`, `ProductionOrderTest.kt`, `MaterialUseFlowTest`, `Sheet`, `PartEntryService.kt`, `AdministrationRulesTest.kt`, `PeopleProductivityFlowTest`, `WorkbookCommercialTest.kt`, `JdbcPieceMovements`, `PartSheetService`, `JdbcStageOutput`, `ProductionVisibility`, `Administration.kt`, `Page`, `StockTest`, `PartStockTest.kt`, `JdbcStageReports`, `Task 5: Excedente gravado, custo da entrada, entrada no estoque e estorno`, `ConversionFlowTest.kt`, `TableOwnershipTest`, `ItemCostTest.kt`, `MaintenanceController.kt`, `PartStageStockTest.kt`, `AccessWeb.kt`, `PortContractTest`, `JdbcInternalCosts.kt`, `RecountService`, `erp/app: app/src/test/kotlin/erp/Recent`, `ChannelSettings`, `ExcessCostTest`, `PurchaseService`, `AdminProfile`, `.of`, `OutsourcingController.kt`, `Autowired`, `access/application/Ports.kt`, `KernelValuesTest`, `AdminPerson`, `WaitingOrders`, `StageRateSettingsTest.kt`, `OutsourcingRulesTest.kt`, `Authority`, `RecordScope`, `MachineController.kt`, `uuid`, `RouteStep`, `FilteredQuery`, `AuthorityTest.kt`, `Authorizer`, `OrderView`, `PlantEvent`, `AccessDecisionsTest.kt`, `.saveRates`, `GroupId`, `JdbcMachines.kt`, `.of`, `StockApi.kt`?**
-  _High betweenness centrality (0.218) - this node is a cross-community bridge._
+  _High betweenness centrality (0.220) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `PlantId` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`PlantId` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ANONYMOUS`, `NO_GRANT`, `OPERADOR` to the rest of the system?**
@@ -1363,7 +1363,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `CatalogService` be split into smaller, more focused modules?**
   _Cohesion score 0.06538461538461539 - nodes in this community are weakly interconnected._
 - **Why does `GroupId` connect `GroupId` to `CatalogService`, `PlantId`, `VersionRemovalFlowTest.kt`, `PartSheetFlowTest.kt`, `ProductivityFlowTest.kt`, `ExcessStockFlowTest`, `StockLedgerRegressionTest`, `SalesService.kt`, `ItemInput`, `Money`, `IndustrialCostingTest.kt`, `ProductionStockServices.kt`, `ProductionOrder`, `CommandRacesTest`, `engineering/application/Ports.kt`, `KitSeparationFlowTest`, `SheetVersion`, `ProductOfPartsFlowTest.kt`, `MaterialLedgerService`, `SalesChannelSettingsTest.kt`, `Shown`, `DashboardQueries.kt`, `JdbcAccess.kt`, `SubproductSheetFlowTest.kt`, `erp/app: MockMvc`, `DashboardChangesTest.kt`, `OrderService`, `PlantAccess`, `OrderShortageFlowTest.kt`, `RequiresAction`, `AdminTeam`, `StageKey`, `PartCostTest.kt`, `Actor`, `Tarefa 1: o Estoque passa a ser dono do estoque de peças`, `JdbcAccounts.kt`, `PriceMethod`, `SubproductOrderFlowTest.kt`, `InternalCost`, `ProductionOrderTest.kt`, `MaterialUseFlowTest`, `Sheet`, `PartEntryService.kt`, `AdministrationRulesTest.kt`, `PeopleProductivityFlowTest`, `WorkbookCommercialTest.kt`, `platform/access: .addresses()`, `PartSheetService`, `DirectoryIdentityTest.kt`, `WorkbookOperationsTest.kt`, `Administration.kt`, `Page`, `StockTest`, `PartStockTest.kt`, `SheetRemovalRepository`, `Task 5: Excedente gravado, custo da entrada, entrada no estoque e estorno`, `ConversionFlowTest.kt`, `PartnerStatementFlowTest.kt`, `ItemCostTest.kt`, `KeycloakDirectory.kt`, `SubproductSheet`, `PartStageStockTest.kt`, `StockCategoriesTest.kt`, `PortContractTest`, `UnitFieldProjectionTest.kt`, `TenantIsolationTest.kt`, `erp/app: app/src/test/kotlin/erp/Recent`, `ChannelSettings`, `ExcessCostTest`, `PurchaseService`, `AdminProfile`, `Produtividade por setor e manutenção das máquinas`, `JdbcCatalogRepository`, `PublicationTest.kt`, `Autowired`, `KitSeparationFlowTest.kt`, `JdbcTenants`, `AccountNames`, `access/application/Ports.kt`, `KernelValuesTest`, `Índice de ADRs`, `OutsourcingRulesTest.kt`, `Authority`, `FactDiscipline.kt`, `RecordScope`, `uuid`, `.item`, `ResponseContractTest.kt`, `ItemPhotoTest.kt`, `RouteStep`, `FilteredQuery`, `AuthorityTest.kt`, `StepMaterialFlowTest.kt`, `OrderView`, `PlantEvent`, `AccessDecisionsTest.kt`, `PermissionCatalog`, `StockApi.kt`?**
-  _High betweenness centrality (0.086) - this node is a cross-community bridge._
+  _High betweenness centrality (0.085) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `Actor` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`Actor` has 5 INFERRED edges - model-reasoned connections that need verification._
 

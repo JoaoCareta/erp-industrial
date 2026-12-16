@@ -552,10 +552,10 @@
     "semantic_hash": "035a6b951f807f3f9e374df282f67551"
   },
   "scripts/pull_release.py": {
-    "mtime": 1797440047.6667726,
-    "seen": 1797449903.8840382,
-    "ast_hash": "2bba2097d0439ac7b3291e9e64b5a06c",
-    "semantic_hash": "2bba2097d0439ac7b3291e9e64b5a06c"
+    "mtime": 1797451015.8174584,
+    "seen": 1797451061.649921,
+    "ast_hash": "2c0e943335db1a4e9bcca1a9a739bd6c",
+    "semantic_hash": ""
   },
   "scripts/restore_test_database.py": {
     "mtime": 1797440047.6667726,
@@ -606,10 +606,10 @@
     "semantic_hash": "270b9cdf524195b786caefd70d724aa2"
   },
   "scripts/test_pull_release.py": {
-    "mtime": 1797440047.7148004,
-    "seen": 1797449903.8840663,
-    "ast_hash": "b2803e7d4afd1e7928c93096f85c8cdd",
-    "semantic_hash": "b2803e7d4afd1e7928c93096f85c8cdd"
+    "mtime": 1797451015.8179588,
+    "seen": 1797451061.6539912,
+    "ast_hash": "0bea89c964b091abde94b8374cdf6c31",
+    "semantic_hash": ""
   },
   "scripts/test_rotate_secrets.py": {
     "mtime": 1797440047.7158,
@@ -786,9 +786,9 @@
     "semantic_hash": ""
   },
   "docs/deploy.md": {
-    "mtime": 1797440045.365466,
-    "seen": 1797449903.8841584,
-    "ast_hash": "be4967c478a9bee297ad5d07f63c02e8",
+    "mtime": 1797451015.6693976,
+    "seen": 1797451061.6692643,
+    "ast_hash": "160cbef548fe578de65a6a8b554e349c",
     "semantic_hash": ""
   },
   "docs/glossario.md": {

@@ -13,6 +13,8 @@ from deploy_release import check_configured_directory, promote, publish_receipt
 
 REPO = "JoaoCareta/erp-industrial"
 API = "https://api.github.com/repos/" + REPO + "/actions/"
+# No status filter: GitHub can leave a running deployment out of the filtered list. eligible() checks the status.
+RUNS = "workflows/verify.yml/runs?event=push&branch=master&per_page=10"
 STORE = Path.home() / ".local/share/erp-industrial"
 CONFIG = Path.home() / ".config/erp-industrial"
 
@@ -25,7 +27,7 @@ class SecureRedirect(HTTPRedirectHandler):
 
 
 def api(path, token):
-    if path != "workflows/verify.yml/runs?event=push&branch=master&status=in_progress&per_page=100" and not (
+    if path != RUNS and not (
             re.fullmatch(r"artifacts/[1-9]\d*/zip", path, re.ASCII)
             or re.fullmatch(r"runs/[1-9]\d*/artifacts\?per_page=100", path, re.ASCII)):
         raise ValueError("Unexpected Actions API route.")
@@ -68,7 +70,7 @@ def poll():
     token = (CONFIG / "actions-token").read_text().strip()
     config = json.loads((CONFIG / "deploy.json").read_text())
     active = json.loads((STORE / "active.json").read_text())
-    with api("workflows/verify.yml/runs?event=push&branch=master&status=in_progress&per_page=100", token) as reply:
+    with api(RUNS, token) as reply:
         runs = json.load(reply)["workflow_runs"]
     for run in sorted(runs, key=lambda r: r["run_number"]):
         if not eligible(run, active["run"]):
