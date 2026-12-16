@@ -23,29 +23,8 @@ function repeatedNames(rows: Row[]) {
   return new Set(keys.filter((key, index) => keys.indexOf(key) !== index));
 }
 
-/** O bloco do sistema que a marca de corte a laser liga: os campos do corte e o que eles calculam. */
-function CutBlock() {
-  return (
-    <div className="ua-cut-block">
-      <strong>Cálculo do corte a laser (do sistema)</strong>
-      <ul>
-        <li>Espessura (mm)</li>
-        <li>Peças por placa</li>
-        <li>Minutos por corte</li>
-      </ul>
-      {/* PLATES_PER_CUT da Engenharia: duas placas são cortadas juntas em cada ciclo do laser. */}
-      <p>
-        Calculam o tempo por peça, as placas que a OS consome e o Planejamento laser. Tempo por peça = minutos por corte
-        ÷ (2 × peças por placa): cada ciclo do laser corta duas placas juntas. Para tirar, desmarque &quot;Setor de
-        corte a laser&quot;.
-      </p>
-    </div>
-  );
-}
-
-/** Os campos que o cartão da etapa do setor mostra na ficha e a marca de corte a laser; grava a lista inteira. */
+/** Os campos que o cartão da etapa do setor mostra na ficha; grava a lista inteira. */
 export function SectorParameters({ sector, admin }: Readonly<{ sector: DirectorySector; admin: Administration }>) {
-  const [cutting, setCutting] = useState(sector.cutting);
   const [rows, setRows] = useState<Row[]>(sector.parameters.map((p, key) => ({ ...p, key })));
   // Depois da primeira tentativa, a recusa acompanha a lista: marca os repetidos e o nome em branco, e sai quando eles somem.
   const [tried, setTried] = useState(false);
@@ -60,15 +39,10 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
       return;
     }
     const parameters = rows.map(({ kind, name }) => ({ kind, name: name.trim() }));
-    void admin.submit({ kind: "sectors", mode: "edit", item: { id: sector.id }, data: { cutting, parameters } });
+    void admin.submit({ kind: "sectors", mode: "edit", item: { id: sector.id }, data: { parameters } });
   }
   return (
     <form className="ua-sector-parameters" aria-label={`Parâmetros de ${sector.name}`} onSubmit={save}>
-      <label className="ua-sector-office">
-        <input type="checkbox" checked={cutting} onChange={(e) => setCutting(e.target.checked)} />
-        <span>Setor de corte a laser</span>
-      </label>
-      {cutting && <CutBlock />}
       <div className="ua-parameter-grid">
         {rows.length > 0 && (
           <>

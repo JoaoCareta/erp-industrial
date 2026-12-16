@@ -101,7 +101,7 @@ class UserAdministrationController(
         profiles.deleteProfile(currentActor(), PlantId(plant), id, revision)
 }
 
-/** Setores da unidade: cadastro, marcas (etapa da produção, corte a laser), parâmetros e exclusão do setor sem uso. */
+/** Setores da unidade: cadastro, marca de etapa da produção, parâmetros e exclusão do setor sem uso. */
 @RestController
 @RequestMapping("/api/units/{plant}/user-administration/sectors")
 @UnitRoutes(UnitModule.ADMINISTRATION)

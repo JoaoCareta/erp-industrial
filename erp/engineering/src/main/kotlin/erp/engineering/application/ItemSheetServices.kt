@@ -67,7 +67,7 @@ abstract class ItemSheetService<S, P>(
     }
 
     /** Rascunho em aberto mais recente do cadastro, para a tela retomar a edição. */
-    open fun openDraft(group: GroupId, owner: UUID): ItemDraft<S>? {
+    open fun openDraft(group: GroupId, owner: UUID): OpenDraft<ItemDraft<S>> {
         owner(group, owner)
         return drafts.openDraft(owner)
     }

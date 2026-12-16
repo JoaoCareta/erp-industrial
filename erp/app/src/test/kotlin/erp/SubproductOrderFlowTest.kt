@@ -201,15 +201,7 @@ class SubproductOrderFlowTest @Autowired constructor(
     private fun publishVillage() {
         val (chalet, house) = item(Kind.PART, "Chalé A Branca") to item(Kind.PART, "Casinha Branca")
         for ((part, perPlate) in listOf(chalet to 33, house to 49)) {
-            val input = listOf(PartInput(painted.id, plate.id, plate = true))
-            val sheet =
-                PartSheet(
-                    input,
-                    listOf(RouteStep("Corte Laser")),
-                    piecesPerPlate = perPlate,
-                    minutesPerCut = BigDecimal.valueOf(perPlate * 2L, 1),
-                )
-            val draft = parts.create(group, part.id, sheet)
+            val draft = parts.create(group, part.id, cutPart(painted, perPlate))
             parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
         }
         val kit = mapOf(
@@ -375,6 +367,30 @@ class SubproductOrderFlowTest @Autowired constructor(
             listOf(listOf("Placa crua"), listOf("Tinta branca")),
             steps.map { step -> step["planned"].values().map { it["name"].stringValue() } },
         )
+    }
+
+    /**
+     * O pedido do cliente: com "1 L rende 270 placas", a OS de 10 placas reserva e baixa 0,037037 L, e não o litro inteiro; a de
+     * 270, exatamente 1 L. O custo divide sem arredondar: a R$ 270,00 o litro, a tinta custa R$ 1,00 por placa.
+     */
+    @Test fun theYieldOfTheRawMaterialReservesAndConsumesTheExactFraction() {
+        val paintYield = line(paint, "1").copy(perUnit = null, unitsYielded = 270)
+        val sheet = SubproductSheet(listOf(line(raw, "1"), paintYield), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
+        val path = "$units/subproducts/${painted.id}"
+        ok(post("$path/drafts/${ok(post("$path/drafts", sheet))["id"].stringValue()}/publication", mapOf("revision" to 1)))
+        prices()
+        ok(put("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "270")))
+        assertEquals("45.60", read("$units/costs/items/${painted.id}?method=average")["cost"]["total"].stringValue())
+        fun required(id: UUID) = read("$orders/$id/materials").rows("name", "required").last()
+        assertEquals(listOf("Tinta branca", "1"), required(createSubproductOrder(270)))
+        val id = createSubproductOrder(10)
+        assertEquals(listOf("Tinta branca", "0.037037"), required(id))
+        stockOf(raw, plate, "10")
+        stockOf(paint, liter, "0.04")
+        ok(put("$orders/$id/release"))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 9, "lost" to 1)))
+        val used = read("$orders/$id/execution")["materials"].rows("name", "consumed", "remaining").last()
+        assertEquals(listOf("Tinta branca", "0.037037", "0"), used)
     }
 
     /** Uma conta da fábrica com só as [keys] na unidade inteira, sem administrar. */

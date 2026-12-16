@@ -6,12 +6,10 @@ import {
   parsePositiveDecimal,
   SHEET_QUANTITY_DIGITS,
   typedDecimal,
-  typedNumber,
 } from "@erp/shared/domain/decimal";
+import { minutesEach } from "@erp/shared/domain/parameters";
 import { displayInteger } from "@erp/shared/format/quantity";
 import type { Item } from "./catalog";
-import { cutCapacity, cuttingStep, type CutParameters } from "./cutting";
-import { withSector } from "./sectorFields";
 import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 export type RouteStep = components["schemas"]["RouteStep"];
@@ -22,17 +20,10 @@ export type StoredStep = string | RouteStep;
 /** Nome do parâmetro de tempo que recebe os minutos por etapa das fichas antigas (`stageMinutes`). */
 const STAGE_TIME = "Tempo da etapa";
 
-/** Placas por corte nas fichas antigas, que guardavam peças por corte. */
-const PLATES_PER_CUT = 2;
-
 export type Piece = {
   partId: string;
   quantity: number;
   steps: RouteStep[];
-  thicknessMm?: number;
-  piecesPerPlate?: number;
-  piecesPerCut?: number;
-  minutesPerCut?: number;
 };
 export type Output = { materialId: string; unitId: string } | null;
 /** Linha de material como o contrato a publica: quantidade em número JSON. */
@@ -53,7 +44,7 @@ export type Snapshot = {
   materials: { material: Item; unit: Item }[];
   product: Item;
   output?: { materialCode: string; materialName: string; unitCode: string } | null;
-  /** Ausente no formato antigo, em que o roteiro e o corte estão na linha da peça. */
+  /** Ausente no formato antigo, em que o roteiro está na linha da peça. */
   partSheets?: FrozenPart[];
 };
 
@@ -72,9 +63,9 @@ type SheetRequest = {
 export const STEP_NAME_MAX = 80;
 /** Limite do servidor para o parâmetro Informativo de uma etapa (`SheetLimits.INFO`). */
 export const INFO_MAX = 80;
-/** Tetos do servidor para a quantidade por kit da peça e as peças por placa (`SheetLimits`). */
+/** Teto do servidor para a quantidade por kit da peça e para o ciclo do tempo e do rendimento (`SheetLimits`). */
 export const PIECES_PER_KIT_MAX = 100_000;
-export const PIECES_PER_PLATE_MAX = 100_000;
+export const PER_CYCLE_MAX = 100_000;
 /** Texto limpo como o servidor exige: sem espaços repetidos nem nas pontas. */
 export const cleanText = (text: string) => text.normalize("NFKC").replaceAll(/\s+/g, " ").trim();
 
@@ -96,16 +87,15 @@ export const blankMaterial = (): MaterialLine => ({ materialId: "", quantity: "1
 export const firstSheet = (): EditableSheet => ({ lines: [{ key: 1, item: blankPiece() }], productSteps: [] });
 export const isPiece = (item: Piece | MaterialLine): item is Piece => "partId" in item;
 export const stepName = (step: StoredStep) => (typeof step === "string" ? step : step.name);
-/** Tempo da etapa: a soma dos parâmetros de tempo. */
+/** Tempo da etapa: a soma dos parâmetros de tempo, cada um dividido pelo "a cada" dele. */
 export const stepMinutes = (step: RouteStep) =>
-  (step.parameters ?? []).reduce((sum, p) => sum + (p.kind === "time" ? (p.minutes ?? 0) : 0), 0);
+  (step.parameters ?? []).reduce((sum, p) => sum + (p.kind === "time" ? minutesEach(p) : 0), 0);
 
 const sectorKey = (text: string) => text.trim().toLocaleLowerCase("pt-BR");
 
 /**
  * Etapas em registro: o texto antigo vira etapa, os minutos de `stageMinutes` viram o parâmetro de tempo
- * "Tempo da etapa" e, sem setor gravado, o setor é o que casa com o nome da etapa, como o servidor resolve. A marca de
- * corte segue a do setor, que o administrador pode ter mudado depois da ficha gravada.
+ * "Tempo da etapa" e, sem setor gravado, o setor é o que casa com o nome da etapa, como o servidor resolve.
  */
 export function normalizeSteps(
   steps: StoredStep[],
@@ -117,8 +107,8 @@ export function normalizeSteps(
     const minutes = stageMinutes?.[step.name];
     const time: StepParameter[] = minutes ? [{ kind: "time", name: STAGE_TIME, minutes }] : [];
     const named = sectors.find((s) => [s.id, s.name].map(sectorKey).includes(sectorKey(step.name)));
-    const routed = { name: step.name, parameters: [...(step.parameters ?? []), ...time], cutting: step.cutting };
-    return withSector(routed, step.sectorId ?? named?.id ?? null, sectors);
+    const parameters = [...(step.parameters ?? []), ...time];
+    return { name: step.name, parameters, sectorId: step.sectorId ?? named?.id ?? null };
   });
 }
 
@@ -133,30 +123,18 @@ export const frozenPart = (view: Snapshot, piece: { partId: string }) =>
   view.partSheets?.find((frozen) => frozen.snapshot.part.id === piece.partId);
 
 /**
- * O roteiro e o corte da peça na versão: os da ficha da peça congelada nela ou, no formato antigo, os da linha, com as
- * etapas em registro (o texto antigo vira etapa e os minutos antigos, o parâmetro "Tempo da etapa").
+ * As etapas da peça na versão, em registro (o texto antigo vira etapa e os minutos antigos, o parâmetro "Tempo da etapa"): as
+ * da ficha da peça congelada nela ou, no formato antigo, as da linha. O "a cada" da linha conta kits; aqui ele sai em peças,
+ * como o da ficha da peça.
  */
-export function pieceRoute(view: Snapshot, piece: PublishedPiece): CutParameters & { steps: RouteStep[] } {
+export function pieceSteps(view: Snapshot, piece: PublishedPiece): RouteStep[] {
   const sheet = frozenPart(view, piece)?.snapshot.sheet;
-  if (!sheet) return { ...piece, steps: editRoute(piece, piece.stageMinutes, []) };
-  const { thicknessMm, piecesPerPlate, minutesPerCut } = sheet;
-  const route = { quantity: piece.quantity, steps: sheet.steps, thicknessMm, piecesPerPlate, minutesPerCut };
-  return { ...route, steps: editRoute(route, sheet.stageMinutes, []) };
-}
-
-/**
- * As etapas da linha ou da ficha em registro. Com parâmetros de corte, o servidor ignora o minuto antigo da etapa de corte:
- * vale o tempo calculado, e ele não vira parâmetro.
- */
-export function editRoute(
-  route: Omit<CutParameters, "steps"> & { steps: StoredStep[] },
-  stageMinutes: Record<string, number> | undefined,
-  sectors: RouteSector[],
-): RouteStep[] {
-  const named = { ...route, steps: normalizeSteps(route.steps, undefined, []) };
-  const cutting = cutCapacity(named) && named.minutesPerCut ? cuttingStep(named.steps) : undefined;
-  const minutes = Object.fromEntries(Object.entries(stageMinutes ?? {}).filter(([name]) => name !== cutting));
-  return normalizeSteps(route.steps, minutes, sectors);
+  if (sheet) return normalizeSteps(sheet.steps, sheet.stageMinutes, []);
+  const inPieces = (p: StepParameter) => (p.every ? { ...p, every: p.every * piece.quantity } : p);
+  return normalizeSteps(piece.steps, piece.stageMinutes, []).map((step) => ({
+    ...step,
+    parameters: step.parameters?.map(inPieces),
+  }));
 }
 
 /**
@@ -164,16 +142,11 @@ export function editRoute(
  * duas casas abrem arredondados meio para cima (ADR 0016); a quantidade de material, com mais de quatro (ADR 0018).
  */
 export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]): EditableSheet {
-  const pieces = structuredClone(sheet.pieces).map(({ stageMinutes, ...stored }): Piece => {
-    const piece = { ...stored, steps: typedSteps(editRoute(stored, stageMinutes, sectors)) };
-    if (piece.thicknessMm !== undefined) piece.thicknessMm = typedNumber(piece.thicknessMm);
-    if (piece.minutesPerCut !== undefined) piece.minutesPerCut = typedNumber(piece.minutesPerCut);
-    // Fichas antigas guardam peças por corte; o editor trabalha com peças por placa (duas placas por corte).
-    if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % PLATES_PER_CUT === 0)
-      piece.piecesPerPlate = piece.piecesPerCut / PLATES_PER_CUT;
-    delete piece.piecesPerCut;
-    return piece;
-  });
+  const pieces = sheet.pieces.map(({ partId, quantity, steps, stageMinutes }): Piece => ({
+    partId,
+    quantity,
+    steps: typedSteps(normalizeSteps(steps, stageMinutes, sectors)),
+  }));
   const materials = sheet.materials.map((m) => ({
     ...m,
     quantity: typedDecimal(decimalFromNumber(m.quantity), SHEET_QUANTITY_DIGITS),
@@ -187,12 +160,12 @@ export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]
 /** O pedido do rascunho; o número digitado com mais de duas casas para aqui, com a recusa do servidor (ADR 0016). */
 export function toSheet(editor: EditableSheet): SheetRequest {
   const sheet: SheetRequest = { pieces: [], materials: [], productSteps: editor.productSteps };
-  requireTypedRoute({ steps: editor.productSteps });
+  requireTypedRoute(editor.productSteps);
   for (const { item } of editor.lines) {
     if (isPiece(item)) {
       if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > PIECES_PER_KIT_MAX)
         throw new Error("Informe a quantidade por kit da peça de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + ".");
-      requireTypedRoute(item);
+      requireTypedRoute(item.steps);
       sheet.pieces.push(item);
       continue;
     }

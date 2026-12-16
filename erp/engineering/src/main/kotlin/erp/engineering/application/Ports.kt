@@ -19,6 +19,7 @@ import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.SubproductSnapshot
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -58,6 +59,12 @@ data class PublicationRecord<S>(
     val author: PublicationAuthor,
 )
 
+/**
+ * O rascunho em aberto de uma ficha e quando foi gravado, para a tela dizer que a ficha aberta veio dele; sem rascunho em
+ * aberto, os dois nulos.
+ */
+data class OpenDraft<D>(val draft: D? = null, val savedAt: Instant? = null)
+
 interface SheetRepository {
     fun insertDraft(draft: Draft, product: UUID)
 
@@ -66,8 +73,8 @@ interface SheetRepository {
 
     fun updateDraft(draft: Draft)
 
-    /** Rascunho ainda não publicado gravado por último no produto; nulo sem rascunho em aberto. */
-    fun openDraft(product: UUID): Draft?
+    /** Rascunho ainda não publicado gravado por último no produto. */
+    fun openDraft(product: UUID): OpenDraft<Draft>
 
     fun deleteDraft(id: UUID)
 
@@ -114,7 +121,7 @@ interface ItemSheetRepository<S, P> {
 
     fun updateDraft(draft: ItemDraft<S>)
 
-    fun openDraft(owner: UUID): ItemDraft<S>?
+    fun openDraft(owner: UUID): OpenDraft<ItemDraft<S>>
 
     fun publish(owner: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: P)
 

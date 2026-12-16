@@ -182,15 +182,15 @@ const scaled = (text: string) => {
 };
 
 /**
- * A nota da placa do corte reservada por corte inteiro (composição, 7.1): o "Necessário para a OS" passa de "por kit × kits"
- * (0,75 × 20 = 15, reserva 16) e a tela diz por quê. Só a placa do corte arredonda; nos outros materiais, nada.
+ * A nota do insumo com rendimento, reservado por ciclo inteiro (composição, 7.1; ADR 0022): o "Necessário para a OS" passa de
+ * "por kit × kits" (0,75 × 20 = 15, reserva 16) e a tela diz por quê. Nos outros, nada.
  */
 export function cutRounding(order: Pick<Order, "pieces" | "quantity">, material: OrderMaterial): string | undefined {
-  const plate = order.pieces
-    .flatMap((piece) => piece.inputs ?? [])
-    .find((input) => input.materialId === material.materialId && input.platesPerCut);
-  if (!plate || scaled(material.required) <= scaled(material.perKit) * BigInt(order.quantity)) return undefined;
-  return "Necessário arredondado para cortes inteiros, de " + plate.platesPerCut + " " + material.unitCode + " cada.";
+  const uses = order.pieces.flatMap((piece) => piece.inputs ?? []).filter((i) => i.materialId === material.materialId);
+  const [cycle, ...others] = new Set(uses.flatMap((input) => input.platesPerCut ?? []));
+  if (!cycle || scaled(material.required) <= scaled(material.perKit) * BigInt(order.quantity)) return undefined;
+  if (others.length) return "Necessário arredondado para ciclos inteiros de cada peça.";
+  return `Necessário arredondado: sai de ${cycle} em ${cycle} ${material.unitCode}.`;
 }
 
 /** `real − previsto` de uma quantidade do servidor, em decimal exato, sem zeros à direita. */

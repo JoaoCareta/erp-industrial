@@ -45,9 +45,6 @@ class SheetTest {
     private val typedLine =
         wheel.copy(
             steps = listOf(RouteStep("corte"), RouteStep("pintura", parameters = listOf(time, paint))),
-            thicknessMm = "2.5".toBigDecimal(),
-            piecesPerPlate = 33,
-            minutesPerCut = "6.6".toBigDecimal(),
         )
     private val typedSheet =
         Sheet(
@@ -57,16 +54,14 @@ class SheetTest {
         )
 
     /**
-     * ADR 0016: o que a pessoa digita na ficha tem no máximo duas casas (tempo e número da etapa, espessura, minutos por corte e o
-     * tempo antigo); a ficha salva antes, com seis casas, segue válida para publicar. A quantidade de material tem quatro (ADR 0018).
+     * ADR 0016: o que a pessoa digita na ficha tem no máximo duas casas (tempo e número da etapa e o tempo
+     * antigo); a ficha salva antes, com seis casas, segue válida para publicar. A quantidade de material tem quatro (ADR 0018).
      */
     @Test fun whatIsTypedInTheSheetTakesAtMostTwoPlaces() {
         assertEquals(typedSheet, typedSheet.typed())
         val tooPrecise = "0.125".toBigDecimal()
         val line = typedLine
         for (bad in listOf(
-            typedSheet.copy(pieces = listOf(line.copy(thicknessMm = tooPrecise))),
-            typedSheet.copy(pieces = listOf(line.copy(minutesPerCut = tooPrecise))),
             typedSheet.copy(pieces = listOf(line.copy(stageMinutes = mapOf("pintura" to tooPrecise)))),
             typedSheet.copy(
                 pieces = listOf(line.copy(steps = listOf(RouteStep("corte", parameters = listOf(time.copy(minutes = tooPrecise)))))),
@@ -106,40 +101,6 @@ class SheetTest {
         }
     }
 
-    @Test fun routingTimesUseTwoPlatesAndKeepOtherStages() {
-        val piece = wheel.copy(piecesPerPlate = 49, minutesPerCut = 57.toBigDecimal(), stageMinutes = mapOf("pintura" to 3.toBigDecimal()))
-        fun validate(line: PieceLine) = Sheet(listOf(line), emptyList()).validate()
-        validate(piece)
-        validate(piece.copy(piecesPerCut = 98))
-        assertThrows(erp.shared.kernel.DomainError::class.java) { validate(piece.copy(piecesPerPlate = null, piecesPerCut = 49)) }
-        assertThrows(erp.shared.kernel.DomainError::class.java) { validate(piece.copy(piecesPerCut = 49)) }
-        assertEquals(98L, piece.cutCapacity())
-        assertEquals("1.163265", piece.minutesPerKit().getValue("corte").setScale(6, java.math.RoundingMode.HALF_UP).toPlainString())
-        assertEquals(3.toBigDecimal(), piece.minutesPerKit()["pintura"])
-        assertEquals(piece.minutesPerKit(), piece.copy(piecesPerPlate = null, piecesPerCut = 98).minutesPerKit())
-        assertEquals(0.toBigDecimal(), piece.copy(minutesPerCut = null).minutesPerKit()["corte"])
-        assertEquals(piece.minutesPerKit()["corte"], piece.copy(steps = listOf(RouteStep("Máquina"))).minutesPerKit()["Máquina"])
-        assertEquals(piece.minutesPerKit()["corte"], piece.copy(steps = listOf(RouteStep("Laser"))).minutesPerKit()["Laser"])
-        for (times in listOf(mapOf("outra" to 0.toBigDecimal()), mapOf("pintura" to (-1).toBigDecimal()))) {
-            assertThrows(erp.shared.kernel.DomainError::class.java) { validate(piece.copy(stageMinutes = times)) }
-        }
-    }
-
-    @Test fun theFirstStepMentioningCutOrLaserTakesTheCuttingTime() {
-        assertEquals("Laser CNC", wheel.copy(steps = listOf(RouteStep("Lixa"), RouteStep("Laser CNC"), RouteStep("Corte"))).cuttingStep())
-        assertEquals("Recorte", wheel.copy(steps = listOf(RouteStep("Lixa"), RouteStep("Recorte"))).cuttingStep())
-        assertEquals("Pintura", wheel.copy(steps = listOf(RouteStep("Pintura"), RouteStep("Lixa"))).cuttingStep())
-    }
-
-    /** A etapa do setor de corte a laser leva o corte, mesmo sem "corte" no nome e depois de outra que o menciona. */
-    @Test fun theStepMarkedByTheCuttingSectorTakesTheCuttingTimeBeforeTheNameRule() {
-        val steps = listOf(RouteStep("Recorte manual"), RouteStep("Chapa", cutting = true), RouteStep("Fresa", cutting = true))
-        assertEquals("Chapa", wheel.copy(steps = steps).cuttingStep())
-        val cut = wheel.copy(steps = steps, quantity = 2, piecesPerPlate = 10, minutesPerCut = 4.toBigDecimal())
-        assertEquals(0, "0.4".toBigDecimal().compareTo(cut.minutesPerKit().getValue("Chapa")))
-        assertEquals(BigDecimal.ZERO, cut.minutesPerKit().getValue("Recorte manual"))
-    }
-
     @Test fun limitsAreInclusiveAndErrorsNameThePosition() {
         fun problem(sheet: Sheet) = assertThrows(erp.shared.kernel.DomainError::class.java) { sheet.validate() }.message
         val other = wheel.copy(partId = UUID.randomUUID())
@@ -148,17 +109,11 @@ class SheetTest {
             "Peça 2: confira a quantidade e use de 1 a 50 etapas",
             problem(Sheet(listOf(wheel, other.copy(quantity = 0)), emptyList())),
         )
-        assertEquals(
-            "Peça 2: parâmetros de corte devem ser positivos",
-            problem(Sheet(listOf(wheel, other.copy(thicknessMm = 0.toBigDecimal())), emptyList())),
-        )
         val times = mapOf("corte" to 1.toBigDecimal(), "pintura" to (-1).toBigDecimal())
         assertEquals(
             "Tempo de etapa inválido: até 100000 minutos com duas casas",
             problem(Sheet(listOf(wheel.copy(stageMinutes = times)), emptyList())),
         )
-        val cut = wheel.copy(thicknessMm = 3.toBigDecimal(), minutesPerCut = 0.toBigDecimal())
-        assertEquals("Peça 1: parâmetros de corte devem ser positivos", problem(Sheet(listOf(cut), emptyList())))
         val materials = listOf("1", "0").map { MaterialLine(UUID.randomUUID(), UUID.randomUUID(), it.toBigDecimal()) }
         assertEquals(
             "Material 2: informe uma quantidade positiva com até 12 inteiros e quatro casas decimais",
@@ -168,8 +123,8 @@ class SheetTest {
     }
 
     /**
-     * Composição, 4.1: a linha sem roteiro é a peça pela ficha publicada dela, só com a quantidade por kit; etapas, corte e
-     * minutos vêm da ficha da peça. A linha com roteiro é a do formato antigo e continua valendo, inclusive ao lado da outra.
+     * Composição, 4.1: a linha sem roteiro é a peça pela ficha publicada dela, só com a quantidade por kit; etapas e minutos
+     * vêm da ficha da peça. A linha com roteiro é a do formato antigo e continua valendo, inclusive ao lado da outra.
      */
     @Test fun aPieceWithoutRouteFollowsItsPartSheet() {
         fun problem(sheet: Sheet) = assertThrows(erp.shared.kernel.DomainError::class.java) { sheet.validate() }.message
@@ -178,15 +133,8 @@ class SheetTest {
         Sheet(listOf(chalet.copy(quantity = 100_000)), emptyList()).validate()
         assertFalse(chalet.routed())
         assertTrue(wheel.routed())
-        for (line in listOf(
-            chalet.copy(thicknessMm = 3.toBigDecimal()),
-            chalet.copy(piecesPerPlate = 33),
-            chalet.copy(piecesPerCut = 66),
-            chalet.copy(minutesPerCut = 1.toBigDecimal()),
-            chalet.copy(stageMinutes = mapOf("Corte" to 1.toBigDecimal())),
-        )) {
-            assertEquals("Peça 1: o roteiro e o corte vêm da ficha da peça", problem(Sheet(listOf(line), emptyList())), line.toString())
-        }
+        val timed = chalet.copy(stageMinutes = mapOf("Corte" to 1.toBigDecimal()))
+        assertEquals("Peça 1: o roteiro vem da ficha da peça", problem(Sheet(listOf(timed), emptyList())))
         val none = Sheet(listOf(wheel, chalet.copy(quantity = 0)), emptyList())
         assertEquals("Peça 2: confira a quantidade e use de 1 a 50 etapas", problem(none))
     }
@@ -203,13 +151,7 @@ class SheetTest {
         fun one(line: PieceLine, materials: List<MaterialLine> = emptyList(), output: StockOutput? = null) =
             Sheet(listOf(line), materials, output)
         one(wheel.copy(steps = (1..50).map { RouteStep("e$it") }, stageMinutes = mapOf("e1" to "100000".toBigDecimal()))).validate()
-        one(
-            wheel.copy(
-                steps = listOf(RouteStep("x".repeat(80))),
-                thicknessMm = "1000".toBigDecimal(),
-                minutesPerCut = "0.000001".toBigDecimal(),
-            ),
-        ).validate()
+        one(wheel.copy(steps = listOf(RouteStep("x".repeat(80))))).validate()
         assertEquals(
             "Peça 1: confira a quantidade e use de 1 a 50 etapas",
             problem(
@@ -232,15 +174,7 @@ class SheetTest {
             val message = problem(one(wheel.copy(stageMinutes = mapOf("corte" to time.toBigDecimal()))))
             assertEquals("Tempo de etapa inválido: até 100000 minutos com duas casas", message, time)
         }
-        for (line in listOf(
-            wheel.copy(thicknessMm = "1000.1".toBigDecimal()),
-            wheel.copy(minutesPerCut = "100001".toBigDecimal()),
-            wheel.copy(piecesPerPlate = 100_001),
-        )) {
-            assertEquals("Peça 1: confira espessura, minutos por corte e peças por placa", problem(one(line)))
-        }
         assertEquals("Peça 1: confira a quantidade e use de 1 a 50 etapas", problem(one(wheel.copy(quantity = 100_001))))
-        one(wheel.copy(piecesPerPlate = 100_000)).validate()
         assertEquals(
             "Peça 1: use nomes de etapa com até 80 caracteres",
             problem(one(wheel.copy(steps = listOf(RouteStep("corte"), RouteStep(""))))),
@@ -281,15 +215,13 @@ class SheetTest {
 
     private fun withStep(step: RouteStep) = Sheet(listOf(wheel.copy(steps = listOf(step))), emptyList())
 
-    @Test fun timeParametersAddToTheStageAndTheCuttingStepAddsThemToTheCalculatedTime() {
+    @Test fun timeParametersAddToTheStageEachByItsCycle() {
         val welding = wheel.copy(steps = listOf(RouteStep("Solda", parameters = listOf(time("4"), time("1.5")))), quantity = 1)
         assertEquals(0, "5.5".toBigDecimal().compareTo(welding.minutesPerKit().getValue("Solda")))
-        val cut = wheel.copy(piecesPerPlate = 49, minutesPerCut = 57.toBigDecimal(), steps = listOf(RouteStep("Corte")))
-        val calculated = cut.minutesPerKit().getValue("Corte")
-        val withTime = cut.copy(steps = listOf(RouteStep("Corte", parameters = listOf(time("2")))))
-        assertEquals(0, (calculated + 2.toBigDecimal()).compareTo(withTime.minutesPerKit().getValue("Corte")))
-        val legacy = withTime.copy(stageMinutes = mapOf("Corte" to 50.toBigDecimal()))
-        assertEquals(withTime.minutesPerKit(), legacy.minutesPerKit())
+        val cut = welding.copy(steps = listOf(RouteStep("Solda", parameters = listOf(time("57").copy(every = 10), time("2")))))
+        val legacy = cut.copy(stageMinutes = mapOf("Solda" to 50.toBigDecimal()))
+        val minutes = listOf(cut, legacy).map { it.minutesPerKit().getValue("Solda").stripTrailingZeros().toPlainString() }
+        assertEquals(listOf("7.7", "57.7"), minutes)
     }
 
     @Test fun anIncompleteMaterialParameterIsRefusedByValidateAndNeverBreaksReferences() {

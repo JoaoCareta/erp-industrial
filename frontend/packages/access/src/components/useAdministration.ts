@@ -21,7 +21,7 @@ export type DirectoryCommand = {
     | TeamInput
     | ProfileInput
     | { name: string; productionStep: boolean }
-    | Partial<Pick<DirectorySector, "productionStep" | "cutting" | "parameters">>;
+    | Partial<Pick<DirectorySector, "productionStep" | "parameters">>;
 };
 
 type Entry = { id: string; body?: object; revision?: number };

@@ -4,9 +4,11 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.materials
+import erp.shared.kernel.minutesEach
 import erp.shared.kernel.roundedTyped
 import java.math.BigDecimal
 import java.math.MathContext
@@ -43,40 +45,42 @@ data class ConversionProposal(val version: Int, val parts: List<PartProposal>, v
  */
 object Conversion {
     /**
-     * A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha, sem insumos, e os minutos por kit ÷ a
-     * quantidade, com a precisão cheia arredondada só no fim, nas duas casas do campo digitado (ADR 0016). A ficha antiga que
-     * só guarda as peças por corte leva o corte por peça para os minutos da etapa de corte, porque a ficha da peça conta o corte
-     * pelas peças por placa. Cada etapa mantém o setor e os parâmetros, com o tempo por peça; o material da etapa (por kit) vira
-     * insumo da peça "Consumido em" a etapa, por peça, nas quatro casas da quantidade de material (ADR 0018: 0,25 ÷ 3 dá
-     * 0,0833), porque a ficha da peça não tem material na etapa (D1). O mesmo material em duas etapas fica num insumo só, na
-     * primeira.
+     * A ficha da peça que a linha com roteiro vira: o roteiro da linha, sem insumos, e os minutos por kit ÷ a quantidade, com a
+     * precisão cheia arredondada só no fim, nas duas casas do campo digitado (ADR 0016). Cada etapa mantém o setor e os
+     * parâmetros, com o tempo por peça; o material da etapa (por kit) vira insumo da peça "Consumido em" a etapa, por peça, nas
+     * quatro casas da quantidade de material (ADR 0018: 0,25 ÷ 3 dá 0,0833), porque a ficha da peça não tem material na etapa
+     * (D1). O mesmo material em duas etapas fica num insumo só, na primeira.
      */
     fun partSheet(line: PieceLine): PartSheet {
         val quantity = line.quantity.toBigDecimal()
-        val minutes = line.stageMinutes.mapValues { perPiece(it.value, quantity) }
         val steps = line.steps.map { step ->
             step.copy(
                 parameters = step.parameters.filter { it.kind != ParameterKind.MATERIAL }
-                    .map {
-                        if (it.kind ==
-                            ParameterKind.TIME
-                        ) {
-                            it.copy(minutes = it.minutes?.let { time -> perPiece(time, quantity) })
-                        } else {
-                            it
-                        }
-                    },
+                    .map { if (it.kind == ParameterKind.TIME) it.timePerPiece(line.quantity) else it },
             )
         }
-        val inputs = stepInputs(line.steps, quantity)
-        val legacy = line.minutesPerCut?.takeIf { line.piecesPerPlate == null }
-        val capacity = line.cutCapacity()
-        if (legacy == null || capacity == null) {
-            return PartSheet(inputs, steps, minutes, line.thicknessMm, line.piecesPerPlate, line.minutesPerCut)
-        }
-        val cut = line.cuttingStep() to perPiece(legacy, capacity.toBigDecimal())
-        return PartSheet(inputs, steps, minutes + cut, line.thicknessMm)
+        return PartSheet(stepInputs(line.steps, quantity), steps, line.stageMinutes.mapValues { perPiece(it.value, quantity) })
     }
+
+    /**
+     * O tempo da linha, por kit de [quantity] peças, como tempo da peça. O tempo por ciclo passa a contar peças no lugar de kits
+     * (9 min a cada 5 kits de 2 são 9 min a cada 10 peças), sem arredondar; sem ciclo, ou se as peças dele passam do teto do
+     * campo, os minutos é que são divididos.
+     */
+    private fun StepParameter.timePerPiece(quantity: Int): StepParameter =
+        every?.toLong()?.times(quantity)?.takeIf { it <= SheetLimits.PER_CYCLE }?.let { copy(every = it.toInt()) }
+            ?: copy(minutes = minutes?.let { perPiece(it, quantity.toBigDecimal()) })
+
+    /** O roteiro como a escolha o mostra: 6,6 min a cada 66 peças e 13,2 a cada 132 são o mesmo 0,1 min por peça. */
+    private fun PartSheet.byMinutes() = copy(
+        steps = steps.map { step ->
+            step.copy(
+                parameters = step.parameters.map {
+                    if (it.every == null) it else it.copy(minutes = it.minutesEach().stripTrailingZeros(), every = null)
+                },
+            )
+        },
+    )
 
     /** O material das etapas da linha, por kit, como insumo por peça "Consumido em" a etapa; o repetido soma na primeira. */
     private fun stepInputs(steps: List<RouteStep>, quantity: BigDecimal): List<PartInput> =
@@ -114,7 +118,7 @@ object Conversion {
                 other.sheet.pieces.filter { it.partId == line.partId && it.routed() }
                     .map { RouteChoice(other.product.id, other.product.value.name, otherVersion, partSheet(it)) }
             }
-            val choices = alternatives.filter { it.sheet != sheet }.distinctBy { it.sheet }
+            val choices = alternatives.distinctBy { it.sheet.byMinutes() }.filter { it.sheet.byMinutes() != sheet.byMinutes() }
             val current = latest[part.id]?.let { PublishedPartSheet(it.version, it.snapshot.sheet) }
             PartProposal(part.id, part.value.name, line.quantity, sheet, choices, current)
         }

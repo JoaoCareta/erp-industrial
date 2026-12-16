@@ -24,20 +24,16 @@ function typedParameter(parameter: StepParameter): StepParameter {
 export const typedSteps = (steps: RouteStep[]): RouteStep[] =>
   steps.map((step) => (step.parameters ? { ...step, parameters: step.parameters.map(typedParameter) } : step));
 
-/** Os números digitados do corte e das etapas, como o servidor os confere antes de salvar o rascunho. */
-type TypedRoute = { thicknessMm?: number | null; minutesPerCut?: number | null; steps: RouteStep[] };
-
 /** O número tem mais casas que [places]. */
 const untyped = (value: unknown, places?: number) => typeof value === "number" && typedNumber(value, places) !== value;
 
 /**
- * O corte e as etapas com no máximo duas casas e a quantidade de material da etapa com quatro; as recusas são as do
- * servidor (ADR 0016 e 0018).
+ * As etapas com no máximo duas casas e a quantidade de material da etapa com quatro, como o servidor confere antes de salvar
+ * o rascunho; as recusas são as dele (ADR 0016 e 0018).
  */
-export function requireTypedRoute(route: TypedRoute) {
-  const parameters = route.steps.flatMap((step) => step.parameters ?? []);
-  const values = [route.thicknessMm, route.minutesPerCut, ...parameters.flatMap((p) => [p.minutes, p.value])];
-  if (values.some((value) => untyped(value))) throw new Error(TYPED_DECIMALS_REFUSAL);
+export function requireTypedRoute(steps: RouteStep[]) {
+  const parameters = steps.flatMap((step) => step.parameters ?? []);
+  if (parameters.some((p) => untyped(p.minutes) || untyped(p.value))) throw new Error(TYPED_DECIMALS_REFUSAL);
   if (parameters.some((p) => untyped(p.quantity, SHEET_QUANTITY_DIGITS))) throw new Error(SHEET_QUANTITY_REFUSAL);
 }
 

@@ -17,8 +17,11 @@ export type SheetModel<E, S> = {
   request: (editor: E) => unknown;
 };
 
-/** [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). */
-type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean };
+/**
+ * [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). [savedAt]:
+ * quando foi gravado o que veio do servidor; salvo nesta tela, sem data, para o aviso de rascunho sair.
+ */
+type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean; savedAt?: string | null };
 
 /**
  * Estado da ficha de um subproduto ou de uma peça, como o da ficha do produto: versões publicadas, versão em consulta ([V])
@@ -54,9 +57,15 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
   };
   /** Rascunho em aberto do servidor; quem não edita fichas não o consulta. */
   const loadDraft = async (id: string, base?: number) => {
-    const open = canEdit ? (await sheets.openDraft<S>(id)).draft : null;
-    const loaded = open
-      ? { ...open, saved: model.edit(open.sheet, sectors), baseVersion: base, rounded: hasUntypedNumber(open.sheet) }
+    const read = canEdit ? await sheets.openDraft<S>(id) : null;
+    const loaded = read?.draft
+      ? {
+          ...read.draft,
+          saved: model.edit(read.draft.sheet, sectors),
+          baseVersion: base,
+          rounded: hasUntypedNumber(read.draft.sheet),
+          savedAt: read.savedAt,
+        }
       : null;
     setDraft(loaded);
     return loaded;
@@ -90,7 +99,8 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
         if (!sheet) return;
         const clean = draft?.saved === sheet && !draft.rounded ? draft : null;
         const next = clean ?? (await sheets.saveDraft(item, draft, model.request(sheet)));
-        setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
+        // Sem mudança nada foi gravado de novo: o rascunho continua o de antes, com a data dele.
+        if (!clean) setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
         if (!publish) return setSaved({ text: DRAFT_SAVED });
         const version = await sheets.publishDraft(item, next);
         setDraft(null);

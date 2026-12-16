@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
-/** Os materiais de [quantity] kits da ficha publicada, com a placa do corte pelo corte inteiro (composição, decisão 2). */
+/** Os materiais de [quantity] kits da ficha publicada, com o insumo que rende peças pelo ciclo inteiro (composição, decisão 2). */
 internal fun ProductionSheet.orderMaterials(quantity: Int): List<OrderMaterial> = ProductionOrder.materials(
     materials.map { MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit, it.loosePerKit, it.cuts) },
     quantity,

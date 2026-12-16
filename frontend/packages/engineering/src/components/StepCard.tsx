@@ -1,6 +1,5 @@
-import React, { useContext, useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import React, { useContext, useId, type ButtonHTMLAttributes } from "react";
 import type { Catalog, Kind } from "../domain/catalog";
-import { withSector } from "../domain/sectorFields";
 import type { RouteStep } from "../domain/sheet";
 import { OutsideParameters } from "./OutsideParameters";
 import { SectorFields } from "./SectorFields";
@@ -14,15 +13,13 @@ type Props = {
   remove: () => void;
   all: Catalog;
   onCatalog: (kind: Kind) => void;
-  /** O bloco do corte, na etapa de corte. */
-  children?: ReactNode;
 };
 
 /**
  * Cartão de uma etapa: o setor que a executa e os campos que esse setor cadastrou; o que está gravado e o setor não tem
  * fica em "Fora do setor". Etapa sem setor não publica: pedida a publicação, o "Setor" fica marcado com o pedido logo abaixo.
  */
-export function StepCard({ step, handle, update, remove, all, onCatalog, children }: Readonly<Props>) {
+export function StepCard({ step, handle, update, remove, all, onCatalog }: Readonly<Props>) {
   const sectors = useContext(SectorSteps);
   const sector = sectors.find((s) => s.id === step.sectorId);
   const refusal = useContext(SectorCheck) && !step.sectorId ? "Escolha o setor da etapa " + step.name + "." : "";
@@ -45,7 +42,7 @@ export function StepCard({ step, handle, update, remove, all, onCatalog, childre
             aria-invalid={refusal !== ""}
             aria-describedby={refusal ? hint : undefined}
             value={step.sectorId ?? ""}
-            onChange={(e) => update(withSector(step, e.target.value || null, sectors))}
+            onChange={(e) => update({ ...step, sectorId: e.target.value || null })}
           >
             <option value="">Escolha o setor</option>
             {step.sectorId && !sector && <option value={step.sectorId}>{step.sectorId} (fora da lista)</option>}
@@ -61,9 +58,7 @@ export function StepCard({ step, handle, update, remove, all, onCatalog, childre
             {refusal}
           </small>
         )}
-        <SectorFields step={step} sector={sector} update={update} all={all} onCatalog={onCatalog}>
-          {children}
-        </SectorFields>
+        <SectorFields step={step} sector={sector} update={update} all={all} onCatalog={onCatalog} />
         <OutsideParameters step={step} sector={sector} update={update} all={all} />
       </fieldset>
     </li>

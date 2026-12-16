@@ -44,6 +44,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.readValue
 import java.math.BigDecimal
+import java.math.MathContext
 import java.util.UUID
 
 /** Composição, Fase 2: a ficha do subproduto usa as tabelas da ficha do produto, e nenhuma leitura de produto a enxerga. */
@@ -126,6 +127,7 @@ class SubproductSheetFlowTest @Autowired constructor(
         assertEquals(2, saved.revision)
         refused(put("$path/drafts/${created.id}", SubproductEditRequest(1, sheet)), 409, "O rascunho foi alterado ou já publicado")
         val open = read("$path/draft")["draft"]
+        assertFalse(read("$path/draft")["savedAt"].isNull)
         assertEquals(created.id.toString(), open["id"].stringValue())
         assertEquals(0, "0.15".toBigDecimal().compareTo(open["sheet"]["materials"][1]["perUnit"].decimalValue()))
         refused(post("$path/drafts/${created.id}/publication", RevisionRequest(1)), 409, "O rascunho foi alterado")
@@ -173,6 +175,26 @@ class SubproductSheetFlowTest @Autowired constructor(
         val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", painted)))
         val slow = painted.copy(stageMinutes = mapOf("Pintura" to "10.125".toBigDecimal()))
         refused(put("$path/drafts/${draft.id}", SubproductEditRequest(1, slow)), 400, typed)
+    }
+
+    /**
+     * "1 L rende 270 placas": o rendimento grava no rascunho e na versão como foi digitado, sem quantidade, e o custo lê a fração
+     * cheia, 1 ÷ 270. Quantidade e rendimento juntos, ou nenhum, são recusados pela rota.
+     */
+    @Test fun aRawMaterialIsRecordedByItsYield() {
+        val yields = line(paint, "1").copy(perUnit = null, unitsYielded = 270)
+        fun with(line: SubproductMaterial) = sheet.copy(materials = listOf(line(raw, "1"), line))
+        val either = "Matéria-prima 2: informe a quantidade por unidade ou o rendimento"
+        for (bad in listOf(yields.copy(perUnit = BigDecimal.ONE), yields.copy(unitsYielded = null))) {
+            refused(post("$path/drafts", with(bad)), 400, either)
+        }
+        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", with(yields))))
+        assertEquals("1", ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(1))))
+        val recorded = read("$path/versions/1")["sheet"]["materials"][1]
+        assertEquals(270, recorded["unitsYielded"].intValue())
+        assertTrue(recorded["perUnit"].isNull)
+        val perUnit = compositions.compositions(group, setOf(painted.id)).getValue(painted.id).inputs.last().perUnit
+        assertEquals(BigDecimal.ONE.divide(270.toBigDecimal(), MathContext.DECIMAL128), perUnit.value)
     }
 
     /** Um produto com ficha de kit publicada e o subproduto com a ficha dele publicada, para as leituras abaixo. */

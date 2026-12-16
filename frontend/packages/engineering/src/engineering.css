@@ -10,6 +10,16 @@
   color: #ffc2b7;
 }
 
+/* A ficha aberta veio de um rascunho salvo: de quando ele é e o que já veio preenchido. */
+.draft-notice {
+  margin-block: 1rem;
+  padding: 0.55rem 0.9rem;
+  border-inline-start: 3px solid var(--accent);
+}
+.draft-notice > * {
+  margin-block: 0.25rem;
+}
+
 /*
  * Na linha da composição, a busca de material (alinhada pelo topo, sem margem) define o topo da linha. Os rótulos
  * têm 0,35rem de margem e o campo começa 1,65rem abaixo do topo do rótulo: com 2rem, a unidade e o botão de remover
@@ -173,12 +183,11 @@
 .route-step details p {
   font-size: 0.9rem;
 }
-/* Os grupos do bloco (corte, campos simples, materiais) separados por uma linha tracejada. */
+/* Os grupos do bloco (campos simples, materiais) separados por uma linha tracejada. */
 .route-step details > :not(summary) + :not(summary) {
   padding-top: 0.75rem;
   border-top: 1px dashed var(--edge);
 }
-.step-cut,
 .step-materials {
   display: grid;
   gap: 0.75rem;
@@ -252,6 +261,37 @@
   .step-outside li {
     grid-template-columns: 1fr;
   }
+}
+
+/*
+ * O "a cada N peças" do Tempo e o rendimento do insumo: os campos, as palavras entre eles e a conta, na altura dos campos e
+ * numa linha só deles. O aviso do campo inteiro vai para a linha de baixo, sem separar o número da palavra que o segue.
+ */
+.cycle-fields {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.35rem 0.6rem;
+}
+fieldset > .cycle-fields {
+  margin-block: 0.35rem 0.65rem;
+}
+.cycle-fields label {
+  margin: 0;
+}
+.cycle-fields label input[inputmode] {
+  width: 8.5rem;
+}
+.cycle-fields > :is(span, strong) {
+  line-height: 2.65rem;
+}
+.cycle-fields > small {
+  order: 1;
+}
+/* Com um número recusado na tela, a conta some: ela seria a do campo vazio. */
+.cycle-fields:has(> small) > strong {
+  visibility: hidden;
 }
 
 /* Prévia de materiais: o arquivo que não dá para ler avisa dentro da caixa, com a cor de erro dos Cadastros. */

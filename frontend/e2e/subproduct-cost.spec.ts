@@ -57,7 +57,7 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   await page.getByLabel("Quantidade por unidade", { exact: true }).nth(1).fill("0.15");
   await page.getByLabel("Nova etapa", { exact: true }).fill(step);
   await page.getByRole("button", { name: "Incluir etapa", exact: true }).click();
-  await stepTime(page, step, "10", "unidade");
+  await stepTime(page, step, "10");
   await page.getByRole("button", { name: "Salvar rascunho", exact: true }).click();
 
   const cost = page.getByRole("region", { name: "Custo por unidade" });

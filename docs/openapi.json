@@ -291,7 +291,7 @@
     },
     "/api/units/{plant}/user-administration/sectors/{id}": {
       "put": {
-        "summary": "Trocar as marcas do setor (etapa da produção, corte a laser) e os parâmetros que o cartão da etapa dele mostra; o campo ausente fica como está",
+        "summary": "Trocar a marca de etapa da produção do setor e os parâmetros que o cartão da etapa dele mostra; o campo ausente fica como está",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
@@ -314,7 +314,6 @@
                 "type": "object",
                 "properties": {
                   "productionStep": {"type": "boolean", "description": "Falso: setor administrativo, fora das etapas do roteiro."},
-                  "cutting": {"type": "boolean", "description": "Setor de corte a laser: a etapa dele leva o cálculo do corte."},
                   "parameters": {
                     "type": "array",
                     "maxItems": 20,
@@ -1803,8 +1802,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["draft"],
-                  "properties": {"draft": {"allOf": [{"$ref": "#/components/schemas/Draft"}], "nullable": true}}
+                  "required": ["draft", "savedAt"],
+                  "properties": {
+                    "draft": {"allOf": [{"$ref": "#/components/schemas/Draft"}], "nullable": true},
+                    "savedAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"}
+                  }
                 }
               }
             }
@@ -2534,7 +2536,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "draft"
+                    "draft",
+                    "savedAt"
                   ],
                   "properties": {
                     "draft": {
@@ -2544,6 +2547,12 @@
                         }
                       ],
                       "nullable": true
+                    },
+                    "savedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true,
+                      "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
                     }
                   }
                 }
@@ -2983,7 +2992,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "draft"
+                    "draft",
+                    "savedAt"
                   ],
                   "properties": {
                     "draft": {
@@ -2993,6 +3003,12 @@
                         }
                       ],
                       "nullable": true
+                    },
+                    "savedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true,
+                      "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
                     }
                   }
                 }
@@ -4235,7 +4251,7 @@
     },
     "/api/units/{plant}/production-orders/materials": {
       "get": {
-        "summary": "Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity kits da versão escolhida, com a placa do corte pelo corte inteiro. Exige orders.open na unidade inteira.",
+        "summary": "Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity kits da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. Exige orders.open na unidade inteira.",
         "parameters": [
           {
             "name": "plant",
@@ -8631,10 +8647,9 @@
           "id": {"type": "string"},
           "name": {"type": "string"},
           "productionStep": {"type": "boolean", "description": "Falso: setor administrativo, fora das etapas do roteiro."},
-          "cutting": {"type": "boolean", "description": "Setor de corte a laser: a etapa dele leva o cálculo do corte."},
           "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/SectorParameter"}}
         },
-        "required": ["id", "name", "productionStep", "cutting", "parameters"]
+        "required": ["id", "name", "productionStep", "parameters"]
       },
       "PartEntry": {
         "type": "object",
@@ -9862,7 +9877,7 @@
           },
           "required": {
             "type": "string",
-            "description": "Necessário para a OS, com a placa do corte pelo corte inteiro."
+            "description": "Necessário para a OS, com o insumo que tem rendimento pelo ciclo inteiro."
           },
           "available": {
             "type": "string",
@@ -9989,7 +10004,7 @@
       },
       "PieceInput": {
         "type": "object",
-        "description": "Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, na placa do corte, por corte inteiro de platesPerCut placas com piecesPerPlate peças por placa",
+        "description": "Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, com rendimento, por ciclo inteiro de platesPerCut unidades que rendem piecesPerPlate peças cada (na placa do corte, as 2 placas de cada corte)",
         "required": [
           "materialId",
           "step"
@@ -10237,26 +10252,14 @@
               "type": "number",
               "minimum": 0
             },
-            "description": "Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte."
-          },
-          "thicknessMm": {
-            "type": "number",
-            "nullable": true
-          },
-          "piecesPerPlate": {
-            "type": "integer",
-            "nullable": true
-          },
-          "minutesPerCut": {
-            "type": "number",
-            "nullable": true
+            "description": "Minutos por peça em cada etapa; a etapa sem tempo conta zero."
           }
         },
         "required": [
           "inputs",
           "steps"
         ],
-        "description": "A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha e os minutos por kit ÷ a quantidade, em seis casas"
+        "description": "A ficha da peça que a linha com roteiro vira: o roteiro da linha e os minutos por kit ÷ a quantidade, em seis casas"
       },
       "RouteChoice": {
         "type": "object",
@@ -10765,11 +10768,10 @@
       },
       "RouteSector": {
         "type": "object",
-        "required": ["id", "name", "cutting", "parameters"],
+        "required": ["id", "name", "parameters"],
         "properties": {
           "id": {"type": "string"},
           "name": {"type": "string"},
-          "cutting": {"type": "boolean", "description": "Setor de corte a laser: a etapa dele leva o cálculo do corte."},
           "parameters": {
             "type": "array",
             "description": "Campos que o cartão da etapa do setor mostra, na ordem do cadastro.",
@@ -10791,11 +10793,7 @@
         "properties": {
           "name": {"type": "string"},
           "sectorId": {"type": "string", "nullable": true, "description": "Setor responsável; a ficha antiga, só com o nome, resolve o setor pelo nome"},
-          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/StepParameter"}},
-          "cutting": {
-            "type": "boolean",
-            "description": "Etapa do setor de corte a laser: leva o tempo calculado do corte; sem nenhuma marcada, vale a etapa cujo nome menciona corte ou laser"
-          }
+          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/StepParameter"}}
         }
       },
       "StepParameter": {
@@ -10809,7 +10807,8 @@
           "unitId": {"type": "string", "format": "uuid", "nullable": true},
           "quantity": {"type": "number", "nullable": true},
           "text": {"type": "string", "nullable": true},
-          "value": {"type": "number", "nullable": true, "description": "Valor do parâmetro Número: positivo, até 100000 com duas casas"}
+          "value": {"type": "number", "nullable": true, "description": "Valor do parâmetro Número: positivo, até 100000 com duas casas"},
+          "every": {"type": "integer", "minimum": 1, "maximum": 100000, "nullable": true, "description": "No parâmetro Tempo, a cada quantas unidades da ficha (peças, kits) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só"}
         }
       },
       "PieceLine": {
@@ -10828,24 +10827,7 @@
             "items": {
               "$ref": "#/components/schemas/RouteStep"
             },
-            "description": "Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, corte, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro nem corte"
-          },
-          "thicknessMm": {
-            "type": "number",
-            "nullable": true
-          },
-          "piecesPerPlate": {
-            "type": "integer",
-            "nullable": true
-          },
-          "piecesPerCut": {
-            "type": "integer",
-            "nullable": true,
-            "description": "Com peças por placa, a capacidade corresponde a duas placas. Somente fichas históricas podem conter exclusivamente o valor por corte."
-          },
-          "minutesPerCut": {
-            "type": "number",
-            "nullable": true
+            "description": "Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro"
           },
           "stageMinutes": {
             "type": "object",
@@ -10853,7 +10835,7 @@
               "type": "number",
               "minimum": 0
             },
-            "description": "Minutos por kit desta peça por etapa. O corte usa tempo por corte × peças por kit ÷ capacidade quando há parâmetros de máquina."
+            "description": "Minutos por kit desta peça por etapa."
           }
         },
         "required": [
@@ -11175,7 +11157,15 @@
             "multipleOf": 1e-06,
             "maximum": 1000000000000,
             "exclusiveMaximum": true,
-            "description": "Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela"
+            "nullable": true,
+            "description": "Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela; vazia na matéria-prima com rendimento (unitsYielded)"
+          },
+          "unitsYielded": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "nullable": true,
+            "description": "Rendimento: quantas unidades do subproduto 1 unidade da matéria-prima rende, no lugar da quantidade por unidade; a OS reserva e baixa a fração exata, sem arredondar para a unidade inteira"
           },
           "step": {
             "type": "string",
@@ -11184,8 +11174,7 @@
         },
         "required": [
           "materialId",
-          "unitId",
-          "perUnit"
+          "unitId"
         ]
       },
       "SubproductSheet": {
@@ -11319,16 +11308,26 @@
             "maximum": 1000000000000,
             "exclusiveMaximum": true,
             "nullable": true,
-            "description": "Quantidade do insumo por peça, na unidade do cadastro dele; vazia na placa do corte"
+            "description": "Quantidade do insumo por peça, na unidade do cadastro dele; vazia no insumo com rendimento (piecesPerUnit)"
+          },
+          "piecesPerUnit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "nullable": true,
+            "description": "Rendimento: quantas peças 1 unidade do insumo rende, no lugar da quantidade por peça; a conta divide pelas peças sem arredondar"
+          },
+          "unitsPerCycle": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "nullable": true,
+            "description": "Só com piecesPerUnit: de quantas em quantas unidades inteiras a OS reserva e baixa o insumo; vazio, de 1 em 1"
           },
           "step": {
             "type": "string",
             "nullable": true,
-            "description": "Consumido em: a etapa do roteiro que consome o insumo; sem ela, a etapa de corte para a placa e a primeira etapa para os demais"
-          },
-          "plate": {
-            "type": "boolean",
-            "description": "Placa do corte: contada pelas peças por placa da ficha, só na hora da conta; no máximo uma por ficha"
+            "description": "Consumido em: a etapa do roteiro que consome o insumo; sem ela, a primeira etapa"
           }
         },
         "required": [
@@ -11363,19 +11362,7 @@
               "type": "number",
               "minimum": 0
             },
-            "description": "Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte."
-          },
-          "thicknessMm": {
-            "type": "number",
-            "nullable": true
-          },
-          "piecesPerPlate": {
-            "type": "integer",
-            "nullable": true
-          },
-          "minutesPerCut": {
-            "type": "number",
-            "nullable": true
+            "description": "Minutos por peça em cada etapa; a etapa sem tempo conta zero."
           }
         },
         "required": [

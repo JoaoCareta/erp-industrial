@@ -7,8 +7,9 @@ export const plant = "/api/units/eduk";
 
 /**
  * Workbook fixture: Estrutura Roteiros rows 7–18, Ficha Tecnica (BOM) row 5, Planejamento Laser PCP C3:C4. The legacy body
- * keeps the route and the cut on each piece line and the plates as product materials. [byPart] publishes instead one part
- * sheet per piece (its plate and cut, the box on the final assembly) and a product made only of parts (composição, 4.8).
+ * keeps the route and the old laser block on each piece line, which the server translates (ADR 0023), and the plates as
+ * product materials. [byPart] publishes instead one part sheet per piece (the plate it yields from and the cut time per
+ * cycle, the box on the final assembly) and a product made only of parts (composição, 4.8).
  */
 export async function prepareVillage(request: APIRequestContext, authorization: string, byPart = false) {
   const prefix = "VILA-" + randomUUID().slice(0, 8);
@@ -75,8 +76,10 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
     const partId = await item("part", String(pieces.length + 1), name);
     if (byPart) {
       const color = ["BR", "VD", "VM"][["Branc", "Verde", "Vermelh"].findIndex((word) => name.includes(word))];
-      const plate = { materialId: ids[color], unitId: plates, plate: true };
-      await publishPart(partId, { inputs: [plate], steps: cutting, thicknessMm: 2.5, piecesPerPlate, minutesPerCut });
+      const plate = { materialId: ids[color], unitId: plates, piecesPerUnit: piecesPerPlate, unitsPerCycle: 2 };
+      const time = { kind: "time", name: "Tempo de corte", minutes: minutesPerCut, every: piecesPerPlate * 2 };
+      const steps = cutting.map((step) => (step === "Corte Laser" ? { name: step, parameters: [time] } : step));
+      await publishPart(partId, { inputs: [plate], steps });
       pieces.push({ partId, quantity });
       return;
     }

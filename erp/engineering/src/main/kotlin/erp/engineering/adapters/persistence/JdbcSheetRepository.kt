@@ -7,6 +7,7 @@ import erp.engineering.api.StockMaterialUse
 import erp.engineering.application.CatalogRepository
 import erp.engineering.application.ItemPhotoRepository
 import erp.engineering.application.MaterialReferenceRepository
+import erp.engineering.application.OpenDraft
 import erp.engineering.application.PublicationAuthor
 import erp.engineering.application.PublicationRecord
 import erp.engineering.application.PublishedProductRow
@@ -33,6 +34,7 @@ import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.readValue
 import java.sql.ResultSet
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 @Repository
@@ -58,7 +60,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         db.update(SheetTables.UPDATE_DRAFT, draft.revision, json.writeValueAsString(draft.sheet), draft.id)
     }
 
-    override fun openDraft(product: UUID): Draft? = db.query(SheetTables.OPEN_DRAFT, draftRow, product).firstOrNull()
+    override fun openDraft(product: UUID): OpenDraft<Draft> = SheetTables.openDraft(db, product, draftRow)
 
     override fun deleteDraft(id: UUID) {
         db.update("delete from draft where id=?", id)
@@ -176,9 +178,17 @@ internal object SheetTables {
     const val UPDATE_DRAFT = "update draft set revision=?,body=?,saved_at=utc_timestamp(6) where id=?"
 
     /** O rascunho ainda não publicado gravado por último no cadastro. */
-    const val OPEN_DRAFT = """select d.id,d.revision,d.body from draft d
+    private const val OPEN_DRAFT = """select d.id,d.revision,d.body,d.saved_at from draft d
            where d.product_id=? and not exists(select 1 from publication p where p.draft_id=d.id)
            order by d.saved_at desc,d.id desc limit 1"""
+
+    fun <D : Any> openDraft(db: JdbcTemplate, owner: UUID, draft: RowMapper<D>): OpenDraft<D> = db.query(
+        OPEN_DRAFT,
+        { row, index ->
+            OpenDraft(draft.mapRow(row, index), row.getObject("saved_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC))
+        },
+        owner,
+    ).firstOrNull() ?: OpenDraft()
 
     /** As colunas de [record], da publicação `p`. */
     const val RECORD = "p.body,p.version,p.published_at,p.actor,p.actor_issuer,p.actor_snapshot"

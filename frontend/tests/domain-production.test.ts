@@ -31,6 +31,7 @@ import {
   closureDefaults,
   closureLeftover,
   closureLosses,
+  cutRounding,
   initialChoice,
   quantityDifference,
   lotUnit,
@@ -146,6 +147,26 @@ test("intenção de conferência", () => {
 });
 
 describe("ordem de produção", () => {
+  test("a nota do necessário diz de quantas em quantas sai; com ciclos diferentes, só que é por ciclo inteiro", () => {
+    const uses = (...cycles: number[]) =>
+      cycles.map((platesPerCut) => ({
+        inputs: [{ materialId: "mdf", step: "Corte", piecesPerPlate: 9, platesPerCut }],
+      }));
+    const noteOf = (required: string, ...cycles: number[]) =>
+      cutRounding({ quantity: 2, pieces: uses(...cycles) } as unknown as Order, {
+        materialId: "mdf",
+        name: "MDF",
+        unitCode: "PL",
+        perKit: "0.5",
+        required,
+      });
+    const note = (...cycles: number[]) => noteOf("7", ...cycles);
+    // 0,5 × 2 kits = 1: sem arredondar, e no insumo sem rendimento, não há nota.
+    expect(noteOf("1", 2)).toBeUndefined();
+    expect(note()).toBeUndefined();
+    expect(note(2, 2)).toBe("Necessário arredondado: sai de 2 em 2 PL.");
+    expect(note(2, 5)).toBe("Necessário arredondado para ciclos inteiros de cada peça.");
+  });
   test("rótulos e unidade do lote", () => {
     expect(statusLabels).toEqual({ draft: "Rascunho", released: "Liberada", closed: "Encerrada" });
     expect(lotUnit({ output: { unitCode: "kg" }, partial: true })).toBe("kg");
@@ -247,6 +268,8 @@ describe("execução", () => {
     expect(plannedMaterial({ kind: "info", name: "Cor", text: "azul" }, 10, 1)).toBe(0);
     expect(plannedMinutes({ kind: "time", name: "Tempo", minutes: 2 }, 6, 3)).toBe(4);
     expect(plannedMinutes({ kind: "info", name: "Cor", text: "azul" }, 6, 3)).toBe(0);
+    // O "a cada" conta peças; a OS traz os minutos por kit: 2 peças por kit a 57 min a cada 98 são 114 por kit.
+    expect(plannedMinutes({ kind: "time", name: "Corte", minutes: 114, every: 98 }, 98, 2)).toBe(57);
     const piece = { pieceIndex: 0, name: "Roda", total: "12", steps: [] };
     expect(perKitOf(piece, 3)).toBe(4);
     expect(perKitOf({ ...piece, product: true }, 3)).toBe(1);

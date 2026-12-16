@@ -1,5 +1,6 @@
 package erp
 
+import erp.engineering.api.PublishedCut
 import erp.engineering.api.PublishedInput
 import erp.engineering.api.PublishedOutput
 import erp.engineering.api.PublishedPiece
@@ -82,6 +83,47 @@ class SubproductSheetTest {
         val tooPrecise = sheet.copy(materials = listOf(line(raw, "1"), line(paint, "0.00375")))
         tooPrecise.validate()
         assertEquals("Informe no máximo 4 casas decimais", assertThrows<DomainError.Invalid> { tooPrecise.typed() }.message)
+    }
+
+    /**
+     * O pedido do cliente: "1 GL rende 270 placas", no lugar da fração 0,0037. A matéria-prima diz quanto vai por unidade ou
+     * quantas unidades rende, nunca os dois.
+     */
+    @Test fun aRawMaterialHasAQuantityOrAYield() {
+        fun with(line: SubproductMaterial) = sheet.copy(materials = listOf(line(raw, "1"), line))
+        val yields = line(paint, "1").copy(perUnit = null, unitsYielded = 270)
+        val either = "Matéria-prima 2: informe a quantidade por unidade ou o rendimento"
+        for (bad in listOf(yields.copy(perUnit = BigDecimal.ONE), yields.copy(unitsYielded = null))) {
+            assertEquals(either, problem(with(bad)))
+        }
+        for (units in listOf(0, 100_001)) {
+            assertEquals("Matéria-prima 2: o rendimento vai de 1 a 100000 unidades", problem(with(yields.copy(unitsYielded = units))))
+        }
+        for (units in listOf(1, 270, 100_000)) with(yields.copy(unitsYielded = units)).validate()
+        assertEquals(with(yields), with(yields).typed())
+    }
+
+    /**
+     * O rendimento vai inteiro para a OS, sem virar 0,003704 antes: a Produção divide as placas por 270 só no fim, e a tinta sai
+     * na fração exata, sem reservar o galão inteiro.
+     */
+    @Test fun theYieldReachesTheOrderWithoutTheWholeUnit() {
+        val paintYield = line(paint, "1").copy(perUnit = null, unitsYielded = 270, step = "Pintura")
+        val yields = sheet.copy(materials = listOf(line(raw, "1"), paintYield))
+        val published = snapshot(yields).production(1, "PL")
+        assertEquals(PublishedInput(paint.id, "Pintura", piecesPerPlate = 270), published.pieces.single().inputs.last())
+        assertEquals(
+            PublishedRequirement(
+                paint.id,
+                "Tinta branca",
+                liter.id,
+                "L",
+                Quantity.of("0.003704".toBigDecimal()),
+                listOf(PublishedCut(1, 270)),
+                Quantity.ZERO,
+            ),
+            published.materials.last(),
+        )
     }
 
     @Test fun thePaintedPlateNamesItsReferencesAndMinutes() {

@@ -11,8 +11,9 @@ import java.util.UUID
 data class PublishedProduct(val productId: UUID, val code: String, val name: String, val version: Int, val outputUnitCode: String? = null)
 
 /**
- * Insumo da peça para a baixa automática (composição, 7.1): sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, na
- * placa do corte, por corte inteiro: [piecesPerPlate] peças por placa e [platesPerCut] placas em cada corte (decisão 2).
+ * Insumo da peça para a baixa automática (composição, 7.1): sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, com
+ * rendimento, cada unidade rende [piecesPerPlate] peças. Ele sai por ciclo inteiro de [platesPerCut] unidades ou, sem ciclo (a
+ * matéria-prima do subproduto), na fração exata. Os nomes vêm da placa do corte a laser, o primeiro caso, e estão gravados nas OS.
  */
 data class PublishedInput(
     val materialId: UUID,
@@ -32,14 +33,14 @@ data class PublishedPiece(
 )
 
 /**
- * A placa do corte de uma peça pela ficha dela (composição, decisão 2): a peça entra [piecesPerKit] vezes no kit, cada placa
- * rende [piecesPerPlate] peças e cada corte leva [platesPerCut] placas inteiras.
+ * O insumo com rendimento de uma peça (composição, decisão 2; ADR 0022): a peça entra [piecesPerKit] vezes no kit,
+ * cada unidade rende [piecesPerPlate] peças e cada ciclo leva [platesPerCut] unidades inteiras; sem ciclo, a fração exata.
  */
-data class PublishedCut(val piecesPerKit: Int, val piecesPerPlate: Int, val platesPerCut: Int)
+data class PublishedCut(val piecesPerKit: Int, val piecesPerPlate: Int, val platesPerCut: Int? = null)
 
 /**
- * Material da ficha por kit, com as seis casas do estoque. Quando ele é a placa do corte de alguma peça, [cuts] traz cada uma, e
- * [loosePerKit] é só a parte que não é placa do corte (o item direto, o insumo por peça), que segue a fração.
+ * Material da ficha por kit, com as seis casas do estoque. Quando ele tem rendimento em alguma peça, [cuts]
+ * traz cada uma, e [loosePerKit] é só o resto (o item direto, o insumo com quantidade por peça), que segue a fração.
  */
 data class PublishedRequirement(
     val materialId: UUID,
@@ -75,10 +76,10 @@ data class ProductionSheet(
 }
 
 /**
- * Setor da fábrica que a Engenharia oferece como responsável por uma etapa do roteiro: [cutting] marca o setor de corte a
- * laser e [parameters] são os campos que o cartão da etapa desse setor mostra.
+ * Setor da fábrica que a Engenharia oferece como responsável por uma etapa do roteiro; [parameters] são os
+ * campos que o cartão da etapa desse setor mostra.
  */
-data class RouteSector(val id: String, val name: String, val cutting: Boolean = false, val parameters: List<SectorParameter> = emptyList())
+data class RouteSector(val id: String, val name: String, val parameters: List<SectorParameter> = emptyList())
 
 /** Material e unidade de referência que o Estoque usa para abrir e movimentar contas. */
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)
@@ -106,7 +107,7 @@ interface ProductionCatalog {
 
 /**
  * Insumo da ficha publicada de um item, por unidade dele, na unidade do cadastro do insumo, com os nomes da publicação: a
- * matéria-prima do subproduto ou, na peça, a matéria-prima ou o subproduto (a placa do corte vem como a fração cheia de uma peça).
+ * matéria-prima do subproduto ou, na peça, a matéria-prima ou o subproduto (o rendimento vem como a fração cheia de uma peça).
  * No kit, a peça pela ficha dela também é uma linha, sem unidade ([unitId] e [unitCode] nulos), pela quantidade por kit.
  */
 data class CompositionInput(

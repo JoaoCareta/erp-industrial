@@ -434,6 +434,18 @@ test("o apontamento mostra tempo, material previsto, informativos e números da 
   expect(read("Furos").textContent).toBe("0");
 });
 
+test("o tempo a cada N peças aparece no cartão já dividido, o previsto com duas casas e o por peça", async () => {
+  const parameters = [{ kind: "time", name: "Tempo de corte", minutes: 114, every: 98 }];
+  const step = { ...initial.pieces[0].steps[0], available: "6", parameters };
+  const piece = { ...initial.pieces[0], total: "300", steps: [step, initial.pieces[0].steps[1]] };
+  const work = { ...initial, quantity: 150, pieces: [piece] };
+  portal((path) => (path === board ? [work] : work));
+  await click("Kanban");
+  await click(cut);
+  const time = (await screen.findByText("Tempo de corte")).nextSibling;
+  expect(time?.textContent).toBe("3,49 min previstos (0,5816 min por peça)");
+});
+
 /**
  * Dia na fábrica, A2-19: o nome do parâmetro de tempo do setor traz "(min por peça)"; a tela tira o parêntese e diz o previsto
  * do cartão e o por kit, sem contradizer o rótulo. Na visão do setor, sem os materiais da OS, a unidade do material vem do

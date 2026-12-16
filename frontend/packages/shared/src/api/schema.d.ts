@@ -932,7 +932,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Trocar as marcas do setor (etapa da produção, corte a laser) e os parâmetros que o cartão da etapa dele mostra; o campo ausente fica como está */
+        /** Trocar a marca de etapa da produção do setor e os parâmetros que o cartão da etapa dele mostra; o campo ausente fica como está */
         put: {
             parameters: {
                 query?: never;
@@ -948,8 +948,6 @@ export interface paths {
                     "application/json": {
                         /** @description Falso: setor administrativo, fora das etapas do roteiro. */
                         productionStep?: boolean;
-                        /** @description Setor de corte a laser: a etapa dele leva o cálculo do corte. */
-                        cutting?: boolean;
                         /** @description Lista inteira dos parâmetros; nomes diferentes sem contar caixa e acento, de 1 a 80 caracteres. */
                         parameters?: components["schemas"]["SectorParameter"][];
                     };
@@ -3175,6 +3173,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             draft: components["schemas"]["Draft"] | null;
+                            /**
+                             * Format: date-time
+                             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
+                             */
+                            savedAt: string | null;
                         };
                     };
                 };
@@ -4125,6 +4128,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             draft: components["schemas"]["SubproductDraft"] | null;
+                            /**
+                             * Format: date-time
+                             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
+                             */
+                            savedAt: string | null;
                         };
                     };
                 };
@@ -4651,6 +4659,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             draft: components["schemas"]["PartDraft"] | null;
+                            /**
+                             * Format: date-time
+                             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
+                             */
+                            savedAt: string | null;
                         };
                     };
                 };
@@ -6065,7 +6078,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity kits da versão escolhida, com a placa do corte pelo corte inteiro. Exige orders.open na unidade inteira. */
+        /** Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity kits da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. Exige orders.open na unidade inteira. */
         get: {
             parameters: {
                 query: {
@@ -11293,8 +11306,6 @@ export interface components {
             name: string;
             /** @description Falso: setor administrativo, fora das etapas do roteiro. */
             productionStep: boolean;
-            /** @description Setor de corte a laser: a etapa dele leva o cálculo do corte. */
-            cutting: boolean;
             parameters: components["schemas"]["SectorParameter"][];
         };
         PartEntry: {
@@ -11974,7 +11985,7 @@ export interface components {
             materialId: string;
             name: string;
             unitCode: string;
-            /** @description Necessário para a OS, com a placa do corte pelo corte inteiro. */
+            /** @description Necessário para a OS, com o insumo que tem rendimento pelo ciclo inteiro. */
             required: string;
             /** @description Saldo livre na fábrica (físico menos reservado); zero sem conta. */
             available: string;
@@ -12023,7 +12034,7 @@ export interface components {
             /** @description Insumos da ficha da peça que o apontamento baixa sozinho (composição, 7.1); ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado */
             inputs?: components["schemas"]["PieceInput"][];
         };
-        /** @description Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, na placa do corte, por corte inteiro de platesPerCut placas com piecesPerPlate peças por placa */
+        /** @description Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, com rendimento, por ciclo inteiro de platesPerCut unidades que rendem piecesPerPlate peças cada (na placa do corte, as 2 placas de cada corte) */
         PieceInput: {
             /** Format: uuid */
             materialId: string;
@@ -12104,19 +12115,16 @@ export interface components {
             /** @description Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem. */
             usedIn: components["schemas"]["UsedIn"][];
         };
-        /** @description A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha e os minutos por kit ÷ a quantidade, em seis casas */
+        /** @description A ficha da peça que a linha com roteiro vira: o roteiro da linha e os minutos por kit ÷ a quantidade, em seis casas */
         ProposedPartSheet: {
             /** @description Vazio: os insumos são distribuídos pelo cliente na conversão */
             inputs: components["schemas"]["PartInput"][];
             /** @description Etapas que a fábrica faz para produzir a peça, em ordem, com setor e parâmetros de tempo e informativos (sem material: o insumo marca em que etapa é consumido) */
             steps: components["schemas"]["RouteStep"][];
-            /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte. */
+            /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. */
             stageMinutes?: {
                 [key: string]: number;
             };
-            thicknessMm?: number | null;
-            piecesPerPlate?: number | null;
-            minutesPerCut?: number | null;
         };
         /** @description O roteiro da mesma peça na última versão de outro produto do formato antigo */
         RouteChoice: {
@@ -12333,8 +12341,6 @@ export interface components {
         RouteSector: {
             id: string;
             name: string;
-            /** @description Setor de corte a laser: a etapa dele leva o cálculo do corte. */
-            cutting: boolean;
             /** @description Campos que o cartão da etapa do setor mostra, na ordem do cadastro. */
             parameters: components["schemas"]["SectorParameter"][];
         };
@@ -12348,8 +12354,6 @@ export interface components {
             /** @description Setor responsável; a ficha antiga, só com o nome, resolve o setor pelo nome */
             sectorId?: string | null;
             parameters?: components["schemas"]["StepParameter"][];
-            /** @description Etapa do setor de corte a laser: leva o tempo calculado do corte; sem nenhuma marcada, vale a etapa cujo nome menciona corte ou laser */
-            cutting?: boolean;
         };
         StepParameter: {
             /** @enum {string} */
@@ -12364,19 +12368,16 @@ export interface components {
             text?: string | null;
             /** @description Valor do parâmetro Número: positivo, até 100000 com duas casas */
             value?: number | null;
+            /** @description No parâmetro Tempo, a cada quantas unidades da ficha (peças, kits) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só */
+            every?: number | null;
         };
         PieceLine: {
             /** Format: uuid */
             partId: string;
             quantity: number;
-            /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, corte, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro nem corte */
+            /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro */
             steps?: components["schemas"]["RouteStep"][];
-            thicknessMm?: number | null;
-            piecesPerPlate?: number | null;
-            /** @description Com peças por placa, a capacidade corresponde a duas placas. Somente fichas históricas podem conter exclusivamente o valor por corte. */
-            piecesPerCut?: number | null;
-            minutesPerCut?: number | null;
-            /** @description Minutos por kit desta peça por etapa. O corte usa tempo por corte × peças por kit ÷ capacidade quando há parâmetros de máquina. */
+            /** @description Minutos por kit desta peça por etapa. */
             stageMinutes?: {
                 [key: string]: number;
             };
@@ -12466,8 +12467,10 @@ export interface components {
             materialId: string;
             /** Format: uuid */
             unitId: string;
-            /** @description Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela */
-            perUnit: number;
+            /** @description Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela; vazia na matéria-prima com rendimento (unitsYielded) */
+            perUnit?: number | null;
+            /** @description Rendimento: quantas unidades do subproduto 1 unidade da matéria-prima rende, no lugar da quantidade por unidade; a OS reserva e baixa a fração exata, sem arredondar para a unidade inteira */
+            unitsYielded?: number | null;
             /** @description Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira */
             step?: string;
         };
@@ -12510,25 +12513,24 @@ export interface components {
             materialId: string;
             /** Format: uuid */
             unitId: string;
-            /** @description Quantidade do insumo por peça, na unidade do cadastro dele; vazia na placa do corte */
+            /** @description Quantidade do insumo por peça, na unidade do cadastro dele; vazia no insumo com rendimento (piecesPerUnit) */
             perPiece?: number | null;
-            /** @description Consumido em: a etapa do roteiro que consome o insumo; sem ela, a etapa de corte para a placa e a primeira etapa para os demais */
+            /** @description Rendimento: quantas peças 1 unidade do insumo rende, no lugar da quantidade por peça; a conta divide pelas peças sem arredondar */
+            piecesPerUnit?: number | null;
+            /** @description Só com piecesPerUnit: de quantas em quantas unidades inteiras a OS reserva e baixa o insumo; vazio, de 1 em 1 */
+            unitsPerCycle?: number | null;
+            /** @description Consumido em: a etapa do roteiro que consome o insumo; sem ela, a primeira etapa */
             step?: string | null;
-            /** @description Placa do corte: contada pelas peças por placa da ficha, só na hora da conta; no máximo uma por ficha */
-            plate?: boolean;
         };
         PartSheet: {
             /** @description Insumos da peça, sem repetição */
             inputs: components["schemas"]["PartInput"][];
             /** @description Etapas que a fábrica faz para produzir a peça, em ordem, com setor e parâmetros de tempo e informativos (sem material: o insumo marca em que etapa é consumido) */
             steps: components["schemas"]["RouteStep"][];
-            /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte. */
+            /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. */
             stageMinutes?: {
                 [key: string]: number;
             };
-            thicknessMm?: number | null;
-            piecesPerPlate?: number | null;
-            minutesPerCut?: number | null;
         };
         PartDraft: {
             /** Format: uuid */

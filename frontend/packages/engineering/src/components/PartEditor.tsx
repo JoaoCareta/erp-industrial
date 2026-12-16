@@ -1,12 +1,10 @@
 import React, { useMemo } from "react";
-import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
-import { moneyText } from "@erp/shared/format/money";
-import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import { consumedAt, inputsAt, withInput, withPartRoute, type EditablePart, type PartLine } from "../domain/part";
 import type { RouteStep } from "../domain/sheet";
 import "../engineering.css";
+import { InputAmount } from "./InputAmount";
 import { PieceRouteFields } from "./PieceRouteFields";
 import { PartInputs } from "./StepUnit";
 
@@ -24,8 +22,9 @@ type LineProps = Pick<Props, "all" | "onCatalog"> & {
   remove: () => void;
 };
 
-/** Um insumo da peça: matéria-prima ou subproduto, a quantidade por peça ou a placa do corte, e a etapa que o consome. */
+/** Um insumo da peça: matéria-prima ou subproduto, a quantidade ou o rendimento, e a etapa que o consome. */
 function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: Readonly<LineProps>) {
+  const unit = all.unit.find((u) => u.id === line.unitId)?.value.code;
   return (
     <fieldset>
       <legend>{legend}</legend>
@@ -38,24 +37,8 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
         }
         create={{ label: "Cadastrar material", open: () => onCatalog("material") }}
       />
-      <label>
-        <input type="checkbox" checked={line.plate} onChange={(e) => replace({ ...line, plate: e.target.checked })} />
-        <span>Placa do corte</span>
-      </label>
-      {line.plate ? (
-        <span>Contada pelas peças por placa</span>
-      ) : (
-        <label>
-          Quantidade por peça{" "}
-          <AmountInput
-            required
-            places={SHEET_QUANTITY_DIGITS}
-            value={moneyText(line.perPiece, SHEET_QUANTITY_DIGITS)}
-            onValue={(perPiece) => replace({ ...line, perPiece })}
-          />
-        </label>
-      )}
-      <span className="sheet-line-unit">{all.unit.find((u) => u.id === line.unitId)?.value.code}</span>
+      <InputAmount line={line} unit={unit} replace={replace} />
+      {!line.yields && <span className="sheet-line-unit">{unit}</span>}
       <label>
         Consumido em{" "}
         <select value={consumedAt(line, steps)} onChange={(e) => replace({ ...line, step: e.target.value })}>

@@ -6,11 +6,11 @@ import { addCatalogItem, finishRouting, loginToFactory, stepSectors } from "./ca
 import { checkNotNull } from "../tests/support/checkNotNull";
 import { plant, prepareVillage, productName } from "./village";
 
-/** O Planejamento laser da Vila para o lote de 150 kits, aberto na ficha publicada do produto escolhido. */
-async function checkLaserLoad(page: Page) {
-  await page.getByText("Planejamento laser", { exact: true }).click();
+/** O planejamento por ciclo do corte da Vila para o lote de 150 kits, aberto na ficha publicada do produto escolhido. */
+async function checkCycleLoad(page: Page) {
+  await page.getByText("Planejamento por ciclo", { exact: true }).click();
   await page.getByLabel("Quantidade de kits").fill("150");
-  const laser = page.getByRole("table", { name: "Carga por peça da ficha publicada" });
+  const load = page.getByRole("table", { name: "Corte Laser · carga por ciclo da ficha publicada" });
   // Names follow the selected red variant in Estrutura Roteiros. The expected numbers
   // come from Planejamento Laser PCP C7:C17, E7:E17 and I7:I17 for the 150-kit lot.
   const expectedLoads = [
@@ -26,15 +26,15 @@ async function checkLaserLoad(page: Page) {
     ["Chalé B Vermelha", 150, 2, 160],
     ["Arvore Verde", 300, 3, 162],
   ] as const;
-  await expect(laser.locator("tbody tr")).toHaveCount(expectedLoads.length);
+  await expect(load.locator("tbody tr")).toHaveCount(expectedLoads.length);
   for (const [name, required, cuts, minutes] of expectedLoads) {
-    const cells = laser
+    const cells = load
       .getByRole("row")
-      .filter({ has: page.getByText(name, { exact: true }) })
+      .filter({ has: page.getByText(name + " · Tempo de corte", { exact: true }) })
       .getByRole("cell");
-    await expect(cells.nth(4)).toHaveText(String(required));
-    await expect(cells.nth(5)).toHaveText(String(cuts));
-    await expect(cells.nth(7)).toHaveText(String(minutes));
+    await expect(cells.nth(2)).toHaveText(String(required));
+    await expect(cells.nth(3)).toHaveText(String(cuts));
+    await expect(cells.nth(5)).toHaveText(String(minutes));
   }
   await expect(page.getByText("2.458 min · 40 h 58 min", { exact: true })).toBeVisible();
 }
@@ -48,7 +48,7 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await button("Engenharia").click();
   await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
-  await checkLaserLoad(page);
+  await checkCycleLoad(page);
   await button("Ordens de produção").click();
   await button("Nova OS").click();
   await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
@@ -152,7 +152,9 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   }
 });
 
-test("o Planejamento laser da Vila feita pelas fichas das peças lê o corte congelado na versão", async ({ page }) => {
+test("o planejamento por ciclo da Vila feita pelas fichas das peças lê o corte congelado na versão", async ({
+  page,
+}) => {
   test.slow(); // Publish twelve part sheets and the product before exercising the UI.
   const authorization = await loginToFactory(page);
   const { productId } = await prepareVillage(page.request, authorization, true);
@@ -160,7 +162,7 @@ test("o Planejamento laser da Vila feita pelas fichas das peças lê o corte con
   await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
   const route = "Chalé A Branca · 1 por kit · Corte Laser → Limpeza → Emb. Parcial · ficha da peça V1";
   await expect(page.getByText(route, { exact: true })).toBeVisible();
-  await checkLaserLoad(page);
+  await checkCycleLoad(page);
 });
 
 test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza", async ({ page }) => {

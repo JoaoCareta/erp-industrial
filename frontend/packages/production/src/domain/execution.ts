@@ -1,5 +1,6 @@
 import type { components } from "@erp/shared/api/schema";
 import { decimalRefusal, parseDecimal, typedDecimal } from "@erp/shared/domain/decimal";
+import { minutesEach } from "@erp/shared/domain/parameters";
 import { displayQuantity } from "@erp/shared/format/quantity";
 
 export type StepParameter = components["schemas"]["StepParameter"];
@@ -121,9 +122,9 @@ const forCard = (perKitValue: number, cardQuantity: number, perKit: number) => (
 export const plannedMaterial = (param: StepParameter, cardQuantity: number, perKit: number): number =>
   forCard(param.quantity ?? 0, cardQuantity, perKit);
 
-/** Minutos previstos para as unidades do cartão. */
+/** Minutos previstos para as unidades do cartão, divididos pelo "a cada" do Tempo (120 min a cada 474 peças). */
 export const plannedMinutes = (param: StepParameter, cardQuantity: number, perKit: number): number =>
-  forCard(param.minutes ?? 0, cardQuantity, perKit);
+  forCard(minutesEach(param), cardQuantity, perKit);
 
 /** Peças da peça por kit; o roteiro do produto anda em kits, e a OS sem kits conta 1. */
 export const perKitOf = (piece: PieceProgress, kits: number) =>

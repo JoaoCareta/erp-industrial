@@ -1,6 +1,6 @@
-import React, { useContext, type ReactNode } from "react";
+import React, { useContext } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
-import { timeName, type SectorParameter } from "@erp/shared/domain/parameters";
+import type { SectorParameter } from "@erp/shared/domain/parameters";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { keyed } from "@erp/shared/ui/keyed";
@@ -8,6 +8,7 @@ import type { Catalog, Kind } from "../domain/catalog";
 import { fieldValue, withField, type FieldValue } from "../domain/sectorFields";
 import { cleanText, INFO_MAX, type RouteSector, type RouteStep } from "../domain/sheet";
 import { PartInputs, StepUnit } from "./StepUnit";
+import { TimeField } from "./TimeField";
 
 type Catalogs = { all: Catalog; onCatalog: (kind: Kind) => void };
 type FieldProps = Catalogs & { step: RouteStep; field: SectorParameter; set: (value: FieldValue | undefined) => void };
@@ -15,14 +16,12 @@ type Props = Catalogs & {
   step: RouteStep;
   sector: RouteSector | undefined;
   update: (step: RouteStep) => void;
-  /** O bloco do corte, na etapa de corte. */
-  children?: ReactNode;
 };
 
 /** Campo Tempo, Número ou Informativo do setor; vazio, o parâmetro não fica na etapa. */
 function SimpleField({ step, field, set }: Readonly<FieldProps>) {
-  const { per } = useContext(StepUnit);
   const saved = fieldValue(step, field);
+  if (field.kind === "time") return <TimeField name={field.name} saved={saved} set={set} />;
   if (field.kind === "info")
     return (
       <label>
@@ -35,16 +34,12 @@ function SimpleField({ step, field, set }: Readonly<FieldProps>) {
         />
       </label>
     );
-  const time = field.kind === "time";
   return (
     <label>
-      {time ? `${timeName(field.name)} (min por ${per})` : field.name}{" "}
+      {field.name}{" "}
       <NumberInput
-        value={(time ? saved?.minutes : saved?.value) ?? undefined}
-        onNumber={(typed) => {
-          if (typed === undefined) set(undefined);
-          else set(time ? { minutes: typed } : { value: typed });
-        }}
+        value={saved?.value ?? undefined}
+        onNumber={(value) => set(value === undefined ? undefined : { value })}
       />
     </label>
   );
@@ -149,17 +144,29 @@ function MaterialFields(group: Readonly<GroupProps>) {
   );
 }
 
-/** Os campos que o setor da etapa cadastrou (Permissões › Setores) e, na etapa de corte, o bloco do corte. */
-export function SectorFields({ sector, children, ...group }: Readonly<Props>) {
-  const fields = sector?.parameters ?? [];
-  if (!sector && !children) return <p>Escolha o setor para ver os parâmetros da etapa.</p>;
+/**
+ * Recolhido, o grupo reabre quando o navegador recusa um campo dele. Ele abre com animação, e o campo só aceita o foco no segundo
+ * quadro: aí o navegador aponta de novo o campo recusado.
+ */
+function reopen({ currentTarget: group, target }: React.InvalidEvent<HTMLDetailsElement>) {
+  if (group.open) return;
+  const refused = target as Element;
+  group.open = true;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => refused instanceof HTMLInputElement && refused.reportValidity()),
+  );
+}
+
+/** Os campos que o setor da etapa cadastrou (Permissões › Setores). */
+export function SectorFields({ sector, ...group }: Readonly<Props>) {
+  if (!sector) return <p>Escolha o setor para ver os parâmetros da etapa.</p>;
+  const fields = sector.parameters;
   return (
-    <details open>
-      <summary>{sector ? `Parâmetros de ${sector.name}` : "Parâmetros da etapa"}</summary>
-      {children}
+    <details open onInvalidCapture={reopen}>
+      <summary>Parâmetros de {sector.name}</summary>
       <SimpleFields {...group} fields={fields.filter((field) => field.kind !== "material")} />
       <MaterialFields {...group} fields={fields.filter((field) => field.kind === "material")} />
-      {sector && !fields.length && !children && (
+      {!fields.length && (
         <p>O setor {sector.name} não tem parâmetros. Cadastre em Permissões › Gerenciar equipes › Setores.</p>
       )}
     </details>

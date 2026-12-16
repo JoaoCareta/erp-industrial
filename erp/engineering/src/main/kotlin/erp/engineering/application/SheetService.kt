@@ -75,7 +75,7 @@ class SheetService(
     }
 
     /** Rascunho em aberto mais recente do produto, para a tela retomar a edição depois de recarregar (C11). */
-    fun openDraft(group: GroupId, product: UUID): Draft? {
+    fun openDraft(group: GroupId, product: UUID): OpenDraft<Draft> {
         catalog.get(group, product, Kind.PRODUCT)
         return sheets.openDraft(product)
     }

@@ -303,6 +303,8 @@ test("ao trocar de terceiro, os lotes do anterior não ficam sob o nome do novo 
   fireEvent.change(screen.getByLabelText("Terceiro", { selector: "select" }), { target: { value: "Solda Norte" } });
   expect(await screen.findByRole("heading", { name: "Solda Norte" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Lote 15 · OS-0032" })).toBeNull();
+  // O título aparece antes de o pedido dos lotes sair: respondida antes dele, a resposta se perderia.
+  await waitFor(() => expect(called(api, "outsourcing?partner=Solda")).toHaveLength(1));
   await act(async () => answer({ items: [{ ...lot, id: "other", lotNumber: 21 }], next: null }));
   expect(await screen.findByRole("button", { name: "Lote 21 · OS-0032" })).toBeTruthy();
 });

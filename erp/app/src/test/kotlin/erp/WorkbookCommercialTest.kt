@@ -5,6 +5,7 @@ import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.LegacyCut
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
@@ -294,7 +295,8 @@ class WorkbookCommercialTest @Autowired constructor(
             Triple(1, 56, 94), Triple(1, 33, 60), Triple(1, 49, 93), Triple(1, 52, 74), Triple(1, 70, 80), Triple(2, 61, 54),
         )
         val pieces = cutting.mapIndexed { i, (perKit, perPlate, minutes) ->
-            PieceLine(item(Kind.PART, "Peça ${i + 1}"), perKit, steps, piecesPerPlate = perPlate, minutesPerCut = minutes.toBigDecimal())
+            LegacyCut(piecesPerPlate = perPlate, minutesPerCut = minutes.toBigDecimal())
+                .line(PieceLine(item(Kind.PART, "Peça ${i + 1}"), perKit, steps))
         } +
             PieceLine(
                 item(Kind.PART, "Conferência"),

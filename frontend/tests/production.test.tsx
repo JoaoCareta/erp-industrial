@@ -899,10 +899,10 @@ test("a OS em rascunho mostra o poupado pelas peças do estoque ao lado do neces
 });
 
 /**
- * A placa do corte é reservada por corte inteiro, 2 placas por corte: 0,75 PL por kit × 20 kits dá 15, e a OS reserva 16. A
- * linha do material diz por quê; a Caixa, que não é placa do corte, não ganha a nota mesmo com o necessário acima da conta.
+ * A placa é reservada por ciclo inteiro, de 2 em 2 placas: 0,75 PL por kit × 20 kits dá 15, e a OS reserva 16. A
+ * linha do material diz por quê; a Caixa, sem ciclo, não ganha a nota mesmo com o necessário acima da conta.
  */
-test("o necessário arredondado para cortes inteiros diz isso na linha do material, no rascunho e na OS liberada", async () => {
+test("o necessário arredondado para ciclos inteiros diz isso na linha do material, no rascunho e na OS liberada", async () => {
   const plate = { materialId: "mdf", name: "Placa de MDF", unitCode: "PL", perKit: "0.75", required: "16" };
   const box = { materialId: "cx", name: "Caixa", unitCode: "CX", perKit: "1", required: "21" };
   const inputs = [{ materialId: "mdf", step: "Corte", piecesPerPlate: 16, platesPerCut: 2 }];
@@ -915,9 +915,9 @@ test("o necessário arredondado para cortes inteiros diz isso na linha do materi
   await open();
   await click(/OS-0019/);
   const materials = await screen.findByRole("region", { name: "Materiais da ordem" });
-  const note = "Necessário arredondado para cortes inteiros, de 2 PL cada.";
+  const note = "Necessário arredondado: sai de 2 em 2 PL.";
   expect(await within(materials).findByText(note)).toBeTruthy();
-  expect(within(materials).getAllByText(/arredondado para cortes inteiros/)).toHaveLength(1);
+  expect(within(materials).getAllByText(/Necessário arredondado/)).toHaveLength(1);
   cleanup();
   progress = { reports: [], materials: [{ ...idle.materials[0], initial: "16", remaining: "16" }] };
   const live = { ...cut, status: "released", releasedAt: "2026-11-27T14:00:00Z", materials: [plate] };

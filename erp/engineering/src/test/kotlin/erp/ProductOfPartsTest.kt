@@ -52,21 +52,25 @@ class ProductOfPartsTest {
 
     private fun lookup(id: UUID, kind: Kind) = CatalogRules.pick(found, id, kind)
 
+    private fun cut(minutes: String, every: Int) = RouteStep(
+        "Corte Laser",
+        parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo de corte", minutes.toBigDecimal(), every = every)),
+    )
+
     /** O Chalé: 33 por placa pintada, corte de 6,6 min (0,1 min por peça), 2 min de montagem e 0,5 g de cola. */
     private val chaletSheet = PartSheet(
-        listOf(PartInput(painted.id, plate.id, plate = true), PartInput(glue.id, gram.id, perPiece = "0.5".toBigDecimal())),
-        listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
+        listOf(
+            PartInput(painted.id, plate.id, piecesPerUnit = 33, unitsPerCycle = 2),
+            PartInput(glue.id, gram.id, perPiece = "0.5".toBigDecimal()),
+        ),
+        listOf(cut("6.6", 66), RouteStep("Montagem")),
         mapOf("Montagem" to 2.toBigDecimal()),
-        piecesPerPlate = 33,
-        minutesPerCut = "6.6".toBigDecimal(),
     )
 
     /** A Casinha: 49 por placa pintada, corte de 9,8 min (0,1 min por peça). */
     private val houseSheet = PartSheet(
-        listOf(PartInput(painted.id, plate.id, plate = true)),
-        listOf(RouteStep("Corte Laser")),
-        piecesPerPlate = 49,
-        minutesPerCut = "9.8".toBigDecimal(),
+        listOf(PartInput(painted.id, plate.id, piecesPerUnit = 49, unitsPerCycle = 2)),
+        listOf(cut("9.8", 98)),
     )
 
     private val published = mapOf(
@@ -97,13 +101,11 @@ class ProductOfPartsTest {
             listOf(timed("0.1", "2"), timed("0.1"), timed("4", "0")),
             minutes(sheet.copy(productSteps = listOf(packing, RouteStep("Conferência")))),
         )
+        val cut = StepParameter(ParameterKind.TIME, "Tempo de corte", minutes = "29.4".toBigDecimal(), every = 98)
         val old = PieceLine(
             house.id,
             3,
-            listOf(RouteStep("Corte Laser"), RouteStep("Dobra"), RouteStep("Pintura")),
-            piecesPerPlate = 49,
-            piecesPerCut = 98,
-            minutesPerCut = "9.8".toBigDecimal(),
+            listOf(RouteStep("Corte Laser", parameters = listOf(cut)), RouteStep("Dobra"), RouteStep("Pintura")),
             stageMinutes = mapOf("Dobra" to "6".toBigDecimal()),
         )
         assertEquals(listOf(timed("0.1", "2"), timed("0.1", "2", "0"), timed()), minutes(sheet.copy(pieces = listOf(sheet.pieces[0], old))))
@@ -140,7 +142,7 @@ class ProductOfPartsTest {
     /**
      * O roteiro da peça vai à OS com o tempo por kit, como a linha antiga o guarda: o tempo da ficha da peça é por peça e
      * multiplica pelas peças por kit (5 min × 2 Casinhas = 10 min); o Kanban divide pelas peças por kit e mostra o tempo das
-     * peças do cartão. Os outros parâmetros e a linha antiga seguem como estão.
+     * peças do cartão. O tempo por ciclo também: 9,8 min a cada 98 peças são 19,6 min a cada 98 kits. Os outros parâmetros e a linha antiga seguem como estão.
      */
     @Test fun thePieceRouteCarriesTheTimePerKit() {
         val note = StepParameter(ParameterKind.INFO, "Cuidado", text = "Pano seco")
@@ -150,7 +152,7 @@ class ProductOfPartsTest {
         val frozen = published + (house.id to PartVersion(2, PartSnapshot.of(house, timed, found)))
         val snapshot = PublicationSnapshot.of(product, sheet, ::lookup).freezing(frozen)
         val houseRoute = snapshot.steps(sheet.pieces[1])
-        assertEquals(listOf(RouteStep("Corte Laser")), houseRoute.dropLast(1))
+        assertEquals(listOf(cut("19.6", 98)), houseRoute.dropLast(1))
         assertEquals(listOf("5.0"), houseRoute.last().parameters.mapNotNull { it.minutes?.toPlainString() })
         assertEquals(note, houseRoute.last().parameters.last())
         assertEquals(chaletSheet.steps, snapshot.steps(sheet.pieces[0]))

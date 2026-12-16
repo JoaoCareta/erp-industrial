@@ -7,6 +7,7 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
+import erp.engineering.application.OpenDraft
 import erp.engineering.application.PartSheetService
 import erp.engineering.domain.PartDraft
 import erp.engineering.domain.PartSheet
@@ -23,9 +24,6 @@ import tools.jackson.databind.node.ObjectNode
 import java.util.UUID
 
 data class PartEditRequest(val revision: Int, val sheet: PartSheet)
-
-/** Rascunho em aberto da ficha da peça; nulo quando não há. */
-data class OpenPartDraft(val draft: PartDraft?)
 
 /** Ficha da peça: as mesmas rotas e permissões da ficha do subproduto, no cadastro de peça (composição, decisão 1). */
 @RestController
@@ -47,7 +45,7 @@ class PartSheetController(private val sheets: PartSheetService, private val auth
     @ScopedProjection
     @GetMapping("/draft")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
-    fun openDraft(access: PlantAccess, @PathVariable part: UUID) = OpenPartDraft(sheets.openDraft(access.group, part))
+    fun openDraft(access: PlantAccess, @PathVariable part: UUID): OpenDraft<PartDraft> = sheets.openDraft(access.group, part)
 
     @ScopedProjection
     @PostMapping("/drafts/{id}/publication")

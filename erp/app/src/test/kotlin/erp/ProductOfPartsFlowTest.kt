@@ -87,12 +87,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
     private fun read(path: String): JsonNode = ok(mvc.get(path) { with(admin) }.andReturn().response)
 
     /** A peça com [perPlate] peças por placa de placa pintada, cortada a [perPlate] × 0,2 min por corte (0,1 min por peça). */
-    private fun partSheet(perPlate: Int) = PartSheet(
-        listOf(PartInput(painted.id, plate.id, plate = true)),
-        listOf(RouteStep("Corte Laser")),
-        piecesPerPlate = perPlate,
-        minutesPerCut = (perPlate * 2).toBigDecimal().movePointLeft(1),
-    )
+    private fun partSheet(perPlate: Int) = cutPart(painted, perPlate)
 
     private fun publishPart(part: Item, perPlate: Int): Int {
         val draft = parts.create(group, part.id, partSheet(perPlate))
@@ -150,7 +145,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
         assertEquals(2, publishPart(chalet, 30))
         val body = read("$units/products/${product.id}/versions/1")
         assertEquals(listOf(1, 1), body["partSheets"].values().map { it["version"].intValue() })
-        assertEquals(listOf(33, 49), body["partSheets"].values().map { it["snapshot"]["sheet"]["piecesPerPlate"].intValue() })
+        assertEquals(listOf(33, 49), body["partSheets"].values().map { it["snapshot"]["sheet"]["inputs"][0]["piecesPerUnit"].intValue() })
         val sheet = production.sheet(group, product.id, 1)
         assertEquals(listOf("Chalé A Branca" to 1, "Casinha Branca" to 2), sheet.pieces.map { it.name to it.perKit })
         assertEquals(listOf(listOf("Corte Laser")), sheet.pieces.map { piece -> piece.steps.map { it.name } }.distinct())

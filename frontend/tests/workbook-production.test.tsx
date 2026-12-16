@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { LaserPlanner } from "../packages/engineering/src/components/LaserPlanner";
+import { CyclePlanner } from "../packages/engineering/src/components/CyclePlanner";
 import { OrderDetail } from "../packages/production/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
@@ -20,19 +20,24 @@ const cutRows = Array.from({ length: 11 }, (_, index) => index + 7);
 // The order of these public process names comes from Estrutura Roteiros I55:K55 and I66:K66.
 const route = ["Corte Laser", "Limpeza", "Emb. Parcial"];
 const finishing = ["Checklist", "Embalagem Final", "Etiquetagem"];
+/** O corte da linha: H minutos a cada G peças (as duas placas do ciclo). */
+const cutTime = (row: number) => ({
+  kind: "time" as const,
+  name: "Tempo de corte",
+  minutes: numberAt(14, "H" + row),
+  every: numberAt(14, "G" + row),
+});
 const parts = () =>
   cutRows.map((row) => ({
     name: "Peça " + row,
     quantity: numberAt(14, "D" + row),
-    piecesPerPlate: numberAt(14, "F" + row),
-    minutesPerCut: numberAt(14, "H" + row),
-    steps: route.map((name) => ({ name })),
+    steps: route.map((name) => ({ name, ...(name === route[0] && { parameters: [cutTime(row)] }) })),
   }));
 const portuguese = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 
 it("confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel", () => {
-  render(<LaserPlanner pieces={[...parts(), { name: "Finalização", quantity: 1, steps: [{ name: "Embalagem" }] }]} />);
-  fireEvent.click(screen.getByText("Planejamento laser"));
+  render(<CyclePlanner pieces={[...parts(), { name: "Finalização", quantity: 1, steps: [{ name: "Embalagem" }] }]} />);
+  fireEvent.click(screen.getByText("Planejamento por ciclo"));
   fireEvent.change(screen.getByLabelText("Quantidade de kits"), { target: { value: String(numberAt(14, "C4")) } });
   const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
   expect(rows).toHaveLength(cutRows.length);
@@ -40,9 +45,9 @@ it("confere necessidade, rendimento, cortes, minutos por kit e carga das onze li
     const quantities = within(rows[i])
       .getAllByRole("cell")
       .map((cell) => cell.textContent);
-    // F,G,H,E,C,I are the Excel detail columns in the order presented by the ERP.
-    expect(quantities.slice(1), "Planejamento Laser PCP, linha " + row).toEqual([
-      ...["F", "G", "H", "E", "C"].map((column) => String(numberAt(14, column + row))),
+    // G,H,E,C,I are the Excel detail columns in the order presented by the ERP.
+    expect(quantities, "Planejamento Laser PCP, linha " + row).toEqual([
+      ...["G", "H", "E", "C"].map((column) => String(numberAt(14, column + row))),
       portuguese.format(numberAt(2, "M" + (55 + i))),
       String(numberAt(14, "I" + row)),
     ]);

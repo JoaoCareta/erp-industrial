@@ -15,6 +15,7 @@ const saved = {
   revision: 2,
   sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 5, unitId: "pl" }] },
 };
+const SAVED_AT = "2026-12-16T00:40:00Z";
 const button = (name: string) => screen.getByRole("button", { name });
 
 /** Abre a ficha do Kit com a V1 publicada e o rascunho [draft] guardado no servidor. */
@@ -36,7 +37,7 @@ async function openProduct(draft: unknown, actions: Action[] = ["engineering.edi
       write(path, method, data === undefined ? undefined : JSON.parse(toJson(data)));
       return { id: "d1", revision: 3 };
     }
-    return path === "products/kit/draft" ? { draft: open } : (reads[path] ?? []);
+    return path === "products/kit/draft" ? { draft: open, savedAt: open && SAVED_AT } : (reads[path] ?? []);
   });
   renderWithPlant(<EngineeringPage />, { actions, api });
   await screen.findByRole("option", { name: "Kit" });
@@ -58,6 +59,24 @@ test("o rascunho salvo volta depois de recarregar e continua na mesma revisão",
     revision: 2,
     sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 6, unitId: "pl" }], productSteps: [] },
   });
+});
+
+test("retomar o rascunho do produto avisa de quando ele é e o que já veio preenchido", async () => {
+  const route = { ...saved.sheet, productSteps: [{ name: "Limpeza", sectorId: null, parameters: [] }] };
+  await openProduct({ ...saved, sheet: route });
+  const notice = () => screen.queryByRole("note", { name: "Rascunho salvo" });
+  expect(notice()).toBeNull();
+  fireEvent.click(button("Retomar rascunho"));
+  expect(notice()?.textContent).toContain("rascunho salvo em 15/12/2026, 21:40");
+  expect([...(notice()?.querySelectorAll("li") ?? [])].map((block) => block.textContent)).toEqual([
+    "Itens diretos: Madeira",
+    "Etapas do produto: Limpeza",
+  ]);
+  fireEvent.change(screen.getByLabelText("Quantidade por kit", { exact: true }), { target: { value: "6" } });
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(notice()).toBeNull();
 });
 
 test("o rascunho esquecido pode ser excluído depois de confirmar", async () => {

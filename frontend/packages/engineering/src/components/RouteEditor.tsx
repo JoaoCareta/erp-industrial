@@ -1,9 +1,10 @@
-import React, { useContext, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import React, { useContext, useMemo, useRef, useState, type ButtonHTMLAttributes } from "react";
 import type { Catalog, Kind } from "../domain/catalog";
+import type { Per } from "../domain/cycle";
 import { cleanText, normalizeSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
 import { SectorSteps, TypedSteps } from "./SectorSteps";
 import { StepCard } from "./StepCard";
-import { StepUnit, type Per } from "./StepUnit";
+import { StepUnit } from "./StepUnit";
 
 type Props = {
   title?: string;
@@ -11,8 +12,6 @@ type Props = {
   update: (steps: RouteStep[]) => void;
   all: Catalog;
   onCatalog: (kind: Kind) => void;
-  /** O conteúdo a mais no cartão de uma etapa, pelo nome dela: o bloco do corte. */
-  extra?: { step?: string; node: ReactNode };
   /** Unidade do tempo e do material dos parâmetros: por kit no produto, por peça ou por unidade do subproduto. */
   per?: Per;
   /** A ficha da peça e a do subproduto não têm material na etapa: o insumo da peça marca onde é consumido. */
@@ -82,7 +81,6 @@ export function RouteEditor({
   update,
   all,
   onCatalog,
-  extra,
   per = "kit",
   materials = true,
 }: Readonly<Props>) {
@@ -167,9 +165,7 @@ export function RouteEditor({
               remove={() => remove(step.name)}
               all={all}
               onCatalog={onCatalog}
-            >
-              {extra?.step === step.name && extra.node}
-            </StepCard>
+            />
           ))}
         </ol>
       </div>

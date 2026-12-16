@@ -29,8 +29,7 @@ import java.math.BigDecimal
 import java.util.UUID
 
 /**
- * Composição, 4.7: a conversão assistida propõe, do produto no formato antigo, a ficha de cada peça com o roteiro e o corte da
- * linha, mostra os roteiros diferentes da mesma peça noutros produtos e leva os itens diretos para a escolha do cliente.
+ * Composição, 4.7: a conversão assistida propõe, do produto no formato antigo, a ficha de cada peça com o roteiro da linha, mostra os roteiros diferentes da mesma peça noutros produtos e leva os itens diretos para a escolha do cliente.
  */
 private const val MISSING = "Mande a ficha de cada peça com roteiro na linha que não tem ficha publicada, e só de peças com roteiro"
 
@@ -56,14 +55,16 @@ class ConversionTest {
         return PublicationSnapshot.of(product, sheet) { id, kind -> CatalogRules.pick(items, id, kind) }
     }
 
-    /** O Chalé na linha da Vila: 3 por kit, corte de 6,6 min a 33 por placa e 2 min de montagem por kit. */
+    private fun cut(every: Int): RouteStep {
+        val time = StepParameter(ParameterKind.TIME, "Tempo de corte", "6.6".toBigDecimal(), every = every)
+        return RouteStep("Corte Laser", parameters = listOf(time))
+    }
+
+    /** O Chalé na linha da Vila: 3 por kit, corte de 6,6 min a cada 22 kits e 2 min de montagem por kit. */
     private val routed = PieceLine(
         chalet.id,
         3,
-        listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
-        "2.5".toBigDecimal(),
-        piecesPerPlate = 33,
-        minutesPerCut = "6.6".toBigDecimal(),
+        listOf(cut(22), RouteStep("Montagem")),
         stageMinutes = mapOf("Montagem" to 2.toBigDecimal()),
     )
 
@@ -72,19 +73,18 @@ class ConversionTest {
 
     private val chaletSheet = PartSheet(
         emptyList(),
-        listOf(RouteStep("Corte Laser"), RouteStep("Montagem")),
+        listOf(cut(66), RouteStep("Montagem")),
         mapOf("Montagem" to "0.67".toBigDecimal()),
-        "2.5".toBigDecimal(),
-        33,
-        "6.6".toBigDecimal(),
     )
 
-    private fun withBoard(sheet: PartSheet) = sheet.copy(inputs = listOf(PartInput(board.id, plate.id, plate = true)))
+    private val boardInput = PartInput(board.id, plate.id, piecesPerUnit = 33, unitsPerCycle = 2)
+
+    private fun withBoard(sheet: PartSheet) = sheet.copy(inputs = listOf(boardInput))
 
     /**
-     * A linha vira a ficha da peça: o mesmo roteiro e o mesmo corte, e os minutos por kit ÷ a quantidade, com a precisão cheia
-     * arredondada só no fim, nas duas casas do campo digitado (ADR 0016). O corte por peça fica igual ao da linha: 6,6 ÷ 66 =
-     * 0,1 min. O material da etapa também, nas quatro casas da quantidade de material (ADR 0018): 0,25 por kit de 3 peças dá
+     * A linha vira a ficha da peça: o mesmo roteiro, e os minutos por kit ÷ a quantidade, com a precisão cheia
+     * arredondada só no fim, nas duas casas do campo digitado (ADR 0016). O ciclo passa a contar peças e o tempo fica igual ao da linha:
+     * 6,6 ÷ 66 = 0,1 min. O material da etapa também, nas quatro casas da quantidade de material (ADR 0018): 0,25 por kit de 3 peças dá
      * 0,0833 por peça.
      */
     @Test fun aRoutedLineBecomesAPartSheetWithTheMinutesPerPiece() {
@@ -95,47 +95,30 @@ class ConversionTest {
         val single = routed.copy(quantity = 1, stageMinutes = mapOf("Montagem" to "0.4".toBigDecimal()))
         assertEquals(mapOf("Montagem" to "0.40".toBigDecimal()), Conversion.partSheet(single).stageMinutes)
         val glue = StepParameter(ParameterKind.MATERIAL, "Cola", materialId = board.id, unitId = plate.id, quantity = "0.25".toBigDecimal())
-        val glued = routed.copy(steps = listOf(RouteStep("Corte Laser"), RouteStep("Montagem", parameters = listOf(glue))))
+        val glued = routed.copy(steps = listOf(cut(22), RouteStep("Montagem", parameters = listOf(glue))))
         assertEquals(listOf(PartInput(board.id, plate.id, "0.0833".toBigDecimal(), "Montagem")), Conversion.partSheet(glued).inputs)
     }
 
     /**
-     * A ficha antiga que só guarda as peças por corte não tem peças por placa: o corte por peça (minutos por corte ÷ peças por
-     * corte) vai para os minutos da etapa de corte, e a espessura fica.
-     */
-    @Test fun aLegacyCutByPiecesPerCutBecomesTheMinutesOfTheCuttingStep() {
-        val legacy =
-            PieceLine(
-                chalet.id,
-                2,
-                listOf(RouteStep("Pintura"), RouteStep("Corte")),
-                "3".toBigDecimal(),
-                piecesPerCut = 9,
-                minutesPerCut = 3.toBigDecimal(),
-            )
-        val sheet = Conversion.partSheet(legacy.copy(stageMinutes = mapOf("Pintura" to 1.toBigDecimal())))
-        assertEquals(mapOf("Pintura" to "0.50".toBigDecimal(), "Corte" to "0.33".toBigDecimal()), sheet.stageMinutes)
-        assertEquals(listOf("3".toBigDecimal(), null, null), listOf(sheet.thicknessMm, sheet.piecesPerPlate, sheet.minutesPerCut))
-        val uncut = Conversion.partSheet(legacy.copy(minutesPerCut = null))
-        assertEquals(emptyMap<String, BigDecimal>(), uncut.stageMinutes)
-    }
-
-    /**
      * A proposta lista só as peças com roteiro na linha. De outros produtos entram os roteiros diferentes da mesma peça, um
-     * de cada; o igual, o da peça já pela ficha dela e o do próprio produto ficam de fora. Os itens diretos vêm com os nomes.
+     * de cada; o igual, também o de mesmo tempo por peça noutro ciclo, o da peça já pela ficha dela e o do próprio produto ficam
+     * de fora. Os itens diretos vêm com os nomes.
      */
     @Test fun theProposalShowsTheRoutedPartsTheOtherRoutesAndTheDirectItems() {
         val snapshot = published(village, old)
         val painting = routed.copy(
-            steps = listOf(RouteStep("Corte Laser"), RouteStep("Pintura")),
+            steps = listOf(cut(22), RouteStep("Pintura")),
             stageMinutes = mapOf("Pintura" to 6.toBigDecimal()),
         )
+        val twice = cut(44).let { step -> step.copy(parameters = step.parameters.map { it.copy(minutes = "13.2".toBigDecimal()) }) }
+        val doubled = routed.copy(steps = listOf(twice, RouteStep("Montagem")))
         val (castle, twin, newer, again) = listOf("Castelo", "Gêmeo", "Novo", "Castelo 2").map { product(it.take(3), it) }
         val others = listOf(
             4 to published(castle, Sheet(listOf(painting), emptyList())),
             1 to published(twin, Sheet(listOf(routed), emptyList())),
             2 to published(newer, Sheet(listOf(PieceLine(chalet.id, 1)), emptyList())),
             3 to published(again, Sheet(listOf(painting), emptyList())),
+            5 to published(product("DOB", "Dobro"), Sheet(listOf(doubled), emptyList())),
             7 to snapshot,
         )
         val proposal = Conversion.propose(snapshot, 7, others, emptyMap())

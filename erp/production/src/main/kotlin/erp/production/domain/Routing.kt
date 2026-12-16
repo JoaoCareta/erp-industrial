@@ -234,7 +234,7 @@ object RoutingProgress {
      * etapa fica com saldo negativo, no lote ou no excedente que ele mandou seguir, ou a conferência da OS tirou do roteiro mais
      * do que ele termina: [unchecked] dá, para o total terminado, o que sobra dele depois da conferência ([ReceiptPolicy.unchecked]
      * nos kits). Na mesma etapa, estorna-se do mais novo para o mais antigo ([reports] vem do mais novo), com ou sem excedente:
-     * o previsto de cada apontamento conta os anteriores, e a placa do corte, que sai por corte inteiro, pode ter sido paga só
+     * o previsto de cada apontamento conta os anteriores, e o insumo com rendimento, que sai por ciclo inteiro, pode ter sido pago só
      * pelo mais antigo (revisão final da Economia, I1).
      */
     fun acceptsReversal(

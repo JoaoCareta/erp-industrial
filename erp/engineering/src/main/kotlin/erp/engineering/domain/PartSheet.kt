@@ -11,70 +11,59 @@ import java.math.MathContext
 import java.util.UUID
 
 /**
- * Insumo da peça, na unidade do cadastro: uma matéria-prima ou um subproduto, com a quantidade por peça. A placa do corte
- * ([plate]) não tem quantidade por peça: ela é contada pelas peças por placa da ficha, na hora da conta. [step] é a etapa em
- * que o insumo é consumido ("Consumido em"); sem ela, vale a regra de [PartSheet.consumedAt].
+ * Insumo da peça, na unidade do cadastro: uma matéria-prima ou um subproduto, com a quantidade por peça ou com o rendimento
+ * (1 unidade rende [piecesPerUnit] peças e sai de [unitsPerCycle] em [unitsPerCycle] unidades; vazio, de 1 em 1). [step] é a
+ * etapa em que o insumo é consumido ("Consumido em"); sem ela, a primeira do roteiro.
  */
 data class PartInput(
     val materialId: UUID,
     val unitId: UUID,
     val perPiece: BigDecimal? = null,
     val step: String? = null,
-    val plate: Boolean = false,
+    val piecesPerUnit: Int? = null,
+    val unitsPerCycle: Int? = null,
 )
 
-/**
- * Ficha da peça (composição, decisão 1): os insumos por peça, as etapas com os minutos por peça e os parâmetros de corte.
- * Uma peça é a mesma em qualquer produto.
- */
-data class PartSheet(
-    val inputs: List<PartInput>,
-    val steps: List<RouteStep>,
-    val stageMinutes: Map<String, BigDecimal> = emptyMap(),
-    val thicknessMm: BigDecimal? = null,
-    val piecesPerPlate: Int? = null,
-    val minutesPerCut: BigDecimal? = null,
-) {
+/** Rendimento do insumo: 1 unidade dele rende [pieces] peças, e ele sai de [units] em [units] unidades inteiras. */
+internal data class Yield(val pieces: Int, val units: Int)
+
+/** O rendimento digitado no insumo; com a quantidade por peça, nenhum. */
+internal fun PartInput.yields(): Yield? = piecesPerUnit?.let { Yield(it, unitsPerCycle ?: 1) }
+
+/** Ficha da peça (composição, decisão 1): os insumos e os minutos por peça. Uma peça é a mesma em qualquer produto. */
+data class PartSheet(val inputs: List<PartInput>, val steps: List<RouteStep>, val stageMinutes: Map<String, BigDecimal> = emptyMap()) {
     fun references(): Set<UUID> = inputs.flatMap { listOf(it.materialId, it.unitId) }.toSet()
 
-    /** Minutos por peça em cada etapa; o corte sai dos minutos por corte ÷ (2 × peças por placa), como na ficha do produto. */
-    fun minutesPerPiece(): Map<String, BigDecimal> =
-        routeMinutes(steps, stageMinutes, BigDecimal.ONE, piecesPerPlate?.toLong()?.times(PLATES_PER_CUT), minutesPerCut)
+    /** Minutos por peça em cada etapa. */
+    fun minutesPerPiece(): Map<String, BigDecimal> = routeMinutes(steps, stageMinutes)
 
     /**
-     * Quanto de [input] [pieces] peças consomem. A placa divide as peças pelas peças por placa só aqui, na conta: 33 Chalés de
-     * 33 por placa dão exatamente 1 placa, e não 33 × 0,030303.
+     * Quanto de [input] [pieces] peças consomem. O rendimento divide as peças só aqui, na conta: 33 Chalés de 33 por placa dão
+     * exatamente 1 placa, e não 33 × 0,030303.
      */
-    fun consumed(input: PartInput, pieces: BigDecimal): BigDecimal = if (input.plate) {
-        pieces.divide(checkNotNull(piecesPerPlate) { "Placa do corte sem peças por placa" }.toBigDecimal(), MathContext.DECIMAL128)
-    } else {
-        pieces.multiply(checkNotNull(input.perPiece) { "Insumo sem quantidade por peça" })
-    }
+    fun consumed(input: PartInput, pieces: BigDecimal): BigDecimal =
+        input.yields()?.let { pieces.divide(it.pieces.toBigDecimal(), MathContext.DECIMAL128) }
+            ?: pieces.multiply(checkNotNull(input.perPiece) { "Insumo sem quantidade por peça" })
 
-    /** "Consumido em": a etapa marcada no insumo; sem ela, a etapa de corte para a placa e a primeira etapa para os demais. */
-    fun consumedAt(input: PartInput): String = input.step ?: if (input.plate) cuttingStep(steps) else steps.first().name
+    /** "Consumido em": a etapa marcada no insumo; sem ela, a primeira do roteiro. */
+    fun consumedAt(input: PartInput): String = input.step ?: steps.first().name
 
     /**
-     * Os insumos como a OS os baixa (composição, 7.1): cada um na etapa "Consumido em"; a placa do corte pelas peças por placa e
-     * as placas de cada corte ([PLATES_PER_CUT]), os demais pela quantidade por peça.
+     * Os insumos como a OS os baixa (composição, 7.1): cada um na etapa "Consumido em"; o que tem rendimento ([Yield]) pelo
+     * ciclo inteiro, os demais pela quantidade por peça.
      */
     fun published(): List<PublishedInput> = inputs.map { input ->
-        if (input.plate) {
-            PublishedInput(input.materialId, consumedAt(input), piecesPerPlate = piecesPerPlate, platesPerCut = PLATES_PER_CUT.toInt())
-        } else {
-            PublishedInput(input.materialId, consumedAt(input), input.perPiece?.let(Quantity::of))
-        }
+        val cycle = input.yields()
+        PublishedInput(input.materialId, consumedAt(input), input.perPiece?.let(Quantity::of), cycle?.pieces, cycle?.units)
     }
 
     fun validate() {
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }
         requireRoute(OWNER, steps, stageMinutes)
         requireNoStepMaterial(OWNER, steps, "use o insumo com Consumido em")
-        requireCut(OWNER, thicknessMm, minutesPerCut, piecesPerPlate)
         ensure(inputs.isNotEmpty()) { "Inclua um insumo" }
         ensure(inputs.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} insumos na ficha" }
         ensure(inputs.distinctBy { it.materialId }.size == inputs.size) { "Insumo repetido" }
-        ensure(inputs.count { it.plate } <= 1) { "Marque uma placa só para o corte" }
         inputs.forEachIndexed { index, input -> validate(index + 1, input) }
     }
 
@@ -84,15 +73,20 @@ data class PartSheet(
                 it.name == input.step
             },
         ) { "Insumo $position: em Consumido em, escolha uma etapa do roteiro" }
-        if (input.plate) {
-            ensure(input.perPiece == null && piecesPerPlate != null) {
-                "Insumo $position: a placa do corte é contada pelas peças por placa; informe-as e deixe a quantidade por peça vazia"
-            }
-        } else {
-            ensure(input.perPiece?.fitsMaterialLedger() == true) {
-                "Insumo $position: informe uma quantidade por peça positiva com até 12 inteiros e quatro casas decimais"
-            }
+        requireAmount("Insumo $position", input)
+    }
+
+    /** Quantidade por peça ou rendimento, um dos dois; "sai de" só existe com o rendimento. */
+    private fun requireAmount(line: String, input: PartInput) {
+        val yields = input.piecesPerUnit != null
+        ensure(yields != (input.perPiece != null) && (yields || input.unitsPerCycle == null)) {
+            "$line: informe a quantidade por peça ou o rendimento"
         }
+        ensure(input.perPiece?.fitsMaterialLedger() != false) {
+            "$line: informe uma quantidade por peça positiva com até 12 inteiros e quatro casas decimais"
+        }
+        ensure(input.piecesPerUnit.fitsCycle()) { "$line: o rendimento vai de 1 a ${SheetLimits.PER_CYCLE} peças" }
+        ensure(input.unitsPerCycle.fitsCycle()) { "$line: em sai de, use de 1 a ${SheetLimits.PER_CYCLE}" }
     }
 
     private companion object {

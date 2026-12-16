@@ -4,6 +4,7 @@ import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.LegacyCut
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
@@ -53,12 +54,12 @@ class WorkbookProductionTest @Autowired constructor(
             MaterialLine(item(Kind.MATERIAL, "Material $column", category, unit), unit, workbookNumber("3!${column}9"))
         }
         val pieces = (7..17).map { row ->
-            PieceLine(
-                item(Kind.PART, "Peça $row"),
-                workbookNumber("14!D$row").intValueExact(),
-                listOf(RouteStep("Corte"), RouteStep("Limpeza"), RouteStep("Embalagem")),
-                piecesPerPlate = workbookNumber("14!F$row").intValueExact(),
-                minutesPerCut = workbookNumber("14!H$row"),
+            LegacyCut(piecesPerPlate = workbookNumber("14!F$row").intValueExact(), minutesPerCut = workbookNumber("14!H$row")).line(
+                PieceLine(
+                    item(Kind.PART, "Peça $row"),
+                    workbookNumber("14!D$row").intValueExact(),
+                    listOf(RouteStep("Corte"), RouteStep("Limpeza"), RouteStep("Embalagem")),
+                ),
             )
         } + PieceLine(item(Kind.PART, "Finalização"), 1, listOf(RouteStep("Conferir"), RouteStep("Embalar"), RouteStep("Etiquetar")))
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))

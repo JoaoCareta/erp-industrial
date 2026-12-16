@@ -9,6 +9,7 @@ import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.LegacyCut
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
@@ -64,29 +65,19 @@ class IndustrialCostingTest @Autowired constructor(
         val unit = item(Kind.UNIT, "Placa")
         val material = item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit)
         val steps = listOf(RouteStep("Corte Laser"), RouteStep("Pintura"))
-        val house = PieceLine(
-            item(Kind.PART, "Casa"),
-            2,
-            steps,
-            piecesPerPlate = 4,
-            minutesPerCut = 6.toBigDecimal(),
-            stageMinutes = mapOf("Pintura" to "0.2".toBigDecimal()),
-        )
-        val roof = PieceLine(
-            item(Kind.PART, "Telhado"),
-            3,
-            steps,
-            piecesPerPlate = 6,
-            minutesPerCut = 8.toBigDecimal(),
-            stageMinutes = mapOf("Pintura" to "0.4".toBigDecimal()),
-        )
+        val (wall, top) = item(Kind.PART, "Casa") to item(Kind.PART, "Telhado")
+        // Versões do formato antigo: 4 casas por placa a 6 min por corte e 6 telhados por placa a 8 min.
+        fun house(quantity: Int) = LegacyCut(piecesPerPlate = 4, minutesPerCut = 6.toBigDecimal())
+            .line(PieceLine(wall, quantity, steps, mapOf("Pintura" to "0.2".toBigDecimal())))
+        val roof = LegacyCut(piecesPerPlate = 6, minutesPerCut = 8.toBigDecimal())
+            .line(PieceLine(top, 3, steps, mapOf("Pintura" to "0.4".toBigDecimal())))
         fun publish(first: PieceLine, plates: String): Int {
             val sheet = Sheet(listOf(first, roof), listOf(MaterialLine(material, unit, plates.toBigDecimal())))
             val draft = sheets.create(GroupId(group), product, sheet)
             return sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia"))
         }
-        val v1 = publish(house, "0.5")
-        val v2 = publish(house.copy(quantity = 4), "2")
+        val v1 = publish(house(2), "0.5")
+        val v2 = publish(house(4), "2")
 
         fun buy(date: String, quantity: String, amount: String): UUID {
             val order = PurchaseOrder.of(
