@@ -166,6 +166,8 @@ test("a matéria-prima por Rendimento diz quantas placas 1 unidade rende", async
   expect(screen.queryByLabelText("Quantidade por unidade")).toBeNull();
   const yields = screen.getByLabelText("1 L rende");
   expect(yields.closest(".cycle-fields")?.textContent).toBe("1 L rende placas");
+  change("1 L rende", "1");
+  expect(yields.closest(".cycle-fields")?.textContent).toBe("1 L rende placa= 1 L por placa");
   change("1 L rende", "270");
   expect(screen.getByText("= 0,0037 L por placa")).toBeTruthy();
   // Não há "sai de": a OS leva a fração exata, e não o galão inteiro.
@@ -194,18 +196,36 @@ test("a versão publicada mostra o rendimento como foi digitado", async () => {
  */
 test("a ficha aberta de um rascunho salvo avisa de quando ele é e o que já veio preenchido", async () => {
   const sheet = { materials: [{ materialId: "mdf", unitId: "pl", perUnit: 1 }], steps: ["Pintura"] };
-  await openSubproduct([], ["engineering.edit"], {
+  const { write } = await openSubproduct([], ["engineering.edit"], {
     "subproducts/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: "2026-12-16T00:40:00Z" },
   });
   const notice = screen.getByRole("note", { name: "Rascunho salvo" });
   expect(notice.textContent).toContain("rascunho salvo em 15/12/2026, 21:40");
   const filled = within(notice).getAllByRole("listitem");
   expect(filled.map((block) => block.textContent)).toEqual(["Matérias-primas: Placa crua", "Etapas: Pintura"]);
-  // Salvo de novo, o rascunho passa a ser o que a pessoa acabou de fazer.
-  await act(async () => {
-    fireEvent.click(button("Salvar rascunho"));
-  });
+  // Sem mudança nada é gravado de novo: a data do aviso continua valendo.
+  const save = () =>
+    act(async () => {
+      fireEvent.click(button("Salvar rascunho"));
+    });
+  await save();
+  expect(write).not.toHaveBeenCalled();
+  expect(screen.queryByRole("note", { name: "Rascunho salvo" })).toBeTruthy();
+  // Mudado e salvo, o rascunho passa a ser o que a pessoa acabou de fazer.
+  change("Quantidade por unidade", "2");
+  await save();
+  expect(write).toHaveBeenCalledOnce();
   expect(screen.queryByRole("note", { name: "Rascunho salvo" })).toBeNull();
+});
+
+test("o rascunho só com itens que saíram do cadastro avisa sem a lista", async () => {
+  const sheet = { materials: [{ materialId: "excluída", unitId: "pl", perUnit: 1 }], steps: [] };
+  await openSubproduct([], ["engineering.edit"], {
+    "subproducts/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: "2026-12-16T00:40:00Z" },
+  });
+  expect(screen.getByRole("note", { name: "Rascunho salvo" }).textContent).toBe(
+    "Esta ficha é um rascunho salvo em 15/12/2026, 21:40, ainda não publicado.",
+  );
 });
 
 test("a ficha em branco não fala de rascunho", async () => {

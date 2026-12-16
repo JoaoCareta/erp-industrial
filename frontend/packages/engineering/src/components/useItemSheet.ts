@@ -99,7 +99,8 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run:
         if (!sheet) return;
         const clean = draft?.saved === sheet && !draft.rounded ? draft : null;
         const next = clean ?? (await sheets.saveDraft(item, draft, model.request(sheet)));
-        setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
+        // Sem mudança nada foi gravado de novo: o rascunho continua o de antes, com a data dele.
+        if (!clean) setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
         if (!publish) return setSaved({ text: DRAFT_SAVED });
         const version = await sheets.publishDraft(item, next);
         setDraft(null);

@@ -14,16 +14,18 @@ export function DraftNotice({ savedAt, filled }: Readonly<{ savedAt?: string | n
   return (
     <div className="draft-notice" role="note" aria-label="Rascunho salvo">
       <p>
-        <strong>Esta ficha é um rascunho salvo em {formatDateTime(savedAt, timeZone)}, ainda não publicado.</strong> Já
-        veio preenchido nele:
+        <strong>Esta ficha é um rascunho salvo em {formatDateTime(savedAt, timeZone)}, ainda não publicado.</strong>
+        {filled.length > 0 && " Já veio preenchido nele:"}
       </p>
-      <ul>
-        {filled.map(({ label, names }) => (
-          <li key={label}>
-            <strong>{label}:</strong> {names}
-          </li>
-        ))}
-      </ul>
+      {filled.length > 0 && (
+        <ul>
+          {filled.map(({ label, names }) => (
+            <li key={label}>
+              <strong>{label}:</strong> {names}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

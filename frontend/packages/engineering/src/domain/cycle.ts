@@ -10,9 +10,20 @@ export type Per = "kit" | "peça" | "unidade";
 /** O [Per] no plural, para o "a cada N". */
 export const perMany: Record<Per, string> = { kit: "kits", peça: "peças", unidade: "unidades" };
 
-/** Até as quatro casas da quantidade de material (ADR 0018); o tempo e o número digitados têm duas. */
-export const sheetDecimal = (value: number | null | undefined) =>
-  (value ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: SHEET_QUANTITY_DIGITS });
+/** Abaixo disto, quatro casas zeram ou dobram a conta. */
+const SMALL = 0.001;
+
+/**
+ * Até as quatro casas da quantidade de material (ADR 0018); o tempo e o número digitados têm duas. O resultado pequeno demais
+ * para elas sai com dois algarismos: 1 ÷ 100.000 é 0,00001, e não 0.
+ */
+export function sheetDecimal(value: number | null | undefined): string {
+  const amount = value ?? 0;
+  return amount.toLocaleString(
+    "pt-BR",
+    amount < SMALL ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: SHEET_QUANTITY_DIGITS },
+  );
+}
 
 /** O resultado da conta para uma unidade da ficha ([per], uma palavra): `0,2532 min por peça`, `0,0037 GL por placa`. */
 export const eachText = (value: number, unit: string, per: string) => `${sheetDecimal(value)} ${unit} por ${per}`;

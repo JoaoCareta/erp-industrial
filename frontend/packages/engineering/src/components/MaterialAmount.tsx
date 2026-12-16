@@ -1,5 +1,6 @@
 import React from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
+import { pluralOf } from "@erp/shared/domain/plural";
 import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
@@ -35,7 +36,7 @@ export function MaterialAmount({ line, unit, words, replace }: Readonly<Props>) 
             value={unitsYielded}
             onInteger={(units) => replace({ ...line, unitsYielded: units })}
           />
-          <span>{words[1]}</span>
+          <span>{pluralOf(unitsYielded ?? 0, ...words)}</span>
           {unitsYielded && <strong>= {eachText(1 / unitsYielded, unit ?? "unidade", words[0])}</strong>}
         </div>
       ) : (

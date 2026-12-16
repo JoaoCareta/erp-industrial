@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { toJson } from "../packages/shared/src/api/http";
 import { blankValue } from "../packages/engineering/src/domain/catalog";
-import { unitWords } from "../packages/engineering/src/domain/cycle";
+import { eachText, unitWords } from "../packages/engineering/src/domain/cycle";
 import { missingText } from "../packages/costs/src/domain/unitCost";
 import {
   editSubproduct,
@@ -84,6 +84,17 @@ describe("ficha do subproduto no editor", () => {
     expect(() => toSubproductSheet({ ...editor, lines: [{ ...line, unitsYielded: undefined }] })).toThrow(
       "Matéria-prima 1: informe quantas unidades do subproduto 1 unidade rende, de 1 a 100.000.",
     );
+  });
+
+  test("a conta ao lado não zera nem dobra com o rendimento grande", () => {
+    const each = (units: number) => eachText(1 / units, "GL", "placa");
+    expect([270, 1000, 3000, 20_000, 100_000].map(each)).toEqual([
+      "0,0037 GL por placa",
+      "0,001 GL por placa",
+      "0,00033 GL por placa",
+      "0,00005 GL por placa",
+      "0,00001 GL por placa",
+    ]);
   });
 
   test("a unidade do subproduto sai em palavras no rendimento; a de plural incerto, pelo código", () => {

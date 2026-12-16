@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
+import { pluralOf } from "@erp/shared/domain/plural";
 import { displayInteger } from "@erp/shared/format/quantity";
 import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -23,7 +24,7 @@ function YieldFields({ line, unit = "unidade", replace }: Readonly<Props>) {
         value={piecesPerUnit}
         onInteger={(pieces) => replace({ ...line, piecesPerUnit: pieces })}
       />
-      <span>peças</span>
+      <span>{pluralOf(piecesPerUnit ?? 0, "peça", "peças")}</span>
       <IntegerInput
         label="sai de"
         placeholder="1"
