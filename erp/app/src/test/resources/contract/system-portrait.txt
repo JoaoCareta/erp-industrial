@@ -66,6 +66,7 @@ route|GET /api/units/{plant}/production-orders/{id}|erp.production.adapters.web.
 route|GET /api/units/{plant}/production-orders|erp.production.adapters.web.ProductionOrderController#list|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/productivity/machines|erp.productivity.adapters.web.MachineController#board|auth=Authorizer|unit=productivity
 route|GET /api/units/{plant}/productivity/maintenance|erp.productivity.adapters.web.MaintenanceController#history|auth=Authorizer|unit=productivity
+route|GET /api/units/{plant}/productivity/people/{person}/reports|erp.productivity.adapters.web.ProductivityController#reports|auth=Authorizer|unit=productivity
 route|GET /api/units/{plant}/productivity|erp.productivity.adapters.web.ProductivityController#report|auth=Authorizer|unit=productivity
 route|GET /api/units/{plant}/products/{product}/conversion|erp.engineering.adapters.web.CompositionController#proposal|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|GET /api/units/{plant}/products/{product}/drafts/{id}/preview|erp.engineering.adapters.web.SheetController#preview|auth=RequiresAction:engineering.edit/group|unit=engineering
@@ -383,6 +384,7 @@ permission|outsourcing.open
 permission|outsourcing.write
 permission|planning.open
 permission|planning.write
+permission|productivity.data.people
 permission|productivity.machines
 permission|productivity.maintain
 permission|productivity.open
@@ -1011,7 +1013,7 @@ class|erp.production.adapters.persistence.JdbcKitReceipts
 class|erp.production.adapters.persistence.JdbcOrders
 class|erp.production.adapters.persistence.JdbcRecounts
 class|erp.production.adapters.persistence.JdbcStageOutput
-class|erp.production.adapters.persistence.JdbcStageOutput$Companion
+class|erp.production.adapters.persistence.JdbcStageOutput$page-zhbKPXI$$inlined$sortedByDescending$1
 class|erp.production.adapters.persistence.JdbcStageReports
 class|erp.production.adapters.persistence.JdbcStockPartOrders
 class|erp.production.adapters.persistence.ProductionRowsKt
@@ -1103,6 +1105,7 @@ class|erp.production.application.OrderRepository
 class|erp.production.application.OrderRepository$DefaultImpls
 class|erp.production.application.OrderService
 class|erp.production.application.OrderServiceKt
+class|erp.production.application.OrderStage
 class|erp.production.application.OrderStockParts
 class|erp.production.application.OrderStockParts$atRelease$parts$1
 class|erp.production.application.OrderStockParts$preview$1
@@ -1127,6 +1130,7 @@ class|erp.production.application.ReversalGuard
 class|erp.production.application.ReversedParts
 class|erp.production.application.SeparatedKitRoute
 class|erp.production.application.StageOutputRepository
+class|erp.production.application.StageOutputRepository$DefaultImpls
 class|erp.production.application.StageOutputRow
 class|erp.production.application.StageReportEntry
 class|erp.production.application.StageReports
@@ -1199,6 +1203,8 @@ class|erp.productivity.api.MachineChanged
 class|erp.productivity.api.MaintenanceRecorded
 class|erp.productivity.api.MaintenanceReversed
 class|erp.productivity.api.OrderSheet
+class|erp.productivity.api.PersonReport
+class|erp.productivity.api.Reporter
 class|erp.productivity.api.StageDone
 class|erp.productivity.api.StageKey
 class|erp.productivity.api.StageOutput
@@ -1223,18 +1229,29 @@ class|erp.productivity.domain.Maintenance
 class|erp.productivity.domain.Maintenance$Companion
 class|erp.productivity.domain.Maintenance$Request
 class|erp.productivity.domain.MaintenanceEntry
+class|erp.productivity.domain.PersonOutput
+class|erp.productivity.domain.PersonProductivity
 class|erp.productivity.domain.Preventive
 class|erp.productivity.domain.Preventive$Companion
 class|erp.productivity.domain.Preventive$Request
 class|erp.productivity.domain.RecordedMaintenance
+class|erp.productivity.domain.SectorOutput
 class|erp.productivity.domain.SectorProductivity
 class|erp.productivity.domain.Stop
 class|erp.productivity.domain.Upkeep
 class|erp.productivity.domain.Upkeep$Companion
+class|erp.productivity.domain.WorkedPeople
+class|erp.productivity.domain.WorkedPeople$Companion
+class|erp.productivity.domain.WorkedPeople$rows$$inlined$compareBy$1
+class|erp.productivity.domain.WorkedPeople$rows$$inlined$thenBy$1
+class|erp.productivity.domain.WorkedPeople$rows$$inlined$thenBy$2
+class|erp.productivity.domain.WorkedPeople$special$$inlined$compareBy$1
+class|erp.productivity.domain.WorkedPeople$special$$inlined$thenBy$1
 class|erp.productivity.domain.WorkedPeriod
 class|erp.productivity.domain.WorkedPeriod$Companion
 class|erp.productivity.domain.WorkedPeriod$sectors$$inlined$compareBy$1
 class|erp.productivity.domain.WorkedPeriod$sectors$$inlined$thenBy$1
+class|erp.productivity.domain.WorkedPeriodKt
 class|erp.purchasing.adapters.persistence.JdbcMaterialPrices
 class|erp.purchasing.adapters.persistence.JdbcPurchases
 class|erp.purchasing.adapters.web.MaterialPriceInput

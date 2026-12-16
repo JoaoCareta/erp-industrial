@@ -54,6 +54,7 @@ private val SECTOR_KEYS = SECTOR_OPENS + setOf(
     Permission.TEAM_PEOPLE,
     Permission.PRODUCTIVITY_MAINTAIN,
     Permission.PRODUCTIVITY_MACHINES,
+    Permission.PRODUCTIVITY_PEOPLE,
 )
 
 /**
@@ -83,6 +84,8 @@ object PermissionCatalog {
         "margin" to "Margens e comissões",
         "people" to "Nomes dos responsáveis",
         "management" to "Valores de gestão",
+        // Aqui a caixa abre mais que os nomes: as peças, as perdas e o tempo de cada pessoa (ADR 0024).
+        Permission.PRODUCTIVITY_PEOPLE.key to "Produtividade por funcionário",
     )
 
     /**
@@ -100,7 +103,9 @@ object PermissionCatalog {
             consult.module,
             name,
             actions.map { PermissionOption(it.first, it.second, requires = requires(it.first)) },
-            fields.map { PermissionOption(it, fieldNames.getValue(it.key.substringAfterLast('.')), requires = requires(it)) },
+            fields.map {
+                PermissionOption(it, fieldNames[it.key] ?: fieldNames.getValue(it.key.substringAfterLast('.')), requires = requires(it))
+            },
             consult in SECTOR_OPENS,
         )
     }
@@ -138,7 +143,7 @@ object PermissionCatalog {
         ),
         module(
             "Produtividade",
-            emptyList(),
+            listOf(Permission.PRODUCTIVITY_PEOPLE),
             Permission.PRODUCTIVITY_OPEN to "Consultar",
             Permission.PRODUCTIVITY_MAINTAIN to "Registrar manutenção",
             Permission.PRODUCTIVITY_MACHINES to "Cadastrar máquinas",

@@ -33,7 +33,10 @@ export const sectorColumns = [
 
 const hours = (minutes: number | null) => (minutes === null ? NONE : displayHours(minutes));
 
-export const sectorName = (row: SectorRow) => row.sector ?? "Sem setor";
+export const sectorName = (row: Pick<SectorRow, "sectorId" | "sector">) => row.sector ?? "Sem setor";
+
+export const untimedNote = (pieces: number) =>
+  displayInteger(pieces) + pluralOf(pieces, " peça", " peças") + " sem tempo na ficha";
 
 /** As células de um setor depois do nome; sem horário cadastrado não há horas nem porcentagem. */
 export const sectorCells = (row: SectorRow): string[] => [
@@ -65,10 +68,7 @@ export const sectorNotes = (row: SectorRow): string[] =>
       `Sem horário em ${counted(row.unscheduledDays, "dia", "dias")} com apontamento na fábrica: ` +
         "a produtividade real pode ser menor",
     row.untimed > 0 &&
-      displayInteger(row.untimed) +
-        pluralOf(row.untimed, " peça", " peças") +
-        " sem tempo na ficha" +
-        (row.percent === null || uncovered(row) ? "" : ": a produtividade real é maior"),
+      untimedNote(row.untimed) + (row.percent === null || uncovered(row) ? "" : ": a produtividade real é maior"),
   ]);
 
 function discounted(days: string[]): string {

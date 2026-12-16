@@ -6238,6 +6238,28 @@
         }
       }
     },
+    "/api/units/{plant}/productivity/people/{person}/reports": {
+      "get": {
+        "summary": "Apontamentos não estornados de uma pessoa no período, do mais recente ao mais antigo",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "person", "in": "path", "required": true, "schema": {"type": "string"}, "description": "O id da pessoa em ProductivityReport"},
+          {"name": "from", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Primeiro dia, no calendário da fábrica"},
+          {"name": "until", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Último dia, até 1 ano depois do primeiro"},
+          {"name": "sector", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Só as etapas deste setor"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Cursor da próxima página"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PersonReportPage"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Identidade inválida"},
+          "403": {"description": "Sem a permissão dos nomes na Produtividade"}
+        }
+      }
+    },
     "/api/units/{plant}/productivity/machines": {
       "get": {
         "summary": "Máquinas e a situação das preventivas, nos setores que a pessoa alcança",
@@ -8354,6 +8376,7 @@
           "productivity.open",
           "productivity.maintain",
           "productivity.machines",
+          "productivity.data.people",
           "planning.open",
           "planning.write",
           "outsourcing.open",
@@ -8775,6 +8798,11 @@
         "description": "Uma linha por setor com horário, produção ou parada, só dos setores que a pessoa alcança",
         "properties": {
           "rows": {"type": "array", "items": {"$ref": "#/components/schemas/SectorProductivity"}},
+          "people": {
+            "type": ["array", "null"],
+            "items": {"$ref": "#/components/schemas/PersonProductivity"},
+            "description": "Uma linha por pessoa que apontou nos setores em que quem consulta vê os nomes, pelo primeiro setor dela e depois pelo nome; nulo para quem não vê nomes"
+          },
           "discountedDays": {
             "type": "array",
             "items": {"type": "string", "format": "date"},
@@ -8782,7 +8810,40 @@
           },
           "today": {"type": "string", "format": "date", "description": "Dia corrente da fábrica"}
         },
-        "required": ["rows", "discountedDays", "today"]
+        "required": ["rows", "people", "discountedDays", "today"]
+      },
+      "PersonProductivity": {
+        "type": "object",
+        "description": "O total de uma pessoa no período, só com os setores que quem consulta alcança",
+        "properties": {
+          "id": {"type": "string", "description": "Assunto do login, que não muda com o nome"},
+          "name": {"type": "string", "description": "O do apontamento mais recente do período"},
+          "output": {"$ref": "#/components/schemas/PersonOutput"},
+          "sectors": {"type": "array", "items": {"$ref": "#/components/schemas/SectorOutput"}, "description": "A parte de cada setor, por nome"}
+        },
+        "required": ["id", "name", "output", "sectors"]
+      },
+      "SectorOutput": {
+        "type": "object",
+        "properties": {
+          "sectorId": {"type": ["string", "null"], "description": "Nulo nas etapas que já não têm setor"},
+          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "output": {"$ref": "#/components/schemas/PersonOutput"}
+        },
+        "required": ["sectorId", "sector", "output"]
+      },
+      "PersonOutput": {
+        "type": "object",
+        "description": "Peças, dias e minutos de uma pessoa; nas etapas do roteiro do produto, a peça é o kit",
+        "properties": {
+          "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
+          "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
+          "days": {"type": "integer", "format": "int32", "description": "Dias em que a pessoa apontou, mesmo que só perdas"},
+          "averagePerDay": {"type": "integer", "format": "int64", "description": "Peças boas ÷ dias, ao inteiro mais próximo"},
+          "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
+          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"}
+        },
+        "required": ["good", "lost", "days", "averagePerDay", "producedMinutes", "untimed"]
       },
       "SectorProductivity": {
         "type": "object",
@@ -8801,6 +8862,27 @@
           "unscheduledDays": {"type": "integer", "format": "int32", "description": "Dias com apontamento na fábrica em que nenhuma equipe do setor tinha horário: o que ele fez neles entra sem horas"}
         },
         "required": ["sectorId", "sector", "good", "lost", "teamMinutes", "stoppedMinutes", "availableMinutes", "producedMinutes", "percent", "untimed", "unscheduledDays"]
+      },
+      "PersonReportPage": {
+        "type": "object",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/PersonReport"}},
+          "next": {"type": ["string", "null"], "description": "Cursor da próxima página; nulo na última"}
+        },
+        "required": ["items", "next"]
+      },
+      "PersonReport": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "occurredAt": {"type": "string", "format": "date-time"},
+          "piece": {"type": "string", "description": "Peça ou, no roteiro do produto, o nome do produto"},
+          "stage": {"type": "string"},
+          "sectorId": {"type": ["string", "null"], "description": "Nulo na etapa que já não tem setor"},
+          "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
+          "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"}
+        },
+        "required": ["id", "occurredAt", "piece", "stage", "sectorId", "good", "lost"]
       },
       "MachineBoard": {
         "type": "object",

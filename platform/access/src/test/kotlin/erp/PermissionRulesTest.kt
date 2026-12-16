@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.Permission
 import erp.access.domain.Authority
 import erp.access.domain.Decision
 import erp.access.domain.EffectiveModule
@@ -234,7 +235,8 @@ class PermissionRulesTest {
     /**
      * Revalidação R3AN01: num setor só valem a consulta e os campos dos módulos por setor e o apontamento e o estorno do
      * apontamento no Kanban (dia na fábrica, A1-10); criar, liberar, conferir, corrigir e encerrar OS e os campos do Painel
-     * exigem a unidade inteira. Na Produtividade valem num setor também a manutenção e o cadastro das máquinas (ADR 0021).
+     * exigem a unidade inteira. Na Produtividade valem num setor também a manutenção e o cadastro das máquinas (ADR 0021) e os
+     * nomes de quem apontou (ADR 0024).
      */
     @Test fun onlySomePermissionsHoldInASector() {
         val bySector = PermissionCatalog.modules.flatMap { it.actions + it.fields }.filter { it.bySector }.map { it.key.key }
@@ -242,7 +244,7 @@ class PermissionRulesTest {
             listOf(
                 "orders.open", "orders.data.costs", "orders.data.people", "board.open", "board.report", "board.reverse",
                 "board.data.costs", "board.data.prices", "board.data.margin", "board.data.people", "team.open", "team.data.people",
-                "dashboard.open", "productivity.open", "productivity.maintain", "productivity.machines",
+                "dashboard.open", "productivity.open", "productivity.maintain", "productivity.machines", "productivity.data.people",
             ),
             bySector,
         )
@@ -264,6 +266,22 @@ class PermissionRulesTest {
         assertTrue("board.reverse" in leader.advertised())
         val corrector = managed.copy(unitWide = setOf("orders.open", "orders.correct", "orders.data.costs", "orders.data.people"))
         assertFalse("board.reverse" in corrector.advertised())
+    }
+
+    /** ADR 0024: consultar a Produtividade não mostra quem produziu; a caixa dos nomes é outra, vale num setor e exige a consulta. */
+    @Test fun theNamesInProductivityNeedTheirOwnBox() {
+        fun names(vararg rules: PersonRule) = managed.copy(personal = rules.toList()).scope(Permission.PRODUCTIVITY_PEOPLE)
+        assertFalse(names(on("productivity.open", "a")).granted)
+        assertFalse(names(on("productivity.data.people", "a")).granted)
+        val one = names(on("productivity.open", "a"), on("productivity.data.people", "a"))
+        assertEquals(listOf(true, false, false), listOf("a", "b", null).map(one::reaches))
+        assertTrue(managed.copy(administrator = true).scope(Permission.PRODUCTIVITY_PEOPLE).unrestricted)
+        assertEquals(
+            listOf("Produtividade por funcionário"),
+            PermissionCatalog.modules.single {
+                it.id == "productivity"
+            }.fields.map { it.label },
+        )
     }
 
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {

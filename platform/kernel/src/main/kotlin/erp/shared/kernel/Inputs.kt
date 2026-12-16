@@ -6,6 +6,7 @@ import java.text.Collator
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.Normalizer
+import java.text.RuleBasedCollator
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -110,9 +111,11 @@ object Text {
 
     /**
      * A ordem alfabética do português para as listas por nome: "Árvore" antes de "Telhado" e "corte" entre "Brasagem" e
-     * "Zincagem". Uma instância só, compartilhada: o `compare` do `Collator` do JDK é sincronizado.
+     * "Zincagem". O JDK ignora o espaço e o hífen; a regra do fim os põe antes das letras, como no banco e na tela: "Maria
+     * Teste" antes de "Mariana". Uma instância só, compartilhada: o `compare` do `Collator` do JDK é sincronizado.
      */
-    val ALPHABETICAL: Comparator<Any?> = Collator.getInstance(Locale.forLanguageTag("pt-BR"))
+    val ALPHABETICAL: Comparator<Any?> =
+        RuleBasedCollator((Collator.getInstance(Locale.forLanguageTag("pt-BR")) as RuleBasedCollator).rules + "&'_'<' '<'-'")
 }
 
 /** Login do diretório: só minúsculas sem acento, dígitos, ponto, sublinhado e hífen. */

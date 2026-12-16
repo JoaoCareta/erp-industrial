@@ -8673,6 +8673,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/productivity/people/{person}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apontamentos não estornados de uma pessoa no período, do mais recente ao mais antigo */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Primeiro dia, no calendário da fábrica */
+                    from: string;
+                    /** @description Último dia, até 1 ano depois do primeiro */
+                    until: string;
+                    /** @description Só as etapas deste setor */
+                    sector?: string;
+                    /** @description Cursor da próxima página */
+                    after?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    /** @description O id da pessoa em ProductivityReport */
+                    person: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonReportPage"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem a permissão dos nomes na Produtividade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/productivity/machines": {
         parameters: {
             query?: never;
@@ -11109,7 +11179,7 @@ export interface components {
          * @description Chave do catálogo de permissões: `<módulo>.<ação>` ou `<módulo>.data.<campo>`.
          * @enum {string}
          */
-        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.reverse" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "productivity.open" | "productivity.maintain" | "productivity.machines" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
+        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.reverse" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "productivity.open" | "productivity.maintain" | "productivity.machines" | "productivity.data.people" | "planning.open" | "planning.write" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open";
         /**
          * @description Operação que a tela de administração oferece.
          * @enum {string}
@@ -11369,6 +11439,8 @@ export interface components {
         /** @description Uma linha por setor com horário, produção ou parada, só dos setores que a pessoa alcança */
         ProductivityReport: {
             rows: components["schemas"]["SectorProductivity"][];
+            /** @description Uma linha por pessoa que apontou nos setores em que quem consulta vê os nomes, pelo primeiro setor dela e depois pelo nome; nulo para quem não vê nomes */
+            people: components["schemas"]["PersonProductivity"][] | null;
             /** @description Dias de trabalho sem nenhum apontamento na fábrica (feriado, recesso), que não contaram horas */
             discountedDays: string[];
             /**
@@ -11376,6 +11448,56 @@ export interface components {
              * @description Dia corrente da fábrica
              */
             today: string;
+        };
+        /** @description O total de uma pessoa no período, só com os setores que quem consulta alcança */
+        PersonProductivity: {
+            /** @description Assunto do login, que não muda com o nome */
+            id: string;
+            /** @description O do apontamento mais recente do período */
+            name: string;
+            output: components["schemas"]["PersonOutput"];
+            /** @description A parte de cada setor, por nome */
+            sectors: components["schemas"]["SectorOutput"][];
+        };
+        SectorOutput: {
+            /** @description Nulo nas etapas que já não têm setor */
+            sectorId: string | null;
+            /** @description Nome do setor */
+            sector: string | null;
+            output: components["schemas"]["PersonOutput"];
+        };
+        /** @description Peças, dias e minutos de uma pessoa; nas etapas do roteiro do produto, a peça é o kit */
+        PersonOutput: {
+            /**
+             * Format: int64
+             * @description Peças boas, com o excedente
+             */
+            good: number;
+            /**
+             * Format: int64
+             * @description Peças perdidas, com as do excedente
+             */
+            lost: number;
+            /**
+             * Format: int32
+             * @description Dias em que a pessoa apontou, mesmo que só perdas
+             */
+            days: number;
+            /**
+             * Format: int64
+             * @description Peças boas ÷ dias, ao inteiro mais próximo
+             */
+            averagePerDay: number;
+            /**
+             * Format: int64
+             * @description Peças boas × minutos da etapa na versão da OS
+             */
+            producedMinutes: number;
+            /**
+             * Format: int64
+             * @description Peças boas de etapas sem minutos na ficha, fora do produzido
+             */
+            untimed: number;
         };
         /** @description Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit */
         SectorProductivity: {
@@ -11428,6 +11550,32 @@ export interface components {
              * @description Dias com apontamento na fábrica em que nenhuma equipe do setor tinha horário: o que ele fez neles entra sem horas
              */
             unscheduledDays: number;
+        };
+        PersonReportPage: {
+            items: components["schemas"]["PersonReport"][];
+            /** @description Cursor da próxima página; nulo na última */
+            next: string | null;
+        };
+        PersonReport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @description Peça ou, no roteiro do produto, o nome do produto */
+            piece: string;
+            stage: string;
+            /** @description Nulo na etapa que já não tem setor */
+            sectorId: string | null;
+            /**
+             * Format: int64
+             * @description Peças boas, com o excedente
+             */
+            good: number;
+            /**
+             * Format: int64
+             * @description Peças perdidas, com as do excedente
+             */
+            lost: number;
         };
         MachineBoard: {
             /** @description Por nome */

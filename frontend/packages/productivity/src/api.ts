@@ -9,6 +9,11 @@ const maintenance = (id: string) => urlPath("productivity", "maintenance", id);
 
 export const productivityPaths = {
   report: (period: Period) => "productivity?" + new URLSearchParams(period),
+  /** Os apontamentos de uma pessoa; com [sector], só os dele. */
+  personReports: (id: string, period: Period, sector: string) =>
+    urlPath("productivity", "people", id, "reports") +
+    "?" +
+    new URLSearchParams({ ...period, ...(sector && { sector }) }),
   machines: "productivity/machines",
   maintenance: (period: Period) => "productivity/maintenance?" + new URLSearchParams(period),
 };
