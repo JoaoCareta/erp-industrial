@@ -24,15 +24,16 @@ type Props = {
   person: PersonRow;
   sector: string;
   period: Period;
+  revision: number;
   title: RefObject<HTMLHeadingElement | null>;
 };
 
 /** Os apontamentos que somam a linha da [person], do mais recente para o mais antigo. */
-export function PersonReports({ id, person, sector, period, title }: Readonly<Props>) {
+export function PersonReports({ id, person, sector, period, revision, title }: Readonly<Props>) {
   const reports = usePagedRead<PersonReport>(
     useApi(),
     productivityPaths.personReports(person.id, period, sector),
-    undefined,
+    revision,
     { ...byDate, turned: () => goTo(title.current) },
   );
   return (

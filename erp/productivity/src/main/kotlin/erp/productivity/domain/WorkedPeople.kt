@@ -28,10 +28,17 @@ data class PersonProductivity(val id: String, val name: String, val output: Pers
 
 /** O trabalho de cada pessoa, dos mesmos apontamentos ([done]) e minutos ([times]) que somam os setores em [WorkedPeriod]. */
 class WorkedPeople(private val done: List<StageDone>, private val times: Map<StageKey, Quantity>) {
-    /** Uma linha por conta, pelo primeiro setor dela em [names] e depois pelo nome; quem só tem etapa sem setor, no fim. */
+    /**
+     * Uma linha por conta, pelo primeiro setor dela em [names] e depois pelo nome; quem só tem etapa sem setor, no fim. A conta
+     * desempata os homônimos, para não trocarem de lugar de uma leitura para a outra.
+     */
     fun rows(names: Map<String, String>): List<PersonProductivity> = done.groupBy { it.person }
         .map { (person, work) -> PersonProductivity(person.id, person.name, output(work), sectors(work, names)) }
-        .sortedWith(compareBy(BY_SECTOR) { person: PersonProductivity -> person.sectors.first() }.thenBy(Text.ALPHABETICAL) { it.name })
+        .sortedWith(
+            compareBy(BY_SECTOR) { person: PersonProductivity ->
+                person.sectors.first()
+            }.thenBy(Text.ALPHABETICAL) { it.name }.thenBy { it.id },
+        )
 
     private fun sectors(work: List<StageDone>, names: Map<String, String>): List<SectorOutput> = work.groupBy { it.sectorId }
         .map { (id, own) -> SectorOutput(id, names[id], output(own)) }

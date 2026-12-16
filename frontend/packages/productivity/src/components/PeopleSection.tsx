@@ -5,14 +5,14 @@ import { peopleCells, peopleColumns, peopleIn, peopleSectors, personNotes, type 
 import type { Period } from "../domain/productivity";
 import { PersonReports } from "./PersonReports";
 
-type Props = { people: Person[] | null | undefined; period: Period };
+type Props = { people: Person[] | null | undefined; period: Period; revision: number };
 
 /**
  * O total de cada pessoa no período e, no clique do nome, os apontamentos dela. Sem [people] (relatório em leitura ou quem
  * não vê nomes) não mostra nada, e a escolha fica guardada: o setor e a pessoa que somem do período deixam de valer
  * enquanto não aparecem e voltam com ele.
  */
-export function PeopleSection({ people, period }: Readonly<Props>) {
+export function PeopleSection({ people, period, revision }: Readonly<Props>) {
   const [sector, setSector] = useState("");
   const [open, setOpen] = useState<{ id: string } | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -65,7 +65,15 @@ export function PeopleSection({ people, period }: Readonly<Props>) {
           <DataTable columns={peopleColumns} rows={rows} />
           <p>Clique no nome para ver os apontamentos da pessoa.</p>
           {person && (
-            <PersonReports key={person.id} id={block} person={person} sector={chosen} period={period} title={title} />
+            <PersonReports
+              key={person.id}
+              id={block}
+              person={person}
+              sector={chosen}
+              period={period}
+              revision={revision}
+              title={title}
+            />
           )}
         </>
       ) : (

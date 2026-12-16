@@ -7,6 +7,7 @@ import erp.production.application.StageOutputRow
 import erp.productivity.api.OrderSheet
 import erp.productivity.api.PersonReport
 import erp.shared.kernel.FilteredQuery
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.pageCursor
@@ -71,7 +72,7 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         end,
     ).toMap()
 
-    /** A página é cortada antes de juntar a OS e a etapa: a visão abre o roteiro só nas linhas que saem. */
+    /** As etapas vão em lotes, e cada lote traz até uma página: as mais recentes de todos são a página. */
     override fun page(
         plant: PlantId,
         person: String,
@@ -80,6 +81,21 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         only: Set<OrderStage>?,
         cursor: String?,
     ): Page<PersonReport> {
+        val before = pageCursor(cursor, 1) { (sequence) -> sequence.toLong() }
+        val batches = only?.chunked(IN_CHUNK) ?: listOf(null)
+        val rows = batches.flatMap { newest(plant, person, start, end, it, before) }.sortedByDescending { (_, sequence) -> sequence }
+        return Page.ofKeyed(rows.take(Page.SIZE + 1)) { _, sequence -> listOf(sequence) }
+    }
+
+    /** O corte vem antes de juntar a OS e a etapa: a visão abre o roteiro só nas linhas que saem. */
+    private fun newest(
+        plant: PlantId,
+        person: String,
+        start: LocalDateTime,
+        end: LocalDateTime,
+        only: List<OrderStage>?,
+        before: Long?,
+    ): List<Pair<PersonReport, Long>> {
         val (page, args) = FilteredQuery(
             """select r.plant_id,r.order_id,r.request_id,r.sequence_id,r.occurred_at,r.quantity+r.excess as good,
                 r.lost+r.excess_lost as lost from production_stage_report r where $live""",
@@ -87,10 +103,13 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
             start,
             end,
         ).and("r.actor_subject=?", person)
-            .andAll(stageIn(only.orEmpty()), only?.flatMap { listOf(it.order, it.pieceIndex, it.stepIndex) })
-            .and("r.sequence_id<?", pageCursor(cursor, 1) { (sequence) -> sequence.toLong() })
+            .andAll(
+                "(r.order_id,r.piece_index,r.step_index) in (${only.orEmpty().joinToString { "(?,?,?)" }})",
+                only?.flatMap { listOf(it.order, it.pieceIndex, it.stepIndex) },
+            )
+            .and("r.sequence_id<?", before)
             .page("r.sequence_id desc", Page.SIZE + 1)
-        val rows = db.query(
+        return db.query(
             """select d.*,coalesce(n.piece_name,o.product_name) as piece,coalesce(n.stage,'') as stage,n.sector_id from ($page) d
                 join production_order o on o.plant_id=d.plant_id and o.id=d.order_id
                 join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id
@@ -108,11 +127,7 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
             },
             *args,
         )
-        return Page.ofKeyed(rows) { _, sequence -> listOf(sequence) }
     }
-
-    private fun stageIn(stages: Set<OrderStage>) =
-        if (stages.isEmpty()) "false" else "(r.order_id,r.piece_index,r.step_index) in (${stages.joinToString { "(?,?,?)" }})"
 
     private fun ResultSet.orderStage() = OrderStage(getObject("order_id", UUID::class.java), getInt("piece_index"), getInt("step_index"))
 }

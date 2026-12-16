@@ -77,8 +77,9 @@ class WorkedPeopleTest {
         assertEquals(listOf(3L, 2L, 2L), listOf(row.output.producedMinutes) + row.sectors.map { it.output.producedMinutes })
     }
 
+    /** A ordem dos homônimos não depende da ordem em que o banco devolve os apontamentos. */
     @Test fun sameNameDifferentAccountsAreTwoRows() {
-        val rows = rows(done(first, 10), done(second.copy(name = first.name), 20))
+        val rows = rows(done(second.copy(name = first.name), 20), done(first, 10))
         assertEquals(listOf("conta-1" to 10L, "conta-2" to 20L), rows.map { it.id to it.output.good })
     }
 

@@ -91,9 +91,9 @@ class KernelInputsTest {
         }
     }
 
-    /** O espaço separa as palavras antes das letras, como no banco e na tela; caixa e acento só desempatam. */
+    /** O espaço e o hífen separam as palavras antes das letras, como no banco e na tela; caixa e acento só desempatam. */
     @Test fun theAlphabeticalOrderReadsWordByWord() {
-        val names = listOf("Árvore", "José Alfa", "Jose Zeta", "Maria Teste", "Mariana Exemplo", "pintura", "Pintura final", "Zinco")
+        val names = listOf("Ana Zeta", "Ana-Clara", "Anabela", "Árvore", "José Alfa", "Jose Zeta", "Maria Teste", "Mariana Exemplo")
         assertEquals(names, names.reversed().sortedWith(Text.ALPHABETICAL))
     }
 

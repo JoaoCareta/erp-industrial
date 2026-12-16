@@ -48,7 +48,7 @@ export function ProductivityPage() {
         ) : (
           <SectorResult period={period} report={report.value} reload={report.reload} />
         )}
-        <PeopleSection people={loaded(report.value)?.people} period={period} />
+        <PeopleSection people={loaded(report.value)?.people} period={period} revision={revision} />
         <h2>Manutenção das máquinas</h2>
         <Machines board={board.value} reload={board.reload} changed={changed} />
         {notice === null && <MaintenanceHistory period={period} revision={revision} changed={changed} />}

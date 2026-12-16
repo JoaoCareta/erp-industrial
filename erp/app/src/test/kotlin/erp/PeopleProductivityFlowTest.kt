@@ -9,6 +9,7 @@ import erp.engineering.domain.Sheet
 import erp.productivity.api.StageOutput
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
@@ -306,6 +307,16 @@ class PeopleProductivityFlowTest @Autowired constructor(
         val packer = UUID.randomUUID().also { person(it, "Pessoa Três") }
         val packed = reports(first, actor = grant(packer, *VIEW, sector = "embalagem"))
         assertTrue(packed.items().isEmpty() && packed.path("next").isNull)
+    }
+
+    /** As etapas vão ao banco em lotes, e a página junta os lotes sem perder a ordem. */
+    @Test fun manyStagesComeInOnePage() {
+        report(first, monday, 1)
+        for (step in 1..IN_CHUNK + PAGE / 2) report(first, tuesday, step, stage = 0 to step + 1)
+        val newest = output.reportsOf(PlantId(plant), first.toString(), monday, tuesday, null) { it == null }
+        assertEquals((IN_CHUNK + PAGE / 2L downTo IN_CHUNK - PAGE / 2 + 1L).toList(), newest.items.map { it.good })
+        val following = output.reportsOf(PlantId(plant), first.toString(), monday, tuesday, newest.next) { it == null }
+        assertEquals(IN_CHUNK - PAGE / 2L, following.items.first().good)
     }
 
     @Test fun whoLacksTheBoxIsRefused() {

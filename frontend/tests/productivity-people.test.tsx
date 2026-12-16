@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { expect, test, vi } from "vitest";
 import { ProductivityPage } from "../packages/productivity/src";
 import type { Output, Person, PersonReport } from "../packages/productivity/src/domain/people";
+import type { Maintenance } from "../packages/productivity/src/domain/machines";
 import type { Report } from "../packages/productivity/src/domain/productivity";
 import { DEFAULT_TIME_ZONE, daysBefore, todayIn } from "../packages/shared/src/format/dates";
 import { checkNotNull } from "./support/checkNotNull";
@@ -46,13 +47,13 @@ const done = (id: string, good: number, fields: Partial<PersonReport> = {}): Per
 });
 
 type Page = { items: PersonReport[]; next: string | null };
-type Backend = { people: Person[] | null; reports?: (path: string) => Page | Error };
+type Backend = { people: Person[] | null; reports?: (path: string) => Page | Error; history?: Maintenance[] };
 
 /** O servidor da tela; o teste troca [backend] para mudar a resposta seguinte. */
 function open(backend: Backend) {
   const api = vi.fn<(path: string) => Promise<unknown>>(async (path) => {
     if (path === "productivity/machines") return { machines: [], sectors: [], today };
-    if (path.startsWith("productivity/maintenance")) return { items: [], next: null };
+    if (path.startsWith("productivity/maintenance")) return { items: backend.history ?? [], next: null };
     if (path.startsWith("productivity/people/")) {
       const page = backend.reports?.(path) ?? { items: [done("r1", 75)], next: null };
       if (page instanceof Error) throw page;
@@ -223,6 +224,24 @@ test("com filtro, a lista é a do setor, em páginas que levam ao título", asyn
   expect(screen.getByRole("button", { name: "Mais recentes" })).toBeTruthy();
   choose("corte");
   await waitFor(() => expect(personReads(api).at(-1)).toMatch(/&sector=corte$/));
+});
+
+test("a mudança que relê o relatório relê também a lista aberta", async () => {
+  const cleaned = { id: "limpeza", day: daysBefore(today, 2), machine: "Laser 1", service: "Limpeza", note: "Feita" };
+  const backend: Backend = {
+    people: [first],
+    history: [{ ...cleaned, sectorId: "corte", stoppedMinutes: 120, reversed: false, canReverse: true }],
+  };
+  open(backend);
+  await settled();
+  await click("Pessoa Um");
+  expect(listed()).toHaveLength(1);
+  backend.people = [{ ...first, output: output(170) }];
+  backend.reports = () => ({ items: [done("r2", 95), done("r1", 75)], next: null });
+  await click(/^Estornar Limpeza/);
+  await click("Estornar manutenção");
+  await waitFor(() => expect(cells("Pessoa Um")[1]).toBe("170"));
+  await waitFor(() => expect(listed()).toHaveLength(2));
 });
 
 test("a lista que falha oferece uma nova tentativa sem derrubar as tabelas", async () => {

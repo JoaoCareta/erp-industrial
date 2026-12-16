@@ -111,11 +111,11 @@ object Text {
 
     /**
      * A ordem alfabética do português para as listas por nome: "Árvore" antes de "Telhado" e "corte" entre "Brasagem" e
-     * "Zincagem". O JDK ignora o espaço; a regra do fim o põe antes das letras, como no banco e na tela: "Maria Teste" antes
-     * de "Mariana". Uma instância só, compartilhada: o `compare` do `Collator` do JDK é sincronizado.
+     * "Zincagem". O JDK ignora o espaço e o hífen; a regra do fim os põe antes das letras, como no banco e na tela: "Maria
+     * Teste" antes de "Mariana". Uma instância só, compartilhada: o `compare` do `Collator` do JDK é sincronizado.
      */
     val ALPHABETICAL: Comparator<Any?> =
-        RuleBasedCollator((Collator.getInstance(Locale.forLanguageTag("pt-BR")) as RuleBasedCollator).rules + "&'_'<' '")
+        RuleBasedCollator((Collator.getInstance(Locale.forLanguageTag("pt-BR")) as RuleBasedCollator).rules + "&'_'<' '<'-'")
 }
 
 /** Login do diretório: só minúsculas sem acento, dígitos, ponto, sublinhado e hífen. */
