@@ -4,10 +4,12 @@ import erp.access.api.PlantDirectory
 import erp.production.api.StageLocator
 import erp.production.api.StageRef
 import erp.productivity.api.OrderSheet
+import erp.productivity.api.PersonReport
 import erp.productivity.api.Reporter
 import erp.productivity.api.StageDone
 import erp.productivity.api.StageKey
 import erp.productivity.api.StageOutput
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import org.springframework.stereotype.Service
 import java.time.Instant
@@ -42,6 +44,9 @@ interface StageOutputRepository {
 
     /** O nome de cada pessoa que apontou no intervalo, pelo assunto do login: o do apontamento mais recente dela. */
     fun names(plant: PlantId, start: LocalDateTime, end: LocalDateTime): Map<String, String>
+
+    /** Uma página dos apontamentos de [person], com o setor gravado na etapa, ainda sem resolver. */
+    fun page(plant: PlantId, person: String, start: LocalDateTime, end: LocalDateTime, cursor: String?): Page<PersonReport>
 }
 
 /** Os apontamentos do período para a Produtividade, com o setor da etapa resolvido como no Kanban. */
@@ -50,7 +55,7 @@ class PeriodOutput(private val reports: StageOutputRepository, private val locat
     StageOutput {
     override fun done(plant: PlantId, from: LocalDate, until: LocalDate): List<StageDone> {
         val zone = directory.timeZone(plant)
-        val (start, end) = from.start(zone) to until.plusDays(1).start(zone)
+        val (start, end) = interval(from, until, zone)
         val people = reports.names(plant, start, end).mapValues { (id, name) -> Reporter(id, name) }
         val sectors = locator.sectors(plant)
         val sectorOf = reports.stages(plant, start, end).mapValues { (_, stage) -> sectors.resolve(stage.name, stage.sectorId) }
@@ -65,6 +70,15 @@ class PeriodOutput(private val reports: StageOutputRepository, private val locat
             )
         }
     }
+
+    override fun reportsOf(plant: PlantId, person: String, from: LocalDate, until: LocalDate, cursor: String?): Page<PersonReport> {
+        val (start, end) = interval(from, until, directory.timeZone(plant))
+        val sectors = locator.sectors(plant)
+        return reports.page(plant, person, start, end, cursor)
+            .map { page -> page.map { it.copy(sectorId = sectors.resolve(it.stage, it.sectorId)) } }
+    }
+
+    private fun interval(from: LocalDate, until: LocalDate, zone: ZoneId) = from.start(zone) to until.plusDays(1).start(zone)
 
     /** O começo do dia da fábrica, em UTC. */
     private fun LocalDate.start(zone: ZoneId): LocalDateTime = LocalDateTime.ofInstant(atStartOfDay(zone).toInstant(), ZoneOffset.UTC)

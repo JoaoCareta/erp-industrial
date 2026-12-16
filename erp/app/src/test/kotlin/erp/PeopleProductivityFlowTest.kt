@@ -234,7 +234,94 @@ class PeopleProductivityFlowTest @Autowired constructor(
         assertEquals(mapOf("Pessoa Um" to (listOf(100, 0, 1, 100, 150, 0) to listOf("laser"))), people(report))
     }
 
+    private fun reports(
+        who: UUID,
+        query: String = "",
+        status: Int = 200,
+        actor: RequestPostProcessor = admin,
+        from: LocalDate = monday,
+        until: LocalDate = today,
+    ) = ask(HttpMethod.GET, "$unit/productivity/people/$who/reports?from=$from&until=$until$query", status = status, actor = actor)
+
+    private fun JsonNode.items() = path("items").values().map { item ->
+        listOf("piece", "stage", "sectorId").map { item.path(it).asString() } + listOf("good", "lost").map { item.path(it).asInt() }
+    }
+
+    /** A lista é a conta da linha aberta: do mais recente ao mais antigo, sem o estornado e sem o de outra pessoa. */
+    @Test fun theListMakesTheRow() {
+        report(first, monday.minusDays(1), 1)
+        val oldest = report(first, monday, 100, 3)
+        report(first, tuesday, 40, stage = PAINT)
+        report(first, today, 10, 2, stage = PACK)
+        reverse(report(first, today, 5, stage = PACK))
+        report(second, today, 9)
+        val list = reports(first)
+        val rows = listOf(
+            listOf("Vila", "Embalar", "embalagem", 10, 2),
+            listOf("Chassi", "Pintura", "pintura", 40, 0),
+            listOf("Chassi", "Corte", "laser", 100, 3),
+        )
+        assertEquals(rows, list.items())
+        assertTrue(list.path("next").isNull)
+        val last = list.path("items").values().last()
+        assertEquals(listOf("$oldest", "${monday}T15:00:00Z"), listOf("id", "occurredAt").map { last.path(it).asString() })
+        val (good, lost) = people(productivity()).getValue("Pessoa Um").first
+        assertEquals(listOf(good, lost), listOf(150, 5))
+        assertEquals(listOf(listOf("Chassi", "Corte", "laser", 100, 3)), reports(first, until = monday).items())
+    }
+
+    @Test fun theSectorFilterNarrowsTheList() {
+        report(first, monday, 100)
+        report(first, tuesday, 40, stage = PAINT)
+        val painted = listOf(listOf("Chassi", "Pintura", "pintura", 40, 0))
+        assertEquals(painted, reports(first, "&sector=pintura").items())
+        val leader = grant(second, *VIEW, sector = "pintura")
+        assertEquals(painted, reports(first, actor = leader).items())
+        assertEquals(emptyList<List<Any>>(), reports(first, "&sector=laser", actor = leader).items())
+    }
+
+    /** 101 apontamentos dão 100 e 1, e o que chega entre as duas leituras não repete nem esconde nenhum. */
+    @Test fun theListIsPagedWithoutRepeating() {
+        for (piece in 1..PAGE + 1) report(first, monday, piece)
+        val newest = reports(first)
+        report(first, today, 500)
+        val oldest = reports(first, "&after=${newest.path("next").asString()}")
+        assertEquals((PAGE + 1 downTo 2).toList(), newest.items().map { it[GOOD] })
+        assertEquals(listOf(1), oldest.items().map { it[GOOD] })
+        assertTrue(oldest.path("next").isNull)
+    }
+
+    /** Quem trabalha em dois setores: a página filtrada pode vir vazia e ainda ter a seguinte. */
+    @Test fun aFilteredPageCanBeEmptyAndStillGoOn() {
+        report(first, monday, 7, stage = PAINT)
+        repeat(PAGE) { report(first, tuesday, 1) }
+        val newest = reports(first, "&sector=pintura")
+        assertEquals(emptyList<List<Any>>(), newest.items())
+        assertEquals(listOf(7), reports(first, "&sector=pintura&after=${newest.path("next").asString()}").items().map { it[GOOD] })
+    }
+
+    @Test fun whoLacksTheBoxIsRefused() {
+        report(first, monday, 100)
+        reports(first, status = 403, actor = grant(second, "productivity.open"))
+        reports(first, status = 403, actor = user(first))
+        val denied = db.queryForList("select action from access_audit where plant_id=? and result='denied'", String::class.java, plant)
+        assertEquals(listOf("productivity.data.people", "productivity.data.people"), denied)
+    }
+
+    @Test fun theListRefusesAWrongCursorAndDoesNotTellWhoExists() {
+        for (cursor in listOf("x~y", "x")) {
+            assertEquals("Página inválida.", reports(first, "&after=$cursor", status = 400).path("error").asString())
+        }
+        assertEquals(
+            "O período máximo é de 1 ano.",
+            reports(first, status = 400, from = today.minusYears(1).minusDays(1)).path("error").asString(),
+        )
+        assertEquals(emptyList<List<Any>>(), reports(UUID.randomUUID()).items())
+    }
+
     private companion object {
+        const val PAGE = 100
+        const val GOOD = 3
         val CUT = 0 to 0
         val PAINT = 0 to 1
         val PACK = 1 to 0

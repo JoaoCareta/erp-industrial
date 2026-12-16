@@ -4,6 +4,7 @@ import erp.access.api.PlantDirectory
 import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.access.api.SectorHours
+import erp.productivity.api.PersonReport
 import erp.productivity.api.StageOutput
 import erp.productivity.api.StageTimes
 import erp.productivity.domain.PersonProductivity
@@ -11,6 +12,7 @@ import erp.productivity.domain.SectorProductivity
 import erp.productivity.domain.WorkedPeople
 import erp.productivity.domain.WorkedPeriod
 import erp.shared.kernel.BusinessDate
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -67,5 +69,21 @@ class ProductivityQuery(
             period.discountedDays(today),
             today,
         )
+    }
+
+    /**
+     * Os apontamentos de uma pessoa no que [scope] alcança e, se pedido, só no [sector]. O setor é resolvido depois da página:
+     * ela pode vir com menos linhas, ou vazia, e ainda ter a seguinte.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun reports(
+        plant: PlantId,
+        scope: RecordScope,
+        person: String,
+        range: WorkRange,
+        sector: String?,
+        cursor: String?,
+    ): Page<PersonReport> = output.reportsOf(plant, person, range.from, range.until, cursor).map { page ->
+        page.filter { scope.reaches(it.sectorId) && (sector == null || it.sectorId == sector) }
     }
 }

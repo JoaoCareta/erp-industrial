@@ -28,6 +28,7 @@ object RouteSamples {
         "part" to "00000000-0000-4000-8000-00000000a009",
         "inspection" to "00000000-0000-4000-8000-00000000a00a",
         "preventive" to "00000000-0000-4000-8000-00000000a00b",
+        "person" to "00000000-0000-4000-8000-000000000001",
     )
 
     /** Parâmetros obrigatórios das leituras: sem eles, todas as respostas seriam o mesmo 400. */
@@ -39,6 +40,7 @@ object RouteSamples {
         "GET /api/units/{plant}/planning/replenishment" to "from=2026-11-01&until=2026-11-30&material=${values["materialId"]}",
         "GET /api/units/{plant}/productivity" to "from=2026-11-01&until=2026-11-30",
         "GET /api/units/{plant}/productivity/maintenance" to "from=2026-11-01&until=2026-11-30",
+        "GET /api/units/{plant}/productivity/people/{person}/reports" to "from=2026-11-01&until=2026-11-30",
         "GET /api/units/{plant}/purchases/summary" to "materialId=${values["materialId"]}",
     )
 

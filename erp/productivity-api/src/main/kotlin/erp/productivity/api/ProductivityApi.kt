@@ -1,9 +1,11 @@
 package erp.productivity.api
 
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -27,9 +29,23 @@ data class Reporter(val id: String, val name: String)
  */
 data class StageDone(val stage: StageKey, val sectorId: String?, val good: Long, val lost: Long, val person: Reporter, val day: LocalDate)
 
+/** Um apontamento na lista de uma pessoa; no roteiro do produto, [piece] é o nome do produto. [sectorId], como em [StageDone]. */
+data class PersonReport(
+    val id: UUID,
+    val occurredAt: Instant,
+    val piece: String,
+    val stage: String,
+    val sectorId: String?,
+    val good: Long,
+    val lost: Long,
+)
+
 /** Implementado pela Produção: os apontamentos não estornados de um período, nos dias da fábrica. */
 interface StageOutput {
     fun done(plant: PlantId, from: LocalDate, until: LocalDate): List<StageDone>
+
+    /** Os da conta [person] ([Reporter.id]), do mais recente ao mais antigo, pela ordem em que foram gravados. */
+    fun reportsOf(plant: PlantId, person: String, from: LocalDate, until: LocalDate, cursor: String?): Page<PersonReport>
 }
 
 /**

@@ -5,7 +5,11 @@ import erp.production.application.OrderStage
 import erp.production.application.StageOutputRepository
 import erp.production.application.StageOutputRow
 import erp.productivity.api.OrderSheet
+import erp.productivity.api.PersonReport
+import erp.shared.kernel.FilteredQuery
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.pageCursor
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
@@ -64,6 +68,38 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         start,
         end,
     ).toMap()
+
+    /** A página é cortada antes de juntar a OS e a etapa: a visão abre o roteiro só nas linhas que saem. */
+    override fun page(plant: PlantId, person: String, start: LocalDateTime, end: LocalDateTime, cursor: String?): Page<PersonReport> {
+        val (page, args) = FilteredQuery(
+            """select r.plant_id,r.order_id,r.request_id,r.sequence_id,r.occurred_at,r.quantity+r.excess as good,
+                r.lost+r.excess_lost as lost from production_stage_report r where $LIVE""",
+            plant.value,
+            start,
+            end,
+        ).and("r.actor_subject=?", person)
+            .and("r.sequence_id<?", pageCursor(cursor, 1) { (sequence) -> sequence.toLong() })
+            .page("r.sequence_id desc", Page.SIZE + 1)
+        val rows = db.query(
+            """select d.*,coalesce(n.piece_name,o.product_name) as piece,coalesce(n.stage,'') as stage,n.sector_id from ($page) d
+                join production_order o on o.plant_id=d.plant_id and o.id=d.order_id
+                join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id
+                order by d.sequence_id desc""",
+            { row, _ ->
+                PersonReport(
+                    row.getObject("request_id", UUID::class.java),
+                    row.moment("occurred_at"),
+                    row.getString("piece"),
+                    row.getString("stage"),
+                    row.getString("sector_id"),
+                    row.getLong("good"),
+                    row.getLong("lost"),
+                ) to row.getLong("sequence_id")
+            },
+            *args,
+        )
+        return Page.ofKeyed(rows) { _, sequence -> listOf(sequence) }
+    }
 
     private fun ResultSet.orderStage() = OrderStage(getObject("order_id", UUID::class.java), getInt("piece_index"), getInt("step_index"))
 }

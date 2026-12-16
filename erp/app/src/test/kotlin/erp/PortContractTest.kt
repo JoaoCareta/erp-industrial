@@ -20,6 +20,7 @@ import erp.production.api.StageHourlyRates
 import erp.production.api.StageLocator
 import erp.production.api.StageTotals
 import erp.productivity.api.OrderSheet
+import erp.productivity.api.PersonReport
 import erp.productivity.api.StageDone
 import erp.productivity.api.StageKey
 import erp.productivity.api.StageOutput
@@ -30,6 +31,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.web.TrustedIssuers
@@ -305,6 +307,7 @@ class PortContractTest @Autowired constructor(
     @Test fun aPlantWithoutReportsHasNoOutput() {
         val day = LocalDate.of(2026, 12, 7)
         assertEquals(emptyList<StageDone>(), output.done(plant, day, day))
+        assertEquals(Page(emptyList<PersonReport>(), null), output.reportsOf(plant, "ninguém", day, day, null))
     }
 
     /** A versão que o grupo não tem fica fora do mapa, e a Produtividade conta as peças dela como sem tempo na ficha. */

@@ -5,9 +5,11 @@ import erp.access.api.Permission
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
+import erp.productivity.api.PersonReport
 import erp.productivity.application.ProductivityQuery
 import erp.productivity.application.ProductivityReport
 import erp.productivity.application.WorkRange
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.web.currentActor
 import org.springframework.web.bind.annotation.GetMapping
@@ -32,5 +34,20 @@ class ProductivityController(private val productivity: ProductivityQuery, privat
             authorizer.availableScope(actor, Permission.PRODUCTIVITY_PEOPLE, unit),
             WorkRange(from, until),
         )
+    }
+
+    @ScopedProjection
+    @GetMapping("/people/{person}/reports")
+    fun reports(
+        @PathVariable plant: String,
+        @PathVariable person: String,
+        @RequestParam from: LocalDate,
+        @RequestParam until: LocalDate,
+        @RequestParam(required = false) sector: String?,
+        @RequestParam(required = false) after: String?,
+    ): Page<PersonReport> {
+        val unit = PlantId(plant)
+        val scope = authorizer.scope(currentActor(), Permission.PRODUCTIVITY_PEOPLE, unit)
+        return productivity.reports(unit, scope, person, WorkRange(from, until), sector, after)
     }
 }
