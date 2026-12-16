@@ -1,7 +1,7 @@
-# Graph Report - tirar-cutting  (2026-12-16)
+# Graph Report - busca-do-deploy  (2026-12-16)
 
 ## Corpus Check
-- 1045 files · ~872,738 words
+- 1045 files · ~872,830 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 64 file(s) not represented in the graph (top: .lockfile 27, .css 17, (none) 6)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a940053b`
+- Built from commit: `8d98dc39`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
