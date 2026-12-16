@@ -38,6 +38,7 @@
     "./ui/StatusLine": "./src/ui/StatusLine.tsx",
     "./ui/base.css": "./src/ui/base.css",
     "./ui/forms": "./src/ui/forms.ts",
+    "./ui/goTo": "./src/ui/goTo.ts",
     "./ui/keyed": "./src/ui/keyed.ts",
     "./ui/motion.css": "./src/ui/motion.css"
   }

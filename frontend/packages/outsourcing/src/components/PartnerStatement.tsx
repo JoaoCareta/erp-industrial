@@ -19,7 +19,7 @@ import {
   type Statement,
   type StatementFilter,
 } from "../domain/statement";
-import { goTo } from "./goTo";
+import { goTo } from "@erp/shared/ui/goTo";
 import { StatementFilters } from "./StatementFilters";
 import { StatementTable } from "./StatementTable";
 

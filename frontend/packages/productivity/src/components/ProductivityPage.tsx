@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { periodProblem, todayIn } from "@erp/shared/format/dates";
-import { useRead } from "@erp/shared/reads/useRead";
+import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { LastAction } from "@erp/shared/ui/EntryArea";
 import { PeriodFields } from "@erp/shared/ui/PeriodFields";
@@ -10,6 +10,7 @@ import type { MachineBoard } from "../domain/machines";
 import { openingPeriod, type Period, type Report } from "../domain/productivity";
 import { Machines } from "./Machines";
 import { MaintenanceHistory } from "./MaintenanceHistory";
+import { PeopleSection } from "./PeopleSection";
 import { SectorTable } from "./SectorTable";
 
 import "../productivity.css";
@@ -22,7 +23,10 @@ function SectorResult({ period, report, reload }: Readonly<ResultProps>) {
   return <SectorTable period={period} report={report} />;
 }
 
-/** Quanto cada setor produziu diante das horas das equipes, e a manutenção das máquinas (pedido do cliente de 15/12/2026). */
+/**
+ * Quanto cada setor produziu diante das horas das equipes, o total de cada pessoa (ADR 0024) e a manutenção das máquinas
+ * (pedido do cliente de 15/12/2026).
+ */
 export function ProductivityPage() {
   const api = useApi();
   const timeZone = useTimeZone();
@@ -44,6 +48,7 @@ export function ProductivityPage() {
         ) : (
           <SectorResult period={period} report={report.value} reload={report.reload} />
         )}
+        <PeopleSection people={loaded(report.value)?.people} period={period} />
         <h2>Manutenção das máquinas</h2>
         <Machines board={board.value} reload={board.reload} changed={changed} />
         {notice === null && <MaintenanceHistory period={period} revision={revision} changed={changed} />}

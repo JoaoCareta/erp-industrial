@@ -14,12 +14,13 @@
 }
 .productivity-list > h3 {
   margin-block-end: 0.5rem;
+  scroll-margin-top: 1rem;
 }
 .productivity-list .late {
   color: #ffb7af;
 }
 /* O botão da linha é um link na altura do texto. */
-.productivity-list .shift-table button {
+.productivity .shift-table button {
   min-height: 0;
   padding: 0;
 }
@@ -28,9 +29,12 @@
   .shift-table
   td:is(
     [data-label="Setor"],
+    [data-label="Funcionário"],
     [data-label="Máquina"],
     [data-label="Preventiva"],
     [data-label="Serviço"],
+    [data-label="Peça"],
+    [data-label="Etapa"],
     [data-label="O que foi feito"]
   ) {
   overflow-wrap: anywhere;
@@ -93,8 +97,11 @@
 }
 @media (max-width: 34rem) {
   /* O setor e os avisos dele ficam à direita do rótulo, como os números. */
-  .productivity [data-label="Setor"] > div {
+  .productivity :is([data-label="Setor"], [data-label="Funcionário"]) > div {
     flex: 1;
+    text-align: right;
+  }
+  .productivity [data-label="Funcionário"] button {
     text-align: right;
   }
 }

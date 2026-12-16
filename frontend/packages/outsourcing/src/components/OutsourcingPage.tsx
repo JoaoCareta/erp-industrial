@@ -9,7 +9,7 @@ import { ReadError } from "@erp/shared/ui/ReadError";
 import { outsourcingPaths } from "../api";
 import type { LotSummary, Shipment, SourceOrder } from "../domain/lots";
 import { openingFilter } from "../domain/statement";
-import { goTo } from "./goTo";
+import { goTo } from "@erp/shared/ui/goTo";
 import { LotDetail, LotQuantities } from "./LotDetail";
 import { NewDispatch } from "./NewDispatch";
 import { PartnerStatement } from "./PartnerStatement";
