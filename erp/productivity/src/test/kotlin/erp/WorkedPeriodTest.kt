@@ -1,6 +1,7 @@
 package erp
 
 import erp.productivity.api.OrderSheet
+import erp.productivity.api.Reporter
 import erp.productivity.api.StageDone
 import erp.productivity.api.StageKey
 import erp.productivity.domain.SectorProductivity
@@ -26,11 +27,15 @@ class WorkedPeriodTest {
 
     private fun step(index: Int) = stage.copy(stepIndex = index)
 
+    /** Quem apontou e em que dia não mudam a conta do setor. */
+    private fun done(stage: StageKey, sectorId: String?, good: Long, lost: Long) =
+        StageDone(stage, sectorId, good, lost, Reporter("conta", "Pessoa"), monday)
+
     private fun minutes(text: String) = Quantity.of(BigDecimal(text))
 
     /** O laser com 8 h por dia e 240 peças de 1,50 min: 6 h produzidas. */
     private fun period(
-        done: List<StageDone> = listOf(StageDone(stage, "laser", 240, 3)),
+        done: List<StageDone> = listOf(done(stage, "laser", 240, 3)),
         times: Map<StageKey, Quantity> = mapOf(stage to minutes("1.50")),
         hours: Map<String, Map<LocalDate, Long>> = mapOf("laser" to mapOf(monday to 480L)),
         stops: List<Stop> = emptyList(),
@@ -73,7 +78,7 @@ class WorkedPeriodTest {
     }
 
     @Test fun piecesWithoutTimeAreCountedApart() {
-        val done = listOf(StageDone(stage, "laser", 240, 0), StageDone(step(1), "laser", 50, 0), StageDone(step(2), "laser", 7, 9))
+        val done = listOf(done(stage, "laser", 240, 0), done(step(1), "laser", 50, 0), done(step(2), "laser", 7, 9))
         val row = laser(period(done = done, times = mapOf(stage to minutes("1.50"), step(1) to Quantity.ZERO)))
         assertEquals(listOf(297L, 9L, 57L, 360L), listOf(row.good, row.lost, row.untimed, row.producedMinutes))
     }
@@ -99,19 +104,19 @@ class WorkedPeriodTest {
     }
 
     @Test fun overOneHundredStaysAsItIs() {
-        assertEquals(150L, laser(period(done = listOf(StageDone(stage, "laser", 480, 0)))).percent)
+        assertEquals(150L, laser(period(done = listOf(done(stage, "laser", 480, 0)))).percent)
     }
 
     /** O corte divide os minutos por placa: 1 ÷ 3 de minuto em 1.440 peças são 480 minutos, e não 475. */
     @Test fun repeatingDecimalsLoseNothing() {
         val third = Quantity.of(BigDecimal.ONE.divide(BigDecimal(3), MathContext.DECIMAL128))
-        val row = laser(period(done = listOf(StageDone(stage, "laser", 1440, 0)), times = mapOf(stage to third)))
+        val row = laser(period(done = listOf(done(stage, "laser", 1440, 0)), times = mapOf(stage to third)))
         assertEquals(listOf(480L, 100L), listOf(row.producedMinutes, row.percent))
     }
 
     /** A etapa de setor excluído soma à parte, no fim da lista, sem porcentagem. */
     @Test fun theSectorlessRowComesLastWithoutPercent() {
-        val done = listOf(StageDone(stage, null, 10, 1), StageDone(stage, "pintura", 5, 0), StageDone(stage, "acabamento", 5, 0))
+        val done = listOf(done(stage, null, 10, 1), done(stage, "pintura", 5, 0), done(stage, "acabamento", 5, 0))
         val rows = period(done = done).sectors(names)
         assertEquals(listOf("Área de acabamento", "Corte a Laser", "Pintura", null), rows.map { it.sector })
         assertEquals(SectorProductivity(null, null, 10, 1, null, 0, null, 15, null, 0, 1), rows.last())

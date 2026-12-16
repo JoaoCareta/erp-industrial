@@ -1,38 +1,40 @@
 package erp.production.adapters.persistence
 
+import erp.production.api.StageRef
+import erp.production.application.OrderStage
 import erp.production.application.StageOutputRepository
 import erp.production.application.StageOutputRow
 import erp.productivity.api.OrderSheet
-import erp.productivity.api.StageKey
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import java.sql.ResultSet
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** ponytail: percorre os apontamentos da fábrica; com centenas de milhares deles, criar o índice `(plant_id, occurred_at)`. */
+/** Os apontamentos `r` da fábrica num intervalo, sem os estornados. */
+private const val LIVE = """r.plant_id=? and r.occurred_at>=? and r.occurred_at<?
+    and not exists(select 1 from production_report_reversal v
+        where v.plant_id=r.plant_id and v.order_id=r.order_id and v.report_id=r.request_id)"""
+
+/**
+ * ponytail: percorre os apontamentos da fábrica. Com 50 mil deles num ano, o ano inteiro leva 1,3 s e uma semana, 0,3 s
+ * (16/12/2026); com centenas de milhares, criar o índice `(plant_id, occurred_at)`.
+ */
 @Repository
 class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
-    private val live = """from production_stage_report r where r.plant_id=? and r.occurred_at>=? and r.occurred_at<?
-        and not exists(select 1 from production_report_reversal v
-            where v.plant_id=r.plant_id and v.order_id=r.order_id and v.report_id=r.request_id)"""
-
-    /** O nome e o setor da etapa saem de um apontamento do grupo: a visão abre o roteiro da OS uma vez por etapa. */
     override fun output(plant: PlantId, start: LocalDateTime, end: LocalDateTime): List<StageOutputRow> = db.query(
-        """select o.product_id,o.version,d.piece_index,d.step_index,coalesce(n.stage,'') as stage,n.sector_id,d.good,d.lost
-            from (select r.plant_id,r.order_id,r.piece_index,r.step_index,min(r.request_id) as request_id,
-                sum(r.quantity+r.excess) as good,sum(r.lost+r.excess_lost) as lost
-                $live group by r.plant_id,r.order_id,r.piece_index,r.step_index) d
-            join production_order o on o.plant_id=d.plant_id and o.id=d.order_id
-            join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id""",
+        """select r.order_id,r.piece_index,r.step_index,o.product_id,o.version,r.quantity+r.excess as good,r.lost+r.excess_lost as lost,
+            r.actor_subject,r.occurred_at
+            from production_stage_report r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id where $LIVE""",
         { row, _ ->
-            val sheet = OrderSheet(row.getObject("product_id", UUID::class.java), row.getInt("version"))
             StageOutputRow(
-                StageKey(sheet, row.getInt("piece_index"), row.getInt("step_index")),
-                row.getString("stage"),
-                row.getString("sector_id"),
+                row.orderStage(),
+                OrderSheet(row.getObject("product_id", UUID::class.java), row.getInt("version")),
                 row.getLong("good"),
                 row.getLong("lost"),
+                row.getString("actor_subject"),
+                row.moment("occurred_at"),
             )
         },
         plant.value,
@@ -40,17 +42,28 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         end,
     )
 
-    override fun activeQuarters(plant: PlantId, start: LocalDateTime, end: LocalDateTime): List<LocalDateTime> = db.query(
-        "select distinct timestampdiff(second,?,r.occurred_at) div ? as quarter $live",
-        { row, _ -> row.getLong("quarter") },
-        start,
-        QUARTER_SECONDS,
+    /** O nome e o setor saem de um apontamento da etapa: a visão abre o roteiro da OS uma vez por etapa. */
+    override fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime): Map<OrderStage, StageRef> = db.query(
+        """select d.order_id,d.piece_index,d.step_index,coalesce(n.stage,'') as stage,n.sector_id
+            from (select r.plant_id,r.order_id,r.piece_index,r.step_index,min(r.request_id) as request_id
+                from production_stage_report r where $LIVE group by r.plant_id,r.order_id,r.piece_index,r.step_index) d
+            join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id""",
+        { row, _ -> row.orderStage() to StageRef(row.getString("stage"), row.getString("sector_id")) },
         plant.value,
         start,
         end,
-    ).map { start.plusSeconds(it * QUARTER_SECONDS) }
+    ).toMap()
 
-    private companion object {
-        const val QUARTER_SECONDS = 900L
-    }
+    /** A visão junta a conta só no último apontamento de cada pessoa: em todos, a leitura de um ano levava o dobro do tempo. */
+    override fun names(plant: PlantId, start: LocalDateTime, end: LocalDateTime): Map<String, String> = db.query(
+        """select a.actor_subject,a.display_actor from stage_report_author a
+            join (select max(r.sequence_id) as sequence_id from production_stage_report r where $LIVE group by r.actor_subject) d
+            on d.sequence_id=a.sequence_id""",
+        { row, _ -> row.getString("actor_subject") to row.getString("display_actor") },
+        plant.value,
+        start,
+        end,
+    ).toMap()
+
+    private fun ResultSet.orderStage() = OrderStage(getObject("order_id", UUID::class.java), getInt("piece_index"), getInt("step_index"))
 }

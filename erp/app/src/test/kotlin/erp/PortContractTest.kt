@@ -301,11 +301,10 @@ class PortContractTest @Autowired constructor(
         assertTrue(hours.minutes(plant, day, day).isEmpty())
     }
 
-    /** Sem apontamento, a Produtividade não tem produção nem dia de trabalho na fábrica. */
+    /** Sem apontamento, a Produtividade não tem produção, nem dia de trabalho, que sai das mesmas linhas. */
     @Test fun aPlantWithoutReportsHasNoOutput() {
         val day = LocalDate.of(2026, 12, 7)
         assertEquals(emptyList<StageDone>(), output.done(plant, day, day))
-        assertEquals(emptySet<LocalDate>(), output.activeDays(plant, day, day))
     }
 
     /** A versão que o grupo não tem fica fora do mapa, e a Produtividade conta as peças dela como sem tempo na ficha. */

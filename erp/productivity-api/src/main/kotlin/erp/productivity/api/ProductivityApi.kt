@@ -18,18 +18,18 @@ data class OrderSheet(val product: UUID, val version: Int)
  */
 data class StageKey(val sheet: OrderSheet, val pieceIndex: Int, val stepIndex: Int)
 
+/** A conta que apontou (ADR 0024): [id] é o assunto do login, que não muda com o nome; [name], o nome mais recente dela no período. */
+data class Reporter(val id: String, val name: String)
+
 /**
- * O que foi apontado numa etapa: as boas ([good], com o excedente) e as perdidas, em peças ou, no roteiro do produto, em kits.
+ * Um apontamento no dia da fábrica: as boas ([good], com o excedente) e as perdidas, em peças ou, no roteiro do produto, em kits.
  * [sectorId] é nulo na etapa antiga ou de setor que a fábrica já não tem.
  */
-data class StageDone(val stage: StageKey, val sectorId: String?, val good: Long, val lost: Long)
+data class StageDone(val stage: StageKey, val sectorId: String?, val good: Long, val lost: Long, val person: Reporter, val day: LocalDate)
 
 /** Implementado pela Produção: os apontamentos não estornados de um período, nos dias da fábrica. */
 interface StageOutput {
     fun done(plant: PlantId, from: LocalDate, until: LocalDate): List<StageDone>
-
-    /** Os dias em que alguém apontou alguma etapa na fábrica. */
-    fun activeDays(plant: PlantId, from: LocalDate, until: LocalDate): Set<LocalDate>
 }
 
 /**

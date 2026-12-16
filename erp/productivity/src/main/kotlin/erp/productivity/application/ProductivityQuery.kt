@@ -41,13 +41,14 @@ class ProductivityQuery(
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun report(plant: PlantId, scope: RecordScope, range: WorkRange): ProductivityReport {
-        val done = output.done(plant, range.from, range.until).filter { scope.reaches(it.sectorId) }
+        val everything = output.done(plant, range.from, range.until)
+        val done = everything.filter { scope.reaches(it.sectorId) }
         val period = WorkedPeriod(
             done,
             times.minutes(scope.group, done.map { it.stage.sheet }.toSet()),
             hours.minutes(plant, range.from, range.until).filterKeys(scope::allows),
             maintenance.stops(plant, range).filter { scope.allows(it.sectorId) },
-            output.activeDays(plant, range.from, range.until),
+            everything.map { it.day }.toSet(),
         )
         val today = directory.today(plant)
         return ProductivityReport(
