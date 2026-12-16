@@ -47,15 +47,17 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
     )
 
     /** O nome e o setor saem de um apontamento da etapa: a visão abre o roteiro da OS uma vez por etapa. */
-    override fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime): Map<OrderStage, StageRef> = db.query(
+    override fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime, person: String?): Map<OrderStage, StageRef> = db.query(
         """select d.order_id,d.piece_index,d.step_index,coalesce(n.stage,'') as stage,n.sector_id
             from (select r.plant_id,r.order_id,r.piece_index,r.step_index,min(r.request_id) as request_id
-                from production_stage_report r where $live group by r.plant_id,r.order_id,r.piece_index,r.step_index) d
+                from production_stage_report r where $live and r.actor_subject=coalesce(?,r.actor_subject)
+                group by r.plant_id,r.order_id,r.piece_index,r.step_index) d
             join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id""",
         { row, _ -> row.orderStage() to StageRef(row.getString("stage"), row.getString("sector_id")) },
         plant.value,
         start,
         end,
+        person,
     ).toMap()
 
     /** A visão junta a conta só no último apontamento de cada pessoa: em todos, a leitura de um ano levava o dobro do tempo. */
@@ -70,7 +72,14 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
     ).toMap()
 
     /** A página é cortada antes de juntar a OS e a etapa: a visão abre o roteiro só nas linhas que saem. */
-    override fun page(plant: PlantId, person: String, start: LocalDateTime, end: LocalDateTime, cursor: String?): Page<PersonReport> {
+    override fun page(
+        plant: PlantId,
+        person: String,
+        start: LocalDateTime,
+        end: LocalDateTime,
+        only: Set<OrderStage>?,
+        cursor: String?,
+    ): Page<PersonReport> {
         val (page, args) = FilteredQuery(
             """select r.plant_id,r.order_id,r.request_id,r.sequence_id,r.occurred_at,r.quantity+r.excess as good,
                 r.lost+r.excess_lost as lost from production_stage_report r where $live""",
@@ -78,6 +87,7 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
             start,
             end,
         ).and("r.actor_subject=?", person)
+            .andAll(stageIn(only.orEmpty()), only?.flatMap { listOf(it.order, it.pieceIndex, it.stepIndex) })
             .and("r.sequence_id<?", pageCursor(cursor, 1) { (sequence) -> sequence.toLong() })
             .page("r.sequence_id desc", Page.SIZE + 1)
         val rows = db.query(
@@ -100,6 +110,9 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         )
         return Page.ofKeyed(rows) { _, sequence -> listOf(sequence) }
     }
+
+    private fun stageIn(stages: Set<OrderStage>) =
+        if (stages.isEmpty()) "false" else "(r.order_id,r.piece_index,r.step_index) in (${stages.joinToString { "(?,?,?)" }})"
 
     private fun ResultSet.orderStage() = OrderStage(getObject("order_id", UUID::class.java), getInt("piece_index"), getInt("step_index"))
 }

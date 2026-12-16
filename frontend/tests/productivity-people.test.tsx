@@ -201,18 +201,20 @@ test("trocar o período mantém a pessoa, relê a lista e não move o foco; quan
   closed();
 });
 
-test("com filtro, a lista é a do setor, e a página vazia com seguinte diz e deixa seguir", async () => {
+test("com filtro, a lista é a do setor, em páginas que levam ao título", async () => {
   const api = open({
     people: [first, second],
     reports: (path) => {
       if (path.includes("after=41")) return { items: [done("r9", 60, { stage: "Pintura" })], next: null };
-      return { items: [], next: path.includes("sector=") ? "41" : null };
+      if (path.includes("sector=")) return { items: [done("r10", 70, { stage: "Pintura" })], next: "41" };
+      return { items: [], next: null };
     },
   });
   await settled();
   await click("Pessoa Um");
+  expect(await screen.findByText("Nenhum apontamento no período.")).toBeTruthy();
   choose("pintura");
-  expect(await screen.findByText("Nenhum apontamento deste setor nesta página.")).toBeTruthy();
+  await waitFor(() => expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Pintura", "70", "2"]]));
   expect(personReads(api).at(-1)).toBe(`productivity/people/conta-1/reports?${since(7)}&sector=pintura`);
   screen.getByRole("button", { name: "Mais antigos" }).focus();
   await click("Mais antigos");
@@ -221,8 +223,6 @@ test("com filtro, a lista é a do setor, e a página vazia com seguinte diz e de
   expect(screen.getByRole("button", { name: "Mais recentes" })).toBeTruthy();
   choose("corte");
   await waitFor(() => expect(personReads(api).at(-1)).toMatch(/&sector=corte$/));
-  choose("");
-  expect(await screen.findByText("Nenhum apontamento no período.")).toBeTruthy();
 });
 
 test("a lista que falha oferece uma nova tentativa sem derrubar as tabelas", async () => {

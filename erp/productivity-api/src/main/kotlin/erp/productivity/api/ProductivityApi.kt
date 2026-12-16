@@ -44,8 +44,18 @@ data class PersonReport(
 interface StageOutput {
     fun done(plant: PlantId, from: LocalDate, until: LocalDate): List<StageDone>
 
-    /** Os da conta [person] ([Reporter.id]), do mais recente ao mais antigo, pela ordem em que foram gravados. */
-    fun reportsOf(plant: PlantId, person: String, from: LocalDate, until: LocalDate, cursor: String?): Page<PersonReport>
+    /**
+     * Os da conta [person] ([Reporter.id]) nas etapas dos setores que passam em [inSector], do mais recente ao mais antigo, pela
+     * ordem em que foram gravados. Os de outro setor não ocupam a página nem deixam a seguinte.
+     */
+    fun reportsOf(
+        plant: PlantId,
+        person: String,
+        from: LocalDate,
+        until: LocalDate,
+        cursor: String?,
+        inSector: (String?) -> Boolean,
+    ): Page<PersonReport>
 }
 
 /**

@@ -71,10 +71,7 @@ class ProductivityQuery(
         )
     }
 
-    /**
-     * Os apontamentos de uma pessoa no que [scope] alcança e, se pedido, só no [sector]. O setor é resolvido depois da página:
-     * ela pode vir com menos linhas, ou vazia, e ainda ter a seguinte.
-     */
+    /** Os apontamentos de uma pessoa no que [scope] alcança e, se pedido, só no [sector]. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun reports(
         plant: PlantId,
@@ -83,7 +80,7 @@ class ProductivityQuery(
         range: WorkRange,
         sector: String?,
         cursor: String?,
-    ): Page<PersonReport> = output.reportsOf(plant, person, range.from, range.until, cursor).map { page ->
-        page.filter { scope.reaches(it.sectorId) && (sector == null || it.sectorId == sector) }
+    ): Page<PersonReport> = output.reportsOf(plant, person, range.from, range.until, cursor) {
+        scope.reaches(it) && (sector == null || it == sector)
     }
 }

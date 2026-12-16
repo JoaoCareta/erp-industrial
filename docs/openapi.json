@@ -6246,7 +6246,7 @@
           {"name": "person", "in": "path", "required": true, "schema": {"type": "string"}, "description": "O id da pessoa em ProductivityReport"},
           {"name": "from", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Primeiro dia, no calendário da fábrica"},
           {"name": "until", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Último dia, até 1 ano depois do primeiro"},
-          {"name": "sector", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Só as etapas deste setor; a página pode vir com menos itens, ou vazia, e ainda ter a seguinte"},
+          {"name": "sector", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Só as etapas deste setor"},
           {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Cursor da próxima página"}
         ],
         "responses": {

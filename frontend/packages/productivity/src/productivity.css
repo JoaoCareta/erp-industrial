@@ -24,6 +24,10 @@
   min-height: 0;
   padding: 0;
 }
+/* A linha da pessoa aberta fica marcada, como a peça aberta no Estoque: dois homônimos têm o mesmo título na lista. */
+.productivity tr:has(button[aria-expanded="true"]) {
+  background: var(--panel);
+}
 /* O nome sem espaço quebra na coluna dele, em vez de espremer as outras. */
 .productivity
   .shift-table

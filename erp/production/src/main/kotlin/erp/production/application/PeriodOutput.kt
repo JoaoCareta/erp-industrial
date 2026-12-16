@@ -39,14 +39,21 @@ data class StageOutputRow(
 interface StageOutputRepository {
     fun output(plant: PlantId, start: LocalDateTime, end: LocalDateTime): List<StageOutputRow>
 
-    /** O nome e o setor gravados em cada etapa que teve apontamento no intervalo. */
-    fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime): Map<OrderStage, StageRef>
+    /** O nome e o setor gravados em cada etapa que teve apontamento no intervalo; com [person], só dessa pessoa. */
+    fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime, person: String? = null): Map<OrderStage, StageRef>
 
     /** O nome de cada pessoa que apontou no intervalo, pelo assunto do login: o do apontamento mais recente dela. */
     fun names(plant: PlantId, start: LocalDateTime, end: LocalDateTime): Map<String, String>
 
-    /** Uma página dos apontamentos de [person], com o setor gravado na etapa, ainda sem resolver. */
-    fun page(plant: PlantId, person: String, start: LocalDateTime, end: LocalDateTime, cursor: String?): Page<PersonReport>
+    /** Uma página dos apontamentos de [person], só nas etapas [only] quando há; o setor é o gravado, ainda sem resolver. */
+    fun page(
+        plant: PlantId,
+        person: String,
+        start: LocalDateTime,
+        end: LocalDateTime,
+        only: Set<OrderStage>?,
+        cursor: String?,
+    ): Page<PersonReport>
 }
 
 /** Os apontamentos do período para a Produtividade, com o setor da etapa resolvido como no Kanban. */
@@ -71,10 +78,19 @@ class PeriodOutput(private val reports: StageOutputRepository, private val locat
         }
     }
 
-    override fun reportsOf(plant: PlantId, person: String, from: LocalDate, until: LocalDate, cursor: String?): Page<PersonReport> {
+    override fun reportsOf(
+        plant: PlantId,
+        person: String,
+        from: LocalDate,
+        until: LocalDate,
+        cursor: String?,
+        inSector: (String?) -> Boolean,
+    ): Page<PersonReport> {
         val (start, end) = interval(from, until, directory.timeZone(plant))
         val sectors = locator.sectors(plant)
-        return reports.page(plant, person, start, end, cursor)
+        val sectorOf = reports.stages(plant, start, end, person).mapValues { (_, stage) -> sectors.resolve(stage.name, stage.sectorId) }
+        val shown = sectorOf.filterValues(inSector).keys
+        return reports.page(plant, person, start, end, shown.takeIf { it.size < sectorOf.size }, cursor)
             .map { page -> page.map { it.copy(sectorId = sectors.resolve(it.stage, it.sectorId)) } }
     }
 

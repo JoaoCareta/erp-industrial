@@ -62,12 +62,7 @@ function shownPage<T>(read: { value: Page<T> | "error" | null; refusal: string |
 
 const isPage = <T,>(value: Page<T> | "error" | null): value is Page<T> => value !== null && value !== "error";
 
-const isWhole = (page: Page<unknown> | null, cursors: string[]) => cursors.length === 0 && !page?.next;
-
-/**
- * Lê uma lista paginada por cursor. A pilha de cursores permite voltar às páginas mais recentes. [whole] diz que a página
- * é a lista toda: vazia e com outras páginas, ela não quer dizer que não há nada.
- */
+/** Lê uma lista paginada por cursor. A pilha de cursores permite voltar às páginas mais recentes. */
 export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey = 0, options?: PageOptions) {
   const [state, setState] = useState<{ path: string | null; cursors: string[] }>({ path, cursors: [] });
   // Outra lista (filtro novo) começa da primeira página.
@@ -88,7 +83,7 @@ export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey 
       <PageNav cursors={cursors} next={page?.next ?? null} go={go} labels={options} />
     </>
   );
-  return { ...read, items: page ? page.items : (value as null | "error"), whole: isWhole(page, cursors), nav };
+  return { ...read, items: page ? page.items : (value as null | "error"), nav };
 }
 
 /** O valor só muda depois de [ms] sem novas mudanças: a busca digitada não consulta a cada tecla. */

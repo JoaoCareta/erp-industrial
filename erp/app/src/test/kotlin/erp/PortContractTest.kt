@@ -307,7 +307,7 @@ class PortContractTest @Autowired constructor(
     @Test fun aPlantWithoutReportsHasNoOutput() {
         val day = LocalDate.of(2026, 12, 7)
         assertEquals(emptyList<StageDone>(), output.done(plant, day, day))
-        assertEquals(Page(emptyList<PersonReport>(), null), output.reportsOf(plant, "ninguém", day, day, null))
+        assertEquals(Page(emptyList<PersonReport>(), null), output.reportsOf(plant, "ninguém", day, day, null) { true })
     }
 
     /** A versão que o grupo não tem fica fora do mapa, e a Produtividade conta as peças dela como sem tempo na ficha. */

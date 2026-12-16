@@ -276,6 +276,12 @@ class PermissionRulesTest {
         val one = names(on("productivity.open", "a"), on("productivity.data.people", "a"))
         assertEquals(listOf(true, false, false), listOf("a", "b", null).map(one::reaches))
         assertTrue(managed.copy(administrator = true).scope(Permission.PRODUCTIVITY_PEOPLE).unrestricted)
+        assertEquals(
+            listOf("Produtividade por funcionário"),
+            PermissionCatalog.modules.single {
+                it.id == "productivity"
+            }.fields.map { it.label },
+        )
     }
 
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {

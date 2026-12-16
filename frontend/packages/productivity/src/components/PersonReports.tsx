@@ -8,14 +8,13 @@ import { productivityPaths } from "../api";
 import { reportCells, reportColumns, type PersonReport, type PersonRow } from "../domain/people";
 import type { Period } from "../domain/productivity";
 
-type EntriesProps = { items: PersonReport[] | "error" | null; whole: boolean; reload: () => void };
+type EntriesProps = { items: PersonReport[] | "error" | null; reload: () => void };
 
-function Entries({ items, whole, reload }: Readonly<EntriesProps>) {
+function Entries({ items, reload }: Readonly<EntriesProps>) {
   const timeZone = useTimeZone();
   if (items === "error") return <ReadError retry={reload} />;
   if (!items) return <p>Consultando apontamentos…</p>;
-  if (items.length === 0)
-    return <p>{whole ? "Nenhum apontamento no período." : "Nenhum apontamento deste setor nesta página."}</p>;
+  if (items.length === 0) return <p>Nenhum apontamento no período.</p>;
   const rows = items.map((report) => ({ id: report.id, cells: reportCells(report, timeZone) }));
   return <DataTable columns={reportColumns} rows={rows} />;
 }
@@ -41,7 +40,7 @@ export function PersonReports({ id, person, sector, period, title }: Readonly<Pr
       <h3 ref={title} tabIndex={-1}>
         {person.name} · apontamentos do período
       </h3>
-      <Entries items={reports.items} whole={reports.whole} reload={reports.reload} />
+      <Entries items={reports.items} reload={reports.reload} />
       {reports.nav}
     </div>
   );

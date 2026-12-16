@@ -8688,7 +8688,7 @@ export interface paths {
                     from: string;
                     /** @description Último dia, até 1 ano depois do primeiro */
                     until: string;
-                    /** @description Só as etapas deste setor; a página pode vir com menos itens, ou vazia, e ainda ter a seguinte */
+                    /** @description Só as etapas deste setor */
                     sector?: string;
                     /** @description Cursor da próxima página */
                     after?: string;

@@ -11,8 +11,8 @@ O cliente pediu a produtividade de cada funcionário e escolheu ver o total por 
 - A pessoa é a conta que apontou, pelo assunto do login, que não muda com o nome. Dois homônimos são duas linhas, e quem muda de nome continua numa só, com o nome do apontamento mais recente do período.
 - A linha da pessoa soma os mesmos apontamentos e minutos da ficha que somam a do setor (`WorkedPeople` e `WorkedPeriod` usam a mesma conta): as pessoas de um setor fecham com ele.
 - O setor é o da etapa apontada, e não o da equipe da pessoa: quem ajuda outro setor aparece nele.
-- Ver nomes é uma permissão própria, `productivity.data.people`, que vale num setor. Sem ela o relatório vem sem pessoas (`people` nulo) e a lista é recusada; quem a tem num setor só recebe a parte dele, sem saber que há outra.
-- A lista dos apontamentos é outra rota, em páginas pela ordem de gravação. O setor da etapa é resolvido depois da página, como na lista de OS: filtrada, ela pode vir vazia e ainda ter a seguinte.
+- Ver nomes é uma permissão própria, `productivity.data.people`, que vale num setor. A caixa se chama "Produtividade por funcionário", e não "Nomes dos responsáveis" como nos outros módulos, porque abre também as peças, as perdas e o tempo de cada pessoa. Sem ela o relatório vem sem pessoas (`people` nulo) e a lista é recusada; quem a tem num setor só recebe a parte dele, sem saber que há outra.
+- A lista dos apontamentos é outra rota, em páginas pela ordem de gravação. O setor é resolvido antes, pelas etapas que a pessoa apontou no período, e a página é cortada só com as que aparecem. Cortar primeiro, como na lista de OS, deixaria páginas vazias e mostraria que há apontamento em outro setor.
 - `StageOutput.done` entrega cada apontamento com a pessoa e o dia da fábrica. Os dias com apontamento saem dele, e `activeDays` deixou a porta.
 
 ## Alternativas

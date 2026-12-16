@@ -291,13 +291,21 @@ class PeopleProductivityFlowTest @Autowired constructor(
         assertTrue(oldest.path("next").isNull)
     }
 
-    /** Quem trabalha em dois setores: a página filtrada pode vir vazia e ainda ter a seguinte. */
-    @Test fun aFilteredPageCanBeEmptyAndStillGoOn() {
-        report(first, monday, 7, stage = PAINT)
-        repeat(PAGE) { report(first, tuesday, 1) }
-        val newest = reports(first, "&sector=pintura")
-        assertEquals(emptyList<List<Any>>(), newest.items())
-        assertEquals(listOf(7), reports(first, "&sector=pintura&after=${newest.path("next").asString()}").items().map { it[GOOD] })
+    /** A página é só do setor: cheia, e sem deixar ver que a pessoa tem mais apontamentos em outro. */
+    @Test fun theOtherSectorNeitherFillsNorShowsInThePage() {
+        for (piece in 1..PAGE + 1) report(first, monday, piece, stage = PAINT)
+        repeat(PAGE + 1) { report(first, tuesday, 1) }
+        val leader = grant(second, *VIEW, sector = "pintura")
+        for ((query, actor) in listOf("&sector=pintura" to admin, "" to leader)) {
+            val newest = reports(first, query, actor = actor)
+            assertEquals((PAGE + 1 downTo 2).toList(), newest.items().map { it[GOOD] })
+            val oldest = reports(first, "$query&after=${newest.path("next").asString()}", actor = actor)
+            assertEquals(listOf(1), oldest.items().map { it[GOOD] })
+            assertTrue(oldest.path("next").isNull)
+        }
+        val packer = UUID.randomUUID().also { person(it, "Pessoa Três") }
+        val packed = reports(first, actor = grant(packer, *VIEW, sector = "embalagem"))
+        assertTrue(packed.items().isEmpty() && packed.path("next").isNull)
     }
 
     @Test fun whoLacksTheBoxIsRefused() {

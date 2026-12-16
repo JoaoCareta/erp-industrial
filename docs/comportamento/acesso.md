@@ -124,7 +124,7 @@ Ação: `<módulo>.<ação>`; campo protegido: `<módulo>.data.<campo>`. Rótulo
 | Estoque | `stock.open` Consultar, `stock.write` Lançar estoque | `stock.data.costs`, `stock.data.people` |
 | Permissões | `admin.open` Administrar usuários | — |
 
-Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Preços e valores comerciais", margin "Margens e comissões", people "Nomes dos responsáveis", management "Valores de gestão". Capacidades da tela: `people.write`, `people.delete`, `people.preview`, `people.delegate`, `teams.write`, `teams.delete`, `profiles.write`, `profiles.delete`, `sectors.write`.
+Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Preços e valores comerciais", margin "Margens e comissões", people "Nomes dos responsáveis" (na Produtividade, "Produtividade por funcionário", porque abre também as peças e o tempo de cada pessoa, ADR 0024), management "Valores de gestão". Capacidades da tela: `people.write`, `people.delete`, `people.preview`, `people.delegate`, `teams.write`, `teams.delete`, `profiles.write`, `profiles.delete`, `sectors.write`.
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|

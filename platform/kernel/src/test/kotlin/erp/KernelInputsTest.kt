@@ -91,6 +91,12 @@ class KernelInputsTest {
         }
     }
 
+    /** O espaço separa as palavras antes das letras, como no banco e na tela; caixa e acento só desempatam. */
+    @Test fun theAlphabeticalOrderReadsWordByWord() {
+        val names = listOf("Árvore", "José Alfa", "Jose Zeta", "Maria Teste", "Mariana Exemplo", "pintura", "Pintura final", "Zinco")
+        assertEquals(names, names.reversed().sortedWith(Text.ALPHABETICAL))
+    }
+
     /** Dia na fábrica, A2-12: a lista de uma mensagem leva vírgulas e "e" só antes do último, como a faixa da tela. */
     @Test fun aListInAMessageReadsLikeASentence() {
         assertEquals("a", Text.series(listOf("a")))
