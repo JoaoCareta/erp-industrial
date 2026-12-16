@@ -456,6 +456,7 @@ flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_pla
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|9|V9__access_add_board_reverse.sql|1878596234
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|10|V10__access_add_team_schedule.sql|-130514218
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|11|V11__access_turn_cutting_into_parameters.sql|546499116
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|12|V12__access_drop_sector_cutting.sql|516829745
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|0|<< Flyway Baseline >>|null
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|1|V1__erp_baseline_tables.sql|591002255
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp_baseline_views.sql|-839194888
@@ -1584,6 +1585,7 @@ resource|db/erp/V8__production_add_order_shortage.sql|664dc51ac7963cd68ee6ca1f1b
 resource|db/erp/V9__production_allow_signed_material_adjustment.sql|866df2ae9c00a2d5f35c009d5050114a2903d1bead10b361f2e914b4f5ca2852
 resource|db/platform/V10__access_add_team_schedule.sql|e9cc9459ced6dcfdc37d12d9c625c9cdc28db5248b61ef95b36d40361fb5d9a1
 resource|db/platform/V11__access_turn_cutting_into_parameters.sql|646fd118899a67b21e8ccdc4ee13be911b7614e0c0ca151a9934221571ea980d
+resource|db/platform/V12__access_drop_sector_cutting.sql|18952e0f22167ed3b59e07903ddc813cb72ebf0428ee5bbc3c7fbc27ed243011
 resource|db/platform/V1__platform_baseline_tables.sql|6ac6eb890aa8c08fb080e9ac7925fa404cd6af154f2889f96fe96193adbb49a4
 resource|db/platform/V2__platform_baseline_views.sql|e05595a9e53c7fc91b1bd3ff7ff940bf89ce4fd7459146ceaef6d920a7e3994d
 resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea312f3bae550a9809890c6dc9ae6d8474836d7419
