@@ -210,7 +210,7 @@ test("a ficha aberta de um rascunho salvo avisa de quando ele é e o que já vei
     });
   await save();
   expect(write).not.toHaveBeenCalled();
-  expect(screen.queryByRole("note", { name: "Rascunho salvo" })).toBeTruthy();
+  expect(screen.getByRole("note", { name: "Rascunho salvo" })).toBeTruthy();
   // Mudado e salvo, o rascunho passa a ser o que a pessoa acabou de fazer.
   change("Quantidade por unidade", "2");
   await save();

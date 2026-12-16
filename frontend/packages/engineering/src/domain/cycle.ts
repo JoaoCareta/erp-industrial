@@ -18,10 +18,9 @@ const SMALL = 0.001;
  * para elas sai com dois algarismos: 1 ÷ 100.000 é 0,00001, e não 0.
  */
 export function sheetDecimal(value: number | null | undefined): string {
-  const amount = value ?? 0;
-  return amount.toLocaleString(
+  return (value ?? 0).toLocaleString(
     "pt-BR",
-    amount < SMALL ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: SHEET_QUANTITY_DIGITS },
+    (value ?? 0) < SMALL ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: SHEET_QUANTITY_DIGITS },
   );
 }
 
