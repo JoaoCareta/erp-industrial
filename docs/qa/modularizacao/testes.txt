@@ -367,6 +367,18 @@ integration|erp.PartnerStatementFlowTest#theDispatchPeriodShowsWhatWentOutAndSum
 integration|erp.PartnerStatementFlowTest#theLotsOfAPartnerComeUnderEverySpellingAndPeriod
 integration|erp.PartnerStatementFlowTest#theReleasePeriodSumsWhatIsDueToEachPartnerLikeManagement
 integration|erp.PartnerStatementFlowTest#theTotalCoversMoreLotsThanOnePage
+integration|erp.PeopleProductivityFlowTest#aReversedReportLeavesWithItsDay
+integration|erp.PeopleProductivityFlowTest#eachPersonHasTheirTotalsWithTheSectorsOfTheStages
+integration|erp.PeopleProductivityFlowTest#eachReportCarriesWhoMadeItAndThePlantDay
+integration|erp.PeopleProductivityFlowTest#theListIsPagedWithoutRepeating
+integration|erp.PeopleProductivityFlowTest#theListMakesTheRow
+integration|erp.PeopleProductivityFlowTest#theListRefusesAWrongCursorAndDoesNotTellWhoExists
+integration|erp.PeopleProductivityFlowTest#theOtherSectorNeitherFillsNorShowsInThePage
+integration|erp.PeopleProductivityFlowTest#thePersonKeepsOneNameEvenAfterARename
+integration|erp.PeopleProductivityFlowTest#theSectorFilterNarrowsTheList
+integration|erp.PeopleProductivityFlowTest#whoLacksTheBoxGetsNoPeople
+integration|erp.PeopleProductivityFlowTest#whoLacksTheBoxIsRefused
+integration|erp.PeopleProductivityFlowTest#whoSeesOneSectorGetsOnlyThatPart
 integration|erp.PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData
 integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
 integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
@@ -942,6 +954,11 @@ ui|tests/domain-part.test.ts#ficha da peça no editor > o insumo por rendimento 
 ui|tests/domain-part.test.ts#ficha da peça no editor > recusa a quantidade por peça fora do formato antes de enviar
 ui|tests/domain-part.test.ts#ficha da peça no editor > recusa o rendimento vazio antes de enviar
 ui|tests/domain-part.test.ts#ficha da peça no editor > tirar do roteiro a etapa escolhida em Consumido em volta o insumo ao padrão
+ui|tests/domain-people.test.ts#cada coluna sai com o número no formato da fábrica
+ui|tests/domain-people.test.ts#com filtro, a linha é só aquele setor, e a ordem é a do nome
+ui|tests/domain-people.test.ts#o aviso conta as peças sem tempo na ficha, no singular e no plural
+ui|tests/domain-people.test.ts#o filtro lista cada setor uma vez, por nome, e não oferece o que não tem setor
+ui|tests/domain-people.test.ts#sem filtro, a linha é o total da pessoa com todos os setores dela, na ordem do servidor
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > a Nova OS abre com a última versão e a quantidade; sem ficha, em branco
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a conferência começa sem perda e a sobra pelo reservado restante
@@ -1335,6 +1352,16 @@ ui|tests/production.test.tsx#recupera a criação após perda de resposta usando
 ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
 ui|tests/production.test.tsx#sem Estornar apontamento a OS lista os apontamentos sem Estornar
 ui|tests/production.test.tsx#sem orders.data.costs a aba mostra só quantidades
+ui|tests/productivity-people.test.tsx#a lista que falha oferece uma nova tentativa sem derrubar as tabelas
+ui|tests/productivity-people.test.tsx#a mudança que relê o relatório relê também a lista aberta
+ui|tests/productivity-people.test.tsx#a pessoa tem uma linha com os setores dela, e o filtro mostra só aquele setor sem consultar de novo
+ui|tests/productivity-people.test.tsx#abrir outra pessoa troca a lista sem mostrar linha da anterior
+ui|tests/productivity-people.test.tsx#com filtro, a lista é a do setor, em páginas que levam ao título
+ui|tests/productivity-people.test.tsx#o clique no nome abre os apontamentos da pessoa, leva o foco ao título e o segundo clique fecha
+ui|tests/productivity-people.test.tsx#o filtro sobrevive à troca do período e volta a todos quando o setor some
+ui|tests/productivity-people.test.tsx#quem não vê nomes não vê título, filtro nem botão
+ui|tests/productivity-people.test.tsx#sem apontamento no período, a seção diz
+ui|tests/productivity-people.test.tsx#trocar o período mantém a pessoa, relê a lista e não move o foco; quando ela some, o bloco fecha
 ui|tests/productivity.test.tsx#a edição recusada continua aberta, com o que foi digitado e o motivo
 ui|tests/productivity.test.tsx#a máquina e a preventiva cadastradas se editam no lugar e se excluem depois de confirmar
 ui|tests/productivity.test.tsx#a máquina excluída em outra aba não leva embora a edição nem o motivo
@@ -1796,6 +1823,7 @@ unit|erp.KernelInputsTest#positiveDecimalsRejectZeroAndMalformedText
 unit|erp.KernelInputsTest#queryPeriodsMayTouchBothEndsOfTheSupportedRange
 unit|erp.KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally
 unit|erp.KernelInputsTest#textDropsControlAndInvisibleCharactersAndLimitsLength
+unit|erp.KernelInputsTest#theAlphabeticalOrderReadsWordByWord
 unit|erp.KernelInputsTest#theBrowserOffsetStaysWithinEighteenHoursOfUtc
 unit|erp.KernelValuesTest#decimalHelpersAndReason
 unit|erp.KernelValuesTest#eventsAndShownValuesCarryWhatTheyWereBuiltWith
@@ -1909,6 +1937,7 @@ unit|erp.PermissionRulesTest#summaryShowsSectorGrantsOnlyForModulesThatOpenBySec
 unit|erp.PermissionRulesTest#summaryShowsWhereEachActionHoldsIncludingASectorDenial
 unit|erp.PermissionRulesTest#theCatalogOnlyListsKeysThatSomethingChecks
 unit|erp.PermissionRulesTest#theCatalogTellsWhichModulesOpenBySector
+unit|erp.PermissionRulesTest#theNamesInProductivityNeedTheirOwnBox
 unit|erp.PermissionRulesTest#theSummaryPromisesOnlyWhatTheScreenGives
 unit|erp.PermissionRulesTest#unitSuffixesNeedTheWholeUnitAndEveryFieldOfFullRecordModules
 unit|erp.PermissionRulesTest#workContextTravelsWithEachUnitItsMenuAndItsRevision
@@ -2138,6 +2167,14 @@ unit|erp.UnitProjectionGuardTest#theControllerModuleGoesToTheWholeRecordsCheck
 unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
 unit|erp.WebErrorsTest#everyRefusalEndsWithAFullStop
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
+unit|erp.WorkedPeopleTest#aDayInTwoSectorsCountsOnce
+unit|erp.WorkedPeopleTest#onlyLossesHaveZeroAverage
+unit|erp.WorkedPeopleTest#piecesWithoutTimeAreCountedApart
+unit|erp.WorkedPeopleTest#rowsComeBySectorThenNameWithTheSectorlessLast
+unit|erp.WorkedPeopleTest#sameNameDifferentAccountsAreTwoRows
+unit|erp.WorkedPeopleTest#theAverageRoundsHalfUp
+unit|erp.WorkedPeopleTest#theMinutesRoundOnlyAtTheEnd
+unit|erp.WorkedPeopleTest#thePeopleAddUpToTheSector
 unit|erp.WorkedPeriodTest#aDayWithoutReportsHasNoHours
 unit|erp.WorkedPeriodTest#aSectorWithoutScheduleHasNoPercent
 unit|erp.WorkedPeriodTest#aStopIsCappedByTheHoursOfItsDay

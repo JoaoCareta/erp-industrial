@@ -704,7 +704,7 @@ OPERADOR|GET /api/units/eduk/productivity?from=2026-11-01&until=2026-11-30|403|e
 LIDER|GET /api/units/eduk/productivity?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/productivity?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/productivity?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/productivity?from=2026-11-01&until=2026-11-30|200|83de8a7e73674f751871717d3d36a4872cd8caf2715ecdb10f5c2d5e65b3b0a4|q=16
+ADMIN|GET /api/units/eduk/productivity?from=2026-11-01&until=2026-11-30|200|66c52e59f6141b7c91175d8b87a2e3f09554678393c06f4ecf992555bbee9692|q=23
 ANONYMOUS|GET /api/units/birigui/productivity?from=2026-11-01&until=2026-11-30|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/productivity?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/productivity?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -740,6 +740,20 @@ LIDER|GET /api/units/birigui/productivity/maintenance?from=2026-11-01&until=2026
 REGIONAL|GET /api/units/birigui/productivity/maintenance?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 GERENTE_BIRIGUI|GET /api/units/birigui/productivity/maintenance?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 ADMIN|GET /api/units/birigui/productivity/maintenance?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
+ANONYMOUS|GET /api/units/eduk/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
+NO_GRANT|GET /api/units/eduk/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
+OPERADOR|GET /api/units/eduk/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
+LIDER|GET /api/units/eduk/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
+REGIONAL|GET /api/units/eduk/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
+GERENTE_BIRIGUI|GET /api/units/eduk/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
+ADMIN|GET /api/units/eduk/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|200|9172f6f02ae5ecbbc5a9e487c33e751478b6207a8db8c534a21c7b404004c0db|q=10
+ANONYMOUS|GET /api/units/birigui/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
+NO_GRANT|GET /api/units/birigui/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
+OPERADOR|GET /api/units/birigui/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
+LIDER|GET /api/units/birigui/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
+REGIONAL|GET /api/units/birigui/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
+GERENTE_BIRIGUI|GET /api/units/birigui/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
+ADMIN|GET /api/units/birigui/productivity/people/00000000-0000-4000-8000-000000000001/reports?from=2026-11-01&until=2026-11-30|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 ANONYMOUS|GET /api/units/eduk/products/00000000-0000-4000-8000-00000000a001/conversion|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/eduk/products/00000000-0000-4000-8000-00000000a001/conversion|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/eduk/products/00000000-0000-4000-8000-00000000a001/conversion|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
@@ -1124,7 +1138,7 @@ OPERADOR|GET /api/units/eduk/user-administration|403|e3b0c44298fc1c149afbf4c8996
 LIDER|GET /api/units/eduk/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/user-administration|200|f8dd67c1f0d46db465cce8d9634ae00f34f83b53c9f1fda4878cc766d1ee1c08|q=17
+ADMIN|GET /api/units/eduk/user-administration|200|189a42884586f2fbc00ee8eaa7dba504616a0735d2dac78034ac4228242aa4b4|q=17
 ANONYMOUS|GET /api/units/birigui/user-administration|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -1138,7 +1152,7 @@ OPERADOR|GET /api/units/eduk/user-administration/history|403|e3b0c44298fc1c149af
 LIDER|GET /api/units/eduk/user-administration/history|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/user-administration/history|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/user-administration/history|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/user-administration/history|200|300d09ca065087cbe883af534b7f955075c8e08358f30143737d7d68e1a30b00|q=13
+ADMIN|GET /api/units/eduk/user-administration/history|200|859b4196d2866195afbaf12e5e93e0aa8016ce71781ace4052c7131bdeddbcb7|q=13
 ANONYMOUS|GET /api/units/birigui/user-administration/history|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/user-administration/history|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/user-administration/history|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
