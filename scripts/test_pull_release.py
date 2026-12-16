@@ -34,7 +34,9 @@ class PullReleaseTest(unittest.TestCase):
             (root / "deploy.json").write_text(json.dumps({"web_root": tmp, "release_proof_key": str(root / "proof-key")}))
             receipt = root / "erp-release.json"
             def reply(path, token):
-                data = {"artifacts": [artifact]} if "/artifacts?" in path else {"workflow_runs": [run]}
+                # GitHub's status filter can leave a running deployment out, as it did on 16/12/2026.
+                runs = [] if "status=" in path else [run]
+                data = {"artifacts": [artifact]} if "/artifacts?" in path else {"workflow_runs": runs}
                 return BytesIO(json.dumps(data).encode())
             with patch("pull_release.STORE", root), patch("pull_release.CONFIG", root), \
                     patch("pull_release.api", side_effect=reply), \
