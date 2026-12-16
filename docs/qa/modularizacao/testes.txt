@@ -147,6 +147,7 @@ e2e|stock.spec.ts#peças da Vila Natalina produzidas na OS aparecem no Estoque e
 e2e|subproduct-cost.spec.ts#a ficha do subproduto calcula o custo por unidade no rascunho salvo e na versão publicada
 e2e|subproduct-order.spec.ts#a falta de 4 PL de placa pintada cria pela OS de kits a OS de subproduto de 4 PL
 e2e|subproduct-order.spec.ts#as 4 PL que a OS de subproduto põe no estoque tiram o aviso de falta da OS de kits
+e2e|subproduct-yield.spec.ts#a tinta por rendimento custa e reserva a fração exata, e o rascunho reaberto se identifica
 e2e|user-administration.spec.ts#a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban
 e2e|user-administration.spec.ts#a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban
 e2e|user-administration.spec.ts#um administrador cadastra outro administrador, que entra, e revoga seu perfil
@@ -582,6 +583,8 @@ integration|erp.SubproductOrderFlowTest#theSubproductOrderCountsInProductivity
 integration|erp.SubproductOrderFlowTest#theSubproductOrderEstimateComesFilledWithTheCalculatedCost
 integration|erp.SubproductOrderFlowTest#theSubproductOrderOpenedFromTheShortageCoversIt
 integration|erp.SubproductOrderFlowTest#theSubproductSheetOpensAnOrderThatProducesTheSubproduct
+integration|erp.SubproductOrderFlowTest#theYieldOfTheRawMaterialReservesAndConsumesTheExactFraction
+integration|erp.SubproductSheetFlowTest#aRawMaterialIsRecordedByItsYield
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotReclassified
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInTheCatalog
@@ -1840,6 +1843,7 @@ unit|erp.MaterialUseTest#theCuttingPlateLeavesByWholeCutAsTheCutsAreReported
 unit|erp.MaterialUseTest#theDirectItemLeavesAtTheLastStepByTheFinishedKits
 unit|erp.MaterialUseTest#theNetLossOfTheOrderIsAddedToItsShortage
 unit|erp.MaterialUseTest#theOrderShowsTheAutomaticUseAndTheAdjustmentsApart
+unit|erp.MaterialUseTest#theYieldWithoutACycleLeavesByTheExactFraction
 unit|erp.MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase
 unit|erp.MigrationsTest#twoModulesWithTheSameKeyAreRefused
 unit|erp.OutsourcingRulesTest#aLotWithLossAndNothingWithThePartnerClosesPayingTheReturned
@@ -1954,6 +1958,7 @@ unit|erp.ProductionRulesTest#thePreviewTakesTheLotOfTheCreation
 unit|erp.ProductionRulesTest#theRecognizedServiceOfThePartnersEntersTheClosureCost
 unit|erp.ProductionRulesTest#theShortageIsWhatTheFreeBalanceDoesNotCover
 unit|erp.ProductionRulesTest#theShortageShrinksAsTheOrderReservesWhatArrives
+unit|erp.ProductionRulesTest#theYieldWithoutACycleReservesTheExactFraction
 unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally
 unit|erp.PublishedBodyTest#aBodyWithoutKindIsAProductSheetAndStaysAsRecorded
 unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
@@ -2097,6 +2102,7 @@ unit|erp.StockPartsRulesTest#reportsNeverPayTheBoxOfReadyStockKits
 unit|erp.StockPartsRulesTest#separatedKitsTheRouteTookUseTheirParts
 unit|erp.StockPartsRulesTest#stockPartsCutLessAndJoinTheNextStep
 unit|erp.StockPartsRulesTest#targetFollowsTheDestinationRoute
+unit|erp.SubproductSheetTest#aRawMaterialHasAQuantityOrAYield
 unit|erp.SubproductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
 unit|erp.SubproductSheetTest#aSubproductNeedsARawMaterialAndAStep
 unit|erp.SubproductSheetTest#eachRawMaterialIsConsumedInTheStepMarkedForIt
@@ -2110,6 +2116,7 @@ unit|erp.SubproductSheetTest#theQuantityPerUnitTakesFourPlaces
 unit|erp.SubproductSheetTest#theStepsFollowTheRouteRules
 unit|erp.SubproductSheetTest#theSubproductDraftKeepsTheRevisionRules
 unit|erp.SubproductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
+unit|erp.SubproductSheetTest#theYieldReachesTheOrderWithoutTheWholeUnit
 unit|erp.SubproductSheetTest#whatIsTypedInTheSubproductSheetTakesAtMostTwoPlaces
 unit|erp.TeamScheduleTest#aCorrectedPastDateKeepsEachDayInItsSector
 unit|erp.TeamScheduleTest#aRepeatedCreationNeedsTheSameSchedule
