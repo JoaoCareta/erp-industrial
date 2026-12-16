@@ -32,6 +32,12 @@ data class SectorProductivity(
     val unscheduledDays: Int,
 )
 
+/** Os minutos da ficha ([times]) nas peças boas, sem arredondar, e as boas de etapas sem tempo nela. */
+internal fun List<StageDone>.timed(times: Map<StageKey, Quantity>): Pair<BigDecimal, Long> {
+    fun timeOf(work: StageDone) = times[work.stage]?.value ?: BigDecimal.ZERO
+    return sumOf { it.good.toBigDecimal() * timeOf(it) } to filter { timeOf(it).signum() == 0 }.sumOf { it.good }
+}
+
 /**
  * O trabalho de um período: o que foi apontado ([done]), os minutos de cada etapa na ficha ([times]), as horas das equipes por
  * setor e dia ([hours]), as paradas e os dias com apontamento na fábrica. O dia sem nenhum (feriado, recesso) não conta horas.
@@ -59,7 +65,7 @@ class WorkedPeriod(
         val team = hours[id]?.filterKeys { it in activeDays }
         val stopped = team.orEmpty().entries.sumOf { (day, minutes) -> minOf(minutes, stoppedOn(id, day)) }
         val available = team?.let { it.values.sum() - stopped }
-        val produced = work.sumOf { it.good.toBigDecimal() * timeOf(it) }
+        val (produced, untimed) = work.timed(times)
         return SectorProductivity(
             id,
             name,
@@ -70,15 +76,13 @@ class WorkedPeriod(
             available,
             produced.roundedTyped(0).longValueExact(),
             available?.let { percentOf(produced, it) },
-            work.filter { timeOf(it).signum() == 0 }.sumOf { it.good },
+            untimed,
             (activeDays - hours[id].orEmpty().keys).size,
         )
     }
 
     private fun stoppedOn(id: String?, day: LocalDate): Long =
         stops.filter { it.sectorId == id && it.day == day }.sumOf { it.minutes.toLong() }
-
-    private fun timeOf(work: StageDone): BigDecimal = times[work.stage]?.value ?: BigDecimal.ZERO
 
     private fun percentOf(produced: BigDecimal, available: Long): Long? = if (available <= 0) {
         null

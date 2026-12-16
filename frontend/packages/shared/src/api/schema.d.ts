@@ -11369,6 +11369,8 @@ export interface components {
         /** @description Uma linha por setor com horário, produção ou parada, só dos setores que a pessoa alcança */
         ProductivityReport: {
             rows: components["schemas"]["SectorProductivity"][];
+            /** @description Uma linha por pessoa que apontou nos setores em que quem consulta vê os nomes, pelo primeiro setor dela e depois pelo nome; nulo para quem não vê nomes */
+            people: components["schemas"]["PersonProductivity"][] | null;
             /** @description Dias de trabalho sem nenhum apontamento na fábrica (feriado, recesso), que não contaram horas */
             discountedDays: string[];
             /**
@@ -11376,6 +11378,56 @@ export interface components {
              * @description Dia corrente da fábrica
              */
             today: string;
+        };
+        /** @description O total de uma pessoa no período, só com os setores que quem consulta alcança */
+        PersonProductivity: {
+            /** @description Assunto do login, que não muda com o nome */
+            id: string;
+            /** @description O do apontamento mais recente do período */
+            name: string;
+            output: components["schemas"]["PersonOutput"];
+            /** @description A parte de cada setor, por nome */
+            sectors: components["schemas"]["SectorOutput"][];
+        };
+        SectorOutput: {
+            /** @description Nulo nas etapas que já não têm setor */
+            sectorId: string | null;
+            /** @description Nome do setor */
+            sector: string | null;
+            output: components["schemas"]["PersonOutput"];
+        };
+        /** @description Peças, dias e minutos de uma pessoa; nas etapas do roteiro do produto, a peça é o kit */
+        PersonOutput: {
+            /**
+             * Format: int64
+             * @description Peças boas, com o excedente
+             */
+            good: number;
+            /**
+             * Format: int64
+             * @description Peças perdidas, com as do excedente
+             */
+            lost: number;
+            /**
+             * Format: int32
+             * @description Dias em que a pessoa apontou, mesmo que só perdas
+             */
+            days: number;
+            /**
+             * Format: int64
+             * @description Peças boas ÷ dias, ao inteiro mais próximo
+             */
+            averagePerDay: number;
+            /**
+             * Format: int64
+             * @description Peças boas × minutos da etapa na versão da OS
+             */
+            producedMinutes: number;
+            /**
+             * Format: int64
+             * @description Peças boas de etapas sem minutos na ficha, fora do produzido
+             */
+            untimed: number;
         };
         /** @description Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit */
         SectorProductivity: {

@@ -14,6 +14,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -170,7 +171,73 @@ class PeopleProductivityFlowTest @Autowired constructor(
         assertEquals(listOf(monday to 20L), done().map { it.day to it.good })
     }
 
+    /** Dá a [who] as permissões [keys] no [sector]; sem setor, na fábrica inteira. */
+    private fun grant(who: UUID, vararg keys: String, sector: String? = null): RequestPostProcessor {
+        db.update("insert ignore into user_policy(plant_id,account_id) values(?,?)", plant, who)
+        for (key in keys) {
+            db.update(
+                "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",
+                plant,
+                who,
+                key,
+                sector,
+            )
+        }
+        return user(who)
+    }
+
+    private fun productivity(actor: RequestPostProcessor = admin) =
+        ask(HttpMethod.GET, "$unit/productivity?from=$monday&until=$today", actor = actor)
+
+    private fun JsonNode.numbers() = listOf("good", "lost", "days", "averagePerDay", "producedMinutes", "untimed").map { path(it).asInt() }
+
+    /** A linha de cada pessoa com os setores dela: nome, números e setores. */
+    private fun people(report: JsonNode) = report.path("people").values().associate { row ->
+        row.path("name").asString() to (row.path("output").numbers() to row.path("sectors").values().map { it.path("sectorId").asString() })
+    }
+
+    /** O Corte e a Pintura da peça e a Embalagem, que é do roteiro do produto e conta em kits. */
+    @Test fun eachPersonHasTheirTotalsWithTheSectorsOfTheStages() {
+        report(first, monday, 100, 3)
+        report(first, tuesday, 40, stage = PAINT)
+        report(second, tuesday, 10, stage = PACK)
+        reverse(report(second, today, 5, stage = PACK))
+        assertEquals(
+            mapOf(
+                "Pessoa Um" to (listOf(140, 3, 2, 70, 170, 0) to listOf("laser", "pintura")),
+                "Pessoa Dois" to (listOf(10, 0, 1, 10, 30, 0) to listOf("embalagem")),
+            ),
+            people(productivity()),
+        )
+        val ids = productivity().path("people").values().map { it.path("id").asString() }
+        assertEquals(listOf("$second", "$first"), ids, "Embalagem vem antes de laser")
+    }
+
+    /** Sem a caixa dos nomes, o relatório continua como era; com ela, vêm as pessoas. */
+    @Test fun whoLacksTheBoxGetsNoPeople() {
+        report(first, monday, 100)
+        val leader = grant(second, "productivity.open")
+        val report = productivity(leader)
+        assertEquals(listOf("laser"), report.path("rows").values().map { it.path("sectorId").asString() })
+        assertTrue(report.has("people") && report.path("people").isNull, report.toString())
+        grant(second, "productivity.data.people")
+        assertEquals(setOf("Pessoa Um"), people(productivity(leader)).keys)
+    }
+
+    /** Quem vê um setor só recebe a parte dele: nem o outro setor da pessoa, nem quem só trabalhou no outro. */
+    @Test fun whoSeesOneSectorGetsOnlyThatPart() {
+        report(first, monday, 100)
+        report(first, tuesday, 40, stage = PAINT)
+        report(second, monday, 7, stage = PAINT)
+        val report = productivity(grant(second, *VIEW, sector = "laser"))
+        assertEquals(listOf("laser"), report.path("rows").values().map { it.path("sectorId").asString() })
+        assertEquals(mapOf("Pessoa Um" to (listOf(100, 0, 1, 100, 150, 0) to listOf("laser"))), people(report))
+    }
+
     private companion object {
         val CUT = 0 to 0
+        val PAINT = 0 to 1
+        val PACK = 1 to 0
+        val VIEW = arrayOf("productivity.open", "productivity.data.people")
     }
 }

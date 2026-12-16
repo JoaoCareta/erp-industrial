@@ -8776,6 +8776,11 @@
         "description": "Uma linha por setor com horário, produção ou parada, só dos setores que a pessoa alcança",
         "properties": {
           "rows": {"type": "array", "items": {"$ref": "#/components/schemas/SectorProductivity"}},
+          "people": {
+            "type": ["array", "null"],
+            "items": {"$ref": "#/components/schemas/PersonProductivity"},
+            "description": "Uma linha por pessoa que apontou nos setores em que quem consulta vê os nomes, pelo primeiro setor dela e depois pelo nome; nulo para quem não vê nomes"
+          },
           "discountedDays": {
             "type": "array",
             "items": {"type": "string", "format": "date"},
@@ -8783,7 +8788,40 @@
           },
           "today": {"type": "string", "format": "date", "description": "Dia corrente da fábrica"}
         },
-        "required": ["rows", "discountedDays", "today"]
+        "required": ["rows", "people", "discountedDays", "today"]
+      },
+      "PersonProductivity": {
+        "type": "object",
+        "description": "O total de uma pessoa no período, só com os setores que quem consulta alcança",
+        "properties": {
+          "id": {"type": "string", "description": "Assunto do login, que não muda com o nome"},
+          "name": {"type": "string", "description": "O do apontamento mais recente do período"},
+          "output": {"$ref": "#/components/schemas/PersonOutput"},
+          "sectors": {"type": "array", "items": {"$ref": "#/components/schemas/SectorOutput"}, "description": "A parte de cada setor, por nome"}
+        },
+        "required": ["id", "name", "output", "sectors"]
+      },
+      "SectorOutput": {
+        "type": "object",
+        "properties": {
+          "sectorId": {"type": ["string", "null"], "description": "Nulo nas etapas que já não têm setor"},
+          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "output": {"$ref": "#/components/schemas/PersonOutput"}
+        },
+        "required": ["sectorId", "sector", "output"]
+      },
+      "PersonOutput": {
+        "type": "object",
+        "description": "Peças, dias e minutos de uma pessoa; nas etapas do roteiro do produto, a peça é o kit",
+        "properties": {
+          "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
+          "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
+          "days": {"type": "integer", "format": "int32", "description": "Dias em que a pessoa apontou, mesmo que só perdas"},
+          "averagePerDay": {"type": "integer", "format": "int64", "description": "Peças boas ÷ dias, ao inteiro mais próximo"},
+          "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
+          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"}
+        },
+        "required": ["good", "lost", "days", "averagePerDay", "producedMinutes", "untimed"]
       },
       "SectorProductivity": {
         "type": "object",

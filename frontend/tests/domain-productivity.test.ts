@@ -94,7 +94,7 @@ test("a produção de antes do horário é avisada, porque infla a porcentagem",
 test("o período diz se hoje está nele e quais dias não contaram horas", () => {
   const today = "2026-12-15";
   const notes = (from: string, until: string, discountedDays: string[] = []) =>
-    periodNotes({ from, until }, { rows: [], today, discountedDays });
+    periodNotes({ from, until }, { rows: [], people: null, today, discountedDays });
   const running = "Hoje ainda está em andamento: as horas das equipes já contam o dia inteiro.";
   expect(notes("2026-12-08", "2026-12-14")).toEqual([]);
   expect(notes("2026-12-16", "2026-12-20")).toEqual([]);

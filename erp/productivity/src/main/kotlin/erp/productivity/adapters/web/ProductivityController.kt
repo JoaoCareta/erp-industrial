@@ -25,9 +25,11 @@ class ProductivityController(private val productivity: ProductivityQuery, privat
     @GetMapping
     fun report(@PathVariable plant: String, @RequestParam from: LocalDate, @RequestParam until: LocalDate): ProductivityReport {
         val unit = PlantId(plant)
+        val actor = currentActor()
         return productivity.report(
             unit,
-            authorizer.scope(currentActor(), Permission.PRODUCTIVITY_OPEN, unit),
+            authorizer.scope(actor, Permission.PRODUCTIVITY_OPEN, unit),
+            authorizer.availableScope(actor, Permission.PRODUCTIVITY_PEOPLE, unit),
             WorkRange(from, until),
         )
     }

@@ -28,6 +28,7 @@ const report: Report = {
       unscheduledDays: 0,
     },
   ],
+  people: null,
   discountedDays: [],
   today,
 };
