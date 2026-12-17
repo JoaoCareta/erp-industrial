@@ -10,7 +10,8 @@ import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const today = todayIn(DEFAULT_TIME_ZONE);
-const since = (days: number) => `from=${daysBefore(today, days)}&until=${daysBefore(today, 1)}`;
+const opening = `from=${today.slice(0, 8)}01&until=${today}`;
+const since = (days: number) => `from=${daysBefore(today, days)}&until=${today}`;
 
 const output = (good: number, fields: Partial<Output> = {}): Output => ({
   good,
@@ -173,7 +174,7 @@ test("o clique no nome abre os apontamentos da pessoa, leva o foco ao título e 
   expect(name.getAttribute("aria-expanded")).toBe("true");
   expect(heading("Pessoa Um").parentElement?.id).toBe(name.getAttribute("aria-controls"));
   expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Corte", "75", "2", "—", "—"]]);
-  expect(personReads(api)).toEqual([`productivity/people/conta-1/reports?${since(7)}`]);
+  expect(personReads(api)).toEqual([`productivity/people/conta-1/reports?${opening}`]);
   await click("Pessoa Um");
   closed();
   expect(name.getAttribute("aria-expanded")).toBe("false");
@@ -226,7 +227,7 @@ test("com filtro, a lista é a do setor, em páginas que levam ao título", asyn
   expect(await screen.findByText("Nenhum apontamento no período.")).toBeTruthy();
   choose("pintura");
   await waitFor(() => expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Pintura", "70", "2", "—", "—"]]));
-  expect(personReads(api).at(-1)).toBe(`productivity/people/conta-1/reports?${since(7)}&sector=pintura`);
+  expect(personReads(api).at(-1)).toBe(`productivity/people/conta-1/reports?${opening}&sector=pintura`);
   screen.getByRole("button", { name: "Mais antigos" }).focus();
   await click("Mais antigos");
   expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Pintura", "60", "2", "—", "—"]]);
