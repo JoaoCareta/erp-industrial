@@ -28,7 +28,6 @@ import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.stored
-import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -224,16 +223,5 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
                 arrayOf<Any?>(plant.value, order, request, it.materialId, it.planned.value, it.actual.value, it.unitCost?.amount)
             },
         )
-    }
-
-    override fun correct(access: PlantAccess, order: UUID, request: UUID, report: UUID, minutes: Long, at: LocalDateTime): Boolean = try {
-        db.update(
-            """insert into production_report_worked_fix(plant_id, order_id, request_id, report_id, minutes, actor_name, actor_issuer,
-            actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?)""",
-            access.plant.value, order, request, report, minutes, access.actorName, access.actor.issuer, access.actor.subject, at,
-        )
-        true
-    } catch (_: DuplicateKeyException) {
-        false
     }
 }

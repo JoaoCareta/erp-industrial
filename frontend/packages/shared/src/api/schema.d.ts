@@ -1447,7 +1447,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Corrigir o tempo de um apontamento (início e fim da tarefa), com admin.open (Administração da unidade). Bloqueia a OS e grava a correção em production_report_worked_fix, só de inclusão: a mais recente vale e aparece como workedMinutes, com workedFixed, no histórico e na execução. Audita production.report.worked com a etapa, a quantidade, a OS e os minutos de antes (ou sem tempo) e de depois, e publica StageWorkedCorrected. Reenviar a mesma chave não grava, não audita nem publica. */
+        /** Corrigir o tempo de um apontamento (início e fim da tarefa), com admin.open (Administração da unidade). Bloqueia a OS e grava a correção em production_report_worked_fix, só de inclusão: a mais recente vale e aparece como workedMinutes, com workedFixed, no histórico e na execução. Audita production.report.worked com a etapa, a quantidade, a OS e os minutos de antes (ou sem tempo) e de depois, e publica StageWorkedCorrected. Reenviar a mesma chave com o mesmo apontamento e os mesmos minutos não grava, não audita nem publica; com outros dados, 409. */
         put: {
             parameters: {
                 query?: never;
@@ -1500,7 +1500,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Apontamento estornado não tem tempo a corrigir */
+                /** @description Apontamento estornado não tem tempo a corrigir, ou a chave já foi usada com outros dados */
                 409: {
                     headers: {
                         [name: string]: unknown;

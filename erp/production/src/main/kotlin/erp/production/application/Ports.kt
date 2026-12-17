@@ -159,6 +159,12 @@ interface StageReports {
         at: LocalDateTime,
         worked: Worked,
     )
+}
+
+/** As correções do tempo dos apontamentos pelo administrador: lançamento só de inclusão, a mais recente vale. */
+interface WorkedFixes {
+    /** O apontamento e os minutos que a correção [request] já gravou, ou nulo. */
+    fun correction(plant: PlantId, order: UUID, request: UUID): Pair<UUID, Long>?
 
     /** Grava a correção de [minutes] do apontamento [report]; falso quando a chave [request] já foi usada. */
     fun correct(access: PlantAccess, order: UUID, request: UUID, report: UUID, minutes: Long, at: LocalDateTime): Boolean

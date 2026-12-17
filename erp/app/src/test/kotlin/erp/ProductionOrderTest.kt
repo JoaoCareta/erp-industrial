@@ -31,6 +31,7 @@ import erp.production.application.StageStartCancelled
 import erp.production.application.StageStarted
 import erp.production.application.StageStarts
 import erp.production.application.StageWorkedCorrected
+import erp.production.application.WorkedFixes
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
 import erp.sales.api.SaleCancelled
@@ -96,6 +97,7 @@ class ProductionOrderTest @Autowired constructor(
     val transactions: TransactionTemplate,
     val negative: NegativeStock,
     val stageReports: StageReports,
+    val fixes: WorkedFixes,
     val stageStarts: StageStarts,
     val clock: SettableClock,
 ) {
@@ -365,7 +367,7 @@ class ProductionOrderTest @Autowired constructor(
         assertTrue(report["workedMinutes"] == null || report["workedMinutes"].isNull)
         assertFalse(report.has("workedTyped"))
         assertFalse(report.has("workedFixed"))
-        assertTrue(stageReports.correct(access, id, UUID.randomUUID(), request, 30, noon))
+        assertTrue(fixes.correct(access, id, UUID.randomUUID(), request, 30, noon))
         val refused = assertThrows<DataAccessException> {
             db.update("update production_report_worked_fix set minutes=1 where plant_id=? and order_id=?", plant, id)
         }
@@ -388,8 +390,8 @@ class ProductionOrderTest @Autowired constructor(
         )
         fun minutes() = get("$base/$id/execution")["reports"].single().let { it["workedMinutes"].longValue() to it.has("workedFixed") }
         assertEquals(90L to false, minutes())
-        assertTrue(stageReports.correct(access, id, UUID.randomUUID(), request, 100, noon))
-        assertTrue(stageReports.correct(access, id, UUID.randomUUID(), request, 120, noon.plusMinutes(1)))
+        assertTrue(fixes.correct(access, id, UUID.randomUUID(), request, 100, noon))
+        assertTrue(fixes.correct(access, id, UUID.randomUUID(), request, 120, noon.plusMinutes(1)))
         assertEquals(120L to true, minutes())
         val entry = stageReports.recent(PlantId(plant), 10).single()
         assertEquals(request, entry.requestId)
@@ -402,8 +404,8 @@ class ProductionOrderTest @Autowired constructor(
         val id = releasedOrder()
         val request = legacyReport(id)
         val key = UUID.randomUUID()
-        assertTrue(stageReports.correct(access, id, key, request, 10, noon))
-        assertFalse(stageReports.correct(access, id, key, request, 20, noon))
+        assertTrue(fixes.correct(access, id, key, request, 10, noon))
+        assertFalse(fixes.correct(access, id, key, request, 20, noon))
         assertEquals(10L, stageReports.recent(PlantId(plant), 10).single().workedMinutes)
     }
 
@@ -564,6 +566,25 @@ class ProductionOrderTest @Autowired constructor(
      * mais recente prevalece, e a auditoria diz de quanto para quanto (sem tempo, quando o apontamento não tinha). A repetição da
      * chave não grava, não audita nem publica; o estornado e o de outra OS são recusados.
      */
+    @Test fun aCorrectionKeyRepeatsOnlyWithTheSameDataEvenAfterAReversal(events: ApplicationEvents) {
+        val id = releasedOrder()
+        val path = "$base/$id"
+        val report = put("$path/reports/${UUID.randomUUID()}", cutStage + ("minutes" to 90))["reports"].single()["requestId"].stringValue()
+        val key = UUID.randomUUID()
+        val fix = { request: String, minutes: Int, status: Int ->
+            put("$path/worked-corrections/$key", mapOf("reportId" to request, "minutes" to minutes), status)
+        }
+        fix(report, 120, 204)
+        put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
+        fix(report, 120, 204)
+        val reused = "Chave de correção reutilizada com outros dados."
+        assertEquals(reused, fix(report, 130, 409)["error"].stringValue())
+        assertEquals(reused, fix("${UUID.randomUUID()}", 120, 409)["error"].stringValue())
+        val audits = "select count(*) from access_audit where action='production.report.worked' and target=?"
+        assertEquals(1, db.queryForObject(audits, Int::class.java, "$plant/$id"))
+        assertEquals(1, events.stream(StageWorkedCorrected::class.java).count())
+    }
+
     @Test fun theAdministratorCorrectsTheTimeOfAReport(events: ApplicationEvents) {
         val id = releasedOrder()
         val path = "$base/$id"

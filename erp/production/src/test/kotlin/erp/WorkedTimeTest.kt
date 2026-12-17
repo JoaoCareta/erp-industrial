@@ -142,6 +142,16 @@ class WorkedTimeTest {
     }
 
     @Test
+    fun aKeyAlreadyUsedRepeatsOnlyWithTheSameData() {
+        val report = UUID.randomUUID()
+        assertEquals(false, WorkedTime.repeats(null, report, 90))
+        assertEquals(true, WorkedTime.repeats(report to 90L, report, 90))
+        val message = "Chave de correção reutilizada com outros dados"
+        assertEquals(message, assertThrows<DomainError.Conflict> { WorkedTime.repeats(report to 90L, report, 100) }.message)
+        assertEquals(message, assertThrows<DomainError.Conflict> { WorkedTime.repeats(report to 90L, UUID.randomUUID(), 90) }.message)
+    }
+
+    @Test
     fun aReportOutsideTheOrderIsNotFound() {
         assertEquals("Apontamento ausente nesta OS", assertThrows<DomainError.NotFound> { WorkedTime.correction(null, 90) }.message)
     }

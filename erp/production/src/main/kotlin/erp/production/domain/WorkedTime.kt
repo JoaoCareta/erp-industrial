@@ -12,6 +12,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.UUID
 
 /** O maior tempo de um apontamento, em minutos: 99 h 59. */
 const val WORKED_MINUTES_MAX = 5999
@@ -81,6 +82,15 @@ object WorkedTime {
     fun corrected(minutes: Int): Long {
         ensure(minutes in 1..WORKED_MINUTES_MAX) { "Informe um tempo de 1 min a 99 h 59" }
         return minutes.toLong()
+    }
+
+    /**
+     * A chave de correção já gravada ([used]: apontamento e minutos): repete com os mesmos dados, e o comando sai sem gravar;
+     * com outros, é conflito. Sem chave gravada, devolve falso.
+     */
+    fun repeats(used: Pair<UUID, Long>?, report: UUID, minutes: Int): Boolean {
+        ensureNoConflict(used == null || used == report to minutes.toLong()) { "Chave de correção reutilizada com outros dados" }
+        return used != null
     }
 
     /** A correção de [minutes] do apontamento [target], da OS: ele existe nela e não foi estornado. */
