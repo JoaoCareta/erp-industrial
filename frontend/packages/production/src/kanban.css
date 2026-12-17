@@ -316,6 +316,25 @@
   justify-content: space-between;
   gap: 0.75rem;
 }
+/* O valor não quebra ("7 h") e o botão tem largura fixa, igual em toda linha. */
+.worked-cell > span {
+  white-space: nowrap;
+}
+.worked-cell > button {
+  flex: none;
+  min-width: 8.5rem;
+  white-space: nowrap;
+}
+/* O editor aberto: o par campo + unidade fica junto e os botões ficam afastados dos campos. */
+.worked-cell > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.worked-cell .typed-time span {
+  white-space: nowrap;
+}
 .typed-time p {
   margin: 0 0 0.3rem;
 }
