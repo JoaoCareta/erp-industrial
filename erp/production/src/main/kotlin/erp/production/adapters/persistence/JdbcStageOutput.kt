@@ -20,6 +20,8 @@ import java.util.UUID
 /**
  * ponytail: percorre os apontamentos da fábrica. Com 50 mil deles num ano, o ano inteiro leva 1,3 s e uma semana, 0,3 s
  * (16/12/2026); com centenas de milhares, criar o índice `(plant_id, occurred_at)`.
+ * [output] lê a tabela, e não a visão `stage_report_author`: a junção das contas da visão levava o ano de 0,15 s para 16 s com
+ * 2 mil contas (medido em 17/12/2026). A correção do tempo entra por subconsulta, a mesma da visão.
  */
 @Repository
 class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
@@ -30,8 +32,10 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
 
     override fun output(plant: PlantId, start: LocalDateTime, end: LocalDateTime): List<StageOutputRow> = db.query(
         """select r.order_id,r.piece_index,r.step_index,o.product_id,o.version,r.quantity+r.excess as good,r.lost+r.excess_lost as lost,
-            r.actor_subject,r.occurred_at,r.fixed_minutes,r.worked_minutes,r.worked_typed
-            from stage_report_author r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id where $live""",
+            r.actor_subject,r.occurred_at,r.worked_minutes,r.worked_typed,
+            (select f.minutes from production_report_worked_fix f where f.plant_id=r.plant_id and f.order_id=r.order_id
+                and f.report_id=r.request_id order by f.sequence_id desc limit 1) as fixed_minutes
+            from production_stage_report r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id where $live""",
         { row, _ ->
             StageOutputRow(
                 row.orderStage(),
