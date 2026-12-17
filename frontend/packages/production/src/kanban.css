@@ -296,9 +296,18 @@
   font-size: 0.9rem;
   font-weight: inherit;
 }
-/* O formulário zera a margem dos rótulos: sem esta, o "h" encosta no campo dos minutos. */
+/* O formulário zera a margem dos rótulos: sem esta, o "h" encosta no campo dos minutos (no celular, os dois quebram de linha). */
+.typed-time {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+  row-gap: 0.4rem;
+}
+.typed-time p {
+  flex-basis: 100%;
+}
 .typed-time label {
-  margin-inline-end: 1.25rem;
+  margin: 0;
 }
 .typed-time p {
   margin: 0 0 0.3rem;
