@@ -36,9 +36,9 @@
     "semantic_hash": "839fcb6811d8a55e4c9fc6298ff4accf"
   },
   "docs/openapi.json": {
-    "mtime": 1797536133.156145,
-    "seen": 1797541080.1391234,
-    "ast_hash": "66381c0231aa8f4c5a627bf64b119fc5",
+    "mtime": 1797548331.729489,
+    "seen": 1797548717.6037428,
+    "ast_hash": "05990cf34835df8e176ae034ef438de4",
     "semantic_hash": ""
   },
   "frontend/.prettierrc.json": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/domain-production.test.ts": {
-    "mtime": 1797540233.0017014,
-    "seen": 1797541080.1402307,
-    "ast_hash": "c00258e4bf62cfa38364d92d28407a02",
+    "mtime": 1797547410.1091778,
+    "seen": 1797548717.776837,
+    "ast_hash": "db985d652172d193657e7152d3b2aebb",
     "semantic_hash": ""
   },
   "frontend/tests/engineering-editor.test.tsx": {
@@ -300,9 +300,9 @@
     "semantic_hash": "90eb597ca9a94bd63e7985a206984362"
   },
   "frontend/tests/kanban.test.tsx": {
-    "mtime": 1797539903.5155582,
-    "seen": 1797541080.1402519,
-    "ast_hash": "66323ddac0f897722e619487ce003a38",
+    "mtime": 1797547415.2896173,
+    "seen": 1797548717.7800903,
+    "ast_hash": "c812107a6d599d6e1809505c73656ab9",
     "semantic_hash": ""
   },
   "frontend/tests/material-preview.test.tsx": {
@@ -1116,15 +1116,15 @@
     "semantic_hash": ""
   },
   "docs/comportamento/producao.md": {
-    "mtime": 1797540837.310014,
-    "seen": 1797541080.1405828,
-    "ast_hash": "4af4e76579dcb49c521acc038bf1d6ef",
+    "mtime": 1797547348.9754844,
+    "seen": 1797548717.8320277,
+    "ast_hash": "abd64f2faf70807a7ab0961a71336d70",
     "semantic_hash": ""
   },
   "docs/comportamento/telas-producao.md": {
-    "mtime": 1797540837.3104844,
-    "seen": 1797541080.140586,
-    "ast_hash": "ae3cbe5d40c72f3b7c51a5d1f0e2ee93",
+    "mtime": 1797542691.329404,
+    "seen": 1797548717.832033,
+    "ast_hash": "eb891d38dce67ff15ef613fe124c9646",
     "semantic_hash": ""
   },
   "docs/comportamento/terceiros.md": {
@@ -1368,9 +1368,9 @@
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/ProductionOrderTest.kt": {
-    "mtime": 1797535418.138139,
-    "seen": 1797541080.139202,
-    "ast_hash": "6910984bc2c153118ad880486666dfa2",
+    "mtime": 1797542904.145628,
+    "seen": 1797548717.6152391,
+    "ast_hash": "d5a75b89a3211d194c9c0ad40aed8cb4",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/PublicationTest.kt": {
@@ -2010,9 +2010,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/OrderLifecycle.kt": {
-    "mtime": 1797529229.6217272,
-    "seen": 1797541080.1395085,
-    "ast_hash": "376de55022eaff89e8d8ca3d4cdd4351",
+    "mtime": 1797542786.350805,
+    "seen": 1797548717.66126,
+    "ast_hash": "bf3cbcdfff5642f6c769aec9b1dd3e07",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/OrderService.kt": {
@@ -3018,9 +3018,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/production/src/components/ReportHistory.tsx": {
-    "mtime": 1797539883.0710492,
-    "seen": 1797541080.1400223,
-    "ast_hash": "71baa9fcf547607c8e9bc4bbdee09d1b",
+    "mtime": 1797547546.882014,
+    "seen": 1797548717.7441025,
+    "ast_hash": "59de622af326efb226f075ed2eec3b44",
     "semantic_hash": ""
   },
   "frontend/packages/production/src/components/StageWork.tsx": {
@@ -3048,9 +3048,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/production/src/domain/kanban.ts": {
-    "mtime": 1797538107.1534271,
-    "seen": 1797541080.1400437,
-    "ast_hash": "b1e349a618ad37aa1251895d014c6b2a",
+    "mtime": 1797542611.7374222,
+    "seen": 1797548717.7471535,
+    "ast_hash": "f9c1280055d676498678cd6464cc43e8",
     "semantic_hash": ""
   },
   "frontend/packages/production/src/domain/order.ts": {
@@ -3174,9 +3174,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/api/schema.d.ts": {
-    "mtime": 1797536136.3547,
-    "seen": 1797541080.1401181,
-    "ast_hash": "0cb68babe81fe5713894e097dc86f1aa",
+    "mtime": 1797548337.7551901,
+    "seen": 1797548717.7587328,
+    "ast_hash": "fb68f70da2e78341452cc4b1582abbc9",
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/commands/intent.ts": {
@@ -5682,9 +5682,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/adapters/persistence/JdbcStageOutput.kt": {
-    "mtime": 1797535912.4642613,
-    "seen": 1797541080.139484,
-    "ast_hash": "a92ab17a58710e1eda1add36af1043fe",
+    "mtime": 1797544231.940757,
+    "seen": 1797548717.6577246,
+    "ast_hash": "aafbe4449f917ad99a3d8c92c9e9e780",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/PeriodOutput.kt": {
@@ -5874,9 +5874,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/productivity/src/domain/productivity.ts": {
-    "mtime": 1797523445.354115,
-    "seen": 1797541080.1400728,
-    "ast_hash": "bd0ee55fc022a1f2678f0678e7c0dbc0",
+    "mtime": 1797545043.098507,
+    "seen": 1797548717.7514317,
+    "ast_hash": "589ef6ebaa949b0b82822ca824c27d46",
     "semantic_hash": ""
   },
   "frontend/packages/productivity/src/index.ts": {
@@ -5904,9 +5904,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/domain-productivity.test.ts": {
-    "mtime": 1797523445.4456372,
-    "seen": 1797541080.140232,
-    "ast_hash": "feede55e6797c0749e6d54f7bab7ffa4",
+    "mtime": 1797544837.3393664,
+    "seen": 1797548717.7768402,
+    "ast_hash": "6131fd54f8ef98e37f037b642efb37c5",
     "semantic_hash": ""
   },
   "frontend/tests/domain-schedule.test.ts": {
@@ -5916,9 +5916,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/productivity.test.tsx": {
-    "mtime": 1797523445.4586432,
-    "seen": 1797541080.140271,
-    "ast_hash": "93df15cce3e0699c2771491ab58601f8",
+    "mtime": 1797544914.4292593,
+    "seen": 1797548717.7828114,
+    "ast_hash": "e95e8179c4cadb707a711779e8d406a7",
     "semantic_hash": ""
   },
   "frontend/tests/team-schedule.test.tsx": {
@@ -5958,9 +5958,9 @@
     "semantic_hash": ""
   },
   "docs/comportamento/produtividade.md": {
-    "mtime": 1797540851.8744307,
-    "seen": 1797541080.1405845,
-    "ast_hash": "2fcc7188bbf6c9d66f3e6ba322098488",
+    "mtime": 1797544914.430298,
+    "seen": 1797548717.8320305,
+    "ast_hash": "7a9ba117ba96ee2538920d2cb64b7a9b",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-15-produtividade-e-manutencao.md": {
@@ -6096,15 +6096,15 @@
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/domain/WorkedPeople.kt": {
-    "mtime": 1797536299.8468575,
-    "seen": 1797541080.1395993,
-    "ast_hash": "496c9230df958e83574e30ca2eb46074",
+    "mtime": 1797542482.389523,
+    "seen": 1797548717.6745355,
+    "ast_hash": "9c87f845f079d1067747280d073fceb9",
     "semantic_hash": ""
   },
   "erp/productivity/src/test/kotlin/erp/WorkedPeopleTest.kt": {
-    "mtime": 1797536404.9450161,
-    "seen": 1797541080.1396039,
-    "ast_hash": "dd39a3ad33d1b22dea236fa74faa08f2",
+    "mtime": 1797542464.6316855,
+    "seen": 1797548717.6750758,
+    "ast_hash": "584881ef45cbbe74b94f2cec66fea509",
     "semantic_hash": ""
   },
   "frontend/packages/productivity/src/components/PeopleSection.tsx": {
@@ -6138,9 +6138,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/productivity-people.test.tsx": {
-    "mtime": 1797540265.5950322,
-    "seen": 1797541080.1402695,
-    "ast_hash": "6b285dbb68e73489845e3de4aba911dc",
+    "mtime": 1797544914.4287937,
+    "seen": 1797548717.7828074,
+    "ast_hash": "5e2c1c49537d2eb67471c1c46691326d",
     "semantic_hash": ""
   },
   "docs/adr/0024-produtividade-por-funcionario.md": {
@@ -6156,9 +6156,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/adapters/persistence/JdbcStageStarts.kt": {
-    "mtime": 1797529552.1327462,
-    "seen": 1797541080.1394868,
-    "ast_hash": "81e27a84754cfbee20ba4dbf98262d9a",
+    "mtime": 1797542786.3503132,
+    "seen": 1797548717.6579733,
+    "ast_hash": "5eca8d5b711b0f7993fbaa1d1d1e9c63",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/adapters/persistence/JdbcWorkedFixes.kt": {
@@ -6186,9 +6186,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/StageStarts.kt": {
-    "mtime": 1797529556.5483823,
-    "seen": 1797541080.1395266,
-    "ast_hash": "601f4ff67eba88a090da12dd6ea05078",
+    "mtime": 1797542786.3498065,
+    "seen": 1797548717.6639042,
+    "ast_hash": "a0d2a4d1c5e676546685f953f88e1b08",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/WorkedCorrections.kt": {
@@ -6204,9 +6204,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/domain/StageStarts.kt": {
-    "mtime": 1797529564.9079585,
-    "seen": 1797541080.1395535,
-    "ast_hash": "5d7c3797cb2b171020f885e17dcacf4a",
+    "mtime": 1797547348.9739885,
+    "seen": 1797548717.6677313,
+    "ast_hash": "4587f4476ccf20ea0ccc208a07fea714",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/domain/WorkedTime.kt": {
@@ -6216,9 +6216,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/test/kotlin/erp/StageStartsTest.kt": {
-    "mtime": 1797529533.1106877,
-    "seen": 1797541080.139573,
-    "ast_hash": "77124842844af5d13daa7c9568ef7cc5",
+    "mtime": 1797547324.442232,
+    "seen": 1797548717.6705596,
+    "ast_hash": "4a254e42c4ff975d248267c6e80b93cc",
     "semantic_hash": ""
   },
   "erp/production/src/test/kotlin/erp/WorkedTimeTest.kt": {
@@ -6234,15 +6234,15 @@
     "semantic_hash": ""
   },
   "frontend/packages/production/src/components/StageClock.tsx": {
-    "mtime": 1797537400.2832932,
-    "seen": 1797541080.1400251,
-    "ast_hash": "695b92d44824dcfb368e4df24994a664",
+    "mtime": 1797542611.7374222,
+    "seen": 1797548717.7443836,
+    "ast_hash": "082c546804d0307410a21d0662d2dbb5",
     "semantic_hash": ""
   },
   "frontend/packages/production/src/components/TypedTime.tsx": {
-    "mtime": 1797537599.459907,
-    "seen": 1797541080.1400306,
-    "ast_hash": "6cce8f1d3c0d8441c41f2fdd3630b1b7",
+    "mtime": 1797547585.0096893,
+    "seen": 1797548717.7451446,
+    "ast_hash": "9ad4e9e21f726e3ffb4539cfc79755d6",
     "semantic_hash": ""
   },
   "frontend/packages/production/src/components/WorkedCorrection.tsx": {
@@ -6252,9 +6252,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/production/src/domain/starts.ts": {
-    "mtime": 1797540252.9070368,
-    "seen": 1797541080.1400466,
-    "ast_hash": "d73a36f7875c9ad272875d2118bbaae0",
+    "mtime": 1797547917.4654982,
+    "seen": 1797548717.74741,
+    "ast_hash": "c5ef16924a479be32868f97ea16b95a5",
     "semantic_hash": ""
   },
   "docs/adr/0025-fato-sem-consumidor-fica-na-aplicacao.md": {
@@ -6264,9 +6264,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0026-inicio-e-fim-da-tarefa.md": {
-    "mtime": 1797540786.636459,
-    "seen": 1797541080.1405659,
-    "ast_hash": "cca41af48a2af1d795875134402770f0",
+    "mtime": 1797542833.3120587,
+    "seen": 1797548717.8293612,
+    "ast_hash": "a7fbd06c4026342325789e13684ce7c2",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-17-inicio-e-fim-da-tarefa.md": {

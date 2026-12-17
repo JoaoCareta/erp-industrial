@@ -1025,18 +1025,25 @@ ui|tests/domain-production.test.ts#início e fim da tarefa >   h e  min dão Inf
 ui|tests/domain-production.test.ts#início e fim da tarefa >  h e   min dão Informe quanto tempo levou
 ui|tests/domain-production.test.ts#início e fim da tarefa >  h e  min dão Informe quanto tempo levou
 ui|tests/domain-production.test.ts#início e fim da tarefa >  h e -5 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e 0 min dão Informe um tempo de 1 min a 99 h 59
 ui|tests/domain-production.test.ts#início e fim da tarefa >  h e 45 min dão 45
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e 6000 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e 90 min dão 90
 ui|tests/domain-production.test.ts#início e fim da tarefa > -1 h e 30 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa > -1 h e 90 min dão Informe um tempo de 1 min a 99 h 59
 ui|tests/domain-production.test.ts#início e fim da tarefa > 0 h e  min dão Informe um tempo de 1 min a 99 h 59
 ui|tests/domain-production.test.ts#início e fim da tarefa > 0 h e 0 min dão Informe um tempo de 1 min a 99 h 59
 ui|tests/domain-production.test.ts#início e fim da tarefa > 0 h e 1 min dão 1
+ui|tests/domain-production.test.ts#início e fim da tarefa > 0,01 h e  min dão 1
 ui|tests/domain-production.test.ts#início e fim da tarefa > 1 h e 1 min dão 61
+ui|tests/domain-production.test.ts#início e fim da tarefa > 1 h e 1,5 min dão Informe um tempo de 1 min a 99 h 59
 ui|tests/domain-production.test.ts#início e fim da tarefa > 1 h e 30 min dão 90
-ui|tests/domain-production.test.ts#início e fim da tarefa > 1 h e 60 min dão Informe um tempo de 1 min a 99 h 59
-ui|tests/domain-production.test.ts#início e fim da tarefa > 1.5 h e  min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa > 1,5 h e  min dão 90
+ui|tests/domain-production.test.ts#início e fim da tarefa > 1,5 h e 15 min dão 105
 ui|tests/domain-production.test.ts#início e fim da tarefa > 100 h e 0 min dão Informe um tempo de 1 min a 99 h 59
 ui|tests/domain-production.test.ts#início e fim da tarefa > 2 h e  min dão 120
 ui|tests/domain-production.test.ts#início e fim da tarefa > 99 h e 59 min dão 5999
+ui|tests/domain-production.test.ts#início e fim da tarefa > 99 h e 60 min dão Informe um tempo de 1 min a 99 h 59
 ui|tests/domain-production.test.ts#início e fim da tarefa > a coluna Tempo do histórico: o tempo e a origem dele, ou o traço
 ui|tests/domain-production.test.ts#início e fim da tarefa > a etapa sem peças do lote nem excedente não tem o que apontar nem iniciar
 ui|tests/domain-production.test.ts#início e fim da tarefa > o apontamento confirmado diz o tempo medido; o informado e o sem tempo só o registro
@@ -1257,6 +1264,7 @@ ui|tests/kanban.test.tsx#o apontamento já traz os materiais da etapa com o prev
 ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto, informativos e números da etapa
 ui|tests/kanban.test.tsx#o apontamento pendente guarda e reenvia o mesmo tempo informado
 ui|tests/kanban.test.tsx#o aviso do excedente acima do lote some ao corrigir a quantidade
+ui|tests/kanban.test.tsx#o campo h aceita fração de hora com vírgula: digitar 1,5 mostra 1,5 e grava 90 min
 ui|tests/kanban.test.tsx#o cartão da etapa seguinte mostra 5 do estoque
 ui|tests/kanban.test.tsx#o cartão diz quantas peças estão com o terceiro, também quando nada mais espera na etapa (R1-07)
 ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
