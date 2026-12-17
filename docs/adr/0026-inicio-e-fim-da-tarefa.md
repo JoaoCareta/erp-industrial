@@ -20,6 +20,7 @@ O turno da equipe guardava entrada, saída e os minutos do intervalo, sem a hora
 - **Duas tarefas ao mesmo tempo contam inteiras nas duas**, sem dividir.
 - **Só o administrador corrige o tempo**, no Histórico de apontamentos ("Corrigir tempo"). A correção é lançamento só de inclusão (`production_report_worked_fix`, como o estorno): a mais recente vale e o apontamento fica "corrigido pelo administrador". Apontamento estornado não tem tempo a corrigir. A correção vai ao Histórico de acessos (`production.report.worked`, "Corrigiu tempo do apontamento") com o valor antigo e o novo, e publica `StageWorkedCorrected`.
 - **A eficiência é outra conta que a do setor.** Eficiência = Σ minutos da ficha ÷ Σ minutos medidos × 100, em porcentagem inteira, só nos apontamentos com tempo medido e com minutos na ficha. Passar de 100% é possível. Os apontamentos antigos, de antes do recurso, ficam "sem tempo medido": fora do tempo medido e da eficiência, com o aviso "N apontamentos sem tempo medido". O tempo informado entra e é contado à parte ("N tempos informados").
+- **O apontamento de 0 min fica fora da Eficiência** (R12b): conta no tempo medido e como medido, mas nem os minutos da ficha dele entram em cima nem o zero embaixo.
 - **Os fatos novos moram na `application`** da Produção: `StageStarted`, `StageStartCancelled` e `StageWorkedCorrected` ([0025](0025-fato-sem-consumidor-fica-na-aplicacao.md)).
 
 ## Alternativas

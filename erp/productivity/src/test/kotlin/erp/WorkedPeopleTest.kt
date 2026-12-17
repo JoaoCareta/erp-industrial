@@ -149,6 +149,15 @@ class WorkedPeopleTest {
         assertEquals(listOf<Long?>(0L, null, 1L, 0L), rows(done(first, 10, worked = 0, typed = true)).single().output.time())
     }
 
+    /**
+     * R12b: o apontamento de 0 min (início e apontamento no mesmo minuto) conta como medido, mas fica fora da eficiência: os
+     * minutos da ficha dele não entram em cima, e o zero não entra embaixo. 100 × 1,50 min em 300 min são 50%, com ou sem ele.
+     */
+    @Test fun aZeroMinuteReportStaysOutOfTheEfficiency() {
+        val row = rows(done(first, 100, worked = 300), done(first, 100, worked = 0)).single()
+        assertEquals(listOf<Long?>(300L, 50L, 0L, 0L), row.output.time())
+    }
+
     /** O tempo e a eficiência de cada setor saem só dos apontamentos dele. */
     @Test fun theSectorsHaveTheirOwnEfficiency() {
         val row = rows(done(first, 100, worked = 300), painted(first, 60, worked = 30)).single()

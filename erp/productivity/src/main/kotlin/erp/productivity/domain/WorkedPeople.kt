@@ -11,7 +11,8 @@ import erp.shared.kernel.roundedTyped
  * O que uma pessoa fez no período. [days] são os dias diferentes em que ela apontou, mesmo que só perdas, e [averagePerDay], as
  * boas por dia desses, ao inteiro mais próximo. [untimed] são as boas de etapas sem tempo na ficha, fora de [producedMinutes].
  * [measuredMinutes] soma o tempo dos apontamentos que o têm; [typed] conta os de tempo informado e [unmeasured], os antigos, sem
- * tempo. [efficiency] é o [producedMinutes] dos apontamentos com tempo e com minutos na ficha, em % do tempo deles; nula sem tempo.
+ * tempo. [efficiency] é o [producedMinutes] dos apontamentos com tempo acima de zero e com minutos na ficha, em % do tempo deles;
+ * nula sem tempo. O de 0 min conta como medido, mas fica fora da eficiência, em cima e embaixo (R12b).
  */
 data class PersonOutput(
     val good: Long,
@@ -55,7 +56,7 @@ class WorkedPeople(private val done: List<StageDone>, private val times: Map<Sta
         val days = work.distinctBy { it.day }.size
         val (minutes, untimed) = work.timed(times)
         val measured = work.filter { it.worked != null }
-        val counted = measured.filter { times[it.stage]?.value?.signum() == 1 }
+        val counted = measured.filter { it.worked != 0L && times[it.stage]?.value?.signum() == 1 }
         return PersonOutput(
             good,
             work.sumOf { it.lost },
