@@ -340,6 +340,9 @@ erp.production.domain.ReportMaterial
 erp.production.domain.StageCommand
   {"pieceIndex":7,"stepIndex":7,"quantity":7,"consumption":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"7.25"}],"lost":7,"adjustment":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"7.25"},"excess":7,"excessLost":7,"excessTo":"next"}
   {"pieceIndex":3,"stepIndex":3,"quantity":3,"consumption":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"3.5"}],"lost":3,"adjustment":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"3.5"},"excess":3,"excessLost":3,"excessTo":"stock"}
+erp.production.domain.StageStart
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","pieceIndex":7,"stepIndex":7,"actor":{"issuer":"issuer-a","subject":"subject-a"},"name":"name-a","since":"2026-11-20T08:30:00"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","pieceIndex":3,"stepIndex":3,"actor":{"issuer":"issuer-b","subject":"subject-b"},"name":"name-b","since":"2026-11-21T08:30:00"}
 erp.production.domain.StepTotal
   {"order":"b148e079-962e-3330-a349-726c2d1eb8d4","piece":7,"step":7,"amount":7,"lost":7}
   {"order":"0feeb79a-da1a-3d97-9c69-c75a35a7f5ca","piece":3,"step":3,"amount":3,"lost":3}
@@ -349,6 +352,9 @@ erp.production.domain.StepUsage
 erp.production.domain.StockPartsUsage
   {"quantity":7,"amount":"7.25"}
   {"quantity":3,"amount":"3.50"}
+erp.production.domain.Worked
+  {"startedAt":"2026-11-20T08:30:00","minutes":7,"typed":true}
+  {"startedAt":"2026-11-21T08:30:00","minutes":3,"typed":false}
 erp.productivity.domain.Machine
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","sectorId":"sectorId-a"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b"}
