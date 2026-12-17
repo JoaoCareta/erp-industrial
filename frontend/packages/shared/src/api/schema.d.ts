@@ -11955,6 +11955,8 @@ export interface components {
         StageReportEntry: {
             /** Format: uuid */
             orderId: string;
+            /** Format: uuid */
+            requestId: string;
             /** Format: int64 */
             number: number;
             piece: string;
@@ -11984,6 +11986,20 @@ export interface components {
              * @enum {string}
              */
             excessTo?: "next" | "stock";
+            /**
+             * Format: date-time
+             * @description O início medido pelo relógio; ausente quando o tempo foi informado ou o apontamento não tem tempo.
+             */
+            startedAt?: string;
+            /**
+             * Format: int64
+             * @description Minutos trabalhados, os da correção do administrador quando há; ausente no apontamento sem tempo.
+             */
+            workedMinutes?: number;
+            /** @description O tempo foi informado pela pessoa, não medido; ausente quando foi medido. */
+            workedTyped?: boolean;
+            /** @description O administrador corrigiu o tempo; ausente quando não corrigiu. */
+            workedFixed?: boolean;
         };
         StageReport: {
             /** Format: uuid */
@@ -12017,6 +12033,20 @@ export interface components {
              * @enum {string}
              */
             excessTo?: "next" | "stock";
+            /**
+             * Format: date-time
+             * @description O início medido pelo relógio; ausente quando o tempo foi informado ou o apontamento não tem tempo.
+             */
+            startedAt?: string;
+            /**
+             * Format: int64
+             * @description Minutos trabalhados, os da correção do administrador quando há; ausente no apontamento sem tempo.
+             */
+            workedMinutes?: number;
+            /** @description O tempo foi informado pela pessoa, não medido; ausente quando foi medido. */
+            workedTyped?: boolean;
+            /** @description O administrador corrigiu o tempo; ausente quando não corrigiu. */
+            workedFixed?: boolean;
         };
         OrderExecution: {
             /** Format: uuid */

@@ -17,6 +17,7 @@ import erp.production.domain.RecountState
 import erp.production.domain.ReportMaterial
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
+import erp.production.domain.Worked
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -99,6 +100,7 @@ interface StockPartOrders {
 /** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */
 data class StageReportEntry(
     val orderId: UUID,
+    val requestId: UUID,
     val number: Long,
     val piece: String,
     val stage: String,
@@ -112,6 +114,11 @@ data class StageReportEntry(
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excess: Int = 0,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excessLost: Int = 0,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
+    /** O tempo do apontamento, como em [StageReport]: os minutos são os da correção, quando há. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val startedAt: Instant? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val workedMinutes: Long? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedTyped: Boolean = false,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedFixed: Boolean = false,
 )
 
 interface StageReports {
@@ -142,8 +149,19 @@ interface StageReports {
 
     fun reverse(plant: PlantId, order: UUID, request: UUID, report: UUID, actor: Actor, actorName: String, at: LocalDateTime)
 
-    /** Grava o apontamento na unidade de [access], assinado por quem aponta. */
-    fun insert(access: PlantAccess, order: UUID, request: UUID, command: StageCommand, materials: List<ReportMaterial>, at: LocalDateTime)
+    /** Grava o apontamento na unidade de [access], assinado por quem aponta, com o [worked] dele; nulo grava sem tempo. */
+    fun insert(
+        access: PlantAccess,
+        order: UUID,
+        request: UUID,
+        command: StageCommand,
+        materials: List<ReportMaterial>,
+        at: LocalDateTime,
+        worked: Worked?,
+    )
+
+    /** Grava a correção de [minutes] do apontamento [report]; falso quando a chave [request] já foi usada. */
+    fun correct(access: PlantAccess, order: UUID, request: UUID, report: UUID, minutes: Long, at: LocalDateTime): Boolean
 }
 
 interface KitReceiptRepository {

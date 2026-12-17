@@ -130,6 +130,11 @@ data class StageReport(
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excess: Int = 0,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excessLost: Int = 0,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
+    /** O início medido (nulo quando o tempo foi informado), os minutos trabalhados (os da correção, quando há) e a origem deles. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val startedAt: Instant? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val workedMinutes: Long? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedTyped: Boolean = false,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedFixed: Boolean = false,
 )
 
 /** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */

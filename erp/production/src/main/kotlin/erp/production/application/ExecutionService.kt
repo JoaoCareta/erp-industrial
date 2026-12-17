@@ -93,7 +93,7 @@ class ExecutionService(
         excess.enter(access, order, before.reports, materials, request, command)
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         reservations.consume(access.group, plant, id, request, ReportMaterials.debit(order, materials), access.actor, occurredAt)
-        reports.insert(access, id, request, command, materials, occurredAt)
+        reports.insert(access, id, request, command, materials, occurredAt, null)
         val after = reports.forOrder(plant, id)
         route.lose(plant, order, after)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))

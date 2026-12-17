@@ -82,6 +82,11 @@ export type StageReport = Omit<ReportData, "consumption"> & {
   occurredAt: string;
   /** Estornado: as peças voltaram à etapa e o consumo ao estoque. */
   reversed?: boolean;
+  /** O tempo do apontamento: início medido (ausente se informado), minutos (os da correção, se houver) e a origem. */
+  startedAt?: string;
+  workedMinutes?: number;
+  workedTyped?: boolean;
+  workedFixed?: boolean;
 };
 export type Execution = {
   orderId: string;

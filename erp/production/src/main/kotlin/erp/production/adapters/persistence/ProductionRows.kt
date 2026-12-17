@@ -38,6 +38,9 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
+/** O inteiro anulável de [column] em minutos; nulo quando a coluna é nula. */
+internal fun ResultSet.minutes(column: String): Long? = getObject(column, Int::class.javaObjectType)?.toLong()
+
 internal fun ResultSet.instant(column: String) = getObject(column, LocalDateTime::class.java)?.toInstant(ZoneOffset.UTC)
 
 /** Um material de apontamento ou de encerramento: previsto, real e o custo gravado. */

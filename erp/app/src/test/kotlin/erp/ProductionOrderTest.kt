@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.PlantAccess
 import erp.costs.api.InternalCostEstimated
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.application.CatalogService
@@ -25,6 +26,8 @@ import erp.production.api.ReceiptRecounted
 import erp.production.api.RecountResolved
 import erp.production.api.StageReportReversed
 import erp.production.api.StageReported
+import erp.production.application.StageReports
+import erp.production.application.StageStarts
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
 import erp.sales.api.SaleCancelled
@@ -83,6 +86,8 @@ class ProductionOrderTest @Autowired constructor(
     val finished: FinishedStock,
     val transactions: TransactionTemplate,
     val negative: NegativeStock,
+    val stageReports: StageReports,
+    val stageStarts: StageStarts,
 ) {
     private val account = UUID.randomUUID()
     private val group = "os-group-$account"
@@ -314,6 +319,96 @@ class ProductionOrderTest @Autowired constructor(
         db.update("update account set active=false,removed_at=utc_timestamp(6) where id=?", other)
         val actors = get("$base/$id/execution")["reports"].values().map { it["actor"].asString() }
         assertEquals(listOf("Direção de teste (Removido)", "Direção de teste"), actors)
+    }
+
+    /** Um apontamento inserido só com as colunas da V35, como a API anterior o gravava; devolve a chave dele. */
+    private fun legacyReport(order: UUID): UUID = UUID.randomUUID().also { request ->
+        db.update(
+            """insert into production_stage_report
+            (plant_id,order_id,request_id,piece_index,step_index,quantity,actor_name,actor_issuer,actor_subject)
+            values(?,?,?,0,0,1,'Direção de teste',?,?)""",
+            plant,
+            order,
+            request,
+            System.getenv("OIDC_ISSUER"),
+            account.toString(),
+        )
+    }
+
+    private fun releasedOrder(): UUID {
+        publish()
+        val id = UUID.randomUUID()
+        put("$base/$id", command())
+        put("$base/$id/release")
+        return id
+    }
+
+    private val access get() = PlantAccess(PlantId(plant), GroupId(group), Actor(System.getenv("OIDC_ISSUER"), "$account"), "Direção")
+    private val noon = java.time.LocalDateTime.of(2026, 12, 17, 12, 0)
+
+    @Test fun theStageTimeColumnsAcceptTheApiBefore() {
+        val id = releasedOrder()
+        val request = legacyReport(id)
+        val report = get("$base/$id/execution")["reports"].single()
+        assertTrue(report["workedMinutes"] == null || report["workedMinutes"].isNull)
+        assertFalse(report.has("workedTyped"))
+        assertFalse(report.has("workedFixed"))
+        assertTrue(stageReports.correct(access, id, UUID.randomUUID(), request, 30, noon))
+        val refused = assertThrows<DataAccessException> {
+            db.update("update production_report_worked_fix set minutes=1 where plant_id=? and order_id=?", plant, id)
+        }
+        assertTrue(refused.mostSpecificCause.message.orEmpty().contains("Lançamento só aceita inclusão"))
+        assertThrows<DataAccessException> { db.update("delete from production_report_worked_fix where plant_id=?", plant) }
+    }
+
+    @Test fun theMostRecentCorrectionReplacesTheMeasuredMinutes() {
+        val id = releasedOrder()
+        val request = UUID.randomUUID()
+        db.update(
+            """insert into production_stage_report
+            (plant_id,order_id,request_id,piece_index,step_index,quantity,actor_name,actor_issuer,actor_subject,worked_minutes,worked_typed)
+            values(?,?,?,0,0,1,'Direção de teste',?,?,90,true)""",
+            plant,
+            id,
+            request,
+            System.getenv("OIDC_ISSUER"),
+            account.toString(),
+        )
+        fun minutes() = get("$base/$id/execution")["reports"].single().let { it["workedMinutes"].longValue() to it.has("workedFixed") }
+        assertEquals(90L to false, minutes())
+        assertTrue(stageReports.correct(access, id, UUID.randomUUID(), request, 100, noon))
+        assertTrue(stageReports.correct(access, id, UUID.randomUUID(), request, 120, noon.plusMinutes(1)))
+        assertEquals(120L to true, minutes())
+        val entry = stageReports.recent(PlantId(plant), 10).single()
+        assertEquals(request, entry.requestId)
+        assertEquals(120L, entry.workedMinutes)
+        assertTrue(entry.workedFixed)
+        assertTrue(entry.workedTyped)
+    }
+
+    @Test fun aRepeatedCorrectionKeyIsRefusedWithoutWriting() {
+        val id = releasedOrder()
+        val request = legacyReport(id)
+        val key = UUID.randomUUID()
+        assertTrue(stageReports.correct(access, id, key, request, 10, noon))
+        assertFalse(stageReports.correct(access, id, key, request, 20, noon))
+        assertEquals(10L, stageReports.recent(PlantId(plant), 10).single().workedMinutes)
+    }
+
+    @Test fun aPersonHasOneOpenStartPerStage() {
+        val id = releasedOrder()
+        val first = UUID.randomUUID()
+        assertTrue(stageStarts.insert(access, id, first, 0, 0, noon))
+        assertFalse(stageStarts.insert(access, id, UUID.randomUUID(), 0, 0, noon.plusMinutes(5)))
+        val other = access.copy(actor = Actor(System.getenv("OIDC_ISSUER"), "outra-pessoa"), actorName = "Outra")
+        assertTrue(stageStarts.insert(other, id, UUID.randomUUID(), 0, 0, noon.plusMinutes(10)))
+        val open = stageStarts.open(PlantId(plant), listOf(id))[id].orEmpty().sortedBy { it.since }
+        assertEquals(listOf("Direção", "Outra"), open.map { it.name })
+        assertEquals(listOf(first), open.take(1).map { it.id })
+        assertEquals(noon, open.first().since)
+        assertTrue(stageStarts.remove(PlantId(plant), id, first))
+        assertFalse(stageStarts.remove(PlantId(plant), id, first))
+        assertEquals(1, stageStarts.open(PlantId(plant), listOf(id))[id].orEmpty().size)
     }
 
     @Test fun previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep() {

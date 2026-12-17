@@ -9547,6 +9547,7 @@
         "type": "object",
         "required": [
           "orderId",
+          "requestId",
           "number",
           "piece",
           "stage",
@@ -9558,6 +9559,10 @@
         ],
         "properties": {
           "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
             "type": "string",
             "format": "uuid"
           },
@@ -9623,6 +9628,24 @@
               "stock"
             ],
             "description": "Destino do excedente concluído; ausente sem excedente ou na última etapa, em que ele entra pronto no estoque."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "O início medido pelo relógio; ausente quando o tempo foi informado ou o apontamento não tem tempo."
+          },
+          "workedMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutos trabalhados, os da correção do administrador quando há; ausente no apontamento sem tempo."
+          },
+          "workedTyped": {
+            "type": "boolean",
+            "description": "O tempo foi informado pela pessoa, não medido; ausente quando foi medido."
+          },
+          "workedFixed": {
+            "type": "boolean",
+            "description": "O administrador corrigiu o tempo; ausente quando não corrigiu."
           }
         }
       },
@@ -9702,6 +9725,24 @@
               "stock"
             ],
             "description": "Destino do excedente concluído; ausente sem excedente ou na última etapa, em que ele entra pronto no estoque."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "O início medido pelo relógio; ausente quando o tempo foi informado ou o apontamento não tem tempo."
+          },
+          "workedMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutos trabalhados, os da correção do administrador quando há; ausente no apontamento sem tempo."
+          },
+          "workedTyped": {
+            "type": "boolean",
+            "description": "O tempo foi informado pela pessoa, não medido; ausente quando foi medido."
+          },
+          "workedFixed": {
+            "type": "boolean",
+            "description": "O administrador corrigiu o tempo; ausente quando não corrigiu."
           }
         }
       },
