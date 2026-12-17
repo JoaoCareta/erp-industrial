@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { checkNotNull } from "./support/checkNotNull";
@@ -1213,6 +1213,8 @@ const freezeClock = () => {
 };
 const timeGroup = () => screen.queryByRole("group", { name: "Quanto tempo levou" });
 const runningOf = (card: HTMLElement) => checkNotNull(card.querySelector<HTMLElement>(".card-running"), "em andamento");
+/** R23: a tela usa o relógio da parede; o tempo medido desconta o almoço e o fora do horário. */
+const lunchNote = "Almoço e fora do horário da equipe não contam no tempo medido.";
 
 test("Iniciar etapa mostra o tempo correndo, dispensa o tempo informado e o cartão diz quem está na etapa", async () => {
   freezeClock();
@@ -1235,8 +1237,10 @@ test("Iniciar etapa mostra o tempo correndo, dispensa o tempo informado e o cart
     "Clique em Iniciar etapa quando começar. Sem iniciar, informe no apontamento quanto tempo levou.",
   );
   expect(timeGroup()).toBeTruthy();
+  expect(screen.queryByText(lunchNote)).toBeNull();
   await click("Iniciar etapa");
   expect(await screen.findByText("Desde 08:12 · 1 h 25 até agora")).toBeTruthy();
+  expect(screen.getByText(lunchNote)).toBeTruthy();
   expect(screen.getByText("Em andamento")).toBeTruthy();
   expect(screen.getByText("Bruno")).toBeTruthy();
   expect(screen.getByText("O tempo para quando você registrar o apontamento.")).toBeTruthy();
@@ -1416,6 +1420,7 @@ test("sem board.data.people o cartão diz desde quando, sem nomes, e o início d
   fireEvent.click(card);
   expect(await screen.findByRole("button", { name: "Iniciar etapa" })).toBeTruthy();
   expect(screen.queryByText(/^Desde/)).toBeNull();
+  expect(screen.queryByText(lunchNote)).toBeNull();
 });
 
 test("o próprio início de outro dia mostra só a data e a hora, sem o relógio cru da véspera", async () => {
@@ -1427,6 +1432,41 @@ test("o próprio início de outro dia mostra só a data e a hora, sem o relógio
   expect(await screen.findByText("Desde 16/12, 16:10")).toBeTruthy();
   expect(screen.queryByText(/até agora/)).toBeNull();
   expect(screen.getByRole("button", { name: "Cancelar início" })).toBeTruthy();
+});
+
+/** Revisão final: o corte zerou com o próprio início aberto (outra pessoa apontou tudo); com ele, o corte fica no quadro. */
+const drained = (starts?: object[]) => {
+  const [cutStep, cleaning] = initial.pieces[0].steps;
+  const done = { ...cutStep, available: "0", completed: "300", starts };
+  return { ...initial, pieces: [{ ...initial.pieces[0], steps: [done, { ...cleaning, available: "300" }] }] };
+};
+
+test("a etapa sem peças com o próprio início continua no quadro, e Cancelar início a tira", async () => {
+  freezeClock();
+  const calls: string[] = [];
+  let work: object = drained([mine]);
+  portal((path, method) => {
+    if (path === board) return [work];
+    if (path === execution) return work;
+    calls.push(method + " " + path);
+    work = drained([]);
+    return work;
+  });
+  await click("Kanban");
+  const card = await screen.findByRole("button", { name: cut });
+  expect(runningOf(card).textContent).toBe("Em andamento desde 08:12");
+  fireEvent.click(card);
+  expect(await screen.findByText("Desde 08:12 · 1 h 25 até agora")).toBeTruthy();
+  expect(screen.getByText(lunchNote)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Registrar apontamento" })).toBeNull();
+  await click("Cancelar início");
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Cancelar início" })).toBeNull());
+  expect(screen.queryByText(lunchNote)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Iniciar etapa" })).toBeNull();
+  expect(calls).toEqual(["DELETE production-orders/vila/stage-starts/inicio-ana"]);
+  await click("Voltar ao Kanban");
+  await screen.findByRole("button", { name: "OS-0001 · Casinha Branca · Limpeza" });
+  expect(screen.queryByRole("button", { name: cut })).toBeNull();
 });
 
 test("cancelar o início com o apontamento pendente: o reenvio recusado aparece e pede quanto tempo levou", async () => {

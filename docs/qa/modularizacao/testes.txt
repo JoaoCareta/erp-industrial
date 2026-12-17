@@ -1045,6 +1045,7 @@ ui|tests/domain-production.test.ts#início e fim da tarefa > o histórico diz o 
 ui|tests/domain-production.test.ts#início e fim da tarefa > o tempo correndo diz desde quando e quanto já passou; o início de outro dia mostra só a data e a hora
 ui|tests/domain-production.test.ts#início e fim da tarefa > só o início da própria conta, com a chave, é o que o apontamento fecha e o Cancelar início apaga
 ui|tests/domain-production.test.ts#início e fim da tarefa > x h e  min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#kanban > a etapa sem peças com início aberto continua com o cartão
 ui|tests/domain-production.test.ts#kanban > as raias seguem a ordem dos roteiros, e não a da primeira OS lida
 ui|tests/domain-production.test.ts#kanban > chave da raia
 ui|tests/domain-production.test.ts#kanban > raias do produto vêm depois das peças mesmo com o mesmo nome
@@ -1228,6 +1229,7 @@ ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libe
 ui|tests/kanban.test.tsx#a etapa do produto na visão do setor diz o tempo previsto e o por kit, e o material com a unidade
 ui|tests/kanban.test.tsx#a etapa do produto pede e mostra kits, não peças
 ui|tests/kanban.test.tsx#a etapa feita no terceiro lista o que ele devolveu e perdeu, e não diz que não há apontamento (R1-07)
+ui|tests/kanban.test.tsx#a etapa sem peças com o próprio início continua no quadro, e Cancelar início a tira
 ui|tests/kanban.test.tsx#a falta de confirmação e a recusa do início aparecem na etapa; a recusa relê a etapa
 ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#a perda de acesso à peça entre a lista e o detalhe permite voltar ao quadro

@@ -279,6 +279,10 @@
 .task-clock strong {
   font-size: 1.2rem;
 }
+.task-clock small {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 /* O "Quanto tempo levou" fica na linha das peças, como mais um campo, sem o cartão do fieldset. */
 .typed-time {
   margin: 0;

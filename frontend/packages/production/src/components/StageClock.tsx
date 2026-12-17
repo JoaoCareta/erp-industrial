@@ -33,8 +33,9 @@ function useNow() {
 
 /**
  * Início e fim da tarefa: "Iniciar etapa" grava a hora do servidor para a própria conta, e o apontamento seguinte fecha o tempo.
- * Com o início aberto, o tempo correndo, quem iniciou (com `board.data.people`) e "Cancelar início". Nenhum dos dois reenvia
- * sozinho: a chave do início some com ele, e reenviar depois criaria outro.
+ * Com o início aberto, o tempo correndo, quem iniciou (com `board.data.people`) e "Cancelar início", também na etapa que zerou.
+ * O tempo correndo é o relógio da parede, e o medido desconta o almoço e o fora do horário: a frase avisa a diferença (R23).
+ * Nenhum dos dois reenvia sozinho: a chave do início some com ele, e reenviar depois criaria outro.
  */
 export function StageClock({ orderId, target, step, update, reload, say }: Readonly<Props>) {
   const api = useApi();
@@ -61,6 +62,7 @@ export function StageClock({ orderId, target, step, update, reload, say }: Reado
         <div>
           <span className="order-label">Em andamento</span>
           <strong>{clockLine(own.since, now, timeZone)}</strong>
+          <small>Almoço e fora do horário da equipe não contam no tempo medido.</small>
           {own.person && <span>{own.person}</span>}
         </div>
         <button type="button" disabled={busy} onClick={() => void run(() => cancelStart(api, orderId, own.id))}>

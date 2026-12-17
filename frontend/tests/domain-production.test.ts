@@ -392,6 +392,16 @@ describe("kanban", () => {
     expect(lanesFor([])).toEqual([{ name: finishedLabel, cards: [], finished: true }]);
   });
 
+  /** Revisão final: a etapa que zerou com um início aberto fica no quadro, para quem iniciou cancelar; sem início, sai. */
+  test("a etapa sem peças com início aberto continua com o cartão", () => {
+    const started = { ...step(1, "pintura", "4", "0"), starts: [{ since: "2026-12-17T11:12:00Z", mine: false }] };
+    const piece = { pieceIndex: 0, name: "A", total: "4", steps: [step(0, "corte", "4", "0"), started] };
+    const order: Execution = { ...execution, pieces: [piece] };
+    expect(lanesFor([order])[1].cards).toEqual([{ order, piece, step: started, finished: false }]);
+    const ended = { ...piece, steps: [piece.steps[0], { ...started, starts: [] }] };
+    expect(lanesFor([{ ...order, pieces: [ended] }])[1].cards).toEqual([]);
+  });
+
   test("chave da raia", () => {
     expect(laneKey({ name: "Concluído", cards: [], finished: true })).toBe("#finished");
     expect(laneKey({ name: "corte", cards: [], finished: false })).toBe("corte");
