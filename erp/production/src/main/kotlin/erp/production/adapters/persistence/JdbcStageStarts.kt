@@ -47,4 +47,8 @@ class JdbcStageStarts(private val db: JdbcTemplate) : StageStarts {
 
     override fun remove(plant: PlantId, order: UUID, id: UUID): Boolean =
         db.update("delete from production_stage_start where plant_id=? and order_id=? and id=?", plant.value, order, id) == 1
+
+    override fun removeAll(plant: PlantId, order: UUID) {
+        db.update("delete from production_stage_start where plant_id=? and order_id=?", plant.value, order)
+    }
 }

@@ -11,6 +11,7 @@ O turno da equipe guardava entrada, saída e os minutos do intervalo, sem a hora
 ## Decisão
 
 - **O início é por pessoa.** "Iniciar etapa" grava a conta e a hora do servidor em `production_stage_start`, na etapa (`pieceIndex`, `stepIndex`). Cada pessoa tem um início aberto por etapa; duas pessoas na mesma etapa são dois inícios. O cancelamento exige só a posse do início, além de `board.open` com a OS à vista e `board.report` em algum setor: quem mudou de setor ainda tira o que deixou aberto.
+- **Encerrar a OS apaga os inícios abertos dela**, sob a trava do encerramento e sem fato: a OS encerrada não aceita início nem apontamento.
 - **O apontamento fecha o tempo, inclusive o parcial.** Ele consome o início aberto da conta que aponta, grava `startedAt` e `workedMinutes` e o início deixa de existir. Para continuar, a pessoa inicia de novo. Só o início da própria conta fecha: o cartão continua "Em andamento" com o das outras.
 - **Conta só o horário da equipe do setor da etapa.** Os minutos são o relógio do início ao apontamento, cortado pelos trechos de trabalho do setor em cada dia da fábrica: sem noite, sem almoço, sem fim de semana fora do horário. Equipes de turnos sobrepostos contam a sobreposição uma vez. Setor sem horário nenhum conta o relógio inteiro. Acesso publica os trechos pela porta `SectorShifts`, na hora da fábrica.
 - **O setor da etapa é resolvido pelo id ou pelo nome**, como o Kanban faz: etapa cujo nome é o de um setor usa os trechos dele; id desconhecido cai no nome; etapa sem setor conta o relógio inteiro.

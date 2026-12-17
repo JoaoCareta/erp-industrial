@@ -492,6 +492,19 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf(mine), events.stream(StageStartCancelled::class.java).map { it.startId }.toList())
     }
 
+    /** Revisão final: encerrar a OS apaga os inícios abertos dela, sem fato; os da outra OS ficam. */
+    @Test fun closingTheOrderDropsItsOpenStarts(events: ApplicationEvents) {
+        val id = releasedOrder()
+        val other = releasedOrder()
+        val cut = mapOf("pieceIndex" to 0, "stepIndex" to 0)
+        put("$base/$id/stage-starts/${UUID.randomUUID()}", cut)
+        put("$base/$other/stage-starts/${UUID.randomUUID()}", cut)
+        put("$base/$id/closure", mapOf("reason" to "Lote encerrado"))
+        val open = "select count(*) from production_stage_start where plant_id=? and order_id=?"
+        assertEquals(listOf(0, 1), listOf(id, other).map { db.queryForObject(open, Int::class.java, plant, it) })
+        assertEquals(0, events.stream(StageStartCancelled::class.java).count())
+    }
+
     /** 08:12 na fábrica (São Paulo), a hora do início nos testes do tempo. */
     private val eightTwelve: Instant = Instant.parse("2026-12-17T11:12:00Z")
     private val cutStage = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1)

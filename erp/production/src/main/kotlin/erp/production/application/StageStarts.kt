@@ -15,4 +15,7 @@ interface StageStarts {
 
     /** Tira o início [id]; falso quando ele não existe (já cancelado ou consumido). */
     fun remove(plant: PlantId, order: UUID, id: UUID): Boolean
+
+    /** Tira todos os inícios abertos da OS [order], num `delete` só: a OS encerrada não guarda início. */
+    fun removeAll(plant: PlantId, order: UUID)
 }
