@@ -117,7 +117,7 @@ class ProductivityFlowTest @Autowired constructor(
     }
 
     private fun report(piece: Int, step: Int, quantity: Int, lost: Int = 0): UUID = UUID.randomUUID().also { id ->
-        val body = mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to quantity, "lost" to lost)
+        val body = mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to quantity, "lost" to lost, TOOK)
         ask(HttpMethod.PUT, "$unit/production-orders/$order/reports/$id", body)
     }
 

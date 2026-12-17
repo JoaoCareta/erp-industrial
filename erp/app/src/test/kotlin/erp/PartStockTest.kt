@@ -187,7 +187,7 @@ class PartStockTest @Autowired constructor(
         val order = "/api/units/$plant/production-orders/$id"
         put(order, mapOf("productId" to village, "version" to 1, "quantity" to 30))
         put("$order/release")
-        for (step in 0..1) put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 30))
+        for (step in 0..1) put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 30, TOOK))
         move(chalet, "opening", 20)
         put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 10))
         // O Kanban lê a OS com a separação dela.
@@ -224,7 +224,8 @@ class PartStockTest @Autowired constructor(
             put("$orders/$id/release")
         }
         for ((piece, step, quantity) in listOf(Triple(0, 0, 20), Triple(1, 0, 5), Triple(1, 1, 5))) {
-            put("$orders/$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to quantity))
+            val report = mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to quantity, TOOK)
+            put("$orders/$first/reports/${UUID.randomUUID()}", report)
         }
         val capacity = "/api/units/$plant/planning/products/$village/versions/1/capacity"
         fun stock() = balance(get("$parts/$chalet"), "assembled", "physical", "free") + get(capacity)["kits"].longValue()

@@ -1,6 +1,8 @@
 package erp.production.application
 
 import erp.access.api.PlantAccess
+import erp.access.api.PlantDirectory
+import erp.access.api.SectorShifts
 import erp.production.api.Execution
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.MaterialCosts
@@ -14,7 +16,10 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StageStart
 import erp.production.domain.StageStartRules.withStarts
+import erp.production.domain.Worked
+import erp.production.domain.WorkedTime
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
@@ -44,6 +49,8 @@ class ExecutionService(
     private val external: ExternalKitBacklog,
     private val route: SeparatedKitRoute,
     private val starts: StageStarts,
+    private val shifts: SectorShifts,
+    private val plants: PlantDirectory,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
 ) : StageTotals {
@@ -76,9 +83,11 @@ class ExecutionService(
     override fun rows(plant: PlantId): List<StageTotal> = RoutingProgress.columns(progress(plant))
 
     /**
-     * O mesmo bloqueio protege a liberação, o saldo por etapa e a deduplicação da OS até o commit do consumo. O apontamento
-     * baixa o consumo real de cada material e grava o previsto e o custo médio daquele momento (Economia). Sem [wholePlant], só
-     * o material previsto na etapa. O excedente que vai ao estoque de peças entra antes da baixa (OS → peças → materiais).
+     * O mesmo bloqueio protege a liberação, o saldo por etapa, os inícios e a deduplicação da OS até o commit do consumo. O
+     * apontamento fecha o início de quem aponta e grava o tempo ([WorkedTime.close]) antes de qualquer gravação: sem início e sem
+     * tempo informado, a recusa não deixa nada gravado. Ele baixa o consumo real de cada material e grava o previsto e o custo
+     * médio daquele momento (Economia). Sem [wholePlant], só o material previsto na etapa. O excedente que vai ao estoque de
+     * peças entra antes da baixa (OS → peças → materiais). A resposta traz os inícios que continuam abertos, vistos por quem aponta.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun report(access: PlantAccess, id: UUID, request: UUID, command: StageCommand, wholePlant: Boolean = true): Execution {
@@ -86,18 +95,41 @@ class ExecutionService(
         val order = external.routed(plant, assembly.separated(plant, repository.required(plant, id, lock = true)))
         val recorded = reports.forOrder(plant, id)
         val before = RoutingProgress.of(order, recorded)
-        if (!RoutingProgress.accepts(order, before, request, command)) return reservations.progress(plant, order, recorded)
+        val open = starts.open(plant, listOf(id))[id].orEmpty()
+        if (!RoutingProgress.accepts(order, before, request, command)) {
+            return reservations.progress(plant, order, recorded).withStarts(open, access.actor)
+        }
+        val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
+        val (closed, worked) = close(access, order, open, command, occurredAt)
         val used = ReportMaterials.of(order, before.reports, command, wholePlant)
         val prices = if (used.isEmpty()) emptyMap() else costs.average(access.group, plant, used.map { it.materialId }.toSet())
         val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
         excess.enter(access, order, before.reports, materials, request, command)
-        val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         reservations.consume(access.group, plant, id, request, ReportMaterials.debit(order, materials), access.actor, occurredAt)
-        reports.insert(access, id, request, command, materials, occurredAt, null)
+        reports.insert(access, id, request, command, materials, occurredAt, worked)
         val after = reports.forOrder(plant, id)
         route.lose(plant, order, after)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
-        return reservations.progress(plant, order, after)
+        return reservations.progress(plant, order, after).withStarts(open.filterNot { it == closed }, access.actor)
+    }
+
+    /**
+     * O tempo do apontamento de quem aponta ([WorkedTime.close]), com o horário do setor da etapa lido só quando há início; o
+     * início que ele fecha deixa de estar aberto.
+     */
+    private fun close(
+        access: PlantAccess,
+        order: ProductionOrder,
+        open: List<StageStart>,
+        command: StageCommand,
+        at: LocalDateTime,
+    ): Pair<StageStart?, Worked> {
+        val plant = access.plant
+        val closing = WorkedTime.close(order, open, access.actor, command, at, plants.timeZone(plant)) { sector, from, until ->
+            shifts.windows(plant, sector, from, until)
+        }
+        closing.first?.let { starts.remove(plant, order.id, it.id) }
+        return closing
     }
 
     private fun progress(plant: PlantId): List<Execution> {

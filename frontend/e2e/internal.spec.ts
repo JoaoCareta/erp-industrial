@@ -77,6 +77,7 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
           stepIndex: 0,
           quantity: 1,
           consumption: { materialId, quantity: "10" },
+          minutes: 30,
         },
       })
     ).ok(),

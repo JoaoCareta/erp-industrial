@@ -104,7 +104,7 @@ class KitSeparationFlowTest @Autowired constructor(
 
     private fun report(order: UUID, piece: Int, step: Int, done: Int, lost: Int = 0, status: Int = 200) = send(
         "$orders/$order/reports/${UUID.randomUUID()}",
-        mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done, "lost" to lost),
+        mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done, "lost" to lost, TOOK),
         status,
     )
 

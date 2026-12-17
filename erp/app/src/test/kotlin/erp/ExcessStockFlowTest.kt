@@ -165,7 +165,7 @@ class ExcessStockFlowTest @Autowired constructor(
     }
 
     private fun report(order: String, step: Int, excessTo: String? = null, key: UUID = UUID.randomUUID(), status: Int = 200): UUID {
-        val body = mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 100, "excess" to 5, "excessTo" to excessTo)
+        val body = mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 100, "excess" to 5, "excessTo" to excessTo, TOOK)
         send("$order/reports/$key", body.filterValues { it != null }, status)
         return key
     }
@@ -215,7 +215,7 @@ class ExcessStockFlowTest @Autowired constructor(
      */
     @Test fun aCutLossWithExcessKeepsTheLotWhole() {
         val order = releasedOrder()
-        val cut = mapOf("pieceIndex" to 0, "stepIndex" to 0, "excessTo" to "next")
+        val cut = mapOf("pieceIndex" to 0, "stepIndex" to 0, "excessTo" to "next", TOOK)
         val lotLoss = cut + mapOf("quantity" to 97, "lost" to 3, "excess" to 8)
         val refused = send("$order/reports/${UUID.randomUUID()}", lotLoss, 409)
         assertEquals("As peças boas completam o lote antes do excedente.", refused["error"].stringValue())
@@ -329,7 +329,7 @@ class ExcessStockFlowTest @Autowired constructor(
         val order = "$units/production-orders/${UUID.randomUUID()}"
         send(order, mapOf("productId" to kit.id, "version" to 1, "quantity" to 100))
         send("$order/release")
-        val body = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 200, "excess" to 5, "excessTo" to "stock")
+        val body = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 200, "excess" to 5, "excessTo" to "stock", TOOK)
         send("$order/reports/${UUID.randomUUID()}", body)
         val row = read(parts).single { it["partId"].stringValue() == sheeted.id.toString() }
         assertEquals("3.00", row["stages"].single { it["stage"].stringValue() == "Corte" }["averageCost"].asString())
@@ -362,7 +362,7 @@ class ExcessStockFlowTest @Autowired constructor(
     @Test fun thePartnerServiceEntersTheIntermediateCost() {
         val order = releasedOrder(output = item(Kind.MATERIAL, "Placa pronta", liter))
         val orderId = id(order)
-        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 10))
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 10, TOOK))
         val lot = "$units/outsourcing/${UUID.randomUUID()}"
         val day = "2026-12-11"
         val dispatch = mapOf("orderId" to orderId, "pieceIndex" to 0, "stepIndex" to 1, "quantity" to 4, "date" to day)
@@ -419,7 +419,8 @@ class ExcessStockFlowTest @Autowired constructor(
     @Test fun reductionNeverGoesBelowWhatIsLeft() {
         val order = releasedOrder(paintStock = "10", paintPerKit = 0.1)
         val used = listOf(mapOf("materialId" to paint.id, "quantity" to "12"))
-        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 50, "consumption" to used))
+        val cut = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 50, "consumption" to used, TOOK)
+        send("$order/reports/${UUID.randomUUID()}", cut)
         receive(order)
         assertEquals(emptyList<Any>(), releases())
         assertEquals(listOf("0", "-2", "-2"), listOf("reserved", "physical", "available").map { paint()[it].stringValue() })
@@ -453,7 +454,7 @@ class ExcessStockFlowTest @Autowired constructor(
         val order = anotherOrder(withShortage = true)
         assertEquals("100", read(order)["shortages"].single()["quantity"].stringValue())
         val cutting = UUID.randomUUID()
-        send("$order/reports/$cutting", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 100))
+        send("$order/reports/$cutting", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 100, TOOK))
         assertEquals(listOf("0", "-100"), listOf("reserved", "physical").map { paint()[it].stringValue() })
         assertNull(read(order)["shortages"])
         send("$units/stock/materials/${paint.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "500"))
@@ -467,8 +468,8 @@ class ExcessStockFlowTest @Autowired constructor(
     @Test fun closingAnOrderGivesBackUnusedStockParts() {
         val order = releasedOrder()
         receive(order)
-        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 95))
-        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 98))
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 95, TOOK))
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 98, TOOK))
         send("$order/closure", mapOf("reason" to "Lote encerrado"))
         send("$order/closure", mapOf("reason" to "Lote encerrado"))
         val cut = checkNotNull(cut())
@@ -484,7 +485,7 @@ class ExcessStockFlowTest @Autowired constructor(
 
     /** Aponta [quantity] peças no Corte, sem excedente. */
     private fun cut(order: String, quantity: Int = 100) =
-        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to quantity))
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to quantity, TOOK))
 
     private fun steps(order: String) = read("$order/execution")["pieces"].single()["steps"]
 
@@ -624,7 +625,7 @@ class ExcessStockFlowTest @Autowired constructor(
     @Test fun releaseNeverTakesPartsAnotherOrderCompleted() {
         val first = releasedOrder(paintStock = "1000")
         cut(first)
-        send("$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 100))
+        send("$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 100, TOOK))
         val second = anotherOrder()
         assertEquals(100L, row()["free"].longValue())
         assertEquals(emptyList<Any>(), allocated())
@@ -637,7 +638,7 @@ class ExcessStockFlowTest @Autowired constructor(
         val second = anotherOrder()
         move("opening", "Corte", quantity = 5)
         cut(first, 95)
-        send("$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 98))
+        send("$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 98, TOOK))
         send("$first/closure", mapOf("reason" to "Lote encerrado"))
         assertEquals(listOf("0", "2"), fromStock(second))
         assertEquals(0L, checkNotNull(cut())["free"].longValue())
@@ -673,7 +674,7 @@ class ExcessStockFlowTest @Autowired constructor(
         fun balance() = listOf("physical", "reserved", "free").map { row()[it].longValue() } + read(capacity)["kits"].longValue()
         assertEquals(listOf(5L, 5L, 0L, 0L), balance())
         cut(order, 95)
-        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 95))
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 95, TOOK))
         assertEquals(listOf(100L, 5L, 95L, 95L), balance())
         send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 97))
         assertEquals(listOf(3L, 3L, 0L, 0L), balance())
@@ -690,7 +691,7 @@ class ExcessStockFlowTest @Autowired constructor(
     @Test fun aClosedOrdersLeftoverGoesToTheNextOrder() {
         val first = releasedOrder(paintStock = "1000")
         cut(first)
-        send("$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 100))
+        send("$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 100, TOOK))
         send("$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 97))
         val second = anotherOrder()
         assertEquals(emptyList<Any>(), allocated())

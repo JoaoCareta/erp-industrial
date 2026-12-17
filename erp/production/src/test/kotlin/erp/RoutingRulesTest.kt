@@ -137,6 +137,9 @@ class RoutingRulesTest {
         assertFalse(accepts(same, recorded.requestId))
         assertFalse(accepts(same, recorded.requestId, order.copy(closedAt = now)))
         conflict { accepts(same.copy(quantity = 11), recorded.requestId) }
+        // Foco 3: o tempo não entra na comparação. Depois que o apontamento consumiu o início, a repetição chega sem tempo (ou
+        // com outro) e devolve o gravado, sem pedir o tempo de novo.
+        assertFalse(accepts(same.copy(typedMinutes = 90), recorded.requestId))
     }
 
     @Test fun kanbanColumnsFollowTheRouteAndCollectFinishedPieces() {

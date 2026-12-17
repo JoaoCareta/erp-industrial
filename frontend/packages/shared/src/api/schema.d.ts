@@ -1585,7 +1585,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos. */
+        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. O apontamento fecha o início de quem aponta naquela peça e etapa e grava o início e os minutos trabalhados; sem início, grava o tempo informado (minutes). O início de outra pessoa continua aberto, e a resposta traz os inícios abertos. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos e devolve o gravado sem pedir o tempo de novo, mesmo depois que o início foi consumido. */
         put: {
             parameters: {
                 query?: never;
@@ -1612,7 +1612,7 @@ export interface paths {
                         "application/json": components["schemas"]["OrderExecution"];
                     };
                 };
-                /** @description Posição do roteiro ou quantidade inválida */
+                /** @description Posição do roteiro ou quantidade inválida, ou, sem início aberto de quem aponta, tempo informado ausente ou fora de 1 min a 99 h 59 */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -12048,6 +12048,11 @@ export interface components {
              * @enum {string}
              */
             excessTo?: "next" | "stock";
+            /**
+             * Format: int32
+             * @description Quanto tempo levou, em minutos (de 1 min a 99 h 59), para quem não iniciou a etapa. Com o início de quem aponta aberto naquela peça e etapa, o tempo é medido pelo relógio, só no horário das equipes do setor da etapa, o início fecha e este campo é ignorado. Sem início e sem este campo, 400 "Informe quanto tempo levou"; fora da faixa, 400 "Informe um tempo de 1 min a 99 h 59"; texto ou fração, 400 "Informe quanto tempo levou em minutos inteiros".
+             */
+            minutes?: number;
         };
         OrderStage: {
             /** Format: int32 */

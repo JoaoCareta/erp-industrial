@@ -1,6 +1,7 @@
 package erp.production.domain
 
 import erp.access.api.WorkWindow
+import erp.shared.kernel.Actor
 import erp.shared.kernel.ensure
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -38,6 +39,27 @@ object WorkedTime {
         return Worked(null, corrected(checkNotNull(typed)), true)
     }
 
+    /**
+     * Fecha o tempo do apontamento [command] de [me] na [order], às [at] (UTC). O início que ele consome é o de [me] naquela peça
+     * e etapa, entre os inícios [open] da OS; o de outra pessoa continua aberto. Com início, os trechos vêm de [shifts] para o
+     * setor da etapa, do dia do início ao do apontamento na hora da [zone], e a etapa sem setor conta o relógio inteiro; sem
+     * início, vale o tempo informado ([of]). Devolve o início consumido, ou nulo, e o tempo.
+     */
+    fun close(
+        order: ProductionOrder,
+        open: List<StageStart>,
+        me: Actor,
+        command: StageCommand,
+        at: LocalDateTime,
+        zone: ZoneId,
+        shifts: (sectorId: String, from: LocalDate, until: LocalDate) -> Map<LocalDate, List<WorkWindow>>,
+    ): Pair<StageStart?, Worked> {
+        val start = open.find { it.actor == me && it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }
+        val sector = order.route(command.pieceIndex)?.getOrNull(command.stepIndex)?.sectorId
+        val windows = if (start == null || sector == null) emptyMap() else shifts(sector, day(start.since, zone), day(at, zone))
+        return start to of(start?.since, command.typedMinutes, at, zone, windows)
+    }
+
     /** A correção do administrador: de 1 a [WORKED_MINUTES_MAX]. */
     fun corrected(minutes: Int): Long {
         ensure(minutes in 1..WORKED_MINUTES_MAX) { "Informe um tempo de 1 min a 99 h 59" }
@@ -64,4 +86,6 @@ object WorkedTime {
 
     private fun local(utc: LocalDateTime, zone: ZoneId): LocalDateTime =
         utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toLocalDateTime()
+
+    private fun day(utc: LocalDateTime, zone: ZoneId): LocalDate = local(utc, zone).toLocalDate()
 }

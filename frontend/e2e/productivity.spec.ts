@@ -37,7 +37,7 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   const order = unit + "/production-orders/" + randomUUID();
   await expect(await page.request.put(order, { headers, data: { productId, version: 1, quantity: 120 } })).toBeOK();
   await expect(await page.request.put(order + "/release", { headers })).toBeOK();
-  const report = { pieceIndex: 0, stepIndex: 0, quantity: 120, consumption: null };
+  const report = { pieceIndex: 0, stepIndex: 0, quantity: 120, consumption: null, minutes: 30 };
   await expect(await page.request.put(order + "/reports/" + randomUUID(), { headers, data: report })).toBeOK();
 
   const button = (label: string) => page.getByRole("button", { name: label, exact: true });

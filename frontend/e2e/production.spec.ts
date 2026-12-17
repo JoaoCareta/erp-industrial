@@ -385,7 +385,9 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   const order = await (await page.request.put(path + "/release", { headers })).json();
   const number = "OS-" + String(order.number).padStart(4, "0");
   const report = async (data: object) =>
-    expect(await page.request.put(path + "/reports/" + randomUUID(), { headers, data })).toBeOK();
+    expect(
+      await page.request.put(path + "/reports/" + randomUUID(), { headers, data: { ...data, minutes: 30 } }),
+    ).toBeOK();
   // As 20 peças montadas completam 10 kits: a primeira etapa do produto recebe kits, não peças.
   await report({ pieceIndex: 0, stepIndex: 0, quantity: 20 });
   const button = (label: string) => page.getByRole("button", { name: label, exact: true });

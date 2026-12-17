@@ -173,7 +173,7 @@ class VersionRemovalFlowTest @Autowired constructor(
         assertEquals(listOf(true, false), planned.map { it["removed"].booleanValue() })
         assertEquals(1, get("planning/products/${village.id}/versions/2/orders").size())
         assertEquals(3, get("planning/products/${village.id}/versions/2/capacity")["parts"][0]["perKit"].intValue())
-        put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 6))
+        put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 6, TOOK))
         put("$order/closure", mapOf("reason" to "Fim da temporada"))
         assertEquals(listOf(1), offered("planning/products"))
         assertEquals("closed", get(order)["status"].stringValue())

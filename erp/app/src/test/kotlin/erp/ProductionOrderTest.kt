@@ -46,6 +46,7 @@ import erp.shared.kernel.RouteStep
 import erp.stock.api.FinishedStock
 import erp.stock.api.NegativeStock
 import erp.stock.api.PartMoved
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
@@ -54,6 +55,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
 import org.springframework.dao.DataAccessException
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
@@ -66,6 +68,9 @@ import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
@@ -78,6 +83,7 @@ private val ANY_YEAR = java.time.LocalDate.now(java.time.ZoneOffset.UTC).let { "
 @SpringBootTest
 @AutoConfigureMockMvc
 @RecordApplicationEvents
+@Import(SettableClockConfig::class)
 class ProductionOrderTest @Autowired constructor(
     val mvc: MockMvc,
     val db: JdbcTemplate,
@@ -90,6 +96,7 @@ class ProductionOrderTest @Autowired constructor(
     val negative: NegativeStock,
     val stageReports: StageReports,
     val stageStarts: StageStarts,
+    val clock: SettableClock,
 ) {
     private val account = UUID.randomUUID()
     private val group = "os-group-$account"
@@ -111,6 +118,8 @@ class ProductionOrderTest @Autowired constructor(
         )
         db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group, account)
     }
+
+    @AfterEach fun systemClock() = clock.at(null)
     private fun item(kind: Kind, name: String, categoryId: UUID? = null, unitId: UUID? = null): UUID = catalog.save(
         GroupId(group),
         kind,
@@ -197,7 +206,7 @@ class ProductionOrderTest @Autowired constructor(
                 key,
             )
         }
-        val report = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1)
+        val report = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, TOOK)
         put("$base/$order/reports/${UUID.randomUUID()}", report, actor = user(worker))
         put("$base/$order/reports/${UUID.randomUUID()}", report + ("stepIndex" to 1))
         val dashboard = "/api/units/$plant/dashboard"
@@ -480,6 +489,120 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf(mine), events.stream(StageStartCancelled::class.java).map { it.startId }.toList())
     }
 
+    /** 08:12 na fábrica (São Paulo), a hora do início nos testes do tempo. */
+    private val eightTwelve: Instant = Instant.parse("2026-12-17T11:12:00Z")
+    private val cutStage = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1)
+
+    /**
+     * Início e fim da tarefa: o apontamento fecha o início de quem aponta e grava os minutos do relógio (a etapa sem setor conta o
+     * relógio inteiro). O início da outra pessoa continua no cartão (Foco 4). A mesma chave, depois que o início foi consumido,
+     * devolve o gravado sem pedir o tempo nem fechar o início novo (Foco 3). O apontamento parcial também fecha o início: o
+     * próximo pede início ou tempo.
+     */
+    @Test fun theReportClosesItsOwnStartAndRecordsTheClockMinutes(events: ApplicationEvents) {
+        val path = "$base/${releasedOrder()}"
+        db.update("insert into sector(plant_id,id,name) values(?,'cut','Corte')", plant)
+        val operator = sectorOperator("cut", "board.open", "board.report")
+        val cut = mapOf("pieceIndex" to 0, "stepIndex" to 0)
+        clock.at(eightTwelve)
+        put("$path/stage-starts/${UUID.randomUUID()}", cut)
+        val theirs = UUID.randomUUID()
+        put("$path/stage-starts/$theirs", cut, actor = operator)
+        clock.at(eightTwelve.plus(85, ChronoUnit.MINUTES))
+        val key = UUID.randomUUID()
+        val done = put("$path/reports/$key", cutStage)
+        val report = done["reports"].single()
+        assertEquals("2026-12-17T11:12:00Z", report["startedAt"].stringValue())
+        assertEquals(85, report["workedMinutes"].intValue())
+        assertFalse(report.has("workedTyped"), report.toString())
+        assertEquals(listOf(false), done.at("/pieces/0/steps/0/starts").values().map { it["mine"].booleanValue() })
+        val board = get("$base/kanban", actor = operator).single().at("/pieces/0/steps/0/starts")
+        assertEquals(listOf("$theirs"), board.values().map { it["id"].stringValue() })
+        put("$path/stage-starts/${UUID.randomUUID()}", cut)
+        val replay = put("$path/reports/$key", cutStage)
+        assertEquals(report, replay["reports"].single())
+        assertEquals(listOf(false, true), replay.at("/pieces/0/steps/0/starts").values().map { it["mine"].booleanValue() })
+        assertEquals(1, put("$path/reports/${UUID.randomUUID()}", cutStage).at("/pieces/0/steps/0/starts").size())
+        val refused = put("$path/reports/${UUID.randomUUID()}", cutStage, 400)
+        assertEquals("Informe quanto tempo levou.", refused["error"].stringValue())
+        assertEquals(2, events.stream(StageReported::class.java).count())
+    }
+
+    /**
+     * Sem início, o apontamento pede quanto tempo levou, de 1 min a 99 h 59; a recusa vem antes de qualquer gravação e não deixa
+     * apontamento, consumo nem fato. Com o tempo, ele fica marcado como informado.
+     */
+    @Test fun withoutAStartTheReportNeedsTheTypedTime(events: ApplicationEvents) {
+        val plate = plate()
+        publish(plate to "1")
+        open(plate)
+        val path = "$base/${UUID.randomUUID()}"
+        put(path, command())
+        put("$path/release")
+        val used = cutStage + ("consumption" to listOf(mapOf("materialId" to plate, "quantity" to "2")))
+        assertEquals("Informe quanto tempo levou.", put("$path/reports/${UUID.randomUUID()}", used, 400)["error"].stringValue())
+        for (minutes in listOf(0, -1, 6000)) {
+            val refused = put("$path/reports/${UUID.randomUUID()}", used + ("minutes" to minutes), 400)
+            assertEquals("Informe um tempo de 1 min a 99 h 59.", refused["error"].stringValue())
+        }
+        for (minutes in listOf("90", 1.5)) {
+            val refused = put("$path/reports/${UUID.randomUUID()}", used + ("minutes" to minutes), 400)
+            assertEquals("Informe quanto tempo levou em minutos inteiros.", refused["error"].stringValue())
+        }
+        val untouched = get("$path/execution")
+        assertEquals(0, untouched["reports"].size())
+        assertEquals("0", untouched["materials"].single()["consumed"].asString())
+        assertEquals(0, events.stream(StageReported::class.java).count())
+        val typed = put("$path/reports/${UUID.randomUUID()}", used + ("minutes" to 90))["reports"].single()
+        assertEquals(listOf(90, true), listOf(typed["workedMinutes"].intValue(), typed["workedTyped"].booleanValue()))
+        assertFalse(typed.has("startedAt"), typed.toString())
+    }
+
+    /** O tempo gravado volta igual na execução da OS e no histórico de apontamentos: o medido com o início, o informado sem. */
+    @Test fun theWorkedTimeComesBackInTheExecutionAndInTheHistory() {
+        val path = "$base/${releasedOrder()}"
+        clock.at(eightTwelve)
+        put("$path/stage-starts/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0))
+        clock.at(eightTwelve.plus(85, ChronoUnit.MINUTES))
+        val measured = UUID.randomUUID()
+        put("$path/reports/$measured", cutStage)
+        val typed = UUID.randomUUID()
+        put("$path/reports/$typed", cutStage + ("minutes" to 90))
+        fun JsonNode.time() = listOf("startedAt", "workedMinutes", "workedTyped").map { this[it]?.asString() }
+        val expected = mapOf("$typed" to listOf(null, "90", "true"), "$measured" to listOf("2026-12-17T11:12:00Z", "85", null))
+        assertEquals(expected, get("$path/execution")["reports"].values().associate { it["requestId"].stringValue() to it.time() })
+        val history = get("$base/reports").values().filter { it["requestId"].stringValue() in expected }
+        assertEquals(expected, history.associate { it["requestId"].stringValue() to it.time() })
+    }
+
+    /**
+     * Foco 1: o relógio conta só no horário das equipes do setor da etapa, na hora da fábrica. Iniciou às 16h10, turno das 7h às
+     * 17h com almoço das 11h30 às 13h, apontou no dia seguinte às 9h15: 50 + 135 min, nunca 17 h 05.
+     */
+    @Test fun theClockCountsOnlyTheShiftsOfTheStageSector() {
+        db.update("insert into sector(plant_id,id,name) values(?,'cut','Corte')", plant)
+        val zone = ZoneId.of("America/Sao_Paulo")
+        val day = LocalDate.now(zone).minusDays(2)
+        val shift = mapOf("days" to (1..7).toList(), "start" to "07:00", "end" to "17:00", "breakMinutes" to 90, "breakStart" to "11:30")
+        val team = UUID.randomUUID()
+        val schedule = mapOf("since" to "${day.minusDays(1)}", "stations" to 1, "shifts" to listOf(shift))
+        mvc.post("/api/units/$plant/user-administration/teams") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(mapOf("id" to team, "name" to "Turno $team", "sectorId" to "cut", "schedule" to schedule))
+        }.andExpect { status { isOk() } }
+        val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte", "cut")))), emptyList())
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+        val path = "$base/${UUID.randomUUID()}"
+        put(path, command(kits = 10))
+        put("$path/release")
+        clock.at(day.atTime(16, 10).atZone(zone).toInstant())
+        put("$path/stage-starts/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0))
+        clock.at(day.plusDays(1).atTime(9, 15).atZone(zone).toInstant())
+        assertEquals(185, put("$path/reports/${UUID.randomUUID()}", cutStage)["reports"].single()["workedMinutes"].intValue())
+    }
+
     @Test fun previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep() {
         val secondPiece = item(Kind.PART, "Eixo")
         val draft = sheets.create(
@@ -661,7 +784,7 @@ class ProductionOrderTest @Autowired constructor(
         }
         val event = "$path/reports/" + UUID.randomUUID()
         fun report(step: Int = 0, code: Int, consume: Boolean = false) {
-            val body = mutableMapOf<String, Any>("pieceIndex" to 0, "stepIndex" to step, "quantity" to 1)
+            val body = mutableMapOf<String, Any>("pieceIndex" to 0, "stepIndex" to step, "quantity" to 1, TOOK)
             // Economia: o operador do setor só informa o material previsto na etapa; a placa é da OS inteira.
             if (consume) body["consumption"] = listOf(mapOf("materialId" to plates, "quantity" to "1"))
             put(event, body, code, operator)
@@ -758,19 +881,19 @@ class ProductionOrderTest @Autowired constructor(
         assertFalse(whole.contains("55,90") || whole.contains("Comissão"), whole)
         assertFalse(get("$path/execution", actor = operator).toString().contains("55,90"))
         val key = UUID.randomUUID()
-        put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1), 403, operator)
+        put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1, TOOK), 403, operator)
         db.update(
             "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,'board.open','assembly','allow')",
             plant,
             member,
         )
-        put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1), 403, operator)
+        put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1, TOOK), 403, operator)
         // Com a Montagem à vista, o preço do Corte fica só no cartão do Corte.
         val steps = get("$base/kanban", actor = operator).single()["pieces"][0]["steps"].values().associateBy { it["name"].stringValue() }
         assertTrue(steps.getValue("Corte")["fields"].toString().contains("55,90"))
         assertFalse(steps.getValue("Montagem").toString().contains("55,90"))
         db.update("delete from person_rule where plant_id=? and account_id=? and sector_id='assembly'", plant, member)
-        val result = put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1), 200, operator)
+        val result = put("$path/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, TOOK), 200, operator)
         assertFalse(result["reports"].single().has("actor"))
         val preview = get("/api/units/$plant/user-administration/people/$member/preview")
         assertTrue(preview["available"].booleanValue())
@@ -780,7 +903,7 @@ class ProductionOrderTest @Autowired constructor(
         db.update("delete from person_rule where plant_id=? and account_id=? and permission_key='board.open'", plant, member)
         get("$base/kanban", 403, operator)
         get("$path/execution?view=board", 403, operator)
-        put("$path/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1), 403, operator)
+        put("$path/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, TOOK), 403, operator)
         assertFalse(get("/api/units/$plant/user-administration/people/$member/preview")["available"].booleanValue())
         assertFalse(get(path, actor = operator).toString().contains("Montagem"))
     }
@@ -1299,6 +1422,7 @@ class ProductionOrderTest @Autowired constructor(
             "stepIndex" to 0,
             "quantity" to 60,
             "consumption" to mapOf("materialId" to white, "quantity" to "12"),
+            TOOK,
         )
         val execution = put(url, cut)
         balances(white, "88", "18", "70")
@@ -3827,11 +3951,13 @@ class ProductionOrderTest @Autowired constructor(
         }
     }
 
+    /** O apontamento de quem não iniciou a etapa: leva quanto tempo levou (início e fim da tarefa). */
     private fun work(piece: Int = 0, step: Int = 0, quantity: Int = 1, material: UUID? = null, used: String = "1") = mapOf(
         "pieceIndex" to piece,
         "stepIndex" to step,
         "quantity" to quantity,
         "consumption" to material?.let { mapOf("materialId" to it, "quantity" to used) },
+        TOOK,
     )
 
     @Test fun reportsOnlyAvailablePiecesInTheirPublishedRoute() {
@@ -4013,7 +4139,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/release")
         val report = UUID.randomUUID()
         val plateUse = listOf(mapOf("materialId" to plates, "quantity" to "20"))
-        put("$path/reports/$report", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4, "consumption" to plateUse))
+        put("$path/reports/$report", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4, "consumption" to plateUse, TOOK))
         balances(plates, "-1", "0", "-1")
         assertTrue(negative.alerts(PlantId(plant)).any { it.materialId == plates })
         val reversal = "$path/report-reversals/${UUID.randomUUID()}"
@@ -4249,7 +4375,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/release")
         val used = UUID.randomUUID()
         val plateUse = listOf(mapOf("materialId" to plates, "quantity" to "2"))
-        put("$path/reports/$used", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, "consumption" to plateUse))
+        put("$path/reports/$used", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, "consumption" to plateUse, TOOK))
         balances(plates, "98", "1", "97")
         val twice = List(2) { "$path/report-reversals/${UUID.randomUUID()}" to mapOf("reportId" to used) }
         assertEquals(listOf(200, 409), raced(*twice.toTypedArray()))

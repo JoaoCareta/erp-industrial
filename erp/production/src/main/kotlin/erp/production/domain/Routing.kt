@@ -272,13 +272,13 @@ object RoutingProgress {
 
     /**
      * O apontamento gravado [recorded] tem as mesmas peças, o mesmo excedente e o mesmo consumo real do [command]; [earlier] veio
-     * antes dele.
+     * antes dele. O tempo não conta: depois que o apontamento consumiu o início, a repetição chega sem o tempo e devolve o gravado.
      */
     private fun sameReport(order: ProductionOrder, earlier: List<StageReport>, recorded: StageReport, command: StageCommand): Boolean {
         val same = with(recorded) {
             StageCommand(pieceIndex, stepIndex, quantity, lost = lost, excess = excess, excessLost = excessLost, excessTo = excessTo)
         }
-        if (same != command.copy(consumption = emptyList(), adjustment = null)) return false
+        if (same != command.copy(consumption = emptyList(), adjustment = null, typedMinutes = null)) return false
         val actual = ReportMaterials.of(order, earlier, command).map { Consumption(it.materialId, it.actual) }
         return ReportMaterials.used(actual) == ReportMaterials.used(recorded.consumption)
     }

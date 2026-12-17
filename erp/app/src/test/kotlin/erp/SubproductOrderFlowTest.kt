@@ -231,7 +231,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
-        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4)))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4, TOOK)))
         val costs = "$units/costs/internal-orders/$id"
         val suggestion = read(costs)["suggestion"]
         ok(put("$costs/estimate", listOf("unitCost", "source").associateWith { suggestion[it].stringValue() }))
@@ -265,7 +265,8 @@ class SubproductOrderFlowTest @Autowired constructor(
         }
         assertEquals(listOf(listOf("$second", "2", "draft", "2"), listOf("$first", "6", "released", "6")), listed())
         assertTrue(read(open).values().all { it["number"].asLong() > 0 })
-        ok(put("$orders/$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 5, "lost" to 1)))
+        val cut = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 5, "lost" to 1, TOOK)
+        ok(put("$orders/$first/reports/${UUID.randomUUID()}", cut))
         ok(put("$units/costs/internal-orders/$first/estimate", mapOf("unitCost" to "10", "source" to "Ensaio")))
         ok(put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 3, "lost" to 0)))
         assertEquals(listOf(listOf("$second", "2", "draft", "2"), listOf("$first", "6", "released", "2")), listed())
@@ -290,7 +291,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         assertTrue(read("$orders/$id/execution")["subproduct"].booleanValue())
         fun report(step: Int, excessTo: String) = put(
             "$orders/$id/reports/${UUID.randomUUID()}",
-            mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 4, "excess" to 2, "excessTo" to excessTo),
+            mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 4, "excess" to 2, "excessTo" to excessTo, TOOK),
         )
         val refused = report(0, "stock")
         assertEquals(409, refused.status)
@@ -318,7 +319,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
-        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1)))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1, TOOK)))
         val receipts = "$orders/$id/finished-receipts"
         assertEquals(listOf(true, 3), read(receipts).let { listOf(it["estimateMissing"].booleanValue(), it["remaining"].intValue()) })
         ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "10", "source" to "Ensaio")))
@@ -344,7 +345,7 @@ class SubproductOrderFlowTest @Autowired constructor(
             fields.map { field -> rows.sumOf { it[field].longValue() } }
         }
         val before = totals()
-        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1)))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1, TOOK)))
         assertEquals(listOf(3L, 1L, 30L, 0L), totals().zip(before) { after, earlier -> after - earlier })
     }
 
@@ -361,7 +362,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
-        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 2)))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 2, TOOK)))
         val steps = read("$orders/$id/execution")["pieces"].single()["steps"].values()
         assertEquals(
             listOf(listOf("Placa crua"), listOf("Tinta branca")),
@@ -388,7 +389,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         stockOf(raw, plate, "10")
         stockOf(paint, liter, "0.04")
         ok(put("$orders/$id/release"))
-        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 9, "lost" to 1)))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 9, "lost" to 1, TOOK)))
         val used = read("$orders/$id/execution")["materials"].rows("name", "consumed", "remaining").last()
         assertEquals(listOf("Tinta branca", "0.037037", "0"), used)
     }
@@ -422,7 +423,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
-        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1)))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1, TOOK)))
         ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "49.10", "source" to "Ficha do subproduto V1")))
         val pcp = person("PCP", "orders.open", "orders.close")
         assertEquals(403, mvc.get("$orders/$id/closure-cost") { with(pcp) }.andReturn().response.status)

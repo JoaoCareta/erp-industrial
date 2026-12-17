@@ -206,7 +206,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         command: StageCommand,
         materials: List<ReportMaterial>,
         at: LocalDateTime,
-        worked: Worked?,
+        worked: Worked,
     ) {
         val plant = access.plant
         db.update(
@@ -215,7 +215,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             worked_typed) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, order, request, command.pieceIndex, command.stepIndex, command.quantity, command.lost,
             command.excess, command.excessLost, command.excessTo?.key, access.actorName, access.actor.issuer, access.actor.subject, at,
-            worked?.startedAt, worked?.minutes, worked?.typed ?: false,
+            worked.startedAt, worked.minutes, worked.typed,
         )
         db.batchUpdate(
             """insert into production_report_material(plant_id, order_id, request_id, material_id, planned, actual, unit_cost)

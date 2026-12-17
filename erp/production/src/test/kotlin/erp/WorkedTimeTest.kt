@@ -1,19 +1,28 @@
 package erp
 
 import erp.access.api.WorkWindow
+import erp.production.api.OrderPiece
+import erp.production.domain.ProductionOrder
+import erp.production.domain.StageCommand
+import erp.production.domain.StageStart
 import erp.production.domain.WORKED_MINUTES_MAX
 import erp.production.domain.Worked
 import erp.production.domain.WorkedTime
+import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.UUID
 
 /** A regra do tempo trabalhado: o relógio cortado pelos trechos do setor, o tempo informado e a correção. */
 @Tag("unit")
@@ -117,5 +126,100 @@ class WorkedTimeTest {
         rejects("Informe um tempo de 1 min a 99 h 59") { WorkedTime.corrected(WORKED_MINUTES_MAX + 1) }
         assertEquals(1L, WorkedTime.corrected(1))
         assertEquals(5999L, WorkedTime.corrected(WORKED_MINUTES_MAX))
+    }
+
+    private val released = Instant.parse("2026-12-14T10:00:00Z")
+    private val order = ProductionOrder(
+        UUID.randomUUID(), 7, UUID.randomUUID(), "CR1", "Carrinho", 1, 10, released, released,
+        listOf(OrderPiece("Roda", 4, listOf(RouteStep("Corte", "cut"), RouteStep("Pintura")))),
+        emptyList(),
+        productSteps = listOf(RouteStep("Embalagem", "pack")),
+    )
+    private val ana = Actor("realm", "ana")
+    private val bia = Actor("realm", "bia")
+
+    private fun start(piece: Int, step: Int, since: LocalDateTime, who: Actor = ana) =
+        StageStart(UUID.randomUUID(), piece, step, who, who.subject, since)
+
+    /** O fechamento do apontamento de Ana, com os trechos [windows] e a lista dos pedidos de trechos que ele fez. */
+    private fun close(
+        open: List<StageStart>,
+        command: StageCommand,
+        at: LocalDateTime,
+        zone: ZoneId = utc,
+        windows: Map<LocalDate, List<WorkWindow>> = emptyMap(),
+    ): Triple<StageStart?, Worked, List<Triple<String, LocalDate, LocalDate>>> {
+        val asked = mutableListOf<Triple<String, LocalDate, LocalDate>>()
+        val (start, worked) = WorkedTime.close(order, open, ana, command, at, zone) { sector, from, until ->
+            asked += Triple(sector, from, until)
+            windows
+        }
+        return Triple(start, worked, asked)
+    }
+
+    /** Foco 4: só o início de quem aponta, naquela peça e etapa, fecha; o de outra pessoa ou de outra etapa fica aberto. */
+    @Test
+    fun theReportClosesOnlyTheStartOfWhoReportsInThatStage() {
+        val since = at(monday, 8, 12)
+        val mine = start(0, 0, since)
+        val others = listOf(start(0, 0, since.minusHours(1), bia), start(0, 1, since.minusHours(1)), start(1, 0, since.minusHours(1)))
+
+        val (closed, worked, asked) = close(others + mine, StageCommand(0, 0, 1, typedMinutes = 5000), at(monday, 9, 37))
+
+        assertEquals(mine, closed)
+        assertEquals(Worked(since, 85L, false), worked)
+        assertEquals(listOf(Triple("cut", monday, monday)), asked)
+    }
+
+    /** Foco 1: das 16h10 às 9h15 do dia seguinte, no turno das 7h às 17h com almoço, só os trechos do setor da etapa contam. */
+    @Test
+    fun theClockCountsOnlyTheShiftsOfTheStageSector() {
+        val day = listOf(WorkWindow(LocalTime.of(7, 0), LocalTime.of(11, 30)), WorkWindow(LocalTime.of(13, 0), LocalTime.of(17, 0)))
+        val since = LocalDateTime.of(2026, 12, 14, 19, 10)
+
+        val windows = mapOf(monday to day, tuesday to day)
+
+        val report = LocalDateTime.of(2026, 12, 15, 12, 15)
+
+        val (_, worked, asked) = close(listOf(start(0, 0, since)), StageCommand(0, 0, 1), report, saoPaulo, windows)
+
+        assertEquals(Worked(since, 185L, false), worked)
+        assertEquals(listOf(Triple("cut", monday, tuesday)), asked)
+    }
+
+    /** Os dias dos trechos são os da fábrica: 1h UTC de terça ainda é segunda em São Paulo. */
+    @Test
+    fun theShiftsAreAskedFromTheFactoryDays() {
+        val (_, _, asked) = close(
+            listOf(start(1, 0, LocalDateTime.of(2026, 12, 15, 1, 0))),
+            StageCommand(1, 0, 1),
+            LocalDateTime.of(2026, 12, 16, 2, 0),
+            saoPaulo,
+        )
+
+        assertEquals(listOf(Triple("pack", monday, tuesday)), asked)
+    }
+
+    @Test
+    fun aStageWithoutSectorCountsTheWholeClock() {
+        val since = at(monday, 22)
+
+        val (_, worked, asked) = close(listOf(start(0, 1, since)), StageCommand(0, 1, 1), at(tuesday, 2, 30))
+
+        assertEquals(Worked(since, 270L, false), worked)
+        assertEquals(emptyList<Triple<String, LocalDate, LocalDate>>(), asked)
+    }
+
+    /** Sem início de Ana na etapa, vale o tempo informado e o horário do setor nem é lido. */
+    @Test
+    fun withoutItsOwnStartTheReportTakesTheTypedTime() {
+        val open = listOf(start(0, 0, at(monday, 8), bia))
+
+        val (closed, worked, asked) = close(open, StageCommand(0, 0, 1, typedMinutes = 90), at(monday, 10))
+
+        assertNull(closed)
+        assertEquals(Worked(null, 90L, true), worked)
+        assertEquals(emptyList<Triple<String, LocalDate, LocalDate>>(), asked)
+        rejects("Informe quanto tempo levou") { close(open, StageCommand(0, 0, 1), at(monday, 10)) }
     }
 }

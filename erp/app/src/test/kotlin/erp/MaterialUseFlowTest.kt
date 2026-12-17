@@ -141,6 +141,7 @@ class MaterialUseFlowTest @Autowired constructor(
             "stepIndex" to step,
             "quantity" to done,
             "consumption" to adjustment?.let { (material, quantity) -> mapOf("materialId" to material.id, "quantity" to quantity) },
+            TOOK,
         ),
     )
 
@@ -306,7 +307,7 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("10", "-0.5", "9.5"), listOf("automatic", "adjusted", "consumed").map { glueUse[it].stringValue() })
         val key = "$order/reports/${UUID.randomUUID()}"
         val legacy = mapOf("materialId" to glue.id, "quantity" to "1")
-        repeat(2) { ok(put(key, mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1, "consumption" to legacy))) }
+        repeat(2) { ok(put(key, mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1, "consumption" to legacy, TOOK))) }
         assertEquals(listOf("39", "39", "0"), balance(glue))
     }
 
@@ -340,6 +341,7 @@ class MaterialUseFlowTest @Autowired constructor(
             "stepIndex" to step,
             "quantity" to done,
             "consumption" to used.map { (material, quantity) -> mapOf("materialId" to material.id, "quantity" to quantity) },
+            TOOK,
         ),
     )
 
@@ -535,7 +537,7 @@ class MaterialUseFlowTest @Autowired constructor(
         ok(report(order, 0, 0, 5))
         ok(report(order, 0, 1, 5))
         val houses = UUID.randomUUID()
-        ok(put("$order/reports/$houses", mapOf("pieceIndex" to 1, "stepIndex" to 0, "quantity" to 10)))
+        ok(put("$order/reports/$houses", mapOf("pieceIndex" to 1, "stepIndex" to 0, "quantity" to 10, TOOK)))
         assertEquals(listOf("90", "0", "90"), balance(carton))
         ok(put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to houses)))
         assertEquals(listOf("95", "5", "90"), balance(carton))
@@ -545,7 +547,7 @@ class MaterialUseFlowTest @Autowired constructor(
 
     /** Aponta com chave conhecida, para estornar depois. */
     private fun reported(order: String, piece: Int, step: Int, done: Int): UUID = UUID.randomUUID().also {
-        ok(put("$order/reports/$it", mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done)))
+        ok(put("$order/reports/$it", mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done, TOOK)))
     }
 
     private fun reversal(order: String, report: UUID) = put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))

@@ -149,7 +149,7 @@ interface StageReports {
 
     fun reverse(plant: PlantId, order: UUID, request: UUID, report: UUID, actor: Actor, actorName: String, at: LocalDateTime)
 
-    /** Grava o apontamento na unidade de [access], assinado por quem aponta, com o [worked] dele; nulo grava sem tempo. */
+    /** Grava o apontamento na unidade de [access], assinado por quem aponta, com o tempo [worked] dele. */
     fun insert(
         access: PlantAccess,
         order: UUID,
@@ -157,7 +157,7 @@ interface StageReports {
         command: StageCommand,
         materials: List<ReportMaterial>,
         at: LocalDateTime,
-        worked: Worked?,
+        worked: Worked,
     )
 
     /** Grava a correção de [minutes] do apontamento [report]; falso quando a chave [request] já foi usada. */
