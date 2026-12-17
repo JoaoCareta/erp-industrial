@@ -1,6 +1,6 @@
 # 0021: a produtividade compara os minutos da ficha com as horas das equipes
 
-Data: 15/12/2026. Situação: aceita.
+Data: 15/12/2026. Situação: aceita; revista pela [0026](0026-inicio-e-fim-da-tarefa.md) quanto ao tempo por apontamento.
 
 ## Contexto
 

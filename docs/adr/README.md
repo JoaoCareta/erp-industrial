@@ -29,6 +29,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0023](0023-corte-a-laser-deixa-de-ser-regra-do-sistema.md) | O corte a laser deixa de ser regra do sistema: sai o bloco fixo, a ficha antiga é lida pelos campos do cliente e o corpo gravado não muda |
 | [0024](0024-produtividade-por-funcionario.md) | A produtividade de cada pessoa soma os apontamentos da conta dela, com o setor da etapa; ver nomes é permissão própria e não há porcentagem por pessoa |
 | [0025](0025-fato-sem-consumidor-fica-na-aplicacao.md) | O fato que só o próprio contexto publica e nenhum outro consome fica na `application`; vai para o `-api` quando outro contexto passar a escutá-lo |
+| [0026](0026-inicio-e-fim-da-tarefa.md) | O operador inicia a etapa no Kanban e o apontamento grava os minutos, só no horário da equipe do setor; quem esqueceu informa o tempo, só o administrador corrige e a eficiência da pessoa é o tempo da ficha sobre o medido |
 
 ## Formato
 
