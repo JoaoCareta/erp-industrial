@@ -16,17 +16,15 @@ data class StageStart(val id: UUID, val pieceIndex: Int, val stepIndex: Int, val
 object StageStartRules {
     /**
      * Valida o início [start] contra o andamento [progress] da [order] e os inícios [open] dela. Falso, sem recusar, na
-     * repetição da chave ou quando a pessoa já tem início na etapa: vale o primeiro. A etapa aceita início quando aceitaria
-     * apontamento: tem peças do lote ou excedente disponíveis, ou é a primeira etapa de uma peça, onde o excedente nasce
-     * ([ExcessRules]).
+     * repetição da chave ou quando a pessoa já tem início na etapa: vale o primeiro. A etapa aceita início quando tem peças
+     * do lote ou excedente disponíveis, em qualquer etapa: sem elas a tela não oferece apontamento e o início ficaria preso.
      */
     fun acceptsStart(order: ProductionOrder, progress: Execution, open: List<StageStart>, start: StageStart): Boolean {
         if (open.any { it.id == start.id || it.actor == start.actor && it.sameStage(start) }) return false
         ensureNoConflict(order.closedAt == null) { "OS encerrada" }
         val piece = progress.pieces.find { it.pieceIndex == start.pieceIndex }
         val step = ensureNotNull(piece?.steps?.find { it.stepIndex == start.stepIndex }) { "Etapa ausente no roteiro da peça" }
-        val excessBorn = piece?.product == false && start.stepIndex == 0
-        ensureNoConflict(!step.available.isZero || !step.excess.isZero || excessBorn) { "Não há peças para iniciar nesta etapa" }
+        ensureNoConflict(!step.available.isZero || !step.excess.isZero) { "Não há peças para iniciar nesta etapa" }
         return true
     }
 

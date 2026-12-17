@@ -55,14 +55,16 @@ class StageStartsTest {
         on: ProductionOrder = order,
     ) = StageStartRules.acceptsStart(on, RoutingProgress.of(on, reports), open, start)
 
-    /** A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente, ou é o corte, onde o excedente nasce. */
+    /** A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente; a primeira etapa zerada também recusa. */
     @Test fun aStageWithoutPiecesCannotStart() {
         val empty = assertThrows<DomainError.Conflict> { accepts(start(0, 1)) }
         assertEquals("Não há peças para iniciar nesta etapa", empty.message)
         assertThrows<DomainError.Conflict> { accepts(start(1, 0)) }
         assertTrue(accepts(start(0, 0)))
         val cut = listOf(report(0, 40, excess = 5))
-        assertTrue(accepts(start(0, 0), cut))
+        val spent = assertThrows<DomainError.Conflict> { accepts(start(0, 0), cut) }
+        assertEquals("Não há peças para iniciar nesta etapa", spent.message)
+        assertThrows<DomainError.Conflict> { accepts(start(0, 0), listOf(report(0, 40))) }
         assertTrue(accepts(start(0, 1), cut))
         assertTrue(accepts(start(0, 1), cut + report(1, 40)))
         assertThrows<DomainError.Conflict> { accepts(start(0, 1), cut + report(1, 40, excess = 5)) }
@@ -81,7 +83,7 @@ class StageStartsTest {
         assertFalse(accepts(first.copy(stepIndex = 1), open = listOf(first)))
         assertFalse(accepts(start(0, 0), open = listOf(first)))
         assertTrue(accepts(start(0, 0, bia), open = listOf(first)))
-        assertTrue(accepts(start(0, 0), listOf(report(0, 40)), open = listOf(start(0, 1), start(1, 0))))
+        assertTrue(accepts(start(0, 0), emptyList(), open = listOf(start(0, 1), start(1, 0))))
         val closed = order.copy(closedAt = now)
         assertFalse(accepts(first, open = listOf(first), on = closed))
         assertTrue(StageStartRules.cancels(listOf(first), first.id, ana))
