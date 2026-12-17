@@ -306,7 +306,7 @@ class PortContractTest @Autowired constructor(
         assertTrue(hours.minutes(plant, day, day).isEmpty())
     }
 
-    /** O setor sem horário em equipe nenhuma não tem trecho de trabalho: a Produção não conta tempo, e pede o tempo informado. */
+    /** O setor sem horário em equipe nenhuma não tem trecho de trabalho: a Produção conta o relógio inteiro. */
     @Test fun aSectorWithoutScheduleHasNoWindows() {
         val day = LocalDate.of(2026, 12, 7)
         assertEquals(emptyMap<LocalDate, List<WorkWindow>>(), shifts.windows(plant, "corte", day, day))

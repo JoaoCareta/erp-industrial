@@ -34,7 +34,11 @@ fun interface SectorHours {
 /** Um trecho de trabalho num dia, na hora da fábrica. */
 data class WorkWindow(val start: LocalTime, val end: LocalTime)
 
-/** Os trechos das equipes do setor em cada dia, pelo horário que valia no dia; setor sem horário em dia nenhum: mapa vazio. */
+/**
+ * Os trechos das equipes do setor em cada dia, pelo horário que valia no dia. O dia de folga (ou com horário em vigor mas sem
+ * trecho) vai com lista vazia; o dia sem horário em vigor, ou ausente, também é folga. Setor sem horário em dia nenhum do
+ * período: mapa vazio.
+ */
 fun interface SectorShifts {
     fun windows(plant: PlantId, sectorId: String, from: LocalDate, until: LocalDate): Map<LocalDate, List<WorkWindow>>
 }

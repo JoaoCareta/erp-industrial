@@ -23,7 +23,8 @@ class TeamSchedules(
     private val schedules: TeamScheduleRepository,
     private val directory: PlantDirectory,
     private val sectors: PlantSectors,
-) : SectorHours, SectorShifts {
+) : SectorHours,
+    SectorShifts {
     fun validate(plant: PlantId, input: TeamInput) = input.validateSchedule(directory.today(plant))
 
     fun save(plant: PlantId, team: UUID, input: TeamInput, existing: AdminTeam?) {
@@ -44,5 +45,9 @@ class TeamSchedules(
     }
 
     override fun windows(plant: PlantId, sectorId: String, from: LocalDate, until: LocalDate): Map<LocalDate, List<WorkWindow>> =
-        if (sectors.sectors(plant).none { it.id == sectorId }) emptyMap() else sectorWindows(schedules.startedUntil(plant, until), sectorId, from, until)
+        if (sectors.sectors(plant).none { it.id == sectorId }) {
+            emptyMap()
+        } else {
+            sectorWindows(schedules.startedUntil(plant, until), sectorId, from, until)
+        }
 }

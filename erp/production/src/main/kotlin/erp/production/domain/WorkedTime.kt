@@ -20,8 +20,8 @@ data class Worked(val startedAt: LocalDateTime?, val minutes: Long, val typed: B
 /** O tempo trabalhado de uma etapa: o relógio entre o início e o apontamento, só dentro do horário do setor, ou o tempo informado. */
 object WorkedTime {
     /**
-     * Minutos de [from] a [to] (hora da fábrica) dentro dos trechos de cada dia; trechos sobrepostos contam uma vez; sem trecho
-     * em dia nenhum ([windows] vazio), o relógio inteiro.
+     * Minutos de [from] a [to] (hora da fábrica) dentro dos trechos de cada dia; trechos sobrepostos contam uma vez. [windows]
+     * vazio é setor sem horário: vale o relógio inteiro. Com horário, o dia ausente do mapa ou com lista vazia é folga e conta 0.
      */
     fun clipped(from: LocalDateTime, to: LocalDateTime, windows: Map<LocalDate, List<WorkWindow>>): Long {
         if (windows.isEmpty()) return to.minuteOfEpoch() - from.minuteOfEpoch()

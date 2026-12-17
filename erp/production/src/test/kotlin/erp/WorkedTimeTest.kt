@@ -60,6 +60,14 @@ class WorkedTimeTest {
     }
 
     @Test
+    fun aWeekendInASectorWithScheduleCountsNothing() {
+        val saturday = LocalDate.of(2026, 12, 19)
+        val windows = mapOf(saturday to emptyList<WorkWindow>(), saturday.plusDays(1) to emptyList())
+
+        assertEquals(0L, WorkedTime.clipped(at(saturday, 10), at(saturday.plusDays(1), 15), windows))
+    }
+
+    @Test
     fun aSectorWithoutScheduleCountsTheWholeClock() {
         assertEquals(270L, WorkedTime.clipped(at(monday, 22), at(tuesday, 2, 30), emptyMap()))
     }

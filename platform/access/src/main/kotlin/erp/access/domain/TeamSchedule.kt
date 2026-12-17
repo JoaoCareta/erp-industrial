@@ -101,16 +101,19 @@ fun sectorMinutes(schedules: List<SectorSchedule>, from: LocalDate, until: Local
 }
 
 /**
- * Os trechos de trabalho do setor em cada dia do período, pelo horário que valia no dia nas equipes que eram dele; a folga não tem
- * trecho, e o setor sem horário no período dá mapa vazio. Equipes com trechos que se cruzam vão como estão, em ordem de entrada.
+ * Os trechos de trabalho do setor em cada dia do período, pelo horário que valia no dia nas equipes que eram dele. O dia em que
+ * alguma equipe do setor tinha horário em vigor está no mapa; a folga vai com lista vazia. Os dias sem horário em vigor (antes do
+ * primeiro) ficam fora, e o setor sem horário em dia nenhum do período dá mapa vazio. Equipes com trechos que se cruzam vão como
+ * estão, em ordem de entrada.
  */
 fun sectorWindows(schedules: List<SectorSchedule>, sectorId: String, from: LocalDate, until: LocalDate): Map<LocalDate, List<WorkWindow>> {
     val teams = schedules.groupBy { it.team }.values
-    return from.datesUntil(until.plusDays(1)).toList().associateWith { day ->
-        teams.mapNotNull { it.inForceOn(day) }.filter { it.sectorId == sectorId }
-            .flatMap { team -> team.schedule.shifts.filter { day.dayOfWeek.value in it.days }.flatMap(Shift::windows) }
+    return from.datesUntil(until.plusDays(1)).toList().mapNotNull { day ->
+        val inForce = teams.mapNotNull { it.inForceOn(day) }.filter { it.sectorId == sectorId }
+        if (inForce.isEmpty()) return@mapNotNull null
+        day to inForce.flatMap { team -> team.schedule.shifts.filter { day.dayOfWeek.value in it.days }.flatMap(Shift::windows) }
             .sortedWith(compareBy({ it.start }, { it.end }))
-    }.filterValues { it.isNotEmpty() }
+    }.toMap()
 }
 
 private fun List<SectorSchedule>.inForceOn(day: LocalDate): SectorSchedule? =

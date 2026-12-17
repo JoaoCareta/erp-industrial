@@ -62,7 +62,8 @@ class TeamScheduleTest {
     }
 
     @Test fun theScheduleIsAcceptedUpToItsLimits() {
-        val full = schedule(shift(setOf(1), "00:00", "23:59", 0), shift(setOf(7), "07:00", "07:02", 1, "07:01"), since = today, stations = 999)
+        val shifts = arrayOf(shift(setOf(1), "00:00", "23:59", 0), shift(setOf(7), "07:00", "07:02", 1, "07:01"))
+        val full = schedule(*shifts, since = today, stations = 999)
         input(full).validateSchedule(today)
         input(schedule()).validateSchedule(today)
         input(null).validateSchedule(today)
@@ -206,9 +207,19 @@ class TeamScheduleTest {
                 monday to listOf(window("06:00", "14:00"), window("07:00", "17:00")),
                 tuesday to listOf(window("07:00", "11:30"), window("13:00", "17:00")),
                 monday.plusDays(2) to listOf(window("06:00", "14:00")),
+                monday.plusDays(3) to emptyList(),
             ),
             sectorWindows(history, "corte", monday, monday.plusDays(3)),
         )
         assertEquals(emptyMap<LocalDate, List<WorkWindow>>(), sectorWindows(history, "lixa", monday, monday.plusDays(3)))
+    }
+
+    @Test fun aDayOffInASectorWithScheduleHasAnEmptyListAndDaysBeforeTheFirstScheduleAreOut() {
+        val history = listOf(SectorSchedule(team, "corte", schedule(shift(setOf(1)), since = monday)))
+        val sunday = monday.minusDays(1)
+        assertEquals(
+            mapOf(monday to listOf(window("07:00", "11:30"), window("13:00", "17:00")), monday.plusDays(1) to emptyList()),
+            sectorWindows(history, "corte", sunday, monday.plusDays(1)),
+        )
     }
 }
