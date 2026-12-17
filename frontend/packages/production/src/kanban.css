@@ -283,8 +283,14 @@
   color: var(--muted);
   font-size: 0.85rem;
 }
-/* O "Quanto tempo levou" fica na linha das peças, como mais um campo, sem o cartão do fieldset. */
+/* O "Quanto tempo levou" fica na linha das peças, como mais um campo, sem o cartão do fieldset. Os campos ficam com espaço
+   entre si: o formulário zera a margem dos rótulos e, sem o espaço, o "h" encosta no campo dos minutos (no celular, os dois
+   quebram de linha). */
 .typed-time {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+  row-gap: 0.4rem;
   margin: 0;
   padding: 0;
   border: 0;
@@ -296,15 +302,9 @@
   font-size: 0.9rem;
   font-weight: inherit;
 }
-/* O formulário zera a margem dos rótulos: sem esta, o "h" encosta no campo dos minutos (no celular, os dois quebram de linha). */
-.typed-time {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 1.25rem;
-  row-gap: 0.4rem;
-}
 .typed-time p {
   flex-basis: 100%;
+  margin: 0 0 0.3rem;
 }
 .typed-time label {
   margin: 0;
@@ -335,9 +335,6 @@
 }
 .worked-cell .typed-time span {
   white-space: nowrap;
-}
-.typed-time p {
-  margin: 0 0 0.3rem;
 }
 .work-event .event-time {
   grid-column: 1/-1;

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { quiet } from "@erp/shared/ui/forms";
 import { NO_TIME, WORKED_MINUTES_MAX, typedMinutes } from "../domain/starts";
@@ -22,15 +22,16 @@ export function useTypedTime(started: boolean) {
  * enquanto se digita e o navegador não abre a bolha dele; o vazio recusa ao registrar, sem ir ao servidor.
  */
 export function TypedTime({ time, change, worked, asked }: Readonly<ReturnType<typeof useTypedTime>>) {
+  const hoursId = useId();
   if (worked === undefined) return null;
   const refusal = typeof worked === "string" && (worked !== NO_TIME || asked) ? worked : "";
   const shared = { "aria-invalid": !!refusal || undefined, onInvalid: quiet(!!refusal) };
   return (
     <fieldset className="typed-time">
       <legend>Quanto tempo levou</legend>
-      <label>
+      <label htmlFor={hoursId}>
         <span>
-          <AmountInput {...shared} value={time.hours} onValue={(hours) => change({ ...time, hours })} /> h
+          <AmountInput {...shared} id={hoursId} value={time.hours} onValue={(hours) => change({ ...time, hours })} /> h
         </span>
       </label>
       <label>
