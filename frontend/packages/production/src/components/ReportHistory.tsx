@@ -51,8 +51,10 @@ function HistoryBody({
               <td>{lostAmount(entry)}</td>
               <td>{entry.reversed ? "Estornado" : ""}</td>
               <td>
-                {workedColumn(entry)}
-                {!entry.reversed && <WorkedCorrection entry={entry} saved={refresh} />}
+                <div className="worked-cell">
+                  <span>{workedColumn(entry)}</span>
+                  {!entry.reversed && <WorkedCorrection entry={entry} saved={refresh} />}
+                </div>
               </td>
             </tr>
           ))}
