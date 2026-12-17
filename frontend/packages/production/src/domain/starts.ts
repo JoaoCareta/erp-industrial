@@ -74,6 +74,21 @@ export function typedMinutes(hours: string, minutes: string): number | string {
   return h * HOUR_MINUTES + m;
 }
 
+/** O tempo trabalhado na tela: o `displayHours`, menos o "0 h" do zero, que aqui é "0 min". */
+export const workedTime = (minutes: number) => (minutes === 0 ? "0 min" : displayHours(minutes));
+
+/** A coluna "Tempo" do histórico de apontamentos: o tempo e de onde veio ("informado", "corrigido"), ou "—" sem tempo. */
+export function workedColumn({
+  workedMinutes,
+  workedTyped,
+  workedFixed,
+}: Pick<StageReport, "workedMinutes" | "workedTyped" | "workedFixed">) {
+  if (workedMinutes === undefined) return "—";
+  return [workedTime(workedMinutes), workedTyped && "informado", workedFixed && "corrigido"]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 type Worked = Pick<StageReport, "occurredAt" | "startedAt" | "workedMinutes" | "workedTyped" | "workedFixed">;
 
 /**
@@ -83,7 +98,7 @@ type Worked = Pick<StageReport, "occurredAt" | "startedAt" | "workedMinutes" | "
 export function workedLabel(report: Worked, timeZone: string): string {
   const { occurredAt, startedAt, workedMinutes, workedTyped, workedFixed } = report;
   if (workedMinutes === undefined) return "";
-  const time = displayHours(workedMinutes);
+  const time = workedTime(workedMinutes);
   const span = startedAt
     ? " · das " + sinceLabel(startedAt, new Date(occurredAt), timeZone) + " às " + formatTime(occurredAt, timeZone)
     : "";
@@ -98,5 +113,5 @@ export function reportedNotice(
 ): string {
   const saved = work.reports.find((report) => report.requestId === requestId);
   if (!saved?.startedAt || saved.workedTyped || saved.workedMinutes === undefined) return "Apontamento registrado.";
-  return "Apontamento registrado. Tempo medido: " + displayHours(saved.workedMinutes) + ".";
+  return "Apontamento registrado. Tempo medido: " + workedTime(saved.workedMinutes) + ".";
 }

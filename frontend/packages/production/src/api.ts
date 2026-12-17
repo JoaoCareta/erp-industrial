@@ -110,6 +110,17 @@ export const cancelStart = (api: ApiClient, orderId: string, startId: string) =>
 export const reverseReport = (api: ApiClient, orderId: string, requestId: string, reportId: string) =>
   api<Execution>(order(orderId) + "/" + urlPath("report-reversals", requestId), "PUT", { reportId });
 
+/** O administrador corrige o tempo do apontamento [reportId] para [minutes]; [requestId] torna a tentativa repetível. */
+export const correctWorked = (
+  api: ApiClient,
+  orderId: string,
+  correction: { requestId: string; reportId: string; minutes: number },
+) =>
+  api(order(orderId) + "/" + urlPath("worked-corrections", correction.requestId), "PUT", {
+    reportId: correction.reportId,
+    minutes: correction.minutes,
+  });
+
 export const receiveKits = (api: ApiClient, orderId: string, intent: ReceiptIntent) =>
   api<FinishedBalance>(productionPaths.finishedReceipts(orderId) + "/" + urlPath(intent.id), "PUT", {
     quantity: intent.quantity,

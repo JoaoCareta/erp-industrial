@@ -34,7 +34,9 @@ import {
   reportedNotice,
   runningCard,
   typedMinutes,
+  workedColumn,
   workedLabel,
+  workedTime,
 } from "../packages/production/src/domain/starts";
 import {
   closureDefaults,
@@ -927,8 +929,24 @@ describe("início e fim da tarefa", () => {
     expect(workedLabel({ ...at, startedAt: yesterday, workedMinutes: 185 }, zone)).toBe(
       "Tempo medido: 3 h 05 · das 16/12, 16:10 às 09:37",
     );
-    expect(workedLabel({ ...at, workedMinutes: 0 }, zone)).toBe("Tempo medido: 0 h");
+    expect(workedLabel({ ...at, workedMinutes: 0 }, zone)).toBe("Tempo medido: 0 min");
     expect(workedLabel(at, zone)).toBe("");
+  });
+
+  test("o zero é 0 min; o resto segue o displayHours", () => {
+    expect(workedTime(0)).toBe("0 min");
+    expect(workedTime(45)).toBe("45 min");
+    expect(workedTime(85)).toBe("1 h 25");
+  });
+
+  test("a coluna Tempo do histórico: o tempo e a origem dele, ou o traço", () => {
+    expect(workedColumn({})).toBe("—");
+    expect(workedColumn({ workedMinutes: 85 })).toBe("1 h 25");
+    expect(workedColumn({ workedMinutes: 90, workedTyped: true })).toBe("1 h 30 · informado");
+    expect(workedColumn({ workedMinutes: 0, workedFixed: true })).toBe("0 min · corrigido");
+    expect(workedColumn({ workedMinutes: 45, workedTyped: true, workedFixed: true })).toBe(
+      "45 min · informado · corrigido",
+    );
   });
 
   test("o apontamento confirmado diz o tempo medido; o informado e o sem tempo só o registro", () => {
@@ -942,6 +960,9 @@ describe("início e fim da tarefa", () => {
       ],
     };
     expect(reportedNotice(work, "medido")).toBe("Apontamento registrado. Tempo medido: 1 h 25.");
+    expect(
+      reportedNotice({ reports: [{ ...at, requestId: "zero", startedAt: since, workedMinutes: 0 }] }, "zero"),
+    ).toBe("Apontamento registrado. Tempo medido: 0 min.");
     expect(reportedNotice(work, "informado")).toBe("Apontamento registrado.");
     expect(reportedNotice(work, "antigo")).toBe("Apontamento registrado.");
     expect(reportedNotice(work, "sem-minutos")).toBe("Apontamento registrado.");

@@ -713,6 +713,7 @@ test("apontamento registra só a perda da etapa e mostra as perdas no histórico
 
 test("quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas", async () => {
   const entry = {
+    requestId: "apontou",
     orderId: "vila",
     number: 1,
     piece: "Casinha Branca",
@@ -820,6 +821,7 @@ test("recusa do estorno mostra a mensagem do servidor", async () => {
 
 test("o histórico da fábrica marca o apontamento estornado", async () => {
   const entry = {
+    requestId: "apontou",
     orderId: "vila",
     number: 1,
     piece: "Casinha Branca",
@@ -834,7 +836,7 @@ test("o histórico da fábrica marca o apontamento estornado", async () => {
     (path) =>
       path === "production-orders/reports"
         ? [
-            { ...entry, reversed: true },
+            { ...entry, requestId: "estornado", reversed: true },
             { ...entry, actor: "Bia" },
           ]
         : [initial],
@@ -1062,6 +1064,7 @@ test("o previsto exato pede o material do excedente", async () => {
 /** Decisão 15: o histórico da fábrica mostra o excedente, o destino dele e o excedente perdido. */
 test("o histórico de apontamentos mostra o excedente e o destino dele", async () => {
   const entry = {
+    requestId: "apontou",
     orderId: "vila",
     number: 1,
     piece: "Casinha Branca",
@@ -1455,4 +1458,100 @@ test("cancelar o início com o apontamento pendente: o reenvio recusado aparece 
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toBe(attempts[0]);
   expect(attempts[0]).not.toMatch(/minutes/);
+});
+
+/** Início e fim da tarefa, 9: o administrador corrige o tempo no histórico de apontamentos. */
+const timedEntry = {
+  requestId: "medido",
+  orderId: "vila",
+  number: 1,
+  piece: "Casinha Branca",
+  stage: "Corte Laser",
+  quantity: 58,
+  lost: 0,
+  consumption: [],
+  actor: "Ana",
+  occurredAt: "2026-11-27T13:00:00Z",
+  workedMinutes: 85,
+};
+const correction = /^production-orders\/vila\/worked-corrections\/[\w-]+$/;
+
+test("o administrador corrige o tempo no histórico, e a linha relida mostra o novo tempo corrigido", async () => {
+  let entry: object = timedEntry;
+  const sent: { path: string; body: unknown }[] = [];
+  portal(
+    (path, method, body) => {
+      if (path === "production-orders/reports") return [entry];
+      if (method === "PUT") {
+        sent.push({ path, body: JSON.parse(checkNotNull(body, "corpo")) });
+        entry = { ...timedEntry, workedMinutes: 135, workedFixed: true };
+        return new Response(null, { status: 204 });
+      }
+      return [initial];
+    },
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  fireEvent.click(await screen.findByText("Histórico de apontamentos"));
+  expect(await screen.findByRole("row", { name: /58 0 1 h 25/ })).toBeTruthy();
+  await click("Corrigir tempo");
+  fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "2" } });
+  fireEvent.change(screen.getAllByRole("spinbutton")[1], { target: { value: "15" } });
+  await click("Salvar");
+  expect(await screen.findByRole("row", { name: /58 0 2 h 15 · corrigido/ })).toBeTruthy();
+  expect(sent).toHaveLength(1);
+  expect(sent[0].path).toMatch(correction);
+  expect(sent[0].body).toEqual({ reportId: "medido", minutes: 135 });
+  expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+});
+
+test("a recusa do servidor aparece na linha, e o tempo vazio recusa sem ir ao servidor", async () => {
+  let puts = 0;
+  portal(
+    (path, method) => {
+      if (path === "production-orders/reports") return [timedEntry];
+      if (method === "PUT") {
+        puts += 1;
+        return new Response(JSON.stringify({ error: "Chave de correção reutilizada com outros dados" }), {
+          status: 409,
+        });
+      }
+      return [initial];
+    },
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  fireEvent.click(await screen.findByText("Histórico de apontamentos"));
+  await click("Corrigir tempo");
+  await click("Salvar");
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe quanto tempo levou");
+  expect(puts).toBe(0);
+  fireEvent.change(screen.getAllByRole("spinbutton")[1], { target: { value: "30" } });
+  await click("Salvar");
+  expect(await screen.findByText("Correção recusada. Chave de correção reutilizada com outros dados")).toBeTruthy();
+  expect(puts).toBe(1);
+  await click("Cancelar");
+  expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+});
+
+test("o apontamento estornado não oferece a correção; o sem tempo mostra o traço e a oferece", async () => {
+  portal(
+    (path) =>
+      path === "production-orders/reports"
+        ? [
+            { ...timedEntry, reversed: true },
+            { ...timedEntry, requestId: "antigo", actor: "Bia", workedMinutes: undefined },
+            { ...timedEntry, requestId: "zero", actor: "Caio", workedMinutes: 0 },
+          ]
+        : [initial],
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  fireEvent.click(await screen.findByText("Histórico de apontamentos"));
+  const reversed = await screen.findByRole("row", { name: /Ana/ });
+  expect(within(reversed).queryByRole("button", { name: "Corrigir tempo" })).toBeNull();
+  const old = screen.getByRole("row", { name: /Bia/ });
+  expect(within(old).getByText("—")).toBeTruthy();
+  expect(within(old).getByRole("button", { name: "Corrigir tempo" })).toBeTruthy();
+  expect(within(screen.getByRole("row", { name: /Caio/ })).getByText("0 min")).toBeTruthy();
 });
