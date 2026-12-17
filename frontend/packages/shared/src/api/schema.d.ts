@@ -1524,7 +1524,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Iniciar a etapa no Kanban (início e fim da tarefa), com board.open e board.report no setor da etapa, como o apontamento; a resposta vem recortada como a dele. Grava a conta e a hora do servidor; requestId é a chave do início, que o cancelamento usa. Cada pessoa tem um início aberto por etapa: o segundo, com outra chave, e a repetição da mesma chave devolvem a execução sem gravar. A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente disponíveis, ou é a primeira etapa de uma peça, onde o excedente nasce. Publica StageStarted. */
+        /** Iniciar a etapa no Kanban (início e fim da tarefa), com board.open e board.report no setor da etapa, como o apontamento; a resposta vem recortada como a dele. Grava a conta e a hora do servidor; requestId é a chave do início, que o cancelamento usa. Cada pessoa tem um início aberto por etapa: o segundo, com outra chave, e a repetição da mesma chave devolvem a execução sem gravar. A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente disponíveis; sem elas, em qualquer etapa, recusa com "Não há peças para iniciar nesta etapa". Publica StageStarted. */
         put: {
             parameters: {
                 query?: never;
