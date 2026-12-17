@@ -162,6 +162,16 @@ data class StageProgress(
     val fromStock: Quantity = Quantity.ZERO,
     /** As peças do lote que estão com terceiros nesta etapa (dia na fábrica, R1-07); já saíram de [available]. */
     val withPartner: Quantity = Quantity.ZERO,
+    /** Os inícios abertos na etapa, do mais antigo: o cartão diz "Em andamento desde" o primeiro. */
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val starts: List<StageStartView> = emptyList(),
+)
+
+/** Um início aberto como a tela o vê: [person] só com `board.data.people`; [id] só no da própria conta, que o cancela. */
+data class StageStartView(
+    val since: Instant,
+    val mine: Boolean,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val id: UUID?,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val person: String?,
 )
 
 /**

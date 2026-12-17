@@ -1,8 +1,8 @@
 package erp.production.adapters.persistence
 
 import erp.access.api.PlantAccess
-import erp.production.application.StageStart
 import erp.production.application.StageStarts
+import erp.production.domain.StageStart
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId

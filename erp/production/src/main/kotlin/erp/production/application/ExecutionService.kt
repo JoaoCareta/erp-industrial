@@ -14,6 +14,8 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StageStartRules.withStarts
+import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.AssemblyStock
@@ -41,24 +43,23 @@ class ExecutionService(
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
     private val route: SeparatedKitRoute,
+    private val starts: StageStarts,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
 ) : StageTotals {
+    /** O andamento das OS liberadas e abertas, com os inícios abertos de cada etapa; [me] vê a chave dos seus. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun board(plant: PlantId): List<Execution> {
-        val byOrder = reports.forOpenOrders(plant)
-        val open = repository.released(plant)
-        val separations = assembly.forOrders(plant, open.map { it.id })
-        val released = external.routed(plant, open.map { it.withSeparations(separations.getOrDefault(it.id, emptyList())) })
-        val left = reservations.left(plant, released.map { it.id })
-        val covered = reservations.covered(plant, released)
-        return released.map { RoutingProgress.of(it, byOrder[it.id].orEmpty(), left[it.id].orEmpty(), covered[it.id]) }
+    fun board(plant: PlantId, me: Actor): List<Execution> {
+        val work = progress(plant)
+        val open = starts.open(plant, work.map { it.orderId })
+        return work.map { it.withStarts(open[it.orderId].orEmpty(), me) }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun detail(plant: PlantId, id: UUID): Execution {
+    fun detail(plant: PlantId, id: UUID, me: Actor): Execution {
         val order = external.routed(plant, assembly.separated(plant, repository.required(plant, id)))
-        return reservations.progress(plant, order, reports.forOrder(plant, id))
+        val open = starts.open(plant, listOf(id))[id].orEmpty()
+        return reservations.progress(plant, order, reports.forOrder(plant, id)).withStarts(open, me)
     }
 
     /** O previsto exato do apontamento [command] sobre os já gravados, pela conta da baixa automática (o Kanban o mostra). */
@@ -72,7 +73,7 @@ class ExecutionService(
     @Transactional(readOnly = true)
     fun history(plant: PlantId): List<StageReportEntry> = reports.recent(plant, HISTORY_LIMIT)
 
-    override fun rows(plant: PlantId): List<StageTotal> = RoutingProgress.columns(board(plant))
+    override fun rows(plant: PlantId): List<StageTotal> = RoutingProgress.columns(progress(plant))
 
     /**
      * O mesmo bloqueio protege a liberação, o saldo por etapa e a deduplicação da OS até o commit do consumo. O apontamento
@@ -97,6 +98,16 @@ class ExecutionService(
         route.lose(plant, order, after)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
         return reservations.progress(plant, order, after)
+    }
+
+    private fun progress(plant: PlantId): List<Execution> {
+        val byOrder = reports.forOpenOrders(plant)
+        val open = repository.released(plant)
+        val separations = assembly.forOrders(plant, open.map { it.id })
+        val released = external.routed(plant, open.map { it.withSeparations(separations.getOrDefault(it.id, emptyList())) })
+        val left = reservations.left(plant, released.map { it.id })
+        val covered = reservations.covered(plant, released)
+        return released.map { RoutingProgress.of(it, byOrder[it.id].orEmpty(), left[it.id].orEmpty(), covered[it.id]) }
     }
 }
 

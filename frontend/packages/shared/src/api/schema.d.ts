@@ -1439,6 +1439,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/{id}/stage-starts/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Iniciar a etapa no Kanban (início e fim da tarefa), com board.open e board.report no setor da etapa, como o apontamento; a resposta vem recortada como a dele. Grava a conta e a hora do servidor; requestId é a chave do início, que o cancelamento usa. Cada pessoa tem um início aberto por etapa: o segundo, com outra chave, e a repetição da mesma chave devolvem a execução sem gravar. A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente disponíveis, ou é a primeira etapa de uma peça, onde o excedente nasce. Publica StageStarted. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StageStartInput"];
+                };
+            };
+            responses: {
+                /** @description Início registrado ou já aberto */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderExecution"];
+                    };
+                };
+                /** @description Posição do roteiro inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida no setor da etapa */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente ou fora dos setores visíveis */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS não liberada, OS encerrada ou etapa sem peças para iniciar */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Cancelar o próprio início da etapa (início e fim da tarefa), para quem vê a OS no Kanban (board.open) e aponta em algum setor (board.report); a resposta vem recortada como a do apontamento. Só a conta que iniciou apaga o início; o de outra conta, ou o que já não está aberto (cancelado ou consumido pelo apontamento), fica como está e a execução volta sem erro. Publica StageStartCancelled só quando apaga. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Início cancelado, ou já ausente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderExecution"];
+                    };
+                };
+                /** @description Chave inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente ou fora dos setores visíveis */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS não liberada */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
         parameters: {
             query?: never;
@@ -11859,6 +11997,28 @@ export interface components {
              */
             reportId: string;
         };
+        StageStartInput: {
+            /** Format: int32 */
+            pieceIndex: number;
+            /** Format: int32 */
+            stepIndex: number;
+        };
+        StageStart: {
+            /**
+             * Format: date-time
+             * @description Hora do início, pelo relógio do servidor.
+             */
+            since: string;
+            /** @description O início é da própria conta. */
+            mine: boolean;
+            /**
+             * Format: uuid
+             * @description Chave do início, para cancelá-lo; só no da própria conta.
+             */
+            id?: string;
+            /** @description Quem iniciou; só com board.data.people no setor da etapa. */
+            person?: string;
+        };
         ReportStageInput: {
             /** Format: int32 */
             pieceIndex: number;
@@ -11916,6 +12076,8 @@ export interface components {
             fromStock: string;
             /** @description Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07). */
             withPartner?: string;
+            /** @description Os inícios abertos na etapa (início e fim da tarefa), do mais antigo: o cartão diz "Em andamento desde" o primeiro. Omitido quando vazio. */
+            starts?: components["schemas"]["StageStart"][];
         };
         PlannedMaterial: {
             /** Format: uuid */

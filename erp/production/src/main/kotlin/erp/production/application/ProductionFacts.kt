@@ -39,3 +39,9 @@ data class ReceiptRecounted(override val plant: PlantId, val orderId: UUID, val 
 
 /** Uma recontagem pendente foi resolvida. */
 data class RecountResolved(override val plant: PlantId, val orderId: UUID) : PlantEvent
+
+/** Uma pessoa iniciou a etapa no Kanban. A repetição da chave e o segundo início dela na etapa não publicam. */
+data class StageStarted(override val plant: PlantId, val orderId: UUID, val pieceIndex: Int, val stepIndex: Int) : PlantEvent
+
+/** Uma pessoa cancelou o próprio início [startId]. O cancelamento do que já não está aberto não publica. */
+data class StageStartCancelled(override val plant: PlantId, val orderId: UUID, val startId: UUID) : PlantEvent

@@ -581,6 +581,134 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/{id}/stage-starts/{requestId}": {
+      "put": {
+        "summary": "Iniciar a etapa no Kanban (início e fim da tarefa), com board.open e board.report no setor da etapa, como o apontamento; a resposta vem recortada como a dele. Grava a conta e a hora do servidor; requestId é a chave do início, que o cancelamento usa. Cada pessoa tem um início aberto por etapa: o segundo, com outra chave, e a repetição da mesma chave devolvem a execução sem gravar. A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente disponíveis, ou é a primeira etapa de uma peça, onde o excedente nasce. Publica StageStarted.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageStartInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Início registrado ou já aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderExecution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Posição do roteiro inválida"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida no setor da etapa"
+          },
+          "404": {
+            "description": "OS ausente ou fora dos setores visíveis"
+          },
+          "409": {
+            "description": "OS não liberada, OS encerrada ou etapa sem peças para iniciar"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Cancelar o próprio início da etapa (início e fim da tarefa), para quem vê a OS no Kanban (board.open) e aponta em algum setor (board.report); a resposta vem recortada como a do apontamento. Só a conta que iniciou apaga o início; o de outra conta, ou o que já não está aberto (cancelado ou consumido pelo apontamento), fica como está e a execução volta sem erro. Publica StageStartCancelled só quando apaga.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Início cancelado, ou já ausente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderExecution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Chave inválida"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida nesta fábrica"
+          },
+          "404": {
+            "description": "OS ausente ou fora dos setores visíveis"
+          },
+          "409": {
+            "description": "OS não liberada"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
       "put": {
         "summary": "Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos.",
@@ -9273,6 +9401,52 @@
           }
         }
       },
+      "StageStartInput": {
+        "type": "object",
+        "required": [
+          "pieceIndex",
+          "stepIndex"
+        ],
+        "properties": {
+          "pieceIndex": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "stepIndex": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "StageStart": {
+        "type": "object",
+        "required": [
+          "since",
+          "mine"
+        ],
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Hora do início, pelo relógio do servidor."
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "O início é da própria conta."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chave do início, para cancelá-lo; só no da própria conta."
+          },
+          "person": {
+            "type": "string",
+            "description": "Quem iniciou; só com board.data.people no setor da etapa."
+          }
+        }
+      },
       "ReportStageInput": {
         "type": "object",
         "required": [
@@ -9424,6 +9598,13 @@
             "type": "string",
             "pattern": "^[0-9]+$",
             "description": "Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07)."
+          },
+          "starts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageStart"
+            },
+            "description": "Os inícios abertos na etapa (início e fim da tarefa), do mais antigo: o cartão diz \"Em andamento desde\" o primeiro. Omitido quando vazio."
           }
         }
       },

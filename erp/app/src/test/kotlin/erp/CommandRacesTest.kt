@@ -585,6 +585,56 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(1, excessMoves())
     }
 
+    /** OS de 10 kits do produto publicado, liberada, com o Corte das 40 Rodas à espera. */
+    private fun releasedOrder(): String {
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, mapOf("productId" to product, "version" to 1, "quantity" to 10))
+        put("$order/release")
+        return order
+    }
+
+    private val cutStep = mapOf("pieceIndex" to 0, "stepIndex" to 0)
+    private fun starts() = count("select count(*) from production_stage_start where plant_id=?", plant)
+
+    /**
+     * Início e fim da tarefa: a mesma chave em duas threads, e a mesma pessoa iniciando o Corte em duas telas, com chaves
+     * diferentes; a trava da OS deixa um início em cada OS.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/stage-starts/{requestId}")
+    fun twoStartsOfTheSamePersonKeepOne() {
+        publish()
+        assertEquals(listOf(200, 200), twice(putting("${releasedOrder()}/stage-starts/${UUID.randomUUID()}", cutStep)))
+        assertEquals(1, starts())
+        val order = releasedOrder()
+        val screens = List(2) { putting("$order/stage-starts/${UUID.randomUUID()}", cutStep) }
+        assertEquals(listOf(200, 200), race(*screens.toTypedArray()))
+        assertEquals(2, starts())
+    }
+
+    /**
+     * Cancelar o início enquanto a mesma pessoa aponta a etapa: a trava da OS põe um antes do outro, e no fim o início sumiu e o
+     * apontamento ficou gravado. A Tarefa 5 faz o apontamento consumir o início e confere aqui que ele tem tempo.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "DELETE /api/units/{plant}/production-orders/{id}/stage-starts/{requestId}",
+        "PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}",
+    )
+    fun aCancelRacingTheReportNeverLosesTheTime() {
+        publish()
+        val order = releasedOrder()
+        val key = UUID.randomUUID()
+        put("$order/stage-starts/$key", cutStep)
+        val report = putting("$order/reports/${UUID.randomUUID()}", cutStep + ("quantity" to 1))
+        assertEquals(listOf(200, 200), race(deleting("$order/stage-starts/$key"), report))
+        assertEquals(0, starts())
+        assertEquals(1, count("select count(*) from production_stage_report where plant_id=?", plant))
+        assertEquals(listOf(200, 200), twice(deleting("$order/stage-starts/$key")))
+    }
+
     /**
      * O estorno do apontamento e a perda manual das 5 Rodas do excedente travam a mesma conta da peça: um leva, o outro é
      * recusado, e o livre de Roda·Corte nunca fica negativo.

@@ -95,7 +95,7 @@ class WorkbookProductionTest @Autowired constructor(
             assertEquals(requirements[index], balance.reserved.value.stripTrailingZeros())
             assertEquals("0", balance.available.toString())
         }
-        val board = execution.detail(PlantId(plant), order.id)
+        val board = execution.detail(PlantId(plant), order.id, Actor("ensaio", "responsável"))
         assertEquals(12, board.pieces.size)
         for ((index, piece) in board.pieces.withIndex()) {
             val printed = workbookNumber("6!D${11 + index}").intValueExact().toString()

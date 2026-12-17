@@ -4,6 +4,8 @@ import { minutesEach } from "@erp/shared/domain/parameters";
 import { displayQuantity } from "@erp/shared/format/quantity";
 
 export type StepParameter = components["schemas"]["StepParameter"];
+/** Um início aberto na etapa: `person` só com `board.data.people`; `id` só no da própria conta, que o cancela. */
+export type StageStart = components["schemas"]["StageStart"];
 /** O que a baixa automática leva de um material se todo o disponível da etapa for apontado (Economia). */
 export type PlannedMaterial = components["schemas"]["PlannedMaterial"];
 
@@ -31,6 +33,8 @@ export type StepProgress = {
   withPartner?: string;
   /** Peças perdidas nesta etapa (as do terceiro entram aqui sem apontamento). */
   lost?: string;
+  /** Os inícios abertos na etapa, do mais antigo (início e fim da tarefa); omitido quando não há. */
+  starts?: StageStart[];
 };
 /** Destino do excedente concluído: segue para a próxima etapa ou entra no estoque de peças daquela etapa. */
 export type ExcessTo = "next" | "stock";

@@ -27,6 +27,8 @@ import erp.production.application.RecountResolved
 import erp.production.application.StageReportReversed
 import erp.production.application.StageReported
 import erp.production.application.StageReports
+import erp.production.application.StageStartCancelled
+import erp.production.application.StageStarted
 import erp.production.application.StageStarts
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
@@ -409,6 +411,73 @@ class ProductionOrderTest @Autowired constructor(
         assertTrue(stageStarts.remove(PlantId(plant), id, first))
         assertFalse(stageStarts.remove(PlantId(plant), id, first))
         assertEquals(1, stageStarts.open(PlantId(plant), listOf(id))[id].orEmpty().size)
+    }
+
+    private fun delete(path: String, actor: RequestPostProcessor = admin): JsonNode {
+        val response = mvc.delete(path) { with(actor) }.andReturn().response
+        assertEquals(200, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString)
+    }
+
+    /**
+     * Início e fim da tarefa: o início aparece no cartão do Kanban, o nome só com `board.data.people`; quem aponta no setor
+     * inicia a etapa dele, e só a própria conta cancela o seu início. A repetição não grava nem publica.
+     */
+    @Test fun aStartedStageShowsOnTheBoardAndOnlyItsOwnerCancelsIt(events: ApplicationEvents) {
+        val id = releasedOrder()
+        val path = "$base/$id"
+        db.update("insert into sector(plant_id,id,name) values(?,'cut','Corte'),(?,'assembly','Montagem')", plant, plant)
+        val member = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            member,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            member.toString(),
+            "Operador",
+        )
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
+        fun allow(key: String) = db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,'cut','allow')",
+            plant,
+            member,
+            key,
+        )
+        allow("board.open")
+        allow("board.report")
+        val operator = user(member)
+        val cut = mapOf("pieceIndex" to 0, "stepIndex" to 0)
+        fun starts(actor: RequestPostProcessor = admin) = get("$base/kanban", actor = actor).single().at("/pieces/0/steps/0/starts")
+        val mine = UUID.randomUUID()
+        val started = put("$path/stage-starts/$mine", cut).at("/pieces/0/steps/0/starts").single()
+        assertEquals(listOf("true", "$mine", "Direção de teste"), listOf("mine", "id", "person").map { started[it].asString() })
+        val since = started["since"].stringValue()
+        put("$path/stage-starts/$mine", cut)
+        put("$path/stage-starts/${UUID.randomUUID()}", cut)
+        assertEquals(listOf(since), starts().values().map { it["since"].stringValue() })
+        assertEquals(since, get("$path/execution?view=board").at("/pieces/0/steps/0/starts/0/since").stringValue())
+        val seen = starts(operator).single()
+        assertEquals(since, seen["since"].stringValue())
+        assertFalse(seen["mine"].booleanValue())
+        assertFalse(seen.has("id") || seen.has("person"), seen.toString())
+        allow("board.data.people")
+        assertEquals("Direção de teste", starts(operator).single()["person"].stringValue())
+        put("$path/stage-starts/${UUID.randomUUID()}", cut + ("stepIndex" to 1), 403, operator)
+        val empty = put("$path/stage-starts/${UUID.randomUUID()}", cut + ("stepIndex" to 1), 409)
+        assertEquals("Não há peças para iniciar nesta etapa.", empty["error"].stringValue())
+        put("$path/stage-starts/${UUID.randomUUID()}", cut + ("stepIndex" to 9), 400)
+        val theirs = UUID.randomUUID()
+        val both = put("$path/stage-starts/$theirs", cut, actor = operator).at("/pieces/0/steps/0/starts")
+        assertEquals(listOf(false, true), both.values().map { it["mine"].booleanValue() })
+        assertEquals("$theirs", both[1]["id"].stringValue())
+        // Cancelar o início de outra conta não apaga nada; o próprio some do Kanban, e a repetição não publica de novo.
+        assertEquals(2, delete("$path/stage-starts/$mine", operator).at("/pieces/0/steps/0/starts").size())
+        val left = delete("$path/stage-starts/$mine").at("/pieces/0/steps/0/starts")
+        assertEquals(listOf(false), left.values().map { it["mine"].booleanValue() })
+        delete("$path/stage-starts/$mine")
+        assertEquals(listOf("$theirs"), starts(operator).values().map { it["id"].stringValue() })
+        assertEquals(listOf(id, id), events.stream(StageStarted::class.java).map { it.orderId }.toList())
+        assertEquals(listOf(mine), events.stream(StageStartCancelled::class.java).map { it.startId }.toList())
     }
 
     @Test fun previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep() {
