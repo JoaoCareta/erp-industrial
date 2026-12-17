@@ -2,6 +2,7 @@ package erp
 
 import erp.access.api.WorkWindow
 import erp.production.api.OrderPiece
+import erp.production.api.StageReport
 import erp.production.api.StageSectors
 import erp.production.domain.PlantHours
 import erp.production.domain.ProductionOrder
@@ -128,6 +129,21 @@ class WorkedTimeTest {
         rejects("Informe um tempo de 1 min a 99 h 59") { WorkedTime.corrected(WORKED_MINUTES_MAX + 1) }
         assertEquals(1L, WorkedTime.corrected(1))
         assertEquals(5999L, WorkedTime.corrected(WORKED_MINUTES_MAX))
+    }
+
+    private fun report(reversed: Boolean) = StageReport(UUID.randomUUID(), 0, 0, 4, emptyList(), null, Instant.EPOCH, reversed = reversed)
+
+    @Test
+    fun aReversedReportHasNoTimeToCorrect() {
+        val conflict = assertThrows<DomainError.Conflict> { WorkedTime.correction(report(reversed = true), 90) }
+        assertEquals("Apontamento estornado não tem tempo a corrigir", conflict.message)
+        assertEquals(90L, WorkedTime.correction(report(reversed = false), 90))
+        rejects("Informe um tempo de 1 min a 99 h 59") { WorkedTime.correction(report(reversed = false), 0) }
+    }
+
+    @Test
+    fun aReportOutsideTheOrderIsNotFound() {
+        assertEquals("Apontamento ausente nesta OS", assertThrows<DomainError.NotFound> { WorkedTime.correction(null, 90) }.message)
     }
 
     private val released = Instant.parse("2026-12-14T10:00:00Z")

@@ -581,6 +581,46 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/{id}/worked-corrections/{requestId}": {
+      "put": {
+        "summary": "Corrigir o tempo de um apontamento (início e fim da tarefa), com admin.open (Administração da unidade). Bloqueia a OS e grava a correção em production_report_worked_fix, só de inclusão: a mais recente vale e aparece como workedMinutes, com workedFixed, no histórico e na execução. Audita production.report.worked com a etapa, a quantidade, a OS e os minutos de antes (ou sem tempo) e de depois, e publica StageWorkedCorrected. Reenviar a mesma chave não grava, não audita nem publica.",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "requestId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkedCorrectionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Correção gravada ou já gravada com a mesma chave"
+          },
+          "400": {
+            "description": "Informe um tempo de 1 min a 99 h 59"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso à administração desta fábrica"
+          },
+          "404": {
+            "description": "OS ou apontamento ausente nesta unidade"
+          },
+          "409": {
+            "description": "Apontamento estornado não tem tempo a corrigir"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/{id}/stage-starts/{requestId}": {
       "put": {
         "summary": "Iniciar a etapa no Kanban (início e fim da tarefa), com board.open e board.report no setor da etapa, como o apontamento; a resposta vem recortada como a dele. Grava a conta e a hora do servidor; requestId é a chave do início, que o cancelamento usa. Cada pessoa tem um início aberto por etapa: o segundo, com outra chave, e a repetição da mesma chave devolvem a execução sem gravar. A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente disponíveis, ou é a primeira etapa de uma peça, onde o excedente nasce. Publica StageStarted.",
@@ -9398,6 +9438,27 @@
             "type": "string",
             "format": "uuid",
             "description": "Chave do apontamento estornado."
+          }
+        }
+      },
+      "WorkedCorrectionInput": {
+        "type": "object",
+        "required": [
+          "reportId",
+          "minutes"
+        ],
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chave do apontamento da OS do caminho."
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 5999,
+            "description": "Minutos trabalhados, de 1 min a 99 h 59."
           }
         }
       },

@@ -1439,6 +1439,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/{id}/worked-corrections/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Corrigir o tempo de um apontamento (início e fim da tarefa), com admin.open (Administração da unidade). Bloqueia a OS e grava a correção em production_report_worked_fix, só de inclusão: a mais recente vale e aparece como workedMinutes, com workedFixed, no histórico e na execução. Audita production.report.worked com a etapa, a quantidade, a OS e os minutos de antes (ou sem tempo) e de depois, e publica StageWorkedCorrected. Reenviar a mesma chave não grava, não audita nem publica. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WorkedCorrectionInput"];
+                };
+            };
+            responses: {
+                /** @description Correção gravada ou já gravada com a mesma chave */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Informe um tempo de 1 min a 99 h 59 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso à administração desta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ou apontamento ausente nesta unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Apontamento estornado não tem tempo a corrigir */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/stage-starts/{requestId}": {
         parameters: {
             query?: never;
@@ -11996,6 +12073,18 @@ export interface components {
              * @description Chave do apontamento estornado.
              */
             reportId: string;
+        };
+        WorkedCorrectionInput: {
+            /**
+             * Format: uuid
+             * @description Chave do apontamento da OS do caminho.
+             */
+            reportId: string;
+            /**
+             * Format: int32
+             * @description Minutos trabalhados, de 1 min a 99 h 59.
+             */
+            minutes: number;
         };
         StageStartInput: {
             /** Format: int32 */

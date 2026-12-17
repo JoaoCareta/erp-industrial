@@ -616,6 +616,32 @@ class CommandRacesTest @Autowired constructor(
     }
 
     /**
+     * Duas correções do mesmo apontamento, com chaves diferentes: a trava da OS põe uma antes da outra, as duas valem e o histórico
+     * fica com a última; a mesma chave em duas threads grava uma só.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/worked-corrections/{requestId}")
+    fun twoCorrectionsOfTheSameReportKeepTheLast() {
+        publish()
+        val order = releasedOrder()
+        val report = put(
+            "$order/reports/${UUID.randomUUID()}",
+            cutStep + mapOf("quantity" to 1, TOOK),
+        )["reports"].single()["requestId"].stringValue()
+        val fix = { minutes: Int, key: UUID ->
+            putting("$order/worked-corrections/$key", mapOf("reportId" to report, "minutes" to minutes))
+        }
+        val same = UUID.randomUUID()
+        assertEquals(listOf(204, 204), twice(fix(40, same)))
+        assertEquals(1, count("select count(*) from production_report_worked_fix where plant_id=?", plant))
+        assertEquals(listOf(204, 204), race(fix(50, UUID.randomUUID()), fix(60, UUID.randomUUID())))
+        assertEquals(3, count("select count(*) from production_report_worked_fix where plant_id=?", plant))
+        val last = count("select fixed_minutes from stage_report_author where plant_id=? and request_id=?", plant, report)
+        assertTrue(last == 50 || last == 60, "$last")
+    }
+
+    /**
      * Cancelar o início enquanto a mesma pessoa aponta a etapa: a trava da OS põe um antes do outro, e no fim o início sumiu e o
      * apontamento ficou gravado com tempo. Se o apontamento vem antes, ele consome o início e o tempo é medido; se o cancelamento
      * vem antes, o apontamento fica sem início e vale o tempo informado, que o corpo leva por isso.

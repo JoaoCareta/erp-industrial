@@ -30,6 +30,7 @@ import erp.production.application.StageReports
 import erp.production.application.StageStartCancelled
 import erp.production.application.StageStarted
 import erp.production.application.StageStarts
+import erp.production.application.StageWorkedCorrected
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
 import erp.sales.api.SaleCancelled
@@ -556,6 +557,84 @@ class ProductionOrderTest @Autowired constructor(
         val typed = put("$path/reports/${UUID.randomUUID()}", used + ("minutes" to 90))["reports"].single()
         assertEquals(listOf(90, true), listOf(typed["workedMinutes"].intValue(), typed["workedTyped"].booleanValue()))
         assertFalse(typed.has("startedAt"), typed.toString())
+    }
+
+    /**
+     * Início e fim da tarefa: só o administrador corrige o tempo de um apontamento. A correção vale no histórico e no Kanban, a
+     * mais recente prevalece, e a auditoria diz de quanto para quanto (sem tempo, quando o apontamento não tinha). A repetição da
+     * chave não grava, não audita nem publica; o estornado e o de outra OS são recusados.
+     */
+    @Test fun theAdministratorCorrectsTheTimeOfAReport(events: ApplicationEvents) {
+        val id = releasedOrder()
+        val path = "$base/$id"
+        db.update("insert into sector(plant_id,id,name) values(?,'cut','Corte')", plant)
+        val operator = sectorOperator("cut", "board.open", "board.report")
+        val report = UUID.fromString(
+            put("$path/reports/${UUID.randomUUID()}", cutStage + ("minutes" to 90))["reports"].single()["requestId"].stringValue(),
+        )
+        val key = UUID.randomUUID()
+        val fix = { minutes: Any, request: UUID, status: Int ->
+            put(
+                "$path/worked-corrections/$request",
+                mapOf(
+                    "reportId" to report,
+                    "minutes" to minutes,
+                ),
+                status,
+            )
+        }
+        put("$path/worked-corrections/$key", mapOf("reportId" to report, "minutes" to 120), 403, operator)
+        fix(120, key, 204)
+        fix(120, key, 204)
+        val shown = get("$path/execution")["reports"].single()
+        assertEquals(listOf(120, true), listOf(shown["workedMinutes"].intValue(), shown["workedFixed"].booleanValue()))
+        assertEquals(
+            listOf(120L to true),
+            get("$base/reports").values().map {
+                it["workedMinutes"].longValue() to
+                    it["workedFixed"].booleanValue()
+            },
+        )
+        fix(100, UUID.randomUUID(), 204)
+        assertEquals(100, get("$path/execution")["reports"].single()["workedMinutes"].intValue())
+        val number = db.queryForObject("select plant_number from production_order where id=?", Long::class.java, id)
+        val audited = db.queryForList(
+            "select reason from access_audit where action='production.report.worked' and target=? order by id",
+            String::class.java,
+            "$plant/$id",
+        )
+        assertEquals(
+            listOf(
+                "Tempo do apontamento de 1 em Corte na OS $number: de 90 para 120 min",
+                "Tempo do apontamento de 1 em Corte na OS $number: de 120 para 100 min",
+            ),
+            audited,
+        )
+        assertEquals(2, events.stream(StageWorkedCorrected::class.java).filter { it.reportId == report && it.orderId == id }.count())
+        for (minutes in listOf(0, 6000, -1, "90", 1.5)) {
+            assertEquals("Informe um tempo de 1 min a 99 h 59.", fix(minutes, UUID.randomUUID(), 400)["error"].stringValue())
+        }
+        put("$path/worked-corrections/${UUID.randomUUID()}", mapOf("reportId" to UUID.randomUUID(), "minutes" to 10), 404)
+        val other = releasedOrder()
+        put("$base/$other/worked-corrections/${UUID.randomUUID()}", mapOf("reportId" to report, "minutes" to 10), 404)
+        put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
+        assertEquals("Apontamento estornado não tem tempo a corrigir.", fix(10, UUID.randomUUID(), 409)["error"].stringValue())
+        val untimed = legacyReport(other)
+        put("$base/$other/worked-corrections/${UUID.randomUUID()}", mapOf("reportId" to untimed, "minutes" to 30), 204)
+        val first = db.queryForObject(
+            "select reason from access_audit where action='production.report.worked' and target=?",
+            String::class.java,
+            "$plant/$other",
+        )
+        assertEquals(
+            "Tempo do apontamento de 1 em Corte na OS ${db.queryForObject(
+                "select plant_number from production_order where id=?",
+                Long::class.java,
+                other,
+            )}: de sem tempo para 30 min",
+            first,
+        )
+        assertEquals(3, events.stream(StageWorkedCorrected::class.java).count())
     }
 
     /** O tempo gravado volta igual na execução da OS e no histórico de apontamentos: o medido com o início, o informado sem. */

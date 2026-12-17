@@ -19,6 +19,9 @@ data class StageReported(
 /** Um apontamento foi estornado: as peças voltaram à etapa e o consumo ao estoque. A repetição não publica outro fato. */
 data class StageReportReversed(override val plant: PlantId, val orderId: UUID, val reportId: UUID) : PlantEvent
 
+/** O administrador corrigiu o tempo de um apontamento. A repetição da chave não publica outro fato. */
+data class StageWorkedCorrected(override val plant: PlantId, val orderId: UUID, val reportId: UUID) : PlantEvent
+
 /** A OS foi liberada e reservou os materiais. */
 data class OrderReleased(override val plant: PlantId, val orderId: UUID) : PlantEvent
 

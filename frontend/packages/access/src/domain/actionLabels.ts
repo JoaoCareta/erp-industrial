@@ -11,6 +11,7 @@ export const actionLabels: Record<string, string> = {
   "production.correct": "Corrigir conferência",
   "production.close": "Encerrar OS",
   "production.report.reverse": "Estornar apontamento",
+  "production.report.worked": "Corrigir tempo do apontamento",
   "stock.read": "Consultar estoque",
   "stock.write": "Lançar estoque",
   "sales.read": "Consultar vendas",

@@ -1,9 +1,12 @@
 package erp.production.domain
 
 import erp.access.api.WorkWindow
+import erp.production.api.StageReport
 import erp.production.api.StageSectors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.notFound
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -78,6 +81,13 @@ object WorkedTime {
     fun corrected(minutes: Int): Long {
         ensure(minutes in 1..WORKED_MINUTES_MAX) { "Informe um tempo de 1 min a 99 h 59" }
         return minutes.toLong()
+    }
+
+    /** A correção de [minutes] do apontamento [target], da OS: ele existe nela e não foi estornado. */
+    fun correction(target: StageReport?, minutes: Int): Long {
+        val report = target ?: notFound("Apontamento ausente nesta OS")
+        ensureNoConflict(!report.reversed) { "Apontamento estornado não tem tempo a corrigir" }
+        return corrected(minutes)
     }
 
     /** O que o dia [day] (de época) tem de trabalho entre [from] e [to]: a união dos trechos do dia, cortada pelo intervalo. */
