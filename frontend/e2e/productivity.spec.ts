@@ -61,6 +61,7 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   await shift.getByLabel("Entrada", { exact: true }).fill("07:00");
   await shift.getByLabel("Saída", { exact: true }).fill("16:00");
   await shift.getByLabel("Intervalo (min)", { exact: true }).fill("60");
+  await shift.getByLabel("Início do intervalo", { exact: true }).fill("11:30");
   await button("Salvar equipe").click();
   await expect(page.getByText("56 h por semana", { exact: false }).first()).toBeVisible();
 

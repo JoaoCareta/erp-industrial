@@ -1,6 +1,8 @@
 package erp
 
 import erp.access.api.SectorHours
+import erp.access.api.SectorShifts
+import erp.access.api.WorkWindow
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 
@@ -25,7 +28,7 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class TeamScheduleFlowTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMapper, val db: JdbcTemplate, val hours: SectorHours) {
+class TeamScheduleFlowTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMapper, val db: JdbcTemplate, val hours: SectorHours, val shifts: SectorShifts) {
     private val plant = PlantId("eduk")
     private val administration = "/api/units/eduk/user-administration"
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
@@ -49,7 +52,7 @@ class TeamScheduleFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
     private fun schedule(since: LocalDate, rest: Int = 90, stations: Int = 1) = mapOf(
         "since" to since.toString(),
         "stations" to stations,
-        "shifts" to listOf(mapOf("days" to week, "start" to "07:00", "end" to "17:00", "breakMinutes" to rest)),
+        "shifts" to listOf(mapOf("days" to week, "start" to "07:00", "end" to "17:00", "breakMinutes" to rest, "breakStart" to "11:30")),
     )
 
     private fun form(schedule: Any? = null, sector: String = "corte", revision: Int? = null) = buildMap<String, Any> {
@@ -70,7 +73,7 @@ class TeamScheduleFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
 
     @Test fun theScheduleIsSavedWithTheTeamAndStaysWhenLeftOut() {
         val created = create(schedule(today.minusDays(2)))
-        val shift = """{"days":[1,2,3,4,5,6,7],"start":"07:00:00","end":"17:00:00","breakMinutes":90}"""
+        val shift = """{"days":[1,2,3,4,5,6,7],"start":"07:00:00","end":"17:00:00","breakMinutes":90,"breakStart":"11:30:00"}"""
         val expected = """{"since":"${today.minusDays(2)}","stations":1,"shifts":[$shift]}"""
         assertEquals(json.readTree(expected), created["schedule"])
         assertEquals(listOf(510L, 510L, 510L), minutes("corte", 3))
@@ -127,6 +130,18 @@ class TeamScheduleFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
         assertTrue(sector !in hours.minutes(plant, today.minusDays(3), today))
     }
 
+    @Test fun aShiftWithoutTheBreakStartIsRefusedAndOneWithItReadsBackEqual() {
+        val shift = mapOf("days" to week, "start" to "07:00", "end" to "17:00", "breakMinutes" to 90)
+        val refused = create(mapOf("since" to "$today", "stations" to 1, "shifts" to listOf(shift)), 400)
+        assertEquals("Informe o início do intervalo.", refused["error"].stringValue())
+        create(mapOf("since" to "$today", "stations" to 1, "shifts" to listOf(shift + ("breakStart" to "16:00"))), 400)
+        create(schedule(today))
+        val read = ask(HttpMethod.GET, "", 200)["teams"].single { it["id"].stringValue() == "$team" }
+        assertEquals("11:30:00", read["schedule"]["shifts"][0]["breakStart"].stringValue())
+        val windows = shifts.windows(plant, "corte", today, today)
+        assertEquals(listOf(WorkWindow(LocalTime.of(7, 0), LocalTime.of(11, 30)), WorkWindow(LocalTime.of(13, 0), LocalTime.of(17, 0))), windows[today])
+    }
+
     @Test fun anInvalidScheduleIsRefusedWithTheReason() {
         val refused = create(schedule(today.plusDays(1)), 400)
         assertEquals("Informe uma data entre 01/01/2000 e hoje.", refused["error"].stringValue())
@@ -143,6 +158,6 @@ class TeamScheduleFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
             String::class.java,
             "eduk/$team",
         )
-        assertEquals("schedule=$today|1|1234567 07:00 17:00 90 → $today|2|1234567 07:00 17:00 90", reason)
+        assertEquals("schedule=$today|1|1234567 07:00 17:00 90 11:30 → $today|2|1234567 07:00 17:00 90 11:30", reason)
     }
 }

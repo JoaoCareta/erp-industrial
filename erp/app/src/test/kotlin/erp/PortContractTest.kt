@@ -4,6 +4,8 @@ import erp.access.api.AccountNames
 import erp.access.api.PlantSector
 import erp.access.api.PlantSectors
 import erp.access.api.SectorHours
+import erp.access.api.SectorShifts
+import erp.access.api.WorkWindow
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.StockCatalog
@@ -106,6 +108,7 @@ class PortContractTest @Autowired constructor(
     private val db: JdbcTemplate,
     private val demand: PartDemand,
     private val hours: SectorHours,
+    private val shifts: SectorShifts,
     private val output: StageOutput,
     private val times: StageTimes,
 ) {
@@ -301,6 +304,12 @@ class PortContractTest @Autowired constructor(
     @Test fun sectorsWithoutAScheduleHaveNoHours() {
         val day = LocalDate.of(2026, 12, 7)
         assertTrue(hours.minutes(plant, day, day).isEmpty())
+    }
+
+    /** O setor sem horário em equipe nenhuma não tem trecho de trabalho: a Produção não conta tempo, e pede o tempo informado. */
+    @Test fun aSectorWithoutScheduleHasNoWindows() {
+        val day = LocalDate.of(2026, 12, 7)
+        assertEquals(emptyMap<LocalDate, List<WorkWindow>>(), shifts.windows(plant, "corte", day, day))
     }
 
     /** Sem apontamento, a Produtividade não tem produção, nem dia de trabalho, que sai das mesmas linhas. */

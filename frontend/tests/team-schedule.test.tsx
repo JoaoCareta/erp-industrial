@@ -17,8 +17,8 @@ const laser: Schedule = {
   since: "2026-12-07",
   stations: 1,
   shifts: [
-    { days: [1, 2, 3, 4], start: "06:00:00", end: "14:30:00", breakMinutes: 30 },
-    { days: [5], start: "06:00:00", end: "13:30:00", breakMinutes: 30 },
+    { days: [1, 2, 3, 4], start: "06:00:00", end: "14:30:00", breakMinutes: 30, breakStart: "10:00:00" },
+    { days: [5], start: "06:00:00", end: "13:30:00", breakMinutes: 30, breakStart: "10:00:00" },
   ],
 };
 
@@ -54,10 +54,11 @@ const save = async () => {
 };
 const row = (index: number) => within(screen.getByRole("group", { name: "Horário " + index }));
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
-function fill(index: number, [start, end, rest]: [string, string, string]) {
+function fill(index: number, [start, end, rest, breakStart = "11:30"]: [string, string, string, string?]) {
   type(row(index).getByLabelText("Entrada"), start);
   type(row(index).getByLabelText("Saída"), end);
   type(row(index).getByLabelText("Intervalo (min)"), rest);
+  type(row(index).getByLabelText("Início do intervalo"), breakStart);
 }
 
 test("das 7h às 17h com 90 minutos de intervalo: a tela soma 42 h 30 e envia o horário desde hoje", async () => {
@@ -74,8 +75,27 @@ test("das 7h às 17h com 90 minutos de intervalo: a tela soma 42 h 30 e envia o 
       schedule: {
         since: "2026-12-15",
         stations: 2,
-        shifts: [{ days: [1, 2, 3, 4, 5], start: "07:00", end: "17:00", breakMinutes: 90 }],
+        shifts: [{ days: [1, 2, 3, 4, 5], start: "07:00", end: "17:00", breakMinutes: 90, breakStart: "11:30" }],
       },
+    }),
+  ]);
+});
+
+test("das 7h às 17h com intervalo das 11h30: envia breakStart; sem o início, a tela recusa no campo", async () => {
+  const { sent } = await edit(null);
+  add();
+  fill(1, ["07:00", "17:00", "90", ""]);
+  await save();
+  expect(screen.getByRole("alert").textContent).toBe("Informe o início do intervalo.");
+  expect(document.activeElement).toBe(row(1).getByLabelText("Início do intervalo"));
+  expect(sent()).toEqual([]);
+  type(row(1).getByLabelText("Início do intervalo"), "16:00");
+  expect(screen.getByRole("alert").textContent).toBe("O intervalo fica dentro do turno.");
+  type(row(1).getByLabelText("Início do intervalo"), "11:30");
+  await save();
+  expect(sent()).toEqual([
+    expect.objectContaining({
+      schedule: expect.objectContaining({ shifts: [expect.objectContaining({ breakStart: "11:30" })] }),
     }),
   ]);
 });

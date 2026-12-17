@@ -8538,7 +8538,7 @@
       },
       "TeamShift": {
         "type": "object",
-        "description": "Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo é menor que o turno.",
+        "description": "Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo, que começa em breakStart, é menor que o turno e cabe nele.",
         "properties": {
           "days": {
             "type": "array",
@@ -8549,7 +8549,13 @@
           },
           "start": {"type": "string", "example": "07:00:00"},
           "end": {"type": "string", "example": "17:00:00"},
-          "breakMinutes": {"type": "integer", "minimum": 0}
+          "breakMinutes": {"type": "integer", "minimum": 0},
+          "breakStart": {
+            "type": "string",
+            "nullable": true,
+            "example": "11:30:00",
+            "description": "Início do intervalo, dentro do turno; obrigatório com intervalo maior que zero. Nulo no horário gravado antes dele existir: o intervalo conta no meio do turno."
+          }
         },
         "required": ["days", "start", "end", "breakMinutes"]
       },

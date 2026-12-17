@@ -24,9 +24,16 @@ export const FIRST_DAY = "2000-01-01";
 export const BREAK_MAX = 1439;
 
 /** Uma linha de horário como está na tela; [key] é só da tela. */
-export type ShiftRow = { key: number; days: number[]; start: string; end: string; breakMinutes: number | undefined };
+export type ShiftRow = {
+  key: number;
+  days: number[];
+  start: string;
+  end: string;
+  breakMinutes: number | undefined;
+  breakStart: string;
+};
 export type ScheduleDraft = { rows: ShiftRow[]; stations: number | undefined; since: string };
-export type ShiftProblem = { field: "days" | "start" | "end" | "breakMinutes"; text: string };
+export type ShiftProblem = { field: "days" | "start" | "end" | "breakMinutes" | "breakStart"; text: string };
 export type ScheduleProblems = { rows: Map<number, ShiftProblem>; stations: string; since: string };
 
 /** O horário em vigor aberto para edição: o que mudar vale desde hoje, salvo outra data em "Vale desde". */
@@ -36,6 +43,7 @@ export const draftOf = (schedule: Schedule | null | undefined, today: string): S
     key,
     start: clock(shift.start),
     end: clock(shift.end),
+    breakStart: clock(shift.breakStart ?? ""),
   })),
   stations: schedule?.stations ?? 1,
   since: today,
@@ -52,6 +60,7 @@ export const withRow = (draft: ScheduleDraft): ScheduleDraft => ({
       start: "",
       end: "",
       breakMinutes: undefined,
+      breakStart: "",
     },
   ],
 });
@@ -86,7 +95,15 @@ function rowProblem(row: ShiftRow, taken: Set<number>): ShiftProblem | null {
   if (row.breakMinutes === undefined)
     return { field: "breakMinutes", text: "Informe o intervalo em minutos; sem intervalo, informe 0." };
   if (minutesOf(row) <= 0) return { field: "breakMinutes", text: "O intervalo tem de ser menor que o turno." };
-  return null;
+  return breakProblem(row);
+}
+
+/** Com intervalo, o início é obrigatório e o intervalo cabe entre a entrada e a saída. */
+function breakProblem({ start, end, breakStart, breakMinutes }: ShiftRow): ShiftProblem | null {
+  if (!breakMinutes) return null;
+  if (!breakStart) return { field: "breakStart", text: "Informe o início do intervalo." };
+  const fits = minuteOf(breakStart) >= minuteOf(start) && minuteOf(breakStart) + breakMinutes <= minuteOf(end);
+  return fits ? null : { field: "breakStart", text: "O intervalo fica dentro do turno." };
 }
 
 /** O horário a enviar; só se chama sem problemas ([blocked]). */
@@ -97,11 +114,12 @@ export const scheduleOf = (draft: ScheduleDraft): Schedule => ({
 });
 
 const inOrder = (days: number[]) => [...days].sort((a, b) => a - b);
-const shiftOf = ({ days, start, end, breakMinutes }: ShiftRow): Shift => ({
+const shiftOf = ({ days, start, end, breakMinutes, breakStart }: ShiftRow): Shift => ({
   days: inOrder(days),
   start,
   end,
   breakMinutes: breakMinutes ?? 0,
+  ...(breakMinutes ? { breakStart } : {}),
 });
 
 const clock = (time: string) => time.slice(0, CLOCK_LENGTH);
@@ -136,15 +154,16 @@ export function scheduleSummary(schedule: Schedule | null | undefined): string[]
   ];
 }
 
-/** A linha da trilha (`2026-12-07|1|12345 07:00 17:00 90,6 07:00 12:00 0`) por extenso. */
+/** A linha da trilha (`2026-12-07|1|12345 07:00 17:00 90 11:30,6 07:00 12:00 0`) por extenso. */
 export function scheduleHistory(text: string): string {
   const [since, stations, list] = text.split("|");
   const from = "desde " + formatDate(since);
   if (!list) return "sem horário " + from;
   const shifts = list.split(",").map((shift) => {
-    const [days, start, end, rest] = shift.split(" ");
+    const [days, start, end, rest, breakStart] = shift.split(" ");
     const hours = shiftText({ days: Array.from(days, Number), start, end, breakMinutes: 0 });
-    return hours + (rest === "0" ? " sem intervalo" : ` com ${rest} min de intervalo`);
+    if (rest === "0") return hours + " sem intervalo";
+    return hours + ` com ${rest} min de intervalo` + (breakStart ? ` às ${breakStart}` : "");
   });
   return `${shifts.join(", ")}, ${counted(Number(stations), "posto", "postos")}, ${from}`;
 }

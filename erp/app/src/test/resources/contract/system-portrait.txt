@@ -577,8 +577,10 @@ class|erp.access.api.RecordScope
 class|erp.access.api.RequiresAction
 class|erp.access.api.ScopedProjection
 class|erp.access.api.SectorHours
+class|erp.access.api.SectorShifts
 class|erp.access.api.UnitModule
 class|erp.access.api.UnitRoutes
+class|erp.access.api.WorkWindow
 class|erp.access.application.AccountReader
 class|erp.access.application.AccountRepository
 class|erp.access.application.AdministrationGate

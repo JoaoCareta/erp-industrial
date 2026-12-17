@@ -107,7 +107,7 @@ class ProductivityFlowTest @Autowired constructor(
     }
 
     private fun team(sector: String, since: LocalDate) = UUID.randomUUID().also { id ->
-        val shift = mapOf("days" to week, "start" to "07:00", "end" to "16:00", "breakMinutes" to 60)
+        val shift = mapOf("days" to week, "start" to "07:00", "end" to "16:00", "breakMinutes" to 60, "breakStart" to "11:30")
         val schedule = mapOf("since" to since, "stations" to 1, "shifts" to listOf(shift))
         ask(
             HttpMethod.POST,

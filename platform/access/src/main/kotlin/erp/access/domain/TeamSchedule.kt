@@ -1,7 +1,9 @@
 package erp.access.domain
 
+import erp.access.api.WorkWindow
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNotNull
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -10,17 +12,31 @@ import java.util.UUID
 private val WEEKDAYS = 1..7
 private const val STATIONS_MAX = 999
 
-/** Um horário da equipe nos [days] da semana (1 é segunda, 7 é domingo): entrada, saída e intervalo, dentro do mesmo dia. */
-data class Shift(val days: Set<Int>, val start: LocalTime, val end: LocalTime, val breakMinutes: Int) {
+/**
+ * Um horário da equipe nos [days] da semana (1 é segunda, 7 é domingo): entrada, saída e intervalo, dentro do mesmo dia. O intervalo
+ * começa em [breakStart]; o horário gravado antes dele existir (nulo) tem o intervalo no meio do turno.
+ */
+data class Shift(val days: Set<Int>, val start: LocalTime, val end: LocalTime, val breakMinutes: Int, val breakStart: LocalTime? = null) {
     fun minutes(): Long = Duration.between(start, end).toMinutes() - breakMinutes
+
+    /** Os trechos de trabalho do dia: antes e depois do intervalo; sem intervalo, o turno inteiro. */
+    fun windows(): List<WorkWindow> {
+        if (breakMinutes == 0) return listOf(WorkWindow(start, end))
+        val from = breakStart ?: start.plusMinutes(minutes() / 2)
+        return listOf(WorkWindow(start, from), WorkWindow(from.plusMinutes(breakMinutes.toLong()), end)).filter { it.start < it.end }
+    }
 
     fun validate() {
         ensure(days.isNotEmpty() && days.all { it in WEEKDAYS }) { "Marque ao menos um dia do horário" }
         ensure(end > start) { "A saída vem depois da entrada" }
         ensure(breakMinutes >= 0 && minutes() > 0) { "O intervalo tem de ser menor que o turno" }
+        if (breakMinutes > 0) {
+            val at = ensureNotNull(breakStart) { "Informe o início do intervalo" }
+            ensure(at >= start && Duration.between(at, end).toMinutes() >= breakMinutes) { "O intervalo fica dentro do turno" }
+        }
     }
 
-    fun text() = "${days.sorted().joinToString("")} $start $end $breakMinutes"
+    fun text() = "${days.sorted().joinToString("")} $start $end $breakMinutes" + (breakStart?.let { " $it" } ?: "")
 }
 
 /**
@@ -82,6 +98,19 @@ fun sectorMinutes(schedules: List<SectorSchedule>, from: LocalDate, until: Local
         }
     }
     return minutes
+}
+
+/**
+ * Os trechos de trabalho do setor em cada dia do período, pelo horário que valia no dia nas equipes que eram dele; a folga não tem
+ * trecho, e o setor sem horário no período dá mapa vazio. Equipes com trechos que se cruzam vão como estão, em ordem de entrada.
+ */
+fun sectorWindows(schedules: List<SectorSchedule>, sectorId: String, from: LocalDate, until: LocalDate): Map<LocalDate, List<WorkWindow>> {
+    val teams = schedules.groupBy { it.team }.values
+    return from.datesUntil(until.plusDays(1)).toList().associateWith { day ->
+        teams.mapNotNull { it.inForceOn(day) }.filter { it.sectorId == sectorId }
+            .flatMap { team -> team.schedule.shifts.filter { day.dayOfWeek.value in it.days }.flatMap(Shift::windows) }
+            .sortedWith(compareBy({ it.start }, { it.end }))
+    }.filterValues { it.isNotEmpty() }
 }
 
 private fun List<SectorSchedule>.inForceOn(day: LocalDate): SectorSchedule? =

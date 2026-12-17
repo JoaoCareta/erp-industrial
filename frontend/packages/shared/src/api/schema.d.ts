@@ -11279,7 +11279,7 @@ export interface components {
             profileId?: string | null;
             revision: number;
         };
-        /** @description Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo é menor que o turno. */
+        /** @description Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo, que começa em breakStart, é menor que o turno e cabe nele. */
         TeamShift: {
             /** @description Dias da semana: 1 é segunda e 7 é domingo. Um dia só pode estar em um horário. */
             days: number[];
@@ -11288,6 +11288,11 @@ export interface components {
             /** @example 17:00:00 */
             end: string;
             breakMinutes: number;
+            /**
+             * @description Início do intervalo, dentro do turno; obrigatório com intervalo maior que zero. Nulo no horário gravado antes dele existir: o intervalo conta no meio do turno.
+             * @example 11:30:00
+             */
+            breakStart?: string | null;
         };
         /** @description O horário de trabalho da equipe de since em diante; os dias anteriores ficam com o horário que tinham. */
         TeamSchedule: {
