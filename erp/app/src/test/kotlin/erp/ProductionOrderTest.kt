@@ -425,9 +425,9 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(1, stageStarts.open(PlantId(plant), listOf(id))[id].orEmpty().size)
     }
 
-    private fun delete(path: String, actor: RequestPostProcessor = admin): JsonNode {
+    private fun delete(path: String, actor: RequestPostProcessor = admin, status: Int = 200): JsonNode {
         val response = mvc.delete(path) { with(actor) }.andReturn().response
-        assertEquals(200, response.status, response.contentAsString)
+        assertEquals(status, response.status, response.contentAsString)
         return json.readTree(response.contentAsString)
     }
 
@@ -482,6 +482,11 @@ class ProductionOrderTest @Autowired constructor(
         val both = put("$path/stage-starts/$theirs", cut, actor = operator).at("/pieces/0/steps/0/starts")
         assertEquals(listOf(false, true), both.values().map { it["mine"].booleanValue() })
         assertEquals("$theirs", both[1]["id"].stringValue())
+        // Sem board.report em nenhum setor, 403; com a OS fora do alcance (a Pintura não está no roteiro), 404. Nenhum apaga.
+        db.update("insert into sector(plant_id,id,name) values(?,'paint','Pintura')", plant)
+        delete("$path/stage-starts/$theirs", sectorOperator("cut", "board.open"), 403)
+        val unseen = delete("$path/stage-starts/$theirs", sectorOperator("paint", "board.open", "board.report"), 404)
+        assertEquals("OS ausente nesta unidade.", unseen["error"].stringValue())
         // Cancelar o início de outra conta não apaga nada; o próprio some do Kanban, e a repetição não publica de novo.
         assertEquals(2, delete("$path/stage-starts/$mine", operator).at("/pieces/0/steps/0/starts").size())
         val left = delete("$path/stage-starts/$mine").at("/pieces/0/steps/0/starts")
