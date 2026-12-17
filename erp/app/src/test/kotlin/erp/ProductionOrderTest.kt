@@ -577,7 +577,8 @@ class ProductionOrderTest @Autowired constructor(
 
     /**
      * Foco 1: o relógio conta só no horário das equipes do setor da etapa, na hora da fábrica. Iniciou às 16h10, turno das 7h às
-     * 17h com almoço das 11h30 às 13h, apontou no dia seguinte às 9h15: 50 + 135 min, nunca 17 h 05.
+     * 17h com almoço das 11h30 às 13h, apontou no dia seguinte às 9h15: 50 + 135 min, nunca 17 h 05. Vale também para a etapa
+     * só com o nome do setor (OS antiga), que é do setor como no Kanban e na produtividade.
      */
     @Test fun theClockCountsOnlyTheShiftsOfTheStageSector() {
         db.update("insert into sector(plant_id,id,name) values(?,'cut','Corte')", plant)
@@ -591,16 +592,22 @@ class ProductionOrderTest @Autowired constructor(
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("id" to team, "name" to "Turno $team", "sectorId" to "cut", "schedule" to schedule))
         }.andExpect { status { isOk() } }
-        val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte", "cut")))), emptyList())
+        val named = PieceLine(item(Kind.PART, "Eixo"), 1, listOf(RouteStep("Corte")))
+        val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte", "cut"))), named), emptyList())
         val draft = sheets.create(GroupId(group), product, sheet)
         sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
         val path = "$base/${UUID.randomUUID()}"
         put(path, command(kits = 10))
         put("$path/release")
         clock.at(day.atTime(16, 10).atZone(zone).toInstant())
-        put("$path/stage-starts/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0))
+        for (piece in 0..1) put("$path/stage-starts/${UUID.randomUUID()}", mapOf("pieceIndex" to piece, "stepIndex" to 0))
         clock.at(day.plusDays(1).atTime(9, 15).atZone(zone).toInstant())
-        assertEquals(185, put("$path/reports/${UUID.randomUUID()}", cutStage)["reports"].single()["workedMinutes"].intValue())
+        val worked = (0..1).map { piece ->
+            val key = UUID.randomUUID()
+            val reports = put("$path/reports/$key", cutStage + ("pieceIndex" to piece))["reports"]
+            reports.single { it["requestId"].stringValue() == "$key" }["workedMinutes"].intValue()
+        }
+        assertEquals(listOf(185, 185), worked)
     }
 
     @Test fun previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep() {

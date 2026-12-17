@@ -1,6 +1,7 @@
 package erp.production.domain
 
 import erp.access.api.WorkWindow
+import erp.production.api.StageSectors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.ensure
 import java.time.LocalDate
@@ -17,6 +18,16 @@ private const val MINUTES_PER_DAY = 24L * MINUTES_PER_HOUR
 
 /** O tempo de um apontamento: [startedAt] (UTC) só pelo relógio; [typed] quando a pessoa informou. */
 data class Worked(val startedAt: LocalDateTime?, val minutes: Long, val typed: Boolean)
+
+/**
+ * O horário da fábrica para medir o tempo: o fuso [zone], os setores [sectors] e os trechos [windows] de um setor entre dois
+ * dias. Setores e trechos só são lidos quando o apontamento tem início.
+ */
+class PlantHours(
+    val zone: ZoneId,
+    val sectors: () -> StageSectors,
+    val windows: (sectorId: String, from: LocalDate, until: LocalDate) -> Map<LocalDate, List<WorkWindow>>,
+)
 
 /** O tempo trabalhado de uma etapa: o relógio entre o início e o apontamento, só dentro do horário do setor, ou o tempo informado. */
 object WorkedTime {
@@ -41,9 +52,10 @@ object WorkedTime {
 
     /**
      * Fecha o tempo do apontamento [command] de [me] na [order], às [at] (UTC). O início que ele consome é o de [me] naquela peça
-     * e etapa, entre os inícios [open] da OS; o de outra pessoa continua aberto. Com início, os trechos vêm de [shifts] para o
-     * setor da etapa, do dia do início ao do apontamento na hora da [zone], e a etapa sem setor conta o relógio inteiro; sem
-     * início, vale o tempo informado ([of]). Devolve o início consumido, ou nulo, e o tempo.
+     * e etapa, entre os inícios [open] da OS; o de outra pessoa continua aberto. Com início, os trechos vêm do horário [hours]
+     * do setor da etapa, do dia do início ao do apontamento na hora da fábrica. O setor da etapa é resolvido como no Kanban e na
+     * produtividade ([StageSectors]): o `sectorId` quando é de um setor da fábrica, senão o nome (OS antiga); a etapa sem setor
+     * conta o relógio inteiro. Sem início, vale o tempo informado ([of]). Devolve o início consumido, ou nulo, e o tempo.
      */
     fun close(
         order: ProductionOrder,
@@ -51,13 +63,15 @@ object WorkedTime {
         me: Actor,
         command: StageCommand,
         at: LocalDateTime,
-        zone: ZoneId,
-        shifts: (sectorId: String, from: LocalDate, until: LocalDate) -> Map<LocalDate, List<WorkWindow>>,
+        hours: PlantHours,
     ): Pair<StageStart?, Worked> {
+        val zone = hours.zone
         val start = open.find { it.actor == me && it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }
-        val sector = order.route(command.pieceIndex)?.getOrNull(command.stepIndex)?.sectorId
-        val windows = if (start == null || sector == null) emptyMap() else shifts(sector, day(start.since, zone), day(at, zone))
-        return start to of(start?.since, command.typedMinutes, at, zone, windows)
+            ?: return null to of(null, command.typedMinutes, at, zone, emptyMap())
+        val step = order.route(command.pieceIndex)?.getOrNull(command.stepIndex)
+        val sector = step?.let { hours.sectors().resolve(it.name, it.sectorId) }
+        val windows = if (sector == null) emptyMap() else hours.windows(sector, day(start.since, zone), day(at, zone))
+        return start to of(start.since, command.typedMinutes, at, zone, windows)
     }
 
     /** A correção do administrador: de 1 a [WORKED_MINUTES_MAX]. */

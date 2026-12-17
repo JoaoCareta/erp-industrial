@@ -2,6 +2,8 @@ package erp
 
 import erp.access.api.WorkWindow
 import erp.production.api.OrderPiece
+import erp.production.api.StageSectors
+import erp.production.domain.PlantHours
 import erp.production.domain.ProductionOrder
 import erp.production.domain.StageCommand
 import erp.production.domain.StageStart
@@ -131,7 +133,7 @@ class WorkedTimeTest {
     private val released = Instant.parse("2026-12-14T10:00:00Z")
     private val order = ProductionOrder(
         UUID.randomUUID(), 7, UUID.randomUUID(), "CR1", "Carrinho", 1, 10, released, released,
-        listOf(OrderPiece("Roda", 4, listOf(RouteStep("Corte", "cut"), RouteStep("Pintura")))),
+        listOf(OrderPiece("Roda", 4, listOf(RouteStep("Corte", "cut"), RouteStep("Pintura"), RouteStep("Solda", "gone")))),
         emptyList(),
         productSteps = listOf(RouteStep("Embalagem", "pack")),
     )
@@ -141,6 +143,12 @@ class WorkedTimeTest {
     private fun start(piece: Int, step: Int, since: LocalDateTime, who: Actor = ana) =
         StageStart(UUID.randomUUID(), piece, step, who, who.subject, since)
 
+    /** Os setores da fábrica: Corte, Embalagem e Solda (a etapa "Solda" guarda o id `gone`, de um setor apagado). */
+    private val sectors = StageSectors(listOf("cut" to "Corte", "pack" to "Embalagem", "weld" to "Solda"))
+
+    /** Quantas vezes o fechamento leu os setores da fábrica. */
+    private var sectorReads = 0
+
     /** O fechamento do apontamento de Ana, com os trechos [windows] e a lista dos pedidos de trechos que ele fez. */
     private fun close(
         open: List<StageStart>,
@@ -148,12 +156,14 @@ class WorkedTimeTest {
         at: LocalDateTime,
         zone: ZoneId = utc,
         windows: Map<LocalDate, List<WorkWindow>> = emptyMap(),
+        of: ProductionOrder = order,
     ): Triple<StageStart?, Worked, List<Triple<String, LocalDate, LocalDate>>> {
         val asked = mutableListOf<Triple<String, LocalDate, LocalDate>>()
-        val (start, worked) = WorkedTime.close(order, open, ana, command, at, zone) { sector, from, until ->
+        val hours = PlantHours(zone, { sectors.also { sectorReads++ } }) { sector, from, until ->
             asked += Triple(sector, from, until)
             windows
         }
+        val (start, worked) = WorkedTime.close(of, open, ana, command, at, hours)
         return Triple(start, worked, asked)
     }
 
@@ -210,6 +220,28 @@ class WorkedTimeTest {
         assertEquals(emptyList<Triple<String, LocalDate, LocalDate>>(), asked)
     }
 
+    /** Foco 1 na OS antiga: a etapa só com o nome do setor é do setor, como no Kanban e na produtividade, e corta pelos trechos. */
+    @Test
+    fun aStageNamedAfterASectorCountsItsShifts() {
+        val old = order.copy(pieces = listOf(OrderPiece("Roda", 4, listOf(RouteStep("corte ")))))
+        val since = at(monday, 16, 10)
+        val day = listOf(WorkWindow(LocalTime.of(7, 0), LocalTime.of(11, 30)), WorkWindow(LocalTime.of(13, 0), LocalTime.of(17, 0)))
+        val windows = mapOf(monday to day, tuesday to day)
+
+        val (_, worked, asked) = close(listOf(start(0, 0, since)), StageCommand(0, 0, 1), at(tuesday, 9, 15), windows = windows, of = old)
+
+        assertEquals(Worked(since, 185L, false), worked)
+        assertEquals(listOf(Triple("cut", monday, tuesday)), asked)
+    }
+
+    /** O `sectorId` que não é de um setor da fábrica (apagado ou de outra fábrica) cai no nome da etapa. */
+    @Test
+    fun anUnknownSectorIdFallsBackToTheStageName() {
+        val (_, _, asked) = close(listOf(start(0, 2, at(monday, 8))), StageCommand(0, 2, 1), at(monday, 9))
+
+        assertEquals(listOf(Triple("weld", monday, monday)), asked)
+    }
+
     /** Sem início de Ana na etapa, vale o tempo informado e o horário do setor nem é lido. */
     @Test
     fun withoutItsOwnStartTheReportTakesTheTypedTime() {
@@ -220,6 +252,7 @@ class WorkedTimeTest {
         assertNull(closed)
         assertEquals(Worked(null, 90L, true), worked)
         assertEquals(emptyList<Triple<String, LocalDate, LocalDate>>(), asked)
+        assertEquals(0, sectorReads)
         rejects("Informe quanto tempo levou") { close(open, StageCommand(0, 0, 1), at(monday, 10)) }
     }
 }

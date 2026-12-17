@@ -2,16 +2,19 @@ package erp.production.application
 
 import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
+import erp.access.api.PlantSectors
 import erp.access.api.SectorShifts
 import erp.production.api.Execution
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.MaterialCosts
 import erp.production.api.PlannedMaterial
 import erp.production.api.StageReport
+import erp.production.api.StageSectors
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
 import erp.production.domain.MaterialUse
 import erp.production.domain.PlannedMaterials
+import erp.production.domain.PlantHours
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
@@ -51,6 +54,7 @@ class ExecutionService(
     private val starts: StageStarts,
     private val shifts: SectorShifts,
     private val plants: PlantDirectory,
+    private val sectors: PlantSectors,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
 ) : StageTotals {
@@ -114,8 +118,8 @@ class ExecutionService(
     }
 
     /**
-     * O tempo do apontamento de quem aponta ([WorkedTime.close]), com o horário do setor da etapa lido só quando há início; o
-     * início que ele fecha deixa de estar aberto.
+     * O tempo do apontamento de quem aponta ([WorkedTime.close]), com os setores da fábrica e o horário do setor da etapa lidos
+     * só quando há início; o início que ele fecha deixa de estar aberto.
      */
     private fun close(
         access: PlantAccess,
@@ -125,9 +129,12 @@ class ExecutionService(
         at: LocalDateTime,
     ): Pair<StageStart?, Worked> {
         val plant = access.plant
-        val closing = WorkedTime.close(order, open, access.actor, command, at, plants.timeZone(plant)) { sector, from, until ->
-            shifts.windows(plant, sector, from, until)
-        }
+        val hours = PlantHours(
+            plants.timeZone(plant),
+            { StageSectors(sectors.sectors(plant).map { it.id to it.name }) },
+            { sector, from, until -> shifts.windows(plant, sector, from, until) },
+        )
+        val closing = WorkedTime.close(order, open, access.actor, command, at, hours)
         closing.first?.let { starts.remove(plant, order.id, it.id) }
         return closing
     }
