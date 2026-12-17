@@ -21,6 +21,7 @@ import {
 import { minutesEach, timeName } from "../packages/shared/src/domain/parameters";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, formatTime, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
+import { workedTime } from "../packages/shared/src/format/hours";
 import { money, moneyText } from "../packages/shared/src/format/money";
 import { displayQuantity, entryCovering, kits } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
@@ -405,4 +406,10 @@ test("quiet cala a bolha do navegador só quando a tela já mostra a frase do ca
   expect(document.activeElement).toBe(shown);
   const silent = field(false);
   expect(fireEvent(silent, new Event("invalid", { cancelable: true }))).toBe(true);
+});
+
+test("o tempo trabalhado: o zero é 0 min; o resto segue o displayHours", () => {
+  expect(workedTime(0)).toBe("0 min");
+  expect(workedTime(45)).toBe("45 min");
+  expect(workedTime(85)).toBe("1 h 25");
 });

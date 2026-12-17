@@ -36,7 +36,6 @@ import {
   typedMinutes,
   workedColumn,
   workedLabel,
-  workedTime,
 } from "../packages/production/src/domain/starts";
 import {
   closureDefaults,
@@ -931,12 +930,6 @@ describe("início e fim da tarefa", () => {
     );
     expect(workedLabel({ ...at, workedMinutes: 0 }, zone)).toBe("Tempo medido: 0 min");
     expect(workedLabel(at, zone)).toBe("");
-  });
-
-  test("o zero é 0 min; o resto segue o displayHours", () => {
-    expect(workedTime(0)).toBe("0 min");
-    expect(workedTime(45)).toBe("45 min");
-    expect(workedTime(85)).toBe("1 h 25");
   });
 
   test("a coluna Tempo do histórico: o tempo e a origem dele, ou o traço", () => {

@@ -1,5 +1,5 @@
 import { formatTime, todayIn } from "@erp/shared/format/dates";
-import { displayHours } from "@erp/shared/format/hours";
+import { displayHours, workedTime } from "@erp/shared/format/hours";
 import type { StageReport, StageStart, StepProgress } from "./execution";
 
 /** O teto do tempo informado: 99 h 59 (`WORKED_MINUTES_MAX` da Produção). */
@@ -73,9 +73,6 @@ export function typedMinutes(hours: string, minutes: string): number | string {
   if (h === null || m === null || h + m === 0) return TIME_RANGE;
   return h * HOUR_MINUTES + m;
 }
-
-/** O tempo trabalhado na tela: o `displayHours`, menos o "0 h" do zero, que aqui é "0 min". */
-export const workedTime = (minutes: number) => (minutes === 0 ? "0 min" : displayHours(minutes));
 
 /** A coluna "Tempo" do histórico de apontamentos: o tempo e de onde veio ("informado", "corrigido"), ou "—" sem tempo. */
 export function workedColumn({

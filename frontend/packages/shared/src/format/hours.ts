@@ -9,3 +9,6 @@ export function displayHours(minutes: number): string {
   if (!hours && rest) return `${rest} min`;
   return hours.toLocaleString("pt-BR") + " h" + (rest ? " " + String(rest).padStart(MINUTE_DIGITS, "0") : "");
 }
+
+/** O tempo trabalhado na tela: o `displayHours`, menos o "0 h" do zero, que aqui é "0 min". */
+export const workedTime = (minutes: number) => (minutes === 0 ? "0 min" : displayHours(minutes));
