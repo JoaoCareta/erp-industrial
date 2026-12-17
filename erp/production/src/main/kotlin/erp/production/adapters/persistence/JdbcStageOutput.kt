@@ -30,8 +30,8 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
 
     override fun output(plant: PlantId, start: LocalDateTime, end: LocalDateTime): List<StageOutputRow> = db.query(
         """select r.order_id,r.piece_index,r.step_index,o.product_id,o.version,r.quantity+r.excess as good,r.lost+r.excess_lost as lost,
-            r.actor_subject,r.occurred_at
-            from production_stage_report r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id where $live""",
+            r.actor_subject,r.occurred_at,r.fixed_minutes,r.worked_minutes,r.worked_typed
+            from stage_report_author r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id where $live""",
         { row, _ ->
             StageOutputRow(
                 row.orderStage(),
@@ -40,6 +40,8 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
                 row.getLong("lost"),
                 row.getString("actor_subject"),
                 row.moment("occurred_at"),
+                row.minutes("fixed_minutes") ?: row.minutes("worked_minutes"),
+                row.getBoolean("worked_typed"),
             )
         },
         plant.value,
@@ -98,7 +100,8 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
     ): List<Pair<PersonReport, Long>> {
         val (page, args) = FilteredQuery(
             """select r.plant_id,r.order_id,r.request_id,r.sequence_id,r.occurred_at,r.quantity+r.excess as good,
-                r.lost+r.excess_lost as lost from production_stage_report r where $live""",
+                r.lost+r.excess_lost as lost,r.started_at,r.worked_minutes,r.worked_typed,r.fixed_minutes
+                from stage_report_author r where $live""",
             plant.value,
             start,
             end,
@@ -123,6 +126,10 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
                     row.getString("sector_id"),
                     row.getLong("good"),
                     row.getLong("lost"),
+                    row.instant("started_at"),
+                    row.minutes("fixed_minutes") ?: row.minutes("worked_minutes"),
+                    row.getBoolean("worked_typed"),
+                    row.minutes("fixed_minutes") != null,
                 ) to row.getLong("sequence_id")
             },
             *args,

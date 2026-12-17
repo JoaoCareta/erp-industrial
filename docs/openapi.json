@@ -9015,9 +9015,13 @@
           "days": {"type": "integer", "format": "int32", "description": "Dias em que a pessoa apontou, mesmo que só perdas"},
           "averagePerDay": {"type": "integer", "format": "int64", "description": "Peças boas ÷ dias, ao inteiro mais próximo"},
           "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
-          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"}
+          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"},
+          "measuredMinutes": {"type": "integer", "format": "int64", "description": "Minutos dos apontamentos que têm tempo (a correção do administrador vale)"},
+          "efficiency": {"type": ["integer", "null"], "format": "int64", "description": "Produzido ÷ tempo medido, em porcento, só nos apontamentos com tempo e com minutos na ficha; nulo sem tempo medido"},
+          "typed": {"type": "integer", "format": "int32", "description": "Apontamentos de tempo informado, e não medido"},
+          "unmeasured": {"type": "integer", "format": "int32", "description": "Apontamentos sem tempo (os antigos): ficam fora do tempo medido e da eficiência"}
         },
-        "required": ["good", "lost", "days", "averagePerDay", "producedMinutes", "untimed"]
+        "required": ["good", "lost", "days", "averagePerDay", "producedMinutes", "untimed", "measuredMinutes", "efficiency", "typed", "unmeasured"]
       },
       "SectorProductivity": {
         "type": "object",
@@ -9054,9 +9058,13 @@
           "stage": {"type": "string"},
           "sectorId": {"type": ["string", "null"], "description": "Nulo na etapa que já não tem setor"},
           "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
-          "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"}
+          "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
+          "startedAt": {"type": ["string", "null"], "format": "date-time", "description": "Início marcado no Kanban; nulo quando o tempo foi informado ou no apontamento antigo"},
+          "workedMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos efetivos (a correção do administrador vale); nulo no apontamento antigo"},
+          "typed": {"type": "boolean", "description": "O tempo foi informado, e não medido"},
+          "fixed": {"type": "boolean", "description": "O administrador corrigiu o tempo"}
         },
-        "required": ["id", "occurredAt", "piece", "stage", "sectorId", "good", "lost"]
+        "required": ["id", "occurredAt", "piece", "stage", "sectorId", "good", "lost", "startedAt", "workedMinutes", "typed", "fixed"]
       },
       "MachineBoard": {
         "type": "object",

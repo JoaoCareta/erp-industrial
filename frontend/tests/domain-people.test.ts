@@ -16,6 +16,10 @@ const output = (fields: Partial<Output> = {}): Output => ({
   averagePerDay: 445,
   producedMinutes: 1325,
   untimed: 0,
+  measuredMinutes: 0,
+  efficiency: null,
+  typed: 0,
+  unmeasured: 0,
   ...fields,
 });
 

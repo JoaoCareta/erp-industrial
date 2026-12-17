@@ -10,6 +10,8 @@ import erp.shared.kernel.roundedTyped
 /**
  * O que uma pessoa fez no período. [days] são os dias diferentes em que ela apontou, mesmo que só perdas, e [averagePerDay], as
  * boas por dia desses, ao inteiro mais próximo. [untimed] são as boas de etapas sem tempo na ficha, fora de [producedMinutes].
+ * [measuredMinutes] soma o tempo dos apontamentos que o têm; [typed] conta os de tempo informado e [unmeasured], os antigos, sem
+ * tempo. [efficiency] é o [producedMinutes] dos apontamentos com tempo e com minutos na ficha, em % do tempo deles; nula sem tempo.
  */
 data class PersonOutput(
     val good: Long,
@@ -18,6 +20,10 @@ data class PersonOutput(
     val averagePerDay: Long,
     val producedMinutes: Long,
     val untimed: Long,
+    val measuredMinutes: Long = 0,
+    val efficiency: Long? = null,
+    val typed: Int = 0,
+    val unmeasured: Int = 0,
 )
 
 /** A parte de uma pessoa num setor; sem [sectorId], nas etapas que já não têm setor. */
@@ -48,6 +54,8 @@ class WorkedPeople(private val done: List<StageDone>, private val times: Map<Sta
         val good = work.sumOf { it.good }
         val days = work.distinctBy { it.day }.size
         val (minutes, untimed) = work.timed(times)
+        val measured = work.filter { it.worked != null }
+        val counted = measured.filter { times[it.stage]?.value?.signum() == 1 }
         return PersonOutput(
             good,
             work.sumOf { it.lost },
@@ -55,6 +63,10 @@ class WorkedPeople(private val done: List<StageDone>, private val times: Map<Sta
             good.dividedToNearest(days.toLong()),
             minutes.roundedTyped(0).longValueExact(),
             untimed,
+            measured.sumOf { it.worked ?: 0 },
+            percentOf(counted.timed(times).first, counted.sumOf { it.worked ?: 0 }),
+            work.filter { it.typed }.size,
+            work.size - measured.size,
         )
     }
 

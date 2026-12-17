@@ -371,11 +371,11 @@ erp.productivity.domain.MaintenanceEntry
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","day":"2026-11-20","machine":"machine-a","sectorId":"sectorId-a","service":"service-a","stoppedMinutes":7,"note":"note-a","reversed":true,"canReverse":true}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","day":"2026-11-21","machine":"machine-b","sectorId":"sectorId-b","service":"service-b","stoppedMinutes":3,"note":"note-b","reversed":false,"canReverse":false}
 erp.productivity.domain.PersonOutput
-  {"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7}
-  {"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3}
+  {"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7,"measuredMinutes":7,"efficiency":7,"typed":7,"unmeasured":7}
+  {"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3,"measuredMinutes":3,"efficiency":3,"typed":3,"unmeasured":3}
 erp.productivity.domain.PersonProductivity
-  {"id":"id-a","name":"name-a","output":{"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7},"sectors":[{"sectorId":"sectorId-a","sector":"sector-a","output":{"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7}}]}
-  {"id":"id-b","name":"name-b","output":{"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3},"sectors":[{"sectorId":"sectorId-b","sector":"sector-b","output":{"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3}}]}
+  {"id":"id-a","name":"name-a","output":{"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7,"measuredMinutes":7,"efficiency":7,"typed":7,"unmeasured":7},"sectors":[{"sectorId":"sectorId-a","sector":"sector-a","output":{"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7,"measuredMinutes":7,"efficiency":7,"typed":7,"unmeasured":7}}]}
+  {"id":"id-b","name":"name-b","output":{"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3,"measuredMinutes":3,"efficiency":3,"typed":3,"unmeasured":3},"sectors":[{"sectorId":"sectorId-b","sector":"sector-b","output":{"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3,"measuredMinutes":3,"efficiency":3,"typed":3,"unmeasured":3}}]}
 erp.productivity.domain.Preventive
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","machineId":"371b69c4-bbf3-362e-aa58-b5b075ece444","service":"service-a","everyDays":7,"lastDone":"2026-11-20"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","machineId":"67ca9662-daee-36e5-b31c-82be2dcf6a3b","service":"service-b","everyDays":3,"lastDone":"2026-11-21"}
@@ -386,8 +386,8 @@ erp.productivity.domain.RecordedMaintenance
   {"maintenance":{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","machineId":"371b69c4-bbf3-362e-aa58-b5b075ece444","preventiveId":"29ece37d-b1df-374b-944c-1882122b960a","day":"2026-11-20","stoppedMinutes":7,"note":"note-a"},"sectorId":"sectorId-a","machine":"machine-a","reversed":true}
   {"maintenance":{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","machineId":"67ca9662-daee-36e5-b31c-82be2dcf6a3b","preventiveId":"ae68bb44-babc-3d86-bf43-386f2efb6de4","day":"2026-11-21","stoppedMinutes":3,"note":"note-b"},"sectorId":"sectorId-b","machine":"machine-b","reversed":false}
 erp.productivity.domain.SectorOutput
-  {"sectorId":"sectorId-a","sector":"sector-a","output":{"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7}}
-  {"sectorId":"sectorId-b","sector":"sector-b","output":{"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3}}
+  {"sectorId":"sectorId-a","sector":"sector-a","output":{"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7,"measuredMinutes":7,"efficiency":7,"typed":7,"unmeasured":7}}
+  {"sectorId":"sectorId-b","sector":"sector-b","output":{"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3,"measuredMinutes":3,"efficiency":3,"typed":3,"unmeasured":3}}
 erp.productivity.domain.SectorProductivity
   {"sectorId":"sectorId-a","sector":"sector-a","good":7,"lost":7,"teamMinutes":7,"stoppedMinutes":7,"availableMinutes":7,"producedMinutes":7,"percent":7,"untimed":7,"unscheduledDays":7}
   {"sectorId":"sectorId-b","sector":"sector-b","good":3,"lost":3,"teamMinutes":3,"stoppedMinutes":3,"availableMinutes":3,"producedMinutes":3,"percent":3,"untimed":3,"unscheduledDays":3}

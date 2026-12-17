@@ -11718,6 +11718,26 @@ export interface components {
              * @description Peças boas de etapas sem minutos na ficha, fora do produzido
              */
             untimed: number;
+            /**
+             * Format: int64
+             * @description Minutos dos apontamentos que têm tempo (a correção do administrador vale)
+             */
+            measuredMinutes: number;
+            /**
+             * Format: int64
+             * @description Produzido ÷ tempo medido, em porcento, só nos apontamentos com tempo e com minutos na ficha; nulo sem tempo medido
+             */
+            efficiency: number | null;
+            /**
+             * Format: int32
+             * @description Apontamentos de tempo informado, e não medido
+             */
+            typed: number;
+            /**
+             * Format: int32
+             * @description Apontamentos sem tempo (os antigos): ficam fora do tempo medido e da eficiência
+             */
+            unmeasured: number;
         };
         /** @description Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit */
         SectorProductivity: {
@@ -11796,6 +11816,20 @@ export interface components {
              * @description Peças perdidas, com as do excedente
              */
             lost: number;
+            /**
+             * Format: date-time
+             * @description Início marcado no Kanban; nulo quando o tempo foi informado ou no apontamento antigo
+             */
+            startedAt: string | null;
+            /**
+             * Format: int64
+             * @description Minutos efetivos (a correção do administrador vale); nulo no apontamento antigo
+             */
+            workedMinutes: number | null;
+            /** @description O tempo foi informado, e não medido */
+            typed: boolean;
+            /** @description O administrador corrigiu o tempo */
+            fixed: boolean;
         };
         MachineBoard: {
             /** @description Por nome */

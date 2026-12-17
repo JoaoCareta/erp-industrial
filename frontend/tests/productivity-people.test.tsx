@@ -19,6 +19,10 @@ const output = (good: number, fields: Partial<Output> = {}): Output => ({
   averagePerDay: good / 2,
   producedMinutes: good,
   untimed: 0,
+  measuredMinutes: 0,
+  efficiency: null,
+  typed: 0,
+  unmeasured: 0,
   ...fields,
 });
 const part = (sector: string, good: number) => ({
@@ -43,6 +47,10 @@ const done = (id: string, good: number, fields: Partial<PersonReport> = {}): Per
   sectorId: "corte",
   good,
   lost: 2,
+  startedAt: null,
+  workedMinutes: null,
+  typed: false,
+  fixed: false,
   ...fields,
 });
 
