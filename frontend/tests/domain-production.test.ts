@@ -841,16 +841,18 @@ describe("início e fim da tarefa", () => {
   const since = "2026-12-17T11:12:00Z";
   const yesterday = "2026-12-16T19:10:00Z";
 
-  test("o tempo correndo diz desde quando e quanto já passou; o início de outro dia mostra a data", () => {
+  test("o tempo correndo diz desde quando e quanto já passou; o início de outro dia mostra só a data e a hora", () => {
     expect(clockLine(since, now, zone)).toBe("Desde 08:12 · 1 h 25 até agora");
-    expect(clockLine(yesterday, now, zone)).toBe("Desde 16/12, 16:10 · 17 h 27 até agora");
+    // O relógio cru da véspera (17 h 27) contradiria o tempo medido, que conta só o horário da equipe.
+    expect(clockLine(yesterday, now, zone)).toBe("Desde 16/12, 16:10");
     expect(clockLine("2026-12-17T12:36:00Z", now, zone)).toBe("Desde 09:36 · 1 min até agora");
     // Antes de um minuto (ou com o relógio da máquina atrás do servidor), só a hora do início.
     expect(clockLine("2026-12-17T12:36:01Z", now, zone)).toBe("Desde 09:36");
     expect(clockLine("2026-12-17T12:40:00Z", now, zone)).toBe("Desde 09:40");
-    // Meia-noite na fábrica já é outro dia, mesmo antes da meia-noite em UTC.
-    expect(clockLine("2026-12-17T02:50:00Z", new Date("2026-12-17T03:10:00Z"), zone)).toBe(
-      "Desde 16/12, 23:50 · 20 min até agora",
+    // O dia é o da fábrica, não o de UTC: a meia-noite na fábrica já é outro dia, e a de UTC não.
+    expect(clockLine("2026-12-17T02:50:00Z", new Date("2026-12-17T03:10:00Z"), zone)).toBe("Desde 16/12, 23:50");
+    expect(clockLine("2026-12-16T23:50:00Z", new Date("2026-12-17T01:00:00Z"), zone)).toBe(
+      "Desde 20:50 · 1 h 10 até agora",
     );
   });
 

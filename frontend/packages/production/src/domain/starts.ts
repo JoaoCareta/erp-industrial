@@ -16,11 +16,13 @@ const TIME_RANGE = "Informe um tempo de 1 min a 99 h 59";
 /** O padrão do ListFormat é a conjunção longa: "a, b e c". */
 const list = new Intl.ListFormat("pt-BR");
 
+/** O instante cai no mesmo dia de [reference], no calendário da fábrica. */
+const sameDay = (instant: string, reference: Date, timeZone: string) =>
+  todayIn(timeZone, new Date(instant)) === todayIn(timeZone, reference);
+
 /** `08:12` quando o instante cai no mesmo dia de [reference], no calendário da fábrica; senão `16/12, 16:10`. */
-function sinceLabel(instant: string, reference: Date, timeZone: string): string {
-  const sameDay = todayIn(timeZone, new Date(instant)) === todayIn(timeZone, reference);
-  return formatTime(instant, timeZone, !sameDay);
-}
+const sinceLabel = (instant: string, reference: Date, timeZone: string) =>
+  formatTime(instant, timeZone, !sameDay(instant, reference, timeZone));
 
 /** A etapa sem peças do lote nem excedente: nada a apontar, nada a iniciar. */
 export const idleStep = (step: Pick<StepProgress, "available" | "excess">) =>
@@ -48,12 +50,13 @@ export function runningCard({ starts = [] }: Pick<StepProgress, "starts">, now: 
 
 /**
  * O tempo correndo na etapa: "Desde 08:12 · 1 h 25 até agora", pelo relógio da parede. O tempo gravado no apontamento conta só o
- * horário da equipe; antes de um minuto (ou com a máquina atrás do servidor), só a hora do início.
+ * horário da equipe, então o início de outro dia mostra só "Desde 16/12, 16:10": o relógio cru da véspera contradiria o medido.
+ * Antes de um minuto (ou com a máquina atrás do servidor), só a hora do início.
  */
 export function clockLine(since: string, now: Date, timeZone: string): string {
-  const minutes = Math.floor((now.getTime() - Date.parse(since)) / MINUTE_MS);
   const label = "Desde " + sinceLabel(since, now, timeZone);
-  return minutes > 0 ? label + " · " + displayHours(minutes) + " até agora" : label;
+  const minutes = Math.floor((now.getTime() - Date.parse(since)) / MINUTE_MS);
+  return minutes > 0 && sameDay(since, now, timeZone) ? label + " · " + displayHours(minutes) + " até agora" : label;
 }
 
 /** Um campo do "Quanto tempo levou": vazio é zero (o `Number` de texto vazio); inteiro de 0 até [max], ou nulo. */

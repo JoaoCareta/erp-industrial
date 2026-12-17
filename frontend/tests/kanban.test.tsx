@@ -1414,3 +1414,45 @@ test("sem board.data.people o cartão diz desde quando, sem nomes, e o início d
   expect(await screen.findByRole("button", { name: "Iniciar etapa" })).toBeTruthy();
   expect(screen.queryByText(/^Desde/)).toBeNull();
 });
+
+test("o próprio início de outro dia mostra só a data e a hora, sem o relógio cru da véspera", async () => {
+  freezeClock();
+  const yesterday = startedBy([{ since: "2026-12-16T19:10:00Z", mine: true, id: "inicio-ana" }]);
+  portal((path) => (path === board ? [yesterday] : yesterday));
+  await click("Kanban");
+  await click(cut);
+  expect(await screen.findByText("Desde 16/12, 16:10")).toBeTruthy();
+  expect(screen.queryByText(/até agora/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Cancelar início" })).toBeTruthy();
+});
+
+test("cancelar o início com o apontamento pendente: o reenvio recusado aparece e pede quanto tempo levou", async () => {
+  let work: object = initial;
+  const attempts: string[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [work];
+    if (path === execution) return work;
+    if (method === "DELETE") {
+      work = unstarted;
+      return work;
+    }
+    attempts.push(checkNotNull(body, "corpo do apontamento"));
+    if (attempts.length === 1) throw Error("rede");
+    return new Response(JSON.stringify({ error: "Informe quanto tempo levou" }), { status: 400 });
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await click("Registrar apontamento");
+  await screen.findByRole("button", { name: "Reenviar apontamento" });
+  await click("Cancelar início");
+  expect(await screen.findByRole("button", { name: "Iniciar etapa" })).toBeTruthy();
+  expect(timeGroup()).toBeNull();
+  await click("Reenviar apontamento");
+  expect(await screen.findByText("Apontamento recusado. Informe quanto tempo levou")).toBeTruthy();
+  expect(await screen.findByRole("group", { name: "Quanto tempo levou" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Reenviar apontamento" })).toBeNull();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toBe(attempts[0]);
+  expect(attempts[0]).not.toMatch(/minutes/);
+});
