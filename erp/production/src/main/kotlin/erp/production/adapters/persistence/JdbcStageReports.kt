@@ -22,6 +22,7 @@ import erp.production.domain.RecountState
 import erp.production.domain.ReportMaterial
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
+import erp.production.domain.Worked
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
@@ -54,6 +55,10 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             row.getInt("excess"),
             row.getInt("excess_lost"),
             row.getString("excess_to")?.let { stored<ExcessDestination>(it) },
+            row.instant("started_at"),
+            row.minutes("fixed_minutes") ?: row.minutes("worked_minutes"),
+            row.getBoolean("worked_typed"),
+            row.minutes("fixed_minutes") != null,
         )
     }
 
@@ -131,9 +136,9 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             { row, _ ->
                 val r = report(row, used)
                 StageReportEntry(
-                    row.getObject("order_id", UUID::class.java), row.getLong("number"), row.getString("piece_name"),
+                    row.getObject("order_id", UUID::class.java), r.requestId, row.getLong("number"), row.getString("piece_name"),
                     row.getString("stage"), r.quantity, r.lost, r.consumption, r.actor.orEmpty(), r.occurredAt, r.reversed,
-                    r.excess, r.excessLost, r.excessTo,
+                    r.excess, r.excessLost, r.excessTo, r.startedAt, r.workedMinutes, r.workedTyped, r.workedFixed,
                 )
             },
             plant.value,
@@ -200,13 +205,16 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         command: StageCommand,
         materials: List<ReportMaterial>,
         at: LocalDateTime,
+        worked: Worked,
     ) {
         val plant = access.plant
         db.update(
             """insert into production_stage_report(plant_id, order_id, request_id, piece_index, step_index, quantity, lost,
-            excess, excess_lost, excess_to, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            excess, excess_lost, excess_to, actor_name, actor_issuer, actor_subject, occurred_at, started_at, worked_minutes,
+            worked_typed) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, order, request, command.pieceIndex, command.stepIndex, command.quantity, command.lost,
             command.excess, command.excessLost, command.excessTo?.key, access.actorName, access.actor.issuer, access.actor.subject, at,
+            worked.startedAt, worked.minutes, worked.typed,
         )
         db.batchUpdate(
             """insert into production_report_material(plant_id, order_id, request_id, material_id, planned, actual, unit_cost)

@@ -4,6 +4,8 @@ import { minutesEach } from "@erp/shared/domain/parameters";
 import { displayQuantity } from "@erp/shared/format/quantity";
 
 export type StepParameter = components["schemas"]["StepParameter"];
+/** Um início aberto na etapa: `person` só com `board.data.people`; `id` só no da própria conta, que o cancela. */
+export type StageStart = components["schemas"]["StageStart"];
 /** O que a baixa automática leva de um material se todo o disponível da etapa for apontado (Economia). */
 export type PlannedMaterial = components["schemas"]["PlannedMaterial"];
 
@@ -31,6 +33,8 @@ export type StepProgress = {
   withPartner?: string;
   /** Peças perdidas nesta etapa (as do terceiro entram aqui sem apontamento). */
   lost?: string;
+  /** Os inícios abertos na etapa, do mais antigo (início e fim da tarefa); omitido quando não há. */
+  starts?: StageStart[];
 };
 /** Destino do excedente concluído: segue para a próxima etapa ou entra no estoque de peças daquela etapa. */
 export type ExcessTo = "next" | "stock";
@@ -73,15 +77,22 @@ export type ReportData = {
   excess?: number;
   excessLost?: number;
   excessTo?: ExcessTo;
+  /** Quanto tempo levou, em minutos, para quem não iniciou a etapa; omitido com o início da própria conta. */
+  minutes?: number;
 };
 /** O apontamento gravado traz o consumo real de cada material que ele baixou (Economia). */
-export type StageReport = Omit<ReportData, "consumption"> & {
+export type StageReport = Omit<ReportData, "consumption" | "minutes"> & {
   consumption: Consumption[];
   requestId: string;
   actor?: string;
   occurredAt: string;
   /** Estornado: as peças voltaram à etapa e o consumo ao estoque. */
   reversed?: boolean;
+  /** O tempo do apontamento: início medido (ausente se informado), minutos (os da correção, se houver) e a origem. */
+  startedAt?: string;
+  workedMinutes?: number;
+  workedTyped?: boolean;
+  workedFixed?: boolean;
 };
 export type Execution = {
   orderId: string;

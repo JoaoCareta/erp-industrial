@@ -1439,6 +1439,221 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/{id}/worked-corrections/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Corrigir o tempo de um apontamento (início e fim da tarefa), com admin.open (Administração da unidade). Bloqueia a OS e grava a correção em production_report_worked_fix, só de inclusão: a mais recente vale e aparece como workedMinutes, com workedFixed, no histórico e na execução. Audita production.report.worked com a etapa, a quantidade, a OS e os minutos de antes (ou sem tempo) e de depois, e publica StageWorkedCorrected. Reenviar a mesma chave com o mesmo apontamento e os mesmos minutos não grava, não audita nem publica; com outros dados, 409. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WorkedCorrectionInput"];
+                };
+            };
+            responses: {
+                /** @description Correção gravada ou já gravada com a mesma chave */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Informe um tempo de 1 min a 99 h 59 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso à administração desta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ou apontamento ausente nesta unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Apontamento estornado não tem tempo a corrigir, ou a chave já foi usada com outros dados */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/production-orders/{id}/stage-starts/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Iniciar a etapa no Kanban (início e fim da tarefa), com board.open e board.report no setor da etapa, como o apontamento; a resposta vem recortada como a dele. Grava a conta e a hora do servidor; requestId é a chave do início, que o cancelamento usa. Cada pessoa tem um início aberto por etapa: o segundo, com outra chave, e a repetição da mesma chave devolvem a execução sem gravar. A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente disponíveis; sem elas, em qualquer etapa, recusa com "Não há peças para iniciar nesta etapa". Publica StageStarted. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StageStartInput"];
+                };
+            };
+            responses: {
+                /** @description Início registrado ou já aberto */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderExecution"];
+                    };
+                };
+                /** @description Posição do roteiro inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida no setor da etapa */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente ou fora dos setores visíveis */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS não liberada, OS encerrada ou etapa sem peças para iniciar */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Cancelar o próprio início da etapa (início e fim da tarefa), para quem vê a OS no Kanban (board.open) e aponta em algum setor (board.report); a resposta vem recortada como a do apontamento. Só a conta que iniciou apaga o início; o de outra conta, ou o que já não está aberto (cancelado ou consumido pelo apontamento), fica como está e a execução volta sem erro. Publica StageStartCancelled só quando apaga. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Início cancelado, ou já ausente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderExecution"];
+                    };
+                };
+                /** @description Chave inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente ou fora dos setores visíveis */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS não liberada */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
         parameters: {
             query?: never;
@@ -1447,7 +1662,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos. */
+        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. O apontamento fecha o início de quem aponta naquela peça e etapa e grava o início e os minutos trabalhados; sem início, grava o tempo informado (minutes). O início de outra pessoa continua aberto, e a resposta traz os inícios abertos. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos e devolve o gravado sem pedir o tempo de novo, mesmo depois que o início foi consumido. */
         put: {
             parameters: {
                 query?: never;
@@ -1474,7 +1689,7 @@ export interface paths {
                         "application/json": components["schemas"]["OrderExecution"];
                     };
                 };
-                /** @description Posição do roteiro ou quantidade inválida */
+                /** @description Posição do roteiro ou quantidade inválida, ou, sem início aberto de quem aponta, tempo informado ausente ou fora de 1 min a 99 h 59 */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -11279,7 +11494,7 @@ export interface components {
             profileId?: string | null;
             revision: number;
         };
-        /** @description Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo é menor que o turno. */
+        /** @description Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo, que começa em breakStart, é menor que o turno e cabe nele. */
         TeamShift: {
             /** @description Dias da semana: 1 é segunda e 7 é domingo. Um dia só pode estar em um horário. */
             days: number[];
@@ -11288,6 +11503,11 @@ export interface components {
             /** @example 17:00:00 */
             end: string;
             breakMinutes: number;
+            /**
+             * @description Início do intervalo, dentro do turno; obrigatório com intervalo maior que zero. Nulo no horário gravado antes dele existir: o intervalo conta no meio do turno.
+             * @example 11:30:00
+             */
+            breakStart?: string | null;
         };
         /** @description O horário de trabalho da equipe de since em diante; os dias anteriores ficam com o horário que tinham. */
         TeamSchedule: {
@@ -11498,6 +11718,26 @@ export interface components {
              * @description Peças boas de etapas sem minutos na ficha, fora do produzido
              */
             untimed: number;
+            /**
+             * Format: int64
+             * @description Minutos dos apontamentos que têm tempo (a correção do administrador vale)
+             */
+            measuredMinutes: number;
+            /**
+             * Format: int64
+             * @description Produzido ÷ tempo medido, em porcento, só nos apontamentos com tempo e com minutos na ficha; nulo sem tempo medido
+             */
+            efficiency: number | null;
+            /**
+             * Format: int32
+             * @description Apontamentos de tempo informado, e não medido
+             */
+            typed: number;
+            /**
+             * Format: int32
+             * @description Apontamentos sem tempo (os antigos): ficam fora do tempo medido e da eficiência
+             */
+            unmeasured: number;
         };
         /** @description Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit */
         SectorProductivity: {
@@ -11576,6 +11816,20 @@ export interface components {
              * @description Peças perdidas, com as do excedente
              */
             lost: number;
+            /**
+             * Format: date-time
+             * @description Início marcado no Kanban; nulo quando o tempo foi informado ou no apontamento antigo
+             */
+            startedAt: string | null;
+            /**
+             * Format: int64
+             * @description Minutos efetivos (a correção do administrador vale); nulo no apontamento antigo
+             */
+            workedMinutes: number | null;
+            /** @description O tempo foi informado, e não medido */
+            typed: boolean;
+            /** @description O administrador corrigiu o tempo */
+            fixed: boolean;
         };
         MachineBoard: {
             /** @description Por nome */
@@ -11854,6 +12108,40 @@ export interface components {
              */
             reportId: string;
         };
+        WorkedCorrectionInput: {
+            /**
+             * Format: uuid
+             * @description Chave do apontamento da OS do caminho.
+             */
+            reportId: string;
+            /**
+             * Format: int32
+             * @description Minutos trabalhados, de 1 min a 99 h 59.
+             */
+            minutes: number;
+        };
+        StageStartInput: {
+            /** Format: int32 */
+            pieceIndex: number;
+            /** Format: int32 */
+            stepIndex: number;
+        };
+        StageStart: {
+            /**
+             * Format: date-time
+             * @description Hora do início, pelo relógio do servidor.
+             */
+            since: string;
+            /** @description O início é da própria conta. */
+            mine: boolean;
+            /**
+             * Format: uuid
+             * @description Chave do início, para cancelá-lo; só no da própria conta.
+             */
+            id?: string;
+            /** @description Quem iniciou; só com board.data.people no setor da etapa. */
+            person?: string;
+        };
         ReportStageInput: {
             /** Format: int32 */
             pieceIndex: number;
@@ -11883,6 +12171,11 @@ export interface components {
              * @enum {string}
              */
             excessTo?: "next" | "stock";
+            /**
+             * Format: int32
+             * @description Quanto tempo levou, em minutos (de 1 min a 99 h 59), para quem não iniciou a etapa. Com o início de quem aponta aberto naquela peça e etapa, o tempo é medido pelo relógio, só no horário das equipes do setor da etapa, o início fecha e este campo é ignorado. Sem início e sem este campo, 400 "Informe quanto tempo levou"; fora da faixa, 400 "Informe um tempo de 1 min a 99 h 59"; texto ou fração, 400 "Informe quanto tempo levou em minutos inteiros".
+             */
+            minutes?: number;
         };
         OrderStage: {
             /** Format: int32 */
@@ -11911,6 +12204,8 @@ export interface components {
             fromStock: string;
             /** @description Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07). */
             withPartner?: string;
+            /** @description Os inícios abertos na etapa (início e fim da tarefa), do mais antigo: o cartão diz "Em andamento desde" o primeiro. Omitido quando vazio. */
+            starts?: components["schemas"]["StageStart"][];
         };
         PlannedMaterial: {
             /** Format: uuid */
@@ -11950,6 +12245,8 @@ export interface components {
         StageReportEntry: {
             /** Format: uuid */
             orderId: string;
+            /** Format: uuid */
+            requestId: string;
             /** Format: int64 */
             number: number;
             piece: string;
@@ -11979,6 +12276,20 @@ export interface components {
              * @enum {string}
              */
             excessTo?: "next" | "stock";
+            /**
+             * Format: date-time
+             * @description O início medido pelo relógio; ausente quando o tempo foi informado ou o apontamento não tem tempo.
+             */
+            startedAt?: string;
+            /**
+             * Format: int64
+             * @description Minutos trabalhados, os da correção do administrador quando há; ausente no apontamento sem tempo.
+             */
+            workedMinutes?: number;
+            /** @description O tempo foi informado pela pessoa, não medido; ausente quando foi medido. */
+            workedTyped?: boolean;
+            /** @description O administrador corrigiu o tempo; ausente quando não corrigiu. */
+            workedFixed?: boolean;
         };
         StageReport: {
             /** Format: uuid */
@@ -12012,6 +12323,20 @@ export interface components {
              * @enum {string}
              */
             excessTo?: "next" | "stock";
+            /**
+             * Format: date-time
+             * @description O início medido pelo relógio; ausente quando o tempo foi informado ou o apontamento não tem tempo.
+             */
+            startedAt?: string;
+            /**
+             * Format: int64
+             * @description Minutos trabalhados, os da correção do administrador quando há; ausente no apontamento sem tempo.
+             */
+            workedMinutes?: number;
+            /** @description O tempo foi informado pela pessoa, não medido; ausente quando foi medido. */
+            workedTyped?: boolean;
+            /** @description O administrador corrigiu o tempo; ausente quando não corrigiu. */
+            workedFixed?: boolean;
         };
         OrderExecution: {
             /** Format: uuid */

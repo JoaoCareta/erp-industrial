@@ -18,7 +18,7 @@ const TODAY = "2026-12-15";
 const factory: Schedule = {
   since: "2026-12-07",
   stations: 1,
-  shifts: [{ days: [1, 2, 3, 4, 5], start: "07:00:00", end: "17:00:00", breakMinutes: 90 }],
+  shifts: [{ days: [1, 2, 3, 4, 5], start: "07:00:00", end: "17:00:00", breakMinutes: 90, breakStart: "11:30:00" }],
 };
 const row = (change: Partial<ShiftRow> = {}): ShiftRow => ({
   key: 0,
@@ -26,6 +26,7 @@ const row = (change: Partial<ShiftRow> = {}): ShiftRow => ({
   start: "07:00",
   end: "17:00",
   breakMinutes: 90,
+  breakStart: "11:30",
   ...change,
 });
 const problem = (...rows: ShiftRow[]) => scheduleProblems({ rows, stations: 1, since: TODAY }, TODAY).rows;
@@ -78,13 +79,15 @@ test("o horário em vigor abre para edição valendo desde hoje e volta igual", 
   expect(scheduleOf(draft)).toEqual({
     since: TODAY,
     stations: 1,
-    shifts: [{ days: [1, 2, 3, 4, 5], start: "07:00", end: "17:00", breakMinutes: 90 }],
+    shifts: [{ days: [1, 2, 3, 4, 5], start: "07:00", end: "17:00", breakMinutes: 90, breakStart: "11:30" }],
   });
 });
 
 test("a primeira linha nova vem de segunda a sexta, e a segunda sem dia", () => {
   const first = withRow(draftOf(null, TODAY));
-  expect(first.rows).toEqual([row({ days: [1, 2, 3, 4, 5], start: "", end: "", breakMinutes: undefined })]);
+  expect(first.rows).toEqual([
+    row({ days: [1, 2, 3, 4, 5], start: "", end: "", breakMinutes: undefined, breakStart: "" }),
+  ]);
   const second = withRow(first).rows[1];
   expect([second.key, second.days]).toEqual([1, []]);
 });
@@ -102,6 +105,9 @@ test.each<[string, Partial<ShiftRow>, string, string]>([
     "Informe o intervalo em minutos; sem intervalo, informe 0.",
   ],
   ["intervalo do turno todo", { breakMinutes: 600 }, "breakMinutes", "O intervalo tem de ser menor que o turno."],
+  ["sem o início do intervalo", { breakStart: "" }, "breakStart", "Informe o início do intervalo."],
+  ["intervalo antes da entrada", { breakStart: "06:59" }, "breakStart", "O intervalo fica dentro do turno."],
+  ["intervalo passando da saída", { breakStart: "15:31" }, "breakStart", "O intervalo fica dentro do turno."],
 ])("horário %s é recusado com o motivo no campo", (_, change, field, text) => {
   expect(problem(row(change)).get(0)).toEqual({ field, text });
 });
@@ -122,6 +128,28 @@ test("postos em branco e data futura ou vazia impedem salvar", () => {
   for (const since of ["", "1999-12-31"])
     expect(scheduleProblems({ ...draft, since }, TODAY).since).toBe("Informe uma data entre 01/01/2000 e hoje.");
   expect(scheduleProblems({ ...draft, since: TODAY }, TODAY).since).toBe("");
+});
+
+test("o intervalo cabe justo no começo e no fim do turno, e sem intervalo o início não conta", () => {
+  for (const breakStart of ["07:00", "15:30"]) expect(problem(row({ breakStart })).size).toBe(0);
+  expect(problem(row({ breakMinutes: 0, breakStart: "" })).size).toBe(0);
+  expect(scheduleOf({ rows: [row({ breakMinutes: 0, breakStart: "" })], stations: 1, since: TODAY }).shifts[0]).toEqual(
+    {
+      days: [1, 2],
+      start: "07:00",
+      end: "17:00",
+      breakMinutes: 0,
+    },
+  );
+});
+
+test("o Histórico de acessos lê o horário com 4 e com 5 partes", () => {
+  expect(scheduleHistory("2026-12-07|1|12345 07:00 17:00 90")).toBe(
+    "seg a sex 07:00 às 17:00 com 90 min de intervalo, 1 posto, desde 07/12/2026",
+  );
+  expect(scheduleHistory("2026-12-07|1|12345 07:00 17:00 90 11:30")).toBe(
+    "seg a sex 07:00 às 17:00 com 90 min de intervalo às 11:30, 1 posto, desde 07/12/2026",
+  );
 });
 
 test("o Histórico de acessos escreve a troca do horário por extenso", () => {

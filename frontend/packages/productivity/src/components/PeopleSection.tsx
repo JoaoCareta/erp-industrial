@@ -63,6 +63,10 @@ export function PeopleSection({ people, period, revision }: Readonly<Props>) {
             </label>
           </div>
           <DataTable columns={peopleColumns} rows={rows} />
+          <p>
+            <b>Tempo medido</b>: do Iniciar ao apontamento, só no horário da equipe (sem noite e sem almoço).{" "}
+            <b>Eficiência</b>: tempo da ficha ÷ tempo medido, só nos apontamentos com tempo medido.
+          </p>
           <p>Clique no nome para ver os apontamentos da pessoa.</p>
           {person && (
             <PersonReports

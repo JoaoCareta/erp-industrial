@@ -6,13 +6,19 @@ import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { excessNote, lostAmount } from "../domain/excess";
 import { orderNumber } from "../domain/execution";
+import { workedColumn } from "../domain/starts";
 import { ProductionError } from "./common";
+import { WorkedCorrection } from "./WorkedCorrection";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Entry = components["schemas"]["StageReportEntry"];
 
 /** A tabela, a consulta em andamento, a falha com nova tentativa ou o aviso de histórico vazio. */
-function HistoryBody({ entries, reload }: Readonly<{ entries: Entry[] | "error" | null; reload: () => void }>) {
+function HistoryBody({
+  entries,
+  reload,
+  refresh,
+}: Readonly<{ entries: Entry[] | "error" | null; reload: () => void; refresh: () => void }>) {
   const timeZone = useTimeZone();
   if (entries === null) return <StatusLine>Consultando apontamentos…</StatusLine>;
   if (entries === "error") return <ProductionError retry={reload} />;
@@ -30,11 +36,12 @@ function HistoryBody({ entries, reload }: Readonly<{ entries: Entry[] | "error" 
             <th>Concluídas</th>
             <th>Perdidas</th>
             <th>Situação</th>
+            <th>Tempo</th>
           </tr>
         </thead>
         <tbody>
           {entries.map((entry) => (
-            <tr key={entry.orderId + entry.occurredAt + entry.piece + entry.stage}>
+            <tr key={entry.requestId}>
               <td>{formatDateTime(entry.occurredAt, timeZone)}</td>
               <td>{entry.actor}</td>
               <td>{orderNumber(entry.number)}</td>
@@ -43,6 +50,12 @@ function HistoryBody({ entries, reload }: Readonly<{ entries: Entry[] | "error" 
               <td>{entry.quantity + excessNote(entry)}</td>
               <td>{lostAmount(entry)}</td>
               <td>{entry.reversed ? "Estornado" : ""}</td>
+              <td>
+                <div className="worked-cell">
+                  <span>{workedColumn(entry)}</span>
+                  {!entry.reversed && <WorkedCorrection entry={entry} saved={refresh} />}
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -59,7 +72,7 @@ export function ReportHistory() {
   return (
     <details className="report-history" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Histórico de apontamentos</summary>
-      <HistoryBody entries={entries} reload={read.reload} />
+      <HistoryBody entries={entries} reload={read.reload} refresh={read.refresh} />
     </details>
   );
 }

@@ -374,6 +374,7 @@ integration|erp.PeopleProductivityFlowTest#manyStagesComeInOnePage
 integration|erp.PeopleProductivityFlowTest#theListIsPagedWithoutRepeating
 integration|erp.PeopleProductivityFlowTest#theListMakesTheRow
 integration|erp.PeopleProductivityFlowTest#theListRefusesAWrongCursorAndDoesNotTellWhoExists
+integration|erp.PeopleProductivityFlowTest#theMeasuredTimeAndTheEfficiencyCountTheFixes
 integration|erp.PeopleProductivityFlowTest#theOtherSectorNeitherFillsNorShowsInThePage
 integration|erp.PeopleProductivityFlowTest#thePersonKeepsOneNameEvenAfterARename
 integration|erp.PeopleProductivityFlowTest#theSectorFilterNarrowsTheList
@@ -392,6 +393,7 @@ integration|erp.PortContractTest#aNewPlantHasNoNegativeStock
 integration|erp.PortContractTest#aPartWithoutMovementsHasNoStagesNorAverages
 integration|erp.PortContractTest#aPlantWithoutRatesHasNoHourlyRates
 integration|erp.PortContractTest#aPlantWithoutReportsHasNoOutput
+integration|erp.PortContractTest#aSectorWithoutScheduleHasNoWindows
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
 integration|erp.PortContractTest#anItemWithoutAPublishedSheetUsesNoMaterial
 integration|erp.PortContractTest#anOrderOfAnotherPlantHasNoNumber
@@ -955,10 +957,12 @@ ui|tests/domain-part.test.ts#ficha da peça no editor > o insumo por rendimento 
 ui|tests/domain-part.test.ts#ficha da peça no editor > recusa a quantidade por peça fora do formato antes de enviar
 ui|tests/domain-part.test.ts#ficha da peça no editor > recusa o rendimento vazio antes de enviar
 ui|tests/domain-part.test.ts#ficha da peça no editor > tirar do roteiro a etapa escolhida em Consumido em volta o insumo ao padrão
+ui|tests/domain-people.test.ts#a lista da pessoa traz o início e o tempo medido, com os traços sem eles
 ui|tests/domain-people.test.ts#cada coluna sai com o número no formato da fábrica
 ui|tests/domain-people.test.ts#com filtro, a linha é só aquele setor, e a ordem é a do nome
 ui|tests/domain-people.test.ts#o aviso conta as peças sem tempo na ficha, no singular e no plural
 ui|tests/domain-people.test.ts#o filtro lista cada setor uma vez, por nome, e não oferece o que não tem setor
+ui|tests/domain-people.test.ts#os avisos contam os tempos informados e os apontamentos sem tempo medido, no singular e no plural
 ui|tests/domain-people.test.ts#sem filtro, a linha é o total da pessoa com todos os setores dela, na ordem do servidor
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > a Nova OS abre com a última versão e a quantidade; sem ficha, em branco
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima
@@ -985,6 +989,7 @@ ui|tests/domain-production.test.ts#execução > material zerado vai no apontamen
 ui|tests/domain-production.test.ts#execução > número da OS e peças no lote
 ui|tests/domain-production.test.ts#execução > o consumo previsto acompanha concluídas mais perdidas
 ui|tests/domain-production.test.ts#execução > percentual truncado da etapa
+ui|tests/domain-production.test.ts#intenção de apontamento > o tempo informado volta como foi guardado, depois do destino do excedente
 ui|tests/domain-production.test.ts#intenção de apontamento > perda e consumo voltam como foram guardados
 ui|tests/domain-production.test.ts#intenção de apontamento > rejeita consumo ausente
 ui|tests/domain-production.test.ts#intenção de apontamento > rejeita consumo em texto
@@ -1000,6 +1005,10 @@ ui|tests/domain-production.test.ts#intenção de apontamento > rejeita perda neg
 ui|tests/domain-production.test.ts#intenção de apontamento > rejeita peça negativa
 ui|tests/domain-production.test.ts#intenção de apontamento > rejeita quantidade negativa
 ui|tests/domain-production.test.ts#intenção de apontamento > rejeita requisição inválida
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita tempo acima de 99 h 59
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita tempo em texto
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita tempo fracionário
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita tempo zero
 ui|tests/domain-production.test.ts#intenção de apontamento > sem perda, a perda não é enviada
 ui|tests/domain-production.test.ts#intenção de conferência
 ui|tests/domain-production.test.ts#intenção de criar OS > devolve só os campos aceitos
@@ -1012,6 +1021,38 @@ ui|tests/domain-production.test.ts#intenção de criar OS > rejeita nulo
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita produto inválido
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita quantidade zero
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita versão zero
+ui|tests/domain-production.test.ts#início e fim da tarefa >   h e  min dão Informe quanto tempo levou
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e   min dão Informe quanto tempo levou
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e  min dão Informe quanto tempo levou
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e -5 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e 0 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e 45 min dão 45
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e 6000 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa >  h e 90 min dão 90
+ui|tests/domain-production.test.ts#início e fim da tarefa > -1 h e 30 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa > -1 h e 90 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa > 0 h e  min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa > 0 h e 0 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa > 0 h e 1 min dão 1
+ui|tests/domain-production.test.ts#início e fim da tarefa > 0,01 h e  min dão 1
+ui|tests/domain-production.test.ts#início e fim da tarefa > 1 h e 1 min dão 61
+ui|tests/domain-production.test.ts#início e fim da tarefa > 1 h e 1,5 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa > 1 h e 30 min dão 90
+ui|tests/domain-production.test.ts#início e fim da tarefa > 1,5 h e  min dão 90
+ui|tests/domain-production.test.ts#início e fim da tarefa > 1,5 h e 15 min dão 105
+ui|tests/domain-production.test.ts#início e fim da tarefa > 100 h e 0 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa > 2 h e  min dão 120
+ui|tests/domain-production.test.ts#início e fim da tarefa > 99 h e 59 min dão 5999
+ui|tests/domain-production.test.ts#início e fim da tarefa > 99 h e 60 min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#início e fim da tarefa > a coluna Tempo do histórico: o tempo e a origem dele, ou o traço
+ui|tests/domain-production.test.ts#início e fim da tarefa > a etapa sem peças do lote nem excedente não tem o que apontar nem iniciar
+ui|tests/domain-production.test.ts#início e fim da tarefa > o apontamento confirmado diz o tempo medido; o informado e o sem tempo só o registro
+ui|tests/domain-production.test.ts#início e fim da tarefa > o cartão diz desde o início mais antigo e, para quem vê as pessoas, quem iniciou
+ui|tests/domain-production.test.ts#início e fim da tarefa > o histórico diz o tempo medido com o intervalo, o informado e a correção do administrador
+ui|tests/domain-production.test.ts#início e fim da tarefa > o tempo correndo diz desde quando e quanto já passou; o início de outro dia mostra só a data e a hora
+ui|tests/domain-production.test.ts#início e fim da tarefa > só o início da própria conta, com a chave, é o que o apontamento fecha e o Cancelar início apaga
+ui|tests/domain-production.test.ts#início e fim da tarefa > x h e  min dão Informe um tempo de 1 min a 99 h 59
+ui|tests/domain-production.test.ts#kanban > a etapa sem peças com início aberto continua com o cartão
 ui|tests/domain-production.test.ts#kanban > as raias seguem a ordem dos roteiros, e não a da primeira OS lida
 ui|tests/domain-production.test.ts#kanban > chave da raia
 ui|tests/domain-production.test.ts#kanban > raias do produto vêm depois das peças mesmo com o mesmo nome
@@ -1024,7 +1065,7 @@ ui|tests/domain-production.test.ts#ordem de produção > título da liberação
 ui|tests/domain-productivity.test.ts#a edição parte do cadastro, com a data informada nele, e o novo começa vazio
 ui|tests/domain-productivity.test.ts#a preventiva mais vencida vem primeiro e a máquina sem preventiva fica no fim
 ui|tests/domain-productivity.test.ts#a produção de antes do horário é avisada, porque infla a porcentagem
-ui|tests/domain-productivity.test.ts#a tela abre nos 7 dias até ontem, e o período pede datas em ordem e até 1 ano
+ui|tests/domain-productivity.test.ts#a tela abre no mês atual, do dia 1 até hoje, e o período pede datas em ordem e até 1 ano
 ui|tests/domain-productivity.test.ts#cada setor diz o que falta na conta dele
 ui|tests/domain-productivity.test.ts#o histórico nomeia o serviço e o estorno diz o que volta
 ui|tests/domain-productivity.test.ts#o período diz se hoje está nele e quais dias não contaram horas
@@ -1040,15 +1081,20 @@ ui|tests/domain-schedule.test.ts#a primeira linha nova vem de segunda a sexta, e
 ui|tests/domain-schedule.test.ts#as horas saem como a fábrica fala
 ui|tests/domain-schedule.test.ts#das 7h às 17h com 90 minutos, de segunda a sexta, dá 42 h 30 por semana
 ui|tests/domain-schedule.test.ts#dois horários na semana somam, e o encerrado não conta
+ui|tests/domain-schedule.test.ts#horário intervalo antes da entrada é recusado com o motivo no campo
 ui|tests/domain-schedule.test.ts#horário intervalo do turno todo é recusado com o motivo no campo
+ui|tests/domain-schedule.test.ts#horário intervalo passando da saída é recusado com o motivo no campo
 ui|tests/domain-schedule.test.ts#horário saída na entrada é recusado com o motivo no campo
 ui|tests/domain-schedule.test.ts#horário sem dia é recusado com o motivo no campo
 ui|tests/domain-schedule.test.ts#horário sem entrada é recusado com o motivo no campo
 ui|tests/domain-schedule.test.ts#horário sem intervalo é recusado com o motivo no campo
+ui|tests/domain-schedule.test.ts#horário sem o início do intervalo é recusado com o motivo no campo
 ui|tests/domain-schedule.test.ts#horário sem saída é recusado com o motivo no campo
 ui|tests/domain-schedule.test.ts#horário virando a noite é recusado com o motivo no campo
 ui|tests/domain-schedule.test.ts#o Histórico de acessos escreve a troca do horário por extenso
+ui|tests/domain-schedule.test.ts#o Histórico de acessos lê o horário com 4 e com 5 partes
 ui|tests/domain-schedule.test.ts#o horário em vigor abre para edição valendo desde hoje e volta igual
+ui|tests/domain-schedule.test.ts#o intervalo cabe justo no começo e no fim do turno, e sem intervalo o início não conta
 ui|tests/domain-schedule.test.ts#os dias saem em sequência ou um a um
 ui|tests/domain-schedule.test.ts#postos em branco e data futura ou vazia impedem salvar
 ui|tests/domain-schedule.test.ts#um dia só pode estar em um horário, e a frase fica na linha que o repete
@@ -1185,29 +1231,40 @@ ui|tests/item-photo.test.tsx#valida formato e tamanho e envia a nova foto junto 
 ui|tests/kanban.test.tsx#Estornar não aparece sem Estornar apontamento
 ui|tests/kanban.test.tsx#Estornar pede confirmação, devolve as peças e marca o apontamento como estornado
 ui|tests/kanban.test.tsx#Estornar segue o setor da etapa para a conta gerenciada
+ui|tests/kanban.test.tsx#Iniciar etapa mostra o tempo correndo, dispensa o tempo informado e o cartão diz quem está na etapa
 ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza
 ui|tests/kanban.test.tsx#a etapa do produto na visão do setor diz o tempo previsto e o por kit, e o material com a unidade
 ui|tests/kanban.test.tsx#a etapa do produto pede e mostra kits, não peças
 ui|tests/kanban.test.tsx#a etapa feita no terceiro lista o que ele devolveu e perdeu, e não diz que não há apontamento (R1-07)
+ui|tests/kanban.test.tsx#a etapa sem peças com o próprio início continua no quadro, e Cancelar início a tira
+ui|tests/kanban.test.tsx#a falta de confirmação e a recusa do início aparecem na etapa; a recusa relê a etapa
 ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#a perda de acesso à peça entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#a recusa do apontamento marca só o campo recusado até o valor mudar
+ui|tests/kanban.test.tsx#a recusa do servidor aparece na linha, e o tempo vazio recusa sem ir ao servidor
 ui|tests/kanban.test.tsx#apontamento registra só a perda da etapa e mostra as perdas no histórico
 ui|tests/kanban.test.tsx#apontar excedente fora da última etapa pergunta se segue ou vai para o estoque e envia a escolha
+ui|tests/kanban.test.tsx#apontar sem iniciar pede quanto tempo levou, recusa no campo sem enviar e envia os minutos
 ui|tests/kanban.test.tsx#apontar sem mexer envia lista vazia
 ui|tests/kanban.test.tsx#as peças além do saldo da primeira etapa pedem confirmação antes de gravar o excedente
 ui|tests/kanban.test.tsx#ausência de ordem liberada e falha da consulta permitem atualizar o quadro
 ui|tests/kanban.test.tsx#bloqueia clique duplo e conserva um apontamento posterior no armazenamento
 ui|tests/kanban.test.tsx#campos liberados da etapa aparecem no cartão e no detalhe do operador sem acesso às ordens
+ui|tests/kanban.test.tsx#cancelar o início com o apontamento pendente: o reenvio recusado aparece e pede quanto tempo levou
 ui|tests/kanban.test.tsx#consulta permite filtrar o quadro e abrir o histórico das peças concluídas
 ui|tests/kanban.test.tsx#consumo acima do reservado é enviado e confirmado como qualquer apontamento
 ui|tests/kanban.test.tsx#duas peças no mesmo corte compartilham a coluna e um envio pendente identifica a etapa original
 ui|tests/kanban.test.tsx#incluir outro material da OS só aparece para quem vê a OS inteira
 ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo
 ui|tests/kanban.test.tsx#na última etapa o excedente vai para o estoque sem perguntar
+ui|tests/kanban.test.tsx#o administrador corrige o tempo no histórico, e a linha relida mostra o novo tempo corrigido
+ui|tests/kanban.test.tsx#o apontamento de quem iniciou não leva o tempo e diz o tempo medido
+ui|tests/kanban.test.tsx#o apontamento estornado não oferece a correção; o sem tempo mostra o traço e a oferece
 ui|tests/kanban.test.tsx#o apontamento já traz os materiais da etapa com o previsto e envia o real corrigido
 ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto, informativos e números da etapa
+ui|tests/kanban.test.tsx#o apontamento pendente guarda e reenvia o mesmo tempo informado
 ui|tests/kanban.test.tsx#o aviso do excedente acima do lote some ao corrigir a quantidade
+ui|tests/kanban.test.tsx#o campo h aceita fração de hora com vírgula: digitar 1,5 mostra 1,5 e grava 90 min
 ui|tests/kanban.test.tsx#o cartão da etapa seguinte mostra 5 do estoque
 ui|tests/kanban.test.tsx#o cartão diz quantas peças estão com o terceiro, também quando nada mais espera na etapa (R1-07)
 ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
@@ -1216,15 +1273,19 @@ ui|tests/kanban.test.tsx#o consumo real acima do dobro do previsto pede confirma
 ui|tests/kanban.test.tsx#o consumo real no dobro do previsto vai sem pergunta
 ui|tests/kanban.test.tsx#o estorno confirmado tira a recusa do estorno anterior
 ui|tests/kanban.test.tsx#o histórico da etapa mostra o excedente do apontamento que se estorna
+ui|tests/kanban.test.tsx#o histórico da etapa mostra o tempo medido, o informado e a correção do administrador
 ui|tests/kanban.test.tsx#o histórico da fábrica marca o apontamento estornado
 ui|tests/kanban.test.tsx#o histórico de apontamentos fica oculto para quem só aponta
 ui|tests/kanban.test.tsx#o histórico de apontamentos mostra o excedente e o destino dele
 ui|tests/kanban.test.tsx#o previsto exato do servidor substitui o estimado
 ui|tests/kanban.test.tsx#o previsto exato pede o material do excedente
+ui|tests/kanban.test.tsx#o próprio início de outro dia mostra só a data e a hora, sem o relógio cru da véspera
 ui|tests/kanban.test.tsx#o tempo a cada N peças aparece no cartão já dividido, o previsto com duas casas e o por peça
+ui|tests/kanban.test.tsx#o tempo correndo anda de minuto em minuto, e Cancelar início volta o Iniciar etapa e o tempo informado
 ui|tests/kanban.test.tsx#os rótulos do consumo real têm espaço entre si no cartão da etapa
 ui|tests/kanban.test.tsx#quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas
 ui|tests/kanban.test.tsx#recusa do estorno mostra a mensagem do servidor
+ui|tests/kanban.test.tsx#sem board.data.people o cartão diz desde quando, sem nomes, e o início de outro dia leva a data
 ui|tests/kanban.test.tsx#uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave
 ui|tests/kanban.test.tsx#valida quantidade e consumo, atualiza saldos recusados e registra uma etapa sem material
 ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > a etapa é a marcada; sem marca, a que cita corte ou laser, ou a primeira
@@ -1353,6 +1414,8 @@ ui|tests/production.test.tsx#recupera a criação após perda de resposta usando
 ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
 ui|tests/production.test.tsx#sem Estornar apontamento a OS lista os apontamentos sem Estornar
 ui|tests/production.test.tsx#sem orders.data.costs a aba mostra só quantidades
+ui|tests/productivity-people.test.tsx#a frase abaixo da tabela explica o tempo medido e a eficiência
+ui|tests/productivity-people.test.tsx#a lista da pessoa mostra o início no fuso da fábrica e o tempo medido com a origem
 ui|tests/productivity-people.test.tsx#a lista que falha oferece uma nova tentativa sem derrubar as tabelas
 ui|tests/productivity-people.test.tsx#a mudança que relê o relatório relê também a lista aberta
 ui|tests/productivity-people.test.tsx#a pessoa tem uma linha com os setores dela, e o filtro mostra só aquele setor sem consultar de novo
@@ -1366,7 +1429,7 @@ ui|tests/productivity-people.test.tsx#trocar o período mantém a pessoa, relê 
 ui|tests/productivity.test.tsx#a edição recusada continua aberta, com o que foi digitado e o motivo
 ui|tests/productivity.test.tsx#a máquina e a preventiva cadastradas se editam no lugar e se excluem depois de confirmar
 ui|tests/productivity.test.tsx#a máquina excluída em outra aba não leva embora a edição nem o motivo
-ui|tests/productivity.test.tsx#a tela abre na última semana com a porcentagem, as preventivas e o histórico
+ui|tests/productivity.test.tsx#a tela abre no mês atual com a porcentagem, as preventivas e o histórico
 ui|tests/productivity.test.tsx#cada leitura que falha oferece nova tentativa sem derrubar as outras
 ui|tests/productivity.test.tsx#cadastrar a primeira máquina abre o cadastro da preventiva dela
 ui|tests/productivity.test.tsx#o estorno pede confirmação, e a recusa do servidor fica junto do botão
@@ -1459,6 +1522,7 @@ ui|tests/shared.test.tsx#comando idempotente > a intenção fica codificada no a
 ui|tests/shared.test.tsx#comando idempotente > intenção fora do formato não chega ao armazenamento nem ao servidor
 ui|tests/shared.test.tsx#comando idempotente > resposta perdida mantém a intenção; recusa a descarta; clique duplo envia uma vez
 ui|tests/shared.test.tsx#comando idempotente > sair apaga os comandos guardados e preserva o resto da aba
+ui|tests/shared.test.tsx#datas no fuso da fábrica > a hora sai no fuso da fábrica, com o dia e o mês quando pedido
 ui|tests/shared.test.tsx#datas no fuso da fábrica > a semana vai do domingo até hoje no calendário da unidade
 ui|tests/shared.test.tsx#datas no fuso da fábrica > o dia civil depende do fuso, não do navegador
 ui|tests/shared.test.tsx#datas no fuso da fábrica > período de consulta vai até 1 ano
@@ -1475,6 +1539,7 @@ ui|tests/shared.test.tsx#o campo recusado tem a borda de erro do base.css, sem r
 ui|tests/shared.test.tsx#o nome do Tempo perde a unidade escrita no cadastro do setor, e só ela
 ui|tests/shared.test.tsx#o pedido nunca sai de /api/ na própria origem
 ui|tests/shared.test.tsx#o redirecionamento atrasado não desfaz a tela que o menu abriu
+ui|tests/shared.test.tsx#o tempo trabalhado: o zero é 0 min; o resto segue o displayHours
 ui|tests/shared.test.tsx#o texto em reais corta o sinal de menos, a não ser que o campo peça para mantê-lo na frente
 ui|tests/shared.test.tsx#os kits aparecem com separador de milhar
 ui|tests/shared.test.tsx#os minutos do Tempo valem pelo a cada: vazio, por uma unidade só
@@ -1543,6 +1608,7 @@ ui|tests/subproduct-order.test.tsx#a OS liberada com falta da placa pintada cria
 ui|tests/subproduct-order.test.tsx#a OS liberada com falta segue somando o estoque negativo no atalho, como no rascunho
 ui|tests/subproduct-order.test.tsx#a faixa de falta avisa das OS abertas do subproduto, com link, antes de oferecer outra
 ui|tests/team-schedule.test.tsx#das 7h às 17h com 90 minutos de intervalo: a tela soma 42 h 30 e envia o horário desde hoje
+ui|tests/team-schedule.test.tsx#das 7h às 17h com intervalo das 11h30: envia breakStart; sem o início, a tela recusa no campo
 ui|tests/team-schedule.test.tsx#mudar a data corrige as semanas já apontadas, com o mesmo horário
 ui|tests/team-schedule.test.tsx#o cartão mostra as horas, os postos e os dias, e salvar sem mexer no bloco não envia horário
 ui|tests/team-schedule.test.tsx#o horário recusado marca o campo, leva o foco a ele e não vai ao servidor
@@ -2108,6 +2174,10 @@ unit|erp.StageReversalOrderTest#aReportOfAnotherStepOrPieceDoesNotHoldTheReversa
 unit|erp.StageReversalOrderTest#anOlderReportOfTheStepIsReversedOnlyAfterTheNewerOnes
 unit|erp.StageReversalOrderTest#theReportThatUndoesKitsFinishedByANewerOneWaitsForIt
 unit|erp.StageReversalOrderTest#theReportWhoseKitsTheReadyStockPartsPaidIsNotReversed
+unit|erp.StageStartsTest#aStageWithoutPiecesCannotStart
+unit|erp.StageStartsTest#eachPersonHasOneStartPerStage
+unit|erp.StageStartsTest#theCardShowsTheOldestStartAndTheNames
+unit|erp.StageStartsTest#withoutPeopleTheNamesAreHidden
 unit|erp.StepMaterialUseTest#anOrderWithPartSheetInputsKeepsEveryMaterialAutomatic
 unit|erp.StepMaterialUseTest#inTheOldFormatOnlyTheStepMaterialIsAutomatic
 unit|erp.StepMaterialUseTest#thePieceStepMaterialLeavesPerReportedPiece
@@ -2149,12 +2219,18 @@ unit|erp.SubproductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
 unit|erp.SubproductSheetTest#theYieldReachesTheOrderWithoutTheWholeUnit
 unit|erp.SubproductSheetTest#whatIsTypedInTheSubproductSheetTakesAtMostTwoPlaces
 unit|erp.TeamScheduleTest#aCorrectedPastDateKeepsEachDayInItsSector
+unit|erp.TeamScheduleTest#aDayOffInASectorWithScheduleHasAnEmptyListAndDaysBeforeTheFirstScheduleAreOut
 unit|erp.TeamScheduleTest#aRepeatedCreationNeedsTheSameSchedule
 unit|erp.TeamScheduleTest#aScheduledSectorStaysInTheAnswerOnADayOff
+unit|erp.TeamScheduleTest#aShiftSavedBeforeHasItsBreakInTheMiddle
+unit|erp.TeamScheduleTest#aShiftWithoutBreakIsOneWindow
 unit|erp.TeamScheduleTest#eachDayUsesTheScheduleInForceInTheSectorOfThatDay
 unit|erp.TeamScheduleTest#eachRefusalSaysWhatToFix
+unit|erp.TeamScheduleTest#sectorWindowsUseTheScheduleOfEachDayInThatSector
 unit|erp.TeamScheduleTest#sevenToFiveWithNinetyMinutesOffIsEightAndAHalfHours
 unit|erp.TeamScheduleTest#stationsMultiplyTheHoursOfTheDayInItsOwnRow
+unit|erp.TeamScheduleTest#theBreakNeedsItsStartAndFitsTheShift
+unit|erp.TeamScheduleTest#theBreakStartSplitsTheShiftInTwoWindows
 unit|erp.TeamScheduleTest#theHistoryTellsTheScheduleChange
 unit|erp.TeamScheduleTest#theScheduleIsAcceptedUpToItsLimits
 unit|erp.TeamScheduleTest#theScheduleIsSavedWhenInformedAndMovesWithTheSector
@@ -2169,6 +2245,11 @@ unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
 unit|erp.WebErrorsTest#everyRefusalEndsWithAFullStop
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
 unit|erp.WorkedPeopleTest#aDayInTwoSectorsCountsOnce
+unit|erp.WorkedPeopleTest#aReportOnlyOfLossesCountsItsTime
+unit|erp.WorkedPeopleTest#aStageWithoutTimeInTheSheetStaysOutOfTheEfficiency
+unit|erp.WorkedPeopleTest#aZeroMinuteReportStaysOutOfTheEfficiency
+unit|erp.WorkedPeopleTest#efficiencyIsWhatTheSheetSaysOverWhatWasMeasured
+unit|erp.WorkedPeopleTest#noMeasuredTimeHasNoEfficiency
 unit|erp.WorkedPeopleTest#onlyLossesHaveZeroAverage
 unit|erp.WorkedPeopleTest#piecesWithoutTimeAreCountedApart
 unit|erp.WorkedPeopleTest#rowsComeBySectorThenNameWithTheSectorlessLast
@@ -2176,6 +2257,7 @@ unit|erp.WorkedPeopleTest#sameNameDifferentAccountsAreTwoRows
 unit|erp.WorkedPeopleTest#theAverageRoundsHalfUp
 unit|erp.WorkedPeopleTest#theMinutesRoundOnlyAtTheEnd
 unit|erp.WorkedPeopleTest#thePeopleAddUpToTheSector
+unit|erp.WorkedPeopleTest#theSectorsHaveTheirOwnEfficiency
 unit|erp.WorkedPeriodTest#aDayWithoutReportsHasNoHours
 unit|erp.WorkedPeriodTest#aSectorWithoutScheduleHasNoPercent
 unit|erp.WorkedPeriodTest#aStopIsCappedByTheHoursOfItsDay
@@ -2189,6 +2271,28 @@ unit|erp.WorkedPeriodTest#piecesWithoutTimeAreCountedApart
 unit|erp.WorkedPeriodTest#repeatingDecimalsLoseNothing
 unit|erp.WorkedPeriodTest#sixHoursOutOfEightAreSeventyFivePercent
 unit|erp.WorkedPeriodTest#theSectorlessRowComesLastWithoutPercent
+unit|erp.WorkedTimeTest#aDayOffCountsNothing
+unit|erp.WorkedTimeTest#aKeyAlreadyUsedRepeatsOnlyWithTheSameData
+unit|erp.WorkedTimeTest#aReportOutsideTheOrderIsNotFound
+unit|erp.WorkedTimeTest#aReversedReportHasNoTimeToCorrect
+unit|erp.WorkedTimeTest#aSectorWithoutScheduleCountsTheWholeClock
+unit|erp.WorkedTimeTest#aStageNamedAfterASectorCountsItsShifts
+unit|erp.WorkedTimeTest#aStageWithoutSectorCountsTheWholeClock
+unit|erp.WorkedTimeTest#aStartAndAReportInsideTheLunchAreZero
+unit|erp.WorkedTimeTest#aWeekendInASectorWithScheduleCountsNothing
+unit|erp.WorkedTimeTest#anUnknownSectorIdFallsBackToTheStageName
+unit|erp.WorkedTimeTest#overlappingTeamsCountOnce
+unit|erp.WorkedTimeTest#theClockCountsOnlyTheShiftsOfTheStageSector
+unit|erp.WorkedTimeTest#theCorrectionHasTheSameLimits
+unit|erp.WorkedTimeTest#theFactoryDayIsUsedNotTheUtcDay
+unit|erp.WorkedTimeTest#theNightAndTheLunchAreOutOfTheClock
+unit|erp.WorkedTimeTest#theOrderOfTheWindowsDoesNotMatter
+unit|erp.WorkedTimeTest#theReportClosesOnlyTheStartOfWhoReportsInThatStage
+unit|erp.WorkedTimeTest#theShiftsAreAskedFromTheFactoryDays
+unit|erp.WorkedTimeTest#theTypedTimeGoesFromOneMinuteTo99h59
+unit|erp.WorkedTimeTest#withAStartTheTypedTimeIsIgnored
+unit|erp.WorkedTimeTest#withoutAStartTheTypedTimeIsRequired
+unit|erp.WorkedTimeTest#withoutItsOwnStartTheReportTakesTheTypedTime
 unit|erp.dashboard.domain.DashboardRulesTest#columnsShowOnlyCardsOfPermittedSectors
 unit|erp.dashboard.domain.DashboardRulesTest#onlyAManagedAccountNeedsTheDashboardField
 unit|erp.dashboard.domain.DashboardRulesTest#shiftKindsFollowTheDashboardTheBoardAndTheSourceScopes

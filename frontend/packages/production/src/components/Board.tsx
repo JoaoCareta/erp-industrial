@@ -1,10 +1,11 @@
 import React from "react";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi } from "@erp/shared/session/PlantSession";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { cardCount, fromStockNote, partnerNote } from "../domain/excess";
 import { orderNumber, stepPercent, type Execution } from "../domain/execution";
 import { finishedLabel, laneKey, lanesFor, stageLabel, type Card, type Lane, type WorkTarget } from "../domain/kanban";
+import { runningCard } from "../domain/starts";
 import { ProductionError } from "./common";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
@@ -29,6 +30,8 @@ function WorkCard({
   const partner = finished ? "" : partnerNote(step);
   const lane = finished ? finishedLabel : stageLabel(step.name, piece.product);
   const percent = stepPercent(step.completed, piece.total);
+  const timeZone = useTimeZone();
+  const running = finished ? null : runningCard(step, new Date(), timeZone);
   return (
     <button
       className="work-card"
@@ -48,6 +51,12 @@ function WorkCard({
       <span className="card-quantity">{cardCount(card)}</span>
       {stock && !finished && <span className="card-stock">{stock}</span>}
       {partner && <span className="card-stock">{partner}</span>}
+      {running && (
+        <span className="card-running">
+          {running.since}
+          {running.people && <small>{running.people}</small>}
+        </span>
+      )}
       <span className="card-progress">
         <progress aria-label="Progresso desta etapa" max={100} value={percent} />
         <small>{percent}%</small>

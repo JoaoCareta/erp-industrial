@@ -10,7 +10,8 @@ import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const today = todayIn(DEFAULT_TIME_ZONE);
-const since = (days: number) => `from=${daysBefore(today, days)}&until=${daysBefore(today, 1)}`;
+const opening = `from=${today.slice(0, 8)}01&until=${today}`;
+const since = (days: number) => `from=${daysBefore(today, days)}&until=${today}`;
 
 const output = (good: number, fields: Partial<Output> = {}): Output => ({
   good,
@@ -19,6 +20,10 @@ const output = (good: number, fields: Partial<Output> = {}): Output => ({
   averagePerDay: good / 2,
   producedMinutes: good,
   untimed: 0,
+  measuredMinutes: 0,
+  efficiency: null,
+  typed: 0,
+  unmeasured: 0,
   ...fields,
 });
 const part = (sector: string, good: number) => ({
@@ -43,6 +48,10 @@ const done = (id: string, good: number, fields: Partial<PersonReport> = {}): Per
   sectorId: "corte",
   good,
   lost: 2,
+  startedAt: null,
+  workedMinutes: null,
+  typed: false,
+  fixed: false,
   ...fields,
 });
 
@@ -106,13 +115,15 @@ test("a pessoa tem uma linha com os setores dela, e o filtro mostra só aquele s
     "2",
     "80",
     "2 h 40",
+    "0 h",
+    "—",
   ]);
   expect(chosen()).toBe("Todos os setores");
   expect(screen.getByText("Clique no nome para ver os apontamentos da pessoa.")).toBeTruthy();
   const reads = api.mock.calls.length;
   choose("corte");
   expect(names()).toEqual(["Pessoa Dois", "Pessoa Um"]);
-  expect(cells("Pessoa Um")).toEqual(["Pessoa UmCorte", "100", "0", "2", "50", "1 h 40"]);
+  expect(cells("Pessoa Um")).toEqual(["Pessoa UmCorte", "100", "0", "2", "50", "1 h 40", "0 h", "—"]);
   choose("pintura");
   expect(names()).toEqual(["Pessoa Um"]);
   expect(api.mock.calls).toHaveLength(reads);
@@ -162,8 +173,8 @@ test("o clique no nome abre os apontamentos da pessoa, leva o foco ao título e 
   expect(document.activeElement).toBe(heading("Pessoa Um"));
   expect(name.getAttribute("aria-expanded")).toBe("true");
   expect(heading("Pessoa Um").parentElement?.id).toBe(name.getAttribute("aria-controls"));
-  expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Corte", "75", "2"]]);
-  expect(personReads(api)).toEqual([`productivity/people/conta-1/reports?${since(7)}`]);
+  expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Corte", "75", "2", "—", "—"]]);
+  expect(personReads(api)).toEqual([`productivity/people/conta-1/reports?${opening}`]);
   await click("Pessoa Um");
   closed();
   expect(name.getAttribute("aria-expanded")).toBe("false");
@@ -215,11 +226,11 @@ test("com filtro, a lista é a do setor, em páginas que levam ao título", asyn
   await click("Pessoa Um");
   expect(await screen.findByText("Nenhum apontamento no período.")).toBeTruthy();
   choose("pintura");
-  await waitFor(() => expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Pintura", "70", "2"]]));
-  expect(personReads(api).at(-1)).toBe(`productivity/people/conta-1/reports?${since(7)}&sector=pintura`);
+  await waitFor(() => expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Pintura", "70", "2", "—", "—"]]));
+  expect(personReads(api).at(-1)).toBe(`productivity/people/conta-1/reports?${opening}&sector=pintura`);
   screen.getByRole("button", { name: "Mais antigos" }).focus();
   await click("Mais antigos");
-  expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Pintura", "60", "2"]]);
+  expect(listed()).toEqual([["15/12/2026, 16:40", "Chassi", "Pintura", "60", "2", "—", "—"]]);
   expect(document.activeElement).toBe(heading("Pessoa Um"));
   expect(screen.getByRole("button", { name: "Mais recentes" })).toBeTruthy();
   choose("corte");
@@ -244,13 +255,45 @@ test("a mudança que relê o relatório relê também a lista aberta", async () 
   await waitFor(() => expect(listed()).toHaveLength(2));
 });
 
+test("a lista da pessoa mostra o início no fuso da fábrica e o tempo medido com a origem", async () => {
+  const backend: Backend = {
+    people: [first],
+    reports: () => ({
+      items: [
+        done("a", 75, { startedAt: "2026-12-15T16:15:00Z", workedMinutes: 185, typed: true, fixed: true }),
+        done("b", 60, { workedMinutes: 45 }),
+      ],
+      next: null,
+    }),
+  };
+  open(backend);
+  await settled();
+  await click("Pessoa Um");
+  expect(listed().map((line) => line.slice(5))).toEqual([
+    ["15/12, 13:15", "3 h 05 · informado · corrigido"],
+    ["—", "45 min"],
+  ]);
+});
+
+test("a frase abaixo da tabela explica o tempo medido e a eficiência", async () => {
+  open({ people: [first] });
+  await settled();
+  expect(
+    screen.getByText((_, node) => node?.tagName === "P" && !!node.textContent?.startsWith("Tempo medido: do"))
+      .textContent,
+  ).toBe(
+    "Tempo medido: do Iniciar ao apontamento, só no horário da equipe (sem noite e sem almoço). " +
+      "Eficiência: tempo da ficha ÷ tempo medido, só nos apontamentos com tempo medido.",
+  );
+});
+
 test("a lista que falha oferece uma nova tentativa sem derrubar as tabelas", async () => {
   const backend: Backend = { people: [first], reports: () => new Error("fora do ar") };
   open(backend);
   await settled();
   await click("Pessoa Um");
   expect(heading("Pessoa Um")).toBeTruthy();
-  expect(cells("Pessoa Um")).toHaveLength(6);
+  expect(cells("Pessoa Um")).toHaveLength(8);
   backend.reports = undefined;
   await click("Tentar novamente");
   expect(listed()).toHaveLength(1);

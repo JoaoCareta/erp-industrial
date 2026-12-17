@@ -1,6 +1,6 @@
 import type { components } from "@erp/shared/api/schema";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
-import { daysBefore, formatDate } from "@erp/shared/format/dates";
+import { formatDate } from "@erp/shared/format/dates";
 import { displayHours } from "@erp/shared/format/hours";
 import { displayInteger } from "@erp/shared/format/quantity";
 
@@ -9,15 +9,14 @@ export type Report = Schemas["ProductivityReport"];
 export type SectorRow = Schemas["SectorProductivity"];
 export type Period = { from: string; until: string };
 
-const WEEK = 7;
 /** Mais dias do que isso viram a contagem e o intervalo: a lista de um ano não ajuda ninguém. */
 const LISTED_DAYS = 7;
 const NONE = "—";
 
-/** A tela abre nos 7 dias até ontem: o dia em andamento ainda não tem a produção toda. */
+/** A tela abre no mês atual, do dia 1 até hoje; o dia em andamento traz a nota que `periodNotes` já mostra. */
 export const openingPeriod = (today: string): Period => ({
-  from: daysBefore(today, WEEK),
-  until: daysBefore(today, 1),
+  from: today.slice(0, today.lastIndexOf("-")) + "-01",
+  until: today,
 });
 
 export const sectorColumns = [

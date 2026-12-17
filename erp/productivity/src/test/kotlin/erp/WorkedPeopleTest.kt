@@ -38,9 +38,12 @@ class WorkedPeopleTest {
         day: LocalDate = monday,
         stage: StageKey = cut,
         sector: String? = "laser",
-    ) = StageDone(stage, sector, good, lost, person, day)
+        worked: Long? = 0,
+        typed: Boolean = false,
+    ) = StageDone(stage, sector, good, lost, person, day, worked, typed)
 
-    private fun painted(person: Reporter, good: Long, lost: Long = 0) = done(person, good, lost, stage = paint, sector = "pintura")
+    private fun painted(person: Reporter, good: Long, lost: Long = 0, worked: Long? = 0) =
+        done(person, good, lost, stage = paint, sector = "pintura", worked = worked)
 
     private fun rows(vararg done: StageDone, times: Map<StageKey, Quantity> = this.times) = WorkedPeople(done.toList(), times).rows(names)
 
@@ -110,5 +113,56 @@ class WorkedPeopleTest {
             assertEquals(listOf(sector.good, sector.lost), listOf(own.sumOf { it.good }, own.sumOf { it.lost }), sector.sector)
         }
         assertEquals(listOf("laser", "pintura", null), sectors.map { it.sectorId })
+    }
+
+    private fun PersonOutput.time(): List<Long?> = listOf(measuredMinutes, efficiency, typed.toLong(), unmeasured.toLong())
+
+    /** O exemplo da prévia: 405 boas a 2,50 min em 1.160 min medidos são 87%; o apontamento antigo fica fora da conta. */
+    @Test fun efficiencyIsWhatTheSheetSaysOverWhatWasMeasured() {
+        val work = arrayOf(
+            done(first, 200, worked = 700, typed = true),
+            done(first, 205, worked = 460, day = tuesday),
+            done(first, 5, worked = null),
+        )
+        val row = rows(*work, times = mapOf(cut to minutes("2.50"))).single()
+        assertEquals(PersonOutput(410, 0, 2, 205, 1025, 0, 1160, 87, 1, 1), row.output)
+    }
+
+    /** Quem só perdeu peças gastou tempo: ele entra na soma dos minutos da conta, sem produzir nada. */
+    @Test fun aReportOnlyOfLossesCountsItsTime() {
+        val row = rows(done(first, 100, worked = 100), done(first, 0, 5, worked = 30)).single()
+        assertEquals(listOf<Long?>(130L, 115L, 0L, 0L), row.output.time())
+    }
+
+    /** O que não tem tempo na ficha conta nos minutos medidos, mas não na eficiência: nem em cima, nem embaixo. */
+    @Test fun aStageWithoutTimeInTheSheetStaysOutOfTheEfficiency() {
+        val work = arrayOf(done(first, 100, worked = 100), done(first, 50, stage = paint, worked = 60))
+        val row = rows(*work, times = mapOf(cut to minutes("1.50"), paint to Quantity.ZERO)).single()
+        assertEquals(listOf<Long?>(160L, 150L, 0L, 0L), row.output.time())
+        val absent = rows(done(first, 50, stage = paint, worked = 60), times = emptyMap()).single()
+        assertEquals(listOf<Long?>(60L, null, 0L, 0L), absent.output.time())
+    }
+
+    /** Sem tempo medido, ou com tempo zero (início e apontamento no mesmo minuto), não há eficiência, e nada divide por zero. */
+    @Test fun noMeasuredTimeHasNoEfficiency() {
+        assertEquals(listOf<Long?>(0L, null, 0L, 1L), rows(done(first, 10, worked = null)).single().output.time())
+        assertEquals(listOf<Long?>(0L, null, 1L, 0L), rows(done(first, 10, worked = 0, typed = true)).single().output.time())
+    }
+
+    /**
+     * R12b: o apontamento de 0 min (início e apontamento no mesmo minuto) conta como medido, mas fica fora da eficiência: os
+     * minutos da ficha dele não entram em cima, e o zero não entra embaixo. 100 × 1,50 min em 300 min são 50%, com ou sem ele.
+     */
+    @Test fun aZeroMinuteReportStaysOutOfTheEfficiency() {
+        val row = rows(done(first, 100, worked = 300), done(first, 100, worked = 0)).single()
+        assertEquals(listOf<Long?>(300L, 50L, 0L, 0L), row.output.time())
+    }
+
+    /** O tempo e a eficiência de cada setor saem só dos apontamentos dele. */
+    @Test fun theSectorsHaveTheirOwnEfficiency() {
+        val row = rows(done(first, 100, worked = 300), painted(first, 60, worked = 30)).single()
+        assertEquals(listOf(330L, 55L), listOf(row.output.measuredMinutes, row.output.efficiency))
+        val sectors = row.sectors.map { listOf(it.output.measuredMinutes, it.output.efficiency) }
+        assertEquals(listOf(listOf(300L, 50L), listOf(30L, 100L)), sectors)
     }
 }

@@ -139,7 +139,9 @@ class CommandRacesTest @Autowired constructor(
         val order = "$base/${UUID.randomUUID()}"
         put(order, mapOf("productId" to product, "version" to 1, "quantity" to kits))
         put("$order/release")
-        for (step in 0..1) put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to kits * 4))
+        for (step in 0..1) {
+            put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to kits * 4, TOOK))
+        }
         return order
     }
 
@@ -569,7 +571,7 @@ class CommandRacesTest @Autowired constructor(
         val order = "$base/${UUID.randomUUID()}"
         put(order, mapOf("productId" to product, "version" to 1, "quantity" to 10))
         put("$order/release")
-        val body = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 40, "excess" to 5, "excessTo" to "stock")
+        val body = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 40, "excess" to 5, "excessTo" to "stock", TOOK)
         return order to putting("$order/reports/$key", body)
     }
 
@@ -583,6 +585,83 @@ class CommandRacesTest @Autowired constructor(
         val (_, report) = excessCut()
         assertEquals(listOf(200, 200), twice(report))
         assertEquals(1, excessMoves())
+    }
+
+    /** OS de 10 kits do produto publicado, liberada, com o Corte das 40 Rodas à espera. */
+    private fun releasedOrder(): String {
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, mapOf("productId" to product, "version" to 1, "quantity" to 10))
+        put("$order/release")
+        return order
+    }
+
+    private val cutStep = mapOf("pieceIndex" to 0, "stepIndex" to 0)
+    private fun starts() = count("select count(*) from production_stage_start where plant_id=?", plant)
+
+    /**
+     * Início e fim da tarefa: a mesma chave em duas threads, e a mesma pessoa iniciando o Corte em duas telas, com chaves
+     * diferentes; a trava da OS deixa um início em cada OS.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/stage-starts/{requestId}")
+    fun twoStartsOfTheSamePersonKeepOne() {
+        publish()
+        assertEquals(listOf(200, 200), twice(putting("${releasedOrder()}/stage-starts/${UUID.randomUUID()}", cutStep)))
+        assertEquals(1, starts())
+        val order = releasedOrder()
+        val screens = List(2) { putting("$order/stage-starts/${UUID.randomUUID()}", cutStep) }
+        assertEquals(listOf(200, 200), race(*screens.toTypedArray()))
+        assertEquals(2, starts())
+    }
+
+    /**
+     * Duas correções do mesmo apontamento, com chaves diferentes: a trava da OS põe uma antes da outra, as duas valem e o histórico
+     * fica com a última; a mesma chave em duas threads grava uma só.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/worked-corrections/{requestId}")
+    fun twoCorrectionsOfTheSameReportKeepTheLast() {
+        publish()
+        val order = releasedOrder()
+        val report = put(
+            "$order/reports/${UUID.randomUUID()}",
+            cutStep + mapOf("quantity" to 1, TOOK),
+        )["reports"].single()["requestId"].stringValue()
+        val fix = { minutes: Int, key: UUID ->
+            putting("$order/worked-corrections/$key", mapOf("reportId" to report, "minutes" to minutes))
+        }
+        val same = UUID.randomUUID()
+        assertEquals(listOf(204, 204), twice(fix(40, same)))
+        assertEquals(1, count("select count(*) from production_report_worked_fix where plant_id=?", plant))
+        assertEquals(listOf(204, 204), race(fix(50, UUID.randomUUID()), fix(60, UUID.randomUUID())))
+        assertEquals(3, count("select count(*) from production_report_worked_fix where plant_id=?", plant))
+        val last = count("select fixed_minutes from stage_report_author where plant_id=? and request_id=?", plant, report)
+        assertTrue(last == 50 || last == 60, "$last")
+    }
+
+    /**
+     * Cancelar o início enquanto a mesma pessoa aponta a etapa: a trava da OS põe um antes do outro, e no fim o início sumiu e o
+     * apontamento ficou gravado com tempo. Se o apontamento vem antes, ele consome o início e o tempo é medido; se o cancelamento
+     * vem antes, o apontamento fica sem início e vale o tempo informado, que o corpo leva por isso.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "DELETE /api/units/{plant}/production-orders/{id}/stage-starts/{requestId}",
+        "PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}",
+    )
+    fun aCancelRacingTheReportNeverLosesTheTime() {
+        publish()
+        val order = releasedOrder()
+        val key = UUID.randomUUID()
+        put("$order/stage-starts/$key", cutStep)
+        val report = putting("$order/reports/${UUID.randomUUID()}", cutStep + mapOf("quantity" to 1, TOOK))
+        assertEquals(listOf(200, 200), race(deleting("$order/stage-starts/$key"), report))
+        assertEquals(0, starts())
+        assertEquals(1, count("select count(*) from production_stage_report where plant_id=? and worked_minutes is not null", plant))
+        assertEquals(listOf(200, 200), twice(deleting("$order/stage-starts/$key")))
     }
 
     /**
@@ -627,10 +706,10 @@ class CommandRacesTest @Autowired constructor(
         put("$order/release")
         val parts = listOf(StockPart(UUID.randomUUID(), 0, 1, 5, null))
         transaction.executeWithoutResult { demand.receive(GroupId(group), PlantId(plant), mapOf(id to parts), Actor("teste", "Estoque")) }
-        put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 35))
-        put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 38))
+        put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 35, TOOK))
+        put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 38, TOOK))
         val closure = putting("$order/closure", mapOf("reason" to "Lote encerrado"))
-        val report = putting("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1))
+        val report = putting("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 1, TOOK))
         val statuses = race(closure, closure, report)
         assertTrue(statuses == listOf(200, 200, 200) || statuses == listOf(200, 200, 409), statuses.toString())
         val waiting = get("$order/execution")["pieces"].single()["steps"][1]["available"].stringValue().toInt()
@@ -663,7 +742,7 @@ class CommandRacesTest @Autowired constructor(
             val order = "$base/${UUID.randomUUID()}"
             put(order, mapOf("productId" to product, "version" to 1, "quantity" to 10))
             put("$order/release")
-            put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 40))
+            put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 40, TOOK))
             val body = mapOf(
                 "pieceIndex" to 0,
                 "stepIndex" to 0,
@@ -671,6 +750,7 @@ class CommandRacesTest @Autowired constructor(
                 "excess" to 5,
                 "excessTo" to "stock",
                 "consumption" to used,
+                TOOK,
             )
             putting("$order/reports/${UUID.randomUUID()}", body)
         }
@@ -717,7 +797,7 @@ class CommandRacesTest @Autowired constructor(
         val id = UUID.randomUUID()
         put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 2))
         put("$base/$id/release")
-        put("$base/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1))
+        put("$base/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, TOOK))
         assertEquals(1, get(part)["free"].intValue())
         val body = json.writeValueAsString(mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
         val assembly = Command(HttpMethod.PUT, "$part/movements/${UUID.randomUUID()}", body, stockKeeper)

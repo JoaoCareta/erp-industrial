@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import erp.access.api.Authorizer
 import erp.access.api.Permission
 import erp.access.api.PersonScopes
+import erp.access.api.PlantAccess
 import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.production.api.BoardFinances
@@ -80,14 +81,14 @@ class ProductionVisibility(
 
     fun board(actor: Actor, plant: PlantId): List<Execution> {
         val reading = authorizer.scope(actor, ProductionView.BOARD.open, plant)
-        return board(plant, ProductionView.BOARD.projection(sectors(plant), reading), execution.board(plant))
+        return board(plant, ProductionView.BOARD.projection(sectors(plant), reading), execution.board(plant, actor))
     }
 
     fun execution(actor: Actor, plant: PlantId, id: UUID, screen: String): Execution {
         val view = ProductionView.parse(screen)
         val filter = viewing(actor, plant, view)
         if (filter.order(orders.get(plant, id)) == null) unavailableOrder()
-        return execution(plant, filter, view, execution.detail(plant, id)) ?: unavailableOrder()
+        return execution(plant, filter, view, execution.detail(plant, id, actor)) ?: unavailableOrder()
     }
 
     /** O previsto exato de [command] para o formulário do Kanban: só da etapa que a pessoa vê. */
@@ -100,17 +101,9 @@ class ProductionVisibility(
 
     /** Quem alcança só alguns setores aponta somente nas etapas desses setores e só o material previsto na etapa. */
     fun report(actor: Actor, plant: PlantId, id: UUID, request: UUID, command: StageCommand): Execution {
-        val view = ProductionView.BOARD
-        val reading = authorizer.scope(actor, view.open, plant)
-        val writing = authorizer.scope(actor, Permission.BOARD_REPORT, plant)
-        val filter = view.projection(sectors(plant), reading, writing)
-        val order = orders.get(plant, id)
-        if (filter.order(order) == null) unavailableOrder()
-        val sector = filter.reportSector(order, command, reading, writing)
-        val access = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector)
-        val whole = StageProjection.wholePlant(reading, writing)
-        val result = execution.report(access, id, request, command, whole)
-        return execution(plant, filter, view, result) ?: unavailableOrder()
+        val board = boardCommand(actor, plant, id, command.pieceIndex, command.stepIndex)
+        val result = execution.report(board.access, id, request, command, board.whole)
+        return execution(plant, board.filter, ProductionView.BOARD, result) ?: unavailableOrder()
     }
 
     /**
@@ -132,19 +125,8 @@ class ProductionVisibility(
         people.requireAdministrator(actor, plant)
         val scope = people.scopeOf(plant, person, ProductionView.BOARD.open)
         if (!scope.granted) return BoardPreview(false, emptyList())
-        return BoardPreview(true, lanes(board(plant, ProductionView.BOARD.projection(sectors(plant), scope), execution.board(plant))))
-    }
-
-    /** Uma raia por roteiro e etapa ([stageLanes]) e a raia Concluído no fim quando algum trecho que fecha a OS terminou. */
-    private fun lanes(work: List<Execution>): List<PreviewLane> {
-        val lanes = work.stageLanes().map { stages ->
-            val cards = stages.mapNotNull { (order, piece, step) ->
-                step.takeIf { !it.available.isZero }?.let { previewCard(order, piece, it, it.available) }
-            }
-            PreviewLane(Shown.Plain(stages.first().third.name), cards, stages.first().second.product)
-        }
-        val finished = work.flatMap { order -> order.finishing().map { (piece, step) -> previewCard(order, piece, step, step.completed) } }
-        return lanes + listOfNotNull(PreviewLane(Shown.Finished, finished).takeIf { finished.isNotEmpty() })
+        val work = execution.board(plant, actor)
+        return BoardPreview(true, lanes(board(plant, ProductionView.BOARD.projection(sectors(plant), scope), work)))
     }
 
     /** Valores financeiros entram nos cartões das etapas cujo setor libera o campo correspondente. */
@@ -179,8 +161,24 @@ class ProductionVisibility(
         }
     }
 
-    private fun execution(plant: PlantId, filter: StageProjection, view: ProductionView, order: Execution): Execution? =
+    /** A execução [order] recortada pela tela [view]; no Kanban, com os valores financeiros que o setor da etapa libera. */
+    internal fun execution(plant: PlantId, filter: StageProjection, view: ProductionView, order: Execution): Execution? =
         if (view == ProductionView.BOARD) board(plant, filter, listOf(order)).singleOrNull() else filter.execution(order)
+
+    /**
+     * O comando do Kanban na etapa [stepIndex] da peça [pieceIndex]: a OS à vista da pessoa e a concessão de apontar no setor
+     * da etapa ([StageProjection.reportSector]).
+     */
+    internal fun boardCommand(actor: Actor, plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int): BoardCommand {
+        val reading = authorizer.scope(actor, ProductionView.BOARD.open, plant)
+        val writing = authorizer.scope(actor, Permission.BOARD_REPORT, plant)
+        val filter = ProductionView.BOARD.projection(sectors(plant), reading, writing)
+        val order = orders.get(plant, id)
+        if (filter.order(order) == null) unavailableOrder()
+        val sector = filter.reportSector(order, pieceIndex, stepIndex, reading, writing)
+        val access = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector)
+        return BoardCommand(filter, access, StageProjection.wholePlant(reading, writing))
+    }
 
     /**
      * O recorte da tela [view] pela leitura da pessoa, pelo que ela pode apontar, onde a tela aponta, e pelo que ela pode
@@ -198,8 +196,23 @@ class ProductionVisibility(
     }
 }
 
+/** O recorte do Kanban, a concessão de apontar no setor da etapa e se a pessoa lê e aponta na fábrica inteira. */
+internal class BoardCommand(val filter: StageProjection, val access: PlantAccess, val whole: Boolean)
+
 /** A OS fora do alcance responde como inexistente: a pessoa não descobre que ela existe. */
-private fun unavailableOrder(): Nothing = notFound("OS ausente nesta unidade")
+internal fun unavailableOrder(): Nothing = notFound("OS ausente nesta unidade")
+
+/** Uma raia por roteiro e etapa ([stageLanes]) e a raia Concluído no fim quando algum trecho que fecha a OS terminou. */
+private fun lanes(work: List<Execution>): List<PreviewLane> {
+    val lanes = work.stageLanes().map { stages ->
+        val cards = stages.mapNotNull { (order, piece, step) ->
+            step.takeIf { !it.available.isZero }?.let { previewCard(order, piece, it, it.available) }
+        }
+        PreviewLane(Shown.Plain(stages.first().third.name), cards, stages.first().second.product)
+    }
+    val finished = work.flatMap { order -> order.finishing().map { (piece, step) -> previewCard(order, piece, step, step.completed) } }
+    return lanes + listOfNotNull(PreviewLane(Shown.Finished, finished).takeIf { finished.isNotEmpty() })
+}
 
 private fun previewCard(order: Execution, piece: PieceProgress, step: StageProgress, quantity: Quantity): PreviewCard {
     val fields =

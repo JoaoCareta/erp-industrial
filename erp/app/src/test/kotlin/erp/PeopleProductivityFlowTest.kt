@@ -116,10 +116,13 @@ class PeopleProductivityFlowTest @Autowired constructor(
         lost: Int = 0,
         stage: Pair<Int, Int> = CUT,
         time: LocalTime = LocalTime.NOON,
+        worked: Int? = null,
+        typed: Boolean = false,
     ) = UUID.randomUUID().also { id ->
         db.update(
             """insert into production_stage_report(plant_id,order_id,request_id,piece_index,step_index,quantity,lost,actor_name,
-                actor_issuer,actor_subject,occurred_at) values(?,?,?,?,?,?,?,(select name from account where id=?),?,?,?)""",
+                actor_issuer,actor_subject,occurred_at,started_at,worked_minutes,worked_typed)
+                values(?,?,?,?,?,?,?,(select name from account where id=?),?,?,?,?,?,?)""",
             plant,
             order,
             id,
@@ -131,8 +134,25 @@ class PeopleProductivityFlowTest @Autowired constructor(
             issuer,
             who.toString(),
             day.atTime(time).atZone(zone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
+            day.atTime(time).minusMinutes(worked?.toLong() ?: 0).takeUnless { worked == null || typed }
+                ?.atZone(zone)?.withZoneSameInstant(ZoneOffset.UTC)?.toLocalDateTime(),
+            worked,
+            typed,
         )
     }
+
+    /** A correção do administrador: a mais recente de cada apontamento vale. */
+    private fun fix(report: UUID, minutes: Int) = db.update(
+        """insert into production_report_worked_fix(plant_id,order_id,request_id,report_id,minutes,actor_name,actor_issuer,actor_subject,
+            occurred_at) values(?,?,?,?,?,'Direção',?,?,utc_timestamp(6))""",
+        plant,
+        order,
+        UUID.randomUUID(),
+        report,
+        minutes,
+        issuer,
+        direction.toString(),
+    )
 
     private fun reverse(report: UUID) =
         ask(HttpMethod.PUT, "$unit/production-orders/$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
@@ -269,6 +289,31 @@ class PeopleProductivityFlowTest @Autowired constructor(
         val (good, lost) = people(productivity()).getValue("Pessoa Um").first
         assertEquals(listOf(good, lost), listOf(150, 5))
         assertEquals(listOf(listOf("Chassi", "Corte", "laser", 100, 3)), reports(first, until = monday).items())
+    }
+
+    /**
+     * O tempo medido, a eficiência e a lista: a correção mais recente vale na soma e o apontamento corrigido conta como medido; o
+     * antigo, sem tempo, fica fora; o informado é contado à parte.
+     */
+    @Test fun theMeasuredTimeAndTheEfficiencyCountTheFixes() {
+        val measured = report(first, monday, 100, worked = 100)
+        val typed = report(first, tuesday, 60, worked = 500, typed = true)
+        fix(typed, 70)
+        fix(typed, 60)
+        report(first, tuesday, 10)
+        val output = productivity().path("people").values().single().path("output")
+        assertEquals(
+            listOf("160", "150", "1", "1"),
+            listOf("measuredMinutes", "efficiency", "typed", "unmeasured").map { output.path(it).toString() },
+        )
+        val items = reports(first).path("items").values()
+        val fields = listOf("workedMinutes", "typed", "fixed")
+        assertEquals(
+            listOf(listOf("null", "false", "false"), listOf("60", "true", "true"), listOf("100", "false", "false")),
+            items.map { item -> fields.map { item.path(it).toString() } },
+        )
+        assertEquals(listOf("null", "null", "\"${monday}T13:20:00Z\""), items.map { it.path("startedAt").toString() })
+        assertEquals(listOf(measured), listOf(UUID.fromString(items.last().path("id").asString())))
     }
 
     @Test fun theSectorFilterNarrowsTheList() {

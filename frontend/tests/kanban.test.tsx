@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { checkNotNull } from "./support/checkNotNull";
@@ -9,6 +9,11 @@ import { checkNotNull } from "./support/checkNotNull";
 const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", sectors: [{ id: "corte", name: "Corte" }] };
 /** Economia: o previsto do disponível inteiro, que a tela reparte pelas peças apontadas (60 peças, 12 placas). */
 const plates = { materialId: "branca", name: "Placa branca", unitCode: "PL", quantity: "60" };
+/** Início e fim da tarefa: o início às 08:12 na fábrica (fuso padrão, America/Sao_Paulo); a tela é vista às 09:37. */
+const startedAt = "2026-12-17T11:12:00Z";
+const seenAt = new Date("2026-12-17T12:37:00Z");
+/** A própria conta iniciou o corte: o apontamento mede o tempo e não pede quanto levou. */
+const mine = { since: startedAt, mine: true, id: "inicio-ana" };
 const initial = {
   orderId: "vila",
   number: 1,
@@ -21,7 +26,7 @@ const initial = {
       name: "Casinha Branca",
       total: "300",
       steps: [
-        { stepIndex: 0, name: "Corte Laser", available: "300", completed: "0", planned: [plates] },
+        { stepIndex: 0, name: "Corte Laser", available: "300", completed: "0", planned: [plates], starts: [mine] },
         { stepIndex: 1, name: "Limpeza", available: "0", completed: "0" },
       ],
     },
@@ -31,6 +36,12 @@ const initial = {
   ],
   reports: [],
 };
+/** O corte com outros inícios abertos (nenhum, sem [starts]). */
+const startedBy = (starts?: object[]) => ({
+  ...initial,
+  pieces: [{ ...initial.pieces[0], steps: [{ ...initial.pieces[0].steps[0], starts }, initial.pieces[0].steps[1]] }],
+});
+const unstarted = startedBy();
 const report = {
   requestId: "saved",
   pieceIndex: 0,
@@ -82,6 +93,7 @@ function portal(handler: Handler, actions = ["production.read", "production.repo
   return render(<Workspace token={async () => "token"} logout={() => {}} />);
 }
 afterEach(() => {
+  vi.useRealTimers();
   exact = offline;
   cleanup();
   sessionStorage.clear();
@@ -121,6 +133,8 @@ test("campos liberados da etapa aparecem no cartão e no detalhe do operador sem
   ).toBeNull();
   expect(screen.queryByRole("button", { name: "Abrir OS" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Registrar apontamento" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Iniciar etapa" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cancelar início" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Materiais da ordem" })).toBeNull();
 });
 
@@ -699,6 +713,7 @@ test("apontamento registra só a perda da etapa e mostra as perdas no histórico
 
 test("quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas", async () => {
   const entry = {
+    requestId: "apontou",
     orderId: "vila",
     number: 1,
     piece: "Casinha Branca",
@@ -806,6 +821,7 @@ test("recusa do estorno mostra a mensagem do servidor", async () => {
 
 test("o histórico da fábrica marca o apontamento estornado", async () => {
   const entry = {
+    requestId: "apontou",
     orderId: "vila",
     number: 1,
     piece: "Casinha Branca",
@@ -820,7 +836,7 @@ test("o histórico da fábrica marca o apontamento estornado", async () => {
     (path) =>
       path === "production-orders/reports"
         ? [
-            { ...entry, reversed: true },
+            { ...entry, requestId: "estornado", reversed: true },
             { ...entry, actor: "Bia" },
           ]
         : [initial],
@@ -910,7 +926,10 @@ const cleaning = "OS-0001 · Casinha Branca · Limpeza";
 
 test("na última etapa o excedente vai para o estoque sem perguntar", async () => {
   const bodies: unknown[] = [];
-  const atCleaning = twoStepPiece({ available: "0", completed: "300" }, { available: "60", excess: "5" });
+  const atCleaning = twoStepPiece(
+    { available: "0", completed: "300" },
+    { available: "60", excess: "5", starts: [mine] },
+  );
   portal((path, method, body) => {
     if (path === board || path === execution) return path === board ? [atCleaning] : atCleaning;
     bodies.push(sentBody(body));
@@ -953,6 +972,7 @@ test("as peças além do saldo da primeira etapa pedem confirmação antes de gr
     available: "20",
     completed: "0",
     planned: [{ ...plates, quantity: "20" }],
+    starts: [mine],
   };
   const plate = { ...initial, subproduct: true, pieces: [{ ...initial.pieces[0], total: "20", steps: [painting] }] };
   portal((path, method, body) => {
@@ -1044,6 +1064,7 @@ test("o previsto exato pede o material do excedente", async () => {
 /** Decisão 15: o histórico da fábrica mostra o excedente, o destino dele e o excedente perdido. */
 test("o histórico de apontamentos mostra o excedente e o destino dele", async () => {
   const entry = {
+    requestId: "apontou",
     orderId: "vila",
     number: 1,
     piece: "Casinha Branca",
@@ -1183,4 +1204,412 @@ test("a recusa do apontamento marca só o campo recusado até o valor mudar", as
   expect(marked()).toEqual([plateField]);
   await change(plateField, "1");
   expect(marked()).toEqual([]);
+});
+
+/** Início e fim da tarefa: o relógio da máquina fica parado às 09:37 da fábrica; os timers continuam reais. */
+const freezeClock = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(seenAt);
+};
+const timeGroup = () => screen.queryByRole("group", { name: "Quanto tempo levou" });
+const runningOf = (card: HTMLElement) => checkNotNull(card.querySelector<HTMLElement>(".card-running"), "em andamento");
+/** R23: a tela usa o relógio da parede; o tempo medido desconta o almoço e o fora do horário. */
+const lunchNote = "Almoço e fora do horário da equipe não contam no tempo medido.";
+
+test("Iniciar etapa mostra o tempo correndo, dispensa o tempo informado e o cartão diz quem está na etapa", async () => {
+  freezeClock();
+  const bruno = { since: startedAt, mine: true, id: "inicio-bruno", person: "Bruno" };
+  const elisa = { since: "2026-12-17T11:40:00Z", mine: false, person: "Elisa" };
+  const calls: string[] = [];
+  let work: object = unstarted;
+  portal((path, method, body) => {
+    if (path === board) return [work];
+    if (path === execution) return work;
+    calls.push(method + " " + path + " " + body);
+    work = startedBy([bruno, elisa]);
+    return work;
+  });
+  await click("Kanban");
+  expect((await screen.findByRole("button", { name: cut })).querySelector(".card-running")).toBeNull();
+  await click(cut);
+  const hint = await screen.findByText(/^Clique em/);
+  expect(hint.textContent).toBe(
+    "Clique em Iniciar etapa quando começar. Sem iniciar, informe no apontamento quanto tempo levou.",
+  );
+  expect(timeGroup()).toBeTruthy();
+  expect(screen.queryByText(lunchNote)).toBeNull();
+  await click("Iniciar etapa");
+  expect(await screen.findByText("Desde 08:12 · 1 h 25 até agora")).toBeTruthy();
+  expect(screen.getByText(lunchNote)).toBeTruthy();
+  expect(screen.getByText("Em andamento")).toBeTruthy();
+  expect(screen.getByText("Bruno")).toBeTruthy();
+  expect(screen.getByText("O tempo para quando você registrar o apontamento.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Iniciar etapa" })).toBeNull();
+  expect(timeGroup()).toBeNull();
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatch(
+    /^PUT production-orders\/vila\/stage-starts\/[0-9a-f-]{36} \{"pieceIndex":0,"stepIndex":0\}$/,
+  );
+  await click("Voltar ao Kanban");
+  const running = runningOf(await screen.findByRole("button", { name: cut }));
+  expect(running.textContent).toBe("Em andamento desde 08:12Bruno e Elisa");
+  expect(running.querySelector("small")?.textContent).toBe("Bruno e Elisa");
+});
+
+test("o tempo correndo anda de minuto em minuto, e Cancelar início volta o Iniciar etapa e o tempo informado", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.setSystemTime(seenAt);
+  const calls: string[] = [];
+  let work: object = initial;
+  portal((path, method) => {
+    if (path === board) return [work];
+    if (path === execution) return work;
+    calls.push(method + " " + path);
+    work = unstarted;
+    return work;
+  });
+  await click("Kanban");
+  await click(cut);
+  expect(await screen.findByText("Desde 08:12 · 1 h 25 até agora")).toBeTruthy();
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(screen.getByText("Desde 08:12 · 1 h 26 até agora")).toBeTruthy();
+  expect(timeGroup()).toBeNull();
+  await click("Cancelar início");
+  expect(await screen.findByRole("button", { name: "Iniciar etapa" })).toBeTruthy();
+  expect(timeGroup()).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Cancelar início" })).toBeNull();
+  expect(calls).toEqual(["DELETE production-orders/vila/stage-starts/inicio-ana"]);
+});
+
+test("a falta de confirmação e a recusa do início aparecem na etapa; a recusa relê a etapa", async () => {
+  let reads = 0;
+  let starts = 0;
+  portal((path) => {
+    if (path === board) return [unstarted];
+    if (path === execution) return ++reads === 1 ? unstarted : { ...unstarted, reports: [report] };
+    if (++starts === 1) throw Error("rede");
+    return new Response(JSON.stringify({ error: "Não há peças para iniciar nesta etapa" }), { status: 409 });
+  });
+  await click("Kanban");
+  await click(cut);
+  await click("Iniciar etapa");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "A confirmação não chegou. Consulte a etapa e tente de novo.",
+  );
+  expect(reads).toBe(1);
+  await click("Iniciar etapa");
+  expect(await screen.findByText("Não há peças para iniciar nesta etapa")).toBeTruthy();
+  expect(await screen.findByText("Ana")).toBeTruthy();
+});
+
+test("apontar sem iniciar pede quanto tempo levou, recusa no campo sem enviar e envia os minutos", async () => {
+  const sent: unknown[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [unstarted];
+    if (path === execution) return unstarted;
+    sent.push(JSON.parse(checkNotNull(body, "corpo do apontamento")));
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await click("Registrar apontamento");
+  const time = checkNotNull(timeGroup(), "tempo informado");
+  expect(within(time).getByRole("alert").textContent).toBe("Informe quanto tempo levou");
+  expect(within(time).getByLabelText("h").getAttribute("aria-invalid")).toBe("true");
+  expect(within(time).getByLabelText("min").getAttribute("aria-invalid")).toBe("true");
+  expect(sent).toEqual([]);
+  await change("min", "6000");
+  expect(within(time).getByRole("alert").textContent).toBe("Informe um tempo de 1 min a 99 h 59");
+  const invalid = new Event("invalid", { cancelable: true });
+  expect(fireEvent(within(time).getByLabelText("min"), invalid)).toBe(false);
+  await change("h", "1");
+  await change("min", "30");
+  expect(within(time).queryByRole("alert")).toBeNull();
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual([{ pieceIndex: 0, stepIndex: 0, quantity: 60, consumption: [], minutes: 90 }]);
+});
+
+test("o campo h aceita fração de hora com vírgula: digitar 1,5 mostra 1,5 e grava 90 min", async () => {
+  const sent: { minutes: number }[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [unstarted];
+    if (path === execution) return unstarted;
+    sent.push(JSON.parse(checkNotNull(body, "corpo do apontamento")));
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await change("h", "1.5");
+  expect((screen.getByLabelText("h") as HTMLInputElement).value).toBe("1,5");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent.map((report) => report.minutes)).toEqual([90]);
+});
+
+test("o apontamento pendente guarda e reenvia o mesmo tempo informado", async () => {
+  const attempts: string[] = [];
+  const handler: Handler = (path, method, body) => {
+    if (path === board) return [unstarted];
+    if (path === execution) return unstarted;
+    attempts.push(path + body);
+    if (attempts.length === 1) throw Error("rede");
+    return afterCut;
+  };
+  const first = portal(handler);
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await change("h", "2");
+  await change("min", "5");
+  await click("Registrar apontamento");
+  await screen.findByRole("button", { name: "Reenviar apontamento" });
+  first.unmount();
+  portal(handler);
+  await click("Kanban");
+  await click("Retomar apontamento");
+  await click("Reenviar apontamento");
+  await screen.findByText("Apontamento registrado.");
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect(attempts[0]).toMatch(/"minutes":125\}$/);
+});
+
+test("o apontamento de quem iniciou não leva o tempo e diz o tempo medido", async () => {
+  let sent: unknown;
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent = JSON.parse(checkNotNull(body, "corpo do apontamento"));
+    const requestId = checkNotNull(path.split("/").at(-1), "chave");
+    const measured = { ...report, requestId, startedAt, occurredAt: seenAt.toISOString(), workedMinutes: 85 };
+    return { ...unstarted, reports: [measured] };
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado. Tempo medido: 1 h 25.")).toBeTruthy();
+  expect(sent).toEqual({ pieceIndex: 0, stepIndex: 0, quantity: 60, consumption: [] });
+  expect(await screen.findByRole("button", { name: "Iniciar etapa" })).toBeTruthy();
+  expect(screen.getByText("Tempo medido: 1 h 25 · das 08:12 às 09:37")).toBeTruthy();
+});
+
+test("o histórico da etapa mostra o tempo medido, o informado e a correção do administrador", async () => {
+  const timed = (requestId: string, time: object) => ({
+    ...report,
+    requestId,
+    occurredAt: seenAt.toISOString(),
+    ...time,
+  });
+  const history = {
+    ...initial,
+    reports: [
+      timed("medido", { startedAt, workedMinutes: 85 }),
+      timed("informado", { workedMinutes: 90, workedTyped: true }),
+      timed("corrigido", { startedAt, workedMinutes: 120, workedFixed: true }),
+      report,
+    ],
+  };
+  portal((path) => (path === board ? [history] : history));
+  await click("Kanban");
+  await click(cut);
+  const region = await screen.findByRole("region", { name: "Apontamentos da etapa" });
+  expect(Array.from(region.querySelectorAll(".event-time"), (line) => line.textContent)).toEqual([
+    "Tempo medido: 1 h 25 · das 08:12 às 09:37",
+    "Tempo informado: 1 h 30",
+    "Tempo medido: 2 h · das 08:12 às 09:37 · corrigido pelo administrador",
+  ]);
+});
+
+test("sem board.data.people o cartão diz desde quando, sem nomes, e o início de outro dia leva a data", async () => {
+  freezeClock();
+  const others = startedBy([
+    { since: "2026-12-16T19:10:00Z", mine: false },
+    { since: startedAt, mine: false },
+  ]);
+  portal((path) => (path === board ? [others] : others), ["board.open", "board.report"], true);
+  const card = await screen.findByRole("button", { name: cut });
+  const running = runningOf(card);
+  expect(running.textContent).toBe("Em andamento desde 16/12, 16:10");
+  expect(running.querySelector("small")).toBeNull();
+  fireEvent.click(card);
+  expect(await screen.findByRole("button", { name: "Iniciar etapa" })).toBeTruthy();
+  expect(screen.queryByText(/^Desde/)).toBeNull();
+  expect(screen.queryByText(lunchNote)).toBeNull();
+});
+
+test("o próprio início de outro dia mostra só a data e a hora, sem o relógio cru da véspera", async () => {
+  freezeClock();
+  const yesterday = startedBy([{ since: "2026-12-16T19:10:00Z", mine: true, id: "inicio-ana" }]);
+  portal((path) => (path === board ? [yesterday] : yesterday));
+  await click("Kanban");
+  await click(cut);
+  expect(await screen.findByText("Desde 16/12, 16:10")).toBeTruthy();
+  expect(screen.queryByText(/até agora/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Cancelar início" })).toBeTruthy();
+});
+
+/** Revisão final: o corte zerou com o próprio início aberto (outra pessoa apontou tudo); com ele, o corte fica no quadro. */
+const drained = (starts?: object[]) => {
+  const [cutStep, cleaning] = initial.pieces[0].steps;
+  const done = { ...cutStep, available: "0", completed: "300", starts };
+  return { ...initial, pieces: [{ ...initial.pieces[0], steps: [done, { ...cleaning, available: "300" }] }] };
+};
+
+test("a etapa sem peças com o próprio início continua no quadro, e Cancelar início a tira", async () => {
+  freezeClock();
+  const calls: string[] = [];
+  let work: object = drained([mine]);
+  portal((path, method) => {
+    if (path === board) return [work];
+    if (path === execution) return work;
+    calls.push(method + " " + path);
+    work = drained([]);
+    return work;
+  });
+  await click("Kanban");
+  const card = await screen.findByRole("button", { name: cut });
+  expect(runningOf(card).textContent).toBe("Em andamento desde 08:12");
+  fireEvent.click(card);
+  expect(await screen.findByText("Desde 08:12 · 1 h 25 até agora")).toBeTruthy();
+  expect(screen.getByText(lunchNote)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Registrar apontamento" })).toBeNull();
+  await click("Cancelar início");
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Cancelar início" })).toBeNull());
+  expect(screen.queryByText(lunchNote)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Iniciar etapa" })).toBeNull();
+  expect(calls).toEqual(["DELETE production-orders/vila/stage-starts/inicio-ana"]);
+  await click("Voltar ao Kanban");
+  await screen.findByRole("button", { name: "OS-0001 · Casinha Branca · Limpeza" });
+  expect(screen.queryByRole("button", { name: cut })).toBeNull();
+});
+
+test("cancelar o início com o apontamento pendente: o reenvio recusado aparece e pede quanto tempo levou", async () => {
+  let work: object = initial;
+  const attempts: string[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [work];
+    if (path === execution) return work;
+    if (method === "DELETE") {
+      work = unstarted;
+      return work;
+    }
+    attempts.push(checkNotNull(body, "corpo do apontamento"));
+    if (attempts.length === 1) throw Error("rede");
+    return new Response(JSON.stringify({ error: "Informe quanto tempo levou" }), { status: 400 });
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await click("Registrar apontamento");
+  await screen.findByRole("button", { name: "Reenviar apontamento" });
+  await click("Cancelar início");
+  expect(await screen.findByRole("button", { name: "Iniciar etapa" })).toBeTruthy();
+  expect(timeGroup()).toBeNull();
+  await click("Reenviar apontamento");
+  expect(await screen.findByText("Apontamento recusado. Informe quanto tempo levou")).toBeTruthy();
+  expect(await screen.findByRole("group", { name: "Quanto tempo levou" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Reenviar apontamento" })).toBeNull();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toBe(attempts[0]);
+  expect(attempts[0]).not.toMatch(/minutes/);
+});
+
+/** Início e fim da tarefa, 9: o administrador corrige o tempo no histórico de apontamentos. */
+const timedEntry = {
+  requestId: "medido",
+  orderId: "vila",
+  number: 1,
+  piece: "Casinha Branca",
+  stage: "Corte Laser",
+  quantity: 58,
+  lost: 0,
+  consumption: [],
+  actor: "Ana",
+  occurredAt: "2026-11-27T13:00:00Z",
+  workedMinutes: 85,
+};
+const correction = /^production-orders\/vila\/worked-corrections\/[\w-]+$/;
+
+test("o administrador corrige o tempo no histórico, e a linha relida mostra o novo tempo corrigido", async () => {
+  let entry: object = timedEntry;
+  const sent: { path: string; body: unknown }[] = [];
+  portal(
+    (path, method, body) => {
+      if (path === "production-orders/reports") return [entry];
+      if (method === "PUT") {
+        sent.push({ path, body: JSON.parse(checkNotNull(body, "corpo")) });
+        entry = { ...timedEntry, workedMinutes: 135, workedFixed: true };
+        return new Response(null, { status: 204 });
+      }
+      return [initial];
+    },
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  fireEvent.click(await screen.findByText("Histórico de apontamentos"));
+  expect(await screen.findByRole("row", { name: /58 0 1 h 25/ })).toBeTruthy();
+  await click("Corrigir tempo");
+  fireEvent.change(screen.getByLabelText("h"), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText("min"), { target: { value: "15" } });
+  await click("Salvar");
+  expect(await screen.findByRole("row", { name: /58 0 2 h 15 · corrigido/ })).toBeTruthy();
+  expect(sent).toHaveLength(1);
+  expect(sent[0].path).toMatch(correction);
+  expect(sent[0].body).toEqual({ reportId: "medido", minutes: 135 });
+  expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+});
+
+test("a recusa do servidor aparece na linha, e o tempo vazio recusa sem ir ao servidor", async () => {
+  let puts = 0;
+  portal(
+    (path, method) => {
+      if (path === "production-orders/reports") return [timedEntry];
+      if (method === "PUT") {
+        puts += 1;
+        return new Response(JSON.stringify({ error: "Chave de correção reutilizada com outros dados" }), {
+          status: 409,
+        });
+      }
+      return [initial];
+    },
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  fireEvent.click(await screen.findByText("Histórico de apontamentos"));
+  await click("Corrigir tempo");
+  await click("Salvar");
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe quanto tempo levou");
+  expect(puts).toBe(0);
+  fireEvent.change(screen.getByLabelText("min"), { target: { value: "30" } });
+  await click("Salvar");
+  expect(await screen.findByText("Correção recusada. Chave de correção reutilizada com outros dados")).toBeTruthy();
+  expect(puts).toBe(1);
+  await click("Cancelar");
+  expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+});
+
+test("o apontamento estornado não oferece a correção; o sem tempo mostra o traço e a oferece", async () => {
+  portal(
+    (path) =>
+      path === "production-orders/reports"
+        ? [
+            { ...timedEntry, reversed: true },
+            { ...timedEntry, requestId: "antigo", actor: "Bia", workedMinutes: undefined },
+            { ...timedEntry, requestId: "zero", actor: "Caio", workedMinutes: 0 },
+          ]
+        : [initial],
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  fireEvent.click(await screen.findByText("Histórico de apontamentos"));
+  const reversed = await screen.findByRole("row", { name: /Ana/ });
+  expect(within(reversed).queryByRole("button", { name: "Corrigir tempo" })).toBeNull();
+  const old = screen.getByRole("row", { name: /Bia/ });
+  expect(within(old).getByText("—")).toBeTruthy();
+  expect(within(old).getByRole("button", { name: "Corrigir tempo" })).toBeTruthy();
+  expect(within(screen.getByRole("row", { name: /Caio/ })).getByText("0 min")).toBeTruthy();
 });

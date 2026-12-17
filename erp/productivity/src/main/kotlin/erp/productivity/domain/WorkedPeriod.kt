@@ -83,14 +83,13 @@ class WorkedPeriod(
 
     private fun stoppedOn(id: String?, day: LocalDate): Long =
         stops.filter { it.sectorId == id && it.day == day }.sumOf { it.minutes.toLong() }
+}
 
-    private fun percentOf(produced: BigDecimal, available: Long): Long? = if (available <= 0) {
-        null
-    } else {
-        (produced * HUNDRED).divide(available.toBigDecimal(), MathContext.DECIMAL128).roundedTyped(0).longValueExact()
-    }
+private val HUNDRED = BigDecimal("100")
 
-    private companion object {
-        val HUNDRED = BigDecimal("100")
-    }
+/** [produced] em % de [available], ao inteiro mais próximo; nulo sem minutos disponíveis. */
+internal fun percentOf(produced: BigDecimal, available: Long): Long? = if (available <= 0) {
+    null
+} else {
+    (produced * HUNDRED).divide(available.toBigDecimal(), MathContext.DECIMAL128).roundedTyped(0).longValueExact()
 }

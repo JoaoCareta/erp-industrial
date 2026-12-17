@@ -2,6 +2,7 @@ route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorCon
 route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#error|auth=-|unit=-
 route|DELETE /api/units/{plant}/catalog/{kind}/{id}|erp.engineering.adapters.web.CatalogController#remove|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/parts/{part}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#part|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
+route|DELETE /api/units/{plant}/production-orders/{id}/stage-starts/{requestId}|erp.production.adapters.web.StageTimeController#cancel|auth=Authorizer|unit=orders
 route|DELETE /api/units/{plant}/productivity/machines/{id}/preventives/{preventive}|erp.productivity.adapters.web.MachineController#removePreventive|auth=Authorizer|unit=productivity
 route|DELETE /api/units/{plant}/productivity/machines/{id}|erp.productivity.adapters.web.MachineController#remove|auth=Authorizer|unit=productivity
 route|DELETE /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
@@ -135,6 +136,8 @@ route|PUT /api/units/{plant}/production-orders/{id}/finished-receipts/{requestId
 route|PUT /api/units/{plant}/production-orders/{id}/release|erp.production.adapters.web.ProductionOrderController#release|auth=Authorizer|unit=orders
 route|PUT /api/units/{plant}/production-orders/{id}/report-reversals/{requestId}|erp.production.adapters.web.ExecutionController#reverse|auth=Authorizer|unit=orders
 route|PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}|erp.production.adapters.web.ExecutionController#report|auth=Authorizer|unit=orders
+route|PUT /api/units/{plant}/production-orders/{id}/stage-starts/{requestId}|erp.production.adapters.web.StageTimeController#start|auth=Authorizer|unit=orders
+route|PUT /api/units/{plant}/production-orders/{id}/worked-corrections/{requestId}|erp.production.adapters.web.StageTimeController#correct|auth=RequiresAction:admin.open|unit=orders
 route|PUT /api/units/{plant}/production-orders/{id}|erp.production.adapters.web.ProductionOrderController#create|auth=Authorizer|unit=orders
 route|PUT /api/units/{plant}/productivity/machines/{id}/preventives/{preventive}|erp.productivity.adapters.web.MachineController#savePreventive|auth=Authorizer|unit=productivity
 route|PUT /api/units/{plant}/productivity/machines/{id}|erp.productivity.adapters.web.MachineController#save|auth=Authorizer|unit=productivity
@@ -241,11 +244,13 @@ bean|jdbcSheetRepository|erp.engineering.adapters.persistence.JdbcSheetRepositor
 bean|jdbcStageOutput|erp.production.adapters.persistence.JdbcStageOutput
 bean|jdbcStageRates|erp.costs.adapters.persistence.JdbcStageRates
 bean|jdbcStageReports|erp.production.adapters.persistence.JdbcStageReports
+bean|jdbcStageStarts|erp.production.adapters.persistence.JdbcStageStarts
 bean|jdbcStockPartOrders|erp.production.adapters.persistence.JdbcStockPartOrders
 bean|jdbcSubproductSheetRepository|erp.engineering.adapters.persistence.JdbcSubproductSheetRepository
 bean|jdbcTeamSchedules|erp.access.adapters.persistence.JdbcTeamSchedules
 bean|jdbcTeams|erp.access.adapters.persistence.JdbcTeams
 bean|jdbcTenants|erp.access.adapters.persistence.JdbcTenants
+bean|jdbcWorkedFixes|erp.production.adapters.persistence.JdbcWorkedFixes
 bean|keycloakDirectory|erp.access.adapters.directory.KeycloakDirectory
 bean|machineController|erp.productivity.adapters.web.MachineController
 bean|machineService|erp.productivity.application.MachineService
@@ -333,6 +338,9 @@ bean|sheetRemovalService|erp.engineering.application.SheetRemovalService
 bean|sheetService|erp.engineering.application.SheetService
 bean|shiftQuery|erp.dashboard.application.ShiftQuery
 bean|shortageCoverage|erp.stock.application.ShortageCoverage
+bean|stageStartService|erp.production.application.StageStartService
+bean|stageStartVisibility|erp.production.application.StageStartVisibility
+bean|stageTimeController|erp.production.adapters.web.StageTimeController
 bean|stockController|erp.stock.adapters.web.StockController
 bean|stockInventoryService|erp.stock.application.StockInventoryService
 bean|stockOrderNumbers|erp.production.application.StockOrderNumbers
@@ -347,6 +355,7 @@ bean|tenantLoginQuery|erp.access.application.TenantLoginQuery
 bean|userAdministrationController|erp.access.adapters.web.UserAdministrationController
 bean|valueJson|erp.shared.web.ValueJson
 bean|workContextQuery|erp.access.application.WorkContextQuery
+bean|workedCorrections|erp.production.application.WorkedCorrections
 permission|admin.open
 permission|board.data.costs
 permission|board.data.margin
@@ -414,14 +423,17 @@ event|erp.outsourcing.api.LotReturned
 event|erp.outsourcing.api.LotSupplemented
 event|erp.planning.api.KitsSeparated
 event|erp.planning.api.SeparationCancelled
-event|erp.production.api.KitsReceived
-event|erp.production.api.OrderClosed
-event|erp.production.api.OrderCreated
-event|erp.production.api.OrderReleased
-event|erp.production.api.ReceiptRecounted
-event|erp.production.api.RecountResolved
-event|erp.production.api.StageReportReversed
-event|erp.production.api.StageReported
+event|erp.production.application.KitsReceived
+event|erp.production.application.OrderClosed
+event|erp.production.application.OrderCreated
+event|erp.production.application.OrderReleased
+event|erp.production.application.ReceiptRecounted
+event|erp.production.application.RecountResolved
+event|erp.production.application.StageReportReversed
+event|erp.production.application.StageReported
+event|erp.production.application.StageStartCancelled
+event|erp.production.application.StageStarted
+event|erp.production.application.StageWorkedCorrected
 event|erp.productivity.api.MachineChanged
 event|erp.productivity.api.MaintenanceRecorded
 event|erp.productivity.api.MaintenanceReversed
@@ -495,6 +507,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|32|V32__p
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|33|V33__outsourcing_close_lot_with_loss.sql|179734091
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|34|V34__engineering_remove_publication.sql|1489742139
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|35|V35__productivity_add_machines.sql|676964154
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|36|V36__production_add_stage_time.sql|1390828306
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -577,8 +590,10 @@ class|erp.access.api.RecordScope
 class|erp.access.api.RequiresAction
 class|erp.access.api.ScopedProjection
 class|erp.access.api.SectorHours
+class|erp.access.api.SectorShifts
 class|erp.access.api.UnitModule
 class|erp.access.api.UnitRoutes
+class|erp.access.api.WorkWindow
 class|erp.access.application.AccountReader
 class|erp.access.application.AccountRepository
 class|erp.access.application.AdministrationGate
@@ -1015,7 +1030,9 @@ class|erp.production.adapters.persistence.JdbcRecounts
 class|erp.production.adapters.persistence.JdbcStageOutput
 class|erp.production.adapters.persistence.JdbcStageOutput$page-zhbKPXI$$inlined$sortedByDescending$1
 class|erp.production.adapters.persistence.JdbcStageReports
+class|erp.production.adapters.persistence.JdbcStageStarts
 class|erp.production.adapters.persistence.JdbcStockPartOrders
+class|erp.production.adapters.persistence.JdbcWorkedFixes
 class|erp.production.adapters.persistence.ProductionRowsKt
 class|erp.production.adapters.persistence.ProductionRowsKt$list$lambda$0$$inlined$readValue$1
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$list$1
@@ -1044,6 +1061,9 @@ class|erp.production.adapters.web.ReleaseOrder
 class|erp.production.adapters.web.ReportInput
 class|erp.production.adapters.web.ReportInputsKt
 class|erp.production.adapters.web.ReportReversal
+class|erp.production.adapters.web.StageStartInput
+class|erp.production.adapters.web.StageTimeController
+class|erp.production.adapters.web.WorkedCorrectionInput
 class|erp.production.api.BoardAmount
 class|erp.production.api.BoardFinances
 class|erp.production.api.Consumption
@@ -1053,16 +1073,12 @@ class|erp.production.api.ExternalKitBacklog
 class|erp.production.api.FinishedBalance
 class|erp.production.api.InternalCostGate
 class|erp.production.api.KitReceiving
-class|erp.production.api.KitsReceived
 class|erp.production.api.MaterialCosts
 class|erp.production.api.MaterialProgress
 class|erp.production.api.MaterialShortage
-class|erp.production.api.OrderClosed
-class|erp.production.api.OrderCreated
 class|erp.production.api.OrderMaterial
 class|erp.production.api.OrderOutput
 class|erp.production.api.OrderPiece
-class|erp.production.api.OrderReleased
 class|erp.production.api.OrderStatus
 class|erp.production.api.OrderView
 class|erp.production.api.PartnerStep
@@ -1074,8 +1090,6 @@ class|erp.production.api.ProductionApiKt
 class|erp.production.api.ProductionOrders
 class|erp.production.api.ProductionOrders$DefaultImpls
 class|erp.production.api.ProtectedField
-class|erp.production.api.ReceiptRecounted
-class|erp.production.api.RecountResolved
 class|erp.production.api.SeparableOrder
 class|erp.production.api.SeparationRoute
 class|erp.production.api.StageCard
@@ -1084,11 +1098,11 @@ class|erp.production.api.StageLocator
 class|erp.production.api.StageProgress
 class|erp.production.api.StageRef
 class|erp.production.api.StageReport
-class|erp.production.api.StageReportReversed
-class|erp.production.api.StageReported
 class|erp.production.api.StageSectors
+class|erp.production.api.StageStartView
 class|erp.production.api.StageTotal
 class|erp.production.api.StageTotals
+class|erp.production.application.BoardCommand
 class|erp.production.application.BoardPreview
 class|erp.production.application.Correction
 class|erp.production.application.ExcessEntries
@@ -1097,10 +1111,14 @@ class|erp.production.application.ExecutionServiceKt
 class|erp.production.application.IntermediateEntry
 class|erp.production.application.IntermediateReceipts
 class|erp.production.application.KitReceiptRepository
+class|erp.production.application.KitsReceived
 class|erp.production.application.Lots
 class|erp.production.application.NewOrder
+class|erp.production.application.OrderClosed
 class|erp.production.application.OrderConsumption
+class|erp.production.application.OrderCreated
 class|erp.production.application.OrderLifecycle
+class|erp.production.application.OrderReleased
 class|erp.production.application.OrderRepository
 class|erp.production.application.OrderRepository$DefaultImpls
 class|erp.production.application.OrderService
@@ -1118,10 +1136,12 @@ class|erp.production.application.ProductionVisibility$Companion
 class|erp.production.application.ProductionVisibilityKt
 class|erp.production.application.ReceiptLine
 class|erp.production.application.ReceiptLine$Companion
+class|erp.production.application.ReceiptRecounted
 class|erp.production.application.ReceiptService
 class|erp.production.application.ReceiptTotals
 class|erp.production.application.RecountRepository
 class|erp.production.application.RecountRequest
+class|erp.production.application.RecountResolved
 class|erp.production.application.RecountService
 class|erp.production.application.RecountsKt
 class|erp.production.application.ReleasePreview
@@ -1133,11 +1153,21 @@ class|erp.production.application.StageOutputRepository
 class|erp.production.application.StageOutputRepository$DefaultImpls
 class|erp.production.application.StageOutputRow
 class|erp.production.application.StageReportEntry
+class|erp.production.application.StageReportReversed
+class|erp.production.application.StageReported
 class|erp.production.application.StageReports
 class|erp.production.application.StageReports$DefaultImpls
+class|erp.production.application.StageStartCancelled
+class|erp.production.application.StageStartService
+class|erp.production.application.StageStartVisibility
+class|erp.production.application.StageStarted
+class|erp.production.application.StageStarts
+class|erp.production.application.StageWorkedCorrected
 class|erp.production.application.StockOrderNumbers
 class|erp.production.application.StockPartOrders
 class|erp.production.application.StoredRecount
+class|erp.production.application.WorkedCorrections
+class|erp.production.application.WorkedFixes
 class|erp.production.domain.ClosureCost
 class|erp.production.domain.ClosureEstimate
 class|erp.production.domain.ClosureMaterials
@@ -1165,6 +1195,7 @@ class|erp.production.domain.OpenOrder
 class|erp.production.domain.PartNeeds
 class|erp.production.domain.PartnerWork
 class|erp.production.domain.PlannedMaterials
+class|erp.production.domain.PlantHours
 class|erp.production.domain.ProductionOrder
 class|erp.production.domain.ProductionOrder$Companion
 class|erp.production.domain.ProductionOrderKt
@@ -1186,12 +1217,19 @@ class|erp.production.domain.StageCommand
 class|erp.production.domain.StageProjection
 class|erp.production.domain.StageProjection$Companion
 class|erp.production.domain.StageProjectionKt
+class|erp.production.domain.StageStart
+class|erp.production.domain.StageStartRules
+class|erp.production.domain.StageStartRules$withStarts$$inlined$sortedBy$1
 class|erp.production.domain.StepBalance
 class|erp.production.domain.StepTotal
 class|erp.production.domain.StepUsage
 class|erp.production.domain.StockParts
 class|erp.production.domain.StockPartsUsage
 class|erp.production.domain.StockPartsUsage$Companion
+class|erp.production.domain.Worked
+class|erp.production.domain.WorkedTime
+class|erp.production.domain.WorkedTime$inDay$$inlined$sortedBy$1
+class|erp.production.domain.WorkedTimeKt
 class|erp.productivity.adapters.persistence.JdbcMachines
 class|erp.productivity.adapters.persistence.JdbcMaintenance
 class|erp.productivity.adapters.persistence.JdbcMaintenanceKt
@@ -1248,7 +1286,6 @@ class|erp.productivity.domain.WorkedPeople$rows$$inlined$thenBy$2
 class|erp.productivity.domain.WorkedPeople$special$$inlined$compareBy$1
 class|erp.productivity.domain.WorkedPeople$special$$inlined$thenBy$1
 class|erp.productivity.domain.WorkedPeriod
-class|erp.productivity.domain.WorkedPeriod$Companion
 class|erp.productivity.domain.WorkedPeriod$sectors$$inlined$compareBy$1
 class|erp.productivity.domain.WorkedPeriod$sectors$$inlined$thenBy$1
 class|erp.productivity.domain.WorkedPeriodKt
@@ -1593,6 +1630,7 @@ resource|db/erp/V32__production_kit_correction_replaced.sql|59b7a498bc374c39c1ab
 resource|db/erp/V33__outsourcing_close_lot_with_loss.sql|73127e6b30510dfb3153baac629e8cd36e79bbc99612741075a71233ef1c2b75
 resource|db/erp/V34__engineering_remove_publication.sql|c191b46a8f98c7baa0822674c3cda7ec901437006e73ccf59fb98194cc1a999c
 resource|db/erp/V35__productivity_add_machines.sql|8c2d34d645520e20f3c34a4d4a7cda621d54570dc1cdf1b9fb23fcfa5ace9791
+resource|db/erp/V36__production_add_stage_time.sql|2c452b98abae5cfd4eca727e5878011e2bc54447a80caf9818b18c55336bc590
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0

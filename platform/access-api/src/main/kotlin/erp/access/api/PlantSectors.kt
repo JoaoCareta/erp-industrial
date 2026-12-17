@@ -4,6 +4,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.SectorParameter
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.UUID
 
 /**
@@ -28,6 +29,18 @@ fun interface PlantSectors {
  */
 fun interface SectorHours {
     fun minutes(plant: PlantId, from: LocalDate, until: LocalDate): Map<String, Map<LocalDate, Long>>
+}
+
+/** Um trecho de trabalho num dia, na hora da fábrica. */
+data class WorkWindow(val start: LocalTime, val end: LocalTime)
+
+/**
+ * Os trechos das equipes do setor em cada dia, pelo horário que valia no dia. O dia de folga (ou com horário em vigor mas sem
+ * trecho) vai com lista vazia; o dia sem horário em vigor, ou ausente, também é folga. Setor sem horário em dia nenhum do
+ * período: mapa vazio.
+ */
+fun interface SectorShifts {
+    fun windows(plant: PlantId, sectorId: String, from: LocalDate, until: LocalDate): Map<LocalDate, List<WorkWindow>>
 }
 
 /** Prévia feita pelo administrador com a concessão real de outra pessoa; a identidade de quem consulta nunca é trocada. */

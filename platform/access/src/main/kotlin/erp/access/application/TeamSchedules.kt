@@ -3,11 +3,14 @@ package erp.access.application
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantSectors
 import erp.access.api.SectorHours
+import erp.access.api.SectorShifts
+import erp.access.api.WorkWindow
 import erp.access.domain.AdminTeam
 import erp.access.domain.SectorSchedule
 import erp.access.domain.TeamInput
 import erp.access.domain.scheduleToSave
 import erp.access.domain.sectorMinutes
+import erp.access.domain.sectorWindows
 import erp.access.domain.validateSchedule
 import erp.shared.kernel.PlantId
 import org.springframework.stereotype.Component
@@ -20,7 +23,8 @@ class TeamSchedules(
     private val schedules: TeamScheduleRepository,
     private val directory: PlantDirectory,
     private val sectors: PlantSectors,
-) : SectorHours {
+) : SectorHours,
+    SectorShifts {
     fun validate(plant: PlantId, input: TeamInput) = input.validateSchedule(directory.today(plant))
 
     fun save(plant: PlantId, team: UUID, input: TeamInput, existing: AdminTeam?) {
@@ -39,4 +43,11 @@ class TeamSchedules(
         val known = sectors.sectors(plant).map { it.id }.toSet()
         return sectorMinutes(schedules.startedUntil(plant, until), from, until).filterKeys { it in known }
     }
+
+    override fun windows(plant: PlantId, sectorId: String, from: LocalDate, until: LocalDate): Map<LocalDate, List<WorkWindow>> =
+        if (sectors.sectors(plant).none { it.id == sectorId }) {
+            emptyMap()
+        } else {
+            sectorWindows(schedules.startedUntil(plant, until), sectorId, from, until)
+        }
 }

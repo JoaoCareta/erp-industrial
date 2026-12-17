@@ -10,10 +10,7 @@ import erp.production.api.Consumption
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
 import erp.production.api.MaterialCosts
-import erp.production.api.OrderClosed
-import erp.production.api.OrderCreated
 import erp.production.api.OrderMaterial
-import erp.production.api.OrderReleased
 import erp.production.api.OrderView
 import erp.production.api.StageHourlyRates
 import erp.production.domain.ClosureCost
@@ -63,6 +60,7 @@ class OrderLifecycle(
     private val stockParts: OrderStockParts,
     private val rates: StageHourlyRates,
     private val lots: OrderService,
+    private val starts: StageStarts,
 ) {
     /**
      * A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. O bloqueio
@@ -120,7 +118,8 @@ class OrderLifecycle(
      * sobraram e lança a sobra do lote ([OrderStockParts.giveBack], A2-26 (2)), baixa a perda de cada material conferido ([losses], Economia) com o custo médio do momento, grava as perdas,
      * devolve a reserva restante (a sobra) e cancela separações abertas. Intermediários registram o custo final: o informado
      * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost], dia na fábrica,
-     * A2-23 e R1-07). A repetição (o mesmo motivo) não baixa de novo.
+     * A2-23 e R1-07). Os inícios abertos da OS somem, sem fato: ninguém mais aponta nela. A repetição (o mesmo motivo) não baixa
+     * de novo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(
@@ -142,6 +141,7 @@ class OrderLifecycle(
         writeOff(reading.group, plant, order, lost, actor)
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)
+        starts.removeAll(plant, id)
         orders.markClosed(plant, id, actor, reason.text)
         audit.record(actor, AuditedOperation.ORDER_CLOSE, "$plant/$id", "OS ${order.number}: ${reason.text}")
         events.publishEvent(OrderClosed(plant, id))

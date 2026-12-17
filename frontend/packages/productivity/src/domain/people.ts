@@ -1,6 +1,7 @@
 import type { components } from "@erp/shared/api/schema";
-import { formatDateTime } from "@erp/shared/format/dates";
-import { displayHours } from "@erp/shared/format/hours";
+import { formatDateTime, formatTime } from "@erp/shared/format/dates";
+import { counted } from "@erp/shared/domain/plural";
+import { displayHours, workedTime } from "@erp/shared/format/hours";
 import { displayInteger } from "@erp/shared/format/quantity";
 import { sectorName, untimedNote } from "./productivity";
 
@@ -18,7 +19,11 @@ export const peopleColumns = [
   "Dias com apontamento",
   "Média por dia",
   "Tempo produzido",
+  "Tempo medido",
+  "Eficiência",
 ];
+
+const NONE = "—";
 
 /** As células da pessoa depois do nome. */
 export const peopleCells = (output: Output): string[] => [
@@ -27,6 +32,8 @@ export const peopleCells = (output: Output): string[] => [
   displayInteger(output.days),
   displayInteger(output.averagePerDay),
   displayHours(output.producedMinutes),
+  displayHours(output.measuredMinutes),
+  output.efficiency === null ? NONE : displayInteger(output.efficiency) + "%",
 ];
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "pt-BR");
@@ -51,10 +58,21 @@ export function peopleIn(people: Person[], sectorId: string): PersonRow[] {
     .sort(byName);
 }
 
-/** O que ficou fora do tempo produzido da pessoa. */
-export const personNotes = ({ untimed }: Output): string[] => (untimed > 0 ? [untimedNote(untimed)] : []);
+/** O que ficou fora do tempo produzido da pessoa e de onde veio o tempo medido. */
+export const personNotes = ({ untimed, typed, unmeasured }: Output): string[] =>
+  [
+    untimed > 0 && untimedNote(untimed),
+    typed > 0 && counted(typed, "tempo informado", "tempos informados"),
+    unmeasured > 0 && counted(unmeasured, "apontamento sem tempo medido", "apontamentos sem tempo medido"),
+  ].filter((note) => note !== false);
 
-export const reportColumns = ["Quando", "Peça", "Etapa", "Concluídas", "Perdidas"];
+export const reportColumns = ["Quando", "Peça", "Etapa", "Concluídas", "Perdidas", "Início", "Tempo medido"];
+
+/** O tempo medido do apontamento e de onde veio ("informado", "corrigido"), ou o traço sem tempo. */
+const measured = ({ workedMinutes, typed, fixed }: PersonReport) =>
+  workedMinutes == null
+    ? NONE
+    : [workedTime(workedMinutes), typed && "informado", fixed && "corrigido"].filter(Boolean).join(" · ");
 
 export const reportCells = (report: PersonReport, timeZone: string): string[] => [
   formatDateTime(report.occurredAt, timeZone),
@@ -62,4 +80,6 @@ export const reportCells = (report: PersonReport, timeZone: string): string[] =>
   report.stage,
   displayInteger(report.good),
   displayInteger(report.lost),
+  report.startedAt ? formatTime(report.startedAt, timeZone, true) : NONE,
+  measured(report),
 ];

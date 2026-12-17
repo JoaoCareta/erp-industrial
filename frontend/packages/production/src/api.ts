@@ -90,9 +90,36 @@ export const closeOrder = (api: ApiClient, id: string, body: unknown) => api(ord
 export const reportStage = (api: ApiClient, intent: ReportIntent) =>
   api<Execution>(order(intent.orderId) + "/" + urlPath("reports", intent.requestId), "PUT", intent.data);
 
+/** Início e fim da tarefa: inicia a etapa para a própria conta; [requestId] é a chave do início, que o cancelamento usa. */
+export const startStage = (
+  api: ApiClient,
+  orderId: string,
+  requestId: string,
+  at: { pieceIndex: number; stepIndex: number },
+) =>
+  api<Execution>(order(orderId) + "/" + urlPath("stage-starts", requestId), "PUT", {
+    pieceIndex: at.pieceIndex,
+    stepIndex: at.stepIndex,
+  });
+
+/** Cancela o próprio início [startId], antes do apontamento. */
+export const cancelStart = (api: ApiClient, orderId: string, startId: string) =>
+  api<Execution>(order(orderId) + "/" + urlPath("stage-starts", startId), "DELETE");
+
 /** Estorno do apontamento [reportId] (Economia): devolve as peças à etapa e o consumo ao estoque; [requestId] o torna repetível. */
 export const reverseReport = (api: ApiClient, orderId: string, requestId: string, reportId: string) =>
   api<Execution>(order(orderId) + "/" + urlPath("report-reversals", requestId), "PUT", { reportId });
+
+/** O administrador corrige o tempo do apontamento [reportId] para [minutes]; [requestId] torna a tentativa repetível. */
+export const correctWorked = (
+  api: ApiClient,
+  orderId: string,
+  correction: { requestId: string; reportId: string; minutes: number },
+) =>
+  api(order(orderId) + "/" + urlPath("worked-corrections", correction.requestId), "PUT", {
+    reportId: correction.reportId,
+    minutes: correction.minutes,
+  });
 
 export const receiveKits = (api: ApiClient, orderId: string, intent: ReceiptIntent) =>
   api<FinishedBalance>(productionPaths.finishedReceipts(orderId) + "/" + urlPath(intent.id), "PUT", {

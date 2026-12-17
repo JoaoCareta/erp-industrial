@@ -18,7 +18,6 @@ import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageSectors
 import erp.production.domain.ProductionView
-import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
 import erp.production.domain.finishing
 import erp.production.domain.ofReport
@@ -201,26 +200,22 @@ class StageProjectionTest {
 
     /** Quem alcança só alguns setores aponta somente nas etapas desses setores; o material da etapa ele confere no serviço. */
     @Test fun aPartialReporterReportsOnlyInItsSectors() {
-        val use = Consumption(UUID.randomUUID(), q("2"))
-        fun command(piece: Int, step: Int, consumption: Consumption? = null) = StageCommand(piece, step, 1, listOfNotNull(consumption))
         val all = scope(true)
         val whole = ProductionView.BOARD.projection(labels, all, all)
-        assertEquals("paint", whole.reportSector(order, command(0, 1), all, all))
-        assertEquals("cut", whole.reportSector(order, command(1, 0, use), all, all))
-        val missing = assertThrows<DomainError.Invalid> { whole.reportSector(order, command(0, 5), all, all) }
+        assertEquals("paint", whole.reportSector(order, 0, 1, all, all))
+        assertEquals("cut", whole.reportSector(order, 1, 0, all, all))
+        val missing = assertThrows<DomainError.Invalid> { whole.reportSector(order, 0, 5, all, all) }
         assertEquals("Etapa ausente no roteiro da peça", missing.message)
-        assertThrows<DomainError.Invalid> { whole.reportSector(order, command(9, 0), all, all) }
+        assertThrows<DomainError.Invalid> { whole.reportSector(order, 9, 0, all, all) }
         val painter = scope(false, "paint")
         val partial = ProductionView.BOARD.projection(labels, all, painter)
-        assertEquals("paint", partial.reportSector(order, command(0, 1), all, painter))
-        assertThrows<DomainError.Forbidden> { partial.reportSector(order, command(0, 0), all, painter) }
-        assertEquals("paint", partial.reportSector(order, command(0, 1, use), all, painter))
-        assertThrows<DomainError.Forbidden> { partial.reportSector(order, command(0, 5), all, painter) }
+        assertEquals("paint", partial.reportSector(order, 0, 1, all, painter))
+        assertThrows<DomainError.Forbidden> { partial.reportSector(order, 0, 0, all, painter) }
+        assertThrows<DomainError.Forbidden> { partial.reportSector(order, 0, 5, all, painter) }
         val cutter = scope(false, "cut")
         val reading = ProductionView.BOARD.projection(labels, cutter, all)
-        assertEquals("cut", reading.reportSector(order, command(0, 0), cutter, all))
-        assertThrows<DomainError.Forbidden> { reading.reportSector(order, command(0, 1), cutter, all) }
-        assertEquals("cut", reading.reportSector(order, command(0, 0, use), cutter, all))
+        assertEquals("cut", reading.reportSector(order, 0, 0, cutter, all))
+        assertThrows<DomainError.Forbidden> { reading.reportSector(order, 0, 1, cutter, all) }
     }
 
     /** A raia Concluído recebe a última etapa do trecho que fecha a OS: as peças inteiras à vista ou, havendo, o roteiro do produto. */
@@ -250,9 +245,8 @@ class StageProjectionTest {
         val alone = work.copy(pieces = listOf(piece.copy(steps = listOf(drilling))), reports = emptyList())
         val visible = requireNotNull(board.execution(alone))
         assertEquals(listOf(drilling), visible.pieces.single().steps)
-        val command = StageCommand(0, 0, 1, emptyList())
-        assertEquals("usinagem", board.reportSector(routed(RouteStep("Furação", "usinagem")), command, machinist, machinist))
-        assertThrows<DomainError.Forbidden> { board.reportSector(routed(RouteStep("Usinagem", "cut")), command, machinist, machinist) }
+        assertEquals("usinagem", board.reportSector(routed(RouteStep("Furação", "usinagem")), 0, 0, machinist, machinist))
+        assertThrows<DomainError.Forbidden> { board.reportSector(routed(RouteStep("Usinagem", "cut")), 0, 0, machinist, machinist) }
         assertTrue(board.allowsField(ProtectedField.COSTS, "Furação", "usinagem"))
         assertFalse(board.allowsField(ProtectedField.COSTS, "Usinagem", "cut"))
     }
@@ -263,7 +257,7 @@ class StageProjectionTest {
         val cutter = scope(false, "cut")
         val board = ProductionView.BOARD.projection(machining, cutter, cutter)
         assertTrue(board.permits("Corte", "apagado"))
-        assertEquals("cut", board.reportSector(routed(RouteStep("Corte", "apagado")), StageCommand(0, 0, 1, emptyList()), cutter, cutter))
+        assertEquals("cut", board.reportSector(routed(RouteStep("Corte", "apagado")), 0, 0, cutter, cutter))
     }
 
     /** Etapas 6: sem setor conhecido e sem nome que case, só quem tem a fábrica inteira vê e aponta a etapa. */
@@ -277,10 +271,9 @@ class StageProjectionTest {
         val whole = ProductionView.BOARD.projection(machining, all, all)
         assertEquals(alone, whole.execution(alone))
         val order = routed(RouteStep("Furação", "apagado"))
-        val command = StageCommand(0, 0, 1, emptyList())
-        assertNull(whole.reportSector(order, command, all, all))
+        assertNull(whole.reportSector(order, 0, 0, all, all))
         assertThrows<DomainError.Forbidden> {
-            ProductionView.BOARD.projection(machining, all, cutter).reportSector(order, command, all, cutter)
+            ProductionView.BOARD.projection(machining, all, cutter).reportSector(order, 0, 0, all, cutter)
         }
     }
 
@@ -302,12 +295,12 @@ class StageProjectionTest {
             board.order(withProduct),
         )
         assertEquals(emptyList<RouteStep>(), ProductionView.BOARD.projection(packing, scope(false, "cut")).order(withProduct)?.productSteps)
-        assertEquals("pack", board.reportSector(withProduct, StageCommand(2, 0, 1, emptyList()), packer, packer))
-        assertEquals("pack", board.reportSector(withProduct, StageCommand(2, 1, 1, emptyList()), packer, packer))
-        assertThrows<DomainError.Forbidden> { board.reportSector(withProduct, StageCommand(2, 2, 1, emptyList()), packer, packer) }
+        assertEquals("pack", board.reportSector(withProduct, 2, 0, packer, packer))
+        assertEquals("pack", board.reportSector(withProduct, 2, 1, packer, packer))
+        assertThrows<DomainError.Forbidden> { board.reportSector(withProduct, 2, 2, packer, packer) }
         val all = scope(true)
         val whole = ProductionView.BOARD.projection(packing, all, all)
-        assertThrows<DomainError.Invalid> { whole.reportSector(order, StageCommand(2, 0, 1, emptyList()), all, all) }
+        assertThrows<DomainError.Invalid> { whole.reportSector(order, 2, 0, all, all) }
         assertEquals(withProduct.copy(canSeeInternalCosts = true), whole.order(withProduct))
         assertNull(ProductionView.BOARD.projection(packing, scope(false, "outro")).order(withProduct))
     }

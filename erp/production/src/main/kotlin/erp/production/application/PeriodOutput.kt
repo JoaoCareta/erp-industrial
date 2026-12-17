@@ -22,7 +22,7 @@ import java.util.UUID
 /** A etapa [stepIndex] da peça [pieceIndex] de uma OS. */
 data class OrderStage(val order: UUID, val pieceIndex: Int, val stepIndex: Int)
 
-/** Um apontamento com a ficha que a OS seguiu; [person] é o assunto do login de quem o fez. */
+/** Um apontamento com a ficha que a OS seguiu; [person] é o assunto do login de quem o fez e [worked], os minutos efetivos. */
 data class StageOutputRow(
     val stage: OrderStage,
     val sheet: OrderSheet,
@@ -30,6 +30,8 @@ data class StageOutputRow(
     val lost: Long,
     val person: String,
     val occurredAt: Instant,
+    val worked: Long?,
+    val typed: Boolean,
 )
 
 /**
@@ -74,6 +76,8 @@ class PeriodOutput(private val reports: StageOutputRepository, private val locat
                 it.lost,
                 people.getValue(it.person),
                 it.occurredAt.atZone(zone).toLocalDate(),
+                it.worked,
+                it.typed,
             )
         }
     }

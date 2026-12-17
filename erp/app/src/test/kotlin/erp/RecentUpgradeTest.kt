@@ -4,6 +4,7 @@ import erp.access.domain.PermissionCatalog
 import erp.production.application.ExecutionService
 import erp.shared.adapters.persistence.Migrations
 import erp.shared.adapters.persistence.one
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.application.MaterialLedgerService
@@ -80,7 +81,7 @@ class RecentUpgradeTest @Autowired constructor(
         assertTrue(plants.isNotEmpty())
         for (plant in plants) {
             val id = plant["id"] as String
-            execution.board(PlantId(id))
+            execution.board(PlantId(id), Actor("ensaio", "leitura"))
             ledger.list(GroupId(plant["group_id"] as String), PlantId(id))
         }
     }

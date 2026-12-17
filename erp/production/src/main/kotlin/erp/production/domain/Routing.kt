@@ -21,23 +21,6 @@ import java.math.BigDecimal
 import java.util.UUID
 
 /**
- * Apontamento de etapa: peças concluídas seguem para a próxima etapa; peças perdidas saem do roteiro. [consumption] é o consumo
- * real de cada material; [adjustment], o objeto único da versão anterior, o ajuste com sinal sobre o previsto de um material.
- * [excess], [excessLost] e [excessTo] são o excedente ([ExcessRules]), além do lote.
- */
-data class StageCommand(
-    val pieceIndex: Int,
-    val stepIndex: Int,
-    val quantity: Int,
-    val consumption: List<Consumption> = emptyList(),
-    val lost: Int = 0,
-    val adjustment: Consumption? = null,
-    val excess: Int = 0,
-    val excessLost: Int = 0,
-    val excessTo: ExcessDestination? = null,
-)
-
-/**
  * Saldo numérico de uma etapa, do lote e do excedente ([ExcessRules]); o contrato o leva como texto para não perder precisão no
  * navegador.
  */
@@ -289,13 +272,13 @@ object RoutingProgress {
 
     /**
      * O apontamento gravado [recorded] tem as mesmas peças, o mesmo excedente e o mesmo consumo real do [command]; [earlier] veio
-     * antes dele.
+     * antes dele. O tempo não conta: depois que o apontamento consumiu o início, a repetição chega sem o tempo e devolve o gravado.
      */
     private fun sameReport(order: ProductionOrder, earlier: List<StageReport>, recorded: StageReport, command: StageCommand): Boolean {
         val same = with(recorded) {
             StageCommand(pieceIndex, stepIndex, quantity, lost = lost, excess = excess, excessLost = excessLost, excessTo = excessTo)
         }
-        if (same != command.copy(consumption = emptyList(), adjustment = null)) return false
+        if (same != command.copy(consumption = emptyList(), adjustment = null, typedMinutes = null)) return false
         val actual = ReportMaterials.of(order, earlier, command).map { Consumption(it.materialId, it.actual) }
         return ReportMaterials.used(actual) == ReportMaterials.used(recorded.consumption)
     }

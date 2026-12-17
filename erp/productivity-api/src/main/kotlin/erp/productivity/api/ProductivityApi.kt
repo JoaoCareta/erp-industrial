@@ -25,11 +25,24 @@ data class Reporter(val id: String, val name: String)
 
 /**
  * Um apontamento no dia da fábrica: as boas ([good], com o excedente) e as perdidas, em peças ou, no roteiro do produto, em kits.
- * [sectorId] é nulo na etapa antiga ou de setor que a fábrica já não tem.
+ * [sectorId] é nulo na etapa antiga ou de setor que a fábrica já não tem. [worked] são os minutos efetivos (a correção do
+ * administrador vale), nulos no apontamento antigo; [typed] diz que o tempo foi informado em vez de medido.
  */
-data class StageDone(val stage: StageKey, val sectorId: String?, val good: Long, val lost: Long, val person: Reporter, val day: LocalDate)
+data class StageDone(
+    val stage: StageKey,
+    val sectorId: String?,
+    val good: Long,
+    val lost: Long,
+    val person: Reporter,
+    val day: LocalDate,
+    val worked: Long? = null,
+    val typed: Boolean = false,
+)
 
-/** Um apontamento na lista de uma pessoa; no roteiro do produto, [piece] é o nome do produto. [sectorId], como em [StageDone]. */
+/**
+ * Um apontamento na lista de uma pessoa; no roteiro do produto, [piece] é o nome do produto. [sectorId], como em [StageDone].
+ * [startedAt] é o início marcado (nulo se o tempo foi informado); [workedMinutes], os efetivos; [fixed], se o administrador corrigiu.
+ */
 data class PersonReport(
     val id: UUID,
     val occurredAt: Instant,
@@ -38,6 +51,10 @@ data class PersonReport(
     val sectorId: String?,
     val good: Long,
     val lost: Long,
+    val startedAt: Instant?,
+    val workedMinutes: Long?,
+    val typed: Boolean,
+    val fixed: Boolean,
 )
 
 /** Implementado pela Produção: os apontamentos não estornados de um período, nos dias da fábrica. */

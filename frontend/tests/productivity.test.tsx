@@ -92,7 +92,7 @@ const click = (name: string) =>
 const formOf = (name: string) => checkNotNull(screen.getByRole("button", { name }).closest("form"), name);
 const writes = (api: ReturnType<typeof open>) => api.mock.calls.filter(([, method]) => method && method !== "GET");
 
-test("a tela abre na última semana com a porcentagem, as preventivas e o histórico", async () => {
+test("a tela abre no mês atual com a porcentagem, as preventivas e o histórico", async () => {
   const api = open();
   const row = checkNotNull((await screen.findByText("75%")).closest("tr"), "linha do setor");
   expect(within(row).getByText("Corte a Laser")).toBeTruthy();
@@ -101,13 +101,13 @@ test("a tela abre na última semana com a porcentagem, as preventivas e o histó
   expect((await screen.findByText("Vencida há 7 dias")).className).toBe("late");
   expect(screen.getByText("Limpeza das lentes · a cada 7 dias", { selector: "td" })).toBeTruthy();
   expect(await screen.findByText("Lentes limpas")).toBeTruthy();
-  const period = "?from=" + daysBefore(today, 7) + "&until=" + daysBefore(today, 1);
+  const period = "?from=" + today.slice(0, 8) + "01&until=" + today;
   expect(api.mock.calls.map(([path]) => path).sort()).toEqual([
     "productivity/machines",
     "productivity/maintenance" + period,
     "productivity" + period,
   ]);
-  expect(screen.queryByText(/Hoje ainda está/)).toBeNull();
+  expect(screen.getByText(/Hoje ainda está em andamento/)).toBeTruthy();
 });
 
 test("o período errado não consulta, e o recusado pelo servidor mostra o motivo e mantém as máquinas", async () => {
@@ -116,7 +116,7 @@ test("o período errado não consulta, e o recusado pelo servidor mostra o motiv
   });
   await screen.findByText("75%");
   const from = screen.getByLabelText("Início do período");
-  fireEvent.change(from, { target: { value: today } });
+  fireEvent.change(from, { target: { value: daysBefore(today, -1) } });
   expect(await screen.findByText("Confira as datas do período.")).toBeTruthy();
   expect(from.getAttribute("aria-invalid")).toBe("true");
   expect(screen.queryByText("Manutenções do período")).toBeNull();

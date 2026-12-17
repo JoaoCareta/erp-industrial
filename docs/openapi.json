@@ -581,9 +581,177 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/{id}/worked-corrections/{requestId}": {
+      "put": {
+        "summary": "Corrigir o tempo de um apontamento (início e fim da tarefa), com admin.open (Administração da unidade). Bloqueia a OS e grava a correção em production_report_worked_fix, só de inclusão: a mais recente vale e aparece como workedMinutes, com workedFixed, no histórico e na execução. Audita production.report.worked com a etapa, a quantidade, a OS e os minutos de antes (ou sem tempo) e de depois, e publica StageWorkedCorrected. Reenviar a mesma chave com o mesmo apontamento e os mesmos minutos não grava, não audita nem publica; com outros dados, 409.",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "requestId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkedCorrectionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Correção gravada ou já gravada com a mesma chave"
+          },
+          "400": {
+            "description": "Informe um tempo de 1 min a 99 h 59"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso à administração desta fábrica"
+          },
+          "404": {
+            "description": "OS ou apontamento ausente nesta unidade"
+          },
+          "409": {
+            "description": "Apontamento estornado não tem tempo a corrigir, ou a chave já foi usada com outros dados"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/production-orders/{id}/stage-starts/{requestId}": {
+      "put": {
+        "summary": "Iniciar a etapa no Kanban (início e fim da tarefa), com board.open e board.report no setor da etapa, como o apontamento; a resposta vem recortada como a dele. Grava a conta e a hora do servidor; requestId é a chave do início, que o cancelamento usa. Cada pessoa tem um início aberto por etapa: o segundo, com outra chave, e a repetição da mesma chave devolvem a execução sem gravar. A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente disponíveis; sem elas, em qualquer etapa, recusa com \"Não há peças para iniciar nesta etapa\". Publica StageStarted.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageStartInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Início registrado ou já aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderExecution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Posição do roteiro inválida"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida no setor da etapa"
+          },
+          "404": {
+            "description": "OS ausente ou fora dos setores visíveis"
+          },
+          "409": {
+            "description": "OS não liberada, OS encerrada ou etapa sem peças para iniciar"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Cancelar o próprio início da etapa (início e fim da tarefa), para quem vê a OS no Kanban (board.open) e aponta em algum setor (board.report); a resposta vem recortada como a do apontamento. Só a conta que iniciou apaga o início; o de outra conta, ou o que já não está aberto (cancelado ou consumido pelo apontamento), fica como está e a execução volta sem erro. Publica StageStartCancelled só quando apaga.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Início cancelado, ou já ausente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderExecution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Chave inválida"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida nesta fábrica"
+          },
+          "404": {
+            "description": "OS ausente ou fora dos setores visíveis"
+          },
+          "409": {
+            "description": "OS não liberada"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
       "put": {
-        "summary": "Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos.",
+        "summary": "Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. O apontamento fecha o início de quem aponta naquela peça e etapa e grava o início e os minutos trabalhados; sem início, grava o tempo informado (minutes). O início de outra pessoa continua aberto, e a resposta traz os inícios abertos. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos e devolve o gravado sem pedir o tempo de novo, mesmo depois que o início foi consumido.",
         "parameters": [
           {
             "name": "plant",
@@ -634,7 +802,7 @@
             }
           },
           "400": {
-            "description": "Posição do roteiro ou quantidade inválida"
+            "description": "Posição do roteiro ou quantidade inválida, ou, sem início aberto de quem aponta, tempo informado ausente ou fora de 1 min a 99 h 59"
           },
           "401": {
             "description": "Credencial inválida"
@@ -8538,7 +8706,7 @@
       },
       "TeamShift": {
         "type": "object",
-        "description": "Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo é menor que o turno.",
+        "description": "Um horário da equipe, dentro do mesmo dia: a saída vem depois da entrada e o intervalo, que começa em breakStart, é menor que o turno e cabe nele.",
         "properties": {
           "days": {
             "type": "array",
@@ -8549,7 +8717,13 @@
           },
           "start": {"type": "string", "example": "07:00:00"},
           "end": {"type": "string", "example": "17:00:00"},
-          "breakMinutes": {"type": "integer", "minimum": 0}
+          "breakMinutes": {"type": "integer", "minimum": 0},
+          "breakStart": {
+            "type": "string",
+            "nullable": true,
+            "example": "11:30:00",
+            "description": "Início do intervalo, dentro do turno; obrigatório com intervalo maior que zero. Nulo no horário gravado antes dele existir: o intervalo conta no meio do turno."
+          }
         },
         "required": ["days", "start", "end", "breakMinutes"]
       },
@@ -8841,9 +9015,13 @@
           "days": {"type": "integer", "format": "int32", "description": "Dias em que a pessoa apontou, mesmo que só perdas"},
           "averagePerDay": {"type": "integer", "format": "int64", "description": "Peças boas ÷ dias, ao inteiro mais próximo"},
           "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
-          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"}
+          "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"},
+          "measuredMinutes": {"type": "integer", "format": "int64", "description": "Minutos dos apontamentos que têm tempo (a correção do administrador vale)"},
+          "efficiency": {"type": ["integer", "null"], "format": "int64", "description": "Produzido ÷ tempo medido, em porcento, só nos apontamentos com tempo e com minutos na ficha; nulo sem tempo medido"},
+          "typed": {"type": "integer", "format": "int32", "description": "Apontamentos de tempo informado, e não medido"},
+          "unmeasured": {"type": "integer", "format": "int32", "description": "Apontamentos sem tempo (os antigos): ficam fora do tempo medido e da eficiência"}
         },
-        "required": ["good", "lost", "days", "averagePerDay", "producedMinutes", "untimed"]
+        "required": ["good", "lost", "days", "averagePerDay", "producedMinutes", "untimed", "measuredMinutes", "efficiency", "typed", "unmeasured"]
       },
       "SectorProductivity": {
         "type": "object",
@@ -8880,9 +9058,13 @@
           "stage": {"type": "string"},
           "sectorId": {"type": ["string", "null"], "description": "Nulo na etapa que já não tem setor"},
           "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
-          "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"}
+          "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
+          "startedAt": {"type": ["string", "null"], "format": "date-time", "description": "Início marcado no Kanban; nulo quando o tempo foi informado ou no apontamento antigo"},
+          "workedMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos efetivos (a correção do administrador vale); nulo no apontamento antigo"},
+          "typed": {"type": "boolean", "description": "O tempo foi informado, e não medido"},
+          "fixed": {"type": "boolean", "description": "O administrador corrigiu o tempo"}
         },
-        "required": ["id", "occurredAt", "piece", "stage", "sectorId", "good", "lost"]
+        "required": ["id", "occurredAt", "piece", "stage", "sectorId", "good", "lost", "startedAt", "workedMinutes", "typed", "fixed"]
       },
       "MachineBoard": {
         "type": "object",
@@ -9267,6 +9449,73 @@
           }
         }
       },
+      "WorkedCorrectionInput": {
+        "type": "object",
+        "required": [
+          "reportId",
+          "minutes"
+        ],
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chave do apontamento da OS do caminho."
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 5999,
+            "description": "Minutos trabalhados, de 1 min a 99 h 59."
+          }
+        }
+      },
+      "StageStartInput": {
+        "type": "object",
+        "required": [
+          "pieceIndex",
+          "stepIndex"
+        ],
+        "properties": {
+          "pieceIndex": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "stepIndex": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "StageStart": {
+        "type": "object",
+        "required": [
+          "since",
+          "mine"
+        ],
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Hora do início, pelo relógio do servidor."
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "O início é da própria conta."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chave do início, para cancelá-lo; só no da própria conta."
+          },
+          "person": {
+            "type": "string",
+            "description": "Quem iniciou; só com board.data.people no setor da etapa."
+          }
+        }
+      },
       "ReportStageInput": {
         "type": "object",
         "required": [
@@ -9333,6 +9582,13 @@
               "stock"
             ],
             "description": "Destino do excedente concluído: next segue para a próxima etapa, stock entra no estoque de peças daquela etapa, com o custo da OS. Obrigatório com excedente fora da última etapa; na última, o excedente entra pronto no estoque. Chave desconhecida: 400 \"Destino do excedente inválido\"."
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 5999,
+            "description": "Quanto tempo levou, em minutos (de 1 min a 99 h 59), para quem não iniciou a etapa. Com o início de quem aponta aberto naquela peça e etapa, o tempo é medido pelo relógio, só no horário das equipes do setor da etapa, o início fecha e este campo é ignorado. Sem início e sem este campo, 400 \"Informe quanto tempo levou\"; fora da faixa, 400 \"Informe um tempo de 1 min a 99 h 59\"; texto ou fração, 400 \"Informe quanto tempo levou em minutos inteiros\"."
           }
         }
       },
@@ -9418,6 +9674,13 @@
             "type": "string",
             "pattern": "^[0-9]+$",
             "description": "Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07)."
+          },
+          "starts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageStart"
+            },
+            "description": "Os inícios abertos na etapa (início e fim da tarefa), do mais antigo: o cartão diz \"Em andamento desde\" o primeiro. Omitido quando vazio."
           }
         }
       },
@@ -9541,6 +9804,7 @@
         "type": "object",
         "required": [
           "orderId",
+          "requestId",
           "number",
           "piece",
           "stage",
@@ -9552,6 +9816,10 @@
         ],
         "properties": {
           "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
             "type": "string",
             "format": "uuid"
           },
@@ -9617,6 +9885,24 @@
               "stock"
             ],
             "description": "Destino do excedente concluído; ausente sem excedente ou na última etapa, em que ele entra pronto no estoque."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "O início medido pelo relógio; ausente quando o tempo foi informado ou o apontamento não tem tempo."
+          },
+          "workedMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutos trabalhados, os da correção do administrador quando há; ausente no apontamento sem tempo."
+          },
+          "workedTyped": {
+            "type": "boolean",
+            "description": "O tempo foi informado pela pessoa, não medido; ausente quando foi medido."
+          },
+          "workedFixed": {
+            "type": "boolean",
+            "description": "O administrador corrigiu o tempo; ausente quando não corrigiu."
           }
         }
       },
@@ -9696,6 +9982,24 @@
               "stock"
             ],
             "description": "Destino do excedente concluído; ausente sem excedente ou na última etapa, em que ele entra pronto no estoque."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "O início medido pelo relógio; ausente quando o tempo foi informado ou o apontamento não tem tempo."
+          },
+          "workedMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutos trabalhados, os da correção do administrador quando há; ausente no apontamento sem tempo."
+          },
+          "workedTyped": {
+            "type": "boolean",
+            "description": "O tempo foi informado pela pessoa, não medido; ausente quando foi medido."
+          },
+          "workedFixed": {
+            "type": "boolean",
+            "description": "O administrador corrigiu o tempo; ausente quando não corrigiu."
           }
         }
       },

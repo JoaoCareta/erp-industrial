@@ -102,6 +102,7 @@ export async function finishRouting(request: APIRequestContext, authorization: s
       stepIndex,
       quantity: order.quantity * piece.perKit,
       consumption: null,
+      minutes: 30,
     })),
   );
   // As etapas são apontadas em ordem: cada uma só aceita o que a anterior concluiu.
@@ -162,6 +163,7 @@ export async function negativeMaterial(request: APIRequestContext, authorization
     stepIndex: 0,
     quantity: 1,
     consumption: [{ materialId, quantity: "12" }],
+    minutes: 30,
   });
   return { materialId, unitId, name, ledger, order, number, reportId };
 }

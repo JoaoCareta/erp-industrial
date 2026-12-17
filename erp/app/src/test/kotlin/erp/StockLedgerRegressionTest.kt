@@ -114,7 +114,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val order = createOrder(productId, 20)
         orders.release(GroupId(group), PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
-        execution.report(operating(), order, UUID.randomUUID(), StageCommand(0, 0, 20))
+        execution.report(operating(), order, UUID.randomUUID(), StageCommand(0, 0, 20, typedMinutes = 30))
         put("costs/internal-orders/$order/estimate", mapOf("unitCost" to "2", "source" to "Ficha de ensaio"))
         return order
     }
@@ -129,7 +129,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             operating(),
             id,
             UUID.randomUUID(),
-            StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal())))),
+            StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal()))), typedMinutes = 30),
         )
         consume(early, 5)
 
@@ -252,7 +252,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                 operating(),
                 order,
                 report,
-                StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal())))),
+                StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal()))), typedMinutes = 30),
             )
             val updated = db.rewritingLedger("stock_movement") {
                 db.update(
@@ -290,7 +290,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         orders.release(GroupId(group), PlantId(plant), order, operator)
         val (recent, old) = UUID.randomUUID() to UUID.randomUUID()
         for ((report, quantity) in listOf(recent to 3, old to 2)) {
-            val used = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal()))))
+            val used = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal()))), typedMinutes = 30)
             execution.report(operating(), order, report, used)
         }
         val before = LocalDateTime.now(ZoneOffset.UTC).minusDays(30)
@@ -403,7 +403,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             val required = kits * 25
             val consumed = random.nextInt(1, required)
             val report = key()
-            val command = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(units(consumed)))))
+            val command = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(units(consumed)))), typedMinutes = 30)
             chains.add(
                 ArrayDeque(
                     listOf(

@@ -46,8 +46,11 @@ const noSchedule: SectorRow = {
   percent: null,
 };
 
-test("a tela abre nos 7 dias até ontem, e o período pede datas em ordem e até 1 ano", () => {
-  expect(openingPeriod("2026-12-03")).toEqual({ from: "2026-11-26", until: "2026-12-02" });
+test("a tela abre no mês atual, do dia 1 até hoje, e o período pede datas em ordem e até 1 ano", () => {
+  expect(openingPeriod("2026-12-17")).toEqual({ from: "2026-12-01", until: "2026-12-17" });
+  expect(openingPeriod("2026-12-01")).toEqual({ from: "2026-12-01", until: "2026-12-01" });
+  expect(openingPeriod("2027-01-31")).toEqual({ from: "2027-01-01", until: "2027-01-31" });
+  expect(openingPeriod("2028-02-29")).toEqual({ from: "2028-02-01", until: "2028-02-29" });
   expect(daysBefore("2027-01-01", 1)).toBe("2026-12-31");
   expect(periodProblem("2026-12-01", "2026-12-01")).toBeNull();
   expect(periodProblem("2026-12-01", "2027-12-01")).toBeNull();

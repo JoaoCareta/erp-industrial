@@ -67,6 +67,7 @@ function postCut(request: APIRequestContext, authorization: string, order: Order
       stepIndex: 0,
       quantity: 1,
       consumption: { materialId: order.materialId, quantity: "1" },
+      minutes: 30,
     },
   });
 }

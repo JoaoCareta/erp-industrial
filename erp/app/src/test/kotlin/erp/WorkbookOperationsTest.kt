@@ -229,7 +229,7 @@ class WorkbookOperationsTest @Autowired constructor(
             for (step in source[piece].steps.indices) {
                 put(
                     "$producing/reports/${UUID.randomUUID()}",
-                    mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to count("5!F$row")),
+                    mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to count("5!F$row"), TOOK),
                 )
             }
         }

@@ -21,6 +21,7 @@ import {
 } from "../domain/execution";
 import { ConsumptionFields, type ConsumptionLine } from "./ConsumptionFields";
 import { ExcessChoice } from "./ExcessChoice";
+import { TypedTime, useTypedTime } from "./TypedTime";
 import { useExactPlanned } from "./useExactPlanned";
 
 type Props = {
@@ -31,7 +32,10 @@ type Props = {
   subproduct: boolean;
   /** Os materiais da OS; vazio na visão do setor. */
   materials: MaterialUse[];
-  save: (counts: ReportCounts & { excessTo?: ExcessTo }, consumption: Consumption[]) => void;
+  /** A própria conta iniciou a etapa: o tempo é medido, e a tela não pergunta quanto levou. */
+  started: boolean;
+  /** [minutes]: o tempo informado de quem não iniciou; ausente com o início. */
+  save: (counts: ReportCounts & { excessTo?: ExcessTo; minutes?: number }, consumption: Consumption[]) => void;
 };
 
 /** O lote da peça na primeira etapa, onde o excedente nasce; o roteiro do produto não tem excedente. */
@@ -63,9 +67,10 @@ function marked(error: string, { split, consumption, typed, sent }: Checked) {
  * material que o operador alterou (o zero inclusive) ou incluiu; o resto o servidor baixa pelo seu previsto exato. O que passa
  * do lote é excedente (estoque de peças), e fora da última etapa a pessoa escolhe se ele segue ou vai para o estoque.
  */
-export function ReportForm({ orderId, piece, step, subproduct, materials, save }: Readonly<Props>) {
+export function ReportForm({ orderId, piece, step, subproduct, materials, started, save }: Readonly<Props>) {
   const [pieces, setPieces] = useState("");
   const [losses, setLosses] = useState("");
+  const typed = useTypedTime(started);
   const [edited, setEdited] = useState<Record<string, string>>({});
   const [added, setAdded] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -102,6 +107,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (typeof split === "string") return setError(split);
+    if (typeof typed.worked === "string") return typed.ask();
     const asks = split.excess > 0 && !route.last && !subproduct;
     if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque.");
     if (typeof consumption === "string") return setError(consumption);
@@ -110,7 +116,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
       return setError(question);
     }
     const excessTo = split.excess > 0 && !route.last ? (choice ?? "next") : undefined;
-    save(excessTo ? { ...split, excessTo } : split, consumption);
+    save({ ...split, excessTo, minutes: typed.worked }, consumption);
   }
   return (
     // O aviso do envio anterior some quando a pessoa corrige qualquer campo.
@@ -144,6 +150,7 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, save }
           onChange={(e) => setLosses(e.target.value)}
         />
       </label>
+      <TypedTime {...typed} />
       <ExcessChoice
         excess={counts?.excess ?? 0}
         {...route}

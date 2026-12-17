@@ -50,6 +50,8 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
   expect(historyLabel("production.release", modules)).toBe("Liberou OS");
   expect(historyLabel("production.close", modules)).toBe("Encerrou OS");
   expect(historyLabel("production.report.reverse", modules)).toBe("Estornou apontamento");
+  expect(historyLabel("production.report.worked", modules)).toBe("Corrigiu tempo do apontamento");
+  expect(historyLabel("production.report.worked", modules, "denied")).toBe("Corrigir tempo do apontamento");
   // A tentativa negada de uma ação antiga diz o que a pessoa tentou fazer.
   expect(historyLabel("production.release", modules, "denied")).toBe("Liberar OS");
   expect(historyLabel("account.create", modules, "denied")).toBe("Cadastrou usuário");

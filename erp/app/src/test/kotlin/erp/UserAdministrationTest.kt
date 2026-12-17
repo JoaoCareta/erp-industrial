@@ -1124,7 +1124,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         val target = "$path/teams/$team"
         val start = java.util.concurrent.CountDownLatch(1)
         val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
-        val shift = """{"days":[1],"start":"07:00","end":"17:00","breakMinutes":90}"""
+        val shift = """{"days":[1],"start":"07:00","end":"17:00","breakMinutes":90,"breakStart":"11:30"}"""
         fun form(name: String, stations: Int) = """{"id":"$team","name":"$name","sectorId":"corte","rights":[],"revision":1,
             "schedule":{"since":"2026-12-07","stations":$stations,"shifts":[$shift]}}"""
         try {

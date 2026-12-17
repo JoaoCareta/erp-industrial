@@ -42,14 +42,14 @@ class StageProjection(
         order.route(pieceIndex)?.getOrNull(stepIndex)?.takeIf { permits(it.name, it.sectorId) }
 
     /**
-     * O setor da etapa que [command] aponta, com a leitura [reading] e o apontamento [writing] da pessoa. Quem alcança só
-     * alguns setores aponta somente nas etapas desses setores e só o material previsto na etapa ([ReportMaterials]). A etapa
-     * fora do roteiro é inválida para quem lê e aponta na fábrica inteira; para os demais, é negada como qualquer etapa fora do
-     * alcance.
+     * O setor da etapa [stepIndex] da peça [pieceIndex] que a pessoa aponta ou inicia, com a leitura [reading] e o apontamento
+     * [writing] dela. Quem alcança só alguns setores aponta somente nas etapas desses setores e só o material previsto na etapa
+     * ([ReportMaterials]). A etapa fora do roteiro é inválida para quem lê e aponta na fábrica inteira; para os demais, é negada
+     * como qualquer etapa fora do alcance.
      */
-    fun reportSector(order: OrderView, command: StageCommand, reading: RecordScope, writing: RecordScope): String? {
+    fun reportSector(order: OrderView, pieceIndex: Int, stepIndex: Int, reading: RecordScope, writing: RecordScope): String? {
         val whole = wholePlant(reading, writing)
-        val step = order.route(command.pieceIndex)?.getOrNull(command.stepIndex)
+        val step = order.route(pieceIndex)?.getOrNull(stepIndex)
             ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
         val outsideSector = !writing.unrestricted && !inSector(step.name, step.sectorId) { writing.allows(it) }
         if (!permits(step.name, step.sectorId) || outsideSector) forbidden()
@@ -90,7 +90,8 @@ class StageProjection(
 
     /**
      * Índices originais de peça e etapa identificam os comandos. Só o estoque da OS inteira fica fora da visão setorial. O
-     * trecho do produto fica mesmo sem etapa visível: sem ele, as peças concluídas pareceriam kits prontos.
+     * trecho do produto fica mesmo sem etapa visível: sem ele, as peças concluídas pareceriam kits prontos. O nome de quem
+     * apontou ou iniciou a etapa segue o campo de pessoas do setor dela.
      */
     fun execution(work: Execution): Execution? {
         val visible = mutableMapOf<Pair<Int, Int>, String?>()
@@ -100,7 +101,11 @@ class StageProjection(
             for (step in steps) visible[piece.pieceIndex to step.stepIndex] = sector(step.name, step.sectorId)
             val available = steps.map { step ->
                 val sector = sector(step.name, step.sectorId)
-                step.copy(canReport = marked(mayReport, sector, step.canReport), canReverse = marked(mayReverse, sector, step.canReverse))
+                step.copy(
+                    canReport = marked(mayReport, sector, step.canReport),
+                    canReverse = marked(mayReverse, sector, step.canReverse),
+                    starts = step.starts.map { it.copy(person = it.person.takeIf { field(ProtectedField.PEOPLE, sector) }) },
+                )
             }
             piece.copy(steps = available, includesLastStep = (steps.last() == piece.steps.last()).takeUnless { it })
         }

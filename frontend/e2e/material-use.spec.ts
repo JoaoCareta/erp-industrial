@@ -32,6 +32,8 @@ test("98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a 
   await page.getByLabel("Peças concluídas", { exact: true }).fill("98");
   // Economia: a tela traz o previsto da placa; o operador informa o real, meia placa a menos que as 2 do corte.
   await page.getByLabel("Consumo real de Placa MDF 2,5mm UF Branca", { exact: true }).fill("1,5");
+  // Sem Iniciar etapa, o apontamento pede quanto tempo levou.
+  await page.getByLabel("min", { exact: true }).fill("40");
   await button("Registrar apontamento").click();
   await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
 
@@ -61,6 +63,7 @@ test("98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a 
     .getByRole("button", { name: number + " · [MONTAGEM FINAL] · Checklist", exact: true })
     .click();
   await page.getByLabel("Peças concluídas", { exact: true }).fill("10");
+  await page.getByLabel("min", { exact: true }).fill("20");
   await button("Registrar apontamento").click();
   await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
   expect(Number((await boxes()).physical)).toBe(Number(boxBefore.physical) - 10);

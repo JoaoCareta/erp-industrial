@@ -48,6 +48,7 @@ test("a reserva e a entrada em outro posto atualizam os materiais no painel aber
       stepIndex: 0,
       quantity: 25,
       consumption: { materialId, quantity: "25" },
+      minutes: 30,
     });
     const upcoming = await order(20);
     await writer.close();

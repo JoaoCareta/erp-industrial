@@ -1,24 +1,21 @@
-import React, { useId, useState } from "react";
+import React, { useState } from "react";
 import { formatDate, todayIn } from "@erp/shared/format/dates";
 import { useTimeZone } from "@erp/shared/session/PlantSession";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import {
   blocked,
-  BREAK_MAX,
   draftOf,
   FIRST_DAY,
   scheduleOf,
   scheduleProblems,
   scheduleSummary,
   STATIONS_MAX,
-  toggledDay,
-  weekDays,
   withRow,
   type Schedule,
   type ScheduleDraft,
-  type ShiftProblem,
   type ShiftRow,
 } from "../domain/schedule";
+import { ShiftFields } from "./ShiftFields";
 
 /**
  * O bloco do horário em edição. Só vai no pedido o que foi mexido ([input]): salvar a equipe por outro motivo não grava o
@@ -45,65 +42,6 @@ export function useSchedule(current: Schedule | null | undefined, tried: boolean
 }
 
 type State = ReturnType<typeof useSchedule>;
-type RowProps = { row: ShiftRow; title: string; problem?: ShiftProblem; change: (row: ShiftRow) => void };
-
-function ShiftFields({ row, title, problem, change, remove }: Readonly<RowProps & { remove: () => void }>) {
-  const invalid = (field: ShiftProblem["field"]) => problem?.field === field || undefined;
-  const explanation = useId();
-  const time = (field: "start" | "end", label: string) => (
-    <label>
-      {label}
-      <input
-        type="time"
-        value={row[field]}
-        aria-invalid={invalid(field)}
-        onChange={(e) => change({ ...row, [field]: e.target.value })}
-      />
-    </label>
-  );
-  return (
-    <fieldset aria-label={title} aria-describedby={problem ? explanation : undefined}>
-      <div className="ua-shift">
-        <div>
-          <span className="ua-shift-title">Dias</span>
-          <div className="ua-shift-days">
-            {weekDays.map(({ name, day }) => (
-              <label key={day}>
-                <input
-                  type="checkbox"
-                  checked={row.days.includes(day)}
-                  aria-invalid={invalid("days")}
-                  onChange={() => change({ ...row, days: toggledDay(row.days, day) })}
-                />
-                {name}
-              </label>
-            ))}
-          </div>
-        </div>
-        {time("start", "Entrada")}
-        {time("end", "Saída")}
-        <div>
-          <IntegerInput
-            label="Intervalo (min)"
-            min={0}
-            max={BREAK_MAX}
-            value={row.breakMinutes}
-            onInteger={(breakMinutes) => change({ ...row, breakMinutes })}
-            aria-invalid={invalid("breakMinutes")}
-          />
-        </div>
-        <button type="button" aria-label={"Remover " + title.toLowerCase()} onClick={remove}>
-          Remover
-        </button>
-      </div>
-      {problem && (
-        <span id={explanation} role="alert" className="ua-field-error">
-          {problem.text}
-        </span>
-      )}
-    </fieldset>
-  );
-}
 
 /** Postos e data: só com horário na tela ou para encerrar o que está em vigor. */
 function ScheduleReach({ state }: Readonly<{ state: State }>) {

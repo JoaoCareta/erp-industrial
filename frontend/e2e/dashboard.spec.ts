@@ -50,8 +50,9 @@ test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças 
     stepIndex: 0,
     quantity: 6,
     consumption: { materialId, quantity: "25" },
+    minutes: 30,
   });
-  await put(order + "/reports/" + randomUUID(), { pieceIndex: 0, stepIndex: 1, quantity: 2 });
+  await put(order + "/reports/" + randomUUID(), { pieceIndex: 0, stepIndex: 1, quantity: 2, minutes: 30 });
   const panel = page.getByRole("button", { name: "Painel do turno", exact: true });
   await panel.click();
   const row = page

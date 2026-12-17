@@ -100,7 +100,7 @@ class StepMaterialFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
         fun report(piece: Int, step: Int, done: Int, typed: Map<String, Any>? = null) = ok(
             send(
                 "$order/reports/${UUID.randomUUID()}",
-                mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done, "consumption" to typed),
+                mapOf("pieceIndex" to piece, "stepIndex" to step, "quantity" to done, "consumption" to typed, TOOK),
             ),
         )
         fun physical() = listOf(paint, film, plate, carton).map { physical(it) }
