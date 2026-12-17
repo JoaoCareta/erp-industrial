@@ -1,6 +1,6 @@
 # 0012: um módulo do Gradle e um pacote do npm por contexto
 
-Data: 05/12/2026. Situação: aceita.
+Data: 05/12/2026. Situação: aceita; revista pelo [0025](0025-fato-sem-consumidor-fica-na-aplicacao.md) quanto aos fatos: o fato que nenhum outro contexto consome fica na `application`.
 
 ## Contexto
 

@@ -23,7 +23,9 @@ precisa linkar com a máquina." O tempo medido vai para a Produtividade por func
 5. **Duas tarefas ao mesmo tempo:** o tempo vale inteiro para as duas, sem dividir (cliente: "isso vai ser muito pouco").
 6. **Correção só pelo administrador.** O funcionário não altera o tempo depois de apontar. O administrador da fábrica corrige o
    tempo de um apontamento no Histórico de apontamentos; a correção vai ao Histórico de acessos com o valor antigo e o novo.
-7. **Cancelar início.** Quem iniciou por engano cancela o próprio início antes de apontar.
+7. **Cancelar início.** Quem iniciou por engano cancela o próprio início antes de apontar. O cancelamento exige só a posse do
+   início, além de `board.open` com a OS à vista e `board.report` em algum setor; não exige o setor da etapa. Assim, quem mudou de
+   setor ainda tira o próprio início.
 8. **Cartão do Kanban.** "Em andamento desde 08:12", com os nomes de quem iniciou para quem tem `board.data.people`.
 9. **Produtividade por funcionário.** Colunas novas "Tempo medido" e "Eficiência" (tempo da ficha ÷ tempo medido). A lista de
    apontamentos da pessoa ganha "Início" e "Tempo medido".
@@ -40,6 +42,9 @@ precisa linkar com a máquina." O tempo medido vai para a Produtividade por func
 - **Apontamentos antigos não têm tempo.** Ficam fora do tempo medido e da eficiência, com o aviso "N apontamentos sem tempo medido".
 - **Eficiência** = Σ minutos da ficha ÷ Σ minutos medidos × 100, só nos apontamentos com tempo medido e com tempo na ficha;
   porcentagem inteira, como a produtividade do setor. Passar de 100% é possível.
+- **Limite conhecido: a chave de "Iniciar" não é guardada depois que o início sai.** Reenviar a mesma chave depois que o início foi
+  consumido pelo apontamento ou cancelado cria o início de novo, porque a linha apagada leva a chave junto. O front não reenvia
+  sozinho.
 
 ## Fora do escopo
 
