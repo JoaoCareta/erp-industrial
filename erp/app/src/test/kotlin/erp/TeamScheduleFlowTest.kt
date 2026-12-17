@@ -28,7 +28,13 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class TeamScheduleFlowTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMapper, val db: JdbcTemplate, val hours: SectorHours, val shifts: SectorShifts) {
+class TeamScheduleFlowTest @Autowired constructor(
+    val mvc: MockMvc,
+    val json: ObjectMapper,
+    val db: JdbcTemplate,
+    val hours: SectorHours,
+    val shifts: SectorShifts,
+) {
     private val plant = PlantId("eduk")
     private val administration = "/api/units/eduk/user-administration"
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
@@ -139,7 +145,8 @@ class TeamScheduleFlowTest @Autowired constructor(val mvc: MockMvc, val json: Ob
         val read = ask(HttpMethod.GET, "", 200)["teams"].single { it["id"].stringValue() == "$team" }
         assertEquals("11:30:00", read["schedule"]["shifts"][0]["breakStart"].stringValue())
         val windows = shifts.windows(plant, "corte", today, today)
-        assertEquals(listOf(WorkWindow(LocalTime.of(7, 0), LocalTime.of(11, 30)), WorkWindow(LocalTime.of(13, 0), LocalTime.of(17, 0))), windows[today])
+        val expected = listOf(WorkWindow(LocalTime.of(7, 0), LocalTime.of(11, 30)), WorkWindow(LocalTime.of(13, 0), LocalTime.of(17, 0)))
+        assertEquals(expected, windows[today])
     }
 
     @Test fun anInvalidScheduleIsRefusedWithTheReason() {
