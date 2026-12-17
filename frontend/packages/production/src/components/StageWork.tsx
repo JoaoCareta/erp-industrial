@@ -7,9 +7,11 @@ import { productionPaths, reportStage } from "../api";
 import { perKitOf, type Execution, type StepProgress } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
+import { ownStart, reportedNotice } from "../domain/starts";
 import { MaterialTotals, ProductionError } from "./common";
 import type { ReportCommand } from "./KanbanBoard";
 import { ReportArea } from "./ReportArea";
+import { StageClock } from "./StageClock";
 import { StageHistory } from "./StageHistory";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { StepParametersView } from "./StepParametersView";
@@ -78,7 +80,7 @@ function StepSection({
     const outcome = await command.submit(intent, (i) => reportStage(api, i));
     if (outcome.status === "confirmed") {
       update(outcome.result);
-      setFeedback({ ...quiet, notice: "Apontamento registrado." });
+      setFeedback({ ...quiet, notice: reportedNotice(outcome.result, intent.requestId) });
     } else if (outcome.status === "refused") {
       reload();
       const detail = refusalDetail(outcome.error, "Confira a quantidade disponível na etapa e o consumo informado.");
@@ -118,14 +120,25 @@ function StepSection({
       {notice && <StatusLine>{notice}</StatusLine>}
       {error && <p role="alert">{error}</p>}
       {canReport && step.canReport !== false && (
-        <ReportArea
-          work={work}
-          target={target}
-          step={step}
-          command={command}
-          send={(intent) => void send(intent)}
-          resume={resume}
-        />
+        <>
+          <StageClock
+            orderId={work.orderId}
+            target={target}
+            step={step}
+            update={update}
+            reload={reload}
+            say={(text) => setFeedback({ ...quiet, error: text })}
+          />
+          <ReportArea
+            work={work}
+            target={target}
+            step={step}
+            command={command}
+            send={(intent) => void send(intent)}
+            resume={resume}
+            started={!!ownStart(step)}
+          />
+        </>
       )}
     </section>
   );

@@ -20,7 +20,7 @@ import {
 } from "../packages/shared/src/domain/decimal";
 import { minutesEach, timeName } from "../packages/shared/src/domain/parameters";
 import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
-import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
+import { currentWeek, formatTime, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money, moneyText } from "../packages/shared/src/format/money";
 import { displayQuantity, entryCovering, kits } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
@@ -127,6 +127,12 @@ describe("datas no fuso da fábrica", () => {
   test("o dia civil depende do fuso, não do navegador", () => {
     expect(todayIn("America/Sao_Paulo", lateNight)).toBe("2026-11-28");
     expect(todayIn("Asia/Tokyo", lateNight)).toBe("2026-11-29");
+  });
+  /** Início e fim da tarefa: "Em andamento desde 08:12"; o início de outro dia leva o dia junto. */
+  test("a hora sai no fuso da fábrica, com o dia e o mês quando pedido", () => {
+    expect(formatTime("2026-12-17T11:12:00Z", "America/Sao_Paulo")).toBe("08:12");
+    expect(formatTime(lateNight.toISOString(), "Asia/Tokyo")).toBe("11:30");
+    expect(formatTime("2026-12-16T19:10:00Z", "America/Sao_Paulo", true)).toBe("16/12, 16:10");
   });
   test("a semana vai do domingo até hoje no calendário da unidade", () => {
     expect(currentWeek("America/Sao_Paulo", lateNight)).toEqual({ from: "2026-11-22", until: "2026-11-28" });

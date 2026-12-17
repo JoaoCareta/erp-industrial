@@ -226,6 +226,86 @@
 .work-detail [role="alert"] {
   color: #ffc5b9;
 }
+/* Início e fim da tarefa: o cartão diz desde quando a etapa está em andamento, com um ponto verde, e quem iniciou embaixo. */
+.card-running {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 0.45rem;
+  color: #93e4c1;
+  font-size: 0.84rem;
+}
+.card-running::before {
+  content: "";
+  grid-row: 1;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #93e4c1;
+}
+.card-running small {
+  grid-column: 2;
+  color: var(--muted);
+}
+/* O Iniciar etapa, ou o tempo correndo com o Cancelar início, num bloco acima do apontamento. */
+.task-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin: 1.3rem 0 0;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+  background: var(--panel-inset);
+}
+.task-clock p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.task-clock[data-running] {
+  border-color: #2f6b55;
+}
+.task-clock[data-running] .order-label {
+  color: #93e4c1;
+}
+.task-clock div {
+  display: grid;
+  gap: 0.2rem;
+  margin-right: auto;
+}
+.task-clock strong {
+  font-size: 1.2rem;
+}
+/* O "Quanto tempo levou" fica na linha das peças, como mais um campo, sem o cartão do fieldset. */
+.typed-time {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.typed-time legend {
+  margin: 0.35rem 0 0.3rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: inherit;
+}
+/* O formulário zera a margem dos rótulos: sem esta, o "h" encosta no campo dos minutos. */
+.typed-time label {
+  margin-inline-end: 1.25rem;
+}
+.typed-time p {
+  margin: 0 0 0.3rem;
+}
+.work-event .event-time {
+  grid-column: 1/-1;
+  justify-self: start;
+  margin: 0.3rem 0;
+  color: #93e4c1;
+  font-size: 0.85rem;
+}
 @media (max-width: 40rem) {
   .kanban-lanes {
     grid-auto-columns: minmax(12.5rem, 78%);

@@ -28,6 +28,15 @@ import {
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
 import { finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
 import {
+  clockLine,
+  idleStep,
+  ownStart,
+  reportedNotice,
+  runningCard,
+  typedMinutes,
+  workedLabel,
+} from "../packages/production/src/domain/starts";
+import {
   closureDefaults,
   closureLeftover,
   closureLosses,
@@ -119,8 +128,27 @@ describe("intenção de apontamento", () => {
     });
   });
 
+  /** Início e fim da tarefa: o tempo informado vai no fim, como no envio, e o reenvio repete o corpo byte a byte. */
+  test("o tempo informado volta como foi guardado, depois do destino do excedente", () => {
+    const typed = parseReport({ ...valid, data: { ...data, excess: 2, excessTo: "stock", minutes: 90 } });
+    expect(JSON.stringify(typed?.data)).toBe(
+      '{"pieceIndex":0,"stepIndex":1,"quantity":2,"consumption":null,"excess":2,"excessTo":"stock","minutes":90}',
+    );
+    expect(parseReport({ ...valid, data: { ...data, minutes: 5999 } })?.data).toStrictEqual({
+      pieceIndex: 0,
+      stepIndex: 1,
+      quantity: 2,
+      consumption: null,
+      minutes: 5999,
+    });
+  });
+
   test.each([
     ["nulo", null],
+    ["tempo zero", { ...valid, data: { ...data, minutes: 0 } }],
+    ["tempo acima de 99 h 59", { ...valid, data: { ...data, minutes: 6000 } }],
+    ["tempo fracionário", { ...valid, data: { ...data, minutes: 1.5 } }],
+    ["tempo em texto", { ...valid, data: { ...data, minutes: "90" } }],
     ["id da OS inválido", { ...valid, orderId: "" }],
     ["requisição inválida", { ...valid, requestId: "r 1" }],
     ["dados ausentes", { ...valid, data: [] }],
@@ -803,5 +831,118 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(excessRoute(partial, piece.steps[1])).toEqual({ last: false, next: null });
     expect(excessRoute({ ...piece, steps: [piece.steps[0]] }, piece.steps[0])).toEqual({ last: true, next: null });
     expect(excessRoute({ ...piece, steps: [] }, piece.steps[0])).toEqual({ last: false, next: null });
+  });
+});
+
+describe("início e fim da tarefa", () => {
+  const zone = "America/Sao_Paulo";
+  /** 09:37 na fábrica; o início às 08:12 do mesmo dia e às 16:10 da véspera. */
+  const now = new Date("2026-12-17T12:37:00Z");
+  const since = "2026-12-17T11:12:00Z";
+  const yesterday = "2026-12-16T19:10:00Z";
+
+  test("o tempo correndo diz desde quando e quanto já passou; o início de outro dia mostra a data", () => {
+    expect(clockLine(since, now, zone)).toBe("Desde 08:12 · 1 h 25 até agora");
+    expect(clockLine(yesterday, now, zone)).toBe("Desde 16/12, 16:10 · 17 h 27 até agora");
+    expect(clockLine("2026-12-17T12:36:00Z", now, zone)).toBe("Desde 09:36 · 1 min até agora");
+    // Antes de um minuto (ou com o relógio da máquina atrás do servidor), só a hora do início.
+    expect(clockLine("2026-12-17T12:36:01Z", now, zone)).toBe("Desde 09:36");
+    expect(clockLine("2026-12-17T12:40:00Z", now, zone)).toBe("Desde 09:40");
+    // Meia-noite na fábrica já é outro dia, mesmo antes da meia-noite em UTC.
+    expect(clockLine("2026-12-17T02:50:00Z", new Date("2026-12-17T03:10:00Z"), zone)).toBe(
+      "Desde 16/12, 23:50 · 20 min até agora",
+    );
+  });
+
+  test("o cartão diz desde o início mais antigo e, para quem vê as pessoas, quem iniciou", () => {
+    const starts = [
+      { since, mine: false, person: "Carla" },
+      { since: "2026-12-17T11:40:00Z", mine: true, id: "s-1", person: "Elisa" },
+      { since: "2026-12-17T11:50:00Z", mine: false, person: "Davi" },
+    ];
+    expect(runningCard({ starts }, now, zone)).toEqual({
+      since: "Em andamento desde 08:12",
+      people: "Carla, Elisa e Davi",
+    });
+    expect(runningCard({ starts: [{ since: yesterday, mine: false }] }, now, zone)).toEqual({
+      since: "Em andamento desde 16/12, 16:10",
+      people: "",
+    });
+    expect(runningCard({ starts: [] }, now, zone)).toBeNull();
+    expect(runningCard({}, now, zone)).toBeNull();
+  });
+
+  test("só o início da própria conta, com a chave, é o que o apontamento fecha e o Cancelar início apaga", () => {
+    const own = { since, mine: true, id: "s-1" };
+    expect(ownStart({ starts: [{ since, mine: false, person: "Carla" }, own] })).toEqual(own);
+    expect(ownStart({ starts: [{ since, mine: false }] })).toBeUndefined();
+    expect(ownStart({ starts: [{ since, mine: true }] })).toBeUndefined();
+    expect(ownStart({})).toBeUndefined();
+  });
+
+  test("a etapa sem peças do lote nem excedente não tem o que apontar nem iniciar", () => {
+    expect(idleStep({ available: "0" })).toBe(true);
+    expect(idleStep({ available: "0", excess: "0" })).toBe(true);
+    expect(idleStep({ available: "0", excess: "3" })).toBe(false);
+    expect(idleStep({ available: "5" })).toBe(false);
+  });
+
+  const range = "Informe um tempo de 1 min a 99 h 59";
+  test.each([
+    ["", "", "Informe quanto tempo levou"],
+    [" ", "", "Informe quanto tempo levou"],
+    ["", " ", "Informe quanto tempo levou"],
+    ["1", "30", 90],
+    ["1", "1", 61],
+    ["", "45", 45],
+    ["2", "", 120],
+    ["0", "1", 1],
+    ["99", "59", 5999],
+    ["0", "0", range],
+    ["0", "", range],
+    ["100", "0", range],
+    ["1", "60", range],
+    ["1.5", "", range],
+    ["-1", "30", range],
+    ["", "-5", range],
+    ["x", "", range],
+  ])("%s h e %s min dão %s", (hours, minutes, expected) => {
+    expect(typedMinutes(hours, minutes)).toBe(expected);
+  });
+
+  test("o histórico diz o tempo medido com o intervalo, o informado e a correção do administrador", () => {
+    const at = { occurredAt: "2026-12-17T12:37:00Z" };
+    expect(workedLabel({ ...at, startedAt: since, workedMinutes: 85 }, zone)).toBe(
+      "Tempo medido: 1 h 25 · das 08:12 às 09:37",
+    );
+    expect(workedLabel({ ...at, workedMinutes: 90, workedTyped: true }, zone)).toBe("Tempo informado: 1 h 30");
+    expect(workedLabel({ ...at, startedAt: since, workedMinutes: 120, workedFixed: true }, zone)).toBe(
+      "Tempo medido: 2 h · das 08:12 às 09:37 · corrigido pelo administrador",
+    );
+    expect(workedLabel({ ...at, workedMinutes: 45, workedTyped: true, workedFixed: true }, zone)).toBe(
+      "Tempo informado: 45 min · corrigido pelo administrador",
+    );
+    expect(workedLabel({ ...at, startedAt: yesterday, workedMinutes: 185 }, zone)).toBe(
+      "Tempo medido: 3 h 05 · das 16/12, 16:10 às 09:37",
+    );
+    expect(workedLabel({ ...at, workedMinutes: 0 }, zone)).toBe("Tempo medido: 0 h");
+    expect(workedLabel(at, zone)).toBe("");
+  });
+
+  test("o apontamento confirmado diz o tempo medido; o informado e o sem tempo só o registro", () => {
+    const at = { occurredAt: "2026-12-17T12:37:00Z" };
+    const work = {
+      reports: [
+        { ...at, requestId: "medido", startedAt: since, workedMinutes: 85 },
+        { ...at, requestId: "informado", workedMinutes: 30, workedTyped: true },
+        { ...at, requestId: "antigo" },
+        { ...at, requestId: "sem-minutos", startedAt: since },
+      ],
+    };
+    expect(reportedNotice(work, "medido")).toBe("Apontamento registrado. Tempo medido: 1 h 25.");
+    expect(reportedNotice(work, "informado")).toBe("Apontamento registrado.");
+    expect(reportedNotice(work, "antigo")).toBe("Apontamento registrado.");
+    expect(reportedNotice(work, "sem-minutos")).toBe("Apontamento registrado.");
+    expect(reportedNotice(work, "outro")).toBe("Apontamento registrado.");
   });
 });

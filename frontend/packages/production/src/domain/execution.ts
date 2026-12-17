@@ -77,9 +77,11 @@ export type ReportData = {
   excess?: number;
   excessLost?: number;
   excessTo?: ExcessTo;
+  /** Quanto tempo levou, em minutos, para quem não iniciou a etapa; omitido com o início da própria conta. */
+  minutes?: number;
 };
 /** O apontamento gravado traz o consumo real de cada material que ele baixou (Economia). */
-export type StageReport = Omit<ReportData, "consumption"> & {
+export type StageReport = Omit<ReportData, "consumption" | "minutes"> & {
   consumption: Consumption[];
   requestId: string;
   actor?: string;

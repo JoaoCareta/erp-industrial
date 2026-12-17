@@ -2,6 +2,7 @@ import { isDecimal, isInteger, isKey, isRecord, isText } from "@erp/shared/comma
 import type { ReportCounts } from "./excess";
 import type { Consumption, ExcessTo, ReportData } from "./execution";
 import type { CreateOrder } from "./order";
+import { WORKED_MINUTES_MAX } from "./starts";
 
 const PRODUCT_NAME_MAX = 512;
 const UNIT_MAX = 32;
@@ -58,20 +59,34 @@ function parseCounts({ quantity, lost = 0, excess = 0, excessLost = 0 }: Record<
 
 const destinations: unknown[] = ["next", "stock"] satisfies ExcessTo[];
 
+/**
+ * O fim do corpo, na ordem do envio: o destino do excedente e o tempo informado de quem não iniciou (de 1 min a 99 h 59), que
+ * o pendente reenvia igual; nulo se algum é inválido.
+ */
+function parseTail({ excessTo, minutes }: Record<string, unknown>): Pick<ReportData, "excessTo" | "minutes"> | null {
+  const destination = excessTo === undefined || destinations.includes(excessTo);
+  const time = minutes === undefined || isInteger(minutes, 1, WORKED_MINUTES_MAX);
+  if (!destination || !time) return null;
+  return {
+    ...(excessTo ? { excessTo: excessTo as ExcessTo } : {}),
+    ...(minutes === undefined ? {} : { minutes: minutes as number }),
+  };
+}
+
 export function parseReport(raw: unknown): ReportIntent | null {
   if (!isRecord(raw) || !isKey(raw.orderId) || !isKey(raw.requestId) || !isRecord(raw.data)) return null;
-  const { pieceIndex, stepIndex, excessTo } = raw.data;
+  const { pieceIndex, stepIndex } = raw.data;
   const consumption = parseConsumption(raw.data.consumption);
   const counts = parseCounts(raw.data);
-  if (!isInteger(pieceIndex, 0) || !isInteger(stepIndex, 0) || !counts || consumption === undefined) return null;
-  if (excessTo !== undefined && !destinations.includes(excessTo)) return null;
+  const tail = parseTail(raw.data);
+  if (!isInteger(pieceIndex, 0) || !isInteger(stepIndex, 0) || !counts || consumption === undefined || !tail)
+    return null;
   // A mesma ordem dos campos do envio: o reenvio repete o corpo byte a byte.
   const { quantity, ...extra } = counts;
-  const data = { pieceIndex, stepIndex, quantity, consumption, ...extra };
   return {
     orderId: raw.orderId,
     requestId: raw.requestId,
-    data: excessTo ? { ...data, excessTo: excessTo as ExcessTo } : data,
+    data: { pieceIndex, stepIndex, quantity, consumption, ...extra, ...tail },
   };
 }
 

@@ -16,6 +16,14 @@ export function formatDateTime(instant: string, timeZone: string, seconds = fals
   }).format(new Date(instant));
 }
 
+/** Só a hora no relógio da fábrica: `08:12`; com [withDay], o dia e o mês antes: `16/12, 16:10`. */
+export function formatTime(instant: string, timeZone: string, withDay = false): string {
+  const day: Intl.DateTimeFormatOptions = withDay ? { day: "2-digit", month: "2-digit" } : {};
+  return new Intl.DateTimeFormat("pt-BR", { timeZone, ...day, hour: "2-digit", minute: "2-digit" }).format(
+    new Date(instant),
+  );
+}
+
 /** Data civil de hoje na fábrica, no formato dos campos `date`: `2026-11-28`. */
 export function todayIn(timeZone: string, now = new Date()): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone }).format(now);

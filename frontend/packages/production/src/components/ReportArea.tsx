@@ -3,6 +3,7 @@ import { reportCounts } from "../domain/excess";
 import { consumptionLabel, type Execution, type ReportData, type StepProgress } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
+import { idleStep } from "../domain/starts";
 import type { ReportCommand } from "./KanbanBoard";
 import { ReportForm } from "./ReportForm";
 
@@ -13,6 +14,8 @@ type Props = {
   command: ReportCommand;
   send: (intent: ReportIntent) => void;
   resume: () => void;
+  /** A própria conta iniciou a etapa: o apontamento não leva o tempo. */
+  started: boolean;
 };
 
 const sameStep = (intent: ReportIntent, target: WorkTarget) =>
@@ -32,7 +35,7 @@ const pendingConsumption = (work: Execution, consumption: ReportData["consumptio
  * Um apontamento pendente de outra etapa bloqueia novos apontamentos: a pessoa retoma o pendente
  * antes de registrar outro.
  */
-export function ReportArea({ work, target, step, command, send, resume }: Readonly<Props>) {
+export function ReportArea({ work, target, step, command, send, resume, started }: Readonly<Props>) {
   const { pending, busy } = command;
   const used = pending ? pendingConsumption(work, pending.data.consumption) : "";
   if (pending && sameStep(pending, target))
@@ -47,8 +50,7 @@ export function ReportArea({ work, target, step, command, send, resume }: Readon
     );
   if (pending) return <button onClick={resume}>Retomar apontamento</button>;
   const piece = work.pieces.find((p) => p.pieceIndex === target.pieceIndex);
-  const idle = step.available === "0" && (step.excess ?? "0") === "0";
-  if (!piece || target.finished || idle) return null;
+  if (!piece || target.finished || idleStep(step)) return null;
   return (
     <ReportForm
       orderId={work.orderId}
@@ -56,8 +58,10 @@ export function ReportArea({ work, target, step, command, send, resume }: Readon
       step={step}
       subproduct={!!work.subproduct}
       materials={work.materials}
+      started={started}
       save={({ quantity, ...extra }, consumption) => {
         const data = { pieceIndex: target.pieceIndex, stepIndex: target.stepIndex, quantity, consumption };
+        // Só vai o que tem valor: sem perda, sem excedente e, com o início, sem o tempo.
         const sent = Object.fromEntries(Object.entries(extra).filter(([, value]) => value));
         send({ orderId: work.orderId, requestId: crypto.randomUUID(), data: { ...data, ...sent } });
       }}

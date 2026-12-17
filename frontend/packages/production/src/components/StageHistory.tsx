@@ -5,6 +5,7 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { partnerWork, reportCounts } from "../domain/excess";
 import { consumptionLabel, type Execution, type StageReport } from "../domain/execution";
 import type { WorkTarget } from "../domain/kanban";
+import { workedLabel } from "../domain/starts";
 import { ReportReversal } from "./ReportReversal";
 
 /**
@@ -36,6 +37,12 @@ function partnerOf(work: Execution, target: WorkTarget, reports: StageReport[]) 
 /** Q2-04: o apontamento baixou material (o da visão do setor não traz o consumo, e a OS parcial o cita como antes). */
 const consumedBy = (work: Execution, report: StageReport) =>
   !!work.partial || report.consumption.some((used) => Number(used.quantity) > 0);
+
+/** Início e fim da tarefa: o tempo do apontamento, medido ou informado; nada no apontamento sem tempo. */
+function WorkedTime({ report, timeZone }: Readonly<{ report: StageReport; timeZone: string }>) {
+  const label = workedLabel(report, timeZone);
+  return label ? <span className="event-time">{label}</span> : null;
+}
 
 function stageName(work: Execution, report: StageReport) {
   const { piece, step } = stageOf(work, report);
@@ -81,6 +88,7 @@ export function StageHistory({ work, target, reversed, notice, started, locked =
           {r.consumption.length > 0 && (
             <small>{r.consumption.map((used) => consumptionLabel(work.materials, used)).join(", ")}</small>
           )}
+          <WorkedTime report={r} timeZone={timeZone} />
           {r.reversed && <em>Estornado</em>}
           {!r.reversed && !locked && reversible(r) && (
             <ReportReversal
