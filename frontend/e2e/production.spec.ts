@@ -198,6 +198,11 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   await card("Corte Laser").click();
   expect((await details).status()).toBe(200);
   await expect(page.locator(".work-detail")).not.toHaveCSS("animation-name", "none");
+  // Início e fim da tarefa: quem inicia a etapa não informa quanto levou; o apontamento mede o tempo.
+  await expect(page.getByRole("group", { name: "Quanto tempo levou", exact: true })).toBeVisible();
+  await button("Iniciar etapa").click();
+  await expect(page.getByText(/^Desde \d{2}:\d{2}/)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Quanto tempo levou", exact: true })).toHaveCount(0);
   await page.getByLabel("Peças concluídas", { exact: true }).fill("60");
   await page.getByRole("combobox", { name: "Incluir material da OS", exact: true }).selectOption(stock[0].materialId);
   await page.getByLabel("Consumo real de Placa MDF 2,5mm UF Branca", { exact: true }).fill("12");
@@ -220,7 +225,12 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   );
   await button("Registrar apontamento").click();
   await button("Reenviar apontamento").click();
-  await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
+  // A repetição da chave depois que o início foi consumido devolve o gravado, com o tempo medido.
+  await expect(page.getByText(/^Apontamento registrado\. Tempo medido: .+\.$/)).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Apontamentos da etapa" }).getByText(/^Tempo medido: .+ · das .+ às \d{2}:\d{2}$/),
+  ).toBeVisible();
+  await expect(button("Iniciar etapa")).toBeVisible();
   expect(puts).toHaveLength(2);
   expect(puts[0]).toBe(puts[1]);
   const after = await balance();
@@ -232,6 +242,8 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   expect(execution.ok()).toBe(true);
   const saved = await execution.json();
   expect(saved.reports).toHaveLength(1);
+  expect(saved.reports[0]).toMatchObject({ startedAt: expect.any(String), workedMinutes: expect.any(Number) });
+  expect(saved.reports[0].workedTyped).toBeUndefined();
   expect(saved.pieces[0].steps.slice(0, 2)).toMatchObject([
     { name: "Corte Laser", available: "240", completed: "60" },
     { name: "Limpeza", available: "60", completed: "0" },
@@ -249,7 +261,14 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   await page.setViewportSize({ width: 390, height: 844 });
   await card("Limpeza").click();
   await expect(page.locator(".work-detail")).toHaveCSS("animation-name", "none");
+  await expect(page.getByRole("group", { name: "Quanto tempo levou", exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // O tempo correndo também cabe no celular; Cancelar início apaga o início e volta o botão.
+  await button("Iniciar etapa").click();
+  await expect(page.getByText(/^Desde \d{2}:\d{2}/)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await button("Cancelar início").click();
+  await expect(button("Iniciar etapa")).toBeVisible();
   await button("Abrir OS").click();
   await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();
   await button("Acompanhar etapas").click();
@@ -404,6 +423,8 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await expect(page.getByText("15 min previstos (1,5 min por kit)", { exact: true })).toBeVisible();
   // Dia na fábrica, A2-22: o roteiro do produto conta kits.
   await page.getByLabel("Kits concluídos", { exact: true }).fill("10");
+  // Sem Iniciar etapa, o apontamento pede quanto tempo levou.
+  await page.getByLabel("min", { exact: true }).fill("30");
   await button("Registrar apontamento").click();
   await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
   await button("Voltar ao Kanban").click();
@@ -455,6 +476,7 @@ test("o excedente do corte vai para o estoque e a OS liberada antes o recebe na 
       page.getByText("O excedente de 5 peças segue para a próxima etapa ou vai para o estoque?"),
     ).toBeVisible();
     await page.getByRole("radio", { name: "Vai para o estoque", exact: true }).check();
+    await page.getByLabel("h", { exact: true }).fill("1");
     await button("Registrar apontamento").click();
     // Terceiro dia, T2-06: o excedente que nasce no corte pede confirmação antes de gravar.
     await expect(
@@ -530,6 +552,7 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
     await expect(page.getByText("Previsto 2 PL", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Consumo real de " + plate, { exact: true })).toHaveValue(/^2([.,]0+)?$/);
     await page.getByLabel("Consumo real de " + plate, { exact: true }).fill(real);
+    await page.getByLabel("min", { exact: true }).fill("45");
     await button("Registrar apontamento").click();
     if (question) {
       await expect(page.getByText(question, { exact: true })).toBeVisible();
