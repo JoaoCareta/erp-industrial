@@ -1,6 +1,7 @@
 import React, { useState } from "react";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { quiet } from "@erp/shared/ui/forms";
-import { HOURS_MAX, MINUTES_MAX, NO_TIME, typedMinutes } from "../domain/starts";
+import { NO_TIME, WORKED_MINUTES_MAX, typedMinutes } from "../domain/starts";
 
 /** As horas e os minutos digitados, como estão nos campos. */
 type TimeFields = { hours: string; minutes: string };
@@ -23,28 +24,29 @@ export function useTypedTime(started: boolean) {
 export function TypedTime({ time, change, worked, asked }: Readonly<ReturnType<typeof useTypedTime>>) {
   if (worked === undefined) return null;
   const refusal = typeof worked === "string" && (worked !== NO_TIME || asked) ? worked : "";
-  const field = (key: keyof TimeFields, max: number, unit: string) => (
-    <label>
-      <span>
-        <input
-          type="number"
-          min="0"
-          max={max}
-          step="1"
-          value={time[key]}
-          aria-invalid={!!refusal || undefined}
-          onInvalid={quiet(!!refusal)}
-          onChange={(e) => change({ ...time, [key]: e.target.value })}
-        />{" "}
-        {unit}
-      </span>
-    </label>
-  );
+  const shared = { "aria-invalid": !!refusal || undefined, onInvalid: quiet(!!refusal) };
   return (
     <fieldset className="typed-time">
       <legend>Quanto tempo levou</legend>
-      {field("hours", HOURS_MAX, "h")}
-      {field("minutes", MINUTES_MAX, "min")}
+      <label>
+        <span>
+          <AmountInput {...shared} value={time.hours} onValue={(hours) => change({ ...time, hours })} /> h
+        </span>
+      </label>
+      <label>
+        <span>
+          <input
+            {...shared}
+            type="number"
+            min="0"
+            max={WORKED_MINUTES_MAX}
+            step="1"
+            value={time.minutes}
+            onChange={(e) => change({ ...time, minutes: e.target.value })}
+          />{" "}
+          min
+        </span>
+      </label>
       {refusal && <p role="alert">{refusal}</p>}
     </fieldset>
   );

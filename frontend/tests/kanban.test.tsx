@@ -1319,7 +1319,7 @@ test("apontar sem iniciar pede quanto tempo levou, recusa no campo sem enviar e 
   expect(within(time).getByLabelText("h").getAttribute("aria-invalid")).toBe("true");
   expect(within(time).getByLabelText("min").getAttribute("aria-invalid")).toBe("true");
   expect(sent).toEqual([]);
-  await change("min", "75");
+  await change("min", "6000");
   expect(within(time).getByRole("alert").textContent).toBe("Informe um tempo de 1 min a 99 h 59");
   const invalid = new Event("invalid", { cancelable: true });
   expect(fireEvent(within(time).getByLabelText("min"), invalid)).toBe(false);
@@ -1329,6 +1329,24 @@ test("apontar sem iniciar pede quanto tempo levou, recusa no campo sem enviar e 
   await click("Registrar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   expect(sent).toEqual([{ pieceIndex: 0, stepIndex: 0, quantity: 60, consumption: [], minutes: 90 }]);
+});
+
+test("o campo h aceita fração de hora com vírgula: digitar 1,5 mostra 1,5 e grava 90 min", async () => {
+  const sent: { minutes: number }[] = [];
+  portal((path, method, body) => {
+    if (path === board) return [unstarted];
+    if (path === execution) return unstarted;
+    sent.push(JSON.parse(checkNotNull(body, "corpo do apontamento")));
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await change("h", "1.5");
+  expect((screen.getByLabelText("h") as HTMLInputElement).value).toBe("1,5");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent.map((report) => report.minutes)).toEqual([90]);
 });
 
 test("o apontamento pendente guarda e reenvia o mesmo tempo informado", async () => {
@@ -1535,8 +1553,8 @@ test("o administrador corrige o tempo no histórico, e a linha relida mostra o n
   fireEvent.click(await screen.findByText("Histórico de apontamentos"));
   expect(await screen.findByRole("row", { name: /58 0 1 h 25/ })).toBeTruthy();
   await click("Corrigir tempo");
-  fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "2" } });
-  fireEvent.change(screen.getAllByRole("spinbutton")[1], { target: { value: "15" } });
+  fireEvent.change(screen.getByLabelText("h"), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText("min"), { target: { value: "15" } });
   await click("Salvar");
   expect(await screen.findByRole("row", { name: /58 0 2 h 15 · corrigido/ })).toBeTruthy();
   expect(sent).toHaveLength(1);
@@ -1566,7 +1584,7 @@ test("a recusa do servidor aparece na linha, e o tempo vazio recusa sem ir ao se
   await click("Salvar");
   expect((await screen.findByRole("alert")).textContent).toBe("Informe quanto tempo levou");
   expect(puts).toBe(0);
-  fireEvent.change(screen.getAllByRole("spinbutton")[1], { target: { value: "30" } });
+  fireEvent.change(screen.getByLabelText("min"), { target: { value: "30" } });
   await click("Salvar");
   expect(await screen.findByText("Correção recusada. Chave de correção reutilizada com outros dados")).toBeTruthy();
   expect(puts).toBe(1);

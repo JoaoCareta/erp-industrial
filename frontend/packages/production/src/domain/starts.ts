@@ -1,13 +1,13 @@
 import { formatTime, todayIn } from "@erp/shared/format/dates";
 import { displayHours, workedTime } from "@erp/shared/format/hours";
+import { moneyValue } from "@erp/shared/format/money";
 import type { StageReport, StageStart, StepProgress } from "./execution";
 
 /** O teto do tempo informado: 99 h 59 (`WORKED_MINUTES_MAX` da Produção). */
 export const WORKED_MINUTES_MAX = 5999;
-/** Os campos `h` e `min` do "Quanto tempo levou". */
-export const HOURS_MAX = 99;
 const HOUR_MINUTES = 60;
-export const MINUTES_MAX = HOUR_MINUTES - 1;
+/** Somada antes do `floor`, arredonda ao mais próximo (o `Math.round` é dos helpers de dinheiro). */
+const HALF = 0.5;
 const MINUTE_MS = 60_000;
 
 export const NO_TIME = "Informe quanto tempo levou";
@@ -59,19 +59,17 @@ export function clockLine(since: string, now: Date, timeZone: string): string {
   return minutes > 0 && sameDay(since, now, timeZone) ? label + " · " + displayHours(minutes) + " até agora" : label;
 }
 
-/** Um campo do "Quanto tempo levou": vazio é zero (o `Number` de texto vazio); inteiro de 0 até [max], ou nulo. */
-function field(text: string, max: number): number | null {
-  const value = Number(text);
-  return Number.isInteger(value) && value >= 0 && value <= max ? value : null;
-}
-
-/** O "Quanto tempo levou" de quem não iniciou: os minutos, de 1 min a 99 h 59, ou a recusa, a mesma do servidor. */
+/**
+ * O "Quanto tempo levou" de quem não iniciou: as horas (decimal, com vírgula: "1,5" é 1 h 30) mais os minutos inteiros, em
+ * minutos arredondados, de 1 min a 99 h 59, ou a recusa, a mesma do servidor. Vazio vale zero.
+ */
 export function typedMinutes(hours: string, minutes: string): number | string {
   if (!hours.trim() && !minutes.trim()) return NO_TIME;
-  const h = field(hours, HOURS_MAX);
-  const m = field(minutes, MINUTES_MAX);
-  if (h === null || m === null || h + m === 0) return TIME_RANGE;
-  return h * HOUR_MINUTES + m;
+  const h = Number(moneyValue(hours));
+  const m = Number(minutes);
+  const worked = Math.floor(h * HOUR_MINUTES + HALF) + m;
+  const valid = h >= 0 && m >= 0 && worked >= 1 && worked <= WORKED_MINUTES_MAX;
+  return valid && Number.isInteger(worked) ? worked : TIME_RANGE;
 }
 
 /** A coluna "Tempo" do histórico de apontamentos: o tempo e de onde veio ("informado", "corrigido"), ou "—" sem tempo. */
