@@ -574,11 +574,6 @@ class ProductionOrderTest @Autowired constructor(
         assertFalse(typed.has("startedAt"), typed.toString())
     }
 
-    /**
-     * Início e fim da tarefa: só o administrador corrige o tempo de um apontamento. A correção vale no histórico e no Kanban, a
-     * mais recente prevalece, e a auditoria diz de quanto para quanto (sem tempo, quando o apontamento não tinha). A repetição da
-     * chave não grava, não audita nem publica; o estornado e o de outra OS são recusados.
-     */
     @Test fun aCorrectionKeyRepeatsOnlyWithTheSameDataEvenAfterAReversal(events: ApplicationEvents) {
         val id = releasedOrder()
         val path = "$base/$id"
@@ -598,6 +593,11 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(1, events.stream(StageWorkedCorrected::class.java).count())
     }
 
+    /**
+     * Início e fim da tarefa: só o administrador corrige o tempo de um apontamento. A correção vale no histórico e no Kanban, a
+     * mais recente prevalece, e a auditoria diz de quanto para quanto (sem tempo, quando o apontamento não tinha). A repetição da
+     * chave não grava, não audita nem publica; o estornado e o de outra OS são recusados.
+     */
     @Test fun theAdministratorCorrectsTheTimeOfAReport(events: ApplicationEvents) {
         val id = releasedOrder()
         val path = "$base/$id"
