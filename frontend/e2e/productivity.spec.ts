@@ -75,11 +75,20 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   // O filtro deixa só o setor do teste: a conta também aponta em outras jornadas.
   await page.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: sector });
   const person = page.getByRole("row").filter({ has: button("Administrador") });
-  await expect(person.getByRole("cell")).toHaveText(["Administrador" + sector, "120", "0", "1", "120", "6 h"]);
+  await expect(person.getByRole("cell")).toHaveText([
+    "Administrador" + sector + "1 tempo informado",
+    "120",
+    "0",
+    "1",
+    "120",
+    "6 h",
+    "30 min",
+    "1.200%",
+  ]);
   await button("Administrador").click();
   await expect(page.getByRole("heading", { name: "Administrador · apontamentos do período" })).toBeFocused();
   const reported = page.getByRole("row").filter({ hasText: "Chassi" }).getByRole("cell");
-  await expect(reported).toHaveText([/^\d\d\//, "Chassi", sector, "120", "0"]);
+  await expect(reported).toHaveText([/^\d\d\//, "Chassi", sector, "120", "0", "—", "30 min · informado"]);
 
   await page.getByText("Cadastrar máquina ou preventiva", { exact: true }).click();
   const form = (label: string) => page.locator("form").filter({ has: button(label) });

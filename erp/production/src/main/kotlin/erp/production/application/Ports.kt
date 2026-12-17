@@ -16,6 +16,7 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.ReportMaterial
 import erp.production.domain.StageCommand
+import erp.production.domain.StageStart
 import erp.production.domain.StepTotal
 import erp.production.domain.Worked
 import erp.shared.kernel.Actor
@@ -162,6 +163,20 @@ interface StageReports {
 }
 
 /** As correções do tempo dos apontamentos pelo administrador: lançamento só de inclusão, a mais recente vale. */
+interface StageStarts {
+    /** Os inícios abertos de cada uma das [orders] (OS → inícios), em lotes de `IN_CHUNK`. */
+    fun open(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<StageStart>>
+
+    /** Marca o início de [access] na etapa; falso, sem gravar, quando a chave [id] já existe ou a pessoa já tem início aberto nela. */
+    fun insert(access: PlantAccess, order: UUID, id: UUID, pieceIndex: Int, stepIndex: Int, at: LocalDateTime): Boolean
+
+    /** Tira o início [id]; falso quando ele não existe (já cancelado ou consumido). */
+    fun remove(plant: PlantId, order: UUID, id: UUID): Boolean
+
+    /** Tira todos os inícios abertos da OS [order], num `delete` só: a OS encerrada não guarda início. */
+    fun removeAll(plant: PlantId, order: UUID)
+}
+
 interface WorkedFixes {
     /** O apontamento e os minutos que a correção [request] já gravou, ou nulo. */
     fun correction(plant: PlantId, order: UUID, request: UUID): Pair<UUID, Long>?

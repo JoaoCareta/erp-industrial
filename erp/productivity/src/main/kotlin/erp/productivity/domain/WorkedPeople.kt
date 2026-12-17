@@ -35,6 +35,9 @@ data class PersonProductivity(val id: String, val name: String, val output: Pers
 
 /** O trabalho de cada pessoa, dos mesmos apontamentos ([done]) e minutos ([times]) que somam os setores em [WorkedPeriod]. */
 class WorkedPeople(private val done: List<StageDone>, private val times: Map<StageKey, Quantity>) {
+    /** As etapas com tempo na ficha: só elas entram na Eficiência. */
+    private val sheeted = times.filterValues { it.value.signum() == 1 }.keys
+
     /**
      * Uma linha por conta, pelo primeiro setor dela em [names] e depois pelo nome; quem só tem etapa sem setor, no fim. A conta
      * desempata os homônimos, para não trocarem de lugar de uma leitura para a outra.
@@ -55,8 +58,8 @@ class WorkedPeople(private val done: List<StageDone>, private val times: Map<Sta
         val good = work.sumOf { it.good }
         val days = work.distinctBy { it.day }.size
         val (minutes, untimed) = work.timed(times)
-        val measured = work.filter { it.worked != null }
-        val counted = measured.filter { it.worked != 0L && times[it.stage]?.value?.signum() == 1 }
+        val measured = work.mapNotNull { done -> done.worked?.let { done to it } }
+        val counted = measured.filter { (done, worked) -> worked != 0L && done.stage in sheeted }
         return PersonOutput(
             good,
             work.sumOf { it.lost },
@@ -64,8 +67,8 @@ class WorkedPeople(private val done: List<StageDone>, private val times: Map<Sta
             good.dividedToNearest(days.toLong()),
             minutes.roundedTyped(0).longValueExact(),
             untimed,
-            measured.sumOf { it.worked ?: 0 },
-            percentOf(counted.timed(times).first, counted.sumOf { it.worked ?: 0 }),
+            measured.sumOf { (_, worked) -> worked },
+            percentOf(counted.map { it.first }.timed(times).first, counted.sumOf { (_, worked) -> worked }),
             work.filter { it.typed }.size,
             work.size - measured.size,
         )

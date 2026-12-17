@@ -312,6 +312,7 @@
 /* O tempo e o "Corrigir tempo" na coluna do histórico: com espaço entre si e o botão alinhado ao fim da célula. */
 .worked-cell {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;

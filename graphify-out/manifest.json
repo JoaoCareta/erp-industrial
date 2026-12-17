@@ -2022,9 +2022,9 @@
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/Ports.kt": {
-    "mtime": 1797535418.1351388,
-    "seen": 1797541080.1395147,
-    "ast_hash": "1a55d3a555602ff685ae6d642438e61d",
+    "mtime": 1797550119.8747902,
+    "seen": 1797550342.4971187,
+    "ast_hash": "ffb3dbf6fe4f7572c57aedd7083d1669",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/ProductionVisibility.kt": {
@@ -3174,8 +3174,8 @@
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/api/schema.d.ts": {
-    "mtime": 1797548337.7551901,
-    "seen": 1797548717.7587328,
+    "mtime": 1797549134.0681064,
+    "seen": 1797550342.594544,
     "ast_hash": "fb68f70da2e78341452cc4b1582abbc9",
     "semantic_hash": ""
   },
@@ -5790,9 +5790,9 @@
     "semantic_hash": ""
   },
   "frontend/e2e/productivity.spec.ts": {
-    "mtime": 1797532544.5436091,
-    "seen": 1797541080.1397371,
-    "ast_hash": "18cde22b5f556a02fb78c38574a8c7b8",
+    "mtime": 1797550119.8803136,
+    "seen": 1797550342.5306063,
+    "ast_hash": "2607ff882e0843380e664775cd173cc5",
     "semantic_hash": ""
   },
   "frontend/packages/access/src/components/ScheduleFields.tsx": {
@@ -6096,9 +6096,9 @@
     "semantic_hash": ""
   },
   "erp/productivity/src/main/kotlin/erp/productivity/domain/WorkedPeople.kt": {
-    "mtime": 1797542482.389523,
-    "seen": 1797548717.6745355,
-    "ast_hash": "9c87f845f079d1067747280d073fceb9",
+    "mtime": 1797550107.203076,
+    "seen": 1797550342.5098026,
+    "ast_hash": "14d7b97fcf98b401c7cbe6218385b6ca",
     "semantic_hash": ""
   },
   "erp/productivity/src/test/kotlin/erp/WorkedPeopleTest.kt": {
@@ -6183,12 +6183,6 @@
     "mtime": 1797530084.2176008,
     "seen": 1797541080.1395254,
     "ast_hash": "53b13fcb99edc583d056cfae7f6175a5",
-    "semantic_hash": ""
-  },
-  "erp/production/src/main/kotlin/erp/production/application/StageStarts.kt": {
-    "mtime": 1797542786.3498065,
-    "seen": 1797548717.6639042,
-    "ast_hash": "a0d2a4d1c5e676546685f953f88e1b08",
     "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/WorkedCorrections.kt": {
