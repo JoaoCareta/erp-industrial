@@ -6,7 +6,6 @@ import erp.engineering.api.ProductionCatalog
 import erp.production.api.Execution
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.StageReport
-import erp.production.api.StageReportReversed
 import erp.production.domain.ExcessCost
 import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress

@@ -4,7 +4,6 @@ import erp.access.api.RecordScope
 import erp.engineering.api.MaterialReference
 import erp.production.api.FinishedBalance
 import erp.production.api.InternalCostGate
-import erp.production.api.KitsReceived
 import erp.production.api.OrderOutput
 import erp.production.api.StageReport
 import erp.production.domain.IntermediateCheck

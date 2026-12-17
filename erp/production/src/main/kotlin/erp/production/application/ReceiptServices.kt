@@ -5,7 +5,6 @@ import erp.access.api.RecordScope
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.FinishedBalance
 import erp.production.api.KitReceiving
-import erp.production.api.KitsReceived
 import erp.production.api.OrderView
 import erp.production.api.StageReport
 import erp.production.domain.ProductionOrder
