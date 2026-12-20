@@ -39,6 +39,9 @@
   color: var(--muted);
   background: transparent;
 }
+.order-back + button {
+  margin-inline-start: 0.65rem;
+}
 .order-back span {
   color: var(--link);
   font-size: 1.5rem;
@@ -220,6 +223,9 @@ fieldset.order-confirm {
 }
 .order-confirm p {
   margin-bottom: 0.85rem;
+}
+.order-confirm button + .row {
+  margin-top: 0.65rem;
 }
 .order-material {
   margin-top: 0.85rem;
