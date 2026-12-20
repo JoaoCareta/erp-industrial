@@ -29,7 +29,7 @@ const model: SheetModel<EditableSubproduct, PublishedSubproduct> = {
   request: toSubproductSheet,
 };
 
-/** Quanto da matéria-prima vai numa unidade, como foi digitado: o rendimento, nas palavras da unidade dele, ou a quantidade. */
+/** Quanto do insumo vai numa unidade, como foi digitado: o rendimento, nas palavras da unidade dele, ou a quantidade. */
 function amountText(line: PublishedSubproduct["materials"][number], unit: string, words: Words): string {
   if (line.unitsYielded) return yieldText(unit, line.unitsYielded, null, words);
   return displayQuantity(decimalFromNumber(line.perUnit ?? 0), unit);
@@ -69,7 +69,7 @@ function PublishedSubproduct({ view, words }: Readonly<{ view: SubproductSnapsho
   );
 }
 
-/** Ficha do subproduto: só matérias-primas, as etapas que a fábrica faz e o custo por unidade calculado. */
+/** Ficha do subproduto: os insumos, as etapas que a fábrica faz e o custo por unidade calculado. */
 export function SubproductSheetPage({ all, catalog, run, onCatalog }: Readonly<Props>) {
   const state = useItemSheet<EditableSubproduct, PublishedSubproduct, SubproductSnapshot>(run, model);
   const unitId = all.material.find((m) => m.id === state.item)?.value.unitId;
@@ -77,7 +77,7 @@ export function SubproductSheetPage({ all, catalog, run, onCatalog }: Readonly<P
   return (
     <ItemSheetPage
       title="Ficha do subproduto e roteiro"
-      intro="Selecione um subproduto para consultar as matérias-primas e as etapas de cada unidade."
+      intro="Selecione um subproduto para consultar os insumos e as etapas de cada unidade."
       label="Subproduto"
       owners={itemsOf(all, "subproduct")}
       per="unidade"
@@ -92,7 +92,14 @@ export function SubproductSheetPage({ all, catalog, run, onCatalog }: Readonly<P
       filled={(sheet) => filledSubproduct(sheet, all)}
       fields={
         state.sheet && (
-          <SubproductEditor sheet={state.sheet} words={words} all={all} change={state.setSheet} onCatalog={onCatalog} />
+          <SubproductEditor
+            sheet={state.sheet}
+            subproduct={state.item}
+            words={words}
+            all={all}
+            change={state.setSheet}
+            onCatalog={onCatalog}
+          />
         )
       }
     />

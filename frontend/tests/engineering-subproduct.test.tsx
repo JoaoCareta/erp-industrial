@@ -15,6 +15,7 @@ const liter = item("l", "L", "Litro");
 const raw = item("mdf", "MDF", "Placa crua", { unitId: "pl" });
 const paint = item("tinta", "TB", "Tinta branca", { unitId: "l" });
 const painted = item("pintada", "PBP", "Placa branca pintada", { unitId: "pl", isSubproduct: true });
+const green = item("verde", "PVP", "Placa verde pintada", { unitId: "pl", isSubproduct: true });
 const sheet = {
   materials: [
     { materialId: "mdf", unitId: "pl", perUnit: 1 },
@@ -60,7 +61,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 
-/** Os campos do setor Pintura: o tempo vai na etapa; a Tinta, material, vai nas matérias-primas do subproduto. */
+/** Os campos do setor Pintura: o tempo vai na etapa; a Tinta, material, vai nos insumos do subproduto. */
 const paintFields = [
   { kind: "time", name: "Tempo" },
   { kind: "material", name: "Tinta" },
@@ -78,10 +79,11 @@ async function openSubproduct(
 ) {
   const write = vi.fn();
   const reads: Record<string, unknown> = {
-    "catalog/material": [raw, paint, painted],
+    "catalog/material": [raw, paint, painted, green],
     "catalog/unit": [plate, liter],
     "route-steps": [{ id: "pintura", name: "Pintura", parameters: paintFields }],
     "subproducts/pintada/versions": versions,
+    "subproducts/verde/draft": { draft: null },
     "subproducts/pintada/versions/1": snapshot,
     "subproducts/pintada/draft": { draft: null },
     ...costs,
@@ -103,17 +105,16 @@ async function openSubproduct(
   return { write, api };
 }
 
-test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem material, e grava rascunho e publicação", async () => {
+test("a ficha do subproduto leva os insumos, as etapas com tempo e sem material, e grava rascunho e publicação", async () => {
   const { write } = await openSubproduct([], ["engineering.edit", "engineering.publish"]);
   expect(screen.queryByRole("option", { name: "Placa crua" })).toBeNull();
-  change("Matéria-prima do subproduto", "a");
-  expect(screen.queryByRole("button", { name: "PBP · Placa branca pintada" })).toBeNull();
+  change("Insumo do subproduto", "a");
   fireEvent.click(button("TB · Tinta branca"));
   change("Quantidade por unidade", "0.15");
   expect(screen.getByText("L")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
-  // O material da etapa do subproduto vai na matéria-prima: o cartão só avisa.
-  expect(screen.getByText("Tinta (material): informe nas matérias-primas do subproduto.")).toBeTruthy();
+  // O material da etapa do subproduto vai no insumo: o cartão só avisa.
+  expect(screen.getByText("Tinta (material): informe nos insumos do subproduto.")).toBeTruthy();
   expect(screen.queryByLabelText("Quantidade de Tinta por unidade")).toBeNull();
   change("Tempo (min)", "10");
   await act(async () => {
@@ -134,16 +135,48 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem m
   expect(write).toHaveBeenCalledTimes(2);
 });
 
+/** ADR 0027: a placa branca entra na verde; a lista só deixa de fora a ficha aberta, que não pode levar a si mesma. */
+test("um subproduto entra como insumo de outro, menos nele mesmo", async () => {
+  const { write } = await openSubproduct([], ["engineering.edit"]);
+  await act(async () => {
+    change("Subproduto", "verde");
+  });
+  expect(screen.getByRole("group", { name: "Insumo 1" })).toBeTruthy();
+  change("Insumo do subproduto", "pintada");
+  expect(screen.queryByRole("button", { name: "PVP · Placa verde pintada" })).toBeNull();
+  fireEvent.click(button("PBP · Placa branca pintada"));
+  fireEvent.click(button("Adicionar insumo"));
+  fireEvent.click(screen.getAllByRole("button", { name: "Remover insumo" })[1]);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const [path, , body] = write.mock.calls[0] as [string, string, { materials: unknown[] }];
+  expect(path).toBe("subproducts/verde/drafts");
+  expect(body.materials).toEqual([{ materialId: "pintada", unitId: "pl", perUnit: 1 }]);
+});
+
+test("o insumo que falta é cadastrado no meio da ficha, que continua como estava", async () => {
+  await openSubproduct([], ["engineering.edit"]);
+  change("Insumo do subproduto", "tinta");
+  fireEvent.click(button("TB · Tinta branca"));
+  fireEvent.click(button("Cadastrar material"));
+  expect(await screen.findByRole("heading", { name: "Cadastros" })).toBeTruthy();
+  expect(screen.getByLabelText<HTMLSelectElement>("Tipo").value).toBe("material");
+  fireEvent.click(button("Fechar cadastros"));
+  expect(screen.getByLabelText<HTMLInputElement>("Insumo do subproduto").value).toBe("TB · Tinta branca");
+});
+
 /**
- * Dia na fábrica, A2-25: cada matéria-prima diz a etapa que a consome ("Consumido em"), como o insumo da peça; sem escolha,
+ * Dia na fábrica, A2-25: cada insumo diz a etapa que o consome ("Consumido em"), como o insumo da peça; sem escolha,
  * a primeira, e o pedido só leva a etapa escolhida. O apontamento de cada etapa pede então só o material dela.
  */
-test("a matéria-prima do subproduto escolhe a etapa em que é consumida", async () => {
+test("o insumo do subproduto escolhe a etapa em que é consumido", async () => {
   const sanding = { id: "lixamento", name: "Lixamento", parameters: [{ kind: "time", name: "Tempo" }] };
   const { write } = await openSubproduct([], ["engineering.edit"], {
     "route-steps": [sanding, { id: "pintura", name: "Pintura", parameters: paintFields }],
   });
-  change("Matéria-prima do subproduto", "a");
+  change("Insumo do subproduto", "a");
   fireEvent.click(button("TB · Tinta branca"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Lixamento" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
@@ -157,9 +190,9 @@ test("a matéria-prima do subproduto escolhe a etapa em que é consumida", async
 });
 
 /** O pedido do cliente: "1 GL rende 270 placas", no lugar da fração 0,0037, com a conta ao lado. */
-test("a matéria-prima por Rendimento diz quantas placas 1 unidade rende", async () => {
+test("o insumo por Rendimento diz quantas placas 1 unidade rende", async () => {
   const { write } = await openSubproduct([], ["engineering.edit"]);
-  change("Matéria-prima do subproduto", "a");
+  change("Insumo do subproduto", "a");
   fireEvent.click(button("TB · Tinta branca"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
   fireEvent.click(screen.getByRole("radio", { name: "Rendimento" }));
@@ -192,7 +225,7 @@ test("a versão publicada mostra o rendimento como foi digitado", async () => {
 
 /**
  * O subproduto sem versão abre direto na edição: a ficha que vem de um rascunho salvo antes diz que é dele, de quando e o que já
- * veio preenchido, para a matéria-prima não parecer escolhida pelo sistema.
+ * veio preenchido, para o insumo não parecer escolhido pelo sistema.
  */
 test("a ficha aberta de um rascunho salvo avisa de quando ele é e o que já veio preenchido", async () => {
   const sheet = { materials: [{ materialId: "mdf", unitId: "pl", perUnit: 1 }], steps: ["Pintura"] };
@@ -202,7 +235,7 @@ test("a ficha aberta de um rascunho salvo avisa de quando ele é e o que já vei
   const notice = screen.getByRole("note", { name: "Rascunho salvo" });
   expect(notice.textContent).toContain("rascunho salvo em 15/12/2026, 21:40");
   const filled = within(notice).getAllByRole("listitem");
-  expect(filled.map((block) => block.textContent)).toEqual(["Matérias-primas: Placa crua", "Etapas: Pintura"]);
+  expect(filled.map((block) => block.textContent)).toEqual(["Insumos: Placa crua", "Etapas: Pintura"]);
   // Sem mudança nada é gravado de novo: a data do aviso continua valendo.
   const save = () =>
     act(async () => {
@@ -253,7 +286,7 @@ test("a versão publicada mostra a composição e o custo por unidade a quem vê
     true,
   );
   const published = screen.getByRole("article");
-  // Dia na fábrica, A2-25: sem etapa marcada, a matéria-prima é consumida na primeira.
+  // Dia na fábrica, A2-25: sem etapa marcada, o insumo é consumido na primeira.
   expect(within(published).getByText("Placa crua · 1 PL · Consumido em pintura")).toBeTruthy();
   expect(within(published).getByText("Tinta branca · 0,15 L · Consumido em pintura")).toBeTruthy();
   expect(within(published).getByText("pintura · 10 min")).toBeTruthy();

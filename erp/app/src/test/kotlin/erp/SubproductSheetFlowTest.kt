@@ -13,6 +13,7 @@ import erp.engineering.application.SheetService
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
@@ -103,9 +104,13 @@ class SubproductSheetFlowTest @Autowired constructor(
         status { isEqualTo(status) }
         jsonPath("$.error") { value(Text.sentence(message)) }
     }
-    private fun publish(): Int {
-        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
-        return ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision))).toInt()
+    private fun publish(): Int = ok(publishing(painted, line(raw, "1"), line(paint, "0.15"))).toInt()
+
+    /** Salva o rascunho da ficha de [subproduct] com os [inputs], pintados em 10 minutos, e pede a publicação. */
+    private fun publishing(subproduct: Item, vararg inputs: SubproductMaterial): ResultActionsDsl {
+        val drafts = "/api/units/eduk/subproducts/${subproduct.id}/drafts"
+        val draft: SubproductDraft = json.readValue(ok(post(drafts, sheet.copy(materials = inputs.toList()))))
+        return post("$drafts/${draft.id}/publication", RevisionRequest(draft.revision))
     }
     private fun kind(table: String, id: UUID) =
         db.one("select json_value(body,'$.kind') from $table where ${if (table == "draft") "id" else "draft_id"}=?", String::class.java, id)
@@ -144,10 +149,13 @@ class SubproductSheetFlowTest @Autowired constructor(
         mvc.get("$path/versions/2") { with(actor) }.andExpect { status { isNotFound() } }
     }
 
-    @Test fun onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct() {
-        refused(post("$path/drafts", sheet.copy(materials = listOf(line(painted, "1")))), 400, "O subproduto é feito só de matéria-prima")
+    @Test fun onlyMaterialsOfTheRegistrationGoIntoTheSubproduct() {
+        val itself = sheet.copy(materials = listOf(line(painted, "1")))
+        refused(post("$path/drafts", itself), 400, "A ficha não pode consumir o material que ela mesma produz")
+        val part = SubproductMaterial(item(Kind.PART, "Chalé").id, plate.id, BigDecimal.ONE)
+        refused(post("$path/drafts", sheet.copy(materials = listOf(part))), 404, "Cadastro ausente: material")
         val wrongUnit = SubproductMaterial(paint.id, plate.id, BigDecimal.ONE)
-        refused(post("$path/drafts", sheet.copy(materials = listOf(wrongUnit))), 400, "Matéria-prima 1: confira a unidade")
+        refused(post("$path/drafts", sheet.copy(materials = listOf(wrongUnit))), 400, "Insumo 1: confira a unidade")
         refused(post("$path/drafts", sheet.copy(steps = emptyList(), stageMinutes = emptyMap())), 400, "Inclua de 1 a 50 etapas")
         for (other in listOf(raw, item(Kind.PRODUCT, "Vila"))) {
             refused(post("/api/units/eduk/subproducts/${other.id}/drafts", sheet), 404, "Cadastro ausente: subproduto")
@@ -184,7 +192,7 @@ class SubproductSheetFlowTest @Autowired constructor(
     @Test fun aRawMaterialIsRecordedByItsYield() {
         val yields = line(paint, "1").copy(perUnit = null, unitsYielded = 270)
         fun with(line: SubproductMaterial) = sheet.copy(materials = listOf(line(raw, "1"), line))
-        val either = "Matéria-prima 2: informe a quantidade por unidade ou o rendimento"
+        val either = "Insumo 2: informe a quantidade por unidade ou o rendimento"
         for (bad in listOf(yields.copy(perUnit = BigDecimal.ONE), yields.copy(unitsYielded = null))) {
             refused(post("$path/drafts", with(bad)), 400, either)
         }
@@ -281,27 +289,47 @@ class SubproductSheetFlowTest @Autowired constructor(
         assertEquals(mapOf("Pintura" to Quantity.of(BigDecimal.TEN)), last.stageMinutes)
     }
 
-    /** Corpo do cadastro da tinta, com a classificação pedida. */
-    private fun paintBody(subproduct: Boolean) = mapOf(
-        "code" to paint.value.code,
-        "name" to paint.value.name,
-        "categoryId" to paint.value.categoryId,
-        "unitId" to liter.id,
-        "isSubproduct" to subproduct,
-    )
+    /** Salva o cadastro de [material] com a classificação e a situação pedidas. */
+    private fun register(material: Item, subproduct: Boolean, active: Boolean = true) {
+        val value = material.value
+        val body = mapOf("code" to value.code, "name" to value.name, "categoryId" to value.categoryId, "unitId" to value.unitId)
+        ok(put("/api/units/eduk/catalog/material/${material.id}", body + ("isSubproduct" to subproduct) + ("active" to active)))
+    }
 
-    /** Lacuna da Fase 2: a matéria-prima da ficha publicada de um subproduto não vira subproduto pelo cadastro (409). */
-    @Test fun aRawMaterialOfAPublishedSubproductIsNotReclassified() {
-        val catalogPath = "/api/units/eduk/catalog/material/${paint.id}"
+    /** ADR 0027: a matéria-prima da ficha publicada de um subproduto vira subproduto e ganha a ficha dela; o custo desce por ela. */
+    @Test fun aRawMaterialOfAPublishedSubproductBecomesASubproductWithItsOwnSheet() {
         assertEquals(1, publish())
-        val message = "Esta matéria-prima entra na ficha publicada de um subproduto e não pode virar subproduto"
-        refused(put(catalogPath, paintBody(true)), 409, message)
-        assertEquals(false, catalog.get(group, paint.id, Kind.MATERIAL).value.isSubproduct)
-        // Editar sem reclassificar continua valendo, e a matéria-prima fora de ficha publicada vira subproduto.
-        ok(put(catalogPath, paintBody(false)))
-        val varnish = item(Kind.MATERIAL, "Verniz", liter)
-        val body = mapOf("code" to varnish.value.code, "name" to "Verniz", "categoryId" to varnish.value.categoryId, "unitId" to liter.id)
-        ok(put("/api/units/eduk/catalog/material/${varnish.id}", body + ("isSubproduct" to true)))
+        register(paint, true)
+        assertEquals(true, catalog.get(group, paint.id, Kind.MATERIAL).value.isSubproduct)
+        assertEquals(listOf(painted.id), compositions.nested(group, setOf(painted.id)).map { it.itemId })
+        val pigment = item(Kind.MATERIAL, "Pigmento", liter)
+        assertEquals("1", ok(publishing(paint, line(pigment, "1"))))
+        assertEquals(setOf(painted.id, paint.id), compositions.nested(group, setOf(painted.id)).map { it.itemId }.toSet())
+    }
+
+    /**
+     * ADR 0027: sem limite de níveis, só o ciclo é recusado, direto ou por outra ficha. A trava conta também a ficha guardada do
+     * cadastro inativo e a do subproduto que voltou a matéria-prima: reativado, ou reclassificado, ele fecharia o ciclo.
+     */
+    @Test fun onlyASheetThatClosesACycleIsRefused() {
+        val (green, striped) = listOf("Placa verde", "Placa listrada").map { item(Kind.MATERIAL, it, plate, subproduct = true) }
+        assertEquals(1, publish())
+        assertEquals("1", ok(publishing(green, line(painted, "1"))))
+        assertEquals("1", ok(publishing(striped, line(green, "1"), line(painted, "1"), line(raw, "1"))))
+        assertEquals(3, compositions.nested(group, setOf(striped.id, raw.id)).size)
+        val cycle = "A ficha forma um ciclo com outra ficha publicada"
+        refused(publishing(green, line(striped, "1")), 409, cycle)
+        refused(publishing(painted, line(raw, "1"), line(striped, "1")), 409, cycle)
+        register(green, true, active = false)
+        refused(publishing(painted, line(striped, "1")), 409, cycle)
+        register(green, false)
+        refused(publishing(painted, line(striped, "1")), 409, cycle)
+        refused(publishing(painted, line(green, "1")), 409, cycle)
+        // A listrada deixa de levar a verde e a branca: nada mais volta para a branca por ela.
+        register(green, true)
+        assertEquals("2", ok(publishing(striped, line(raw, "1"))))
+        assertEquals("2", ok(publishing(painted, line(striped, "1"))))
+        assertEquals("[1,2]", read("$path/versions").toString())
     }
 
     /**
@@ -345,17 +373,17 @@ class SubproductSheetFlowTest @Autowired constructor(
         ok(purchase(raw))
     }
 
-    /** Lacuna da Fase 2: a saída da ficha de produto vira subproduto; a matéria-prima de um subproduto publicado não pode sê-la. */
-    @Test fun aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet() {
+    /** A ficha antiga de produto, com destino, produz até a matéria-prima de um subproduto; só o ciclo com a ficha dele é recusado. */
+    @Test fun anOldProductSheetProducesAnInputOfASubproductButClosesNoCycle() {
         assertEquals(1, publish())
         val product = item(Kind.PRODUCT, "Placa cortada")
         val scrap = PieceLine(item(Kind.PART, "Retalho").id, 1, listOf(RouteStep("Corte")))
-        fun producing(output: Item) = Sheet(listOf(scrap), emptyList(), StockOutput(output.id, plate.id))
-        val drafts = "/api/units/eduk/products/${product.id}/drafts"
-        val draft = sheets.create(group, product.id, producing(raw))
-        val message = "O material de saída entra na ficha publicada de um subproduto e não pode ser produzido por esta ficha"
-        refused(post("$drafts/${draft.id}/publication", RevisionRequest(draft.revision)), 409, message)
-        val other = sheets.create(group, product.id, producing(item(Kind.MATERIAL, "Placa crua cortada", plate)))
-        assertEquals("1", ok(post("$drafts/${other.id}/publication", RevisionRequest(other.revision))))
+        fun publishing(consumed: List<MaterialLine>): ResultActionsDsl {
+            val draft = sheets.create(group, product.id, Sheet(listOf(scrap), consumed, StockOutput(raw.id, plate.id)))
+            return post("/api/units/eduk/products/${product.id}/drafts/${draft.id}/publication", RevisionRequest(draft.revision))
+        }
+        val closing = listOf(MaterialLine(painted.id, plate.id, BigDecimal.ONE))
+        refused(publishing(closing), 409, "A ficha forma um ciclo com outra ficha publicada")
+        assertEquals("1", ok(publishing(emptyList())))
     }
 }

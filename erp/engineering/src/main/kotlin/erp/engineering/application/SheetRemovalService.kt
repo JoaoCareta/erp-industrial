@@ -21,7 +21,6 @@ class SheetRemovalService(
     private val removals: SheetRemovalRepository,
     private val composition: SheetComposition,
     private val subproducts: SubproductSheetRepository,
-    private val materials: MaterialReferenceRepository,
     private val catalog: CatalogService,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
@@ -34,7 +33,7 @@ class SheetRemovalService(
     @Transactional
     fun remove(group: GroupId, plant: PlantId, kind: Kind, owner: UUID, version: Int, actor: Actor) {
         sheets.lockCatalog(group)
-        val item = catalog.get(group, owner, kind)
+        val item = Removal.owner(catalog.get(group, owner, kind))
         if (removals.removed(group, owner, version)) return
         val draft = removals.lock(owner, version) ?: notFound("Versão publicada ausente")
         val current = removals.current(owner)
@@ -61,7 +60,7 @@ class SheetRemovalService(
     }
 
     private fun requireSubproduct(group: GroupId, owner: UUID, version: Int, returning: Int) {
-        val sheet = subproducts.publication(group, owner, returning)?.snapshot ?: return
-        Removal.requireRawInputs(version, returning, sheet, materials.subproducts(group))
+        val sheet = subproducts.publication(group, owner, returning)?.snapshot?.sheet ?: return
+        Removal.requirePublishable(version, returning) { composition.require(group, owner, sheet) }
     }
 }

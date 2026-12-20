@@ -12,9 +12,9 @@ import { normalizeSteps, type RouteSector, type RouteStep, type StoredStep } fro
 import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 /**
- * Matéria-prima na ficha do subproduto: no editor a quantidade por unidade é texto decimal, como na ficha do produto, ou, com
- * [yields], o rendimento: 1 unidade dela rende [unitsYielded] unidades do subproduto. [step] é a etapa que a consome
- * ("Consumido em", dia na fábrica, A2-25); vazia, a primeira.
+ * Insumo na ficha do subproduto, matéria-prima ou outro subproduto: no editor a quantidade por unidade é texto decimal,
+ * como na ficha do produto, ou, com [yields], o rendimento: 1 unidade dele rende [unitsYielded] unidades do subproduto.
+ * [step] é a etapa que o consome ("Consumido em", dia na fábrica, A2-25); vazia, a primeira.
  */
 export type SubproductLine = {
   key: number;
@@ -49,7 +49,7 @@ export const blankSubproductLine = (key: number): SubproductLine => ({
   yields: false,
 });
 
-/** A etapa que consome a matéria-prima: a marcada, se ainda estiver no roteiro, ou a primeira. */
+/** A etapa que consome o insumo: a marcada, se ainda estiver no roteiro, ou a primeira. */
 export const materialStep = (step: string | undefined, steps: readonly { name: string }[]) =>
   steps.some((s) => s.name === step) ? (step ?? "") : (steps[0]?.name ?? "");
 export const firstSubproduct = (): EditableSubproduct => ({ lines: [blankSubproductLine(1)], steps: [] });
@@ -80,16 +80,14 @@ export function toSubproductSheet(editor: EditableSubproduct) {
     const line = { materialId, unitId, ...(editor.steps.some((s) => s.name === step) ? { step } : {}) };
     if (yields) {
       if (unitsYielded) return { ...line, unitsYielded };
-      throw new Error(
-        `Matéria-prima ${index + 1}: informe quantas unidades do subproduto 1 unidade rende, de 1 a 100.000.`,
-      );
+      throw new Error(`Insumo ${index + 1}: informe quantas unidades do subproduto 1 unidade rende, de 1 a 100.000.`);
     }
     const quantity = parsePositiveDecimal(perUnit, SHEET_QUANTITY_DIGITS);
     if (quantity === null)
       throw new Error(
         decimalRefusal(
           perUnit,
-          "Matéria-prima " +
+          "Insumo " +
             (index + 1) +
             ": informe a quantidade por unidade com até 12 dígitos inteiros e 4 casas decimais.",
           SHEET_QUANTITY_DIGITS,

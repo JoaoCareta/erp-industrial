@@ -142,6 +142,9 @@ interface ItemSheetRepository<S, P> {
 interface SubproductSheetRepository : ItemSheetRepository<SubproductSheet, SubproductSnapshot> {
     /** As versões publicadas das fichas de subproduto do grupo, com os nomes da publicação e a unidade de agora (composição, 6.1). */
     fun publishedSubproducts(group: GroupId): List<PublishedProductRow>
+
+    /** A última versão publicada de cada um dos [owners] e de cada subproduto que elas levam, em qualquer nível, uma vez cada. */
+    fun nested(group: GroupId, owners: Collection<UUID>): List<StoredPublication<SubproductSnapshot>>
 }
 
 typealias PartSheetRepository = ItemSheetRepository<PartSheet, PartSnapshot>
@@ -193,8 +196,11 @@ interface MaterialReferenceRepository {
 
     fun subproducts(group: GroupId): Set<UUID>
 
-    /** [material] é matéria-prima da última versão publicada da ficha de algum subproduto do grupo. */
-    fun inSubproductSheet(group: GroupId, material: UUID): Boolean
+    /**
+     * O que se faz de cada material: o material consumido e as saídas das fichas vigentes que o consomem, sem a de [except]. Conta
+     * também a ficha do cadastro inativo e a do subproduto que voltou a matéria-prima, que podem voltar a valer.
+     */
+    fun feeds(group: GroupId, except: UUID): Map<UUID, Set<UUID>>
 
     fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse>
 

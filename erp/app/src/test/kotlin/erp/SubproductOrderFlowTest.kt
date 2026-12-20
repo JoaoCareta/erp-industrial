@@ -96,10 +96,11 @@ class SubproductOrderFlowTest @Autowired constructor(
         SubproductMaterial(material.id, checkNotNull(material.value.unitId), BigDecimal(perUnit))
 
     /** A Placa branca pintada: 1 placa crua e 0,15 L de tinta por placa, pintada em 10 minutos. */
-    private fun publishSubproduct() {
-        val sheet =
-            SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
-        val path = "$units/subproducts/${painted.id}"
+    private fun publishSubproduct() = publishSubproduct(painted, line(raw, "1"), line(paint, "0.15"))
+
+    private fun publishSubproduct(subproduct: Item, vararg inputs: SubproductMaterial) {
+        val sheet = SubproductSheet(inputs.toList(), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
+        val path = "$units/subproducts/${subproduct.id}"
         val draft = ok(post("$path/drafts", sheet))["id"].stringValue()
         ok(post("$path/drafts/$draft/publication", mapOf("revision" to 1)))
     }
@@ -171,8 +172,19 @@ class SubproductOrderFlowTest @Autowired constructor(
         ok(put("$units/costs/stage-rates", mapOf("Pintura" to "30")))
     }
 
-    private fun createSubproductOrder(quantity: Int): UUID =
-        UUID.randomUUID().also { ok(put("$orders/$it", mapOf("productId" to painted.id, "version" to 1, "quantity" to quantity))) }
+    private fun createSubproductOrder(quantity: Int, subproduct: Item = painted): UUID = UUID.randomUUID().also {
+        ok(put("$orders/$it", mapOf("productId" to subproduct.id, "version" to 1, "quantity" to quantity)))
+    }
+
+    /** Produz a OS de subproduto [id] inteira e a confere, com a estimativa sugerida, que devolve. */
+    private fun finish(id: UUID, quantity: Int): String {
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to quantity, TOOK)))
+        val costs = "$units/costs/internal-orders/$id"
+        val suggestion = read(costs)["suggestion"]
+        ok(put("$costs/estimate", listOf("unitCost", "source").associateWith { suggestion[it].stringValue() }))
+        ok(put("$orders/$id/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to quantity, "lost" to 0)))
+        return suggestion["unitCost"].stringValue()
+    }
 
     /**
      * Composição, 6.2: sem estimativa, a OS de subproduto traz preenchido o custo calculado da ficha dele (R$ 49,10, a precisão
@@ -231,15 +243,42 @@ class SubproductOrderFlowTest @Autowired constructor(
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
-        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4, TOOK)))
-        val costs = "$units/costs/internal-orders/$id"
-        val suggestion = read(costs)["suggestion"]
-        ok(put("$costs/estimate", listOf("unitCost", "source").associateWith { suggestion[it].stringValue() }))
-        ok(put("$orders/$id/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 4, "lost" to 0)))
+        assertEquals("49.10", finish(id, 4))
         val covered = read(kits)
         assertEquals("released" to null, covered["status"].stringValue() to covered["shortages"])
         val balance = read("$units/stock/materials/${painted.id}")
         assertEquals(listOf("10", "10", "0"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
+    }
+
+    /**
+     * ADR 0027, o caso do cliente: com a placa branca do estoque ele faz a verde. A OS de 4 verdes sai com falta de 4 brancas; a
+     * OS das brancas, aberta pela falta, é produzida e conferida, e a das verdes reserva sozinha as 4. Ela baixa as brancas, põe
+     * as verdes no estoque e sugere R$ 60,10, a soma dos dois níveis.
+     */
+    @Test fun aSubproductMadeOfAnotherIsProducedFromTheStockOfTheFirst() {
+        val green = item(Kind.MATERIAL, "Placa verde", plate, subproduct = true)
+        val greenPaint = item(Kind.MATERIAL, "Tinta verde", liter)
+        publishSubproduct()
+        publishSubproduct(green, line(painted, "1"), line(greenPaint, "0.10"))
+        prices()
+        ok(put("$units/purchases/prices/${greenPaint.id}", mapOf("unitPrice" to "60")))
+        stockOf(raw, plate, "4")
+        stockOf(paint, liter, "1")
+        stockOf(greenPaint, liter, "1")
+        val second = createSubproductOrder(4, green)
+        val shortage = ok(put("$orders/$second/release", mapOf("withShortage" to true)))["shortages"].single()
+        assertEquals(listOf(painted.id.toString(), "4"), listOf("materialId", "quantity").map { shortage[it].stringValue() })
+        val first = createSubproductOrder(4)
+        ok(put("$orders/$first/release"))
+        assertEquals("49.10", finish(first, 4))
+        fun balance(material: Item) = read("$units/stock/materials/${material.id}").let { stock ->
+            listOf("physical", "reserved", "available").map { stock[it].stringValue() }
+        }
+        assertEquals(null, read("$orders/$second")["shortages"])
+        assertEquals(listOf("4", "4", "0"), balance(painted))
+        assertEquals("60.10", finish(second, 4))
+        assertEquals(listOf(listOf("0", "0", "0"), listOf("4", "0", "4")), listOf(painted, green).map(::balance))
+        assertEquals(listOf("0.6", "0", "0.6"), balance(greenPaint))
     }
 
     /**

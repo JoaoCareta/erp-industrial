@@ -48,7 +48,7 @@ A mão de obra soma do mesmo jeito: os minutos de cada etapa × o R$/hora da eta
 
 1. **A peça tem ficha própria**, com insumos, etapas e corte. O produto só escolhe as peças e as quantidades. Uma peça é a mesma em qualquer produto.
 2. **Item direto no produto continua permitido:** uma matéria-prima ou um subproduto pode entrar no produto ao lado das peças, como a caixa.
-3. **O subproduto é feito só de matéria-prima.** Não existe subproduto dentro de subproduto. Ele tem ao menos uma etapa, porque é a fábrica que o produz (ex.: Pintura).
+3. **O subproduto é feito só de matéria-prima.** Não existe subproduto dentro de subproduto (revisto em 19/12/2026: ele leva também outro subproduto, [ADR 0027](adr/0027-subproduto-de-subproduto.md)). Ele tem ao menos uma etapa, porque é a fábrica que o produz (ex.: Pintura).
 4. **O preço da matéria-prima é o mais recente** entre o digitado e a última compra:
    - se o digitado é mais recente, vale ele;
    - se a compra é mais recente, vale o método escolhido (última compra ou média);

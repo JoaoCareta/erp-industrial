@@ -73,36 +73,41 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
 
     private val latestPublication = "p.version=(select max(v.version) from current_publication v where v.product_id=i.id)"
 
-    /** Só a ficha do subproduto tem um material como dono; a do produto, que também lista materiais, fica de fora. */
-    override fun inSubproductSheet(group: GroupId, material: UUID): Boolean = db.one(
-        """select exists(select 1 from item i join current_publication p on p.product_id=i.id and $latestPublication
-           cross join json_table(p.body, '$.sheet.materials[*]' columns(material_id char($UUID_TEXT) path '$.materialId')) used
-           where i.group_id=? and i.kind='material' and used.material_id=?)""",
-        Boolean::class.java,
-        group.value,
-        material.toString(),
-    )
-
     /**
-     * O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo. A ficha do produto e a
-     * do subproduto listam `sheet.materials`; a da peça, `sheet.inputs`; a versão do produto pelas fichas das peças leva os
-     * insumos delas congelados em `partSheets`, e as etapas das peças e do roteiro do produto, os parâmetros de material.
-     * A saída do subproduto é ele mesmo; a peça não tem saída (composição, 4.9).
+     * Os materiais que a ficha `p` de `i` consome, em `m`. A ficha do produto e a do subproduto listam `sheet.materials`; a da
+     * peça, `sheet.inputs`; a versão do produto pelas fichas das peças leva os insumos delas congelados em `partSheets`, e as
+     * etapas das peças e do roteiro do produto, os parâmetros de material.
      */
-    override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = db.query(
-        """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
-                  if(i.kind='material','subproduct',i.kind) as sheet_kind,
-                  output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
-           from item i join current_publication p on p.product_id=i.id and $latestPublication
-           cross join json_table(p.body, '$' columns(
+    private val consumed = """cross join json_table(p.body, '$' columns(
                nested path '$.sheet.materials[*]' columns(listed char($UUID_TEXT) path '$.materialId'),
                nested path '$.sheet.inputs[*]' columns(input char($UUID_TEXT) path '$.materialId'),
                nested path '$.partSheets[*].snapshot.sheet.inputs[*]' columns(frozen char($UUID_TEXT) path '$.materialId'),
                nested path '$.sheet.pieces[*].steps[*].parameters[*]' columns(piece_step char($UUID_TEXT) path '$.materialId'),
                nested path '$.sheet.productSteps[*].parameters[*]' columns(product_step char($UUID_TEXT) path '$.materialId'))) used
-           join item m on m.id=coalesce(used.listed,used.input,used.frozen,used.piece_step,used.product_step) and m.group_id=i.group_id and m.kind='material'
+           join item m on m.id=coalesce(used.listed,used.input,used.frozen,used.piece_step,used.product_step) and m.group_id=i.group_id and m.kind='material'"""
+
+    /** A saída do subproduto é ele mesmo; a peça não tem saída, e a do produto só existe no formato antigo com destino. */
+    private val output = "if(i.kind='material',i.id,json_value(p.body,'$.output.materialId'))"
+
+    override fun feeds(group: GroupId, except: UUID): Map<UUID, Set<UUID>> = db.query(
+        """select distinct m.id as input_id,$output as output_id
+           from item i join current_publication p on p.product_id=i.id and $latestPublication $consumed
+           where i.group_id=? and i.id<>? having output_id is not null""",
+        { row, _ -> UUID.fromString(row.getString("input_id")) to UUID.fromString(row.getString("output_id")) },
+        group.value,
+        except,
+    ).groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+
+    /**
+     * O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo (composição, 4.9).
+     */
+    override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = db.query(
+        """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
+                  if(i.kind='material','subproduct',i.kind) as sheet_kind,
+                  output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
+           from item i join current_publication p on p.product_id=i.id and $latestPublication $consumed
            left join item output_item on output_item.group_id=i.group_id and output_item.kind='material'
-               and output_item.id=if(i.kind='material',i.id,json_value(p.body,'$.output.materialId'))
+               and output_item.id=$output
            where i.group_id=? and (i.kind in ('product','part') or (i.kind='material' and i.is_subproduct))
                and ((? is null and i.active) or i.id=?)
            order by field(i.kind,'material','part','product'),i.code,i.id,m.code,m.id""",

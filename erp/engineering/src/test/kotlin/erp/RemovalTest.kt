@@ -3,20 +3,15 @@ package erp
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
-import erp.engineering.domain.MaterialNames
 import erp.engineering.domain.Removal
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
-import erp.engineering.domain.SubproductSnapshot
 import erp.shared.kernel.DomainError
-import erp.shared.kernel.RouteStep
 import erp.shared.kernel.conflict
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import java.math.BigDecimal
 import java.util.UUID
 
 /** Excluir versão da ficha (ADR 0020): o que prende a versão e o que a OS nova recebe. */
@@ -45,21 +40,15 @@ class RemovalTest {
         assertNull(Removal.returning(1, listOf(1)))
     }
 
-    /** Revisão de 15/12/2026: a matéria-prima da V1 virou subproduto enquanto a V2 valia, e a V1 não pode voltar. */
-    @Test fun aVersionThatWouldMakeASubproductOfASubproductDoesNotReturn() {
-        fun item(kind: Kind, code: String) = Item(UUID.randomUUID(), kind, ItemInput(code, code))
-        val (raw, plate) = item(Kind.MATERIAL, "PC-1") to item(Kind.UNIT, "PL")
-        val line = SubproductMaterial(raw.id, plate.id, BigDecimal.ONE)
-        val painted = item(Kind.MATERIAL, "PP-1")
-        val names = listOf(MaterialNames(raw, plate, item(Kind.CATEGORY, "CHAPAS")))
-        val sheet = SubproductSnapshot(painted, SubproductSheet(listOf(line), listOf(RouteStep("Pintura"))), names)
-        Removal.requireRawInputs(2, 1, sheet, setOf(painted.id))
-        val refused = assertThrows<DomainError.Conflict> { Removal.requireRawInputs(2, 1, sheet, setOf(painted.id, raw.id)) }
-        assertEquals(
-            "Sem a V2 volta a valer a V1, que usa PC-1 como matéria-prima, e PC-1 agora é um subproduto. " +
-                "Publique outra versão antes de excluir a V2",
-            refused.message,
-        )
+    /**
+     * ADR 0027: a ficha guardada do subproduto que voltou a matéria-prima não muda, e nenhuma versão dela sai; assim, ao voltar a
+     * subproduto, ele não fecha ciclo com as fichas publicadas enquanto isso.
+     */
+    @Test fun onlyAnItemThatHasSheetsNowLosesAVersion() {
+        fun material(subproduct: Boolean) = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("PP-1", "Placa", isSubproduct = subproduct))
+        for (owner in listOf(part, material(true), part.copy(kind = Kind.PRODUCT))) assertSame(owner, Removal.owner(owner))
+        val refused = assertThrows<DomainError.NotFound> { Removal.owner(material(false)) }
+        assertEquals("Cadastro ausente: subproduto", refused.message)
     }
 
     @Test fun theReturningProductSheetSaysWhyItCouldNotBePublishedToday() {

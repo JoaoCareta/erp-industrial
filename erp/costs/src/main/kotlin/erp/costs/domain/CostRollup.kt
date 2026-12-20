@@ -27,8 +27,9 @@ enum class CostGap(override val key: String) : Keyed {
 data class MissingCost(val gap: CostGap, val name: String)
 
 /**
- * Matéria-prima no custo por unidade; [unitCost] e [amount] são nulos quando ela não tem preço. No kit, a peça também é uma
- * linha, sem unidade ([unitCode] nulo), pelos materiais da ficha dela; os minutos dela vão para as etapas do kit.
+ * Insumo, matéria-prima ou subproduto, no custo por unidade; [unitCost] e [amount] são nulos quando ele não tem preço. No
+ * kit, a peça também é uma linha, sem unidade ([unitCode] nulo), pelos materiais da ficha dela; os minutos dela vão para as
+ * etapas do kit.
  */
 data class InputCost(
     val materialId: UUID,
@@ -60,8 +61,8 @@ data class ItemCost(
 )
 
 /**
- * Custo calculado de um subproduto para a conta do nível de cima (a peça que o leva, ou o kit): o [total] com a precisão cheia,
- * nulo quando indeterminado, e o que falta para calculá-lo ([missing]). Só a saída arredonda (ADR 0008).
+ * Custo calculado de um subproduto para a conta do nível de cima (o subproduto ou a peça que o leva, ou o kit): o [total]
+ * com a precisão cheia, nulo quando indeterminado, e o que falta para calculá-lo ([missing]). Só a saída arredonda (ADR 0008).
  */
 data class CalculatedCost(val itemId: UUID, val total: BigDecimal?, val missing: List<MissingCost>, val version: Int? = null)
 
@@ -106,6 +107,24 @@ object CostRollup {
             sums.total?.let(Money::of),
             sums.missing,
         )
+    }
+
+    /**
+     * O custo calculado de cada uma das [subproducts], as fichas de subproduto que a conta alcança, de baixo para cima: o que leva
+     * outro soma o custo calculado dele (ADR 0027). O que não está entre elas, sem ficha publicada, vale o preço em uso. A
+     * publicação garante que uma ficha não leva, em nível nenhum, o que ela produz (`Composition.requireAcyclic`).
+     */
+    fun calculated(
+        subproducts: Collection<ItemComposition>,
+        prices: Map<UUID, UnitCost>,
+        rates: Map<String, BigDecimal>,
+    ): List<CalculatedCost> {
+        val sheets = subproducts.associateBy { it.itemId }
+        val done = LinkedHashMap<UUID, CalculatedCost>()
+        fun cost(sheet: ItemComposition): CalculatedCost = done.getOrPut(sheet.itemId) {
+            calculated(sheet, prices, rates, sheet.inputs.mapNotNull { sheets[it.materialId] }.map(::cost))
+        }
+        return subproducts.map(::cost)
     }
 
     /**

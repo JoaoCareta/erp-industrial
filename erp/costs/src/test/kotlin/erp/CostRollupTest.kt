@@ -233,6 +233,51 @@ class CostRollupTest {
         assertEquals(money("441.05"), kit.materialTotal)
     }
 
+    /** A placa verde: 1 placa branca pintada e 0,10 L de tinta verde, com 10 minutos de pintura. */
+    private fun greenPlate(painted: ItemComposition): ItemComposition {
+        val white = CompositionInput(painted.itemId, "PBP", "Placa branca pintada", raw.unitId, "PL", quantity("1"))
+        return ItemComposition(UUID.randomUUID(), 1, listOf(white, green), mapOf("Pintura" to quantity("10")))
+    }
+
+    private val green = CompositionInput(UUID.randomUUID(), "TV", "Tinta verde", paint.unitId, "L", quantity("0.10"))
+
+    /**
+     * ADR 0027: o subproduto feito de outro subproduto soma todos os níveis. A placa branca custa R$ 49,10; a verde, 49,10 + 6,00
+     * de tinta + 5,00 de pintura, R$ 60,10; e a peça de 33 por placa, R$ 1,82. As fichas chegam em qualquer ordem.
+     */
+    @Test fun aSubproductMadeOfAnotherCostsEveryLevelBelow() {
+        val white = plate("10")
+        val painted = greenPlate(white)
+        val priced = prices + (green.materialId to cost("60.00"))
+        val rates = mapOf("Pintura" to "30.00".toBigDecimal())
+        for (sheets in listOf(listOf(white, painted), listOf(painted, white))) {
+            val calculated = CostRollup.calculated(sheets, priced, rates).associateBy { it.itemId }
+            assertEquals(setOf(white.itemId, painted.itemId), calculated.keys)
+            val totals = listOf(white, painted).map { calculated.getValue(it.itemId).total?.let(Money::of) }
+            assertEquals(listOf(money("49.10"), money("60.10")), totals)
+            val chalet = CostRollup.of(part(painted, 33), PriceMethod.LAST, priced, rates, calculated.values.toList())
+            assertEquals(money("1.82"), chalet.total)
+        }
+    }
+
+    /**
+     * A tinta branca sem preço deixa a placa branca, a verde e a peça sem custo, nunca zero, e cada uma diz o que falta uma vez
+     * só, com o que falta nela mesma (a tinta verde e o R$/hora da pintura, que as duas pedem).
+     */
+    @Test fun whatIsMissingBelowGoesUpEveryLevelOnce() {
+        val white = plate("10")
+        val painted = greenPlate(white)
+        val calculated = CostRollup.calculated(listOf(painted, white), prices - paint.materialId, emptyMap())
+        assertEquals(listOf(null, null), calculated.map { it.total })
+        val below = listOf(MissingCost(CostGap.PRICE, "Tinta branca"), MissingCost(CostGap.RATE, "Pintura"))
+        assertEquals(below, calculated.single { it.itemId == white.itemId }.missing)
+        val all = below + MissingCost(CostGap.PRICE, "Tinta verde")
+        assertEquals(all, calculated.single { it.itemId == painted.itemId }.missing)
+        val chalet = CostRollup.of(part(painted, 33), PriceMethod.LAST, prices, emptyMap(), calculated)
+        assertNull(chalet.total)
+        assertEquals(all, chalet.missing)
+    }
+
     @Test fun thePriceMethodIsTheSimulationOne() {
         assertEquals(PriceMethod.LAST, CostRollup.method("last"))
         assertEquals(PriceMethod.AVERAGE, CostRollup.method("average"))

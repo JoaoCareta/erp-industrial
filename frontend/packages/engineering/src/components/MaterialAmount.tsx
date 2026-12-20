@@ -18,7 +18,7 @@ type Props = {
 };
 
 /**
- * Quanto da matéria-prima vai em cada unidade do subproduto: a quantidade ou o rendimento ("1 GL rende 270 placas"), com a conta
+ * Quanto do insumo vai em cada unidade do subproduto: a quantidade ou o rendimento ("1 GL rende 270 placas"), com a conta
  * ao lado. Sem o "sai de" do insumo da peça: a OS leva a fração exata, e não o galão inteiro.
  */
 export function MaterialAmount({ line, unit, words, replace }: Readonly<Props>) {

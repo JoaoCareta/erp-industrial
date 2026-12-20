@@ -1,6 +1,6 @@
 # 0015: a composição sobe em camadas e o custo é calculado
 
-Data: 08/12/2026. Situação: aceita.
+Data: 08/12/2026. Situação: aceita. Revista, quanto ao que entra no subproduto, pela [0027](0027-subproduto-de-subproduto.md): ele leva também outro subproduto.
 
 ## Contexto
 

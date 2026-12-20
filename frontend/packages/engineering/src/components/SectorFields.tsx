@@ -85,7 +85,7 @@ function MaterialField({ step, field, set, all, onCatalog }: Readonly<FieldProps
 function MaterialInputs({ step, fields }: Readonly<{ step: RouteStep; fields: SectorParameter[] }>) {
   const inputs = useContext(PartInputs);
   const names = fields.map((field) => field.name).join(", ");
-  if (!inputs) return <p>{names} (material): informe nas matérias-primas do subproduto.</p>;
+  if (!inputs) return <p>{names} (material): informe nos insumos do subproduto.</p>;
   const consumed = inputs.at(step.name);
   return (
     <div className="step-inputs">

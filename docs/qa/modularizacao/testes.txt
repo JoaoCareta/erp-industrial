@@ -145,6 +145,7 @@ e2e|stock.spec.ts#o preço em uso de Compras aparece no Estoque só para leitura
 e2e|stock.spec.ts#o responsável do estoque, sem administração, lança peças por etapa e o administrador lança com custo
 e2e|stock.spec.ts#peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário
 e2e|subproduct-cost.spec.ts#a ficha do subproduto calcula o custo por unidade no rascunho salvo e na versão publicada
+e2e|subproduct-levels.spec.ts#a placa verde feita da branca custa os dois níveis, falta na OS e abre a OS da branca
 e2e|subproduct-order.spec.ts#a falta de 4 PL de placa pintada cria pela OS de kits a OS de subproduto de 4 PL
 e2e|subproduct-order.spec.ts#as 4 PL que a OS de subproduto põe no estoque tiram o aviso de falta da OS de kits
 e2e|subproduct-yield.spec.ts#a tinta por rendimento custa e reserva a fração exata, e o rascunho reaberto se identifica
@@ -165,6 +166,7 @@ integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
 integration|erp.AuditTrailTest#historyAndLedgersOnlyAcceptNewRows
 integration|erp.AuditTrailTest#repeatedDenialsWithinAMinuteBecomeOneLineWithACounter
 integration|erp.AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards
+integration|erp.CommandRacesTest#aCancelRacingTheReportNeverLosesTheTime
 integration|erp.CommandRacesTest#aConversionRacingTheRemovalOfAnInputKeepsTheInputOrRefuses
 integration|erp.CommandRacesTest#aMoveAndASeparationCannotTakeTheLastFreePartTwice
 integration|erp.CommandRacesTest#aPendingRecountIsResolvedOnce
@@ -192,8 +194,11 @@ integration|erp.CommandRacesTest#rivalShipmentsAndSupplementsOfOneLotHaveOneWinn
 integration|erp.CommandRacesTest#sectorsRaceToOneNameOneMarkAndOneRemoval
 integration|erp.CommandRacesTest#stockEntriesAndAReleaseAllocateEachPartOnce
 integration|erp.CommandRacesTest#subproductDraftsRaceWithoutLosingAnEditOrARawMaterial
+integration|erp.CommandRacesTest#twoCorrectionsOfTheSameReportKeepTheLast
 integration|erp.CommandRacesTest#twoCreationsOfOneCodeHaveOneWinner
+integration|erp.CommandRacesTest#twoPublicationsNeverCloseACycle
 integration|erp.CommandRacesTest#twoRepublicationsOfTheSameVersionPublishOnce
+integration|erp.CommandRacesTest#twoStartsOfTheSamePersonKeepOne
 integration|erp.ContractTest#declaredResponsesAreTheOnesTheRoutesProduce
 integration|erp.ContractTest#directoryRequestsAndProjectedResponsesRemainDistinct
 integration|erp.ContractTest#openApiMatchesHandlers
@@ -267,6 +272,7 @@ integration|erp.IndustrialCostingTest#costCountsStepTimesProductStepsAndStepMate
 integration|erp.IndustrialCostingTest#lastCostIsTheNewestStandingPurchaseOfEachMaterial
 integration|erp.IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases
 integration|erp.ItemCostTest#aMissingRateOrAHiddenCostShowsNoValue
+integration|erp.ItemCostTest#aSubproductMadeOfAnotherCostsEveryLevelBelow
 integration|erp.ItemCostTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
 integration|erp.ItemCostTest#averageCostForProductionPricesTheSubproductByItsCalculatedCost
 integration|erp.ItemCostTest#theKitPricesThePaintedPlateByItsCalculatedCost
@@ -429,9 +435,13 @@ integration|erp.ProductOfPartsFlowTest#theKitOfThePlanCostsTheSameByItsPartsAndI
 integration|erp.ProductOfPartsFlowTest#thePublicationFreezesThePartSheetsAndProductionReadsTheKit
 integration|erp.ProductOfPartsFlowTest#thePublishedVersionShowsTheKitCalculatedFromThePartSheets
 integration|erp.ProductRouteCostTest#theKitCostTakesTheProductRouteTimeAndTheStepMaterials
+integration|erp.ProductionOrderTest#aCorrectionKeyRepeatsOnlyWithTheSameDataEvenAfterAReversal
 integration|erp.ProductionOrderTest#aMistakenInspectionIsReversedAndItsKitsLeaveTheFinishedStock
+integration|erp.ProductionOrderTest#aPersonHasOneOpenStartPerStage
 integration|erp.ProductionOrderTest#aPurchaseEntryNamesItsPurchaseInTheStockAndIsReversedOnlyInPurchasing
+integration|erp.ProductionOrderTest#aRepeatedCorrectionKeyIsRefusedWithoutWriting
 integration|erp.ProductionOrderTest#aSectorLeaderReversesOnlyTheReportsOfHisSector
+integration|erp.ProductionOrderTest#aStartedStageShowsOnTheBoardAndOnlyItsOwnerCancelsIt
 integration|erp.ProductionOrderTest#assemblyChoicesReadTheReceivedKitsOfEveryOrderAtOnce
 integration|erp.ProductionOrderTest#backdatedKitDeliveryReconcilesDailySupplierStockBeforeRecognizingTheWholeLot
 integration|erp.ProductionOrderTest#cancellingAPartialSeparationPreservesUsedPiecesUntilRecount
@@ -442,6 +452,7 @@ integration|erp.ProductionOrderTest#checkingThirtyVillageKitsReceivesThemOnceAnd
 integration|erp.ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure
 integration|erp.ProductionOrderTest#closingAKitLotWithLossPaysOnlyTheReturnedOnce
 integration|erp.ProductionOrderTest#closingDuringConsumptionReleasesOnlyTheUnspentReservation
+integration|erp.ProductionOrderTest#closingTheOrderDropsItsOpenStarts
 integration|erp.ProductionOrderTest#closureWithoutMaterialsBehavesAsToday
 integration|erp.ProductionOrderTest#closureWritesOffLossesThenReturnsTheRest
 integration|erp.ProductionOrderTest#competingCancellationsOfASaleReleaseItsReserveOnce
@@ -532,9 +543,16 @@ integration|erp.ProductionOrderTest#shiftDashboardTracesReceivedKitsToTheirOrder
 integration|erp.ProductionOrderTest#simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce
 integration|erp.ProductionOrderTest#stageLossLeavesTheStepAndAppearsInTheReportHistory
 integration|erp.ProductionOrderTest#stageTotalsPreserveEveryPieceAtTheCeilings
+integration|erp.ProductionOrderTest#theAdministratorCorrectsTheTimeOfAReport
+integration|erp.ProductionOrderTest#theClockCountsOnlyTheShiftsOfTheStageSector
+integration|erp.ProductionOrderTest#theMostRecentCorrectionReplacesTheMeasuredMinutes
 integration|erp.ProductionOrderTest#thePartnerDoesOneStepOfThePieceAndTheOrderNeverGoesAboveTheLot
+integration|erp.ProductionOrderTest#theReportClosesItsOwnStartAndRecordsTheClockMinutes
+integration|erp.ProductionOrderTest#theStageTimeColumnsAcceptTheApiBefore
 integration|erp.ProductionOrderTest#theSummaryPendingIsTheSumOfEachLotPending
+integration|erp.ProductionOrderTest#theWorkedTimeComesBackInTheExecutionAndInTheHistory
 integration|erp.ProductionOrderTest#validatesPartialShipmentsDatesQuantitiesAndConflictingRetries
+integration|erp.ProductionOrderTest#withoutAStartTheReportNeedsTheTypedTime
 integration|erp.ProductivityFlowTest#aLateReportBelongsToThePlantDay
 integration|erp.ProductivityFlowTest#aReportBeforeTheScheduleIsFlagged
 integration|erp.ProductivityFlowTest#aReversedReportLeavesTheCount
@@ -589,6 +607,7 @@ integration|erp.StockTest#rejectsIncompatibleReservationsWithoutHoldingMaterial
 integration|erp.StockTest#serializesCompetingFirstMovements
 integration|erp.StockTest#serializesReservationAndReversalOfTheSameStock
 integration|erp.StockTest#thePriceInUseIsShownOnlyWithTheCostsField
+integration|erp.SubproductOrderFlowTest#aSubproductMadeOfAnotherIsProducedFromTheStockOfTheFirst
 integration|erp.SubproductOrderFlowTest#closingTheSubproductOrderRecordsTheCalculatedCost
 integration|erp.SubproductOrderFlowTest#eachStepOfTheSubproductOrderAsksOnlyForItsOwnMaterial
 integration|erp.SubproductOrderFlowTest#readySubproductExcessEntersThroughTheCheck
@@ -600,14 +619,15 @@ integration|erp.SubproductOrderFlowTest#theSubproductOrderOpenedFromTheShortageC
 integration|erp.SubproductOrderFlowTest#theSubproductSheetOpensAnOrderThatProducesTheSubproduct
 integration|erp.SubproductOrderFlowTest#theYieldOfTheRawMaterialReservesAndConsumesTheExactFraction
 integration|erp.SubproductSheetFlowTest#aRawMaterialIsRecordedByItsYield
-integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotReclassified
-integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet
+integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductBecomesASubproductWithItsOwnSheet
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInTheCatalog
 integration|erp.SubproductSheetFlowTest#aSubproductReclassifiedAsRawKeepsItsSheetStoredButUnused
 integration|erp.SubproductSheetFlowTest#aSubproductSheetIsDraftedEditedAndPublishedOnce
 integration|erp.SubproductSheetFlowTest#aSubproductSheetPublishesOnlyWithTheSectorOfEachStep
 integration|erp.SubproductSheetFlowTest#aSubproductSheetTakesTwoPlacesAndFourInTheQuantityPerUnit
-integration|erp.SubproductSheetFlowTest#onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct
+integration|erp.SubproductSheetFlowTest#anOldProductSheetProducesAnInputOfASubproductButClosesNoCycle
+integration|erp.SubproductSheetFlowTest#onlyASheetThatClosesACycleIsRefused
+integration|erp.SubproductSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoTheSubproduct
 integration|erp.SubproductSheetFlowTest#purchasesTakeOnlyRawMaterials
 integration|erp.SubproductSheetFlowTest#theCompositionIsTheLastPublishedSubproductSheet
 integration|erp.SubproductSheetFlowTest#theProductSheetRoutesDoNotShowASubproductSheet
@@ -618,6 +638,7 @@ integration|erp.TeamScheduleFlowTest#aPastDateReplacesTheScheduleFromThereOn
 integration|erp.TeamScheduleFlowTest#aRemovedSectorLeavesTheHours
 integration|erp.TeamScheduleFlowTest#aRemovedTeamKeepsThePastHoursAndStopsToday
 integration|erp.TeamScheduleFlowTest#aRepeatedCreationNeedsTheSameSchedule
+integration|erp.TeamScheduleFlowTest#aShiftWithoutTheBreakStartIsRefusedAndOneWithItReadsBackEqual
 integration|erp.TeamScheduleFlowTest#anInvalidScheduleIsRefusedWithTheReason
 integration|erp.TeamScheduleFlowTest#anotherSectorKeepsThePastHoursInTheOldOne
 integration|erp.TeamScheduleFlowTest#theHistoryRecordsTheScheduleChange
@@ -669,7 +690,7 @@ integration|erp.UserAdministrationTest#theDirectoryReadsEveryTeamWithItsRightsAn
 integration|erp.UserAdministrationTest#theEmailForPasswordRecoveryIsSavedChangedAndCleared
 integration|erp.UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing
 integration|erp.VersionRemovalFlowTest#aPublishedItemNobodyUsesIsRemovedWhole
-integration|erp.VersionRemovalFlowTest#aVersionThatUsesAMaterialTurnedSubproductDoesNotReturn
+integration|erp.VersionRemovalFlowTest#aSubproductVersionThatWouldCloseACycleDoesNotReturn
 integration|erp.VersionRemovalFlowTest#aVersionThatWouldCloseACycleDoesNotReturn
 integration|erp.VersionRemovalFlowTest#aVersionWithoutOrdersLeavesTheDatabaseAndItsNumberDoesNotReturn
 integration|erp.VersionRemovalFlowTest#anOrderKeepsItsRemovedVersionFromReleaseToClosure
@@ -1103,7 +1124,7 @@ ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a conta ao la
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a ficha do subproduto abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a unidade do subproduto sai em palavras no rendimento; a de plural incerto, pelo código
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > começa com uma matéria-prima em branco e sem etapas
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > começa com um insumo em branco e sem etapas
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > envia a quantidade como número JSON exato e o tempo nos parâmetros da etapa
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > o rendimento grava as unidades que 1 unidade rende, sem quantidade, e recusa o vazio
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > recusa quantidade fora do formato antes de enviar
@@ -1160,17 +1181,19 @@ ui|tests/engineering-part.test.tsx#o rascunho da peça com mais de duas casas re
 ui|tests/engineering-part.test.tsx#o rendimento é inteiro de 1 ao teto do servidor: fora dele o campo fica marcado e nada sai
 ui|tests/engineering-part.test.tsx#quem não publica fichas vê os produtos desatualizados sem o botão
 ui|tests/engineering-subproduct.test.tsx#a ficha aberta de um rascunho salvo avisa de quando ele é e o que já veio preenchido
-ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva só matéria-prima, as etapas com tempo e sem material, e grava rascunho e publicação
+ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva os insumos, as etapas com tempo e sem material, e grava rascunho e publicação
 ui|tests/engineering-subproduct.test.tsx#a ficha em branco não fala de rascunho
-ui|tests/engineering-subproduct.test.tsx#a matéria-prima do subproduto escolhe a etapa em que é consumida
-ui|tests/engineering-subproduct.test.tsx#a matéria-prima por Rendimento diz quantas placas 1 unidade rende
 ui|tests/engineering-subproduct.test.tsx#a versão publicada diz o ciclo digitado ao lado dos minutos por unidade
 ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
 ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra o rendimento como foi digitado
+ui|tests/engineering-subproduct.test.tsx#o insumo do subproduto escolhe a etapa em que é consumido
+ui|tests/engineering-subproduct.test.tsx#o insumo por Rendimento diz quantas placas 1 unidade rende
+ui|tests/engineering-subproduct.test.tsx#o insumo que falta é cadastrado no meio da ficha, que continua como estava
 ui|tests/engineering-subproduct.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
 ui|tests/engineering-subproduct.test.tsx#o rascunho só com itens que saíram do cadastro avisa sem a lista
 ui|tests/engineering-subproduct.test.tsx#o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a da ficha
 ui|tests/engineering-subproduct.test.tsx#quem não abre Custos não consulta o custo calculado
+ui|tests/engineering-subproduct.test.tsx#um subproduto entra como insumo de outro, menos nele mesmo
 ui|tests/entry-form.test.tsx#a nova tentativa apaga a mensagem da anterior enquanto grava: só fica a da última ação
 ui|tests/entry-form.test.tsx#a recusa do limite do campo diz o que falta ou o que cabe; sem violação, não há recusa
 ui|tests/entry-form.test.tsx#a área guarda a confirmação quando a última ação tira o formulário da tela
@@ -1312,6 +1335,7 @@ ui|tests/material-totals.test.tsx#a OS de intermediário liberada mostra o por u
 ui|tests/material-totals.test.tsx#a OS mostra a baixa automática e o ajuste em separado
 ui|tests/material-totals.test.tsx#o material com falta mostra o reservado e a falta que resta
 ui|tests/new-unit-dialog.test.tsx#Esc tira o foco do ⓘ da família, e as outras teclas não
+ui|tests/new-unit-dialog.test.tsx#a dica da família vale para a matéria-prima e para o subproduto
 ui|tests/new-unit-dialog.test.tsx#no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma
 ui|tests/new-unit-dialog.test.tsx#o erro do servidor fica na janela e Cancelar fecha sem escolher unidade
 ui|tests/outsourcing.test.tsx#a busca recusada mostra o motivo do servidor junto do campo, e Terceiros fica de pé
@@ -1767,6 +1791,7 @@ unit|erp.CostRollupTest#aMissingPriceLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#aMissingRateLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#aPartCostsItsShareOfTheSubproductAtTheCalculatedCost
 unit|erp.CostRollupTest#aRawMaterialOfThePartEntersAtItsPrice
+unit|erp.CostRollupTest#aSubproductMadeOfAnotherCostsEveryLevelBelow
 unit|erp.CostRollupTest#anIndeterminateSubproductLeavesThePartIndeterminate
 unit|erp.CostRollupTest#laborIsTheMinutesAtTheStageRate
 unit|erp.CostRollupTest#theCostKeepsFullPrecisionUntilTheOutput
@@ -1774,6 +1799,7 @@ unit|erp.CostRollupTest#theKitPricesASubproductByItsCalculatedCost
 unit|erp.CostRollupTest#thePaintedPlateCostsFortyFourReaisAndTenCents
 unit|erp.CostRollupTest#thePriceMethodIsTheSimulationOne
 unit|erp.CostRollupTest#theSubproductGoesUpWithFullPrecision
+unit|erp.CostRollupTest#whatIsMissingBelowGoesUpEveryLevelOnce
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
 unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
 unit|erp.CostRulesTest#approvedExcessLowersTheFinalUnitCost
@@ -1813,7 +1839,6 @@ unit|erp.EconomyTest#theLineCostIsTheAverageWeightedByTheActual
 unit|erp.EconomyTest#theQuantityDifferenceDecidesTheSide
 unit|erp.EconomyTest#uncostedMaterialShowsQuantitiesOnly
 unit|erp.EconomyTest#withoutCostsPermissionThereIsNoMoney
-unit|erp.EngineeringRulesTest#aRawMaterialOfAPublishedSubproductIsNotReclassified
 unit|erp.EngineeringRulesTest#aRemovedAuthorKeepsTheRecordedName
 unit|erp.EngineeringRulesTest#aRepeatedCodeIsAConflict
 unit|erp.EngineeringRulesTest#aSheetNamesItsReferencesAndThePickChecksTheKind
@@ -2067,8 +2092,8 @@ unit|erp.ReadinessTest#notReadyWithAFailedMigration
 unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
 unit|erp.ReadinessTest#readyOnlyWithMigrationsAndDirectory
 unit|erp.RemovalTest#aNewOrderRefusesARemovedVersion
-unit|erp.RemovalTest#aVersionThatWouldMakeASubproductOfASubproductDoesNotReturn
 unit|erp.RemovalTest#oneOfTwoVersionsCanGoEvenWhenTheSheetIsUsed
+unit|erp.RemovalTest#onlyAnItemThatHasSheetsNowLosesAVersion
 unit|erp.RemovalTest#theAuditSaysWhetherTheVersionWasKeptForTheOrders
 unit|erp.RemovalTest#theOnlyVersionUsedInOtherSheetsStays
 unit|erp.RemovalTest#thePreviousVersionReturnsOnlyWhenTheNewestLeaves
@@ -2132,6 +2157,7 @@ unit|erp.SaleOutcomeTest#priceAndCostStayWithinTheUnitPriceCap
 unit|erp.SaleOutcomeTest#theProductFixedFeeReplacesTheChannelOne
 unit|erp.SaleOutcomeTest#whoDoesNotSeeTheChannelRatesGetsNoFees
 unit|erp.SheetTest#aPieceWithoutRouteFollowsItsPartSheet
+unit|erp.SheetTest#aSubproductIsNotMadeOfWhatItGoesInto
 unit|erp.SheetTest#acceptsOrderedStepsAndPositiveQuantities
 unit|erp.SheetTest#anIncompleteMaterialParameterIsRefusedByValidateAndNeverBreaksReferences
 unit|erp.SheetTest#legacyStageMinutesStillCount
@@ -2147,7 +2173,6 @@ unit|erp.SheetTest#sameMaterialInTwoStepsAndTheProductListIsSummed
 unit|erp.SheetTest#sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines
 unit|erp.SheetTest#stepMaterialsJoinReferencesAndTheCycleCheck
 unit|erp.SheetTest#theMaterialOfTheSheetTakesFourPlaces
-unit|erp.SheetTest#theOutputIsNotARawMaterialOfAPublishedSubproduct
 unit|erp.SheetTest#timeParametersAddToTheStageEachByItsCycle
 unit|erp.SheetTest#whatIsTypedInTheSheetTakesAtMostTwoPlaces
 unit|erp.StageProjectionTest#aPartialReporterReportsOnlyInItsSectors
@@ -2204,11 +2229,11 @@ unit|erp.StockPartsRulesTest#stockPartsCutLessAndJoinTheNextStep
 unit|erp.StockPartsRulesTest#targetFollowsTheDestinationRoute
 unit|erp.SubproductSheetTest#aRawMaterialHasAQuantityOrAYield
 unit|erp.SubproductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
+unit|erp.SubproductSheetTest#aSubproductIsMadeOfRawMaterialsAndOtherSubproducts
 unit|erp.SubproductSheetTest#aSubproductNeedsARawMaterialAndAStep
 unit|erp.SubproductSheetTest#eachRawMaterialIsConsumedInTheStepMarkedForIt
 unit|erp.SubproductSheetTest#eachStageHasTheMinutesOfOneUnit
 unit|erp.SubproductSheetTest#onlyAClassifiedSubproductHasASubproductSheet
-unit|erp.SubproductSheetTest#onlyRawMaterialsGoIntoASubproduct
 unit|erp.SubproductSheetTest#thePaintedPlateNamesItsReferencesAndMinutes
 unit|erp.SubproductSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
 unit|erp.SubproductSheetTest#thePublishedSubproductReadsAsAProductionSheet

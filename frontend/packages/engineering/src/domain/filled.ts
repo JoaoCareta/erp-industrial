@@ -12,16 +12,8 @@ const route = (steps: RouteStep[]) => steps.map((step) => step.name).join(", ");
 const blocks = (filled: Record<string, string>): Filled =>
   Object.entries(filled).flatMap(([label, text]) => (text ? { label, names: text } : []));
 
-export const filledSubproduct = ({ lines, steps }: EditableSubproduct, all: Catalog): Filled =>
-  blocks({
-    "Matérias-primas": names(
-      all.material,
-      lines.map((l) => l.materialId),
-    ),
-    Etapas: route(steps),
-  });
-
-export const filledPart = ({ lines, route: { steps } }: EditablePart, all: Catalog): Filled =>
+/** A ficha do subproduto e a da peça trazem os mesmos dois blocos. */
+const filledInputs = (lines: { materialId: string }[], steps: RouteStep[], all: Catalog): Filled =>
   blocks({
     Insumos: names(
       all.material,
@@ -29,6 +21,12 @@ export const filledPart = ({ lines, route: { steps } }: EditablePart, all: Catal
     ),
     Etapas: route(steps),
   });
+
+export const filledSubproduct = ({ lines, steps }: EditableSubproduct, all: Catalog): Filled =>
+  filledInputs(lines, steps, all);
+
+export const filledPart = ({ lines, route: { steps } }: EditablePart, all: Catalog): Filled =>
+  filledInputs(lines, steps, all);
 
 export const filledProduct = ({ lines, productSteps }: EditableSheet, all: Catalog): Filled =>
   blocks({

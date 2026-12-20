@@ -65,6 +65,9 @@ object SheetLimits {
     val NUMBER = BigDecimal("100000")
 }
 
+/** A recusa da ficha, de produto ou de subproduto, que leva o material que ela produz. */
+internal const val SELF_CONSUMING = "A ficha não pode consumir o material que ela mesma produz"
+
 /**
  * Composição do produto: peças, materiais, o destino opcional da produção e as etapas do produto inteiro (embalagem,
  * conferência), que valem uma vez por kit.
@@ -110,9 +113,7 @@ data class Sheet(
         ensure(productSteps.size <= SheetLimits.STEPS) { "Roteiro do produto: use até ${SheetLimits.STEPS} etapas" }
         RouteRules.validate(productSteps, "Roteiro do produto")
         val totals = materialTotals()
-        ensure(output == null || totals.none { it.materialId == output.materialId }) {
-            "A ficha não pode consumir o material que ela mesma produz"
-        }
+        ensure(output == null || totals.none { it.materialId == output.materialId }) { SELF_CONSUMING }
         ensure(consumption().groupBy { it.materialId }.values.all { lines -> lines.distinctBy { it.unitId }.size == 1 }) {
             "Use a mesma unidade em todas as linhas de um material"
         }
@@ -161,25 +162,19 @@ object Composition {
         sheet: Sheet,
         uses: Map<UUID, Set<UUID>>,
         inputs: Set<UUID> = sheet.materialTotals().map { it.materialId }.toSet(),
-    ) {
-        val output = sheet.output?.materialId ?: return
+    ) = requireAcyclic(sheet.output?.materialId, inputs, uses)
+
+    /**
+     * A ficha que produz [output] com os [inputs], a do produto com destino ou a do subproduto (ADR 0027): nenhum insumo é feito,
+     * direta ou indiretamente, com o que ela produz. Sem [output] (a ficha de kit), nada a conferir.
+     */
+    fun requireAcyclic(output: UUID?, inputs: Set<UUID>, uses: Map<UUID, Set<UUID>>) {
         val seen = mutableSetOf<UUID>()
-        val pending = ArrayDeque(listOf(output))
+        val pending = ArrayDeque(listOfNotNull(output))
         while (pending.isNotEmpty()) {
             val material = pending.removeFirst()
             if (material in inputs) conflict("A ficha forma um ciclo com outra ficha publicada")
             if (seen.add(material)) pending.addAll(uses[material].orEmpty())
-        }
-    }
-
-    /**
-     * A saída da ficha vira subproduto; a matéria-prima da ficha publicada de um subproduto ([inSubproductSheet]) não pode
-     * sê-lo, porque não existe subproduto de subproduto (composição, decisão 3). A ficha de kit, sem saída, nem pergunta.
-     */
-    fun requireOutputNotRaw(sheet: Sheet, inSubproductSheet: (UUID) -> Boolean) {
-        val output = sheet.output?.materialId ?: return
-        ensureNoConflict(!inSubproductSheet(output)) {
-            "O material de saída entra na ficha publicada de um subproduto e não pode ser produzido por esta ficha"
         }
     }
 }

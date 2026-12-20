@@ -24,21 +24,14 @@ object Removal {
     fun returning(version: Int, current: List<Int>): Int? = current.filter { it != version }.maxOrNull()?.takeIf { it < version }
 
     /**
-     * A ficha de subproduto que volta a valer ([sheet], a [returning]) passa pela regra de quem publica: não existe subproduto de
-     * subproduto (composição, decisão 3), e uma matéria-prima dela pode ter virado subproduto ([subproducts]) enquanto a versão
-     * que sai valia.
+     * O cadastro de que se exclui uma versão. O subproduto que voltou a matéria-prima guarda a ficha sem uso, e nenhuma versão dela
+     * sai: a que voltaria a valer não passaria pela conferência de ciclo (ADR 0027).
      */
-    fun requireRawInputs(version: Int, returning: Int, sheet: SubproductSnapshot, subproducts: Set<UUID>) {
-        val code = sheet.materials.map { it.material }.firstOrNull { it.id in subproducts }?.value?.code
-        ensureNoConflict(code == null) {
-            "Sem a V$version volta a valer a V$returning, que usa $code como matéria-prima, e $code agora é um subproduto. " +
-                "Publique outra versão antes de excluir a V$version"
-        }
-    }
+    fun owner(item: Item): Item = if (item.kind == Kind.MATERIAL) item.asSubproduct() else item
 
     /**
-     * A ficha de produto que volta a valer (a [returning]) passa pela mesma conferência de quem publica ([check]): as outras
-     * fichas podem ter mudado enquanto a versão que sai valia. A recusa diz o que ela tem.
+     * A ficha de produto ou de subproduto que volta a valer (a [returning]) passa pela mesma conferência de quem publica
+     * ([check]): as outras fichas podem ter mudado enquanto a versão que sai valia. A recusa diz o que ela tem.
      */
     fun requirePublishable(version: Int, returning: Int, check: () -> Unit) = try {
         check()
