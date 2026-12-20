@@ -30,7 +30,7 @@ import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.util.UUID
 
-/** Composição, Fase 2: a ficha do subproduto é feita só de matéria-prima e tem ao menos uma etapa. */
+/** Composição, Fase 2 e ADR 0027: a ficha do subproduto é feita de matérias-primas e de outros subprodutos e tem ao menos uma etapa. */
 @Tag("unit")
 class SubproductSheetTest {
     private val category = Item(UUID.randomUUID(), Kind.CATEGORY, ItemInput("MAD", "Madeira"))
@@ -53,8 +53,7 @@ class SubproductSheetTest {
 
     private fun problem(sheet: SubproductSheet) = assertThrows<DomainError.Invalid> { sheet.validate() }.message
 
-    private fun snapshot(sheet: SubproductSheet, items: Map<UUID, Item> = found, subproducts: Set<UUID> = setOf(painted.id)) =
-        SubproductSnapshot.of(painted, sheet, items, subproducts)
+    private fun snapshot(sheet: SubproductSheet, items: Map<UUID, Item> = found) = SubproductSnapshot.of(painted, sheet, items)
 
     /** ADR 0021: na OS do subproduto há uma peça só, com os minutos por unidade de cada etapa. */
     @Test fun eachStageHasTheMinutesOfOneUnit() {
@@ -92,12 +91,12 @@ class SubproductSheetTest {
     @Test fun aRawMaterialHasAQuantityOrAYield() {
         fun with(line: SubproductMaterial) = sheet.copy(materials = listOf(line(raw, "1"), line))
         val yields = line(paint, "1").copy(perUnit = null, unitsYielded = 270)
-        val either = "Matéria-prima 2: informe a quantidade por unidade ou o rendimento"
+        val either = "Insumo 2: informe a quantidade por unidade ou o rendimento"
         for (bad in listOf(yields.copy(perUnit = BigDecimal.ONE), yields.copy(unitsYielded = null))) {
             assertEquals(either, problem(with(bad)))
         }
         for (units in listOf(0, 100_001)) {
-            assertEquals("Matéria-prima 2: o rendimento vai de 1 a 100000 unidades", problem(with(yields.copy(unitsYielded = units))))
+            assertEquals("Insumo 2: o rendimento vai de 1 a 100000 unidades", problem(with(yields.copy(unitsYielded = units))))
         }
         for (units in listOf(1, 270, 100_000)) with(yields.copy(unitsYielded = units)).validate()
         assertEquals(with(yields), with(yields).typed())
@@ -135,7 +134,7 @@ class SubproductSheetTest {
     }
 
     @Test fun aSubproductNeedsARawMaterialAndAStep() {
-        assertEquals("Inclua uma matéria-prima", problem(sheet.copy(materials = emptyList())))
+        assertEquals("Inclua um insumo", problem(sheet.copy(materials = emptyList())))
         val steps = "Inclua de 1 a ${SheetLimits.STEPS} etapas"
         assertEquals(steps, problem(sheet.copy(steps = emptyList(), stageMinutes = emptyMap())))
         val many = (1..SheetLimits.STEPS).map { RouteStep("Etapa $it") }
@@ -144,20 +143,20 @@ class SubproductSheetTest {
     }
 
     @Test fun aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock() {
-        assertEquals("Matéria-prima repetida", problem(sheet.copy(materials = sheet.materials + line(raw, "2"))))
+        assertEquals("Insumo repetido", problem(sheet.copy(materials = sheet.materials + line(raw, "2"))))
         for (value in listOf("0.000001", "999999999999.999999")) {
             sheet.copy(materials = listOf(line(raw, "1"), line(paint, value))).validate()
         }
         for (value in listOf("0", "-1", "0.0000001", "1000000000000")) {
             assertEquals(
-                "Matéria-prima 2: informe uma quantidade positiva com até 12 inteiros e quatro casas decimais",
+                "Insumo 2: informe uma quantidade positiva com até 12 inteiros e quatro casas decimais",
                 problem(sheet.copy(materials = listOf(line(raw, "1"), line(paint, value)))),
             )
         }
         val lines = (1..SheetLimits.LINES).map { SubproductMaterial(UUID.randomUUID(), plate.id, BigDecimal.ONE) }
         sheet.copy(materials = lines).validate()
         val more = lines + SubproductMaterial(UUID.randomUUID(), plate.id, BigDecimal.ONE)
-        assertEquals("Use no máximo ${SheetLimits.LINES} matérias-primas na ficha", problem(sheet.copy(materials = more)))
+        assertEquals("Use no máximo ${SheetLimits.LINES} insumos na ficha", problem(sheet.copy(materials = more)))
     }
 
     @Test fun theStepsFollowTheRouteRules() {
@@ -185,27 +184,33 @@ class SubproductSheetTest {
         assertEquals(listOf(MaterialNames(raw, plate, category), MaterialNames(paint, liter, category)), copy.materials)
     }
 
-    @Test fun onlyRawMaterialsGoIntoASubproduct() {
-        val only = "O subproduto é feito só de matéria-prima"
-        val flagged = sheet.copy(materials = listOf(line(raw, "1"), line(painted, "1")))
-        assertEquals(only, assertThrows<DomainError.Invalid> { snapshot(flagged) }.message)
-        // A saída publicada de uma ficha antiga também é subproduto, mesmo sem a classificação no cadastro.
-        assertEquals(only, assertThrows<DomainError.Invalid> { snapshot(sheet, subproducts = setOf(painted.id, paint.id)) }.message)
-        val withPart = sheet.copy(materials = listOf(SubproductMaterial(part.id, plate.id, BigDecimal.ONE)))
-        assertEquals(only, assertThrows<DomainError.Invalid> { snapshot(withPart) }.message)
-        val unknown = sheet.copy(materials = listOf(SubproductMaterial(UUID.randomUUID(), plate.id, BigDecimal.ONE)))
-        assertEquals("Cadastro ausente: material", assertThrows<DomainError.NotFound> { snapshot(unknown) }.message)
+    /**
+     * ADR 0027: o subproduto leva matéria-prima e outro subproduto, com quantidade ou rendimento, na etapa marcada. A peça não
+     * entra, e ele não leva a si mesmo; o ciclo por outra ficha é da publicação ([Composition.requireAcyclic]).
+     */
+    @Test fun aSubproductIsMadeOfRawMaterialsAndOtherSubproducts() {
+        val green = material("PVP", "Placa verde pintada", plate, subproduct = true)
+        val layered = sheet.copy(materials = listOf(line(painted, "1"), line(paint, "0.1")))
+        val copy = SubproductSnapshot.of(green, layered, found + (green.id to green))
+        assertEquals(listOf(painted, paint), copy.materials.map { it.material })
+        assertEquals(listOf(painted.id, paint.id), copy.production(1, "PL").materials.map { it.materialId })
+        val itself = assertThrows<DomainError.Invalid> { snapshot(sheet.copy(materials = listOf(line(raw, "1"), line(painted, "1")))) }
+        assertEquals("A ficha não pode consumir o material que ela mesma produz", itself.message)
+        for (other in listOf(part.id, UUID.randomUUID())) {
+            val unknown = sheet.copy(materials = listOf(SubproductMaterial(other, plate.id, BigDecimal.ONE)))
+            assertEquals("Cadastro ausente: material", assertThrows<DomainError.NotFound> { snapshot(unknown) }.message)
+        }
         assertThrows<DomainError.Invalid> { snapshot(sheet.copy(steps = emptyList(), stageMinutes = emptyMap())) }
     }
 
     @Test fun theUnitIsTheRegisteredOneAndEverythingIsActive() {
         val wrong = sheet.copy(materials = listOf(line(raw, "1"), SubproductMaterial(paint.id, plate.id, BigDecimal.ONE)))
-        assertEquals("Matéria-prima 2: confira a unidade", assertThrows<DomainError.Invalid> { snapshot(wrong) }.message)
+        assertEquals("Insumo 2: confira a unidade", assertThrows<DomainError.Invalid> { snapshot(wrong) }.message)
         fun inactive(item: Item) = found + (item.id to item.copy(value = item.value.copy(active = false)))
         assertEquals("Cadastro inativo: TB", assertThrows<DomainError.Invalid> { snapshot(sheet, inactive(paint)) }.message)
         assertEquals("Cadastro inativo: L", assertThrows<DomainError.Invalid> { snapshot(sheet, inactive(liter)) }.message)
         val stopped = painted.copy(value = painted.value.copy(active = false))
-        val error = assertThrows<DomainError.Invalid> { SubproductSnapshot.of(stopped, sheet, found, setOf(painted.id)) }
+        val error = assertThrows<DomainError.Invalid> { SubproductSnapshot.of(stopped, sheet, found) }
         assertEquals("Cadastro inativo: PBP", error.message)
     }
 
@@ -241,7 +246,7 @@ class SubproductSheetTest {
         )
         assertEquals(inputs, snapshot(marked).production(1, "PL").pieces.single().inputs)
         assertEquals(
-            "Matéria-prima 2: em Consumido em, escolha uma etapa do roteiro",
+            "Insumo 2: em Consumido em, escolha uma etapa do roteiro",
             problem(marked.copy(materials = listOf(line(raw, "1"), line(paint, "0.15").copy(step = "Corte")))),
         )
     }

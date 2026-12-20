@@ -47,6 +47,9 @@ abstract class ItemSheetService<S, P>(
     /** A cópia que [sheet] publicaria no cadastro [owner], conferida com os cadastros de hoje. */
     protected abstract fun snapshot(group: GroupId, owner: UUID, sheet: S): P
 
+    /** A ficha [sheet] do cadastro [owner] entre as outras publicadas; a da peça não tem regra que dependa delas. */
+    protected open fun requireComposable(group: GroupId, owner: UUID, sheet: S) = Unit
+
     private fun lockDraft(owner: UUID, id: UUID) = drafts.lockDraft(owner, id) ?: notFound("Rascunho ausente")
 
     @Transactional
@@ -82,6 +85,7 @@ abstract class ItemSheetService<S, P>(
         sheets.publishedVersion(id)?.let { return it }
         Routing.requireSectors(steps(draft.sheet), Routing.knownSector(sectors.sectors(plant)))
         val snapshot = snapshot(group, owner, draft.sheet)
+        requireComposable(group, owner, draft.sheet)
         val version = sheets.nextVersion(owner)
         drafts.publish(owner, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
         events.publishEvent(CatalogChanged(group))
@@ -105,13 +109,13 @@ abstract class ItemSheetService<S, P>(
     }
 }
 
-/** Ficha do subproduto (composição, decisão 3): só o material classificado como subproduto, feito só de matéria-prima. */
+/** Ficha do subproduto: só o material classificado como subproduto, feito de matérias-primas e de outros subprodutos (ADR 0027). */
 @Service
 class SubproductSheetService(
     sheets: SheetRepository,
     subproducts: SubproductSheetRepository,
     private val catalog: CatalogService,
-    private val materials: MaterialReferenceRepository,
+    private val composition: SheetComposition,
     accounts: AccountNames,
     events: ApplicationEventPublisher,
     sectors: PlantSectors,
@@ -122,8 +126,10 @@ class SubproductSheetService(
 
     override fun snapshot(group: GroupId, owner: UUID, sheet: SubproductSheet): SubproductSnapshot {
         val found = catalog.cited(group, sheet.references() + owner)
-        return SubproductSnapshot.of(found[owner].asSubproduct(), sheet, found, materials.subproducts(group))
+        return SubproductSnapshot.of(found[owner].asSubproduct(), sheet, found)
     }
+
+    override fun requireComposable(group: GroupId, owner: UUID, sheet: SubproductSheet) = composition.require(group, owner, sheet)
 }
 
 /** Ficha da peça (composição, decisão 1): só o cadastro de peça, com matérias-primas e subprodutos como insumos. */

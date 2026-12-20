@@ -94,7 +94,7 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         version,
     ).firstOrNull()
 
-    private val storedRow = RowMapper { row, _ ->
+    protected val storedRow = RowMapper { row, _ ->
         StoredPublication(
             row.getObject("product_id", UUID::class.java),
             row.getInt("version"),
@@ -102,7 +102,7 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         )
     }
 
-    private val latest = "select p.product_id,p.version,p.body $current " +
+    protected val latest = "select p.product_id,p.version,p.body $current " +
         "and p.version=(select max(v.version) from current_publication v where v.product_id=p.product_id)"
 
     override fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>> = owners
@@ -147,6 +147,30 @@ class JdbcSubproductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
         },
         group.value,
     )
+
+    /**
+     * Os níveis vêm numa leitura só, recursiva: a ficha vigente de cada subproduto alcançado diz os próximos. O `union` sem
+     * repetição termina a leitura e traz cada subproduto uma vez.
+     */
+    override fun nested(group: GroupId, owners: Collection<UUID>): List<StoredPublication<SubproductSnapshot>> = owners
+        .chunked(IN_CHUNK)
+        .flatMap { chunk ->
+            db.query(
+                """with recursive reached(id) as (
+                    select i.id from item i where i.group_id=? and i.id in (${chunk.joinToString(",") { "?" }})
+                    union
+                    select m.id from reached r join item i on i.id=r.id and i.kind='material' and i.is_subproduct
+                        join current_publication p on p.product_id=i.id
+                            and p.version=(select max(v.version) from current_publication v where v.product_id=p.product_id)
+                        cross join json_table(p.body, '$.sheet.materials[*]' columns(material char($UUID_TEXT) path '$.materialId')) used
+                        join item m on m.id=used.material and m.group_id=i.group_id)
+                $latest and p.product_id in (select id from reached)""",
+                storedRow,
+                group.value,
+                *chunk.toTypedArray(),
+                group.value,
+            )
+        }.distinctBy { it.product }
 }
 
 /** Ficha da peça: `body.kind = "part"`, no cadastro de peça. */

@@ -2,11 +2,11 @@ import React, { useId } from "react";
 import { type ItemValue } from "../domain/catalog";
 
 const familyHelp =
-  "O Tipo já diz que o item é matéria-prima. Aqui você escolhe a família dele, como MDF, ferragens ou tintas. " +
+  "O Tipo já diz se o item é matéria-prima ou subproduto. Aqui você escolhe a família dele, como MDF, ferragens ou tintas. " +
   "As famílias são cadastradas em Tipo › Família do material.";
 
 /**
- * A família da matéria-prima (cadastro `category`). O rótulo fica separado do select para o ⓘ não entrar no nome
+ * A família da matéria-prima ou do subproduto (cadastro `category`). O rótulo fica separado do select para o ⓘ não entrar no nome
  * do campo; a explicação abre com o mouse, o toque ou o teclado, e Esc fecha.
  */
 export function FamilySelect({

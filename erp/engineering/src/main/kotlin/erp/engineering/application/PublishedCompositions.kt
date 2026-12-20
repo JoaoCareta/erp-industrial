@@ -36,6 +36,9 @@ class PublishedCompositions(
         subproducts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) } +
             parts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) }
 
+    override fun nested(group: GroupId, items: Set<UUID>): List<ItemComposition> =
+        subproducts.nested(group, items).map { it.snapshot.composition(it.product, it.version) }
+
     /**
      * Sem rascunho, a última ficha publicada do subproduto, da peça ou do produto. O rascunho do produto e o da peça são lidos
      * nas fichas deles; o de qualquer outro cadastro, na do subproduto, que recusa o que não é.

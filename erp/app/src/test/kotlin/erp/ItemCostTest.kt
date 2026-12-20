@@ -90,9 +90,9 @@ class ItemCostTest @Autowired constructor(
     )
 
     /** Publica a ficha da placa pintada; o rascunho seguinte fica salvo, sem publicar. */
-    private fun publish(): UUID {
-        val draft = sheets.create(GroupId(group), painted.id, sheet())
-        sheets.publish(GroupId(group), painted.id, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
+    private fun publish(subproduct: Item = painted, sheet: SubproductSheet = sheet()): UUID {
+        val draft = sheets.create(GroupId(group), subproduct.id, sheet)
+        sheets.publish(GroupId(group), subproduct.id, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
         return draft.id
     }
 
@@ -149,6 +149,32 @@ class ItemCostTest @Autowired constructor(
         }
         assertEquals("Confira o método de preço.", cost("method=media", status = 400)["error"].stringValue())
         assertEquals("Ficha publicada ausente.", cost("method=last", status = 404, item = raw.id)["error"].stringValue())
+    }
+
+    /**
+     * ADR 0027: a placa verde é feita da branca (R$ 49,10), de 0,10 L de tinta verde a R$ 60,00 e de 10 minutos de pintura, e
+     * custa R$ 60,10; a listrada, feita da verde, R$ 65,10. A ficha nova da branca muda o custo das de cima sem republicá-las. Sem
+     * ficha publicada, a branca vale o preço em uso de Compras, e sem preço o custo fica indeterminado.
+     */
+    @Test fun aSubproductMadeOfAnotherCostsEveryLevelBelow() {
+        val greenPaint = item(Kind.MATERIAL, "Tinta verde", liter)
+        val (green, striped) = listOf("Placa verde", "Placa listrada").map { item(Kind.MATERIAL, it, plate, subproduct = true) }
+        fun painting(vararg inputs: SubproductMaterial) = sheet().copy(materials = inputs.toList())
+        prices()
+        send("$units/purchases/prices/${greenPaint.id}", mapOf("unitPrice" to "60"))
+        publish(green, painting(line(painted, "1"), line(greenPaint, "0.10")))
+        publish(striped, painting(line(green, "1")))
+        fun total(item: Item) = cost("method=last", item = item.id)["cost"]
+        assertEquals("""[{"gap":"price","name":"Placa branca pintada"}]""", total(striped)["missing"].toString())
+        send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
+        assertEquals("55.00", total(green)["total"].stringValue())
+        publish()
+        assertEquals(listOf("49.10", "6.00"), total(green)["inputs"].values().map { it["amount"].stringValue() })
+        assertEquals(listOf("49.10", "60.10", "65.10"), listOf(painted, green, striped).map { total(it)["total"].stringValue() })
+        val average = materialCosts.average(GroupId(group), PlantId(plant), setOf(striped.id, raw.id))
+        assertEquals(mapOf(striped.id to "65.1", raw.id to "39.6"), average.mapValues { it.value.toString() })
+        publish(painted, sheet("0.25"))
+        assertEquals(listOf("52.10", "63.10", "68.10"), listOf(painted, green, striped).map { total(it)["total"].stringValue() })
     }
 
     /** O rascunho salvo mostra o custo antes de publicar; a ficha publicada continua com o custo dela. */

@@ -202,6 +202,23 @@ class SheetTest {
         Composition.requireAcyclic(sheet(d, a), mapOf(a to setOf(b), b to setOf(a)))
     }
 
+    /**
+     * ADR 0027: a ficha do subproduto passa pela mesma trava, porque ele pode levar outro subproduto. Com a ficha de C feita de B
+     * e a de B feita de A, a de A não leva nem B nem C; a matéria-prima, e o subproduto que não leva A, entram.
+     */
+    @Test fun aSubproductIsNotMadeOfWhatItGoesInto() {
+        val (a, b, c, raw) = List(4) { UUID.randomUUID() }
+        val feeds = mapOf(a to setOf(b), b to setOf(c), raw to setOf(a, b))
+        Composition.requireAcyclic(a, setOf(raw), feeds)
+        Composition.requireAcyclic(c, setOf(a, b, raw), feeds)
+        for (input in listOf(b, c)) {
+            val refused = assertThrows(erp.shared.kernel.DomainError.Conflict::class.java) {
+                Composition.requireAcyclic(a, setOf(raw, input), feeds)
+            }
+            assertEquals("A ficha forma um ciclo com outra ficha publicada", refused.message)
+        }
+    }
+
     private fun time(minutes: String) = StepParameter(ParameterKind.TIME, "Tempo", minutes = minutes.toBigDecimal())
 
     private fun consumes(material: UUID, quantity: String, unit: UUID = UUID.nameUUIDFromBytes("un".toByteArray())) =
@@ -359,25 +376,5 @@ class SheetTest {
         }
         assertEquals("Escolha o setor da etapa Embalagem", product.message)
         sheet.requireSectors { true }
-    }
-
-    /**
-     * Composição, lacuna da Fase 2: a saída da ficha vira subproduto, e a matéria-prima da ficha publicada de um subproduto
-     * não pode sê-lo. A ficha de kit, sem saída, nem pergunta.
-     */
-    @Test fun theOutputIsNotARawMaterialOfAPublishedSubproduct() {
-        val (raw, cut) = List(2) { UUID.randomUUID() }
-        val asked = mutableListOf<UUID>()
-        val used = { id: UUID -> (id == raw).also { asked += id } }
-        fun producing(output: UUID) = Sheet(listOf(wheel), emptyList(), StockOutput(output, UUID.randomUUID()))
-        Composition.requireOutputNotRaw(Sheet(listOf(wheel), emptyList()), used)
-        assertEquals(emptyList<UUID>(), asked)
-        Composition.requireOutputNotRaw(producing(cut), used)
-        val refused = assertThrows(erp.shared.kernel.DomainError.Conflict::class.java) {
-            Composition.requireOutputNotRaw(producing(raw), used)
-        }
-        val message = "O material de saída entra na ficha publicada de um subproduto e não pode ser produzido por esta ficha"
-        assertEquals(message, refused.message)
-        assertEquals(listOf(cut, raw), asked)
     }
 }

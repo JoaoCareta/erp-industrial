@@ -68,7 +68,7 @@ class ItemSheetStepsTest {
         assertEquals(0, 10.toBigDecimal().compareTo(sheet.minutesPerUnit().getValue("Pintura")))
         val refused =
             assertThrows<DomainError.Invalid> { sheet.copy(steps = listOf(RouteStep("Pintura", "pintura", listOf(paint)))).validate() }
-        assertEquals("Subproduto: a etapa Pintura não leva material; use a matéria-prima da ficha", refused.message)
+        assertEquals("Subproduto: a etapa Pintura não leva material; use o insumo com Consumido em", refused.message)
     }
 
     /** D4: os tempos da etapa somam, o do ciclo (57 ÷ 66) e o por peça, com o minuto antigo da etapa (9). */

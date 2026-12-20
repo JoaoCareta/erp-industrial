@@ -32,7 +32,7 @@ const editor: EditableSubproduct = {
 const sent = (sheet: EditableSubproduct) => JSON.parse(toJson(toSubproductSheet(sheet))) as unknown;
 
 describe("ficha do subproduto no editor", () => {
-  test("começa com uma matéria-prima em branco e sem etapas", () => {
+  test("começa com um insumo em branco e sem etapas", () => {
     expect(firstSubproduct()).toEqual({
       lines: [{ key: 1, materialId: "", unitId: "", perUnit: "1", step: "", yields: false }],
       steps: [],
@@ -68,7 +68,7 @@ describe("ficha do subproduto no editor", () => {
         { ...line, key: 2, perUnit },
       ];
       expect(() => toSubproductSheet({ ...editor, lines })).toThrow(
-        "Matéria-prima 2: informe a quantidade por unidade com até 12 dígitos inteiros e 4 casas decimais.",
+        "Insumo 2: informe a quantidade por unidade com até 12 dígitos inteiros e 4 casas decimais.",
       );
     }
   });
@@ -82,7 +82,7 @@ describe("ficha do subproduto no editor", () => {
     const stored = { ...saved, materials: [{ ...saved.materials[0], perUnit: null }] };
     expect(editSubproduct(stored).lines).toEqual([{ ...line, perUnit: "" }]);
     expect(() => toSubproductSheet({ ...editor, lines: [{ ...line, unitsYielded: undefined }] })).toThrow(
-      "Matéria-prima 1: informe quantas unidades do subproduto 1 unidade rende, de 1 a 100.000.",
+      "Insumo 1: informe quantas unidades do subproduto 1 unidade rende, de 1 a 100.000.",
     );
   });
 

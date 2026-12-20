@@ -107,7 +107,7 @@ interface ProductionCatalog {
 
 /**
  * Insumo da ficha publicada de um item, por unidade dele, na unidade do cadastro do insumo, com os nomes da publicação: a
- * matéria-prima do subproduto ou, na peça, a matéria-prima ou o subproduto (o rendimento vem como a fração cheia de uma peça).
+ * matéria-prima ou o subproduto que entra no subproduto ou na peça (o rendimento vem como a fração cheia de uma peça).
  * No kit, a peça pela ficha dela também é uma linha, sem unidade ([unitId] e [unitCode] nulos), pela quantidade por kit.
  */
 data class CompositionInput(
@@ -120,7 +120,7 @@ data class CompositionInput(
 )
 
 /**
- * A ficha de um item: as matérias-primas e os minutos em cada etapa, tudo por unidade do item; [version] nula no rascunho. No
+ * A ficha de um item: os insumos e os minutos em cada etapa, tudo por unidade do item; [version] nula no rascunho. No
  * kit feito de peças, [parts] traz a ficha de cada peça congelada na versão do produto, e a linha dela em [inputs] não tem unidade.
  */
 data class ItemComposition(
@@ -135,6 +135,12 @@ data class ItemComposition(
 interface CompositionCatalog {
     /** A última versão publicada da ficha de cada subproduto e de cada peça entre [items], em lotes; o resto fica de fora. */
     fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition>
+
+    /**
+     * A última versão publicada da ficha de cada subproduto entre [items] e de cada subproduto que elas levam, direta ou
+     * indiretamente (ADR 0027), para o custo subir nível a nível; o resto fica de fora.
+     */
+    fun nested(group: GroupId, items: Set<UUID>): List<ItemComposition>
 
     /**
      * A ficha de [item] para o custo dele: a última versão publicada ou, com [draft], o rascunho salvo, conferido com os

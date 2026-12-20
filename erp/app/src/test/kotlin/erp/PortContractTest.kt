@@ -279,6 +279,7 @@ class PortContractTest @Autowired constructor(
         val part = catalog.save(group, Kind.PART, ItemInput("PECA-${UUID.randomUUID().toString().take(8)}", "Peça sem ficha"), null).id
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, emptySet()))
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(UUID.randomUUID(), part)))
+        assertEquals(emptyList<Any>(), compositions.nested(group, emptySet()) + compositions.nested(group, setOf(UUID.randomUUID(), part)))
         // O custo do rascunho salvo: sem o rascunho, ausente; o item que não é subproduto, peça nem produto não tem ficha.
         val missing = assertThrows<DomainError.NotFound> { compositions.composition(group, UUID.randomUUID(), UUID.randomUUID()) }
         assertEquals("Cadastro ausente: subproduto", missing.message)

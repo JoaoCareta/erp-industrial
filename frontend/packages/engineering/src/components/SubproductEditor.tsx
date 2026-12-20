@@ -1,6 +1,6 @@
 import React from "react";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
-import { itemsOf, type Catalog, type Kind } from "../domain/catalog";
+import type { Catalog, Item, Kind } from "../domain/catalog";
 import type { Words } from "../domain/cycle";
 import { blankSubproductLine, materialStep, type EditableSubproduct, type SubproductLine } from "../domain/subproduct";
 import "../engineering.css";
@@ -9,6 +9,8 @@ import { RouteEditor } from "./RouteEditor";
 
 type Props = {
   sheet: EditableSubproduct;
+  /** O subproduto da ficha, que não entra nela mesma. */
+  subproduct: string;
   /** A unidade do subproduto em palavras, para o rendimento: `placa`, `placas`. */
   words: Words;
   all: Catalog;
@@ -17,6 +19,7 @@ type Props = {
 };
 type LineProps = Pick<Props, "all" | "words" | "onCatalog"> & {
   line: SubproductLine;
+  items: Item[];
   steps: EditableSubproduct["steps"];
   legend: string;
   replace: (line: SubproductLine) => void;
@@ -24,21 +27,21 @@ type LineProps = Pick<Props, "all" | "words" | "onCatalog"> & {
 };
 
 /**
- * Uma matéria-prima do subproduto: só matéria-prima entra, nunca outro subproduto. Com o roteiro, ela diz a etapa que a
- * consome (dia na fábrica, A2-25).
+ * Um insumo do subproduto: matéria-prima ou outro subproduto (ADR 0027). Com o roteiro, ele diz a etapa que o consome (dia na
+ * fábrica, A2-25).
  */
-function MaterialFields({ line, steps, legend, all, words, replace, remove, onCatalog }: Readonly<LineProps>) {
+function MaterialFields({ line, items, steps, legend, all, words, replace, remove, onCatalog }: Readonly<LineProps>) {
   return (
     <fieldset>
       <legend>{legend}</legend>
       <ItemSearch
-        label="Matéria-prima do subproduto"
-        items={itemsOf(all, "material")}
+        label="Insumo do subproduto"
+        items={items}
         id={line.materialId}
         choose={(id) =>
           replace({ ...line, materialId: id, unitId: all.material.find((m) => m.id === id)?.value.unitId ?? "" })
         }
-        create={{ label: "Cadastrar matéria-prima", open: () => onCatalog("material") }}
+        create={{ label: "Cadastrar material", open: () => onCatalog("material") }}
       />
       <MaterialAmount
         line={line}
@@ -59,16 +62,17 @@ function MaterialFields({ line, steps, legend, all, words, replace, remove, onCa
         </label>
       )}
       <button type="button" className="sheet-line-remove" onClick={remove}>
-        Remover matéria-prima
+        Remover insumo
       </button>
     </fieldset>
   );
 }
 
-/** Campos da ficha do subproduto: matérias-primas e etapas com setor e tempo, tudo por unidade do subproduto. */
-export function SubproductEditor({ sheet, words, all, change, onCatalog }: Readonly<Props>) {
+/** Campos da ficha do subproduto: insumos e etapas com setor e tempo, tudo por unidade do subproduto. */
+export function SubproductEditor({ sheet, subproduct, words, all, change, onCatalog }: Readonly<Props>) {
   const replace = (next: SubproductLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === next.key ? next : line)) });
+  const items = all.material.filter((m) => m.id !== subproduct);
   return (
     <>
       <h3>Composição do subproduto</h3>
@@ -77,8 +81,9 @@ export function SubproductEditor({ sheet, words, all, change, onCatalog }: Reado
         <MaterialFields
           key={line.key}
           line={line}
+          items={items}
           steps={sheet.steps}
-          legend={"Matéria-prima " + (index + 1)}
+          legend={"Insumo " + (index + 1)}
           all={all}
           words={words}
           replace={replace}
@@ -93,7 +98,7 @@ export function SubproductEditor({ sheet, words, all, change, onCatalog }: Reado
           change({ ...sheet, lines: [...sheet.lines, blankSubproductLine((sheet.lines.at(-1)?.key ?? 0) + 1)] })
         }
       >
-        <span aria-hidden="true">+ </span>Adicionar matéria-prima
+        <span aria-hidden="true">+ </span>Adicionar insumo
       </button>
       <RouteEditor
         title="Etapas do subproduto"

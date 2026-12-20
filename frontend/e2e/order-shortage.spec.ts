@@ -10,6 +10,15 @@ import { plant, prepareVillage } from "./village";
 const missing = "50 CX de Caixa 29x18x11";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+/** Os dois botões têm respiro entre si, lado a lado ou um sobre o outro: colados, um clique pega o errado. */
+async function expectApart(page: Page, first: string, second: string) {
+  const gap = async () => {
+    const [a, b] = [await button(page, first).boundingBox(), await button(page, second).boundingBox()];
+    return a && b ? Math.max(b.x - a.x - a.width, b.y - a.y - a.height) : null;
+  };
+  await expect.poll(gap, { message: first + " × " + second }).toBeGreaterThanOrEqual(8);
+}
+
 async function chooseLot(page: Page, productId: string) {
   await button(page, "Ordens de produção").click();
   await button(page, "Nova OS").click();
@@ -45,11 +54,14 @@ test("liberar mesmo assim a OS de 200 Vilas reserva as 150 caixas e mostra a fal
   const orderNumber = "OS-" + String((await created.json()).number).padStart(4, "0");
   await button(page, "Ordens de produção").click();
   await page.getByRole("button", { name: new RegExp(orderNumber + "\\b") }).click();
+  await expectApart(page, "Voltar para ordens", "Imprimir OS");
   await button(page, "Liberar OS").click();
   await button(page, "Confirmar liberação").click();
   await expect(page.getByRole("alert")).toContainText("Faltam " + missing);
   await expect(page.getByText("Rascunho", { exact: true })).toBeVisible();
+  await expectApart(page, "Liberar mesmo assim", "Confirmar liberação");
   await button(page, "Liberar mesmo assim").click();
+  await expectApart(page, "Confirmar liberação com falta", "Confirmar liberação");
   await button(page, "Confirmar liberação com falta").click();
   await expect(page.getByText("Liberada", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Liberada com falta: " + missing + ".", { exact: true })).toBeVisible();

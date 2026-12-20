@@ -44,3 +44,10 @@ test("Esc tira o foco do ⓘ da família, e as outras teclas não", () => {
   fireEvent.keyDown(info, { key: "Escape" });
   expect(document.activeElement).not.toBe(info);
 });
+
+test("a dica da família vale para a matéria-prima e para o subproduto", () => {
+  render(<FamilySelect options={null} value={blankValue()} set={vi.fn()} />);
+  expect(screen.getByRole("tooltip", { hidden: true }).textContent).toContain(
+    "O Tipo já diz se o item é matéria-prima ou subproduto.",
+  );
+});

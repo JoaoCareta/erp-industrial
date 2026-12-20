@@ -77,7 +77,7 @@ class CatalogService(
     /**
      * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
      * conferir o estoque, então nenhuma conta abre com a unidade antiga enquanto a nova é gravada. A trava do catálogo do
-     * grupo vem antes, como na publicação: a matéria-prima não vira subproduto enquanto a ficha de um subproduto a publica.
+     * grupo vem antes, como na publicação: o cadastro não muda enquanto uma ficha que o cita é publicada.
      */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
@@ -87,7 +87,6 @@ class CatalogService(
         val references = found(group, listOfNotNull(input.categoryId, input.unitId))
         CatalogRules.validate(kind, input) { id, type -> CatalogRules.pick(references, id, type) }
         CatalogRules.requireUnitKept(kind, current, input) { stocked.stocked(it) }
-        CatalogRules.requireRawKept(current, input) { materials.inSubproductSheet(group, it) }
         val saved = get(group, write(group, existing, kind, CatalogRules.normalized(input)), kind)
         if (photo != null) photos.replace(saved.id, content)
         events.publishEvent(CatalogChanged(group))

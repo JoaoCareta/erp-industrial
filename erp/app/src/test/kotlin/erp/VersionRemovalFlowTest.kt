@@ -105,10 +105,13 @@ class VersionRemovalFlowTest @Autowired constructor(
         return parts.publish(group, support.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
-    private fun publishPainted(perUnit: String): Int {
-        val sheet = SubproductSheet(listOf(SubproductMaterial(raw.id, plate.id, perUnit.toBigDecimal())), listOf(RouteStep("Pintura")))
-        val draft = subproducts.create(group, painted.id, sheet)
-        return subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
+    private fun publishPainted(perUnit: String): Int = publishSubproduct(painted, raw, perUnit)
+
+    /** Publica a ficha de [subproduct], feita só de [input]. */
+    private fun publishSubproduct(subproduct: Item, input: Item, perUnit: String = "1"): Int {
+        val sheet = SubproductSheet(listOf(SubproductMaterial(input.id, plate.id, perUnit.toBigDecimal())), listOf(RouteStep("Pintura")))
+        val draft = subproducts.create(group, subproduct.id, sheet)
+        return subproducts.publish(group, subproduct.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     private fun order(version: Int): String = "production-orders/${UUID.randomUUID()}".also {
@@ -212,22 +215,26 @@ class VersionRemovalFlowTest @Autowired constructor(
         assertEquals(2, publishSupport("0.2"))
     }
 
-    /** Revisão de 15/12/2026: a V1 usa a placa crua, que virou subproduto enquanto a V2 valia; excluir a V2 a traria de volta. */
-    @Test fun aVersionThatUsesAMaterialTurnedSubproductDoesNotReturn() {
+    /**
+     * ADR 0027: a V1 da placa pintada é feita da placa crua, que virou subproduto feito da pintada enquanto a V2 valia; excluir a V2
+     * traria a V1 de volta e fecharia o ciclo. O subproduto que voltou a matéria-prima guarda a ficha, e nenhuma versão dela sai.
+     */
+    @Test fun aSubproductVersionThatWouldCloseACycleDoesNotReturn() {
         publishPainted("1")
-        val other = item(Kind.MATERIAL, "Chapa branca", plate)
-        val sheet = SubproductSheet(listOf(SubproductMaterial(other.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Pintura")))
-        val draft = subproducts.create(group, painted.id, sheet)
-        subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
+        val board = item(Kind.MATERIAL, "Chapa branca", plate)
+        publishSubproduct(painted, board)
         catalog.save(group, Kind.MATERIAL, raw.value.copy(isSubproduct = true), raw.id)
-        val code = raw.value.code
-        assertEquals(
-            "Sem a V2 volta a valer a V1, que usa $code como matéria-prima, e $code agora é um subproduto. " +
-                "Publique outra versão antes de excluir a V2.",
-            refusal("subproducts/${painted.id}/versions/2"),
-        )
-        remove("subproducts/${painted.id}/versions/1")
+        publishSubproduct(raw, painted)
+        val refusal =
+            "Sem a V2 volta a valer a V1, que hoje não poderia ser publicada. A ficha forma um ciclo com outra ficha publicada. " +
+                "Publique outra versão antes de excluir a V2."
+        assertEquals(refusal, refusal("subproducts/${painted.id}/versions/2"))
+        catalog.save(group, Kind.MATERIAL, painted.value.copy(isSubproduct = false), painted.id)
+        assertEquals("Cadastro ausente: subproduto.", refusal("subproducts/${painted.id}/versions/2", 404))
+        catalog.save(group, Kind.MATERIAL, painted.value, painted.id)
+        publishSubproduct(raw, board)
         remove("subproducts/${painted.id}/versions/2")
+        assertEquals("[1]", get("subproducts/${painted.id}/versions").toString())
     }
 
     /** O mesmo na ficha antiga de produto, que produz material de estoque: a V1 fecharia um ciclo com a ficha de outro produto. */

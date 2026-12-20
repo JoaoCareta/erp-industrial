@@ -46,13 +46,13 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   await select("Subproduto").selectOption(painted);
   const choose = async (index: number, code: string, name: string) => {
     await page
-      .getByLabel("Matéria-prima do subproduto", { exact: true })
+      .getByLabel("Insumo do subproduto", { exact: true })
       .nth(index)
       .fill(code + "-" + suffix);
     await page.getByRole("button", { name: code + "-" + suffix + " · " + name + " " + suffix, exact: true }).click();
   };
   await choose(0, "MDF", "Placa crua");
-  await page.getByRole("button", { name: "Adicionar matéria-prima" }).click();
+  await page.getByRole("button", { name: "Adicionar insumo" }).click();
   await choose(1, "TB", "Tinta branca");
   await page.getByLabel("Quantidade por unidade", { exact: true }).nth(1).fill("0.15");
   await page.getByLabel("Nova etapa", { exact: true }).fill(step);

@@ -20,9 +20,9 @@ import java.math.RoundingMode
 import java.util.UUID
 
 /**
- * Matéria-prima do subproduto, na unidade de referência do cadastro dela: a quantidade por unidade do subproduto ou o
- * rendimento (1 GL rende [unitsYielded] = 270 placas). O rendimento não tem "sai de": a OS leva a fração exata, e não a
- * unidade inteira. [step] é a etapa em que ela é consumida ("Consumido em", dia na fábrica, A2-25); sem ela, a primeira.
+ * Insumo do subproduto, matéria-prima ou outro subproduto, na unidade de referência do cadastro dele: a quantidade por unidade
+ * do subproduto ou o rendimento (1 GL rende [unitsYielded] = 270 placas). O rendimento não tem "sai de": a OS leva a fração
+ * exata, e não a unidade inteira. [step] é a etapa em que ele é consumido ("Consumido em", dia na fábrica, A2-25); sem ela, a primeira.
  */
 data class SubproductMaterial(
     val materialId: UUID,
@@ -33,7 +33,7 @@ data class SubproductMaterial(
 ) {
     /** Quanto vai numa unidade do subproduto, com a precisão cheia: só a saída arredonda. */
     fun consumed(): BigDecimal = unitsYielded?.let { BigDecimal.ONE.divide(it.toBigDecimal(), MathContext.DECIMAL128) }
-        ?: checkNotNull(perUnit) { "Matéria-prima sem quantidade por unidade" }
+        ?: checkNotNull(perUnit) { "Insumo sem quantidade por unidade" }
 
     /** Quantidade por unidade ou rendimento, um dos dois. [line] é o nome da linha nas recusas. */
     internal fun validate(line: String) {
@@ -46,8 +46,9 @@ data class SubproductMaterial(
 }
 
 /**
- * Ficha do subproduto: as matérias-primas por unidade e as etapas que a fábrica faz para produzi-lo, com os minutos por
- * unidade em cada uma. O subproduto é feito só de matéria-prima e tem ao menos uma etapa (decisão 3 da composição).
+ * Ficha do subproduto: os insumos por unidade e as etapas que a fábrica faz para produzi-lo, com os minutos por unidade em cada
+ * uma. O subproduto é feito de matérias-primas e de outros subprodutos, em quantos níveis forem (ADR 0027), e tem ao menos uma
+ * etapa.
  */
 data class SubproductSheet(
     val materials: List<SubproductMaterial>,
@@ -60,16 +61,16 @@ data class SubproductSheet(
     fun minutesPerUnit(): Map<String, BigDecimal> = steps.associate { it.name to (stageMinutes[it.name] ?: BigDecimal.ZERO) + it.minutes() }
 
     fun validate() {
-        ensure(materials.isNotEmpty()) { "Inclua uma matéria-prima" }
-        ensure(materials.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} matérias-primas na ficha" }
-        ensure(materials.distinctBy { it.materialId }.size == materials.size) { "Matéria-prima repetida" }
-        materials.forEachIndexed { index, line -> line.validate("Matéria-prima ${index + 1}") }
+        ensure(materials.isNotEmpty()) { "Inclua um insumo" }
+        ensure(materials.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} insumos na ficha" }
+        ensure(materials.distinctBy { it.materialId }.size == materials.size) { "Insumo repetido" }
+        materials.forEachIndexed { index, line -> line.validate("Insumo ${index + 1}") }
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }
         requireRoute("Subproduto", steps, stageMinutes)
-        requireNoStepMaterial("Subproduto", steps, "use a matéria-prima da ficha")
+        requireNoStepMaterial("Subproduto", steps, "use o insumo com Consumido em")
         materials.forEachIndexed { index, line ->
             ensure(line.step == null || steps.any { it.name == line.step }) {
-                "Matéria-prima ${index + 1}: em Consumido em, escolha uma etapa do roteiro"
+                "Insumo ${index + 1}: em Consumido em, escolha uma etapa do roteiro"
             }
         }
     }
@@ -118,15 +119,14 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
 
     companion object {
         /**
-         * Valida a ficha contra os cadastros já lidos ([found]) e monta a cópia. [subproducts] são os materiais classificados
-         * como subproduto ou publicados como saída de uma ficha: nenhum deles entra, porque não há subproduto de subproduto.
+         * Valida a ficha contra os cadastros já lidos ([found]) e monta a cópia. Peça e produto não são insumo, nem o próprio
+         * subproduto; o ciclo por outras fichas é conferido ao publicar ([Composition.requireAcyclic]).
          */
-        fun of(subproduct: Item, sheet: SubproductSheet, found: Map<UUID, Item>, subproducts: Set<UUID>): SubproductSnapshot {
+        fun of(subproduct: Item, sheet: SubproductSheet, found: Map<UUID, Item>): SubproductSnapshot {
             sheet.validate()
+            ensure(sheet.materials.none { it.materialId == subproduct.id }) { SELF_CONSUMING }
             val materials = sheet.materials.mapIndexed { index, line ->
-                val material = found[line.materialId] ?: CatalogRules.missing(Kind.MATERIAL)
-                ensure(material.kind == Kind.MATERIAL && material.id !in subproducts) { "O subproduto é feito só de matéria-prima" }
-                MaterialNames.of("Matéria-prima ${index + 1}", line.materialId, line.unitId) { id, kind ->
+                MaterialNames.of("Insumo ${index + 1}", line.materialId, line.unitId) { id, kind ->
                     CatalogRules.pick(found, id, kind)
                 }
             }

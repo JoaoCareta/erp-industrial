@@ -237,6 +237,31 @@ class CommandRacesTest @Autowired constructor(
         assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
     }
 
+    /**
+     * ADR 0027: duas telas publicam ao mesmo tempo, uma a placa verde feita da branca e a outra a branca feita da verde. A trava do
+     * catálogo deixa uma passar; a outra já vê a ficha da primeira e recebe 409. Sem a trava, as duas passariam e o ciclo nasceria.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication")
+    fun twoPublicationsNeverCloseACycle() {
+        db.update("insert into sector(plant_id,id,name) values(?,'pintura','Pintura')", plant)
+        val family = item(Kind.CATEGORY, "Madeira")
+        val (white, green) = listOf("Placa branca", "Placa verde").map {
+            val input = ItemInput(UUID.randomUUID().toString(), it, categoryId = family, unitId = unit, isSubproduct = true)
+            catalog.save(GroupId(group), Kind.MATERIAL, input, null).id
+        }
+        val publications = listOf(white to green, green to white).map { (subproduct, input) ->
+            val drafts = "$unitPath/subproducts/$subproduct"
+            val sheet = SubproductSheet(listOf(SubproductMaterial(input, unit, BigDecimal.ONE)), listOf(RouteStep("Pintura")))
+            assertEquals(200, race(posting("$drafts/drafts", sheet)).single())
+            val draft = get("$drafts/draft")["draft"]["id"].stringValue()
+            posting("$drafts/drafts/$draft/publication", mapOf("revision" to 1))
+        }
+        assertEquals(listOf(200, 409), race(*publications.toTypedArray()))
+        assertEquals(1, count("select count(*) from publication where product_id in (?,?)", white, green))
+    }
+
     /** Composição, 3.2: a ficha da peça corre como a do subproduto, e a trava do catálogo barra excluir o insumo citado. */
     @Test
     @Tag("concurrency")

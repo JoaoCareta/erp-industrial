@@ -47,7 +47,7 @@ test("a tinta por rendimento custa e reserva a fração exata, e o rascunho reab
   };
   const choose = async (index: number, code: string, name: string) => {
     await page
-      .getByLabel("Matéria-prima do subproduto", { exact: true })
+      .getByLabel("Insumo do subproduto", { exact: true })
       .nth(index)
       .fill(code + "-" + suffix);
     await button(code + "-" + suffix + " · " + name + " " + suffix).click();
@@ -57,9 +57,9 @@ test("a tinta por rendimento custa e reserva a fração exata, e o rascunho reab
   await expect(page.getByRole("heading", { name: "Composição do subproduto" })).toBeVisible();
   await expect(notice).toHaveCount(0);
   await choose(0, "CRU", "Placa crua");
-  await button("Adicionar matéria-prima").click();
+  await button("Adicionar insumo").click();
   await choose(1, "LATEX", "Tinta látex");
-  const paint = page.getByRole("group", { name: "Matéria-prima 2", exact: true });
+  const paint = page.getByRole("group", { name: "Insumo 2", exact: true });
   await paint.getByRole("radio", { name: "Rendimento", exact: true }).check();
   await paint.getByLabel("1 GL rende", { exact: true }).fill("270");
   await expect(paint.getByText("placas", { exact: true })).toBeVisible();
@@ -74,7 +74,7 @@ test("a tinta por rendimento custa e reserva a fração exata, e o rascunho reab
   await openSheet();
   await expect(notice).toContainText("Esta ficha é um rascunho salvo em ");
   await expect(notice.getByRole("listitem")).toHaveText([
-    "Matérias-primas: Placa crua " + suffix + ", Tinta látex " + suffix,
+    "Insumos: Placa crua " + suffix + ", Tinta látex " + suffix,
     "Etapas: " + step,
   ]);
   await expect(paint.getByLabel("1 GL rende", { exact: true })).toHaveValue("270");
