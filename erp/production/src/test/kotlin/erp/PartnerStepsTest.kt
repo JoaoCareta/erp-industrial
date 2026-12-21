@@ -127,7 +127,7 @@ class PartnerStepsTest {
         assertEquals(2L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, emptyList(), finished = 5))
         assertEquals(0L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, emptyList(), finished = 0))
         val third = assertThrows<DomainError.Conflict> { ReceiptPolicy.acceptsKits(loose, 3, null, 3, { 0 }, false) { 2 } }
-        val kept = "A conferência passa do que a última etapa do roteiro concluiu e não foi ao terceiro: ela tem 2 kits para conferir"
+        val kept = "A conferência passa do que a última etapa do roteiro concluiu e não foi ao terceiro: ela tem 2 unidades para conferir"
         assertEquals(kept, third.message)
         val id = UUID.randomUUID()
         assertEquals(emptyList<StepTotal>(), PartnerWork.progress(mapOf(id to listOf(kit))))

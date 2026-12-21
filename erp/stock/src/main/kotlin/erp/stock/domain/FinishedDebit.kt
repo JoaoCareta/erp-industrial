@@ -12,12 +12,12 @@ object FinishedDebit {
 
     fun dispatched(debited: Boolean) = ensureNoConflict(debited) { "Saldo físico comprometido pela recontagem" }
 
-    fun cancelled(debited: Boolean) = ensureNoConflict(debited) { "A reserva de kits é menor que a venda cancelada" }
+    fun cancelled(debited: Boolean) = ensureNoConflict(debited) { "A reserva de unidades é menor que a venda cancelada" }
 
-    fun returned(debited: Boolean) = ensureNoConflict(debited) { "A devolução passa dos kits vendidos" }
+    fun returned(debited: Boolean) = ensureNoConflict(debited) { "A devolução passa das unidades vendidas" }
 
     fun inspectionReversed(debited: Boolean) =
-        ensureNoConflict(debited) { "Os kits aproveitáveis da inspeção já saíram do disponível de acabados" }
+        ensureNoConflict(debited) { "As unidades aproveitáveis da inspeção já saíram do disponível de acabados" }
 
     fun withdrawn(debited: Boolean) = ensureNoConflict(debited) { "Saldo de acabados insuficiente" }
 

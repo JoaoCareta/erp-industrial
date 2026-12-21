@@ -238,7 +238,7 @@ object RoutingProgress {
         val after = reports.map { if (it.requestId == report) it.copy(reversed = true) else it }
         val covered = balances(order, after).flatten().all { it.available >= 0 && it.excessAvailable >= 0 }
         ensureNoConflict(covered && unchecked(finished(order, after) + readyExcess(order, after)) >= 0) {
-            (if (target.pieceIndex == order.pieces.size) "Os kits" else "As peças") + " deste apontamento já seguiram no roteiro"
+            (if (target.pieceIndex == order.pieces.size) "As unidades" else "As peças") + " deste apontamento já seguiram no roteiro"
         }
         val newer = reports.takeWhile { it.requestId != report }
         ensureNoConflict(newer.none { !it.reversed && it.pieceIndex == target.pieceIndex && it.stepIndex == target.stepIndex }) {
@@ -260,13 +260,13 @@ object RoutingProgress {
             report.stepIndex == (order.pieces.getOrNull(report.pieceIndex)?.steps ?: order.productSteps).lastIndex
         // O apontamento só de excedente não termina kit: não segura o estorno.
         ensureNoConflict(newer.none { !it.reversed && it.quantity > 0 && last(it) }) {
-            "Estorne antes o apontamento mais recente que terminou kits"
+            "Estorne antes o apontamento mais recente que terminou unidades"
         }
         if (order.pieces.indices.none { StockParts.ready(order, it) > 0 }) return
         val paid = target.consumption.associate { it.materialId to it.quantity.value }
         val undone = MaterialUse.direct(order, kits.first, kits.second)
         ensureNoConflict(undone.all { (material, boxes) -> (paid[material] ?: BigDecimal.ZERO) >= boxes }) {
-            "As peças prontas do estoque já completaram kits com este apontamento"
+            "As peças prontas do estoque já completaram unidades com este apontamento"
         }
     }
 

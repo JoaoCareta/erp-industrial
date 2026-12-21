@@ -220,7 +220,7 @@ class SalesService(
         sales.cancel(plant, id, on, actor)
         // O histórico de acessos não lê o catálogo: o alvo leva o produto e o canal (dia na fábrica, R1-10).
         val target = "$plant/$id/${auditSegment(catalog.product(group, sale.productId).name)}/${auditSegment(sale.channel)}"
-        operations.record(actor, AuditedOperation.SALE_CANCEL, target, "${sale.quantity} kits em $on")
+        operations.record(actor, AuditedOperation.SALE_CANCEL, target, "${sale.quantity} unidades em $on")
         events.publishEvent(SaleCancelled(plant, id))
         return sale(plant, id)
     }

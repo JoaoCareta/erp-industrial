@@ -15,7 +15,7 @@ object FinishedOpening {
     fun requireCorrectable(current: KitBalance, opening: Int) {
         val least = current.opening - (current.physical - current.reserved - current.disputed)
         ensureNoConflict(opening >= least) {
-            "As vendas já comprometem $least ${if (least == 1L) "kit" else "kits"}: o saldo inicial correto é de no mínimo $least"
+            "As vendas já comprometem $least ${if (least == 1L) "unidade" else "unidades"}: o saldo inicial correto é de no mínimo $least"
         }
     }
 

@@ -117,7 +117,7 @@ object PermissionCatalog {
             Permission.ORDERS_OPEN to "Consultar",
             Permission.ORDERS_CREATE to "Criar OS",
             Permission.ORDERS_RELEASE to "Liberar OS",
-            Permission.ORDERS_RECEIVE to "Conferir kits",
+            Permission.ORDERS_RECEIVE to "Conferir produtos",
             Permission.ORDERS_CORRECT to "Corrigir conferência",
             Permission.ORDERS_CLOSE to "Encerrar OS",
         ),

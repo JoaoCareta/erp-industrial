@@ -1653,7 +1653,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(0, get(receipts)["stock"].intValue())
         put("$committedSale/dispatches/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "quantity" to 29), 409)
         assertEquals(
-            "Para conciliar, o saldo do produto precisa cobrir 2 kits e cobre 1: falta 1 kit.",
+            "Para conciliar, o saldo do produto precisa cobrir 2 unidades e cobre 1: falta 1 unidade.",
             put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"), 409)["error"].stringValue(),
         )
         assertEquals("0", put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))["missing"].asText())
@@ -2240,7 +2240,7 @@ class ProductionOrderTest @Autowired constructor(
             String::class.java,
             "%/$id/%",
         )
-        assertEquals(listOf("1 kits"), cancelled)
+        assertEquals(listOf("1 unidades"), cancelled)
         // Uma OS liberada de outro produto não aparece entre as escolhas; outra versão do mesmo produto também não.
         val foreign = UUID.randomUUID()
         put("$base/$foreign", command(10) + ("productId" to other))
@@ -2552,7 +2552,7 @@ class ProductionOrderTest @Autowired constructor(
         // Dia na fábrica, R1-10: o cancelamento diz o produto e o canal no alvo do histórico de acessos.
         val audited = "$plant/${cancelled.substringAfterLast('/')}"
         assertEquals(
-            listOf("$audited/Carrinho de madeira/WhatsApp" to "10 kits em 2026-11-23"),
+            listOf("$audited/Carrinho de madeira/WhatsApp" to "10 unidades em 2026-11-23"),
             db.queryForList("select target,reason from access_audit where action='sales.cancel' and target like ?", "$audited/%")
                 .map { it["target"] to it["reason"] },
         )
@@ -2591,11 +2591,11 @@ class ProductionOrderTest @Autowired constructor(
         put("/api/units/$plant/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
         val factory = PlantId(plant)
         val cancel = assertThrows<DomainError.Conflict> { transactions.execute { finished.cancelSale(factory, product, 1) } }
-        assertEquals("A reserva de kits é menor que a venda cancelada", cancel.message)
+        assertEquals("A reserva de unidades é menor que a venda cancelada", cancel.message)
         val inspect = assertThrows<DomainError.Conflict> { transactions.execute { finished.inspectReturn(factory, product, 1) } }
-        assertEquals("A devolução passa dos kits vendidos", inspect.message)
+        assertEquals("A devolução passa das unidades vendidas", inspect.message)
         val reverse = assertThrows<DomainError.Conflict> { transactions.execute { finished.reverseInspection(factory, product, 1) } }
-        assertEquals("Os kits aproveitáveis da inspeção já saíram do disponível de acabados", reverse.message)
+        assertEquals("As unidades aproveitáveis da inspeção já saíram do disponível de acabados", reverse.message)
         assertEquals(
             listOf(0L, 0L, 0L),
             db.queryForList("select sale_reserved,sold,sale_returned from finished_stock where plant_id=? and product_id=?", plant, product)
@@ -2673,7 +2673,7 @@ class ProductionOrderTest @Autowired constructor(
         put(dispatch, mapOf("date" to "2026-11-24", "quantity" to 5))
         val returned = mapOf("date" to "2026-11-25", "good" to 2, "damaged" to 1, "reason" to "Teste sem estorno")
         assertEquals(
-            "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física.",
+            "Nenhuma unidade foi estornada nesta expedição: reconheça o estorno comercial antes da inspeção física.",
             put("$dispatch/inspections/${UUID.randomUUID()}", returned, 409)["error"].asString(),
         )
         put("$dispatch/adjustments/${UUID.randomUUID()}", mapOf("date" to "2026-11-25", "quantity" to 3, "reason" to "Devolução"))
@@ -2714,7 +2714,7 @@ class ProductionOrderTest @Autowired constructor(
             ),
         )
         assertEquals(
-            "O estorno tira 3 kits aproveitáveis do estoque de acabados; disponível: 0 kits.",
+            "O estorno tira 3 unidades aproveitáveis do estoque de acabados; disponível: 0 unidades.",
             put("$dispatch/inspections/$right/reversals/${UUID.randomUUID()}", body, 409)["error"].asString(),
         )
         assertEquals(listOf(3), events.stream(SaleInspectionReversed::class.java).map { it.quantity }.toList())
@@ -2775,7 +2775,7 @@ class ProductionOrderTest @Autowired constructor(
         )
         val current = "/api/units/$plant/dashboard/current/outsourcing"
         val pending = get(current)["rows"].single()
-        assertEquals("kit", pending["unit"].stringValue())
+        assertEquals("produto", pending["unit"].stringValue())
         assertEquals(1, pending["openLots"].intValue())
         assertEquals(5, pending["pending"].intValue())
         assertEquals(shipment.substringAfterLast('/'), pending["lots"].single()["shipmentId"].stringValue())
