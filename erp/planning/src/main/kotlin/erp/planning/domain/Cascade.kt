@@ -1,11 +1,10 @@
 package erp.planning.domain
 
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.UUID
-
-private const val MATERIAL_SCALE = 2
 
 /**
  * Um item da cascata da quinzena: o que uma unidade dele leva de cada insumo ([inputs]), o livre de hoje, o que já está em
@@ -50,4 +49,4 @@ fun cascade(nodes: Collection<Node>): Map<UUID, Need> {
     return needs
 }
 
-private fun Node.round(value: BigDecimal): BigDecimal = value.setScale(if (whole) 0 else MATERIAL_SCALE, RoundingMode.CEILING)
+private fun Node.round(value: BigDecimal): BigDecimal = value.setScale(if (whole) 0 else Limits.TYPED_SCALE, RoundingMode.CEILING)

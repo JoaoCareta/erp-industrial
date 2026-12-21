@@ -2,6 +2,7 @@ package erp.planning.domain
 
 import erp.planning.api.DaySale
 import erp.planning.api.Direction
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
 import erp.stock.api.ItemUse
 import java.math.BigDecimal
@@ -17,7 +18,6 @@ const val FORTNIGHT_DAYS = 15
 
 /** Abaixo desta variação (em fração), a saída é "estável". */
 private val STEADY_BAND = BigDecimal("0.05")
-private const val RATE_SCALE = 6
 
 /** O dia do meio da reta (x̄ de 1..15) e Σ(x − x̄)². */
 private const val MID_DAY = 8
@@ -54,11 +54,11 @@ fun trend(series: List<Quantity>): Trend {
     val total = ys.fold(BigDecimal.ZERO, BigDecimal::add)
     val sxy = ys.zip(OFFSETS, BigDecimal::multiply).fold(BigDecimal.ZERO, BigDecimal::add)
     val forecast = (total + PACE_WEIGHT * sxy).max(BigDecimal.ZERO)
-    val change = if (total.signum() == 0) BigDecimal.ZERO else forecast.divide(total, RATE_SCALE, RoundingMode.HALF_UP) - BigDecimal.ONE
+    val change = if (total.signum() == 0) BigDecimal.ZERO else forecast.divide(total, Limits.LEDGER_SCALE, RoundingMode.HALF_UP) - BigDecimal.ONE
     return Trend(
         Quantity.of(total),
         Quantity.of(forecast),
-        Quantity.of(sxy.divide(SPREAD, RATE_SCALE, RoundingMode.HALF_UP)),
+        Quantity.of(sxy.divide(SPREAD, Limits.LEDGER_SCALE, RoundingMode.HALF_UP)),
         Quantity.of(change),
         direction(change),
     )
