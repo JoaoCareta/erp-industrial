@@ -31,7 +31,6 @@
   "177": ".github/workflows: verify.yml",
   "180": "Conceitos: FluentConfiguration",
   "181": "frontend/tsconfig.json: frontend/tsconfig.json",
-  "189": "erp/app: app/src/test/kotlin/erp/Recent",
   "193": "frontend/packages/stock: @erp/engineering@*",
   "194": "frontend/packages/planning: @erp/production@*",
   "195": ".github/workflows: name",

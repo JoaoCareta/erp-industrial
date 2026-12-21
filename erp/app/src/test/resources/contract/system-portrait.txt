@@ -209,6 +209,7 @@ bean|jdbcAccountNames|erp.access.adapters.persistence.JdbcAccountNames
 bean|jdbcAccountReader|erp.access.adapters.persistence.JdbcAccountReader
 bean|jdbcAccounts|erp.access.adapters.persistence.JdbcAccounts
 bean|jdbcAuditLog|erp.access.adapters.persistence.JdbcAuditLog
+bean|jdbcBundleAccounts|erp.stock.adapters.persistence.JdbcBundleAccounts
 bean|jdbcCatalogRepository|erp.engineering.adapters.persistence.JdbcCatalogRepository
 bean|jdbcCompositionReads|erp.engineering.adapters.persistence.JdbcCompositionReads
 bean|jdbcDashboard|erp.dashboard.adapters.persistence.JdbcDashboard
@@ -508,6 +509,9 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|33|V33__o
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|34|V34__engineering_remove_publication.sql|1489742139
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|35|V35__productivity_add_machines.sql|676964154
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|36|V36__production_add_stage_time.sql|1390828306
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|37|V37__engineering_item_bundle.sql|-1871440948
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|38|V38__stock_bundle_separation.sql|-1131780998
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|39|V39__production_order_bundle_lines.sql|1156154091
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -714,6 +718,7 @@ class|erp.costs.application.InternalCostLedger
 class|erp.costs.application.InternalCostRepository
 class|erp.costs.application.InternalCostService
 class|erp.costs.application.ItemCostService
+class|erp.costs.application.ItemCostService$Basis
 class|erp.costs.application.ProductionStageRates
 class|erp.costs.application.SalesChannelRepository
 class|erp.costs.application.SalesChannelService
@@ -825,6 +830,7 @@ class|erp.engineering.adapters.web.SheetController
 class|erp.engineering.adapters.web.SheetRemovalController
 class|erp.engineering.adapters.web.SubproductEditRequest
 class|erp.engineering.adapters.web.SubproductSheetController
+class|erp.engineering.api.BundledComposition
 class|erp.engineering.api.CatalogEntry
 class|erp.engineering.api.CatalogLookup
 class|erp.engineering.api.CompositionCatalog
@@ -835,6 +841,7 @@ class|erp.engineering.api.ItemPhoto
 class|erp.engineering.api.MaterialReference
 class|erp.engineering.api.ProductionCatalog
 class|erp.engineering.api.ProductionSheet
+class|erp.engineering.api.PublishedBundleLine
 class|erp.engineering.api.PublishedCut
 class|erp.engineering.api.PublishedInput
 class|erp.engineering.api.PublishedOutput
@@ -884,6 +891,7 @@ class|erp.engineering.application.StoredPhoto
 class|erp.engineering.application.StoredPublication
 class|erp.engineering.application.SubproductSheetRepository
 class|erp.engineering.application.SubproductSheetService
+class|erp.engineering.domain.BundleLine
 class|erp.engineering.domain.CatalogKt
 class|erp.engineering.domain.CatalogRules
 class|erp.engineering.domain.Composition
@@ -1037,6 +1045,7 @@ class|erp.production.adapters.persistence.ProductionRowsKt
 class|erp.production.adapters.persistence.ProductionRowsKt$list$lambda$0$$inlined$readValue$1
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$list$1
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$list$2
+class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$list$3
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$readValue$1
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$readValue$2
 class|erp.production.adapters.persistence.ProductionRowsKt$output$lambda$0$$inlined$readValue$1
@@ -1076,6 +1085,7 @@ class|erp.production.api.KitReceiving
 class|erp.production.api.MaterialCosts
 class|erp.production.api.MaterialProgress
 class|erp.production.api.MaterialShortage
+class|erp.production.api.OrderBundleLine
 class|erp.production.api.OrderMaterial
 class|erp.production.api.OrderOutput
 class|erp.production.api.OrderPiece
@@ -1441,7 +1451,9 @@ class|erp.shared.web.TrustedIssuers
 class|erp.shared.web.ValueJson
 class|erp.shared.web.ValueJsonKt
 class|erp.shared.web.WebKt
+class|erp.stock.adapters.persistence.JdbcBundleAccounts
 class|erp.stock.adapters.persistence.JdbcFinishedAccounts
+class|erp.stock.adapters.persistence.JdbcFinishedAccountsKt
 class|erp.stock.adapters.persistence.JdbcInternalLots
 class|erp.stock.adapters.persistence.JdbcMaterialAccounts
 class|erp.stock.adapters.persistence.JdbcMaterialWindows
@@ -1510,6 +1522,11 @@ class|erp.stock.api.StockedParts
 class|erp.stock.api.WaitingOrders
 class|erp.stock.api.WaitingReservation
 class|erp.stock.application.AssemblyStockService
+class|erp.stock.application.AssemblyStockService$move$1
+class|erp.stock.application.AssemblyStockService$move$2
+class|erp.stock.application.AssemblyStockService$move$3
+class|erp.stock.application.AssemblyStockService$move$4
+class|erp.stock.application.BundleAccounts
 class|erp.stock.application.FinishedAccounts
 class|erp.stock.application.FinishedStockService
 class|erp.stock.application.InternalLots
@@ -1547,6 +1564,9 @@ class|erp.stock.application.StockInventoryService
 class|erp.stock.application.UsedIn
 class|erp.stock.domain.Allocation
 class|erp.stock.domain.AllocationKt
+class|erp.stock.domain.BundleComponent
+class|erp.stock.domain.BundleShift
+class|erp.stock.domain.Bundles
 class|erp.stock.domain.ConsumptionDraw
 class|erp.stock.domain.ConsumptionDraw$Companion
 class|erp.stock.domain.FinishedDebit
@@ -1631,6 +1651,9 @@ resource|db/erp/V33__outsourcing_close_lot_with_loss.sql|73127e6b30510dfb3153baa
 resource|db/erp/V34__engineering_remove_publication.sql|c191b46a8f98c7baa0822674c3cda7ec901437006e73ccf59fb98194cc1a999c
 resource|db/erp/V35__productivity_add_machines.sql|8c2d34d645520e20f3c34a4d4a7cda621d54570dc1cdf1b9fb23fcfa5ace9791
 resource|db/erp/V36__production_add_stage_time.sql|2c452b98abae5cfd4eca727e5878011e2bc54447a80caf9818b18c55336bc590
+resource|db/erp/V37__engineering_item_bundle.sql|a7f887c88ffa644ac581f8de68dfdd65bb31eae9ab900689f52af9630d63d5fe
+resource|db/erp/V38__stock_bundle_separation.sql|eb53fc3d63794187f35cc87f387cfca5f9be81987b1893a6991684a8be18995e
+resource|db/erp/V39__production_order_bundle_lines.sql|1106133fc08c8d7008472debe467eb097c442f7a388128f320903854749746e9
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0

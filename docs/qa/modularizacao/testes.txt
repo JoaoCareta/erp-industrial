@@ -166,6 +166,11 @@ integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
 integration|erp.AuditTrailTest#historyAndLedgersOnlyAcceptNewRows
 integration|erp.AuditTrailTest#repeatedDenialsWithinAMinuteBecomeOneLineWithACounter
 integration|erp.AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards
+integration|erp.BundleSheetFlowTest#aBundleCostsItsProductsAndPackaging
+integration|erp.BundleSheetFlowTest#aBundleIsAProductMarkedAsKit
+integration|erp.BundleSheetFlowTest#aBundleSheetIsPublishedAndProductionReadsItsProducts
+integration|erp.BundleSheetFlowTest#aBundleTakesOnlyFinishedProducts
+integration|erp.BundleSheetFlowTest#aPublishedProductOrBundleKeepsWhatItIs
 integration|erp.CommandRacesTest#aCancelRacingTheReportNeverLosesTheTime
 integration|erp.CommandRacesTest#aConversionRacingTheRemovalOfAnInputKeepsTheInputOrRefuses
 integration|erp.CommandRacesTest#aMoveAndASeparationCannotTakeTheLastFreePartTwice
@@ -1372,10 +1377,12 @@ ui|tests/partner-statement.test.tsx#sem lote no período, o resumo diz qual dia 
 ui|tests/partner-statement.test.tsx#sem lote pedido, a tela abre no topo; o clique no lote traz o detalhe para a parte visível
 ui|tests/partner-statement.test.tsx#sem ver preços, as colunas de valor não existem
 ui|tests/planning.test.tsx#Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits
+ui|tests/planning.test.tsx#a capacidade do kit de produtos conta os produtos em unidades
 ui|tests/planning.test.tsx#a falha de rede da reposição continua com Tentar novamente e não marca as datas
 ui|tests/planning.test.tsx#a ficha aberta por um link que não existe mostra o motivo do servidor, e o Planejamento fica de pé
 ui|tests/planning.test.tsx#a reposição recusada mostra o motivo do servidor junto do formulário, e o Planejamento fica de pé
 ui|tests/planning.test.tsx#a versão excluída ainda em OS liberada aparece marcada no seletor
+ui|tests/planning.test.tsx#cancelar a separação do kit de produtos diz que os produtos voltam ao disponível
 ui|tests/planning.test.tsx#o componente com saldo negativo traz o aviso no detalhe da montagem
 ui|tests/planning.test.tsx#o período recusado marca as duas datas; mudar uma data tira a recusa e a marca, e a nova simulação segue
 ui|tests/planning.test.tsx#o resultado da reposição mostra as quantidades com vírgula e a unidade do material
@@ -1588,6 +1595,7 @@ ui|tests/shift-navigation.test.tsx#produção interna identifica a OS pelo núme
 ui|tests/stock.test.tsx#UI-EST abrir 100 placas atualiza os saldos e o extrato do material
 ui|tests/stock.test.tsx#a entrada que veio de compra diz a compra e abre Compras no lugar do Estornar; a manual continua estornável
 ui|tests/stock.test.tsx#a entrada recusada na tela tira a confirmação anterior e diz o mínimo como Compras
+ui|tests/stock.test.tsx#a matéria-prima da ficha de um kit diz Kit em Usado em
 ui|tests/stock.test.tsx#a peça com saldo negativo traz o aviso na lista e no detalhe
 ui|tests/stock.test.tsx#aba Peças filtra pelo produto e mostra em estoque, reservadas e livres
 ui|tests/stock.test.tsx#aba Peças mostra o saldo por etapa e o custo médio
@@ -1616,6 +1624,7 @@ ui|tests/stock.test.tsx#o extrato nomeia a devolução de apontamento
 ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
 ui|tests/stock.test.tsx#o lançamento de peças que o servidor diz não se estornar fica sem Estornar movimento
 ui|tests/stock.test.tsx#o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque
+ui|tests/stock.test.tsx#o produto do kit mostra os separados para kit e os usados em kits
 ui|tests/stock.test.tsx#o subproduto com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
 ui|tests/stock.test.tsx#quem não vê custos não vê a coluna Custo médio nem o campo de custo
@@ -1625,6 +1634,7 @@ ui|tests/stock.test.tsx#responsável do estoque sem administração lança e est
 ui|tests/stock.test.tsx#sem acesso a Compras, a entrada da compra diz a compra, sem Estornar e sem abrir Compras
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
 ui|tests/stock.test.tsx#uma resposta perdida conserva a intenção após recarregar, incluindo o estorno
+ui|tests/subproduct-order.test.tsx#a OS de kit lista os produtos do kit e o roteiro do kit
 ui|tests/subproduct-order.test.tsx#a OS de subproduto mostra o por unidade na unidade do subproduto, e não por kit
 ui|tests/subproduct-order.test.tsx#a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de subproduto
 ui|tests/subproduct-order.test.tsx#a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece
@@ -1776,6 +1786,12 @@ unit|erp.AuthorityTest#storedKeysResolveAndAnUnknownOneIsCorruptData
 unit|erp.AuthorityTest#theWorkstationShowsAdvertisedActionsOrTheLegacyOnesWithAdministration
 unit|erp.AuthorityTest#unitFlagsDoNotAdvertiseDashboardFieldsHiddenInAnySector
 unit|erp.AuthorityTest#withoutASectorTheGrantMustReachTheWholePlant
+unit|erp.BundleCostTest#aBundleCostsItsProductsByTheirSheets
+unit|erp.BundleCostTest#aBundleWithoutAProductSheetSaysWhichIsMissing
+unit|erp.BundleCostTest#theSimulationPricesEachProductByItsCalculatedCost
+unit|erp.BundleOrderTest#aBundleOrderDebitsItsRawMaterialsAtTheLastStep
+unit|erp.BundleOrderTest#aBundleOrderShowsItsProducts
+unit|erp.BundleOrderTest#aBundleOrderTakesUnitsOnlyFromItsSeparations
 unit|erp.ConversionStepsTest#aStepMaterialWithoutItemOrUnitDoesNotBecomeAnInput
 unit|erp.ConversionStepsTest#theConvertedSheetKeepsTheProductRouteAndTheStepMaterialMustGoIntoThePart
 unit|erp.ConversionStepsTest#theRoutedLineKeepsSectorAndParametersAndItsMaterialBecomesAnInputConsumedAtTheStep
@@ -1839,6 +1855,8 @@ unit|erp.EconomyTest#theLineCostIsTheAverageWeightedByTheActual
 unit|erp.EconomyTest#theQuantityDifferenceDecidesTheSide
 unit|erp.EconomyTest#uncostedMaterialShowsQuantitiesOnly
 unit|erp.EconomyTest#withoutCostsPermissionThereIsNoMoney
+unit|erp.EngineeringRulesTest#aBundleCopiesItsProducts
+unit|erp.EngineeringRulesTest#aPublishedProductKeepsWhatItIs
 unit|erp.EngineeringRulesTest#aRemovedAuthorKeepsTheRecordedName
 unit|erp.EngineeringRulesTest#aRepeatedCodeIsAConflict
 unit|erp.EngineeringRulesTest#aSheetNamesItsReferencesAndThePickChecksTheKind
@@ -1848,6 +1866,7 @@ unit|erp.EngineeringRulesTest#catalogRulesDependOnTheKind
 unit|erp.EngineeringRulesTest#draftEditsAdvanceTheRevisionUntilPublished
 unit|erp.EngineeringRulesTest#draftTravelsWithEveryPieceAndItsRoute
 unit|erp.EngineeringRulesTest#onlyAMaterialCarriesTheSubproductFlag
+unit|erp.EngineeringRulesTest#onlyProductsAreBundles
 unit|erp.EngineeringRulesTest#onlyTheCurrentUnpublishedDraftIsRemoved
 unit|erp.EngineeringRulesTest#onlyUnusedItemsAreRemoved
 unit|erp.EngineeringRulesTest#photosAbove4MegapixelsAreRefused
@@ -2156,6 +2175,11 @@ unit|erp.SaleOutcomeTest#feesNetAndMarginFollowThePrice
 unit|erp.SaleOutcomeTest#priceAndCostStayWithinTheUnitPriceCap
 unit|erp.SaleOutcomeTest#theProductFixedFeeReplacesTheChannelOne
 unit|erp.SaleOutcomeTest#whoDoesNotSeeTheChannelRatesGetsNoFees
+unit|erp.SheetTest#aBundleHasNoIntermediate
+unit|erp.SheetTest#aBundleIsMadeOfProductsAndRawMaterials
+unit|erp.SheetTest#aBundleLineTakesAPositiveQuantityOnce
+unit|erp.SheetTest#aBundleNeedsAProductAndAStep
+unit|erp.SheetTest#aBundleTakesNoPieceAndAProductTakesNoBundleLine
 unit|erp.SheetTest#aPieceWithoutRouteFollowsItsPartSheet
 unit|erp.SheetTest#aSubproductIsNotMadeOfWhatItGoesInto
 unit|erp.SheetTest#acceptsOrderedStepsAndPositiveQuantities
@@ -2326,6 +2350,7 @@ unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrAL
 unit|erp.dashboard.domain.DashboardRulesTest#stagesShowOnlyWhereTheDashboardAndTheBoardReach
 unit|erp.dashboard.domain.PanelWaitsTest#eachPersonKeepsAtMostTenWaitsAndTheFactoryTwoHundred
 unit|erp.dashboard.domain.PanelWaitsTest#whoIsBehindGetsTheCurrentRevisionAndWhoIsUpToDateWaitsForTheNext
+unit|erp.planning.domain.BundleCapacityTest#aBundleCapacityComesFromTheAvailableOfEachProduct
 unit|erp.planning.domain.PlanningRulesTest#aRemovedVersionStaysWhileAReleasedOrderUsesIt
 unit|erp.planning.domain.PlanningRulesTest#capacityIsLimitedByTheScarcestPart
 unit|erp.planning.domain.PlanningRulesTest#everyPartOfTheKitNeedsFreeBalance
@@ -2377,6 +2402,11 @@ unit|erp.shared.web.ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithTh
 unit|erp.shared.web.ValueJsonTest#valuesTravelAsDecimalText
 unit|erp.stock.application.MaterialWindowQueryTest#aWindowOfOneMaterialReadsOnlyThatMaterial
 unit|erp.stock.application.ReleaseLocksTest#theClosureLocksEveryAccountOfTheOrderInOneRead
+unit|erp.stock.domain.BundleStockTest#aBundleSeparationHoldsItsProductsUntilTheCheck
+unit|erp.stock.domain.BundleStockTest#aLostBundleGivesItsProductsBack
+unit|erp.stock.domain.BundleStockTest#shiftsReleaseBeforeTheyTake
+unit|erp.stock.domain.BundleStockTest#theBundleSideLeavesTheAvailable
+unit|erp.stock.domain.BundleStockTest#theOpeningCorrectionKeepsWhatABundleHolds
 unit|erp.stock.domain.PartStageRulesTest#aClosedOrdersLeftoverIsOfferedWithoutTouchingThePhysical
 unit|erp.stock.domain.PartStageRulesTest#aReadyReversalLeavesWhatTheAutomaticReservationGave
 unit|erp.stock.domain.PartStageRulesTest#aReadyReversalWithoutAutomaticReservationFollowsTheFree
