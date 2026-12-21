@@ -6,6 +6,7 @@ import erp.engineering.api.PublishedProduct
 import erp.engineering.api.SheetVersion
 import erp.shared.kernel.Text
 import erp.shared.kernel.notFound
+import erp.stock.api.KitBalance
 import erp.stock.api.PartBalance
 import java.util.UUID
 
@@ -53,6 +54,20 @@ fun plannedProducts(
     return (planned(published, false) + planned(read(removed).map { it.product }, true))
         .sortedWith(order.thenByDescending { it.version })
 }
+
+/**
+ * O saldo de acabados de cada produto do kit de produtos (ADR 0028) como o de uma peça: o livre é o disponível, que já tira o
+ * que as vendas reservam, as recontagens retêm e as separações de kit seguram.
+ */
+fun finishedBalances(balances: Map<UUID, KitBalance>): Map<UUID, PartBalance> =
+    balances.mapValues { (_, balance) -> PartBalance(balance.physical, balance.physical - balance.available) }
+
+/**
+ * As linhas que a ficha monta: as peças cadastradas ([kitParts]) ou, na ficha do kit de produtos (ADR 0028), os produtos por
+ * unidade do kit.
+ */
+fun ProductionSheet.kitLines(): List<KitPart> =
+    bundleLines.map { KitPart(it.productId, it.name, it.perBundle) }.ifEmpty { kitParts(pieces) }
 
 /** Kits montáveis com o saldo livre: o menor quociente entre as peças do roteiro limita a montagem; o roteiro tem peça. */
 fun capacity(parts: List<KitPart>, balances: Map<UUID, PartBalance>): Capacity {
