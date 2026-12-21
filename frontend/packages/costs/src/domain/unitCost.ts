@@ -4,7 +4,7 @@ import type { components } from "@erp/shared/api/schema";
 export type ItemCost = components["schemas"]["ItemCost"];
 export type MissingCost = components["schemas"]["MissingCost"];
 
-const gaps = { price: "o preço de ", rate: "o R$/hora de " } as const;
+const gaps = { price: "o preço de ", rate: "o R$/hora de ", sheet: "a ficha publicada de " } as const;
 // O padrão do ListFormat é a conjunção longa: "a, b e c".
 const list = new Intl.ListFormat("pt-BR");
 

@@ -5,6 +5,7 @@ import erp.access.api.PlantAccess
 import erp.production.api.Consumption
 import erp.production.api.ExcessDestination
 import erp.production.api.MaterialShortage
+import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -43,6 +44,7 @@ data class NewOrder(
     val output: OrderOutput?,
     val actor: Actor,
     val productSteps: List<RouteStep> = emptyList(),
+    val bundleLines: List<OrderBundleLine> = emptyList(),
 )
 
 interface OrderRepository {

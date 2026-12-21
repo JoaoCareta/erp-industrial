@@ -10,7 +10,8 @@ import { missingText, type ItemCost } from "../domain/unitCost";
 
 /** O que a ficha descreve: uma unidade do subproduto, uma peça ou o kit do produto. */
 type Per = "unidade" | "peça" | "kit";
-type Props = { itemId: string; draft?: string; revision?: number; per?: Per };
+/** [bundle]: a ficha do kit de produtos (ADR 0028), com o bloco "Custo do kit". */
+type Props = { itemId: string; draft?: string; revision?: number; per?: Per; bundle?: boolean };
 type Read = { cost: ItemCost | null } | "error" | null;
 
 const cell = (value: string | null, suffix = "") => (value === null ? "—" : money(value) + suffix);
@@ -18,7 +19,10 @@ const sum = (value: string | null) => (value === null ? "Indeterminado" : money(
 /** A peça do produto vai pela quantidade por unidade, sem unidade de medida (composição, 4.4). */
 const quantity = (value: string, unitCode: string | null) =>
   unitCode === null ? displayQuantity(value, "").trimEnd() : displayQuantity(value, unitCode);
-const title = (per: Per) => (per === "kit" ? "Custo do produto" : "Custo por " + per);
+const title = (per: Per, bundle?: boolean) => {
+  if (bundle) return "Custo do kit";
+  return per === "kit" ? "Custo do produto" : "Custo por " + per;
+};
 
 function CostLines({ cost, per }: Readonly<{ cost: ItemCost; per: Per }>) {
   return (
@@ -65,6 +69,12 @@ function CostBody({ value, retry, per }: Readonly<{ value: Read; retry: () => vo
       <p>{cost.version === null ? "Custo do rascunho salvo" : "Custo da V" + cost.version}</p>
       <CostLines cost={cost} per={per} />
       <dl className="order-log">
+        {cost.products !== "0.00" && (
+          <div>
+            <dt>Produtos</dt>
+            <dd>{sum(cost.products)}</dd>
+          </div>
+        )}
         <div>
           <dt>Materiais</dt>
           <dd>{sum(cost.materials)}</dd>
@@ -88,7 +98,7 @@ function CostBody({ value, retry, per }: Readonly<{ value: Read; retry: () => vo
  * abre Custos (`costs.open` no perfil; na unidade sem perfil, a concessão `costs.read`, como a rota); quem não vê o campo de
  * custos recebe nulo do servidor e o bloco não aparece.
  */
-export function UnitCost({ itemId, draft, revision = 0, per = "unidade" }: Readonly<Props>) {
+export function UnitCost({ itemId, draft, revision = 0, per = "unidade", bundle }: Readonly<Props>) {
   const api = useApi();
   const canOpen = useAllowed("costs.open", "costs.read");
   // Sem escolha, a primeira leitura ainda não disse se a pessoa vê custos: até lá o bloco fica fora da tela.
@@ -103,8 +113,8 @@ export function UnitCost({ itemId, draft, revision = 0, per = "unidade" }: Reado
   const hidden = value === null ? chosen === null : value !== "error" && value.cost === null;
   if (!canOpen || hidden) return null;
   return (
-    <section className="unit-cost" aria-label={title(per)}>
-      <h4>{title(per)}</h4>
+    <section className="unit-cost" aria-label={title(per, bundle)}>
+      <h4>{title(per, bundle)}</h4>
       <label>
         Custo dos materiais{" "}
         <select value={method} onChange={(e) => setChosen(e.target.value)}>

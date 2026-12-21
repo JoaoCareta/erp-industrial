@@ -63,9 +63,10 @@ it("a peça que passa pela etapa sem tempo por ciclo aparece fora do total", () 
 it("recalcula ciclos inteiros por peça nos limites do ciclo", () => {
   const view = render(<CyclePlanner pieces={[cutPiece("Base", 2, 4.5, 6), cutPiece("Tampa", 1, 7, 4)]} />);
   const planner = within(view.container);
+  fireEvent.click(planner.getByText("Planejamento por ciclo"));
   const lot = planner.getByLabelText("Quantidade de unidades");
   const load = (name: string) =>
-    within(planner.getByRole("row", { name: new RegExp("^" + name + " ") }))
+    within(planner.getByRole("row", { name: new RegExp("^" + name + " ?·") }))
       .getAllByRole("cell")
       .map((cell) => cell.textContent);
 
@@ -104,9 +105,10 @@ it("a versão antiga mostra o corte da linha e o da ficha congelada pelos campos
   const page = within(container);
   expect(page.getByText("Chalé A Branca · 1 por unidade · Corte Laser → Limpeza · ficha da peça V2")).toBeTruthy();
   expect(page.getByText("Casinha Branca · 2 por unidade · Corte Laser")).toBeTruthy();
+  fireEvent.click(page.getByText("Planejamento por ciclo"));
   fireEvent.change(page.getByLabelText("Quantidade de unidades"), { target: { value: "150" } });
   const load = (name: string) =>
-    within(page.getByRole("row", { name: new RegExp("^" + name + " · Tempo de corte ") }))
+    within(page.getByRole("row", { name: new RegExp("^" + name + " ?· Tempo de corte ") }))
       .getAllByRole("cell")
       .map((cell) => cell.textContent);
   expect(load("Chalé A Branca")).toEqual(["66", "60", "150", "3", "0,9091", "180"]);

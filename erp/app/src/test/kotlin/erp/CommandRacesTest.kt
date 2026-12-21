@@ -5,6 +5,7 @@ import erp.access.domain.personId
 import erp.engineering.application.CatalogService
 import erp.engineering.application.PartSheetService
 import erp.engineering.application.SheetService
+import erp.engineering.domain.BundleLine
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PartInput
@@ -829,6 +830,53 @@ class CommandRacesTest @Autowired constructor(
         val separation = putting("$unitPath/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 2))
         assertEquals(listOf(200, 409), race(assembly, separation))
         assertEquals(0, get(part)["free"].intValue())
+    }
+
+    /** Kit de produtos (ADR 0028): a Bandana com [stock] no inventário inicial e uma OS liberada de 1 kit dela por chave. */
+    private fun bundleOrders(stock: Int, orders: Int): Pair<UUID, List<String>> {
+        val bandana = item(Kind.PRODUCT, "Bandana")
+        val kit = catalog.save(
+            GroupId(group),
+            Kind.PRODUCT,
+            ItemInput(UUID.randomUUID().toString(), "Kit Ninja", "contagem", isBundle = true),
+            null,
+        ).id
+        put("$unitPath/sales/products/$bandana/opening/${UUID.randomUUID()}", mapOf("quantity" to stock))
+        val sheet =
+            Sheet(emptyList(), emptyList(), productSteps = listOf(RouteStep("Embalagem")), bundleLines = listOf(BundleLine(bandana, 1)))
+        val draft = sheets.create(GroupId(group), kit, sheet)
+        sheets.publishIn(db, plant, GroupId(group), kit, draft, draft.revision, Actor("teste", "Direção"))
+        return bandana to List(orders) {
+            val id = UUID.randomUUID()
+            put("$base/$id", mapOf("productId" to kit, "version" to 1, "quantity" to 1))
+            put("$base/$id/release")
+            "$unitPath/planning/orders/$id/separations/${UUID.randomUUID()}"
+        }
+    }
+
+    private fun available(product: UUID) = get("$unitPath/sales/products").values().single {
+        it["productId"].stringValue() == product.toString()
+    }["balance"]["available"].intValue()
+
+    /** A separação do kit e a venda travam a mesma conta de acabados: só uma leva a última Bandana. */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/planning/orders/{id}/separations/{key}", "PUT /api/units/{plant}/sales/{id}")
+    fun aBundleSeparationAndASaleCannotTakeTheLastProductTwice() {
+        val (bandana, separations) = bundleOrders(1, 1)
+        val sale = putting("$unitPath/sales/${UUID.randomUUID()}", sale(1) + ("productId" to bandana))
+        assertEquals(listOf(200, 409), race(putting(separations.single(), mapOf("quantity" to 1)), sale))
+        assertEquals(0, available(bandana))
+    }
+
+    /** Duas OS de kit disputam a última Bandana: só uma separação a leva. */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/planning/orders/{id}/separations/{key}")
+    fun twoBundleSeparationsCannotTakeTheLastProductTwice() {
+        val (bandana, separations) = bundleOrders(1, 2)
+        assertEquals(listOf(200, 409), race(*separations.map { putting(it, mapOf("quantity" to 1)) }.toTypedArray()))
+        assertEquals(0, available(bandana))
     }
 
     @Test

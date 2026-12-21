@@ -17,6 +17,9 @@ export type FinishedProduct = {
     disputed: number;
     available: number;
     returned: number;
+    /** Kit de produtos (ADR 0028): separados para OS de kit, fora do disponível, e usados nas conferências, fora do físico. */
+    bundleSeparated?: number;
+    bundleUsed?: number;
   };
 };
 export type SaleStatus = "confirmed" | "shipped" | "cancelled" | "legacy";

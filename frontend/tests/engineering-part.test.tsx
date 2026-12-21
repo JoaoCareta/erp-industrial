@@ -63,6 +63,7 @@ const cost = {
       { materialId: "cola", code: "COLA", name: "Cola", unitCode: "KG", quantity: "0.002" },
     ].map((line) => ({ ...line, unitCost: "1.00", amount: "0.03" })),
     stages: [{ name: "corte", minutes: "0.863636", rate: "60.00", amount: "0.86" }],
+    products: "0.00",
     materials: "0.48",
     labor: "0.86",
     total: "1.34",

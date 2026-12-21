@@ -16,6 +16,7 @@ import erp.stock.api.PartBalance
 import erp.stock.api.ReservationRelease
 import erp.stock.api.Separation
 import erp.stock.api.StockAlert
+import erp.stock.domain.BundleComponent
 import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.InternalLot
 import erp.stock.domain.LedgerEntry
@@ -207,6 +208,21 @@ interface FinishedAccounts {
     fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Boolean
 }
 
+/** O que as separações de kit de produtos seguram e usam dos produtos acabados (ADR 0028); falso, nada é gravado. */
+interface BundleAccounts {
+    /** Falso quando o disponível não cobre os [kits] que a separação de kit tira. */
+    fun separate(plant: PlantId, product: UUID, kits: Long): Boolean
+
+    /** Falso quando o separado para kits é menor que [kits]. */
+    fun release(plant: PlantId, product: UUID, kits: Long): Boolean
+
+    /** Falso quando o disponível não cobre os [kits] que a conferência do kit usa. */
+    fun use(plant: PlantId, product: UUID, kits: Long): Boolean
+
+    /** Falso quando o usado em kits é menor que [kits]. */
+    fun restore(plant: PlantId, product: UUID, kits: Long): Boolean
+}
+
 interface Separations {
     fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect>
 
@@ -215,6 +231,12 @@ interface Separations {
     fun touchParts(plant: PlantId, parts: List<UUID>)
 
     fun insert(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor)
+
+    /** Grava os produtos por unidade do kit da [separation] (ADR 0028). */
+    fun insertBundle(plant: PlantId, order: UUID, separation: UUID, products: Map<UUID, Int>)
+
+    /** Os produtos das separações de kit da OS; vazio na OS que não é de kit. */
+    fun bundleComponents(plant: PlantId, order: UUID): List<BundleComponent>
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 

@@ -9,6 +9,8 @@ import { separationChecks, separationState, type AssemblyOrder, type Separation 
 
 type Props = {
   order: AssemblyOrder;
+  /** OS de kit de produtos (ADR 0028): a separação segura produtos acabados, contados em unidades. */
+  bundle?: boolean;
   /** Kits simulados que cabem na capacidade; zero quando não há separação possível. */
   simulated: number;
   separated: () => void;
@@ -16,13 +18,29 @@ type Props = {
   done: () => void;
 };
 
-type CancelProps = { orderId: string; separation: Separation; cancelled: () => void; done: () => void };
+type CancelProps = {
+  orderId: string;
+  separation: Separation;
+  bundle?: boolean;
+  cancelled: () => void;
+  done: () => void;
+};
+
+/** O que volta quando a separação é cancelada: as peças ao saldo livre ou, no kit de produtos, os produtos ao disponível. */
+function releasedText(left: number, bundle = false) {
+  return (
+    (bundle ? "Os produtos de " : "As peças de ") +
+    kits(left) +
+    pluralOf(left, " ainda não conferida", " ainda não conferidas") +
+    (bundle ? " voltam ao disponível de acabados." : " voltam ao saldo livre.")
+  );
+}
 
 /**
  * "Cancelar separação" pede confirmação antes de liberar o saldo (A2-32): "Liberar saldo" envia, "Manter separação" não. O envio
  * confirmado volta ao formulário, que segue o caminho de sempre (como a venda grátis).
  */
-function CancelSeparation({ orderId, separation: s, cancelled, done }: Readonly<CancelProps>) {
+function CancelSeparation({ orderId, separation: s, bundle, cancelled, done }: Readonly<CancelProps>) {
   const api = useApi();
   const [form, setForm] = useState<HTMLFormElement | null>(null);
   const confirmed = useRef(false);
@@ -62,10 +80,7 @@ function CancelSeparation({ orderId, separation: s, cancelled, done }: Readonly<
           }}
           close={() => setForm(null)}
         >
-          {"As peças de " +
-            kits(left) +
-            pluralOf(left, " ainda não conferida", " ainda não conferidas") +
-            " voltam ao saldo livre."}
+          {releasedText(left, bundle)}
         </ConfirmDialog>
       )}
     </>
@@ -73,7 +88,7 @@ function CancelSeparation({ orderId, separation: s, cancelled, done }: Readonly<
 }
 
 /** Confirmação da separação simulada e cancelamento do saldo ainda não conferido. */
-export function Separations({ order, simulated, separated, cancelled, done }: Readonly<Props>) {
+export function Separations({ order, bundle, simulated, separated, cancelled, done }: Readonly<Props>) {
   const api = useApi();
   const canWrite = usePermission("planning.write");
   const orderId = order.orderId;
@@ -98,7 +113,7 @@ export function Separations({ order, simulated, separated, cancelled, done }: Re
             <li key={s.id}>
               Separação de {kits(s.quantity)} · {separationChecks(s)} · {separationState(s)}
               {canWrite && !s.cancelled && s.quantity > s.consumed && (
-                <CancelSeparation orderId={orderId} separation={s} cancelled={cancelled} done={done} />
+                <CancelSeparation orderId={orderId} separation={s} bundle={bundle} cancelled={cancelled} done={done} />
               )}
             </li>
           ))}

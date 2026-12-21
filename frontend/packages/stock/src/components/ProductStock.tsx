@@ -15,7 +15,7 @@ export function ProductStock({ item }: Readonly<{ item: StockItem }>) {
   const stock = useRead<ProductBalance>(useApi(), stockPaths.product(item.id));
   if (!stock.value) return <StatusLine>Consultando saldo…</StatusLine>;
   if (stock.value === "error") return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
-  const { physical, reserved, available, disputed, subproducts } = stock.value;
+  const { physical, reserved, available, disputed, bundleSeparated = 0, bundleUsed = 0, subproducts } = stock.value;
   return (
     <div className="stock-detail">
       <StockSummary
@@ -26,6 +26,8 @@ export function ProductStock({ item }: Readonly<{ item: StockItem }>) {
         available={kits(available)}
       />
       {disputed > 0 && <p>{kits(disputed)} em disputa por recontagem.</p>}
+      {bundleSeparated > 0 && <p>Separados para kit: {kits(bundleSeparated)}.</p>}
+      {bundleUsed > 0 && <p>Usados em kits: {kits(bundleUsed)}.</p>}
       <RelatedItems category="product" items={subproducts} />
     </div>
   );

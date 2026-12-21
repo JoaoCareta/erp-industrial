@@ -55,6 +55,8 @@ export type Order = CreateOrder & {
   materials: OrderMaterial[];
   /** [inputs]: os insumos da ficha da peça; a placa do corte traz as placas por corte. */
   pieces: { name: string; perKit: number; steps: OrderStep[]; inputs?: components["schemas"]["PieceInput"][] }[];
+  /** Kit de produtos (ADR 0028): os produtos acabados por unidade do kit, no lugar das peças. */
+  bundleLines?: components["schemas"]["OrderBundleLine"][];
   /** Roteiro do produto, depois das peças; ausente quando a OS não tem. */
   productSteps?: OrderStep[];
   output?: OutputMaterial | null;
@@ -162,7 +164,8 @@ export function releaseText(order: Order): string | undefined {
   if (!order.materials.length) return "A liberação desta OS mantém os saldos de estoque.";
   if (order.status === "released" && order.shortages?.length)
     return "Liberada com falta: " + shortageText(order.shortages) + ".";
-  if (order.status === "released") return "Acompanhe os saldos de material e as etapas das peças desta OS.";
+  if (order.status === "released")
+    return `Acompanhe os saldos de material e as etapas ${order.bundleLines?.length ? "do kit" : "das peças"} desta OS.`;
   return "A liberação reserva os materiais da ficha para este lote e mantém o saldo físico.";
 }
 

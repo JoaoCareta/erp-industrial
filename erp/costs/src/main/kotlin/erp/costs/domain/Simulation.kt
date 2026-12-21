@@ -64,6 +64,9 @@ data class Quote(
 /** Material da ficha publicada, por kit, na unidade de referência. */
 data class RoutedMaterial(val materialId: UUID, val name: String, val unitCode: String, val perKit: Quantity)
 
+/** A unidade do produto do kit na simulação (ADR 0028): o produto acabado se conta por unidade. */
+private const val PRODUCT_UNIT = "un"
+
 /** Minutos numa hora: o R$/hora da etapa vale por minuto dividido por isto. */
 internal val HOUR = 60.toBigDecimal()
 
@@ -77,7 +80,8 @@ object CostSimulation {
     /**
      * Os materiais e os minutos por kit da versão [kit], com a precisão cheia (composição, 4.4): os itens diretos e, de cada
      * peça pela ficha congelada ([ItemComposition.parts]), a quantidade por kit × o insumo e os minutos por peça, somados por
-     * material e por etapa. A OS reserva a quantidade com as seis casas do estoque; a simulação, não.
+     * material e por etapa. A OS reserva a quantidade com as seis casas do estoque; a simulação, não. No kit de produtos
+     * (ADR 0028), cada produto vem antes, em unidades, para entrar pelo custo calculado dele.
      */
     fun routed(kit: ItemComposition): Pair<List<RoutedMaterial>, Map<String, Quantity>> {
         val parts = kit.parts.associateBy { it.itemId }
@@ -89,7 +93,8 @@ object CostSimulation {
             val perKit = group.fold(BigDecimal.ZERO) { sum, (line, times) -> sum + line.perUnit.value * times }
             RoutedMaterial(input.materialId, input.name, checkNotNull(input.unitCode) { "Material sem unidade" }, Quantity.of(perKit))
         }
-        return materials to kit.kitMinutes()
+        val products = kit.products.map { RoutedMaterial(it.line.materialId, it.line.name, PRODUCT_UNIT, it.line.perUnit) }
+        return products + materials to kit.kitMinutes()
     }
 
     /**

@@ -48,6 +48,7 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
                 row.getObject("category_id", UUID::class.java),
                 row.getObject("unit_id", UUID::class.java),
                 kind.subproduct(row.getBoolean("is_subproduct")),
+                kind.bundle(row.getBoolean("is_bundle")),
             ),
         )
     }
@@ -74,18 +75,18 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
 
     override fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput) = uniqueCode {
         db.update(
-            """insert into item(group_id,id,kind,code,name,dimension,active,category_id,unit_id,is_subproduct)
-            values(?,?,?,?,?,?,?,?,?,?)""",
+            """insert into item(group_id,id,kind,code,name,dimension,active,category_id,unit_id,is_subproduct,is_bundle)
+            values(?,?,?,?,?,?,?,?,?,?,?)""",
             group.value, id, kind.key, input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId,
-            input.isSubproduct ?: false,
+            input.isSubproduct ?: false, input.isBundle ?: false,
         )
     }
 
     override fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput) = uniqueCode {
         db.update(
-            """update item set code=?,name=?,dimension=?,active=?,category_id=?,unit_id=?,is_subproduct=coalesce(?,is_subproduct)
-            where group_id=? and id=? and kind=?""",
-            input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId, input.isSubproduct,
+            """update item set code=?,name=?,dimension=?,active=?,category_id=?,unit_id=?,is_subproduct=coalesce(?,is_subproduct),
+            is_bundle=coalesce(?,is_bundle) where group_id=? and id=? and kind=?""",
+            input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId, input.isSubproduct, input.isBundle,
             group.value, id, kind.key,
         )
     }

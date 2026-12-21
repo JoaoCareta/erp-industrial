@@ -32,7 +32,7 @@ function SimulationResult(
       <strong>Capacidade depois de separar: {kits(capacityAfter(capacity, simulated, order?.held))}</strong>
       {shortages(capacity, simulated, order?.held).map(({ part, missing }) => (
         <p key={part.partId}>
-          {missingText(missing)} de {part.name}.
+          {missingText(missing, capacity.bundle)} de {part.name}.
         </p>
       ))}
       {order && simulated > order.remaining && <p>A OS permite separar até {kits(order.remaining)}.</p>}
@@ -171,6 +171,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
       {order && (
         <Separations
           order={order}
+          bundle={capacity.bundle}
           simulated={separable}
           separated={() => clear("Separação confirmada para " + orderNumber(order.orderNumber) + ".")}
           cancelled={() => {

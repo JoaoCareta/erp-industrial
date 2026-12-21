@@ -262,7 +262,11 @@ interface StockReservations {
     fun left(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
 }
 
-/** Saldo de kits acabados de um produto na fábrica; [opened] diz se o inventário inicial já foi registrado, mesmo com 0. */
+/**
+ * Saldo de kits acabados de um produto na fábrica; [opened] diz se o inventário inicial já foi registrado, mesmo com 0. O
+ * produto separado para um kit de produtos ([bundleSeparated], ADR 0028) sai do disponível; o usado na conferência do kit
+ * ([bundleUsed]) sai também do físico.
+ */
 data class KitBalance(
     val opening: Long,
     val produced: Long,
@@ -271,12 +275,14 @@ data class KitBalance(
     val reserved: Long = 0,
     val returned: Long = 0,
     val opened: Boolean = false,
+    val bundleSeparated: Long = 0,
+    val bundleUsed: Long = 0,
 ) {
-    val physical get() = opening + produced - sold + returned
-    val available get() = (physical - reserved - disputed).coerceAtLeast(0)
+    val physical get() = opening + produced - sold + returned - bundleUsed
+    val available get() = (unreserved - disputed).coerceAtLeast(0)
 
-    /** O físico que nenhuma venda reservou; a recontagem pendente se resolve contra ele. */
-    val unreserved get() = physical - reserved
+    /** O físico que nenhuma venda reservou nem um kit separou; a recontagem pendente se resolve contra ele. */
+    val unreserved get() = physical - reserved - bundleSeparated
 }
 
 /** Conta de acabados por produto. A linha da conta serializa recebimentos, vendas e inventário inicial entre OS. */
@@ -338,7 +344,11 @@ data class Separation(
 
 data class AssemblyEffect(val used: Long, val reserved: Long)
 
-/** Separações de peças para montagem. O bloqueio da OS precede os das contas das peças. */
+/**
+ * Separações de peças para montagem e de produtos para o kit de produtos (ADR 0028). O bloqueio da OS precede os das contas
+ * das peças e dos produtos. Em toda mudança das separações de uma OS de kit (criar, cancelar, encerrar, perder, conferir), o
+ * que os produtos deixam de ter separado ou usado volta ao disponível de acabados, e o que passam a ter sai dele.
+ */
 interface AssemblyStock {
     /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. */
     fun effects(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, AssemblyEffect>
@@ -351,6 +361,12 @@ interface AssemblyStock {
 
     /** Grava a [separation] da OS com as peças por kit ([parts]). */
     fun create(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation
+
+    /**
+     * Grava a [separation] da OS de kit de produtos com os produtos por unidade do kit ([products], ADR 0028), que saem do
+     * disponível de acabados; recusa se o disponível de algum não cobrir.
+     */
+    fun createBundle(plant: PlantId, order: UUID, separation: Separation, products: Map<UUID, Int>, actor: Actor): Separation
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 

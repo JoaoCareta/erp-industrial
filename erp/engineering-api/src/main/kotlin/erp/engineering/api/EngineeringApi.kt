@@ -63,6 +63,9 @@ data class PublishedOutput(
 /** Linhas de uma ficha técnica (peças e materiais somados), publicadas para quem filtra por peças. */
 const val SHEET_LINES = 200
 
+/** Produto acabado da ficha do kit (ADR 0028): [perBundle] unidades dele em cada unidade do kit. */
+data class PublishedBundleLine(val productId: UUID, val code: String, val name: String, val perBundle: Int)
+
 data class ProductionSheet(
     val product: PublishedProduct,
     val pieces: List<PublishedPiece>,
@@ -70,6 +73,8 @@ data class ProductionSheet(
     val stageMinutes: Map<String, Quantity>,
     val output: PublishedOutput? = null,
     val productSteps: List<RouteStep> = emptyList(),
+    /** Os produtos da ficha do kit; vazia na ficha de produto e na de subproduto. */
+    val bundleLines: List<PublishedBundleLine> = emptyList(),
 ) {
     /** Nomes das etapas sem repetição: as das peças, na ordem em que aparecem, e depois as do roteiro do produto. */
     fun steps(): List<String> = (pieces.flatMap { it.steps } + productSteps).map { it.name }.distinct()
@@ -122,6 +127,7 @@ data class CompositionInput(
 /**
  * A ficha de um item: os insumos e os minutos em cada etapa, tudo por unidade do item; [version] nula no rascunho. No
  * kit feito de peças, [parts] traz a ficha de cada peça congelada na versão do produto, e a linha dela em [inputs] não tem unidade.
+ * No kit de produtos (ADR 0028), [products] traz cada produto pela última ficha publicada dele.
  */
 data class ItemComposition(
     val itemId: UUID,
@@ -129,7 +135,14 @@ data class ItemComposition(
     val inputs: List<CompositionInput>,
     val stageMinutes: Map<String, Quantity>,
     val parts: List<ItemComposition> = emptyList(),
+    val products: List<BundledComposition> = emptyList(),
 )
+
+/**
+ * Produto da ficha do kit (ADR 0028): a linha, sem unidade, com a quantidade por unidade do kit, e a última ficha publicada dele,
+ * nula no produto sem ficha.
+ */
+data class BundledComposition(val line: CompositionInput, val sheet: ItemComposition?)
 
 /** Composição dos itens que outro contexto custeia: o subproduto (Fase 2), a peça (Fase 3) e o kit feito de peças (Fase 4). */
 interface CompositionCatalog {
@@ -166,6 +179,9 @@ enum class SheetKind(override val key: String) : Keyed {
     SUBPRODUCT("subproduct"),
     PART("part"),
     PRODUCT("product"),
+
+    /** A ficha do kit de produtos (ADR 0028). */
+    BUNDLE("bundle"),
     ;
 
     override fun toString() = key

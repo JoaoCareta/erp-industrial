@@ -31,12 +31,12 @@ type Draft = DraftRef & {
  * O rascunho salvo só é retomado sobre a mesma versão publicada que o originou. O rascunho gravado no servidor
  * volta ao escolher o produto, sobre a versão mais recente, e pode ser excluído.
  */
-export function useProductSheet(initialProduct: string, run: Run) {
+export function useProductSheet(initialProduct: string, run: Run, bundle = false) {
   const api = useApi();
   const canEdit = usePermission("engineering.edit");
   const sectors = useContext(SectorSteps);
   const [product, setProduct] = useState(initialProduct);
-  const [sheet, setSheet] = useState<EditableSheet | null>(() => (initialProduct ? firstSheet() : null));
+  const [sheet, setSheet] = useState<EditableSheet | null>(() => (initialProduct ? firstSheet(bundle) : null));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [versions, setVersions] = useState<number[] | null>(initialProduct ? [] : null);
   const [view, setView] = useState<Snapshot | null>(null);
@@ -87,7 +87,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
     if (!id) return;
     const list = await showLatest(id);
     const loaded = await loadDraft(id, list.length ? Math.max(...list) : undefined);
-    if (!list.length) setSheet(loaded?.saved ?? firstSheet());
+    if (!list.length) setSheet(loaded?.saved ?? firstSheet(bundle));
   };
   const choose = (id: string) => {
     setProduct(id);
@@ -128,7 +128,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
     });
   const edit = () => {
     setDraft(resumable);
-    change(resumable?.saved ?? (view ? editPublishedSheet(view.sheet, sectors) : firstSheet()));
+    change(resumable?.saved ?? (view ? editPublishedSheet(view.sheet, sectors) : firstSheet(bundle)));
   };
   let editLabel = "Criar composição";
   if (resumable) editLabel = "Retomar rascunho";

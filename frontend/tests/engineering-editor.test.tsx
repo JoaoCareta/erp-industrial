@@ -68,7 +68,7 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
       return (read ?? []) as T;
     },
   });
-  await screen.findByRole("option", { name: "Kit" });
+  await within(screen.getByLabelText("Produto pai")).findByRole("option", { name: "Kit" });
   await act(async () => {
     change("Produto pai", "kit");
   });
@@ -286,6 +286,7 @@ test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o cu
     inputs: [line("Chalé A Branca", "1", null, "1.34", "1.34"), line("Caixa", "1", "CX", "2.00", "2.00")],
     // O corte do Chalé sobe para as etapas do kit: a peça é cortada na OS do kit (correção 1 da Fase 4A).
     stages: [{ name: "Corte Laser", minutes: "0.1", rate: "60.00", amount: "0.10" }],
+    products: "0.00",
     materials: "3.34",
     labor: "0.10",
     total: "3.44",
@@ -688,7 +689,16 @@ test("salvar o rascunho e publicar a ficha confirmam na tela, e a confirmação 
 });
 
 test("a versão publicada mostra os materiais do kit que vêm das fichas das peças e o custo do kit", async () => {
-  const cost = { version: 1, inputs: [], stages: [], materials: "3.00", labor: "0.00", total: "3.00", missing: [] };
+  const cost = {
+    version: 1,
+    inputs: [],
+    stages: [],
+    products: "0.00",
+    materials: "3.00",
+    labor: "0.00",
+    total: "3.00",
+    missing: [],
+  };
   const plate = { materialId: "pbp", code: "PBP", name: "Placa branca pintada", unitCode: "PL", perKit: "0.75" };
   await openProduct(true, [], {
     "products/kit/versions/1/preview": { materials: [plate], stageMinutes: { "Corte Laser": "0.3" }, pending: [] },

@@ -58,13 +58,15 @@ describe("catálogo", () => {
       material: "Matéria-prima",
       subproduct: "Subproduto",
       product: "Produto",
+      bundle: "Kit",
       part: "Peça",
     });
-    expect(formKinds).toEqual(["category", "unit", "material", "subproduct", "product", "part"]);
+    expect(formKinds).toEqual(["category", "unit", "material", "subproduct", "product", "bundle", "part"]);
     expect(blankValue()).toStrictEqual({ code: "", name: "", active: true, dimension: "" });
     expect(emptyCatalog()).toStrictEqual({ category: [], unit: [], material: [], product: [], part: [] });
     expect(storedKind("subproduct")).toBe("material");
     expect(storedKind("part")).toBe("part");
+    expect(storedKind("bundle")).toBe("product");
   });
 
   test("itens por tipo do formulário", () => {
@@ -72,10 +74,12 @@ describe("catálogo", () => {
     const sub = item("m2", "material", { isSubproduct: true });
     const declared = item("m3", "material", { isSubproduct: false });
     const product = item("p1", "product", {});
-    const catalog: Catalog = { ...emptyCatalog(), material: [raw, sub, declared], product: [product] };
+    const bundle = item("k1", "product", { isBundle: true });
+    const catalog: Catalog = { ...emptyCatalog(), material: [raw, sub, declared], product: [product, bundle] };
     expect(itemsOf(catalog, "material")).toEqual([raw, declared]);
     expect(itemsOf(catalog, "subproduct")).toEqual([sub]);
     expect(itemsOf(catalog, "product")).toEqual([product]);
+    expect(itemsOf(catalog, "bundle")).toEqual([bundle]);
     expect(itemsOf(catalog, "part")).toEqual([]);
   });
 
@@ -84,6 +88,16 @@ describe("catálogo", () => {
     expect(withClassification("material", value)).toStrictEqual({ ...value, isSubproduct: false });
     expect(withClassification("subproduct", { ...value, isSubproduct: false })).toStrictEqual(value);
     expect(withClassification("product", value)).toStrictEqual({ code: "X", name: "", active: true, dimension: "" });
+    expect(withClassification("bundle", value)).toStrictEqual({
+      code: "X",
+      name: "",
+      active: true,
+      dimension: "",
+      isBundle: true,
+    });
+    expect(withClassification("product", { ...value, isBundle: true })).toStrictEqual(
+      withClassification("product", value),
+    );
   });
 
   test("busca por código e nome sem diferenciar maiúsculas", () => {

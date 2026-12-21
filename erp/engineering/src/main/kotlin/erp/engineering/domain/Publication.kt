@@ -1,5 +1,6 @@
 package erp.engineering.domain
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import erp.engineering.api.PublishedCut
 import erp.engineering.api.PublishedInput
 import erp.shared.kernel.Limits
@@ -54,7 +55,8 @@ data class KitMaterial(
 /**
  * Cópia imutável de uma ficha publicada, com os cadastros vigentes naquele momento.
  * Uma OS fixa esta cópia; mudanças posteriores no cadastro não alteram versões já publicadas. A peça pela ficha dela leva a
- * ficha publicada congelada em [partSheets]; no formato antigo, a lista fica vazia.
+ * ficha publicada congelada em [partSheets]; no formato antigo, a lista fica vazia. O kit (ADR 0028) leva os produtos das
+ * linhas em [bundled], na ordem delas.
  */
 data class PublicationSnapshot(
     val product: Item,
@@ -63,6 +65,7 @@ data class PublicationSnapshot(
     val materials: List<MaterialNames>,
     val output: OutputMaterial? = null,
     val partSheets: List<PartVersion> = emptyList(),
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundled: List<Item> = emptyList(),
 ) {
     private fun frozen(piece: PieceLine): PartSnapshot? = partSheets.firstOrNull { it.snapshot.part.id == piece.partId }?.snapshot
 
@@ -146,10 +149,18 @@ data class PublicationSnapshot(
         return copy(partSheets = frozen.map { (line, _) -> published.getValue(line.partId) }) to pending.map { it.second.value.name }
     }
 
+    /**
+     * O kit leva produto acabado: nenhum produto dele vai a um intermediário ([intermediate], os que a última ficha publicada
+     * manda para o estoque de um material).
+     */
+    fun requireFinished(intermediate: Set<UUID>) = bundled.firstOrNull { it.id in intermediate }?.let {
+        conflict("${it.value.name} vai para um intermediário, não para o estoque de acabados")
+    }
+
     companion object {
         /** Valida a ficha contra os cadastros ativos e monta a cópia que será publicada. */
         fun of(product: Item, sheet: Sheet, lookup: (UUID, Kind) -> Item): PublicationSnapshot {
-            sheet.validate()
+            sheet.validate(product.value.isBundle == true)
             val parts = sheet.pieces.map { lookup(it.partId, Kind.PART).usable() }
             val materials = sheet.materialTotals().mapIndexed { index, line ->
                 MaterialNames.of("Material ${index + 1}", line.materialId, line.unitId, lookup)
@@ -161,7 +172,12 @@ data class PublicationSnapshot(
                 val unit = lookup(target.unitId, Kind.UNIT).usable()
                 OutputMaterial(material.id, material.value.code, material.value.name, unit.id, unit.value.code)
             }
-            return PublicationSnapshot(productItem, sheet, parts, materials, output)
+            val bundled = sheet.bundleLines.mapIndexed { index, line ->
+                lookup(line.productId, Kind.PRODUCT).usable().also {
+                    ensure(it.value.isBundle != true) { "Produto ${index + 1}: um kit não entra em outro kit" }
+                }
+            }
+            return PublicationSnapshot(productItem, sheet, parts, materials, output, bundled = bundled)
         }
     }
 }

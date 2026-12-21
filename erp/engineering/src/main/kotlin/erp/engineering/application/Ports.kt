@@ -106,6 +106,16 @@ interface SheetRepository {
     fun publishedProducts(group: GroupId): List<PublishedProductRow>
 }
 
+/** A última versão vigente da ficha de cada um dos [products] que tem ficha publicada (kit de produtos, ADR 0028). */
+fun SheetRepository.latest(group: GroupId, products: Collection<UUID>): List<StoredPublication<PublicationSnapshot>> {
+    val wanted = products.toSet()
+    val versions = publishedProducts(group)
+        .filter { it.productId in wanted }
+        .groupBy { it.productId }
+        .map { (product, rows) -> SheetVersion(product, rows.maxOf { it.version }) }
+    return if (versions.isEmpty()) emptyList() else publications(group, versions)
+}
+
 /**
  * Ficha de um cadastro que não é produto (o subproduto [S] = `SubproductSheet`, a peça [S] = `PartSheet`), nas mesmas
  * tabelas da ficha do produto: `draft` e `publication`, com `product_id` = o cadastro dono e `body.kind` dizendo o tipo.

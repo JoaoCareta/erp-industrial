@@ -1,5 +1,6 @@
 package erp.engineering.domain
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import erp.access.api.PlantSector
 import erp.engineering.api.SHEET_LINES
 import erp.shared.kernel.RouteStep
@@ -51,6 +52,13 @@ internal fun routeMinutes(steps: List<RouteStep>, stageMinutes: Map<String, BigD
 /** Consumo de matéria-prima por produto, na unidade de referência do material. */
 data class MaterialLine(val materialId: UUID, val unitId: UUID, val quantity: BigDecimal)
 
+/** Linha de produto da ficha do kit (ADR 0028): o produto acabado e quantas unidades dele vão em uma unidade do kit. */
+data class BundleLine(val productId: UUID, val quantity: Int) {
+    fun validate(position: Int) = ensure(quantity in 1..SheetLimits.PIECES_PER_KIT) {
+        "Produto $position: informe de 1 a ${SheetLimits.PIECES_PER_KIT} por unidade do kit"
+    }
+}
+
 /** Material intermediário que recebe a produção da ficha no estoque, no lugar de kits acabados. */
 data class StockOutput(val materialId: UUID, val unitId: UUID)
 
@@ -70,13 +78,15 @@ internal const val SELF_CONSUMING = "A ficha não pode consumir o material que e
 
 /**
  * Composição do produto: peças, materiais, o destino opcional da produção e as etapas do produto inteiro (embalagem,
- * conferência), que valem uma vez por kit.
+ * conferência), que valem uma vez por kit. A ficha do kit (ADR 0028) troca as peças pelos produtos acabados ([bundleLines]).
  */
 data class Sheet(
     val pieces: List<PieceLine>,
     val materials: List<MaterialLine>,
     val output: StockOutput? = null,
     val productSteps: List<RouteStep> = emptyList(),
+    /** Vazia, fora do corpo: as fichas de produto gravadas antes do kit continuam iguais. */
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<BundleLine> = emptyList(),
 ) {
     private fun allSteps(): List<RouteStep> = pieces.flatMap { it.steps } + productSteps
 
@@ -97,21 +107,26 @@ data class Sheet(
         return totals.values.toList()
     }
 
-    /** Os cadastros que a ficha cita: peças, materiais e unidades das linhas e das etapas e o intermediário que ela produz. */
-    fun references(): Set<UUID> = pieces.map { it.partId }.toSet() + materialTotals().flatMap { listOf(it.materialId, it.unitId) } +
-        listOfNotNull(output?.materialId, output?.unitId)
+    /**
+     * Os cadastros que a ficha cita: peças, produtos do kit, materiais e unidades das linhas e das etapas e o intermediário que
+     * ela produz.
+     */
+    fun references(): Set<UUID> = pieces.map { it.partId }.toSet() + bundleLines.map { it.productId } +
+        materialTotals().flatMap { listOf(it.materialId, it.unitId) } + listOfNotNull(output?.materialId, output?.unitId)
 
     /** Recusa a ficha com uma etapa sem setor conhecido ([known] diz se o setor da etapa existe), nomeando a primeira. */
     fun requireSectors(known: (RouteStep) -> Boolean) = Routing.requireSectors(allSteps(), known)
 
-    fun validate() {
-        ensure(pieces.isNotEmpty()) { "Inclua uma peça" }
-        ensure(pieces.size + materials.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} linhas na ficha" }
-        ensure(pieces.distinctBy { it.partId }.size == pieces.size) { "Peça repetida" }
+    /** A ficha do produto ou, com [bundle], a do kit (ADR 0028). */
+    fun validate(bundle: Boolean = false) {
+        if (bundle) validateBundle() else validatePieces()
+        ensure(pieces.size + materials.size + bundleLines.size <= SheetLimits.LINES) {
+            "Use no máximo ${SheetLimits.LINES} linhas na ficha"
+        }
         ensure(materials.distinctBy { it.materialId }.size == materials.size) { "Material repetido" }
-        pieces.forEachIndexed { index, line -> line.validate(index + 1) }
-        ensure(productSteps.size <= SheetLimits.STEPS) { "Roteiro do produto: use até ${SheetLimits.STEPS} etapas" }
-        RouteRules.validate(productSteps, "Roteiro do produto")
+        val route = if (bundle) "Roteiro do kit" else "Roteiro do produto"
+        ensure(productSteps.size <= SheetLimits.STEPS) { "$route: use até ${SheetLimits.STEPS} etapas" }
+        RouteRules.validate(productSteps, route)
         val totals = materialTotals()
         ensure(output == null || totals.none { it.materialId == output.materialId }) { SELF_CONSUMING }
         ensure(consumption().groupBy { it.materialId }.values.all { lines -> lines.distinctBy { it.unitId }.size == 1 }) {
@@ -122,6 +137,23 @@ data class Sheet(
                 "Material ${index + 1}: informe uma quantidade positiva com até 12 inteiros e quatro casas decimais"
             }
         }
+    }
+
+    private fun validatePieces() {
+        ensure(bundleLines.isEmpty()) { "Só a ficha do kit leva produtos" }
+        ensure(pieces.isNotEmpty()) { "Inclua uma peça" }
+        ensure(pieces.distinctBy { it.partId }.size == pieces.size) { "Peça repetida" }
+        pieces.forEachIndexed { index, line -> line.validate(index + 1) }
+    }
+
+    /** Sem etapa, a matéria-prima do kit não teria quando baixar e a montagem não passaria pelo Kanban. */
+    private fun validateBundle() {
+        ensure(pieces.isEmpty()) { "A ficha do kit leva produtos, não peças" }
+        ensure(output == null) { "O kit vai para o estoque de acabados" }
+        ensure(bundleLines.isNotEmpty()) { "Inclua um produto no kit" }
+        ensure(productSteps.isNotEmpty()) { "Inclua uma etapa no roteiro do kit" }
+        ensure(bundleLines.distinctBy { it.productId }.size == bundleLines.size) { "Produto repetido" }
+        bundleLines.forEachIndexed { index, line -> line.validate(index + 1) }
     }
 }
 

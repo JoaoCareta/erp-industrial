@@ -1,5 +1,6 @@
 package erp.engineering.application
 
+import erp.engineering.api.BundledComposition
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ItemComposition
@@ -31,6 +32,7 @@ class PublishedCompositions(
     private val products: SheetService,
     private val catalog: CatalogService,
     private val sheets: ProductionCatalog,
+    private val productSheets: SheetRepository,
 ) : CompositionCatalog {
     override fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition> =
         subproducts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) } +
@@ -48,7 +50,7 @@ class PublishedCompositions(
 
     private fun drafted(group: GroupId, item: UUID, draft: UUID): ItemComposition {
         val kind = catalog.found(group, setOf(item))[item]?.kind
-        if (kind == Kind.PRODUCT) return products.draftSnapshot(group, item, draft).kit(item, null)
+        if (kind == Kind.PRODUCT) return composed(group, products.draftSnapshot(group, item, draft), item, null)
         return if (kind == Kind.PART) {
             partSheets.draftSnapshot(group, item, draft).composition(item, null)
         } else {
@@ -57,7 +59,21 @@ class PublishedCompositions(
     }
 
     override fun kit(group: GroupId, product: UUID, version: Int): ItemComposition =
-        products.version(group, product, version).snapshot.kit(product, version)
+        composed(group, products.version(group, product, version).snapshot, product, version)
+
+    /**
+     * O kit com cada produto dele (ADR 0028) pela última ficha publicada do produto, numa leitura; o produto sem ficha vai sem
+     * ela, e o custo fica indeterminado.
+     */
+    private fun composed(group: GroupId, snapshot: PublicationSnapshot, item: UUID, version: Int?): ItemComposition {
+        val latest = productSheets.latest(group, snapshot.bundled.map { it.id }).associateBy { it.product }
+        val bundled = snapshot.sheet.bundleLines.zip(snapshot.bundled) { line, product ->
+            val perUnit = Quantity.of(line.quantity.toBigDecimal())
+            val sheet = latest[product.id]?.let { it.snapshot.kit(it.product, it.version) }
+            BundledComposition(CompositionInput(product.id, product.value.code, product.value.name, null, null, perUnit), sheet)
+        }
+        return snapshot.kit(item, version).copy(products = bundled)
+    }
 
     override fun stages(group: GroupId): List<String> {
         val kits = sheets.kitSheets(group).distinctBy { it.product.productId }.flatMap { it.steps() }

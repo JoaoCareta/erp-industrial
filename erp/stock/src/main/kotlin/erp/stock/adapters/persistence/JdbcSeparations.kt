@@ -7,6 +7,7 @@ import erp.stock.api.KitBalance
 import erp.stock.api.Separation
 import erp.stock.application.FinishedAccounts
 import erp.stock.application.Separations
+import erp.stock.domain.BundleComponent
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -90,6 +91,32 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
             )
         }
     }
+
+    override fun insertBundle(plant: PlantId, order: UUID, separation: UUID, products: Map<UUID, Int>) {
+        for ((product, perBundle) in products) {
+            db.update(
+                "insert into bundle_component(plant_id,order_id,separation_id,product_id,per_bundle) values(?,?,?,?,?)",
+                plant.value,
+                order,
+                separation,
+                product,
+                perBundle,
+            )
+        }
+    }
+
+    override fun bundleComponents(plant: PlantId, order: UUID): List<BundleComponent> = db.query(
+        "select separation_id,product_id,per_bundle from bundle_component where plant_id=? and order_id=?",
+        { row, _ ->
+            BundleComponent(
+                row.getObject("separation_id", UUID::class.java),
+                row.getObject("product_id", UUID::class.java),
+                row.getInt("per_bundle"),
+            )
+        },
+        plant.value,
+        order,
+    )
 
     override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) {
         db.update(

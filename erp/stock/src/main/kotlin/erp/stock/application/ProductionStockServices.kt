@@ -282,39 +282,3 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
         return current.opening
     }
 }
-
-@Service
-class AssemblyStockService(private val separations: Separations) : AssemblyStock {
-    override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = separations.effects(plant, parts)
-
-    override fun forOrder(plant: PlantId, order: UUID): List<Separation> = separations.forOrders(plant, listOf(order))[order].orEmpty()
-
-    override fun forOrders(plant: PlantId, orders: Collection<UUID>) = separations.forOrders(plant, orders)
-
-    /** Cria as contas das peças em ordem estável; a escrita bloqueia cada linha até o fim da transação. */
-    @Transactional(propagation = MANDATORY)
-    override fun lockParts(plant: PlantId, parts: Collection<UUID>) = separations.touchParts(plant, parts.sorted())
-
-    @Transactional(propagation = MANDATORY)
-    override fun create(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation {
-        separations.insert(plant, order, separation, parts, actor)
-        return separation
-    }
-
-    @Transactional(propagation = MANDATORY)
-    override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) = separations.cancel(plant, order, key, actor)
-
-    @Transactional(propagation = MANDATORY)
-    override fun close(plant: PlantId, order: UUID) = separations.cancelAll(plant, order)
-
-    @Transactional(propagation = MANDATORY)
-    override fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>) = separations.lose(plant, order, lost)
-
-    @Transactional(propagation = MANDATORY)
-    override fun receive(plant: PlantId, order: UUID, receipt: UUID, quantity: Int, changeInReceipt: Int) {
-        val current = forOrder(plant, order)
-        if (current.isEmpty()) return
-        val changes = allocateAssembly(current, separations.assigned(plant, order, receipt), quantity, changeInReceipt)
-        changes.forEach { (separation, assigned) -> separations.assign(plant, order, separation, receipt, assigned) }
-    }
-}

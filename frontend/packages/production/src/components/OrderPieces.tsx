@@ -6,17 +6,21 @@ import { perUnit, stepName, type Order } from "../domain/order";
 
 /**
  * Roteiro impresso com coluna de assinatura por peça e a lista de peças da tela. O roteiro do produto vem depois das
- * peças, com o nome do produto e um por unidade (na OS de intermediário, por unidade do intermediário).
+ * peças, com o nome do produto e um por unidade (na OS de intermediário, por unidade do intermediário). Na OS do kit de
+ * produtos (ADR 0028), os produtos do kit, sem roteiro, ficam no lugar das peças.
  */
 export function OrderPieces({ order }: Readonly<{ order: Order }>) {
   const productSteps = order.productSteps ?? [];
+  const bundled = (order.bundleLines ?? []).map((line) => ({ name: line.name, perKit: line.perBundle, steps: [] }));
+  const lines = bundled.length ? "Produtos" : "Peças";
   const route = [
+    ...bundled,
     ...order.pieces,
     ...(productSteps.length ? [{ name: order.productName, perKit: 1, steps: productSteps }] : []),
   ].map((piece) => ({ ...piece, steps: piece.steps.map(stepName) }));
   const pieces = keyed(route, (piece) => piece.name);
   const unit = perUnit(order);
-  const printTitles = ["Peça", "Por " + unit, "No lote", "Roteiro", "Assinatura"];
+  const printTitles = [bundled.length ? "Produto" : "Peça", "Por " + unit, "No lote", "Roteiro", "Assinatura"];
   return (
     <>
       <table className="print-routing">
@@ -44,8 +48,8 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
           ))}
         </tbody>
       </table>
-      <section className="order-pieces" aria-label="Peças e roteiro">
-        <h2>Peças e roteiro</h2>
+      <section className="order-pieces" aria-label={lines + " e roteiro"}>
+        <h2>{lines} e roteiro</h2>
         <ul>
           {pieces.map(({ key, item: piece }) => (
             <li key={key}>

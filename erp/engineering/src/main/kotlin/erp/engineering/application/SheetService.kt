@@ -36,9 +36,12 @@ class SheetService(
 ) {
     private fun snapshot(group: GroupId, product: UUID, sheet: Sheet): PublicationSnapshot {
         val found = catalog.cited(group, sheet.references() + product)
-        return PublicationSnapshot.of(CatalogRules.pick(found, product, Kind.PRODUCT), sheet) { id, kind ->
+        val snapshot = PublicationSnapshot.of(CatalogRules.pick(found, product, Kind.PRODUCT), sheet) { id, kind ->
             CatalogRules.pick(found, id, kind)
         }
+        val latest = sheets.latest(group, snapshot.bundled.map { it.id })
+        snapshot.requireFinished(latest.filter { it.snapshot.output != null }.map { it.product }.toSet())
+        return snapshot
     }
 
     /** A última ficha publicada de cada peça sem roteiro na linha, a congelar na versão (composição, 4.2). */

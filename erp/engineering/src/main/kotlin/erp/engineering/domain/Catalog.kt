@@ -1,5 +1,6 @@
 package erp.engineering.domain
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Text
@@ -25,6 +26,9 @@ enum class Kind(override val key: String, val label: String) : Keyed {
     /** Somente matérias-primas têm classificação de subproduto: nos demais cadastros, a coluna gravada não vale. */
     fun subproduct(stored: Boolean): Boolean? = stored.takeIf { this == MATERIAL }
 
+    /** Somente produtos são marcados como kit (ADR 0028): nos demais cadastros, a coluna gravada não vale. */
+    fun bundle(stored: Boolean): Boolean? = stored.takeIf { this == PRODUCT }
+
     companion object {
         fun parse(text: String) = ensureNotNull(keyed<Kind>(text)) { "Tipo de cadastro desconhecido" }
     }
@@ -39,6 +43,11 @@ data class ItemInput(
     val unitId: UUID? = null,
     /** Somente matérias-primas têm classificação; nulo nos demais cadastros e, numa edição, mantém a classificação gravada. */
     val isSubproduct: Boolean? = null,
+    /**
+     * Produto marcado como kit (ADR 0028); nulo nos demais cadastros e, numa edição, mantém a marca gravada. Fora do corpo
+     * quando nulo, para as versões publicadas antes do kit continuarem iguais.
+     */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val isBundle: Boolean? = null,
 )
 
 /** Cadastro do grupo. Uma ficha publicada guarda uma cópia deste registro. */
@@ -72,6 +81,7 @@ object CatalogRules {
         }
         ensure(clean.dimension.length <= DIMENSION_MAX) { "Informe a dimensão com até $DIMENSION_MAX caracteres" }
         ensure(kind == Kind.MATERIAL || input.isSubproduct != true) { "Somente materiais podem ser classificados como subprodutos" }
+        ensure(kind == Kind.PRODUCT || input.isBundle != true) { "Somente produtos podem ser kits" }
         if (kind == Kind.UNIT) ensure(clean.dimension.isNotEmpty()) { "Informe a dimensão" }
         if (kind == Kind.MATERIAL) {
             references(ensureNotNull(input.categoryId) { "Informe a categoria" }, Kind.CATEGORY).usable()
@@ -101,6 +111,15 @@ object CatalogRules {
         if (current == null || kind != Kind.MATERIAL) return
         ensureNoConflict(current.value.unitId == input.unitId || !stocked(current.id)) {
             "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
+        }
+    }
+
+    /** Produto com ficha já publicada não troca entre produto e kit: as versões e as OS dele seguem o que ele era. */
+    fun requireBundleKept(kind: Kind, current: Item?, input: ItemInput, published: (UUID) -> Boolean) {
+        val wanted = input.isBundle ?: return
+        if (current == null || kind != Kind.PRODUCT || wanted == (current.value.isBundle == true)) return
+        ensureNoConflict(!published(current.id)) {
+            "Este produto já tem ficha publicada: para trocar entre produto e kit, cadastre outro item"
         }
     }
 

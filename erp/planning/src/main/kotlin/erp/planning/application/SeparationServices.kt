@@ -9,6 +9,7 @@ import erp.planning.api.SeparationCancelled
 import erp.planning.domain.AssemblyRules
 import erp.planning.domain.KitPart
 import erp.planning.domain.RestockQuery
+import erp.planning.domain.finishedBalances
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.production.api.SeparationRoute
@@ -18,6 +19,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
+import erp.stock.api.FinishedStock
 import erp.stock.api.MaterialBalances
 import erp.stock.api.PartStock
 import erp.stock.api.Separation
@@ -50,6 +52,7 @@ class SeparationService(
     private val sheets: ProductionCatalog,
     private val partStock: PartStock,
     private val assembly: AssemblyStock,
+    private val finished: FinishedStock,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
@@ -70,7 +73,8 @@ class SeparationService(
 
     /**
      * O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. A separação tira
-     * primeiro as prontas que a OS guarda, depois as livres, e grava as que tirou da OS (R2-07).
+     * primeiro as prontas que a OS guarda, depois as livres, e grava as que tirou da OS (R2-07). Na OS de kit de produtos
+     * (ADR 0028), separa os produtos acabados pelo disponível de cada um ([bundled]).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun separate(group: GroupId, plant: PlantId, id: UUID, key: UUID, kits: Int, actor: Actor): Separation {
@@ -85,7 +89,20 @@ class SeparationService(
         assembly.lockParts(plant, parts.keys)
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
         AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held)
-        return assembly.create(plant, id, separation, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
+        return created(plant, order, separation, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
+    }
+
+    /**
+     * Grava a [separation]; na OS de kit de produtos (ADR 0028), com os produtos por unidade do kit, que ela tira do disponível
+     * de acabados, bloqueados em ordem estável antes de conferir o saldo.
+     */
+    private fun created(plant: PlantId, order: OrderView, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation {
+        if (order.bundleLines.isEmpty()) return assembly.create(plant, order.id, separation, parts, actor)
+        val products = order.bundleLines.associate { it.productId to it.perBundle }
+        products.keys.sorted().forEach { finished.lock(plant, it) }
+        val lines = order.bundleLines.map { KitPart(it.productId, it.name, it.perBundle) }
+        AssemblyRules.requireFree(separation.quantity, lines, finishedBalances(finished.balances(plant, products.keys)), emptyMap())
+        return assembly.createBundle(plant, order.id, separation, products, actor)
     }
 
     /** A peça de cada linha da OS, por kit; a OS antiga sem a peça gravada a lê da ficha publicada. */

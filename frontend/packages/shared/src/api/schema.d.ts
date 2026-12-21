@@ -12518,6 +12518,14 @@ export interface components {
             /** Format: int32 */
             platesPerCut?: number;
         };
+        OrderBundleLine: {
+            /** Format: uuid */
+            productId: string;
+            code: string;
+            name: string;
+            /** @description Unidades do produto em cada unidade do kit */
+            perBundle: number;
+        };
         ProductionOrder: {
             /** Format: uuid */
             id: string;
@@ -12562,6 +12570,8 @@ export interface components {
             shortages?: components["schemas"]["MaterialShortage"][];
             /** @description Roteiro do produto, apontado no índice original na OS inteira; na visão setorial use a execução, e aqui ficam só as etapas permitidas. Omitido quando a OS não tem. */
             productSteps?: components["schemas"]["RouteStep"][];
+            /** @description Kit de produtos (ADR 0028): os produtos por unidade do kit, copiados da ficha publicada; ausente na OS que não é de kit, que não tem peças e recebe as unidades só pela separação dos produtos */
+            bundleLines?: components["schemas"]["OrderBundleLine"][];
         };
         /** @description Saldos do material na fábrica consultada e extrato em ordem de lançamento. */
         StockBalance: {
@@ -12670,10 +12680,10 @@ export interface components {
         };
         UsedIn: components["schemas"]["StockItemReference"] & {
             /**
-             * @description A ficha que usa o material.
+             * @description A ficha que usa o material; bundle é a do kit de produtos.
              * @enum {string}
              */
-            kind: "subproduct" | "part" | "product";
+            kind: "subproduct" | "part" | "product" | "bundle";
         };
         InventoryProductBalance: components["schemas"]["KitBalance"] & {
             /** @description Subprodutos utilizados na versão publicada mais recente do produto. */
@@ -12794,6 +12804,8 @@ export interface components {
         ItemInput: {
             /** @description Classificação explícita de um material como subproduto. Omitir o campo preserva a classificação ao editar. */
             isSubproduct?: boolean | null;
+            /** @description Produto marcado como kit: a ficha leva produtos acabados, matérias-primas e etapas. Só para produtos; omitir o campo preserva a marca ao editar, e o produto com ficha publicada não troca entre produto e kit. Ausente na resposta dos demais cadastros. */
+            isBundle?: boolean | null;
             code: string;
             name: string;
             dimension?: string;
@@ -12862,11 +12874,20 @@ export interface components {
             unitId: string;
             quantity: number;
         };
+        /** @description Produto acabado da ficha do kit: quantas unidades dele vão em uma unidade do kit. O produto é ativo, não é kit e não vai para um intermediário */
+        BundleLine: {
+            /** Format: uuid */
+            productId: string;
+            quantity: number;
+        };
         Sheet: {
+            /** @description Ao menos uma na ficha do produto; vazia na ficha do kit */
             pieces: components["schemas"]["PieceLine"][];
             materials: components["schemas"]["MaterialLine"][];
-            /** @description Roteiro do produto, depois das etapas das peças */
+            /** @description Roteiro do produto, depois das etapas das peças; na ficha do kit, o roteiro do kit, com ao menos uma etapa */
             productSteps?: components["schemas"]["RouteStep"][];
+            /** @description Produtos acabados da ficha do kit, ao menos um e sem repetição; ausente na ficha do produto, que não os aceita */
+            bundleLines?: components["schemas"]["BundleLine"][];
             output?: {
                 /** Format: uuid */
                 materialId: string;
@@ -12921,6 +12942,8 @@ export interface components {
                 materialName: string;
                 unitCode: string;
             } | null;
+            /** @description Na ficha do kit, os produtos das linhas, na ordem delas, com o cadastro da publicação. Ausente na ficha do produto */
+            bundled?: components["schemas"]["Item"][];
             /** @description Composição, 4.2: a ficha publicada de cada peça sem roteiro na linha, congelada na versão do produto (a versão da ficha da peça e a cópia publicada dela). Ausente no formato antigo */
             partSheets?: {
                 version: number;
@@ -13044,6 +13067,16 @@ export interface components {
             opened?: boolean;
             /** Format: int64 */
             physical?: number;
+            /**
+             * Format: int64
+             * @description Kit de produtos (ADR 0028): separados para OS de kit e ainda não conferidos; saem do disponível, não do físico
+             */
+            bundleSeparated?: number;
+            /**
+             * Format: int64
+             * @description Kit de produtos (ADR 0028): usados nas conferências de OS de kit; saem do físico
+             */
+            bundleUsed?: number;
         };
         SalesChannelOption: {
             id: string;
@@ -13492,6 +13525,8 @@ export interface components {
         Capacity: {
             /** Format: int64 */
             kits: number;
+            /** @description Capacidade do kit de produtos (ADR 0028): as linhas são produtos acabados, com o saldo de acabados, e contam unidades */
+            bundle: boolean;
             parts: components["schemas"]["PartCapacity"][];
         };
         Restock: {
@@ -13533,7 +13568,7 @@ export interface components {
             unit: string;
             unitCost?: string | null;
             amount?: string | null;
-            /** @description Subproduto com ficha publicada, preçado pelo custo calculado dela, nunca pelo preço de Compras */
+            /** @description Subproduto com ficha publicada, ou produto do kit de produtos (em un), preçado pelo custo calculado da ficha dele, nunca pelo preço de Compras */
             calculated: boolean;
         };
         StageCost: {
@@ -13570,15 +13605,17 @@ export interface components {
             labor: string | null;
             /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
             total: string | null;
-            /** @description Preços e R$/hora ausentes, que deixam o custo indeterminado */
+            /** @description Preços, R$/hora e fichas de produto do kit ausentes, que deixam o custo indeterminado */
             missing: components["schemas"]["MissingCost"][];
+            /** @description Kit de produtos: a soma dos produtos, cada um pelo custo da última ficha publicada dele vezes a quantidade por unidade do kit, em reais com duas casas; 0.00 na ficha que não é de kit; nulo quando algum produto está sem ficha ou indeterminado */
+            products: string | null;
         };
         InputCost: {
             /** Format: uuid */
             materialId: string;
             code: string;
             name: string;
-            /** @description Nulo na linha da peça do produto (composição, 4.4), que não tem unidade */
+            /** @description Nulo na linha da peça do produto (composição, 4.4) e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade */
             unitCode: string | null;
             /** @description Quantidade decimal em texto, até seis casas */
             quantity: string;
@@ -13597,8 +13634,11 @@ export interface components {
             amount: string | null;
         };
         MissingCost: {
-            /** @enum {string} */
-            gap: "price" | "rate";
+            /**
+             * @description price: matéria-prima sem preço; rate: etapa sem R$/hora; sheet: produto do kit sem ficha publicada
+             * @enum {string}
+             */
+            gap: "price" | "rate" | "sheet";
             name: string;
         };
         ShiftEvent: {

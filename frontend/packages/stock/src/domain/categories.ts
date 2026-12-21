@@ -1,4 +1,4 @@
-import type { StockCategory, StockItem, StockMaterial } from "./movements";
+import type { StockCategory, StockItem, StockMaterial, UsedIn } from "./movements";
 
 export const stockCategories: StockCategory[] = ["raw", "subproduct", "product", "part"];
 export const categoryLabels: Record<StockCategory, string> = {
@@ -13,6 +13,8 @@ export const itemLabels: Record<StockCategory, string> = {
   product: "Produto",
   part: "Peça",
 };
+/** O tipo da ficha que usa o material: a do kit de produtos (ADR 0028) diz "Kit". */
+export const usedInLabels: Record<UsedIn["kind"], string> = { ...itemLabels, bundle: "Kit" };
 /** Título e mensagem vazia da relação mostrada abaixo do saldo de cada categoria. */
 export const relationLabels: Record<StockCategory, [string, string]> = {
   raw: ["Usado em", "Nenhuma ficha vigente usa esta matéria-prima."],
