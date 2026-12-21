@@ -13169,7 +13169,7 @@
           },
           "calculated": {
             "type": "boolean",
-            "description": "Subproduto com ficha publicada, preçado pelo custo calculado dela, nunca pelo preço de Compras"
+            "description": "Subproduto com ficha publicada, ou produto do kit de produtos (em un), preçado pelo custo calculado da ficha dele, nunca pelo preço de Compras"
           }
         },
         "required": [
@@ -13314,7 +13314,12 @@
             "items": {
               "$ref": "#/components/schemas/MissingCost"
             },
-            "description": "Preços e R$/hora ausentes, que deixam o custo indeterminado"
+            "description": "Preços, R$/hora e fichas de produto do kit ausentes, que deixam o custo indeterminado"
+          },
+          "products": {
+            "type": "string",
+            "nullable": true,
+            "description": "Kit de produtos: a soma dos produtos, cada um pelo custo da última ficha publicada dele vezes a quantidade por unidade do kit, em reais com duas casas; 0.00 na ficha que não é de kit; nulo quando algum produto está sem ficha ou indeterminado"
           }
         },
         "required": [
@@ -13326,7 +13331,8 @@
           "materials",
           "labor",
           "total",
-          "missing"
+          "missing",
+          "products"
         ]
       },
       "InputCost": {
@@ -13345,7 +13351,7 @@
           "unitCode": {
             "type": "string",
             "nullable": true,
-            "description": "Nulo na linha da peça do kit (composição, 4.4), que não tem unidade"
+            "description": "Nulo na linha da peça do kit (composição, 4.4) e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade"
           },
           "quantity": {
             "type": "string",
@@ -13407,8 +13413,10 @@
             "type": "string",
             "enum": [
               "price",
-              "rate"
-            ]
+              "rate",
+              "sheet"
+            ],
+            "description": "price: matéria-prima sem preço; rate: etapa sem R$/hora; sheet: produto do kit sem ficha publicada"
           },
           "name": {
             "type": "string"

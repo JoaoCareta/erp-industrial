@@ -94,12 +94,14 @@ class CostingService(
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
         // A conta usa a precisão cheia da versão (composição, 4.4): a ficha da OS leva a quantidade com as seis casas do estoque.
-        val (materials, minutes) = CostSimulation.routed(compositions.kit(group, product, version))
+        val kit = compositions.kit(group, product, version)
+        val (materials, minutes) = CostSimulation.routed(kit)
         // Sem custos visíveis a simulação não lê os preços de Compras: nenhum valor derivado deles chega à resposta.
         val method = keyed<PriceMethod>(input.method)?.takeIf { visible.costs }
         val ids = materials.map { it.materialId }.toSet()
         val unitCosts = method?.let { prices.unitCosts(plant, it, ids) }.orEmpty().mapValues { it.value.amount }
-        val calculated = method?.let { itemCosts.calculated(group, plant, it, ids) }.orEmpty()
+        // O produto do kit (ADR 0028) entra pelo custo calculado da ficha dele, como o subproduto.
+        val calculated = method?.let { itemCosts.calculated(group, plant, it, ids) + itemCosts.products(group, plant, it, kit) }.orEmpty()
         return CostSimulation.quote(materials, sheet.steps(), minutes, input, unitCosts, visible, calculated)
     }
 

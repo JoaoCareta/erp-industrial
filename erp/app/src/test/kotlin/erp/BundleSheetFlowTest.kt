@@ -164,4 +164,35 @@ class BundleSheetFlowTest @Autowired constructor(
         ok(put("$units/catalog/product/${bandana.id}", mapOf("code" to bandana.value.code, "name" to "Bandana", "active" to false)))
         refused(drafting(ninja, kit(BundleLine(bandana.id, 1))), 400, "Cadastro inativo: ${bandana.value.code}")
     }
+
+    private fun price(material: Item, unitPrice: String) = ok(put("$units/purchases/prices/${material.id}", mapOf("unitPrice" to unitPrice)))
+    private fun cost(item: Item): JsonNode = read("$units/costs/items/${item.id}?method=last")["cost"]
+    private fun steel(kg: Item, perUnit: String) = MaterialLine(item(Kind.MATERIAL, "Aço $perUnit", kg).id, kg.id, perUnit.toBigDecimal())
+
+    /**
+     * Custo do kit (decisão 9 do spec): a soma do custo da última ficha de cada produto × a quantidade por unidade, mais a caixa e
+     * as etapas. A Bandana sem ficha deixa o kit indeterminado e diz qual falta; a simulação da versão dá a mesma soma.
+     */
+    @Test fun aBundleCostsItsProductsAndPackaging() {
+        val kg = item(Kind.UNIT, "KG")
+        val (forShuriken, forBandana) = steel(kg, "1") to steel(kg, "0.5")
+        listOf(forShuriken, forBandana).forEach { line -> ok(put("$units/purchases/prices/${line.materialId}", mapOf("unitPrice" to "2"))) }
+        price(carton, "1.50")
+        publish(shuriken, cut().copy(materials = listOf(forShuriken)))
+        val version = publish(ninja, kit())
+        val open = cost(ninja)
+        assertTrue(open["total"].isNull)
+        assertEquals(listOf("sheet" to "Bandana"), open["missing"].values().map { it["gap"].stringValue() to it["name"].stringValue() })
+        publish(bandana, cut().copy(materials = listOf(forBandana)))
+        val priced = cost(ninja)
+        assertEquals(listOf("5.00", "1.50", "0.00", "6.50"), listOf("products", "materials", "labor", "total").map { priced[it].stringValue() })
+        assertEquals(listOf("Bandana", "Shuriken", "Caixa"), priced["inputs"].values().map { it["name"].stringValue() })
+        assertEquals(listOf("1.00", "4.00", "1.50"), priced["inputs"].values().map { it["amount"].stringValue() })
+        assertEquals("0.00", cost(shuriken)["products"].stringValue())
+        val estimate = mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Embalagem", "rate" to "60")), "external" to "0")
+        val quote = ok(post("$units/costs/products/${ninja.id}/versions/$version/simulation", estimate))
+        assertEquals(listOf("Bandana", "Shuriken", "Caixa"), quote["materials"].values().map { it["name"].stringValue() })
+        assertEquals(listOf(true, true, false), quote["materials"].values().map { it["calculated"].booleanValue() })
+        assertEquals("6.50", quote["materialTotal"].stringValue())
+    }
 }
