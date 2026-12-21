@@ -22,7 +22,7 @@ import java.util.UUID
  * subproduto), a última de cada peça e subproduto ([compositions]), o cadastro de materiais da fábrica e quais são
  * subproduto, o livre de cada item (material, peça e acabado) e o que já está em produção.
  */
-data class FortnightInput(
+internal data class FortnightInput(
     val window: Window,
     val zone: ZoneId,
     val sales: List<DaySale>,
@@ -38,7 +38,7 @@ data class FortnightInput(
 private val NO_USE = List(FORTNIGHT_DAYS) { Quantity.ZERO }
 
 /** O que falta entregar de cada OS liberada: a de intermediário pelo que a conferência já resolveu, a de kit pelo conferido. */
-fun inProduction(orders: List<OrderView>, received: Map<UUID, Int>, settled: Map<UUID, Long>): Map<UUID, Quantity> {
+internal fun inProduction(orders: List<OrderView>, received: Map<UUID, Int>, settled: Map<UUID, Long>): Map<UUID, Quantity> {
     val open = HashMap<UUID, Long>()
     orders.forEach { order ->
         val (item, done) = order.output?.let { it.materialId to (settled[order.id] ?: 0L) }
@@ -49,10 +49,10 @@ fun inProduction(orders: List<OrderView>, received: Map<UUID, Int>, settled: Map
 }
 
 /** A análise: a tendência de cada item, a cascata pelas fichas e as cinco áreas, só com o item que teve saída ou pedido. */
-fun fortnight(input: FortnightInput, asOf: Instant): FortnightView = FortnightPlan(input).view(asOf)
+internal fun fortnight(input: FortnightInput, asOf: Instant): FortnightView = FortnightPlan(input).view(asOf)
 
 /** A análise de uma quinzena. A ficha com saída intermediária (formato antigo) fica de fora; o produto só de kit entra sem ficha. */
-class FortnightPlan(private val input: FortnightInput) {
+internal class FortnightPlan(private val input: FortnightInput) {
     private val current = input.sheets.filter { it.output == null }
     private val bundles = current.filter { it.bundleLines.isNotEmpty() }.map { it.product.productId }
     private val products = current.filter { it.bundleLines.isEmpty() }

@@ -11,7 +11,7 @@ import java.util.UUID
  * produção e o previsto da venda própria (só produto e kit). [whole] sobe a sugestão ao inteiro (a OS só aceita inteiro); a
  * matéria-prima sobe a duas casas.
  */
-data class Node(
+internal data class Node(
     val id: UUID,
     val inputs: Map<UUID, Quantity> = emptyMap(),
     val free: Quantity = Quantity.ZERO,
@@ -21,13 +21,13 @@ data class Node(
 )
 
 /** O pedido de um item (o previsto mais o que os consumidores pedem, por consumidor em [sources]) e a sugestão. */
-data class Need(val id: UUID, val demand: Quantity, val sources: Map<UUID, Quantity>, val suggestion: Quantity)
+internal data class Need(val id: UUID, val demand: Quantity, val sources: Map<UUID, Quantity>, val suggestion: Quantity)
 
 /**
  * Desce a sugestão de cada item aos insumos, cada consumidor antes dos seus insumos (ordem topológica). Sugestão =
  * max(0, pedido − livre − em produção), arredondada para cima. O insumo que não é nó fica de fora; a Engenharia recusa o ciclo.
  */
-fun cascade(nodes: Collection<Node>): Map<UUID, Need> {
+internal fun cascade(nodes: Collection<Node>): Map<UUID, Need> {
     val byId = nodes.associateBy { it.id }
     val consumers = HashMap<UUID, Int>()
     nodes.forEach { node -> node.inputs.keys.filter(byId::containsKey).forEach { consumers.merge(it, 1, Int::plus) } }

@@ -14,7 +14,7 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /** A quinzena da análise: os 15 dias corridos até hoje, no fuso da fábrica. */
-const val FORTNIGHT_DAYS = 15
+internal const val FORTNIGHT_DAYS = 15
 
 /** Abaixo desta variação (em fração), a saída é "estável". */
 private val STEADY_BAND = BigDecimal("0.05")
@@ -31,10 +31,10 @@ private val PACE_WEIGHT = BigDecimal("0.375")
  * A saída de um item nos 15 dias ([total]) e a tendência: o previsto para os próximos 15 dias se o ritmo de hoje (a reta dos
  * mínimos quadrados no 15º dia) se mantiver, a inclinação por dia e a variação do previsto sobre o total.
  */
-data class Trend(val total: Quantity, val forecast: Quantity, val slope: Quantity, val change: Quantity, val direction: Direction)
+internal data class Trend(val total: Quantity, val forecast: Quantity, val slope: Quantity, val change: Quantity, val direction: Direction)
 
 /** A janela de hoje − 14 até hoje; a sugestão vale de amanhã até [next]. */
-data class Window(val today: LocalDate) {
+internal data class Window(val today: LocalDate) {
     val first: LocalDate = today.minusDays(FORTNIGHT_DAYS - 1L)
     val next: LocalDate = today.plusDays(FORTNIGHT_DAYS.toLong())
 
@@ -48,7 +48,7 @@ data class Window(val today: LocalDate) {
 }
 
 /** A tendência da série diária de 15 dias. */
-fun trend(series: List<Quantity>): Trend {
+internal fun trend(series: List<Quantity>): Trend {
     require(series.size == FORTNIGHT_DAYS) { "A série tem $FORTNIGHT_DAYS dias" }
     val ys = series.map { it.value }
     val total = ys.fold(BigDecimal.ZERO, BigDecimal::add)
@@ -65,18 +65,18 @@ fun trend(series: List<Quantity>): Trend {
     )
 }
 
-fun direction(change: BigDecimal): Direction = when {
+internal fun direction(change: BigDecimal): Direction = when {
     change >= STEADY_BAND -> Direction.UP
     change <= STEADY_BAND.negate() -> Direction.DOWN
     else -> Direction.STEADY
 }
 
 /** A saída de cada item por dia da fábrica; o que cai fora da janela fica de fora. */
-fun dailyByInstant(uses: List<ItemUse>, zone: ZoneId, window: Window): Map<UUID, List<Quantity>> =
+internal fun dailyByInstant(uses: List<ItemUse>, zone: ZoneId, window: Window): Map<UUID, List<Quantity>> =
     window.series(uses.map { Dated(it.itemId, it.at.atZone(zone).toLocalDate(), it.quantity) })
 
 /** As unidades vendidas de cada produto por data comercial. */
-fun dailyByDate(sales: List<DaySale>, window: Window): Map<UUID, List<Quantity>> =
+internal fun dailyByDate(sales: List<DaySale>, window: Window): Map<UUID, List<Quantity>> =
     window.series(sales.map { Dated(it.productId, it.date, Quantity.of(BigDecimal.valueOf(it.units))) })
 
 private data class Dated(val item: UUID, val date: LocalDate, val quantity: Quantity)
