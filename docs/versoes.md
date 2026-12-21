@@ -39,7 +39,7 @@ O Gradle valida as dependências resolvidas contra o lock durante o build. O npm
 | @types/react-dom | 19.2.3 | Frontend / @types/react-dom | frontend/package-lock.json | [API](https://github.com/DefinitelyTyped/DefinitelyTyped) | [Release](https://www.npmjs.com/package/@types/react-dom/v/19.2.3) |
 | @types/node | 24.19.4 | Frontend / tipos do Node nos testes e e2e | frontend/package-lock.json | [API](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node) | [Release](https://www.npmjs.com/package/@types/node/v/24.19.4) |
 | @vitest/coverage-v8 | 5.1.2 | Frontend / @vitest/coverage-v8 | frontend/package-lock.json | [API](https://vitest.dev/guide/coverage) | [Release](https://www.npmjs.com/package/@vitest/coverage-v8/v/5.1.2) |
-| jsdom | 26.1.0 | Frontend / jsdom | frontend/package-lock.json | [API](https://github.com/jsdom/jsdom) | [Release](https://www.npmjs.com/package/jsdom/v/26.1.0) |
+| jsdom | 29.1.1 | Frontend / jsdom | frontend/package-lock.json | [API](https://github.com/jsdom/jsdom) | [Release](https://www.npmjs.com/package/jsdom/v/29.1.1) |
 | typescript | 5.9.3 | Frontend / typescript | frontend/package-lock.json | [API](https://www.typescriptlang.org/docs/) | [Release](https://www.npmjs.com/package/typescript/v/5.9.3) |
 | vite | 8.3.8 | Frontend / vite | frontend/package-lock.json | [API](https://vite.dev/guide/) | [Release](https://www.npmjs.com/package/vite/v/8.3.8) |
 | vitest | 5.1.2 | Frontend / vitest | frontend/package-lock.json | [API](https://vitest.dev/guide/) | [Release](https://www.npmjs.com/package/vitest/v/5.1.2) |

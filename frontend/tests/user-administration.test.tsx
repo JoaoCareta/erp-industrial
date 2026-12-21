@@ -559,7 +559,7 @@ test("seleciona outro usuário e reflete o perfil e o resumo fornecidos", async 
     ],
   };
   renderWithPlant(<UserAdministration />, { api: server(() => snapshot) });
-  fireEvent.click(await screen.findByRole("button", { name: /João Administrador/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^João/ }));
   await screen.findByText("Resumo de acesso indisponível.");
   expect(screen.getByRole("heading", { name: "João" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Excluir usuário" }));
