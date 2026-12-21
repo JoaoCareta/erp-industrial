@@ -62,7 +62,10 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
         // A publicação devolve o número da versão publicada.
         return (path.endsWith("/publication") ? 2 : { id: "draft", revision: 1 }) as T;
       }
-      return (reads[path] ?? []) as T;
+      // A leitura que o teste quer falhar vem como Error.
+      const read = reads[path];
+      if (read instanceof Error) throw read;
+      return (read ?? []) as T;
     },
   });
   await screen.findByRole("option", { name: "Kit" });
@@ -699,4 +702,10 @@ test("a versão publicada mostra os materiais do kit que vêm das fichas das pe�
   ]);
   const kit = within(await screen.findByRole("region", { name: "Custo do produto" }));
   expect(kit.getByText("Total por unidade").nextSibling?.textContent).toBe("R$ 3,00");
+});
+
+test("o calculado do produto que não chega avisa que não foi possível calcular", async () => {
+  await openProduct(true, [], { "products/kit/versions/1/preview": new Error("sem resposta") });
+  fireEvent.click(button("Cancelar edição"));
+  expect(await screen.findByText("Não foi possível calcular o produto.")).toBeTruthy();
 });
