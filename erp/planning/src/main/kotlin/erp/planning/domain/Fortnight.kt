@@ -54,7 +54,8 @@ fun trend(series: List<Quantity>): Trend {
     val total = ys.fold(BigDecimal.ZERO, BigDecimal::add)
     val sxy = ys.zip(OFFSETS, BigDecimal::multiply).fold(BigDecimal.ZERO, BigDecimal::add)
     val forecast = (total + PACE_WEIGHT * sxy).max(BigDecimal.ZERO)
-    val change = if (total.signum() == 0) BigDecimal.ZERO else forecast.divide(total, Limits.LEDGER_SCALE, RoundingMode.HALF_UP) - BigDecimal.ONE
+    val change =
+        if (total.signum() == 0) BigDecimal.ZERO else forecast.divide(total, Limits.LEDGER_SCALE, RoundingMode.HALF_UP) - BigDecimal.ONE
     return Trend(
         Quantity.of(total),
         Quantity.of(forecast),
