@@ -38,20 +38,23 @@ export type Shipment = {
   supplements: { id: string; date: string; quantity: number; note: string }[];
 };
 
-const unitWords: Record<ContractUnit, readonly [string, string]> = { piece: ["peça", "peças"], kit: ["kit", "kits"] };
+const unitWords: Record<ContractUnit, readonly [string, string]> = {
+  piece: ["peça", "peças"],
+  kit: ["produto", "produtos"],
+};
 
-/** A unidade do contrato na concordância com [count]: `1 kit`, `2 peças`. */
+/** A unidade do contrato na concordância com [count]: `1 produto`, `2 peças`. */
 export const unitOf = (unit: ContractUnit, count: number) => pluralOf(count, ...unitWords[unit]);
 
 /**
- * Serviço da remessa: `orderId|kit` para montagem por kit ou `orderId|peça|etapa` para a etapa de uma peça que o terceiro
- * faz (R1-07). O valor volta ao servidor como `contractUnit` ou `pieceIndex` e `stepIndex`.
+ * Serviço da remessa: `orderId|kit` para a montagem do produto ou `orderId|peça|etapa` para a etapa de uma peça que o
+ * terceiro faz (R1-07). O valor volta ao servidor como `contractUnit` ou `pieceIndex` e `stepIndex`.
  */
 export function serviceOptions(orders: SourceOrder[], label: (number: number) => string) {
   return orders.flatMap((o) => {
     const order = label(o.number) + " · " + o.productName;
     return [
-      ...(o.kits ? [{ value: o.id + "|kit", label: order + " · Montagem por kit" }] : []),
+      ...(o.kits ? [{ value: o.id + "|kit", label: order + " · Montagem do produto" }] : []),
       ...o.pieces.flatMap((p, i) =>
         p.registered
           ? p.steps.map((step, s) => ({

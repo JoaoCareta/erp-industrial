@@ -118,7 +118,7 @@ export function LotDetail({
             {lot.unitPrice != null && (
               <>
                 {" "}
-                · {money(lot.unitPrice)}/{lot.contractUnit === "kit" ? "kit" : "peça"}
+                · {money(lot.unitPrice)}/{lot.contractUnit === "kit" ? "produto" : "peça"}
               </>
             )}
           </p>
