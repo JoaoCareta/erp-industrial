@@ -104,8 +104,8 @@ class BundleOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json: Obj
 
     private fun separate(order: UUID, kits: Int, key: UUID = UUID.randomUUID()) = send(separation(order, key), mapOf("quantity" to kits))
 
-    private fun pack(order: UUID, done: Int, lost: Int = 0) = send(
-        "$orders/$order/reports/${UUID.randomUUID()}",
+    private fun pack(order: UUID, done: Int, lost: Int = 0, key: UUID = UUID.randomUUID()) = send(
+        "$orders/$order/reports/$key",
         mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to done, "lost" to lost, TOOK),
     )
 
@@ -201,5 +201,44 @@ class BundleOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json: Obj
         receive(order, 3)
         assertEquals(listOf(10L, 10L, 0L, 0L), finished(ninja))
         assertEquals(listOf(30L, 30L, 0L, 10L), finished(bandana))
+    }
+
+    /** O estorno do apontamento com perda devolve os produtos dela à separação, e saem de novo do disponível. */
+    @Test fun aReversedLossTakesTheProductsBackToTheSeparation() {
+        factory()
+        val order = released(30)
+        separate(order, 20)
+        val report = UUID.randomUUID()
+        pack(order, 8, lost = 2, key = report)
+        assertEquals(listOf(40L, 22L, 18L, 0L), finished(bandana))
+        send("$orders/$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
+        assertEquals(listOf(40L, 20L, 20L, 0L), finished(bandana))
+        assertEquals(50, cartons())
+    }
+
+    /** O inventário inicial corrigido do produto não desce abaixo do que os kits separaram. */
+    @Test fun theOpeningOfAProductKeepsWhatTheBundlesHold() {
+        factory()
+        separate(released(30), 25)
+        refused(
+            "$units/sales/products/${bandana.id}/opening/correction",
+            "As vendas já comprometem 25 kits: o saldo inicial correto é de no mínimo 25",
+            mapOf("quantity" to 24, "reason" to "Recontagem"),
+        )
+    }
+
+    /** Com a OS encerrada, a recontagem para menos devolve os produtos ao disponível, e não a uma separação que já acabou. */
+    @Test fun aRecountDownAfterTheClosureGivesTheProductsBackToTheAvailable() {
+        factory()
+        val order = released(20)
+        separate(order, 10)
+        pack(order, 10)
+        val receipt = UUID.randomUUID()
+        receive(order, 10, receipt)
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 7, "reason" to "Contei de novo")
+        assertEquals("applied", send("$orders/$order/corrections/${UUID.randomUUID()}", recount)["state"].stringValue())
+        assertEquals(listOf(7L, 7L, 0L, 0L), finished(ninja))
+        assertEquals(listOf(33L, 33L, 0L, 7L), finished(bandana))
     }
 }
