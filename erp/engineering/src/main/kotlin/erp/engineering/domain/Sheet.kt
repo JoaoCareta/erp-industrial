@@ -120,7 +120,9 @@ data class Sheet(
     /** A ficha do produto ou, com [bundle], a do kit (ADR 0028). */
     fun validate(bundle: Boolean = false) {
         if (bundle) validateBundle() else validatePieces()
-        ensure(pieces.size + materials.size + bundleLines.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} linhas na ficha" }
+        ensure(pieces.size + materials.size + bundleLines.size <= SheetLimits.LINES) {
+            "Use no máximo ${SheetLimits.LINES} linhas na ficha"
+        }
         ensure(materials.distinctBy { it.materialId }.size == materials.size) { "Material repetido" }
         val route = if (bundle) "Roteiro do kit" else "Roteiro do produto"
         ensure(productSteps.size <= SheetLimits.STEPS) { "$route: use até ${SheetLimits.STEPS} etapas" }

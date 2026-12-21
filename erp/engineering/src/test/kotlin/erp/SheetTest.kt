@@ -383,7 +383,8 @@ class SheetTest {
     private val bandana = BundleLine(UUID.randomUUID(), 1)
     private val shuriken = BundleLine(UUID.randomUUID(), 2)
     private val box = MaterialLine(UUID.randomUUID(), UUID.randomUUID(), BigDecimal.ONE)
-    private val bundle = Sheet(emptyList(), listOf(box), productSteps = listOf(RouteStep("Embalagem")), bundleLines = listOf(bandana, shuriken))
+    private val bundle =
+        Sheet(emptyList(), listOf(box), productSteps = listOf(RouteStep("Embalagem")), bundleLines = listOf(bandana, shuriken))
 
     private fun bundleProblem(sheet: Sheet) = assertThrows(DomainError::class.java) { sheet.validate(bundle = true) }.message
 

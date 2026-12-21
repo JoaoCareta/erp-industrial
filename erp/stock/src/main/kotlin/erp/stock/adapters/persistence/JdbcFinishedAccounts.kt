@@ -32,8 +32,8 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
                         row.getLong(6),
                         row.getLong(7),
                         row.getBoolean(8),
-                        row.getLong(9),
-                        row.getLong(10),
+                        row.getLong("bundle_separated"),
+                        row.getLong("bundle_used"),
                     )
             },
             plant.value,
@@ -136,41 +136,6 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         good,
     ) == 1
 
-    override fun separateBundle(plant: PlantId, product: UUID, kits: Long) = db.update(
-        """update finished_stock set bundle_separated=bundle_separated+? where plant_id=? and product_id=?
-            and $AVAILABLE>=?""",
-        kits,
-        plant.value,
-        product,
-        kits,
-    ) == 1
-
-    override fun releaseBundle(plant: PlantId, product: UUID, kits: Long) = db.update(
-        """update finished_stock set bundle_separated=bundle_separated-? where plant_id=? and product_id=?
-            and bundle_separated>=?""",
-        kits,
-        plant.value,
-        product,
-        kits,
-    ) == 1
-
-    /** A conferência do kit tira os produtos do físico; a soltura da separação, feita antes, devolveu-os ao disponível. */
-    override fun useBundle(plant: PlantId, product: UUID, kits: Long) = db.update(
-        "update finished_stock set bundle_used=bundle_used+? where plant_id=? and product_id=? and $AVAILABLE>=?",
-        kits,
-        plant.value,
-        product,
-        kits,
-    ) == 1
-
-    override fun restoreBundle(plant: PlantId, product: UUID, kits: Long) = db.update(
-        "update finished_stock set bundle_used=bundle_used-? where plant_id=? and product_id=? and bundle_used>=?",
-        kits,
-        plant.value,
-        product,
-        kits,
-    ) == 1
-
     override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor) = db.update(
         """update finished_stock set opening=?,opening_request=?,opening_actor=?,opening_issuer=?,
             opened_at=utc_timestamp(6) where plant_id=? and product_id=? and opening_request is null""",
@@ -200,4 +165,4 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
 }
 
 /** O disponível da conta de acabados em SQL, o mesmo de `KitBalance.available` (ADR 0028). */
-private const val AVAILABLE = "opening+produced-sold-bundle_used-sale_reserved-bundle_separated-disputed"
+internal const val AVAILABLE = "opening+produced-sold-bundle_used-sale_reserved-bundle_separated-disputed"

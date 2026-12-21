@@ -835,9 +835,15 @@ class CommandRacesTest @Autowired constructor(
     /** Kit de produtos (ADR 0028): a Bandana com [stock] no inventário inicial e uma OS liberada de 1 kit dela por chave. */
     private fun bundleOrders(stock: Int, orders: Int): Pair<UUID, List<String>> {
         val bandana = item(Kind.PRODUCT, "Bandana")
-        val kit = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput(UUID.randomUUID().toString(), "Kit Ninja", "contagem", isBundle = true), null).id
+        val kit = catalog.save(
+            GroupId(group),
+            Kind.PRODUCT,
+            ItemInput(UUID.randomUUID().toString(), "Kit Ninja", "contagem", isBundle = true),
+            null,
+        ).id
         put("$unitPath/sales/products/$bandana/opening/${UUID.randomUUID()}", mapOf("quantity" to stock))
-        val sheet = Sheet(emptyList(), emptyList(), productSteps = listOf(RouteStep("Embalagem")), bundleLines = listOf(BundleLine(bandana, 1)))
+        val sheet =
+            Sheet(emptyList(), emptyList(), productSteps = listOf(RouteStep("Embalagem")), bundleLines = listOf(BundleLine(bandana, 1)))
         val draft = sheets.create(GroupId(group), kit, sheet)
         sheets.publishIn(db, plant, GroupId(group), kit, draft, draft.revision, Actor("teste", "Direção"))
         return bandana to List(orders) {
@@ -848,8 +854,9 @@ class CommandRacesTest @Autowired constructor(
         }
     }
 
-    private fun available(product: UUID) =
-        get("$unitPath/sales/products").values().single { it["productId"].stringValue() == product.toString() }["balance"]["available"].intValue()
+    private fun available(product: UUID) = get("$unitPath/sales/products").values().single {
+        it["productId"].stringValue() == product.toString()
+    }["balance"]["available"].intValue()
 
     /** A separação do kit e a venda travam a mesma conta de acabados: só uma leva a última Bandana. */
     @Test

@@ -47,7 +47,12 @@ class BundleCostTest {
 
     @Test fun aBundleCostsItsProductsByTheirSheets() {
         val cost = CostRollup.of(kit(product(shuriken.itemId, "Shuriken", "2", shuriken)), PriceMethod.LAST, prices, rates)
-        assertEquals(listOf("24.00", "1.50", "6.00", "31.50"), listOf(cost.products, cost.materials, cost.labor, cost.total).map { it.toString() })
+        assertEquals(
+            listOf("24.00", "1.50", "6.00", "31.50"),
+            listOf(cost.products, cost.materials, cost.labor, cost.total).map {
+                it.toString()
+            },
+        )
         assertEquals(listOf("Shuriken", "Caixa"), cost.inputs.map { it.name })
         assertEquals(listOf("12.00", "1.50"), cost.inputs.map { it.unitCost.toString() })
         assertEquals(listOf("24.00", "1.50"), cost.inputs.map { it.amount.toString() })
@@ -55,7 +60,12 @@ class BundleCostTest {
         assertEquals(listOf("Embalagem"), cost.stages.map { it.name })
         assertEquals(emptyList<MissingCost>(), cost.missing)
         val plain = CostRollup.of(shuriken, PriceMethod.LAST, prices, rates)
-        assertEquals(listOf("0.00", "2.00", "10.00", "12.00"), listOf(plain.products, plain.materials, plain.labor, plain.total).map { it.toString() })
+        assertEquals(
+            listOf("0.00", "2.00", "10.00", "12.00"),
+            listOf(plain.products, plain.materials, plain.labor, plain.total).map {
+                it.toString()
+            },
+        )
     }
 
     /** Sem ficha publicada, o produto deixa o kit indeterminado e diz qual falta; o que falta na ficha dele também sobe. */
@@ -66,7 +76,8 @@ class BundleCostTest {
         assertNull(cost.products)
         assertEquals("1.50", cost.materials.toString())
         assertEquals(listOf(MissingCost(CostGap.SHEET, "Bandana")), cost.missing)
-        val unrated = CostRollup.of(kit(product(shuriken.itemId, "Shuriken", "2", shuriken)), PriceMethod.LAST, prices, mapOf("Embalagem" to "60".toBigDecimal()))
+        val packing = mapOf("Embalagem" to "60".toBigDecimal())
+        val unrated = CostRollup.of(kit(product(shuriken.itemId, "Shuriken", "2", shuriken)), PriceMethod.LAST, prices, packing)
         assertEquals(listOf(MissingCost(CostGap.RATE, "Corte")), unrated.missing)
         assertEquals("sheet", CostGap.SHEET.key)
     }

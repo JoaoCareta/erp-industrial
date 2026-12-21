@@ -131,7 +131,9 @@ class EngineeringRulesTest {
         val changed = assertThrows<DomainError.Conflict> { CatalogRules.requireBundleKept(Kind.PRODUCT, product, bundle, published) }
         assertEquals("Este produto já tem ficha publicada: para trocar entre produto e kit, cadastre outro item", changed.message)
         val kit = product.copy(value = bundle)
-        assertThrows<DomainError.Conflict> { CatalogRules.requireBundleKept(Kind.PRODUCT, kit, product.value.copy(isBundle = false), published) }
+        assertThrows<DomainError.Conflict> {
+            CatalogRules.requireBundleKept(Kind.PRODUCT, kit, product.value.copy(isBundle = false), published)
+        }
         assertEquals(listOf(product.id, product.id), asked)
     }
 

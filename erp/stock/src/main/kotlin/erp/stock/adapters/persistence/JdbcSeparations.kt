@@ -108,7 +108,11 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
     override fun bundleComponents(plant: PlantId, order: UUID): List<BundleComponent> = db.query(
         "select separation_id,product_id,per_bundle from bundle_component where plant_id=? and order_id=?",
         { row, _ ->
-            BundleComponent(row.getObject("separation_id", UUID::class.java), row.getObject("product_id", UUID::class.java), row.getInt("per_bundle"))
+            BundleComponent(
+                row.getObject("separation_id", UUID::class.java),
+                row.getObject("product_id", UUID::class.java),
+                row.getInt("per_bundle"),
+            )
         },
         plant.value,
         order,

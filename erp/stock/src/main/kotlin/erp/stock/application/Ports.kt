@@ -199,18 +199,6 @@ interface FinishedAccounts {
     /** Falso quando o disponível ou os kits devolvidos são menos que [good]: nada é gravado. */
     fun reverseInspection(plant: PlantId, product: UUID, good: Int): Boolean
 
-    /** Falso quando o disponível não cobre os [kits] que a separação de kit tira (ADR 0028). */
-    fun separateBundle(plant: PlantId, product: UUID, kits: Long): Boolean
-
-    /** Falso quando o separado para kits é menor que [kits]. */
-    fun releaseBundle(plant: PlantId, product: UUID, kits: Long): Boolean
-
-    /** Falso quando o disponível não cobre os [kits] que a conferência do kit usa. */
-    fun useBundle(plant: PlantId, product: UUID, kits: Long): Boolean
-
-    /** Falso quando o usado em kits é menor que [kits]. */
-    fun restoreBundle(plant: PlantId, product: UUID, kits: Long): Boolean
-
     /** Falso quando o inventário inicial já foi registrado. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
 
@@ -218,6 +206,21 @@ interface FinishedAccounts {
 
     /** Falso quando o inventário inicial ainda não foi registrado. */
     fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Boolean
+}
+
+/** O que as separações de kit de produtos seguram e usam dos produtos acabados (ADR 0028); falso, nada é gravado. */
+interface BundleAccounts {
+    /** Falso quando o disponível não cobre os [kits] que a separação de kit tira. */
+    fun separate(plant: PlantId, product: UUID, kits: Long): Boolean
+
+    /** Falso quando o separado para kits é menor que [kits]. */
+    fun release(plant: PlantId, product: UUID, kits: Long): Boolean
+
+    /** Falso quando o disponível não cobre os [kits] que a conferência do kit usa. */
+    fun use(plant: PlantId, product: UUID, kits: Long): Boolean
+
+    /** Falso quando o usado em kits é menor que [kits]. */
+    fun restore(plant: PlantId, product: UUID, kits: Long): Boolean
 }
 
 interface Separations {

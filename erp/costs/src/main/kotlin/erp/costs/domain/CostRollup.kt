@@ -96,7 +96,15 @@ object CostRollup {
         val sums = Sums(composition, prices, rates, calculated)
         val inputs = (composition.products.map { it.line } + composition.inputs).mapIndexed { index, line ->
             val unitCost = sums.unit[line.materialId]?.let(Money::of)
-            InputCost(line.materialId, line.code, line.name, line.unitCode, line.perUnit.shown(), unitCost, sums.lines[index]?.let(Money::of))
+            InputCost(
+                line.materialId,
+                line.code,
+                line.name,
+                line.unitCode,
+                line.perUnit.shown(),
+                unitCost,
+                sums.lines[index]?.let(Money::of),
+            )
         }
         val stages = sums.steps.mapIndexed { index, (step, minutes) ->
             StageLabor(step, minutes.shown(), rates[step]?.let(Money::of), sums.weighted[index]?.perHour()?.let(Money::of))

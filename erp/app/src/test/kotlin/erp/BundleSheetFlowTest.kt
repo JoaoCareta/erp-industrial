@@ -78,8 +78,14 @@ class BundleSheetFlowTest @Autowired constructor(
         val listed = read("$units/catalog/product").values().single { it["id"] == created["id"] }
         assertEquals("Kit Ninja 2", listed["value"]["name"].stringValue())
         assertTrue(listed["value"]["isBundle"].booleanValue())
-        assertFalse(ok(put(path, mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2", "isBundle" to false)))["value"]["isBundle"].booleanValue())
-        refused(post("$units/catalog/part", mapOf("code" to "P-$code", "name" to "Peça", "isBundle" to true)), 400, "Somente produtos podem ser kits")
+        assertFalse(
+            ok(put(path, mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2", "isBundle" to false)))["value"]["isBundle"].booleanValue(),
+        )
+        refused(
+            post("$units/catalog/part", mapOf("code" to "P-$code", "name" to "Peça", "isBundle" to true)),
+            400,
+            "Somente produtos podem ser kits",
+        )
         val part = ok(post("$units/catalog/part", mapOf("code" to "P-$code", "name" to "Peça")))
         assertFalse(part["value"].has("isBundle"))
     }
@@ -107,7 +113,8 @@ class BundleSheetFlowTest @Autowired constructor(
     )
 
     /** O Shuriken no formato antigo, com o roteiro na linha: a peça não precisa de ficha própria. */
-    private fun cut(output: StockOutput? = null) = Sheet(listOf(PieceLine(star.id, 1, listOf(RouteStep("Corte", "corte")))), emptyList(), output)
+    private fun cut(output: StockOutput? = null) =
+        Sheet(listOf(PieceLine(star.id, 1, listOf(RouteStep("Corte", "corte")))), emptyList(), output)
 
     private fun drafting(product: Item, sheet: Sheet) = post("$units/products/${product.id}/drafts", sheet)
     private fun publishing(product: Item, sheet: Sheet): MockHttpServletResponse {
@@ -129,7 +136,10 @@ class BundleSheetFlowTest @Autowired constructor(
         val version = publish(ninja, kit())
         val sheet = production.sheet(group, ninja.id, version)
         assertEquals(
-            listOf(PublishedBundleLine(bandana.id, bandana.value.code, "Bandana", 1), PublishedBundleLine(shuriken.id, shuriken.value.code, "Shuriken", 2)),
+            listOf(
+                PublishedBundleLine(bandana.id, bandana.value.code, "Bandana", 1),
+                PublishedBundleLine(shuriken.id, shuriken.value.code, "Shuriken", 2),
+            ),
             sheet.bundleLines,
         )
         assertEquals(emptyList<Any>(), sheet.pieces)
@@ -146,10 +156,18 @@ class BundleSheetFlowTest @Autowired constructor(
         val message = "Este produto já tem ficha publicada: para trocar entre produto e kit, cadastre outro item"
         val shurikenPath = "$units/catalog/product/${shuriken.id}"
         refused(put(shurikenPath, mapOf("code" to shuriken.value.code, "name" to "Shuriken", "isBundle" to true)), 409, message)
-        refused(put("$units/catalog/product/${ninja.id}", mapOf("code" to ninja.value.code, "name" to "Kit", "isBundle" to false)), 409, message)
+        refused(
+            put("$units/catalog/product/${ninja.id}", mapOf("code" to ninja.value.code, "name" to "Kit", "isBundle" to false)),
+            409,
+            message,
+        )
         val draft = ok(drafting(ninja, kit()))["id"].stringValue()
         ok(put("$units/catalog/product/${bandana.id}", mapOf("code" to bandana.value.code, "name" to "Bandana", "isBundle" to true)))
-        refused(post("$units/products/${ninja.id}/drafts/$draft/publication", mapOf("revision" to 1)), 400, "Produto 1: um kit não entra em outro kit")
+        refused(
+            post("$units/products/${ninja.id}/drafts/$draft/publication", mapOf("revision" to 1)),
+            400,
+            "Produto 1: um kit não entra em outro kit",
+        )
     }
 
     /** O kit leva produto acabado: o que vai para um intermediário, inativo ou kit fica de fora; a ficha do kit não leva peça. */
@@ -165,7 +183,8 @@ class BundleSheetFlowTest @Autowired constructor(
         refused(drafting(ninja, kit(BundleLine(bandana.id, 1))), 400, "Cadastro inativo: ${bandana.value.code}")
     }
 
-    private fun price(material: Item, unitPrice: String) = ok(put("$units/purchases/prices/${material.id}", mapOf("unitPrice" to unitPrice)))
+    private fun price(material: Item, unitPrice: String) =
+        ok(put("$units/purchases/prices/${material.id}", mapOf("unitPrice" to unitPrice)))
     private fun cost(item: Item): JsonNode = read("$units/costs/items/${item.id}?method=last")["cost"]
     private fun steel(kg: Item, perUnit: String) = MaterialLine(item(Kind.MATERIAL, "Aço $perUnit", kg).id, kg.id, perUnit.toBigDecimal())
 
@@ -185,7 +204,12 @@ class BundleSheetFlowTest @Autowired constructor(
         assertEquals(listOf("sheet" to "Bandana"), open["missing"].values().map { it["gap"].stringValue() to it["name"].stringValue() })
         publish(bandana, cut().copy(materials = listOf(forBandana)))
         val priced = cost(ninja)
-        assertEquals(listOf("5.00", "1.50", "0.00", "6.50"), listOf("products", "materials", "labor", "total").map { priced[it].stringValue() })
+        assertEquals(
+            listOf("5.00", "1.50", "0.00", "6.50"),
+            listOf("products", "materials", "labor", "total").map {
+                priced[it].stringValue()
+            },
+        )
         assertEquals(listOf("Bandana", "Shuriken", "Caixa"), priced["inputs"].values().map { it["name"].stringValue() })
         assertEquals(listOf("1.00", "4.00", "1.50"), priced["inputs"].values().map { it["amount"].stringValue() })
         assertEquals("0.00", cost(shuriken)["products"].stringValue())

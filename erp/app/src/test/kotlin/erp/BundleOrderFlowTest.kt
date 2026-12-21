@@ -159,7 +159,14 @@ class BundleOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json: Obj
         val sale = UUID.randomUUID()
         send(
             "$units/sales/$sale",
-            mapOf("date" to "2026-12-21", "productId" to ninja.id, "quantity" to 3, "unitPrice" to "50", "channel" to "WhatsApp", "channelId" to "whatsapp"),
+            mapOf(
+                "date" to "2026-12-21",
+                "productId" to ninja.id,
+                "quantity" to 3,
+                "unitPrice" to "50",
+                "channel" to "WhatsApp",
+                "channelId" to "whatsapp",
+            ),
         )
         assertEquals(listOf(10L, 7L, 0L, 0L), finished(ninja))
         send("$units/sales/$sale/dispatches/${UUID.randomUUID()}", mapOf("date" to "2026-12-21", "quantity" to 3))

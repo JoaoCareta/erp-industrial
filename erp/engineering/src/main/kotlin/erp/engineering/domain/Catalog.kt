@@ -116,7 +116,8 @@ object CatalogRules {
 
     /** Produto com ficha já publicada não troca entre produto e kit: as versões e as OS dele seguem o que ele era. */
     fun requireBundleKept(kind: Kind, current: Item?, input: ItemInput, published: (UUID) -> Boolean) {
-        if (current == null || kind != Kind.PRODUCT || input.isBundle == null || input.isBundle == (current.value.isBundle == true)) return
+        val wanted = input.isBundle ?: return
+        if (current == null || kind != Kind.PRODUCT || wanted == (current.value.isBundle == true)) return
         ensureNoConflict(!published(current.id)) {
             "Este produto já tem ficha publicada: para trocar entre produto e kit, cadastre outro item"
         }

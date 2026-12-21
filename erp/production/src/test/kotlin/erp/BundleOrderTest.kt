@@ -25,11 +25,22 @@ import java.util.UUID
 @Tag("unit")
 class BundleOrderTest {
     private val now = Instant.parse("2026-12-21T12:00:00Z")
-    private val carton = OrderMaterial(UUID.randomUUID(), "Caixa", UUID.randomUUID(), "CX", Quantity.of("1".toBigDecimal()), Quantity.of("30".toBigDecimal()))
+    private val carton =
+        OrderMaterial(
+            UUID.randomUUID(),
+            "Caixa",
+            UUID.randomUUID(),
+            "CX",
+            Quantity.of("1".toBigDecimal()),
+            Quantity.of("30".toBigDecimal()),
+        )
     private val order = ProductionOrder(
         UUID.randomUUID(), 1, UUID.randomUUID(), "KN", "Kit Ninja", 1, 30, now, now, emptyList(), listOf(carton),
         productSteps = listOf(RouteStep("Embalagem", "montagem")),
-        bundleLines = listOf(OrderBundleLine(UUID.randomUUID(), "BAN", "Bandana", 1), OrderBundleLine(UUID.randomUUID(), "SHU", "Shuriken", 2)),
+        bundleLines = listOf(
+            OrderBundleLine(UUID.randomUUID(), "BAN", "Bandana", 1),
+            OrderBundleLine(UUID.randomUUID(), "SHU", "Shuriken", 2),
+        ),
     )
 
     private fun report(done: Int, lost: Int = 0) = StageReport(UUID.randomUUID(), 0, 0, done, emptyList(), "Ana", now, lost)

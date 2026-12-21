@@ -89,21 +89,20 @@ class SeparationService(
         assembly.lockParts(plant, parts.keys)
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
         AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held)
-        return assembly.create(plant, id, separation, parts, actor, bundled(plant, order, kits))
-            .also { events.publishEvent(KitsSeparated(plant, id, kits)) }
+        return created(plant, order, separation, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
 
     /**
-     * Os produtos por unidade do kit que a separação de [kits] tira do disponível de acabados (ADR 0028), bloqueados em ordem
-     * estável antes de conferir o saldo; vazio na OS que não é de kit.
+     * Grava a [separation]; na OS de kit de produtos (ADR 0028), com os produtos por unidade do kit, que ela tira do disponível
+     * de acabados, bloqueados em ordem estável antes de conferir o saldo.
      */
-    private fun bundled(plant: PlantId, order: OrderView, kits: Int): Map<UUID, Int> {
-        if (order.bundleLines.isEmpty()) return emptyMap()
+    private fun created(plant: PlantId, order: OrderView, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation {
+        if (order.bundleLines.isEmpty()) return assembly.create(plant, order.id, separation, parts, actor)
         val products = order.bundleLines.associate { it.productId to it.perBundle }
         products.keys.sorted().forEach { finished.lock(plant, it) }
         val lines = order.bundleLines.map { KitPart(it.productId, it.name, it.perBundle) }
-        AssemblyRules.requireFree(kits, lines, finishedBalances(finished.balances(plant, products.keys)), emptyMap())
-        return products
+        AssemblyRules.requireFree(separation.quantity, lines, finishedBalances(finished.balances(plant, products.keys)), emptyMap())
+        return assembly.createBundle(plant, order.id, separation, products, actor)
     }
 
     /** A peça de cada linha da OS, por kit; a OS antiga sem a peça gravada a lê da ficha publicada. */

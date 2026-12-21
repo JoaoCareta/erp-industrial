@@ -359,18 +359,14 @@ interface AssemblyStock {
 
     fun lockParts(plant: PlantId, parts: Collection<UUID>)
 
+    /** Grava a [separation] da OS com as peças por kit ([parts]). */
+    fun create(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation
+
     /**
-     * Grava a [separation] da OS com as peças por kit ([parts]) ou, na OS de kit de produtos, os produtos por unidade do kit
-     * ([products], ADR 0028), que saem do disponível de acabados; recusa se o disponível de algum não cobrir.
+     * Grava a [separation] da OS de kit de produtos com os produtos por unidade do kit ([products], ADR 0028), que saem do
+     * disponível de acabados; recusa se o disponível de algum não cobrir.
      */
-    fun create(
-        plant: PlantId,
-        order: UUID,
-        separation: Separation,
-        parts: Map<UUID, Int>,
-        actor: Actor,
-        products: Map<UUID, Int> = emptyMap(),
-    ): Separation
+    fun createBundle(plant: PlantId, order: UUID, separation: Separation, products: Map<UUID, Int>, actor: Actor): Separation
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
