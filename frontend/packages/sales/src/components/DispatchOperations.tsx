@@ -10,14 +10,14 @@ import { count, date, reason } from "./fields";
 import { InspectionList } from "./InspectionList";
 import { useSalesAccess } from "./useSalesAccess";
 
-/** "O estorno cabe até 3 kits: 5 expedidos, 2 já estornados." */
+/** "O estorno cabe até 3 unidades: 5 expedidas, 2 já estornadas." */
 const adjustmentLimit = (dispatch: Dispatch) => (n: number) =>
   "O estorno cabe até " +
   kits(n) +
   ": " +
-  counted(dispatch.quantity, "expedido", "expedidos") +
+  counted(dispatch.quantity, "expedida", "expedidas") +
   ", " +
-  counted(dispatch.adjusted, "já estornado", "já estornados") +
+  counted(dispatch.adjusted, "já estornada", "já estornadas") +
   ".";
 
 /**
@@ -36,8 +36,8 @@ export function DispatchOperations({
   return (
     <>
       <p>
-        {counted(dispatch.quantity, "expedido", "expedidos")} · {counted(dispatch.adjusted, "estornado", "estornados")}{" "}
-        · {counted(dispatch.inspected, "inspecionado", "inspecionados")}
+        {counted(dispatch.quantity, "expedida", "expedidas")} · {counted(dispatch.adjusted, "estornada", "estornadas")}{" "}
+        · {counted(dispatch.inspected, "inspecionada", "inspecionadas")}
       </p>
       {canSell && (
         <EntryArea key={"adjust:" + dispatch.id} open={adjustable > 0}>
@@ -48,7 +48,7 @@ export function DispatchOperations({
               label="Reconhecer estorno"
               fields={[
                 date("Data do estorno", dispatch.date),
-                count("quantity", "Kits estornados", "1", adjustable),
+                count("quantity", "Unidades estornadas", "1", adjustable),
                 reason("Motivo do estorno"),
               ]}
               check={firstOf(
@@ -62,7 +62,7 @@ export function DispatchOperations({
         </EntryArea>
       )}
       {canInspect && dispatch.adjusted === 0 && (
-        <p>Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física.</p>
+        <p>Nenhuma unidade foi estornada nesta expedição: reconheça o estorno comercial antes da inspeção física.</p>
       )}
       {canInspect && (
         <EntryArea key={"inspect:" + dispatch.id} open={dispatch.inspected < dispatch.adjusted}>
@@ -74,7 +74,7 @@ export function DispatchOperations({
               fields={[
                 date("Data da inspeção", dispatch.date),
                 count("good", "Aproveitáveis"),
-                count("damaged", "Avariados"),
+                count("damaged", "Avariadas"),
                 reason("Motivo da inspeção"),
               ]}
               check={firstOf(

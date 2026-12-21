@@ -64,7 +64,7 @@ function CancelSeparation({ orderId, separation: s, cancelled, done }: Readonly<
         >
           {"As peças de " +
             kits(left) +
-            pluralOf(left, " ainda não conferido", " ainda não conferidos") +
+            pluralOf(left, " ainda não conferida", " ainda não conferidas") +
             " voltam ao saldo livre."}
         </ConfirmDialog>
       )}
