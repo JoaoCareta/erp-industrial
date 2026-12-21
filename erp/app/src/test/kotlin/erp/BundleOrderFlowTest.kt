@@ -8,9 +8,12 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Text
+import erp.stock.application.BundleAccounts
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -37,7 +40,12 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class BundleOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMapper, val catalog: CatalogService) {
+class BundleOrderFlowTest @Autowired constructor(
+    val mvc: MockMvc,
+    val json: ObjectMapper,
+    val catalog: CatalogService,
+    val bundles: BundleAccounts,
+) {
     private val group = GroupId("mundo-eduk")
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
     private val units = "/api/units/eduk"
@@ -221,6 +229,19 @@ class BundleOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json: Obj
         send("$orders/$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
         assertEquals(listOf(40L, 20L, 20L, 0L), finished(bandana))
         assertEquals(50, cartons())
+    }
+
+    /** Cada conta de kit tem o seu teto no `update`: o movimento que passa dele é recusado e não grava nada. */
+    @Test fun eachBundleAccountRefusesWhatPassesItsCeiling() {
+        factory()
+        val plant = PlantId("eduk")
+        assertFalse(bundles.separate(plant, bandana.id, 41))
+        assertTrue(bundles.separate(plant, bandana.id, 40))
+        assertFalse(bundles.use(plant, bandana.id, 1))
+        assertFalse(bundles.release(plant, bandana.id, 41))
+        assertTrue(bundles.release(plant, bandana.id, 40))
+        assertFalse(bundles.restore(plant, bandana.id, 1))
+        assertEquals(listOf(40L, 40L, 0L, 0L), finished(bandana))
     }
 
     /** O inventário inicial corrigido do produto não desce abaixo do que os kits separaram. */

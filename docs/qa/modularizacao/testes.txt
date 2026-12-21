@@ -107,6 +107,7 @@ e2e|access.spec.ts#setor e suspensão com o mesmo token
 e2e|access.spec.ts#troca de operador no mesmo posto
 e2e|assembly.spec.ts#painel abre a ficha de montagem, simula um kit e confirma a separação pela OS
 e2e|assembly.spec.ts#simulação de reposição mantém a ação à direita do formulário
+e2e|bundle.spec.ts#monta o kit com os produtos do estoque de acabados e o kit entra no estoque dele
 e2e|channel-pricing.spec.ts#salva a comissão na própria linha e leva o preço negociado ao rascunho da venda
 e2e|conversion.spec.ts#a conversão assistida cria os rascunhos das fichas das peças sem publicar
 e2e|cycle.spec.ts#a peça só com os campos do setor reserva por ciclo, custa a fração exata e entra no planejamento
@@ -166,11 +167,20 @@ integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
 integration|erp.AuditTrailTest#historyAndLedgersOnlyAcceptNewRows
 integration|erp.AuditTrailTest#repeatedDenialsWithinAMinuteBecomeOneLineWithACounter
 integration|erp.AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards
+integration|erp.BundleOrderFlowTest#aBundleLostInThePackingGivesItsProductsBackAndTheClosureTheRest
+integration|erp.BundleOrderFlowTest#aBundleSeparationTakesTheProductsOutOfTheAvailable
+integration|erp.BundleOrderFlowTest#aCheckedBundleLeavesTheProductsAndEntersItsOwnStock
+integration|erp.BundleOrderFlowTest#aRecountDownAfterTheClosureGivesTheProductsBackToTheAvailable
+integration|erp.BundleOrderFlowTest#aRecountDownReturnsTheProductsToTheSeparation
+integration|erp.BundleOrderFlowTest#aReversedLossTakesTheProductsBackToTheSeparation
+integration|erp.BundleOrderFlowTest#eachBundleAccountRefusesWhatPassesItsCeiling
+integration|erp.BundleOrderFlowTest#theOpeningOfAProductKeepsWhatTheBundlesHold
 integration|erp.BundleSheetFlowTest#aBundleCostsItsProductsAndPackaging
 integration|erp.BundleSheetFlowTest#aBundleIsAProductMarkedAsKit
 integration|erp.BundleSheetFlowTest#aBundleSheetIsPublishedAndProductionReadsItsProducts
 integration|erp.BundleSheetFlowTest#aBundleTakesOnlyFinishedProducts
 integration|erp.BundleSheetFlowTest#aPublishedProductOrBundleKeepsWhatItIs
+integration|erp.CommandRacesTest#aBundleSeparationAndASaleCannotTakeTheLastProductTwice
 integration|erp.CommandRacesTest#aCancelRacingTheReportNeverLosesTheTime
 integration|erp.CommandRacesTest#aConversionRacingTheRemovalOfAnInputKeepsTheInputOrRefuses
 integration|erp.CommandRacesTest#aMoveAndASeparationCannotTakeTheLastFreePartTwice
@@ -199,6 +209,7 @@ integration|erp.CommandRacesTest#rivalShipmentsAndSupplementsOfOneLotHaveOneWinn
 integration|erp.CommandRacesTest#sectorsRaceToOneNameOneMarkAndOneRemoval
 integration|erp.CommandRacesTest#stockEntriesAndAReleaseAllocateEachPartOnce
 integration|erp.CommandRacesTest#subproductDraftsRaceWithoutLosingAnEditOrARawMaterial
+integration|erp.CommandRacesTest#twoBundleSeparationsCannotTakeTheLastProductTwice
 integration|erp.CommandRacesTest#twoCorrectionsOfTheSameReportKeepTheLast
 integration|erp.CommandRacesTest#twoCreationsOfOneCodeHaveOneWinner
 integration|erp.CommandRacesTest#twoPublicationsNeverCloseACycle
@@ -1133,6 +1144,8 @@ ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > começa com u
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > envia a quantidade como número JSON exato e o tempo nos parâmetros da etapa
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > o rendimento grava as unidades que 1 unidade rende, sem quantidade, e recusa o vazio
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > recusa quantidade fora do formato antes de enviar
+ui|tests/engineering-bundle.test.tsx#a ficha do kit leva produtos acabados por unidade, itens diretos e o roteiro do kit
+ui|tests/engineering-bundle.test.tsx#a versão publicada do kit mostra os produtos e o custo deles, com a ficha que falta
 ui|tests/engineering-conversion.test.tsx#a conversão mostra os roteiros lado a lado, leva os itens diretos à escolha e cria só os rascunhos
 ui|tests/engineering-conversion.test.tsx#a conversão mostra que está consultando enquanto a proposta não chega
 ui|tests/engineering-conversion.test.tsx#a peça com ficha publicada usa essa ficha por padrão, sem rascunho; criar rascunho novo é escolha explícita
@@ -1536,6 +1549,7 @@ ui|tests/sales.test.tsx#o cancelamento não aceita data anterior à da venda: di
 ui|tests/sales.test.tsx#o estoque de acabados aberto na tela > relê a cada 30 s
 ui|tests/sales.test.tsx#o estoque de acabados aberto na tela > relê ao voltar o foco para a janela
 ui|tests/sales.test.tsx#o estoque de acabados aberto na tela > uma releitura que falha deixa a tela e o que foi digitado como estavam
+ui|tests/sales.test.tsx#o estoque de acabados mostra os separados para kit e os usados em kits
 ui|tests/sales.test.tsx#o estorno e depois a expedição da venda deixam uma confirmação só, a da expedição
 ui|tests/sales.test.tsx#o filtro sem resultado diz que nenhuma venda foi encontrada
 ui|tests/sales.test.tsx#o inventário inicial de saldo 0 já registrado é recusado com a frase e o campo marcado
