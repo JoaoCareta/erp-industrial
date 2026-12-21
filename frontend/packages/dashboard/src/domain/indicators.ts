@@ -37,12 +37,13 @@ const countedUnits = new Map([
 
 /**
  * A quantidade do movimento como a tela mostra: a compra em reais (`R$ 3,00`); as demais, o número com milhar e a unidade
- * no singular só para uma (`1 unidade`, `-1 unidade`, `1.200 unidades`). A chave `kits` vem do back.
+ * no singular só para uma (`1 unidade`, `-1 unidade`, `1.200 unidades`), presa ao número por um espaço que não quebra
+ * (a linha estreita não deixa o número numa linha e a unidade na outra). A chave `kits` vem do back.
  */
 export function eventAmount({ quantity, unit }: ShiftEvent): string {
   if (unit === "R$") return money(quantity);
   const [one, many] = countedUnits.get(unit) ?? [unit, unit];
-  return displayInteger(quantity) + " " + pluralOf(Math.abs(Number(quantity)), one, many);
+  return displayInteger(quantity) + "\u00a0" + pluralOf(Math.abs(Number(quantity)), one, many);
 }
 
 const partColors = new Map([

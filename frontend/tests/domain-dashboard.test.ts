@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { dashboardAccess } from "../packages/dashboard/src/domain/access";
 import {
+  eventAmount,
   eventGroups,
   eventTotal,
   isFinalAssembly,
@@ -139,6 +140,12 @@ describe("indicadores", () => {
     expect(eventTotal("purchase", [])).toBe("0,00");
     expect(eventTotal("sale", [event("1000"), event("2")])).toBe("1.002");
     expect(eventTotal("order", [])).toBe("0");
+  });
+
+  test("a quantidade não se separa da unidade na quebra de linha", () => {
+    const moved = (quantity: string, unit: string) => ({ ...event(quantity), unit });
+    expect(eventAmount(moved("-1", "kits"))).toBe("-1\u00a0unidade");
+    expect(eventAmount(moved("1200", "peças"))).toBe("1.200\u00a0peças");
   });
 
   test("cor pela palavra inteira", () => {

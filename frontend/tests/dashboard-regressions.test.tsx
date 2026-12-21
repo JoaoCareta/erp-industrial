@@ -250,11 +250,11 @@ test("os movimentos de um kit e de uma peça falam no singular", () => {
     { api: vi.fn(), actions: ["production.read"] },
   );
   for (const text of [
-    "Casinha · 1 unidade",
-    "Casinha · -1 unidade",
-    "Casinha · 1.200 unidades",
-    "Casinha · 1 peça",
-    "Casinha · 2 peças",
+    "Casinha · 1\u00a0unidade",
+    "Casinha · -1\u00a0unidade",
+    "Casinha · 1.200\u00a0unidades",
+    "Casinha · 1\u00a0peça",
+    "Casinha · 2\u00a0peças",
   ]) {
     const row = (_: string, node: Element | null) =>
       node?.tagName === "LI" && node.textContent?.endsWith(text + "Abrir OS");
