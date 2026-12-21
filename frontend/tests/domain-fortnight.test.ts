@@ -8,7 +8,7 @@ import {
   whyLines,
   whyTitle,
 } from "../packages/planning/src/domain/fortnight";
-import { displayRounded, signedPercent } from "../packages/shared/src/format/quantity";
+import { displayRounded, signedPercent, subtract } from "../packages/shared/src/format/quantity";
 import { fortnightItem, fortnightView } from "./support/fortnight";
 
 const kunai = fortnightItem({
@@ -62,6 +62,12 @@ describe("números da quinzena", () => {
     expect(signedPercent("-0.004")).toBe("+0%");
     expect(signedPercent("0")).toBe("+0%");
   });
+  test("a falta subtrai exato, sem ponto flutuante, e fica negativa quando sobra", () => {
+    expect(subtract("18.9", "0", "4")).toBe("14.900000");
+    expect(subtract("0.3", "0.1", "0.2")).toBe("0.000000");
+    expect(subtract("2", "6")).toBe("-4.000000");
+    expect(subtract("0.000001", "0.000002")).toBe("-0.000001");
+  });
   test("datas do período no dia e mês, com a virada do ano", () => {
     expect(dayMonth("2026-12-07")).toBe("07/12");
     expect(dayAfter("2026-12-31")).toBe("2027-01-01");
@@ -109,6 +115,26 @@ describe("por que", () => {
       "Comprar 2,50 pl.",
       "O uso dos últimos 15 dias (39,00 pl) aparece só como referência: a conta vem das fichas.",
     ]);
+  });
+  test("fora da matéria-prima a OS produz inteiro; a ficha diz quanto de cada material", () => {
+    const painted = fortnightItem({
+      id: "preta",
+      name: "Placa pintada preta",
+      unit: "pl",
+      demand: "18.9",
+      free: "0",
+      inProduction: "4",
+      suggestion: "15",
+    });
+    const sheets = fortnightView({
+      materials: [fortnightItem({ ...mdf, sources: [{ id: "preta", name: "Placa pintada preta", quantity: "15" }] })],
+      subproducts: [painted],
+    });
+    expect(whyLines("subproducts", painted, sheets)[2]).toBe(
+      "Produzir 15,00 pl: faltam 14,90 pl, e a OS produz unidades inteiras. Isso pede 15,00 pl de Placa MDF 3 mm.",
+    );
+    const exact = { ...painted, demand: "19" };
+    expect(whyLines("subproducts", exact, sheets)[2]).toBe("Produzir 15,00 pl. Isso pede 15,00 pl de Placa MDF 3 mm.");
   });
   test("o item em dia diz por quê, e o kit fala em montagem", () => {
     const calm = {

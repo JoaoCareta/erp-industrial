@@ -1,4 +1,4 @@
-import { displayRounded, signedPercent } from "@erp/shared/format/quantity";
+import { displayRounded, signedPercent, subtract } from "@erp/shared/format/quantity";
 
 export type FortnightArea = "materials" | "subproducts" | "parts" | "products" | "bundles";
 export type Source = { id: string; name: string; quantity: string };
@@ -114,10 +114,25 @@ const list = (sources: Source[], item: (source: Source) => string) => sources.ma
 function children(item: FortnightItem, view: FortnightView): string {
   const asked = AREA_ORDER.flatMap((area) =>
     view[area].flatMap((child) =>
-      child.sources.filter((s) => s.id === item.id).map((s) => amount(child, s.quantity) + " " + child.name),
+      child.sources
+        .filter((s) => s.id === item.id)
+        .map((s) => amount(child, s.quantity) + (child.unit === null ? " " : " de ") + child.name),
     ),
   );
   return asked.length ? " Isso pede " + asked.join(", ") + "." : "";
+}
+
+/**
+ * A conta da sugestão e o que ela pede abaixo; o item em dia diz [upToDate]. Fora da matéria-prima, a OS produz unidades
+ * inteiras, e a falta quebrada sobe ao inteiro: "Produzir 10,00 PL: faltam 9,30 PL, e a OS produz unidades inteiras."
+ */
+function actionLine(area: FortnightArea, item: FortnightItem, view: FortnightView, upToDate: string): string {
+  const action = suggestionText(area, item);
+  if (!action) return upToDate;
+  const missing = subtract(item.demand, item.free, item.inProduction ?? "0");
+  const shown = item.unit === null ? displayRounded(missing, PLACES) : amount(item, missing);
+  const rounded = area !== "materials" && !isZero(subtract(item.suggestion, missing));
+  return action + (rounded ? `: faltam ${shown}, e a OS produz unidades inteiras` : "") + "." + children(item, view);
 }
 
 /** "subindo 0,22 por dia", "caindo 0,22 por dia" ou "sem variação". */
@@ -143,14 +158,13 @@ function saleLines(area: FortnightArea, item: FortnightItem, view: FortnightView
   const sold = `${dayMonth(view.from)} a ${dayMonth(view.until)}`;
   const coming = `${dayMonth(dayAfter(view.until))} a ${dayMonth(view.next)}`;
   const held = area === "bundles" ? "em montagem" : "em produção nas OS abertas";
-  const action = suggestionText(area, item);
   return [
     `Vendeu ${amount(item, item.total)} de ${sold}, média de ${average} por dia, ${pace(item.trend.slope)}.`,
     `Se a tendência se mantiver, vende ${amount(item, item.forecast ?? "0")} de ${coming}.`,
     ...forKits(item, view),
     `Precisa de ${amount(item, item.demand)}. Tem ${amount(item, item.free)} livres e ` +
       `${amount(item, item.inProduction ?? "0")} ${held}.`,
-    action ? action + "." + children(item, view) : "Em dia: o livre e o que está a caminho cobrem a quinzena.",
+    actionLine(area, item, view, "Em dia: o livre e o que está a caminho cobrem a quinzena."),
   ];
 }
 
@@ -169,11 +183,10 @@ function sheetLines(area: FortnightArea, item: FortnightItem, view: FortnightVie
       "."
     : "Nada do que vai ser produzido na quinzena pede " + item.name + ".";
   const held = item.inProduction === null ? "" : " e " + amount(item, item.inProduction) + " em produção";
-  const action = suggestionText(area, item);
   return [
     asked,
     "Tem " + amount(item, item.free) + " livres" + held + ".",
-    action ? action + "." + children(item, view) : "Em dia: o livre cobre o que as fichas pedem.",
+    actionLine(area, item, view, "Em dia: o livre cobre o que as fichas pedem."),
     "O uso dos últimos 15 dias (" + amount(item, item.total) + ") aparece só como referência: a conta vem das fichas.",
   ];
 }

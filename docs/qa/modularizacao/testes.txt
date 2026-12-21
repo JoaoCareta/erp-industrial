@@ -954,10 +954,12 @@ ui|tests/domain-engineering.test.ts#planejamento por ciclo > cada Tempo com a ca
 ui|tests/domain-engineering.test.ts#planejamento por ciclo > dois tempos na mesma etapa somam, com os ciclos completos de cada um
 ui|tests/domain-engineering.test.ts#planejamento por ciclo > lote válido entre 1 e o maior inteiro do contrato
 ui|tests/domain-engineering.test.ts#planejamento por ciclo > sem tempo por ciclo não há etapa
+ui|tests/domain-fortnight.test.ts#números da quinzena > a falta subtrai exato, sem ponto flutuante, e fica negativa quando sobra
 ui|tests/domain-fortnight.test.ts#números da quinzena > a variação é inteira, com sinal e o menos tipográfico
 ui|tests/domain-fortnight.test.ts#números da quinzena > arredonda meia para cima, sem ponto flutuante, e divide pela quinzena
 ui|tests/domain-fortnight.test.ts#números da quinzena > datas do período no dia e mês, com a virada do ano
 ui|tests/domain-fortnight.test.ts#por que > a matéria-prima conta o que as fichas pedem; o uso é só referência
+ui|tests/domain-fortnight.test.ts#por que > fora da matéria-prima a OS produz inteiro; a ficha diz quanto de cada material
 ui|tests/domain-fortnight.test.ts#por que > o item em dia diz por quê, e o kit fala em montagem
 ui|tests/domain-fortnight.test.ts#por que > o produto conta a venda, a tendência, os kits, o que tem e o que pede
 ui|tests/domain-fortnight.test.ts#textos das áreas > a contagem diz quantos pedem ação, ou tudo em dia

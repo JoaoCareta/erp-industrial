@@ -167,6 +167,7 @@
   font-size: 0.9rem;
 }
 .fortnight-area {
+  container: fortnight-full / inline-size;
   min-width: 0;
   padding: 1rem 1.5rem;
   background: var(--panel);
@@ -177,18 +178,22 @@
   margin: 0;
 }
 .fortnight-compact {
-  grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(36rem, 100%), 1fr));
   gap: var(--section-gap) 1.5rem;
 }
 .fortnight-compact .fortnight-area {
+  container-name: fortnight-compact;
   padding: 0;
   background: transparent;
   border: 0;
 }
+/* O quadro dos verbos não tem alerta: o último não herda a cor de destaque das caixas de saldo. */
+.stock-balances.fortnight-summary > :last-child dd {
+  color: inherit;
+}
 .fortnight-table {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
   font-variant-numeric: tabular-nums;
 }
 .fortnight-table th,
@@ -196,25 +201,22 @@
   padding: 0.5rem 0.4rem;
   border-bottom: 1px solid var(--edge);
   text-align: right;
+  white-space: nowrap;
 }
 .fortnight-table th {
   font-size: 0.8rem;
   color: var(--muted);
+  white-space: normal;
 }
+/* O nome fica com a largura que sobra; as outras colunas têm a do conteúdo, a mesma em todas as linhas. */
 .fortnight-table .fortnight-name {
-  width: 30%;
+  width: 100%;
   text-align: left;
-}
-.fortnight-table .fortnight-number {
-  width: 7.5rem;
-}
-.fortnight-table .fortnight-trend {
-  width: 13rem;
-}
-.fortnight-table .fortnight-suggestion {
-  width: 11rem;
+  white-space: normal;
 }
 .fortnight-table td.fortnight-name button {
+  display: block;
+  min-width: 8rem;
   min-height: 2.5rem;
   padding: 0.15rem 0;
   border: 0;
@@ -228,11 +230,13 @@
   color: var(--muted);
   font-size: 0.82rem;
 }
+/* A largura mínima da tendência e da pílula é a mesma em todas as áreas: a Sugestão começa no mesmo ponto em cada uma. */
 .trend {
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
+  grid-template-columns: 5.5rem auto;
   align-items: center;
   gap: 0.55rem;
+  min-width: 13.5rem;
   text-align: left;
   white-space: nowrap;
 }
@@ -257,8 +261,8 @@
 }
 .suggestion {
   display: block;
-  width: 100%;
   box-sizing: border-box;
+  min-width: 10rem;
   padding: 0.2rem 0.75rem;
   border-radius: 1rem;
   background: #1b384c;
@@ -287,10 +291,40 @@
 .fortnight-why li {
   margin: 0.2rem 0;
 }
-@media (max-width: 600px) {
-  .fortnight-area {
-    padding: 0.75rem;
+/*
+ * Área estreita: primeiro saem as barras; mais estreita, cada item vira um cartão com rótulo e valor. O Painel tem menos
+ * colunas que o Planejamento, então muda em larguras menores.
+ */
+/* Com espaço, o título da coluna fica inteiro, como na prévia; um pouco menos, em duas linhas no máximo. */
+@container fortnight-full (min-width: 66.5rem) {
+  .fortnight-table th {
+    min-width: 6.5rem;
   }
+}
+@container fortnight-full (min-width: 76rem) {
+  .fortnight-table th {
+    white-space: nowrap;
+  }
+}
+@container fortnight-full (max-width: 58rem) {
+  .trend {
+    grid-template-columns: auto;
+    min-width: 0;
+  }
+  .trend svg {
+    display: none;
+  }
+}
+@container fortnight-compact (max-width: 38rem) {
+  .trend {
+    grid-template-columns: auto;
+    min-width: 0;
+  }
+  .trend svg {
+    display: none;
+  }
+}
+@container fortnight-full (max-width: 46rem) {
   .fortnight-table,
   .fortnight-table tbody,
   .fortnight-table tr {
@@ -307,21 +341,83 @@
     padding: 0.55rem 0;
     border-bottom: 1px solid var(--edge);
   }
-  .fortnight-table td,
-  .fortnight-table .fortnight-name,
-  .fortnight-table .fortnight-number,
-  .fortnight-table .fortnight-trend,
-  .fortnight-table .fortnight-suggestion {
+  .fortnight-table td {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
     align-items: center;
     gap: 0.4rem;
     width: auto;
     border: 0;
+    white-space: normal;
   }
   .fortnight-table td::before {
     content: attr(data-label);
     color: var(--muted);
     text-align: left;
+  }
+  .trend {
+    grid-template-columns: 4rem minmax(0, 1fr);
+    min-width: 0;
+    white-space: normal;
+  }
+  .trend svg {
+    display: block;
+    width: 4rem;
+  }
+  .suggestion,
+  .fortnight-table td.fortnight-name button {
+    min-width: 0;
+    white-space: normal;
+  }
+}
+@container fortnight-compact (max-width: 30rem) {
+  .fortnight-table,
+  .fortnight-table tbody,
+  .fortnight-table tr {
+    display: block;
+  }
+  .fortnight-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .fortnight-table tr {
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  .fortnight-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.4rem;
+    width: auto;
+    border: 0;
+    white-space: normal;
+  }
+  .fortnight-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    text-align: left;
+  }
+  .trend {
+    grid-template-columns: 4rem minmax(0, 1fr);
+    min-width: 0;
+    white-space: normal;
+  }
+  .trend svg {
+    display: block;
+    width: 4rem;
+  }
+  .suggestion,
+  .fortnight-table td.fortnight-name button {
+    min-width: 0;
+    white-space: normal;
+  }
+}
+@media (max-width: 600px) {
+  .fortnight-area {
+    padding: 0.75rem;
   }
 }

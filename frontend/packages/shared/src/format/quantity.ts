@@ -41,6 +41,13 @@ function ledgerUnits(value: string): bigint {
   return value.startsWith("-") ? -units : units;
 }
 
+/** [total] menos cada uma das [parts], exato, com as seis casas do estoque: (`13.3`, `0`, `4`) vira `9.300000`. */
+export function subtract(total: string, ...parts: string[]): string {
+  const units = parts.reduce((left, part) => left - ledgerUnits(part), ledgerUnits(total));
+  const abs = (units < 0n ? -units : units).toString().padStart(LEDGER_DIGITS + 1, "0");
+  return (units < 0n ? "-" : "") + abs.slice(0, -LEDGER_DIGITS) + "." + abs.slice(-LEDGER_DIGITS);
+}
+
 /** Potência de dez de cada casa decimal. */
 const DECIMAL_BASE = 10n;
 
