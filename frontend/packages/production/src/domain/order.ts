@@ -55,6 +55,8 @@ export type Order = CreateOrder & {
   materials: OrderMaterial[];
   /** [inputs]: os insumos da ficha da peça; a placa do corte traz as placas por corte. */
   pieces: { name: string; perKit: number; steps: OrderStep[]; inputs?: components["schemas"]["PieceInput"][] }[];
+  /** Kit de produtos (ADR 0028): os produtos acabados por unidade do kit, no lugar das peças. */
+  bundleLines?: components["schemas"]["OrderBundleLine"][];
   /** Roteiro do produto, depois das peças; ausente quando a OS não tem. */
   productSteps?: OrderStep[];
   output?: OutputMaterial | null;

@@ -201,3 +201,18 @@ test("a faixa de falta avisa das OS abertas do subproduto, com link, antes de of
   ).toBeTruthy();
   expect(within(covered).queryByRole("button", { name: /Criar/ })).toBeNull();
 });
+
+/** Kit de produtos (ADR 0028): a OS de kit não tem peças; lista os produtos do kit e o roteiro do kit. */
+test("a OS de kit lista os produtos do kit e o roteiro do kit", async () => {
+  portal({
+    ...order,
+    pieces: [],
+    productSteps: ["Embalagem"],
+    bundleLines: [{ productId: "shuriken", code: "SHU", name: "Shuriken", perBundle: 2 }],
+  });
+  await openOrder();
+  const products = screen.getByRole("region", { name: "Produtos e roteiro" });
+  expect(within(products).getByText("Shuriken")).toBeTruthy();
+  expect(within(products).getByText("200 no lote")).toBeTruthy();
+  expect(within(products).getByRole("list", { name: "Roteiro de " + kit.name }).textContent).toBe("Embalagem");
+});
