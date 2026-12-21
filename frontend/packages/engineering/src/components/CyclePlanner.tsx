@@ -6,7 +6,7 @@ import { cycleStages, validLot, type CyclePiece, type CycleRow, type CycleStage 
 const MINUTES_PER_HOUR = 60;
 
 const format = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
-const columns = ["Peça", "Peças/ciclo", "Min/ciclo", "Necessidade", "Ciclos", "Min/kit", "Minutos"];
+const columns = ["Peça", "Peças/ciclo", "Min/ciclo", "Necessidade", "Ciclos", "Min/unidade", "Minutos"];
 
 function Row({
   row: { piece, time, perCycle, minutesPerCycle, required, cycles, minutes },
@@ -72,7 +72,7 @@ export function CyclePlanner({ pieces }: Readonly<{ pieces: CyclePiece[] }>) {
     <details>
       <summary>Planejamento por ciclo</summary>
       <label>
-        Quantidade de kits{" "}
+        Quantidade de unidades{" "}
         <input type="number" min="1" max={INT_MAX} step="1" value={lot} onChange={(e) => setLot(e.target.value)} />
       </label>
       <CycleLoad stages={cycleStages(pieces, kits ?? 0)} kits={kits} />

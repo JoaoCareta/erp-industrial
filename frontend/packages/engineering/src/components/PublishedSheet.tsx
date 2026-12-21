@@ -41,7 +41,7 @@ export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
           const frozen = frozenPart(view, p);
           return (
             <li key={p.partId}>
-              {pieces[i].name} · {p.quantity} por kit · {route(pieces[i].steps)}
+              {pieces[i].name} · {p.quantity} por unidade · {route(pieces[i].steps)}
               {frozen && " · ficha da peça V" + frozen.version}
             </li>
           );

@@ -5,6 +5,7 @@ import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { keyed } from "@erp/shared/ui/keyed";
 import type { Catalog, Kind } from "../domain/catalog";
+import { perOne } from "../domain/cycle";
 import { fieldValue, withField, type FieldValue } from "../domain/sectorFields";
 import { cleanText, INFO_MAX, type RouteSector, type RouteStep } from "../domain/sheet";
 import { PartInputs, StepUnit } from "./StepUnit";
@@ -45,7 +46,7 @@ function SimpleField({ step, field, set }: Readonly<FieldProps>) {
   );
 }
 
-/** Campo Material na ficha do produto: o material da etapa, a quantidade por kit e a unidade. */
+/** Campo Material na ficha do produto: o material da etapa, a quantidade por unidade e a unidade de medida. */
 function MaterialField({ step, field, set, all, onCatalog }: Readonly<FieldProps>) {
   const { per } = useContext(StepUnit);
   const saved = fieldValue(step, field);
@@ -69,7 +70,7 @@ function MaterialField({ step, field, set, all, onCatalog }: Readonly<FieldProps
         optional
       />
       <label>
-        Quantidade de {field.name} por {per}{" "}
+        Quantidade de {field.name} por {perOne[per]}{" "}
         <NumberInput
           places={SHEET_QUANTITY_DIGITS}
           value={saved?.quantity ?? undefined}

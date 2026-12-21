@@ -7,8 +7,9 @@ import type { StepParameter } from "./sheet";
 
 /** Por quanto valem o tempo e o material da etapa: o kit na ficha do produto, a peça ou a unidade do subproduto. */
 export type Per = "kit" | "peça" | "unidade";
-/** O [Per] no plural, para o "a cada N". */
-export const perMany: Record<Per, string> = { kit: "kits", peça: "peças", unidade: "unidades" };
+/** O [Per] na tela, no singular e no plural ("a cada N"): o kit do produto aparece como unidade. */
+export const perOne: Record<Per, string> = { kit: "unidade", peça: "peça", unidade: "unidade" };
+export const perMany: Record<Per, string> = { kit: "unidades", peça: "peças", unidade: "unidades" };
 
 /** Abaixo disto, quatro casas zeram ou dobram a conta. */
 const SMALL = 0.001;
@@ -48,7 +49,7 @@ export const minutesText = (value: number) => value.toLocaleString("pt-BR", { ma
 export const timeText = (time: StepParameter, per: Per) =>
   (time.every ?? 1) > 1
     ? `${sheetDecimal(time.minutes)} min a cada ${displayInteger(time.every ?? 1)} ${perMany[per]}`
-    : eachText(minutesEach(time), "min", per);
+    : eachText(minutesEach(time), "min", perOne[per]);
 
 /**
  * O rendimento do insumo, com a saída de [units] em [units]: `1 PL a cada 237 peças, de 2 em 2`; na matéria-prima do

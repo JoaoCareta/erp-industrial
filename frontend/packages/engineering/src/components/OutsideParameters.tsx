@@ -2,7 +2,7 @@ import React, { useContext } from "react";
 import { parameterKinds } from "@erp/shared/domain/parameters";
 import { keyed } from "@erp/shared/ui/keyed";
 import type { Catalog } from "../domain/catalog";
-import { sheetDecimal, timeText, type Per } from "../domain/cycle";
+import { perOne, sheetDecimal, timeText, type Per } from "../domain/cycle";
 import { outsideSector } from "../domain/sectorFields";
 import type { RouteSector, RouteStep, StepParameter } from "../domain/sheet";
 import { StepUnit } from "./StepUnit";
@@ -16,7 +16,7 @@ function described(parameter: StepParameter, per: Per, all: Catalog): string {
   if (parameter.kind === "time") return timeText(parameter, per);
   const material = all.material.find((m) => m.id === parameter.materialId)?.value.name ?? "material";
   const unit = all.unit.find((u) => u.id === parameter.unitId)?.value.code ?? "";
-  return `${material} · ${sheetDecimal(parameter.quantity)} ${unit} por ${per}`;
+  return `${material} · ${sheetDecimal(parameter.quantity)} ${unit} por ${perOne[per]}`;
 }
 
 /**

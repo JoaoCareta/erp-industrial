@@ -33,7 +33,7 @@ function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace
   if (isPiece(item))
     return (
       <IntegerInput
-        label="Quantidade por kit"
+        label="Quantidade por unidade"
         min={1}
         max={PIECES_PER_KIT_MAX}
         required
@@ -43,7 +43,7 @@ function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace
     );
   return (
     <label>
-      Quantidade por kit{" "}
+      Quantidade por unidade{" "}
       <AmountInput
         required
         places={SHEET_QUANTITY_DIGITS}
@@ -55,8 +55,9 @@ function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace
 }
 
 /**
- * Uma linha da composição: a peça com a quantidade por kit, que segue a ficha publicada dela, ou o item direto (matéria-prima
- * ou subproduto) com quantidade decimal. A linha do formato antigo mantém o roteiro e o corte até perder as etapas.
+ * Uma linha da composição: a peça com a quantidade por unidade, que segue a ficha publicada dela, ou o item direto
+ * (matéria-prima ou subproduto) com quantidade decimal. A linha do formato antigo mantém o roteiro e o corte até perder
+ * as etapas.
  */
 export function SheetLineFields({ item, legend, all, focus, replace, remove, onCatalog }: Readonly<Props>) {
   const piece = isPiece(item);
@@ -87,7 +88,7 @@ export function SheetLineFields({ item, legend, all, focus, replace, remove, onC
       </label>
       <ItemSearch
         key={piece ? "part:" + item.partId : "material:" + item.materialId}
-        label={piece ? "Peça do kit" : "Item direto"}
+        label={piece ? "Peça do produto" : "Item direto"}
         items={piece ? all.part : all.material}
         id={piece ? item.partId : item.materialId}
         choose={(id) =>
@@ -106,7 +107,10 @@ export function SheetLineFields({ item, legend, all, focus, replace, remove, onC
       {piece ? (
         isRouted(item) && (
           <>
-            <p>Ao mudar a quantidade por kit, o tempo “a cada” se refaz; os outros tempos são por kit: confira-os.</p>
+            <p>
+              Ao mudar a quantidade por unidade, o tempo “a cada” se refaz; os outros tempos são por unidade:
+              confira-os.
+            </p>
             <PieceRouteFields piece={item} update={reroute} all={all} onCatalog={onCatalog} />
           </>
         )

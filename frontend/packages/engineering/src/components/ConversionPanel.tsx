@@ -65,7 +65,7 @@ function MaterialChoice({
   return (
     <fieldset>
       <legend>
-        {material.name} · {displayQuantity(decimalFromNumber(material.quantity), material.unitCode)} por kit
+        {material.name} · {displayQuantity(decimalFromNumber(material.quantity), material.unitCode)} por unidade
       </legend>
       <label>
         <input type="radio" name={name} checked={kept} onChange={() => keep(true)} />
@@ -120,7 +120,7 @@ export function ConversionPanel({ product, all, run, close, done, onCatalog }: R
       {conversion.parts.map((part) => (
         <fieldset key={part.proposal.partId}>
           <legend>
-            {part.proposal.name} · {part.proposal.quantity} por kit
+            {part.proposal.name} · {part.proposal.quantity} por unidade
           </legend>
           <RouteChoices part={part} change={replace} />
           {usesPublished(part) ? (

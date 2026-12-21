@@ -184,7 +184,7 @@ export function CostForm({ product, quote, onCost, canManage, onRatesSaved, rate
         }}
       >
         <fieldset disabled={busy}>
-          <legend>Custo por kit</legend>
+          <legend>Custo por unidade</legend>
           <label>
             Custo dos materiais{" "}
             <select name="method">
@@ -209,7 +209,7 @@ export function CostForm({ product, quote, onCost, canManage, onRatesSaved, rate
           ))}
           <div className="row pricing-fields">
             <label>
-              Serviço externo por kit (R$)
+              Serviço externo por unidade (R$)
               <AmountInput name="external" defaultValue="0" required aria-invalid={error?.field === "external"} />
             </label>
             <button type="submit">Calcular custo</button>

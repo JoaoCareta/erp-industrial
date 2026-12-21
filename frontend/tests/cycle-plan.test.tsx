@@ -18,7 +18,7 @@ const cutPiece = (name: string, quantity: number, minutes: number, every: number
 
 it("arredonda cada peça para ciclos inteiros antes de somar os minutos", () => {
   render(<CyclePlanner pieces={[cutPiece("Casinha", 2, 57, 98)]} />);
-  fireEvent.change(screen.getByLabelText("Quantidade de kits"), { target: { value: "150" } });
+  fireEvent.change(screen.getByLabelText("Quantidade de unidades"), { target: { value: "150" } });
   expect(screen.getByText("228 min · 3 h 48 min")).toBeTruthy();
   expect(screen.getByText("300")).toBeTruthy();
   expect(screen.getByText("4")).toBeTruthy();
@@ -26,7 +26,7 @@ it("arredonda cada peça para ciclos inteiros antes de somar os minutos", () => 
 it("explica o lote inválido", () => {
   const { container } = render(<CyclePlanner pieces={[cutPiece("Casinha", 2, 57, 98)]} />);
   const text = within(container);
-  fireEvent.change(text.getByLabelText("Quantidade de kits"), { target: { value: "0" } });
+  fireEvent.change(text.getByLabelText("Quantidade de unidades"), { target: { value: "0" } });
   expect(text.getByText("Informe um lote inteiro positivo.")).toBeTruthy();
   expect(text.queryByRole("table")).toBeNull();
 });
@@ -63,7 +63,7 @@ it("a peça que passa pela etapa sem tempo por ciclo aparece fora do total", () 
 it("recalcula ciclos inteiros por peça nos limites do ciclo", () => {
   const view = render(<CyclePlanner pieces={[cutPiece("Base", 2, 4.5, 6), cutPiece("Tampa", 1, 7, 4)]} />);
   const planner = within(view.container);
-  const lot = planner.getByLabelText("Quantidade de kits");
+  const lot = planner.getByLabelText("Quantidade de unidades");
   const load = (name: string) =>
     within(planner.getByRole("row", { name: new RegExp("^" + name + " ") }))
       .getAllByRole("cell")
@@ -102,9 +102,9 @@ it("a versão antiga mostra o corte da linha e o da ficha congelada pelos campos
   } as unknown as Snapshot;
   const { container } = render(<PublishedSheet view={currentProduct(view)} />);
   const page = within(container);
-  expect(page.getByText("Chalé A Branca · 1 por kit · Corte Laser → Limpeza · ficha da peça V2")).toBeTruthy();
-  expect(page.getByText("Casinha Branca · 2 por kit · Corte Laser")).toBeTruthy();
-  fireEvent.change(page.getByLabelText("Quantidade de kits"), { target: { value: "150" } });
+  expect(page.getByText("Chalé A Branca · 1 por unidade · Corte Laser → Limpeza · ficha da peça V2")).toBeTruthy();
+  expect(page.getByText("Casinha Branca · 2 por unidade · Corte Laser")).toBeTruthy();
+  fireEvent.change(page.getByLabelText("Quantidade de unidades"), { target: { value: "150" } });
   const load = (name: string) =>
     within(page.getByRole("row", { name: new RegExp("^" + name + " · Tempo de corte ") }))
       .getAllByRole("cell")
@@ -165,7 +165,7 @@ it("a ficha só com campos do setor mostra uma tabela e um total por etapa, do p
   const { container } = render(<PublishedSheet view={view} />);
   const page = within(container);
   expect(page.getByText("Planejamento por ciclo")).toBeTruthy();
-  fireEvent.change(page.getByLabelText("Quantidade de kits"), { target: { value: "150" } });
+  fireEvent.change(page.getByLabelText("Quantidade de unidades"), { target: { value: "150" } });
   const load = (step: string) => {
     const table = within(page.getByRole("table", { name: step + " · carga por ciclo da ficha publicada" }));
     const [, row] = table.getAllByRole<HTMLTableRowElement>("row");

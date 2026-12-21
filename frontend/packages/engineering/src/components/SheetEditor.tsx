@@ -64,7 +64,7 @@ export function SheetEditor(props: Readonly<Props>) {
       </button>
       <fieldset>
         <legend>Roteiro do produto</legend>
-        <p>Etapas do produto montado, como limpeza e embalagem, feitas depois das peças, uma vez por kit.</p>
+        <p>Etapas do produto montado, como limpeza e embalagem, feitas depois das peças, uma vez por unidade.</p>
         <RouteEditor
           title="Etapas do produto"
           steps={sheet.productSteps}
