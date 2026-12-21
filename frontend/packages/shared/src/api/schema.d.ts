@@ -10792,14 +10792,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/units/{plant}/dashboard/current/materials": {
+    "/api/units/{plant}/dashboard/current/fortnight": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Consultar situação atual com dashboard.read, planning.read e stock.read */
+        /** Consultar a tendência e a sugestão da quinzena com dashboard.read, planning.read e stock.read */
         get: {
             parameters: {
                 query?: never;
@@ -10817,16 +10817,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: date-time */
-                            asOf: string;
-                            rows: components["schemas"]["MaterialBalance"][];
-                            /**
-                             * Format: date-time
-                             * @description Próximo instante em que um consumo sai da janela de 168 horas. Nulo quando a janela está vazia.
-                             */
-                            expiresAt?: string | null;
-                        };
+                        "application/json": components["schemas"]["FortnightView"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -11077,14 +11068,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/units/{plant}/planning/weekly": {
+    "/api/units/{plant}/planning/fortnight": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Consultar saldos e consumo nas últimas 168 horas com planning.read e stock.read */
+        /** Consultar a tendência dos últimos 15 dias e a sugestão para os próximos 15 com planning.read e stock.read */
         get: {
             parameters: {
                 query?: never;
@@ -11102,16 +11093,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: date-time */
-                            asOf: string;
-                            rows: components["schemas"]["MaterialBalance"][];
-                            /**
-                             * Format: date-time
-                             * @description Próximo instante em que um consumo sai da janela de 168 horas. Nulo quando a janela está vazia.
-                             */
-                            expiresAt?: string | null;
-                        };
+                        "application/json": components["schemas"]["FortnightView"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -13796,16 +13778,69 @@ export interface components {
             quantity: number;
             note: string;
         };
-        MaterialBalance: {
+        FortnightSource: {
             /** Format: uuid */
-            materialId: string;
+            id: string;
             name: string;
-            unit: string;
-            physical: string;
-            reserved: string;
-            available: string;
-            consumed: string;
-            reorder: boolean;
+            quantity: string;
+        };
+        FortnightTrend: {
+            /**
+             * @description Subindo, caindo ou estável: a variação do previsto sobre os 15 dias passa de 5% para cima ou para baixo.
+             * @enum {string}
+             */
+            direction: "up" | "down" | "steady";
+            /** @description Variação do previsto sobre o total dos 15 dias, em fração (0.25 = +25%). */
+            change: string;
+            /** @description Inclinação da reta dos 15 dias, por dia. */
+            slope: string;
+        };
+        FortnightItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Código da unidade da matéria-prima e do subproduto; nulo em peça, produto e kit, que se contam inteiros. */
+            unit: string | null;
+            /** @description Saída de cada um dos 15 dias, do mais antigo a hoje: venda no produto e no kit, uso nos demais. */
+            daily: string[];
+            total: string;
+            trend: components["schemas"]["FortnightTrend"];
+            /** @description Venda prevista para os próximos 15 dias no ritmo de hoje; nulo fora do produto e do kit. */
+            forecast: string | null;
+            /** @description O que a quinzena pede do item: o previsto mais o que as fichas de cima pedem. */
+            demand: string;
+            free: string;
+            /** @description O que as OS liberadas ainda entregam; nulo na matéria-prima e na peça. */
+            inProduction: string | null;
+            /** @description Comprar, produzir ou montar: o pedido menos o livre e o em produção, nunca negativo. */
+            suggestion: string;
+            /** @description Quem pede o item pelas fichas e quanto. */
+            sources: components["schemas"]["FortnightSource"][];
+            /** @description No kit, cada produto e quantos vão numa unidade. */
+            lines: components["schemas"]["FortnightSource"][];
+        };
+        FortnightView: {
+            /** Format: date-time */
+            asOf: string;
+            /**
+             * Format: date-time
+             * @description Meia-noite da fábrica, quando a janela anda um dia.
+             */
+            expiresAt: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            until: string;
+            /**
+             * Format: date
+             * @description Último dia da sugestão, 15 dias depois de hoje.
+             */
+            next: string;
+            materials: components["schemas"]["FortnightItem"][];
+            subproducts: components["schemas"]["FortnightItem"][];
+            parts: components["schemas"]["FortnightItem"][];
+            products: components["schemas"]["FortnightItem"][];
+            bundles: components["schemas"]["FortnightItem"][];
         };
         StageCard: {
             /** Format: uuid */

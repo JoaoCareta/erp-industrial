@@ -1,6 +1,7 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { fortnightItem, fortnightView } from "./support/fortnight";
 import { AppShell } from "../packages/app/src/AppShell";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import { PeriodEvents } from "../packages/dashboard/src/components/PeriodEvents";
@@ -139,32 +140,31 @@ test("preenchimento automático aplica as duas datas e mantém o período ao atu
 
 test("uma atualização do material substitui o vencimento anterior e cancela a consulta ao sair do painel", async () => {
   vi.useFakeTimers();
-  const row = {
-    materialId: "plate",
-    name: "Placa",
-    unit: "PL",
-    physical: "50",
-    reserved: "30",
-    available: "20",
-    consumed: "25",
-  };
+  const row = fortnightItem({ id: "plate", name: "Placa", unit: "PL", free: "20", total: "25" });
   const materials = vi
     .fn()
-    .mockResolvedValueOnce({ asOf: "2026-11-28T15:00:00Z", expiresAt: "2026-11-28T15:00:02Z", rows: [row] })
-    .mockResolvedValueOnce({ asOf: "2026-11-28T15:00:01Z", expiresAt: "2026-11-28T15:00:06Z", rows: [row] })
-    .mockResolvedValueOnce({
-      asOf: "2026-11-28T15:00:06Z",
-      expiresAt: "2026-11-28T15:00:08Z",
-      rows: [{ ...row, name: "Chapa", materialId: "sheet" }],
-    });
+    .mockResolvedValueOnce(
+      fortnightView({ asOf: "2026-11-28T15:00:00Z", expiresAt: "2026-11-28T15:00:02Z", materials: [row] }),
+    )
+    .mockResolvedValueOnce(
+      fortnightView({ asOf: "2026-11-28T15:00:01Z", expiresAt: "2026-11-28T15:00:06Z", materials: [row] }),
+    )
+    .mockResolvedValueOnce(
+      fortnightView({
+        asOf: "2026-11-28T15:00:06Z",
+        expiresAt: "2026-11-28T15:00:08Z",
+        materials: [{ ...row, name: "Chapa", id: "sheet" }],
+      }),
+    );
   const api = async (path: string) => {
-    if (path.endsWith("/materials")) return materials();
+    if (path.endsWith("/fortnight")) return materials();
     if (path.endsWith("/assembly") || path.endsWith("/stock-alerts")) return { asOf: "2026-11-28T15:00:00Z", rows: [] };
     if (path === "dashboard/changes") return new Promise(() => {});
     return [];
   };
   const panel = renderWithPlant(<ShiftDashboard />, { api, actions: ["stock.read", "planning.read"] });
-  const alerts = within(screen.getByRole("region", { name: "Materiais a repor" }));
+  await act(async () => {});
+  const alerts = within(screen.getByRole("region", { name: "Matéria-prima" }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1000);
   });
@@ -269,6 +269,7 @@ test("os movimentos de um kit e de uma peça falam no singular", () => {
 test("o período recusado marca as datas, e a Gestão diz que espera um período válido", async () => {
   const api = vi.fn(async (path: string) => {
     if (path === "dashboard/changes") return new Promise(() => {});
+    if (path === "dashboard/current/fortnight") return fortnightView();
     if (path.startsWith("dashboard/current/")) return { asOf: "2026-11-28T15:00:00Z", rows: [] };
     if (path.startsWith("dashboard/management/")) return { total: "0", entries: [] };
     return [];
@@ -292,6 +293,7 @@ test("o período recusado mostra o motivo do servidor junto das datas", async ()
   const api = vi.fn(async (path: string) => {
     if (path === "dashboard/changes") return new Promise(() => {});
     if (path.includes("from=1999-01-01")) throw new ApiError(400, reason);
+    if (path === "dashboard/current/fortnight") return fortnightView();
     if (path.startsWith("dashboard/current/")) return { asOf: "2026-11-28T15:00:00Z", rows: [] };
     if (path.startsWith("dashboard/management/")) return { total: "0", entries: [] };
     return [];

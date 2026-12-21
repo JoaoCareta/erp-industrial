@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { FortnightAreas } from "@erp/planning";
 import { periodProblem, todayIn } from "@erp/shared/format/dates";
 import { useLiveRefresh } from "@erp/shared/reads/useLiveRefresh";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -59,7 +60,7 @@ export function ShiftDashboard() {
   const timeZone = useTimeZone();
   const [period, setPeriod] = useState(() => ({ from: todayIn(timeZone), until: todayIn(timeZone) }));
   const { revision: refresh, refresh: update } = useLiveRefresh(REFRESH_MS);
-  const { whole, metrics: visible, periodNotice } = dashboardAccess(plant);
+  const { whole, metrics: visible, periodNotice, canRead: can } = dashboardAccess(plant);
   const crowded = useDashboardChanges(api, update, whole);
   const problem = periodProblem(period.from, period.until);
   const query = new URLSearchParams(period).toString();
@@ -67,12 +68,19 @@ export function ShiftDashboard() {
   // O período que o servidor recusa (fora de 2000 a 2100) mostra o motivo junto das datas; o painel fica de pé. As datas
   // ficam marcadas e a Gestão diz que espera um período válido, em vez de sumir (Terceiro dia, T1-14).
   const notice = problem ?? result.refusal;
+  const fortnight = can("planning.read") && can("stock.read");
+  const action = (
+    <span className="shift-actions">
+      {crowded && <span className="shift-note">atualizando a cada 30 s</span>}
+      <button onClick={update}>Atualizar painel</button>
+    </span>
+  );
   return (
     <div className="shift-dashboard">
+      {fortnight && <FortnightAreas path="dashboard/current/fortnight" refresh={refresh} compact action={action} />}
       <div className="shift-title">
         <h2>Situação atual</h2>
-        {crowded && <span className="shift-note">atualizando a cada 30 s</span>}
-        <button onClick={update}>Atualizar painel</button>
+        {!fortnight && action}
       </div>
       <CurrentSituation refresh={refresh} />
       <h2>Movimentos do período</h2>

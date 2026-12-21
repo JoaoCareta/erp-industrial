@@ -2,17 +2,6 @@ import { urlPath, type ApiClient } from "@erp/shared/api/http";
 
 const sheet = (productId: string, version: string) => urlPath("planning", "products", productId, "versions", version);
 
-export type WeeklyMaterial = {
-  materialId: string;
-  name: string;
-  unit: string;
-  physical: string;
-  reserved: string;
-  available: string;
-  consumed: string;
-  reorder: boolean;
-};
-export type WeeklySnapshot = { asOf: string; expiresAt?: string | null; rows: WeeklyMaterial[] };
 export type ReplenishmentResult = {
   consumed: string;
   physical: string;
@@ -23,7 +12,7 @@ export type ReplenishmentResult = {
 
 export const planningPaths = {
   products: "planning/products",
-  weekly: "planning/weekly",
+  fortnight: "planning/fortnight",
   stockMaterials: "stock/materials",
   capacity: (productId: string, version: string) => sheet(productId, version) + "/capacity",
   orders: (productId: string, version: string) => sheet(productId, version) + "/orders",

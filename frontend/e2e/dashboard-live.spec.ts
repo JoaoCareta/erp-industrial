@@ -57,13 +57,18 @@ test("a reserva e a entrada em outro posto atualizam os materiais no painel aber
     const observing = page.waitForRequest((r) => r.url().includes("/dashboard/changes?after="), { timeout: 15_000 });
     await page.getByRole("button", { name: "Painel do turno", exact: true }).click();
     await observing;
-    const alerts = page.getByRole("region", { name: "Materiais a repor" });
-    const row = alerts.getByRole("row").filter({ hasText: name });
-    await expect(row).toHaveCount(0);
+    // Os 25 usados põem o material na quinzena; o livre muda com a reserva e a entrada feitas no outro posto.
+    const row = page
+      .getByRole("region", { name: "Tendência e sugestão da quinzena" })
+      .getByRole("region", { name: "Matéria-prima" })
+      .getByRole("row")
+      .filter({ hasText: name });
+    const free = (text: string) => row.getByRole("cell", { name: text, exact: true });
+    await expect(free("35,00 PL")).toBeVisible();
     await put(upcoming + "/release");
-    await expect(row.getByRole("cell", { name: "15 PL", exact: true })).toBeVisible({ timeout: 6000 });
+    await expect(free("15,00 PL")).toBeVisible({ timeout: 6000 });
     await put(material + "/receipts/" + randomUUID(), { unitId, quantity: "20" });
-    await expect(row).toHaveCount(0, { timeout: 6000 });
+    await expect(free("35,00 PL")).toBeVisible({ timeout: 6000 });
   } finally {
     await second.close();
   }

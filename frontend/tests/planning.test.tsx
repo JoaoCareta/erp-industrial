@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { PlanningPage } from "../packages/planning/src";
 import { ApiError } from "../packages/shared/src/api/http";
 import { checkNotNull } from "./support/checkNotNull";
+import { fortnightView } from "./support/fortnight";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const material = { id: "mdf", name: "Placa" };
@@ -20,7 +21,7 @@ function planning(read: (path: string) => unknown) {
   return vi.fn(async (path: string) => {
     if (path === "planning/products") return [{ productId: "toy", name: "Kit", version: 1 }];
     if (path === "stock/materials") return [material];
-    if (path === "planning/weekly") return { asOf: "2026-11-28T12:00:00Z", rows: [] };
+    if (path === "planning/fortnight") return fortnightView();
     return read(path);
   });
 }
@@ -36,7 +37,7 @@ test("a reposição recusada mostra o motivo do servidor junto do formulário, e
   submit("Simular reposição");
   expect((await screen.findByRole("alert")).textContent).toBe("Confira o período, a base e o limite da reposição");
   expect(screen.getByLabelText<HTMLInputElement>("De").value).toBe("2026-12-06");
-  expect(screen.getByRole("heading", { name: "Resumo semanal de reposição" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Tendência e sugestão da quinzena" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
 });
 

@@ -15,8 +15,7 @@
   gap: 0.65rem;
   min-width: 0;
 }
-.assembly-detail,
-.planning-week {
+.assembly-detail {
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -27,28 +26,23 @@
   display: grid;
   justify-items: start;
 }
-.component-table,
-.weekly-table {
+.component-table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
 .component-table th,
-.component-table td,
-.weekly-table th,
-.weekly-table td {
+.component-table td {
   padding: 0.6rem 0.4rem;
   border-bottom: 1px solid var(--edge);
   overflow-wrap: anywhere;
   text-align: right;
 }
-.component-table th:first-child,
-.weekly-table th:first-child {
+.component-table th:first-child {
   width: 40%;
   text-align: left;
 }
-.component-table small,
-.weekly-table small {
+.component-table small {
   display: block;
   color: var(--muted);
   font-weight: 400;
@@ -77,16 +71,6 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-.weekly-table th:first-child {
-  width: 32%;
-}
-.planning-week header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 .replenishment-form {
   display: flex;
@@ -117,46 +101,227 @@
     flex-basis: 100%;
   }
   .component-table,
-  .weekly-table,
-  .component-table tbody,
-  .weekly-table tbody {
+  .component-table tbody {
     display: block;
   }
-  .component-table thead,
-  .weekly-table thead {
+  .component-table thead {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .component-table tr,
-  .weekly-table tr {
+  .component-table tr {
     display: block;
     padding: 0.55rem 0;
     border-bottom: 1px solid var(--edge);
   }
-  .component-table tbody th:first-child,
-  .weekly-table tbody th:first-child {
+  .component-table tbody th:first-child {
     display: block;
     width: auto;
   }
-  .component-table td,
-  .weekly-table td {
+  .component-table td {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.4rem;
   }
-  .component-table tbody td::before,
-  .weekly-table tbody td::before {
+  .component-table tbody td::before {
     content: attr(data-label);
     text-align: left;
     color: var(--muted);
   }
   .component-table th,
-  .component-table td,
-  .weekly-table th,
-  .weekly-table td {
+  .component-table td {
     border: 0;
+  }
+}
+
+/* Tendência e sugestão da quinzena: colunas de largura fixa; a pílula, a seta e os números começam no mesmo x. */
+.fortnight,
+.fortnight-areas {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.fortnight-title,
+.fortnight-area > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+.fortnight-title {
+  align-items: center;
+}
+.fortnight-period,
+.fortnight-summary {
+  margin: 0;
+}
+.fortnight-period strong {
+  font-weight: 600;
+}
+.fortnight-count,
+.fortnight-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.fortnight-area {
+  min-width: 0;
+  padding: 1rem 1.5rem;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+}
+.fortnight-area h3 {
+  margin: 0;
+}
+.fortnight-compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr));
+  gap: var(--section-gap) 1.5rem;
+}
+.fortnight-compact .fortnight-area {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.fortnight-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.fortnight-table th,
+.fortnight-table td {
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--edge);
+  text-align: right;
+}
+.fortnight-table th {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.fortnight-table .fortnight-name {
+  width: 30%;
+  text-align: left;
+}
+.fortnight-table .fortnight-number {
+  width: 7.5rem;
+}
+.fortnight-table .fortnight-trend {
+  width: 13rem;
+}
+.fortnight-table .fortnight-suggestion {
+  width: 11rem;
+}
+.fortnight-table td.fortnight-name button {
+  min-height: 2.5rem;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  text-align: left;
+  text-decoration: underline;
+}
+.fortnight-table small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.trend {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.trend svg {
+  width: 5.5rem;
+  height: 1.375rem;
+  fill: currentColor;
+  opacity: 0.85;
+}
+.trend small {
+  display: inline;
+  color: var(--muted);
+}
+.trend-up {
+  color: #93e4c1;
+}
+.trend-down {
+  color: #ffc2b7;
+}
+.trend-flat {
+  color: var(--muted);
+}
+.suggestion {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.2rem 0.75rem;
+  border-radius: 1rem;
+  background: #1b384c;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.suggestion-ok {
+  background: transparent;
+  color: var(--muted);
+  font-weight: 400;
+}
+.fortnight-why {
+  margin-top: 1.1rem;
+  padding: 0.9rem 1.1rem;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--field);
+}
+.fortnight-why h3 {
+  margin: 0 0 0.6rem;
+}
+.fortnight-why ol {
+  margin: 0.4rem 0;
+  padding-inline-start: 1.4rem;
+}
+.fortnight-why li {
+  margin: 0.2rem 0;
+}
+@media (max-width: 600px) {
+  .fortnight-area {
+    padding: 0.75rem;
+  }
+  .fortnight-table,
+  .fortnight-table tbody,
+  .fortnight-table tr {
+    display: block;
+  }
+  .fortnight-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .fortnight-table tr {
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  .fortnight-table td,
+  .fortnight-table .fortnight-name,
+  .fortnight-table .fortnight-number,
+  .fortnight-table .fortnight-trend,
+  .fortnight-table .fortnight-suggestion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.4rem;
+    width: auto;
+    border: 0;
+  }
+  .fortnight-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    text-align: left;
   }
 }
