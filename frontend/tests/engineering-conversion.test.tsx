@@ -106,7 +106,7 @@ test("a conversão mostra os roteiros lado a lado, leva os itens diretos à esco
     fireEvent.click(button("Converter para fichas de peça"));
   });
   const form = await screen.findByRole("form", { name: "Converter para fichas de peça" });
-  const chaletPart = within(form).getByRole("group", { name: "Chalé · 3 por kit" });
+  const chaletPart = within(form).getByRole("group", { name: "Chalé · 3 por unidade" });
   const own = within(chaletPart).getByRole("radio", { name: "Desta ficha Corte → Montagem 0,666667 min" });
   expect((own as HTMLInputElement).checked).toBe(true);
   fireEvent.click(within(chaletPart).getByRole("radio", { name: "Castelo V4 Corte → Pintura" }));
@@ -116,11 +116,11 @@ test("a conversão mostra os roteiros lado a lado, leva os itens diretos à esco
   fireEvent.change(within(chaletPart).getByLabelText("Quantidade por peça", { exact: true }), {
     target: { value: "0.01" },
   });
-  const housePart = within(form).getByRole("group", { name: "Casinha · 2 por kit" });
+  const housePart = within(form).getByRole("group", { name: "Casinha · 2 por unidade" });
   expect(within(housePart).queryAllByRole("radio")).toEqual([]);
   const distribution = within(form).getByRole("group", { name: "Distribuir nas peças ou manter como item direto" });
-  const glueChoice = within(distribution).getByRole("group", { name: "Cola · 0,01 KG por kit" });
-  expect(within(distribution).getByRole("group", { name: "Caixa do kit · 1 CX por kit" })).toBeTruthy();
+  const glueChoice = within(distribution).getByRole("group", { name: "Cola · 0,01 KG por unidade" });
+  expect(within(distribution).getByRole("group", { name: "Caixa do kit · 1 CX por unidade" })).toBeTruthy();
   fireEvent.click(within(glueChoice).getByRole("radio", { name: "Distribuir nas peças" }));
   await act(async () => {
     fireEvent.click(within(form).getByRole("button", { name: "Criar rascunhos" }));
@@ -150,7 +150,7 @@ test("a quantidade inválida não sai da tela e a recusa diz de qual peça é; c
     fireEvent.click(button("Converter para fichas de peça"));
   });
   const form = await screen.findByRole("form", { name: "Converter para fichas de peça" });
-  const chaletPart = within(form).getByRole("group", { name: "Chalé · 3 por kit" });
+  const chaletPart = within(form).getByRole("group", { name: "Chalé · 3 por unidade" });
   fireEvent.click(within(chaletPart).getByRole("button", { name: "Adicionar insumo" }));
   fireEvent.change(within(chaletPart).getByLabelText("Quantidade por peça", { exact: true }), {
     target: { value: "0" },
@@ -207,7 +207,7 @@ test("a peça com ficha publicada usa essa ficha por padrão, sem rascunho; cria
     fireEvent.click(button("Converter para fichas de peça"));
   });
   const form = await screen.findByRole("form", { name: "Converter para fichas de peça" });
-  const chaletPart = within(form).getByRole("group", { name: "Chalé · 3 por kit" });
+  const chaletPart = within(form).getByRole("group", { name: "Chalé · 3 por unidade" });
   const published = within(chaletPart).getByRole<HTMLInputElement>("radio", { name: "Ficha publicada V3 Corte" });
   expect(published.checked).toBe(true);
   expect(within(chaletPart).getByText("Usa a ficha publicada V3; nenhum rascunho desta peça é criado.")).toBeTruthy();

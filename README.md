@@ -21,7 +21,7 @@ Abra [o ERP local](http://localhost:18080). Os serviços de desenvolvimento usam
 
 ### Testes obrigatórios de cada PR
 
-Ao abrir, reabrir ou atualizar um PR, o GitHub Actions executa a suíte completa. A verificação final exige os casos de aceite da [matriz](scripts/acceptance.py), incluindo os limites das 168 horas, a conciliação do extrato com sequências reproduzíveis, o contrato das respostas por perfil e fábrica e o lote de terceiros de 100 kits.
+Ao abrir, reabrir ou atualizar um PR, o GitHub Actions executa a suíte completa. A verificação final exige os casos de aceite da [matriz](scripts/acceptance.py), incluindo os limites das 168 horas, a conciliação do extrato com sequências reproduzíveis, o contrato das respostas por perfil e fábrica e o lote de terceiros de 100 unidades.
 
 Dois ensaios operacionais rodam no ambiente descartável. O de carga intercala quatro apontamentos, duas leituras do Kanban e quatro relatórios de 1 ano do Painel por rodada, durante dez rodadas. Os relatórios passam por um portão de três vagas, das dez conexões do pool, e cada consulta deles para em 10 s; qualquer outra consulta para em 30 s, e nenhum período de consulta passa de 1 ano. O critério inicial do CI é zero erros, reconciliação dos 40 consumos e percentil 95 de até cinco segundos para cada operação, relatórios incluídos. O relatório fica em `reports/shift-load.json`. O ensaio de recuperação restaura um backup lógico em outro MariaDB vazio, compara a OS parcial e o extrato pela API e retoma o consumo na cópia. Ambos publicam o resultado em `reports/operations.xml`.
 
@@ -35,36 +35,36 @@ Entre como `admin` e selecione **Estoque**. Se o catálogo estiver vazio, cadast
 
 A proposta de **abas por categoria**, aprovada pelo solicitante após a comparação das três prévias, separa matéria-prima, subprodutos e produtos acabados. Engenharia mantém a classificação e a foto do item. Para consultar a **Placa 2,5 mm branca UF** em Subprodutos, abra seu cadastro de material, marque **Classificar como subproduto** e salve. Um material definido como saída intermediária em uma ficha publicada já aparece nessa aba. A lista de produtos pai reúne os produtos ativos que usam a placa na versão publicada mais recente de suas fichas. A placa conserva um único saldo por fábrica.
 
-Na aba **Matéria-prima**, o detalhe mostra quais subprodutos usam o insumo. Na aba **Produtos**, o detalhe identifica os subprodutos da ficha vigente e consulta os saldos de kits acabados da fábrica selecionada. O campo opcional **Foto do item** aceita arquivos JPEG e PNG de até 512 KiB e 4 megapixels. A mesma foto acompanha o item na consulta de estoque.
+Na aba **Matéria-prima**, o detalhe mostra quais subprodutos usam o insumo. Na aba **Produtos**, o detalhe identifica os subprodutos da ficha vigente e consulta os saldos de produtos acabados da fábrica selecionada. O campo opcional **Foto do item** aceita arquivos JPEG e PNG de até 512 KiB e 4 megapixels. A mesma foto acompanha o item na consulta de estoque.
 
 Se a confirmação se perder durante o envio, **Reenviar lançamento** usa a mesma operação. O inventário de 100 placas deixa um único movimento. Uma entrada posterior de 12 leva o saldo a 112. Estornar essa entrada acrescenta um movimento de −12 ligado à origem e devolve o saldo a 100. As permissões `stock.read` e `stock.write` seguem o escopo de unidade da conta. A migração de demonstração concede consulta e escrita ao administrador e consulta ao regional. A definição dos responsáveis da fábrica continua com a direção.
 
 ### Criar e liberar a OS da Vila Natalina
 
-A demonstração usa a **Vila Natalina 1 – Vermelha (Montagem Interna)**. Na planilha `ERP_Fabrica_Master_Menus_Completos.xlsx`, a linha 5 de **3. Ficha Tecnica (BOM)** informa o consumo por kit e **14. Planejamento Laser PCP**, células C3:C4, identifica a variante e o lote de 150 kits. O ensaio reproduz as peças e etapas das linhas 7–18 de **2. Estrutura Roteiros**. As linhas 4–6 repetem as três primeiras peças. Os saldos iniciais abaixo pertencem à demonstração.
+A demonstração usa a **Vila Natalina 1 – Vermelha (Montagem Interna)**. Na planilha `ERP_Fabrica_Master_Menus_Completos.xlsx`, a linha 5 de **3. Ficha Tecnica (BOM)** informa o consumo por unidade e **14. Planejamento Laser PCP**, células C3:C4, identifica a variante e o lote de 150 unidades. O ensaio reproduz as peças e etapas das linhas 7–18 de **2. Estrutura Roteiros**. As linhas 4–6 repetem as três primeiras peças. Os saldos iniciais abaixo pertencem à demonstração.
 
-| Material da ficha | Por kit | Saldo físico inicial | Reserva para 150 kits | Disponível após liberar |
+| Material da ficha | Por unidade | Saldo físico inicial | Reserva para 150 unidades | Disponível após liberar |
 |---|---:|---:|---:|---:|
 | Placa MDF 2,5mm UF Branca | 0,20 PL | 100 PL | 30 PL | 70 PL |
 | Placa MDF 2,5mm UF Vermelha | 0,13333 PL | 100 PL | 19,9995 PL | 80,0005 PL |
 | Placa MDF 2,5mm UF Verde | 0,0164 PL | 100 PL | 2,46 PL | 97,54 PL |
 | Caixa 29x18x11 | 1 CX | 150 CX | 150 CX | 0 CX |
 
-1. Com a ficha publicada em Engenharia e os materiais disponíveis no Estoque da unidade, abra **Ordens de produção → Nova OS**. Selecione o produto, a versão da ficha e 150 kits. Clique em **Criar OS**. O rascunho mostra as quantidades previstas e o roteiro de cada peça. O estoque continua integralmente disponível.
+1. Com a ficha publicada em Engenharia e os materiais disponíveis no Estoque da unidade, abra **Ordens de produção → Nova OS**. Selecione o produto, a versão da ficha e 150 unidades. Clique em **Criar OS**. O rascunho mostra as quantidades previstas e o roteiro de cada peça. O estoque continua integralmente disponível.
 2. Clique em **Liberar OS → Confirmar liberação**. A ordem passa a **Liberada** quando todos os materiais forem reservados. Abra **Estoque** e escolha a placa branca para conferir 100 físicas, 30 reservadas e 70 disponíveis. A OS preserva a versão da criação se Engenharia publicar outra ficha.
 3. Na demonstração, `admin` pode criar e liberar. Na fábrica, a liberação cabe à direção. As concessões `production.read`, `production.create` e `production.release` são verificadas na unidade a cada operação. Uma reserva acima do saldo disponível mantém a OS em rascunho e permite nova tentativa depois de repor o material.
 
-O [teste da Vila Natalina](frontend/e2e/production.spec.ts) prepara a ficha e o estoque no ambiente de verificação, cria e libera a OS pela interface e confere os quatro materiais. O [teste em MariaDB](erp/app/src/test/kotlin/erp/ProductionOrderTest.kt) também cobre o exemplo sintético de 100 carrinhos a 0,30 placa por kit.
+O [teste da Vila Natalina](frontend/e2e/production.spec.ts) prepara a ficha e o estoque no ambiente de verificação, cria e libera a OS pela interface e confere os quatro materiais. O [teste em MariaDB](erp/app/src/test/kotlin/erp/ProductionOrderTest.kt) também cobre o exemplo sintético de 100 carrinhos a 0,30 placa por unidade.
 
-### Conferir kits acabados da OS
+### Conferir os produtos acabados da OS
 
-Em **Ordens de produção**, abra a OS liberada e use **Conferência de kits → Conferir kits**. Informe os kits acabados que foram conferidos e confirme a entrada. Em uma ordem de 150, a primeira entrada de 30 deixa 120 por conferir. O painel exibe a quantidade recebida nesta ordem e o estoque do produto na fábrica. Atribua a permissão `production.receive` ao conferente definido pela fábrica.
+Em **Ordens de produção**, abra a OS liberada e use **Conferência de produtos acabados → Conferir produtos**. Informe as unidades acabadas que foram conferidas e confirme a entrada. Em uma ordem de 150, a primeira entrada de 30 deixa 120 por conferir. O painel exibe a quantidade recebida nesta ordem e o estoque do produto na fábrica. Atribua a permissão `production.receive` ao conferente definido pela fábrica.
 
 ### Acompanhar a OS no Kanban
 
 Abra **Kanban** para consultar as OS liberadas na fábrica ou **Acompanhar etapas** dentro de uma OS para ver suas peças. Cada cartão identifica a ordem, a peça e a etapa do roteiro que estava publicado quando a ordem foi criada. Um lote parcial pode estar em duas etapas ao mesmo tempo.
 
-No exemplo de 150 kits da Vila Natalina, a ficha prevê duas Casinhas Brancas por kit. Há 300 para cortar. Abra o cartão **Casinha Branca** na coluna **Corte Laser**. O ensaio usa **60 peças** e consumo medido de **12 placas de MDF branco**. As 60 peças são uma quantidade escolhida para a demonstração. Informe o consumo de material quando ele ocorrer na etapa.
+No exemplo de 150 unidades da Vila Natalina, a ficha prevê duas Casinhas Brancas por unidade. Há 300 para cortar. Abra o cartão **Casinha Branca** na coluna **Corte Laser**. O ensaio usa **60 peças** e consumo medido de **12 placas de MDF branco**. As 60 peças são uma quantidade escolhida para a demonstração. Informe o consumo de material quando ele ocorrer na etapa.
 
 | Depois de registrar o corte | Resultado |
 |---|---:|
@@ -74,7 +74,7 @@ No exemplo de 150 kits da Vila Natalina, a ficha prevê duas Casinhas Brancas po
 | Reserva restante de placas brancas desta OS | 18 PL |
 | Placas brancas disponíveis na fábrica | 70 PL |
 
-O apontamento identifica a conta, o instante, a peça, a etapa e a quantidade. O consumo aparece no extrato do material com vínculo à OS e ao apontamento. Reenviar a mesma operação preserva os saldos e o histórico. O corte isolado mantém a quantidade de kits acabados produzidos em zero. A consulta exige `production.read` e o apontamento exige também `production.report`. No piloto, a conta de demonstração tem essa concessão. A atribuição aos operadores reais depende da definição da fábrica.
+O apontamento identifica a conta, o instante, a peça, a etapa e a quantidade. O consumo aparece no extrato do material com vínculo à OS e ao apontamento. Reenviar a mesma operação preserva os saldos e o histórico. O corte isolado mantém a quantidade de produtos acabados produzidos em zero. A consulta exige `production.read` e o apontamento exige também `production.report`. No piloto, a conta de demonstração tem essa concessão. A atribuição aos operadores reais depende da definição da fábrica.
 
 ## Checks de merge na master
 

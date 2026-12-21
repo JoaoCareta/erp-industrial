@@ -126,8 +126,10 @@ function fraction(digits: string): string {
   return end > 1 ? "," + digits.slice(1, end) : "";
 }
 
-/** Um kit no singular: a venda e a separação canceladas gravam "{n} kits" (revalidação R2AN02). */
-const ONE_KIT = /(?<!\d)1 kits\b/g;
+/** O registro antigo grava "{n} kits"; a tela de hoje diz "unidades" (PR 1 do kit). */
+const OLD_UNITS = /(\d) kits\b/g;
+/** Uma unidade no singular: a venda e a separação canceladas gravam "{n} unidades" (revalidação R2AN02). */
+const ONE_UNIT = /(?<!\d)1 unidades\b/g;
 
 /** O texto gravado como a tela mostra: `5.000000` vira `5`, `2026-12-11` vira `11/12/2026`, `OS 8` vira `OS-0008`. */
 function shown(text: string): string {
@@ -138,7 +140,8 @@ function shown(text: string): string {
     .replace(ORDER, (_, number: string) => orderNumber(Number(number)))
     .replaceAll(" -> ", " → ")
     .replaceAll("->", " → ")
-    .replace(ONE_KIT, "1 kit");
+    .replace(OLD_UNITS, "$1 unidades")
+    .replace(ONE_UNIT, "1 unidade");
 }
 
 /** `48.2->0` vira `R$ 48,20 → R$ 0,00`. */

@@ -34,15 +34,15 @@ test("a Gestão abre os lançamentos da expedição e do estorno que somam R$ 32
   const detail = page.getByRole("region", { name: "Venda selecionada" });
   await expect(detail.getByRole("heading")).toContainText("Confirmada");
   await detail.getByLabel("Data da expedição").fill("2026-11-24");
-  await detail.getByLabel("Kits a expedir").fill("10");
+  await detail.getByLabel("Unidades a expedir").fill("10");
   await detail.getByRole("button", { name: "Registrar expedição" }).click();
   await expect(detail.getByRole("heading")).toContainText("Expedida");
   await detail.getByText("Estorno comercial", { exact: true }).click();
   await detail.getByLabel("Data do estorno").fill("2026-11-26");
-  await detail.getByLabel("Kits estornados").fill("2");
+  await detail.getByLabel("Unidades estornadas").fill("2");
   await detail.getByLabel("Motivo do estorno").fill("Estorno de dois kits");
   await detail.getByRole("button", { name: "Reconhecer estorno" }).click();
-  await expect(detail.getByText(/2 estornados/)).toBeVisible();
+  await expect(detail.getByText(/2 estornadas/)).toBeVisible();
   await page.getByRole("button", { name: "Painel do turno", exact: true }).click();
   await page.getByLabel("Início do período").fill("2026-11-24");
   await page.getByLabel("Fim do período").fill("2026-11-26");

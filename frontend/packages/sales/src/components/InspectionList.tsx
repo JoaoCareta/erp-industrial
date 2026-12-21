@@ -7,12 +7,12 @@ import { reverseInspection, type Dispatch, type Inspection, type Sale } from "..
 import { notBefore } from "../domain/refusals";
 import { date, reason } from "./fields";
 
-/** "25/11/2026 · 2 aproveitáveis · 0 avariados · Conferência", com a data do estorno quando houver. */
+/** "25/11/2026 · 2 aproveitáveis · 0 avariadas · Conferência", com a data do estorno quando houver. */
 const described = (inspection: Inspection) =>
   [
     formatDate(inspection.date),
     counted(inspection.good, "aproveitável", "aproveitáveis"),
-    counted(inspection.damaged, "avariado", "avariados"),
+    counted(inspection.damaged, "avariada", "avariadas"),
     inspection.reason,
     ...(inspection.reversedOn ? ["estornada em " + formatDate(inspection.reversedOn)] : []),
   ].join(" · ");

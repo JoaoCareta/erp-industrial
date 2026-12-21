@@ -2,7 +2,7 @@ import React, { useContext } from "react";
 import { minutesEach, timeName } from "@erp/shared/domain/parameters";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
-import { eachText, perMany } from "../domain/cycle";
+import { eachText, perMany, perOne } from "../domain/cycle";
 import type { FieldValue } from "../domain/sectorFields";
 import { PER_CYCLE_MAX, type StepParameter } from "../domain/sheet";
 import { StepUnit } from "./StepUnit";
@@ -38,7 +38,7 @@ export function TimeField({ name, saved, set }: Readonly<Props>) {
         onInteger={(every) => keep({ ...time, every })}
       />
       <span>{perMany[per]}</span>
-      {time.minutes !== undefined && <strong>= {eachText(minutesEach(time), "min", per)}</strong>}
+      {time.minutes !== undefined && <strong>= {eachText(minutesEach(time), "min", perOne[per])}</strong>}
     </div>
   );
 }

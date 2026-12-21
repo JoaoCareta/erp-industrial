@@ -7,7 +7,7 @@ export const actionLabels: Record<string, string> = {
   "production.create": "Criar OS",
   "production.release": "Liberar OS",
   "production.report": "Apontar produção",
-  "production.receive": "Conferir kits",
+  "production.receive": "Conferir produtos",
   "production.correct": "Corrigir conferência",
   "production.close": "Encerrar OS",
   "production.report.reverse": "Estornar apontamento",

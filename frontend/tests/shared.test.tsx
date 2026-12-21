@@ -183,9 +183,9 @@ test("a entrada que cobre a falta soma o estoque negativo", () => {
 
 /** Terceiro dia, T2-04: os kits com separador de milhar, como o resto do sistema mostra os números. */
 test("os kits aparecem com separador de milhar", () => {
-  expect(kits(1)).toBe("1 kit");
-  expect(kits(20)).toBe("20 kits");
-  expect(kits(1000000)).toBe("1.000.000 kits");
+  expect(kits(1)).toBe("1 unidade");
+  expect(kits(20)).toBe("20 unidades");
+  expect(kits(1000000)).toBe("1.000.000 unidades");
 });
 
 describe("rotas na URL", () => {

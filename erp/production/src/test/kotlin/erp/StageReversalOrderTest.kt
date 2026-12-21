@@ -71,7 +71,7 @@ class StageReversalOrderTest {
         fun reverses(on: List<StageReport>, target: StageReport) =
             RoutingProgress.acceptsReversal(pair, on, emptyMap(), UUID.randomUUID(), target.requestId) { it }
         val refusal = assertThrows<DomainError.Conflict> { reverses(listOf(r2, r1), r1) }
-        assertEquals("Estorne antes o apontamento mais recente que terminou kits", refusal.message)
+        assertEquals("Estorne antes o apontamento mais recente que terminou unidades", refusal.message)
         assertTrue(reverses(listOf(r2, r1), r2))
         assertTrue(reverses(listOf(r2.copy(reversed = true), r1), r1))
         // Sem kit terminado, o parceiro não segura: a Roda parcial não fecha kit nenhum.
@@ -99,7 +99,7 @@ class StageReversalOrderTest {
         val refusal = assertThrows<DomainError.Conflict> {
             RoutingProgress.acceptsReversal(pair, listOf(unpaid), emptyMap(), UUID.randomUUID(), unpaid.requestId) { it }
         }
-        assertEquals("As peças prontas do estoque já completaram kits com este apontamento", refusal.message)
+        assertEquals("As peças prontas do estoque já completaram unidades com este apontamento", refusal.message)
         val paid = unpaid.copy(consumption = listOf(Consumption(box.materialId, q(10))))
         assertTrue(RoutingProgress.acceptsReversal(pair, listOf(paid), emptyMap(), UUID.randomUUID(), paid.requestId) { it })
         val half = unpaid.copy(consumption = listOf(Consumption(box.materialId, q(5))))

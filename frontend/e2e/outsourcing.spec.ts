@@ -98,7 +98,7 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
     await expect(page.getByText(new RegExp(note))).toBeVisible();
   }
   await expect(lot.getByText("95% concluído")).toBeVisible();
-  await expect(lot.getByText("A entregar", { exact: true }).locator("..")).toContainText("5 kits");
+  await expect(lot.getByText("A entregar", { exact: true }).locator("..")).toContainText("5 produtos");
   await expect(lot.getByText("A liberação aguarda a conclusão do lote.")).toBeVisible();
   expect(await period(partialDate)).toEqual(beforePartial);
   expect(await period(completionDate)).toEqual(beforeCompletion);
@@ -107,9 +107,9 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   await dashboard.click();
   const services = page.getByRole("region", { name: "Serviços de terceiros" });
   const partnerRow = services.getByRole("row").filter({ hasText: partner });
-  await expect(partnerRow.getByRole("cell", { name: /^5 kits?$/ })).toBeVisible();
+  await expect(partnerRow.getByRole("cell", { name: /^5 produtos?$/ })).toBeVisible();
   await partnerRow.getByText(partner, { exact: true }).click();
-  await expect(partnerRow.getByText(/5 de 100 kits? a entregar/)).toBeVisible();
+  await expect(partnerRow.getByText(/5 de 100 produtos? a entregar/)).toBeVisible();
   await partnerRow.getByRole("button", { name: /Lote/ }).click();
   await expect(lot.getByText("95% concluído")).toBeVisible();
 
@@ -141,7 +141,7 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   await page.getByRole("button", { name: "Reenviar registrar retorno ou perda", exact: true }).click();
   await expect(page.getByText(/Complemento final/)).toHaveCount(1);
   await expect(lot.getByText("100% concluído")).toBeVisible();
-  await expect(lot.getByText("A entregar", { exact: true }).locator("..")).toContainText("0 kits");
+  await expect(lot.getByText("A entregar", { exact: true }).locator("..")).toContainText("0 produtos");
   await expect(lot.getByText("R$ 200,00 liberados em 30/11/2026")).toBeVisible();
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);

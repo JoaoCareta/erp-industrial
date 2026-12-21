@@ -32,7 +32,7 @@ test("vendas preserva quantidade e expedição quando os preços foram ocultados
     "sales/v": sale,
   });
   renderWithPlant(<SalesPage />, { api });
-  fireEvent.click(await screen.findByRole("button", { name: /Loja · 2 kits/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Loja · 2 unidades/ }));
   expect(await screen.findByRole("heading", { name: "Kit · Venda histórica" })).toBeTruthy();
   expect(screen.queryByText(/R\$/)).toBeNull();
 });

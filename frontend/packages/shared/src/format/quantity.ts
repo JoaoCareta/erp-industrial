@@ -51,13 +51,13 @@ export function entryCovering(shortage: string, available = "0"): number {
   return Number((needed + LEDGER_UNIT - 1n) / LEDGER_UNIT);
 }
 
-/** O teto de kits de um lançamento, como o `Caps.KITS` do back. */
+/** O teto de unidades de produto acabado num lançamento, como o `Caps.KITS` do back. */
 export const KITS_MAX = 1_000_000;
 
-/** A faixa de kits de um lançamento, para o aviso do campo. */
-export const KITS_RANGE = "Informe de 1 a " + displayInteger(KITS_MAX) + " kits.";
+/** A faixa de unidades de um lançamento, para o aviso do campo. */
+export const KITS_RANGE = "Informe de 1 a " + displayInteger(KITS_MAX) + " unidades.";
 
-/** `1 kit`, `2 kits`, `1.000.000 kits`. */
+/** Unidades de produto acabado: `1 unidade`, `2 unidades`, `1.000.000 unidades`. */
 export function kits(count: number): string {
-  return displayInteger(count) + (count === 1 ? " kit" : " kits");
+  return displayInteger(count) + (count === 1 ? " unidade" : " unidades");
 }

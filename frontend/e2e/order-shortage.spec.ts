@@ -24,7 +24,7 @@ async function chooseLot(page: Page, productId: string) {
   await button(page, "Nova OS").click();
   await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
   await page.getByRole("combobox", { name: "Versão da ficha", exact: true }).selectOption("1");
-  await page.getByLabel("Quantidade de kits").fill("200");
+  await page.getByLabel("Quantidade de unidades").fill("200");
 }
 
 test("a OS de 200 Vilas com 150 caixas avisa a falta antes de criar e na OS em rascunho", async ({ page }) => {

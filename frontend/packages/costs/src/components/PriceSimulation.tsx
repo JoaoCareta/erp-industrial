@@ -11,7 +11,7 @@ import "../costs.css";
 export type PriceSimulationProps = {
   /** Configura canais, taxas e referências. O shell decide pela permissão da unidade. */
   canManage?: boolean;
-  /** Calcula o custo por kit; sem ela a ficha mostra só o roteiro. */
+  /** Calcula o custo por unidade; sem ela a ficha mostra só o roteiro. */
   canSimulate?: boolean;
   /** Leva a negociação para o registro de venda. Ausente, o botão não aparece. */
   onPrepareSale?: (draft: PreparedSale) => void;

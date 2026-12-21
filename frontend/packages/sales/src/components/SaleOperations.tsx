@@ -47,7 +47,7 @@ export function SaleOperations({
             label="Registrar expedição"
             fields={[
               date("Data da expedição", sale.date),
-              count("quantity", "Kits a expedir", "1", sale.quantity - sale.shipped),
+              count("quantity", "Unidades a expedir", "1", sale.quantity - sale.shipped),
             ]}
             check={firstOf(
               notBefore("date", "da expedição", sale.date, "da venda"),
@@ -58,9 +58,9 @@ export function SaleOperations({
                   "A expedição cabe até " +
                   kits(n) +
                   ": " +
-                  counted(sale.quantity, "vendido", "vendidos") +
+                  counted(sale.quantity, "vendida", "vendidas") +
                   ", " +
-                  counted(sale.shipped, "já expedido", "já expedidos") +
+                  counted(sale.shipped, "já expedida", "já expedidas") +
                   ".",
               ),
             )}

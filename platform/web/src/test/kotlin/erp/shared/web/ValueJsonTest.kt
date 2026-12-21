@@ -55,7 +55,7 @@ class ValueJsonTest {
         assertEquals("Ana (Removido)", ShownText.text(Shown.Account("Ana", removed = true)))
         assertEquals("Ana", ShownText.text(Shown.Account("Ana", removed = false)))
         assertEquals("Concluído", ShownText.text(Shown.Finished))
-        assertEquals("kit", ShownText.text(Shown.ContractUnit(kit = true)))
+        assertEquals("produto", ShownText.text(Shown.ContractUnit(kit = true)))
         assertEquals("peça", ShownText.text(Shown.ContractUnit(kit = false)))
     }
 

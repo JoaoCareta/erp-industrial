@@ -98,7 +98,7 @@ function Sheet(props: Readonly<SheetProps>) {
   );
 }
 
-/** Custo por kit, preços por canal e, para quem gerencia, a configuração dos canais da unidade. */
+/** Custo por unidade, preços por canal e, para quem gerencia, a configuração dos canais da unidade. */
 export function ProductSheet(props: Readonly<Props>) {
   const { product, canManage, canSimulate, onPrepareSale, onRatesSaved, ratesRevision } = props;
   const [settings, setSettings] = useState(false);

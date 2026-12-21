@@ -60,8 +60,8 @@ export const limitRefusal = (percentage: boolean) =>
   percentage ? "Informe um percentual de até 100%." : "Informe um valor de até " + currency(UNIT_PRICE_CENTS) + ".";
 
 /**
- * O primeiro valor do custo por kit acima do teto do preço unitário (o R$/hora de uma etapa, campo `r{i}`, ou o serviço
- * externo), com o campo a marcar e o motivo; nulo quando tudo cabe e a simulação pode ser enviada.
+ * O primeiro valor do custo por unidade acima do teto do preço unitário (o R$/hora de uma etapa, campo `r{i}`, ou o
+ * serviço externo), com o campo a marcar e o motivo; nulo quando tudo cabe e a simulação pode ser enviada.
  */
 export function costInputsRefusal({ stages, external }: CostInputs): { field: string; text: string } | null {
   const over = (value: string) => value !== "" && asUnits(value) === null;

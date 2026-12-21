@@ -112,9 +112,9 @@ class SalesRulesTest {
         val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "1", "ml").copy(shipped = 4)
         sale.requireDispatchable(day, 6)
         // Dia na fábrica, A1-37: cada recusa diz o motivo e o número que falta, não "Confira a data, a quantidade e a situação".
-        assertEquals("A expedição cabe até 6 kits: 10 vendidos, 4 já expedidos", conflict { sale.requireDispatchable(day, 7) }.message)
+        assertEquals("A expedição cabe até 6 unidades: 10 vendidas, 4 já expedidas", conflict { sale.requireDispatchable(day, 7) }.message)
         assertEquals(
-            "A expedição cabe até 1 kit: 10 vendidos, 9 já expedidos",
+            "A expedição cabe até 1 unidade: 10 vendidas, 9 já expedidas",
             conflict { sale.copy(shipped = 9).requireDispatchable(day, 2) }.message,
         )
         assertEquals(
@@ -159,7 +159,7 @@ class SalesRulesTest {
         for (size in listOf(0, 501)) invalid { adjustment.copy(reason = "m".repeat(size)) }
         assertTrue(adjustment.accepts(shipment, null))
         assertEquals(
-            "O estorno cabe até 3 kits: 5 expedidos, 2 já estornados",
+            "O estorno cabe até 3 unidades: 5 expedidas, 2 já estornadas",
             conflict {
                 adjustment.copy(quantity = 4).accepts(shipment, null)
             }.message,
@@ -180,15 +180,15 @@ class SalesRulesTest {
         val inspection = ReturnRecord(ReturnKind.INSPECTION, day, 1, 1, "Quebrado")
         assertTrue(inspection.accepts(shipment, null))
         assertEquals(
-            "A inspeção cabe até 1 kit: 2 estornados nesta expedição, 1 já inspecionado",
+            "A inspeção cabe até 1 unidade: 2 estornadas nesta expedição, 1 já inspecionada",
             conflict { inspection.copy(quantity = 2, damaged = 0).accepts(shipment, null) }.message,
         )
         assertEquals(
-            "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física",
+            "Nenhuma unidade foi estornada nesta expedição: reconheça o estorno comercial antes da inspeção física",
             conflict { inspection.accepts(shipment.copy(adjusted = 0, inspected = 0), null) }.message,
         )
         assertEquals(
-            "O estorno cabe até 1 kit: 5 expedidos, 4 já estornados",
+            "O estorno cabe até 1 unidade: 5 expedidas, 4 já estornadas",
             conflict { adjustment.copy(quantity = 2).accepts(shipment.copy(adjusted = 4), null) }.message,
         )
         assertEquals(0, inspection.good)
@@ -208,7 +208,7 @@ class SalesRulesTest {
         assertEquals("Lançada sem devolução", reversal.reason)
         assertTrue(reversal.reverses(inspection, key, null, available = 3))
         assertEquals(
-            "O estorno tira 3 kits aproveitáveis do estoque de acabados; disponível: 2 kits",
+            "O estorno tira 3 unidades aproveitáveis do estoque de acabados; disponível: 2 unidades",
             conflict { reversal.reverses(inspection, key, null, available = 2) }.message,
         )
         assertTrue(reversal.reverses(inspection.copy(good = 0, damaged = 2), key, null, available = 0))
@@ -237,7 +237,7 @@ class SalesRulesTest {
     @Test fun inspectionRejectsTotalsOutsideTheIntRange() {
         assertEquals(Int.MAX_VALUE, ReturnRecord.inspection(day, Int.MAX_VALUE - 1, 1, "Teto").quantity)
         invalid { ReturnRecord.inspection(day, Int.MAX_VALUE, 1, "Estouro") }
-        assertEquals("Informe ao menos 1 kit aproveitável ou avariado", invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }.message)
+        assertEquals("Informe ao menos 1 unidade aproveitável ou avariada", invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }.message)
         assertEquals(1, ReturnRecord.inspection(day, 0, 1, "Avaria").quantity)
     }
 

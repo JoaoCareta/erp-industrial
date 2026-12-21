@@ -10,7 +10,9 @@ import { asUnits, limitRefusal } from "../domain/pricing";
 
 type Status = { ok: boolean; text: string } | null;
 
-/** Preço base do kit, sugerido em Vendas em todo canal que não tem preço de referência próprio. Em branco apaga. */
+/**
+ * Preço base por unidade, sugerido em Vendas em todo canal que não tem preço de referência próprio. Em branco apaga.
+ */
 export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
   const api = useApi();
   const read = useRead<{ price: number | null }>(api, costPaths.basePrice(product.productId));
@@ -53,7 +55,7 @@ export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
         <legend>Preço de venda base</legend>
         <div className="row pricing-fields">
           <label>
-            Preço base por kit (R$)
+            Preço base por unidade (R$)
             <AmountInput
               name="base"
               aria-invalid={status?.ok === false}

@@ -88,17 +88,17 @@ describe("montagem", () => {
     );
     expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: true, lost: 0 })).toBe("Saldo liberado");
     // R2-03: o kit perdido no roteiro do produto sai da separação, mas não como conferido.
-    expect(separationChecks({ id: "s", quantity: 5, consumed: 2, cancelled: false, lost: 0 })).toBe("Conferidos 2");
+    expect(separationChecks({ id: "s", quantity: 5, consumed: 2, cancelled: false, lost: 0 })).toBe("Conferidas 2");
     const lost = { id: "s", quantity: 5, consumed: 3, cancelled: false, lost: 1 };
     expect([separationChecks(lost), separationState(lost)]).toEqual([
-      "Conferidos 2 · Perdidos no roteiro 1",
+      "Conferidas 2 · Perdidas no roteiro 1",
       "2 aguardando conferência",
     ]);
     // Terceiro dia, T2-04: os números grandes com separador de milhar, como o resto do sistema mostra.
     expect(missingText(4000000)).toBe("Faltam 4.000.000 peças");
     const big = { id: "s", quantity: 1000000, consumed: 2001, cancelled: false, lost: 1000 };
     expect([separationChecks(big), separationState(big)]).toEqual([
-      "Conferidos 1.001 · Perdidos no roteiro 1.000",
+      "Conferidas 1.001 · Perdidas no roteiro 1.000",
       "997.999 aguardando conferência",
     ]);
   });
@@ -260,8 +260,8 @@ describe("remessas", () => {
     expect([unitOf("piece", 1), unitOf("piece", 0), unitOf("kit", 1), unitOf("kit", 2)]).toEqual([
       "peça",
       "peças",
-      "kit",
-      "kits",
+      "produto",
+      "produtos",
     ]);
     const pieces = [
       { name: "Lateral", registered: true, steps: ["Corte", "Pintura"] },
@@ -272,7 +272,7 @@ describe("remessas", () => {
     // C4: a peça da OS sem vínculo com o cadastro sai das escolhas, sem mudar o índice das demais. R1-07: por peça, uma
     // escolha por etapa da peça, a que o terceiro faz.
     expect(serviceOptions(orders, (n) => "OS-" + n)).toEqual([
-      { value: "o1|kit", label: "OS-7 · Kit · Montagem por kit" },
+      { value: "o1|kit", label: "OS-7 · Kit · Montagem do produto" },
       { value: "o1|0|0", label: "OS-7 · Kit · Lateral · Corte por peça" },
       { value: "o1|0|1", label: "OS-7 · Kit · Lateral · Pintura por peça" },
       { value: "o1|2|0", label: "OS-7 · Kit · Tampo · Corte por peça" },
@@ -471,27 +471,27 @@ describe("plural", () => {
 /** A2-27 (dia na fábrica): a divergência aberta diz o que ficou retido e o que falta, com o verbo no número certo. */
 describe("divergência aberta", () => {
   test("diz o que falta, na prévia, na linha da correção e na conferência que entra", () => {
-    expect(lacking(1)).toBe("Falta 1 kit");
-    expect(lacking(3)).toBe("Faltam 3 kits");
+    expect(lacking(1)).toBe("Falta 1 unidade");
+    expect(lacking(3)).toBe("Faltam 3 unidades");
     // R2-08: retém o que o saldo cobre da redução; retido e falta somam a redução.
     expect(pendingText({ prior: 11, counted: 5, missing: 1 })).toBe(
-      "A conferência segue com 11 kits até conciliar, e a divergência retém 5 kits do saldo do produto. " +
-        "Falta 1 kit no saldo para conciliar.",
+      "A conferência segue com 11 unidades até conciliar, e a divergência retém 5 unidades do saldo do produto. " +
+        "Falta 1 unidade no saldo para conciliar.",
     );
     expect(pendingText({ prior: 11, counted: 0, missing: 1 })).toBe(
-      "A conferência segue com 11 kits até conciliar, e a divergência retém 10 kits do saldo do produto. " +
-        "Falta 1 kit no saldo para conciliar.",
+      "A conferência segue com 11 unidades até conciliar, e a divergência retém 10 unidades do saldo do produto. " +
+        "Falta 1 unidade no saldo para conciliar.",
     );
     expect(pendingText({ prior: 3, counted: 0, missing: 3 })).toBe(
-      "A conferência segue com 3 kits até conciliar, e o saldo do produto não tem kit para a divergência reter. " +
-        "Faltam 3 kits no saldo para conciliar.",
+      "A conferência segue com 3 unidades até conciliar, e o saldo do produto não tem unidade para a divergência reter. " +
+        "Faltam 3 unidades no saldo para conciliar.",
     );
     expect(pendingText({ prior: 11, counted: 5, missing: 0 })).toContain("O saldo já cobre a divergência: concilie.");
     expect(receiptNote(null)).toBe("");
     expect(receiptNote(undefined)).toBe("");
     expect(receiptNote(0)).toBe(" A entrada cobre a divergência aberta desta OS: concilie em Corrigir conferência.");
     expect(receiptNote(2)).toBe(
-      " A divergência aberta desta OS ainda retém os kits do produto. Faltam 2 kits para conciliar.",
+      " A divergência aberta desta OS ainda retém as unidades do produto. Faltam 2 unidades para conciliar.",
     );
   });
 });

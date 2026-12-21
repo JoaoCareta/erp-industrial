@@ -40,15 +40,15 @@ test("abre a expedição apontada pela Gestão quando uma venda tem duas saídas
     "value",
     "second",
   );
-  expect(screen.getByText("6 expedidos · 2 estornados · 0 inspecionados")).toBeTruthy();
+  expect(screen.getByText("6 expedidas · 2 estornadas · 0 inspecionadas")).toBeTruthy();
   // A remessa aparece pela data e pela quantidade, nunca pelo identificador interno.
   expect(
     within(screen.getByRole("combobox", { name: "Expedição" }))
       .getAllByRole("option")
       .map((option) => option.textContent),
-  ).toEqual(["24/11/2026 · 4 kits", "25/11/2026 · 6 kits"]);
+  ).toEqual(["24/11/2026 · 4 unidades", "25/11/2026 · 6 unidades"]);
   fireEvent.change(screen.getByRole("combobox", { name: "Expedição" }), { target: { value: "first" } });
-  expect(await screen.findByText("4 expedidos · 0 estornados · 0 inspecionados")).toBeTruthy();
+  expect(await screen.findByText("4 expedidas · 0 estornadas · 0 inspecionadas")).toBeTruthy();
 });
 
 test("registra uma venda e consulta o total no histórico", async () => {
@@ -284,18 +284,18 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
       checkNotNull((await screen.findByRole("button", { name: button, hidden: true })).closest("form"), "formulário"),
     );
   }
-  await enter({ "Data da expedição": "2026-11-24", "Kits a expedir": "10" }, "Registrar expedição");
+  await enter({ "Data da expedição": "2026-11-24", "Unidades a expedir": "10" }, "Registrar expedição");
   // Revalidação R2CN01: a venda toda expedida tira o formulário, e a confirmação fica no lugar dele.
-  await waitFor(() => expect(screen.queryByLabelText("Kits a expedir")).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText("Unidades a expedir")).toBeNull());
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
   // Dia na fábrica, A1-36: a inspeção física cabe nos kits estornados.
   await enter(
-    { "Data do estorno": "2026-11-26", "Kits estornados": "10", "Motivo do estorno": "Ajuste" },
+    { "Data do estorno": "2026-11-26", "Unidades estornadas": "10", "Motivo do estorno": "Ajuste" },
     "Reconhecer estorno",
   );
-  await screen.findByText(/10 estornados/);
+  await screen.findByText(/10 estornadas/);
   await enter(
-    { "Data da inspeção": "2026-11-27", Aproveitáveis: "8", Avariados: "2", "Motivo da inspeção": "Devolução" },
+    { "Data da inspeção": "2026-11-27", Aproveitáveis: "8", Avariadas: "2", "Motivo da inspeção": "Devolução" },
     "Registrar inspeção",
   );
   await waitFor(() =>
@@ -348,12 +348,12 @@ test("o estorno e depois a expedição da venda deixam uma confirmação só, a 
     );
   }
   await enter(
-    { "Data do estorno": "2026-12-11", "Kits estornados": "2", "Motivo do estorno": "Ajuste" },
+    { "Data do estorno": "2026-12-11", "Unidades estornadas": "2", "Motivo do estorno": "Ajuste" },
     "Reconhecer estorno",
   );
   expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
-  await enter({ "Data da expedição": "2026-12-11", "Kits a expedir": "3" }, "Registrar expedição");
-  await waitFor(() => expect(screen.queryByLabelText("Kits a expedir")).toBeNull());
+  await enter({ "Data da expedição": "2026-12-11", "Unidades a expedir": "3" }, "Registrar expedição");
+  await waitFor(() => expect(screen.queryByLabelText("Unidades a expedir")).toBeNull());
   expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
   expect(
     screen.getByRole("button", { name: "Reconhecer estorno", hidden: true }).closest("form")?.textContent,
@@ -505,7 +505,7 @@ test("a expedição de 1 kit diz cada número no singular", async () => {
     return [{ id: "only", date: "2026-11-24", quantity: 1, adjusted: 1, inspected: 1 }];
   });
   renderWithPlant(<SalesPage saleId="sale" />, { api });
-  expect(await screen.findByText("1 expedido · 1 estornado · 1 inspecionado")).toBeTruthy();
+  expect(await screen.findByText("1 expedida · 1 estornada · 1 inspecionada")).toBeTruthy();
 });
 
 test("a venda de R$ 0,00 só é enviada como venda grátis depois de confirmada; com total maior, sem janela", async () => {
@@ -618,7 +618,7 @@ test("a correção do inventário abaixo do comprometido diz o mínimo e marca o
     fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
   fireEvent.click(screen.getByRole("button", { name: "Corrigir inventário" }));
   expect(
-    await screen.findByText("As vendas já comprometem 3 kits: o saldo inicial correto é de no mínimo 3."),
+    await screen.findByText("As vendas já comprometem 3 unidades: o saldo inicial correto é de no mínimo 3."),
   ).toBeTruthy();
   expect(screen.getByLabelText("Saldo inicial correto").getAttribute("aria-invalid")).toBe("true");
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
@@ -724,7 +724,7 @@ test("o inventário inicial de saldo 0 já registrado é recusado com a frase e 
   );
   expect(
     await screen.findByText(
-      "O inventário inicial deste produto já foi registrado (0 kits); a correção é com a administração.",
+      "O inventário inicial deste produto já foi registrado (0 unidades); a correção é com a administração.",
     ),
   ).toBeTruthy();
   expect(screen.getByLabelText("Produto do inventário", { exact: true }).getAttribute("aria-invalid")).toBe("true");
@@ -780,25 +780,25 @@ test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto"
     "Registrar venda",
     { Produto: "p", Canal: "store", Quantidade: "80", "Preço unitário (R$)": "40", Data: "2026-12-11" },
     "Quantidade",
-    "Saldo de acabados insuficiente: disponível 2 kits.",
+    "Saldo de acabados insuficiente: disponível 2 unidades.",
   );
   await refused(
     "Registrar inventário",
     { "Produto do inventário": "p", "Saldo inicial": "10" },
     "Produto do inventário",
-    "O inventário inicial deste produto já foi registrado (5 kits); a correção é com a administração.",
+    "O inventário inicial deste produto já foi registrado (5 unidades); a correção é com a administração.",
   );
   await refused(
     "Reconhecer estorno",
-    { "Data do estorno": "2026-12-11", "Kits estornados": "1", "Motivo do estorno": "   " },
+    { "Data do estorno": "2026-12-11", "Unidades estornadas": "1", "Motivo do estorno": "   " },
     "Motivo do estorno",
     "Motivo do estorno: informe um texto.",
   );
   await refused(
     "Registrar inspeção",
-    { "Data da inspeção": "2026-12-11", Aproveitáveis: "0", Avariados: "0", "Motivo da inspeção": "Teste" },
+    { "Data da inspeção": "2026-12-11", Aproveitáveis: "0", Avariadas: "0", "Motivo da inspeção": "Teste" },
     "Aproveitáveis",
-    "Informe ao menos 1 kit aproveitável ou avariado.",
+    "Informe ao menos 1 unidade aproveitável ou avariada.",
   );
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
   fireEvent.change(screen.getByLabelText("Quantidade", { exact: true }), { target: { value: "2" } });
@@ -843,7 +843,7 @@ test("os kits em disputa por recontagem aparecem no estoque de acabados, e a ven
   fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
   expect(
     await screen.findByText(
-      "Saldo de acabados insuficiente: disponível 0 kits; 12 kits em disputa aguardam a recontagem da produção.",
+      "Saldo de acabados insuficiente: disponível 0 unidades; 12 unidades em disputa aguardam a recontagem da produção.",
     ),
   ).toBeTruthy();
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
@@ -944,15 +944,15 @@ test("a expedição e o estorno acima do que cabe dizem o porquê e marcam o cam
   }
   await refused(
     "Registrar expedição",
-    { "Data da expedição": "2026-12-11", "Kits a expedir": "4" },
-    "Kits a expedir",
-    "A expedição cabe até 3 kits: 8 vendidos, 5 já expedidos.",
+    { "Data da expedição": "2026-12-11", "Unidades a expedir": "4" },
+    "Unidades a expedir",
+    "A expedição cabe até 3 unidades: 8 vendidas, 5 já expedidas.",
   );
   await refused(
     "Reconhecer estorno",
-    { "Data do estorno": "2026-12-11", "Kits estornados": "4", "Motivo do estorno": "Devolução" },
-    "Kits estornados",
-    "O estorno cabe até 3 kits: 5 expedidos, 2 já estornados.",
+    { "Data do estorno": "2026-12-11", "Unidades estornadas": "4", "Motivo do estorno": "Devolução" },
+    "Unidades estornadas",
+    "O estorno cabe até 3 unidades: 5 expedidas, 2 já estornadas.",
   );
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
@@ -986,9 +986,9 @@ test("a venda expedida em parte diz quanto saiu, e cada remessa diz a hora do re
       .getAllByRole("option")
       .map((option) => option.textContent),
   ).toEqual([
-    "09/12/2026 · 1 kit",
-    "10/12/2026 · 2 kits · registrada em 11/12/2026 14:56",
-    "11/12/2026 14:40 · 3 kits",
+    "09/12/2026 · 1 unidade",
+    "10/12/2026 · 2 unidades · registrada em 11/12/2026 14:56",
+    "11/12/2026 14:40 · 3 unidades",
   ]);
 });
 
@@ -1028,7 +1028,7 @@ test("a inspeção cabe só nos kits estornados, e a lançada errada é estornad
   renderWithPlant(<SalesPage saleId="sale" dispatchId="none" />, { api, actions: shipper });
   expect(
     await screen.findByText(
-      "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física.",
+      "Nenhuma unidade foi estornada nesta expedição: reconheça o estorno comercial antes da inspeção física.",
     ),
   ).toBeTruthy();
   expect(screen.queryByText("Inspeção física da devolução")).toBeNull();
@@ -1038,20 +1038,20 @@ test("a inspeção cabe só nos kits estornados, e a lançada errada é estornad
   for (const [label, value] of Object.entries({
     "Data da inspeção": "2026-11-26",
     Aproveitáveis: "2",
-    Avariados: "0",
+    Avariadas: "0",
     "Motivo da inspeção": "Retorno",
   }))
     fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
   fireEvent.submit(form("Registrar inspeção"));
   expect(
     await within(form("Registrar inspeção")).findByText(
-      "A inspeção cabe até 1 kit: 3 estornados nesta expedição, 2 já inspecionados.",
+      "A inspeção cabe até 1 unidade: 3 estornadas nesta expedição, 2 já inspecionadas.",
     ),
   ).toBeTruthy();
   expect(screen.getByLabelText("Aproveitáveis").getAttribute("aria-invalid")).toBe("true");
   // As inspeções da remessa aparecem com o que voltou; a estornada diz quando, e só a outra pode ser estornada.
-  expect(screen.getByText("25/11/2026 · 2 aproveitáveis · 0 avariados · Teste sem estorno")).toBeTruthy();
-  expect(screen.getByText("25/11/2026 · 1 aproveitável · 0 avariados · Antiga · estornada em 26/11/2026")).toBeTruthy();
+  expect(screen.getByText("25/11/2026 · 2 aproveitáveis · 0 avariadas · Teste sem estorno")).toBeTruthy();
+  expect(screen.getByText("25/11/2026 · 1 aproveitável · 0 avariadas · Antiga · estornada em 26/11/2026")).toBeTruthy();
   expect(screen.getAllByText("Estornar inspeção", { selector: "summary" })).toHaveLength(1);
   fireEvent.change(screen.getByLabelText("Data do estorno da inspeção", { exact: true }), {
     target: { value: "2026-11-26" },

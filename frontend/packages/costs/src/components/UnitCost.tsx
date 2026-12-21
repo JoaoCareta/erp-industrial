@@ -15,10 +15,10 @@ type Read = { cost: ItemCost | null } | "error" | null;
 
 const cell = (value: string | null, suffix = "") => (value === null ? "—" : money(value) + suffix);
 const sum = (value: string | null) => (value === null ? "Indeterminado" : money(value));
-/** A peça do kit vai pela quantidade por kit, sem unidade (composição, 4.4). */
+/** A peça do produto vai pela quantidade por unidade, sem unidade de medida (composição, 4.4). */
 const quantity = (value: string, unitCode: string | null) =>
   unitCode === null ? displayQuantity(value, "").trimEnd() : displayQuantity(value, unitCode);
-const title = (per: Per) => (per === "kit" ? "Custo do kit" : "Custo por " + per);
+const title = (per: Per) => (per === "kit" ? "Custo do produto" : "Custo por " + per);
 
 function CostLines({ cost, per }: Readonly<{ cost: ItemCost; per: Per }>) {
   return (
@@ -112,7 +112,7 @@ export function UnitCost({ itemId, draft, revision = 0, per = "unidade" }: Reado
           <option value="last">Última compra</option>
         </select>
       </label>
-      <CostBody value={value} retry={result.reload} per={per} />
+      <CostBody value={value} retry={result.reload} per={per === "kit" ? "unidade" : per} />
     </section>
   );
 }

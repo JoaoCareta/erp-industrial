@@ -420,8 +420,8 @@ test("o cartão do produto mostra o nome do produto", async () => {
   await change("Filtrar por etapa", "#product:Limpeza");
   expect(screen.queryByRole("region", { name: "Limpeza" })).toBeNull();
   fireEvent.click(card);
-  expect(await screen.findByText("Kits no lote")).toBeTruthy();
-  expect(screen.getByText("150 kits")).toBeTruthy();
+  expect(await screen.findByText("Unidades no lote")).toBeTruthy();
+  expect(screen.getByText("150 unidades")).toBeTruthy();
 });
 
 test("o apontamento mostra tempo, material previsto, informativos e números da etapa", async () => {
@@ -483,7 +483,7 @@ test("a etapa do produto na visão do setor diz o tempo previsto e o por kit, e 
   await click("OS-0001 · Casinha Branca · Montagem (produto)");
   const totals = checkNotNull((await screen.findByText("Tempo")).closest("dl"), "totais");
   const read = (label: string) => checkNotNull(within(totals).getByText(label).nextSibling, label);
-  expect(read("Tempo").textContent).toBe("228 min previstos (12 min por kit)");
+  expect(read("Tempo").textContent).toBe("228 min previstos (12 min por unidade)");
   expect(read("Cola").textContent).toBe("Cola branca · 0,95 L");
   expect(within(totals).queryByText(/min por peça/)).toBeNull();
 });
@@ -502,14 +502,14 @@ test("a etapa do produto pede e mostra kits, não peças", async () => {
   portal((path) => (path === board ? [work] : work), ["production.read", "production.report", "production.correct"]);
   await click("Kanban");
   await click("OS-0001 · Casinha Branca · Montagem (produto)");
-  expect(await screen.findByLabelText("Kits concluídos")).toBeTruthy();
-  expect(screen.getByLabelText("Kits perdidos")).toBeTruthy();
+  expect(await screen.findByLabelText("Unidades concluídas")).toBeTruthy();
+  expect(screen.getByLabelText("Unidades perdidas")).toBeTruthy();
   expect(screen.queryByLabelText("Peças concluídas")).toBeNull();
   const history = screen.getByRole("region", { name: "Apontamentos da etapa" });
-  expect(within(history).getByText("9 kits · 1 perdido")).toBeTruthy();
+  expect(within(history).getByText("9 unidades · 1 perdida")).toBeTruthy();
   // Terceiro dia, Q2-04: o aviso do estorno também conta kits, e sem material baixado não cita o consumo.
   await click("Estornar");
-  expect(screen.getByText("O estorno devolve 10 kits à etapa.")).toBeTruthy();
+  expect(screen.getByText("O estorno devolve 10 unidades à etapa.")).toBeTruthy();
 });
 
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {

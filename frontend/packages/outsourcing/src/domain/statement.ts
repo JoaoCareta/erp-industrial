@@ -39,9 +39,9 @@ const pieces: Column[] = [
   { group: "Peças", label: "Perdas", narrow: "Peças perdidas" },
 ];
 const kits: Column[] = [
-  { group: "Kits", label: "Enviados", narrow: "Kits enviados" },
-  { group: "Kits", label: "Devolvidos", narrow: "Kits devolvidos" },
-  { group: "Kits", label: "Perdas", narrow: "Kits perdidos" },
+  { group: "Produtos", label: "Enviados", narrow: "Produtos enviados" },
+  { group: "Produtos", label: "Devolvidos", narrow: "Produtos devolvidos" },
+  { group: "Produtos", label: "Perdas", narrow: "Produtos perdidos" },
 ];
 const open = (group: string): Column => ({ group, label: "Em aberto hoje", narrow: group + " em aberto hoje" });
 const priced = (shown: boolean, ...labels: string[]): Column[] => (shown ? labels.map((label) => ({ label })) : []);
@@ -52,7 +52,7 @@ export const partnerColumns = (prices: boolean): Column[] => [
   ...pieces,
   open("Peças"),
   ...kits,
-  open("Kits"),
+  open("Produtos"),
   ...priced(prices, "A pagar"),
 ];
 

@@ -26,7 +26,7 @@ function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
         return (
           <dl className="lot-numbers" key={unit}>
             <div>
-              <dt>Lotes por {unit === "kit" ? "kit" : "peça"}</dt>
+              <dt>Lotes por {unit === "kit" ? "produto" : "peça"}</dt>
               <dd>{displayInteger(group.lots)}</dd>
             </div>
             <LotQuantities unit={unit} {...group} />

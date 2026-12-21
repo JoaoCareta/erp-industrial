@@ -24,7 +24,7 @@ type StepProps = Omit<Props, "back"> & {
   work: Execution;
   step: StepProgress;
   perKit: number;
-  /** O cartão anda em kits (o roteiro do produto), não em peças. */
+  /** O cartão anda em unidades do produto (o roteiro do produto), não em peças. */
   product: boolean;
   feedback: Feedback;
   setFeedback: (feedback: Feedback) => void;

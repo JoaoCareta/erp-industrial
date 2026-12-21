@@ -568,7 +568,7 @@ class MaterialUseFlowTest @Autowired constructor(
         val chalets = reported(order, 0, 1, 10)
         val houses = reported(order, 1, 0, 20)
         assertEquals(listOf("90", "0", "90"), balance(carton))
-        refused(reversal(order, chalets), "Estorne antes o apontamento mais recente que terminou kits")
+        refused(reversal(order, chalets), "Estorne antes o apontamento mais recente que terminou unidades")
         ok(reversal(order, houses))
         assertEquals(listOf("100", "10", "90"), balance(carton))
         ok(reversal(order, chalets))
@@ -584,7 +584,7 @@ class MaterialUseFlowTest @Autowired constructor(
         val chalets = reported(order, 0, 1, 10)
         receiveReady(order, 0, 20)
         assertEquals(listOf("90", "0", "90"), balance(carton))
-        refused(reversal(order, chalets), "As peças prontas do estoque já completaram kits com este apontamento")
+        refused(reversal(order, chalets), "As peças prontas do estoque já completaram unidades com este apontamento")
         assertEquals(listOf("90", "0", "90"), balance(carton))
     }
 
@@ -615,12 +615,12 @@ class MaterialUseFlowTest @Autowired constructor(
         val separation = "$units/planning/orders/${order.substringAfterLast('/')}/separations/${UUID.randomUUID()}"
         ok(put(separation, mapOf("quantity" to 2)))
         val receipt = { kits: Int -> put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to kits)) }
-        val unfinished = "A conferência passa do que a última etapa do roteiro concluiu: ela não tem kit para conferir"
+        val unfinished = "A conferência passa do que a última etapa do roteiro concluiu: ela não tem unidade para conferir"
         refused(receipt(1), unfinished)
         val route = read("$order/execution")["pieces"].values().single { it.has("product") }["steps"]
         assertEquals(listOf("Montagem", "2", "2"), listOf("name", "available", "fromStock").map { route[0][it].stringValue() })
         ok(report(order, 2, 0, 2))
-        val busy = "A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
+        val busy = "A etapa Montagem já usou unidades desta separação: estorne os apontamentos dela antes de cancelar"
         refused(put("$separation/cancellation"), busy)
         refused(receipt(1), unfinished)
         ok(report(order, 2, 1, 2))

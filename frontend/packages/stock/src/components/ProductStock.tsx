@@ -8,9 +8,9 @@ import { STOCK_READ_ERROR, type ProductBalance, type StockItem } from "../domain
 import { RelatedItems, StockSummary } from "./StockSummary";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
-const kits = (amount: number) => display(String(amount), amount === 1 ? "kit" : "kits");
+const kits = (amount: number) => display(String(amount), amount === 1 ? "unidade" : "unidades");
 
-/** Saldo do produto acabado em kits; produtos não recebem lançamentos nesta tela. */
+/** Saldo do produto acabado em unidades; produtos não recebem lançamentos nesta tela. */
 export function ProductStock({ item }: Readonly<{ item: StockItem }>) {
   const stock = useRead<ProductBalance>(useApi(), stockPaths.product(item.id));
   if (!stock.value) return <StatusLine>Consultando saldo…</StatusLine>;

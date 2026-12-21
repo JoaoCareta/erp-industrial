@@ -35,7 +35,7 @@ export function NewOrder({ start }: Readonly<{ start?: OrderStart }>) {
     if (outcome.status === "confirmed") navigate(routes.order(outcome.result.id));
     else if (outcome.status === "refused")
       setError(
-        "A OS foi recusada. " + refusalDetail(outcome.error, "Confira a ficha publicada e a quantidade de kits."),
+        "A OS foi recusada. " + refusalDetail(outcome.error, "Confira a ficha publicada e a quantidade de unidades."),
       );
     else if (outcome.status === "unconfirmed")
       setError("Não foi possível confirmar a criação. Reenvie a mesma OS para consultar o resultado.");
@@ -163,7 +163,7 @@ function OrderForm({
           </select>
         </label>
         <label>
-          {outputUnit ? "Quantidade a produzir (" + outputUnit + ")" : "Quantidade de kits"}
+          {outputUnit ? "Quantidade a produzir (" + outputUnit + ")" : "Quantidade de unidades"}
           <input
             type="number"
             inputMode="numeric"
@@ -182,7 +182,7 @@ function OrderForm({
             productId={productId}
             version={selected.version}
             quantity={quantity}
-            unit={outputUnit ?? "kits"}
+            unit={outputUnit ?? "unidades"}
           />
         )}
         <button type="submit" disabled={!version}>

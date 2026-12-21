@@ -16,8 +16,8 @@ export const saleStatus = (sale: Pick<Sale, "status" | "shipped" | "quantity">) 
     : statuses[sale.status];
 
 /**
- * A remessa pela data e pela hora do registro, para separar duas do mesmo dia: "11/12/2026 14:40 · 3 kits". A lançada
- * com data anterior diz quando foi registrada; a gravada antes da hora existir fica só com a data.
+ * A remessa pela data e pela hora do registro, para separar duas do mesmo dia: "11/12/2026 14:40 · 3 unidades". A
+ * lançada com data anterior diz quando foi registrada; a gravada antes da hora existir fica só com a data.
  */
 export function shipmentLabel(dispatch: Dispatch, timeZone: string): string {
   const day = formatDate(dispatch.date);

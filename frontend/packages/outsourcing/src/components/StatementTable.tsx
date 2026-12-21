@@ -1,7 +1,9 @@
 import React, { type ReactNode } from "react";
 import type { Column } from "../domain/statement";
 
-/** O cabeçalho de cima: a coluna solta ocupa as duas linhas, e o grupo (Peças, Kits) abre por cima das colunas dele. */
+/**
+ * O cabeçalho de cima: a coluna solta ocupa as duas linhas, e o grupo (Peças, Produtos) abre por cima das colunas dele.
+ */
 function TopHeader({ columns }: Readonly<{ columns: Column[] }>) {
   return (
     <tr>
@@ -36,7 +38,7 @@ function Cells({ columns, cells }: Readonly<{ columns: Column[]; cells: ReactNod
 
 type Props = { label: string; columns: Column[]; rows: { id: string; cells: ReactNode[] }[]; total: ReactNode[] };
 
-/** Tabela com as peças e os kits em grupos separados e o total no pé; em tela estreita, vira lista rotulada. */
+/** Tabela com as peças e os produtos em grupos separados e o total no pé; em tela estreita, vira lista rotulada. */
 export function StatementTable({ label, columns, rows, total }: Readonly<Props>) {
   return (
     <div className="shift-table-scroll">

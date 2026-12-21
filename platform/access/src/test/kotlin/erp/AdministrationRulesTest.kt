@@ -173,7 +173,7 @@ class AdministrationRulesTest {
         val unitOnly = assertThrows<DomainError.Invalid> {
             ProfileInput("Encarregado", scope = "sectors", rights = setOf("orders.open", "orders.receive")).validate()
         }
-        assertEquals("Conferir kits vale só em todos os setores da unidade", unitOnly.message)
+        assertEquals("Conferir produtos vale só em todos os setores da unidade", unitOnly.message)
         invalid { ProfileInput("N".repeat(129), scope = "unit").validate() }
         invalid { ProfileInput("Líder", "d".repeat(256), "unit").validate() }
         invalid { ProfileInput("Líder", scope = "planta").validate() }
@@ -259,8 +259,8 @@ class AdministrationRulesTest {
         fun deny(key: String, sector: String? = null) = PersonRule(key, sector, Decision.DENY)
         fun refusal(rules: List<PersonRule>, inherited: (String, String?) -> Boolean = nothing, prior: List<PersonRule> = emptyList()) =
             assertThrows<DomainError.Invalid> { validateRuleRequirements(rules, prior, inherited) }.message
-        // O Sérgio: Conferir kits na unidade inteira sem o Consultar de Ordens.
-        assertEquals("Marque Consultar em Ordens de produção para Conferir kits", refusal(listOf(allow("orders.receive"))))
+        // O Sérgio: Conferir produtos na unidade inteira sem o Consultar de Ordens.
+        assertEquals("Marque Consultar em Ordens de produção para Conferir produtos", refusal(listOf(allow("orders.receive"))))
         validateRuleRequirements(listOf(allow("orders.open"), allow("orders.receive")), emptyList(), nothing)
         val supervisor = AdminProfile(id(), "Supervisor", "", "unit", setOf("orders.open"), 1)
         validateRuleRequirements(listOf(allow("orders.receive")), emptyList(), inheritedRight(supervisor, emptyList()))
@@ -290,7 +290,7 @@ class AdministrationRulesTest {
         validateRuleRequirements(listOf(allow("board.report", "pintura")), emptyList(), old)
         validateRuleRequirements(listOf(allow("orders.receive"), allow("board.open")), listOf(allow("orders.receive")), nothing)
         assertEquals(
-            "Marque Consultar em Ordens de produção para Conferir kits",
+            "Marque Consultar em Ordens de produção para Conferir produtos",
             refusal(listOf(allow("orders.receive")), nothing, listOf(allow("board.report"))),
         )
         // O administrador alcança tudo: as regras dele não pedem nada.

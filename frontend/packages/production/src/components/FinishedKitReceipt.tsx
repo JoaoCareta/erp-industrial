@@ -19,9 +19,9 @@ type Props = { orderId: string; canReceive: boolean; closed?: boolean; onReceive
 function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
   const unreceived = Math.max(0, (totals.produced ?? totals.received) - totals.received);
   const rows: [string, number][] = [
-    ["Produzidos e não recebidos", unreceived],
-    ["Perdidos no roteiro", totals.lost ?? 0],
-    ["Kits não produzidos", Math.max(0, totals.remaining - unreceived)],
+    ["Produzidas e não recebidas", unreceived],
+    ["Perdidas no roteiro", totals.lost ?? 0],
+    ["Unidades não produzidas", Math.max(0, totals.remaining - unreceived)],
   ];
   return rows.map(([label, value]) => (
     <div key={label}>
@@ -31,16 +31,20 @@ function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
   ));
 }
 
-/** O "Por conferir": os kits que a conferência interna aceita agora, e não o lote que falta (T2-09, T2-12). */
+/** O "Por conferir": as unidades que a conferência interna aceita agora, e não o lote que falta (T2-09, T2-12). */
 const checkable = (totals: FinishedBalance) => totals.checkable ?? totals.remaining;
 
 function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: boolean }>) {
   return (
     <>
-      <progress aria-label="Kits conferidos no lote" value={totals.received} max={totals.received + totals.remaining} />
+      <progress
+        aria-label="Unidades conferidas no lote"
+        value={totals.received}
+        max={totals.received + totals.remaining}
+      />
       <dl className="order-log">
         <div>
-          <dt>Recebidos desta OS</dt>
+          <dt>Recebidas desta OS</dt>
           <dd>{totals.received}</dd>
         </div>
         {closed ? (
@@ -86,7 +90,7 @@ function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount,
   if (!editing && !batch)
     return (
       <button className="order-action" onClick={() => setEditing(true)}>
-        Conferir kits
+        Conferir produtos
       </button>
     );
   return (
@@ -98,7 +102,7 @@ function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount,
       }}
     >
       <label>
-        Kits conferidos{" "}
+        Unidades conferidas{" "}
         <input
           ref={focusOnMount}
           required
@@ -126,7 +130,7 @@ function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount,
   );
 }
 
-/** Conferência de kits acabados com a mesma chave até o servidor confirmar ou recusar. */
+/** Conferência de produtos acabados com a mesma chave até o servidor confirmar ou recusar. */
 export function FinishedKitReceipt({ orderId, canReceive, closed = false, onReceived }: Readonly<Props>) {
   const api = useApi();
   const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId));
@@ -154,7 +158,7 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
   return (
     <section className="order-stage finished-kits" aria-label="Conferência de acabados">
       <span className="order-label">Estoque de acabados</span>
-      <h2>Conferência de kits</h2>
+      <h2>Conferência de produtos acabados</h2>
       {totals === "error" ? (
         <ProductionError retry={balance.reload} />
       ) : (

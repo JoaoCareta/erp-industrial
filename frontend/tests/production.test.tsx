@@ -104,7 +104,7 @@ test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais d
   expect(document.querySelector(".print-routing")?.textContent).toContain("Pintura");
   expect(document.querySelector(".print-routing")?.textContent).not.toContain("Corte");
   expect(document.querySelector(".print-materials")).toBeNull();
-  expect(screen.queryByText("Recebimento de kits")).toBeNull();
+  expect(screen.queryByText("Conferência de produtos acabados")).toBeNull();
 });
 /**
  * Dia na fábrica, A2-13: na impressão, a OS sai em folha branca. As cores do tema escuro viram as do papel na folha inteira
@@ -168,7 +168,7 @@ async function newOrder() {
   await screen.findByRole("option", { name: /Carrinho de madeira/ });
   await enter("Produto", product.productId);
   await enter("Versão da ficha", "1");
-  await enter("Quantidade de kits", "100");
+  await enter("Quantidade de unidades", "100");
 }
 
 /**
@@ -370,11 +370,11 @@ test("a fila de divergências abre a OS correspondente", async () => {
   );
   await open();
   // A2-27: a fila diz a OS, o produto e a quantidade, não só o motivo.
-  await screen.findByText("OS-0019 · " + product.name + " · 30 → 28 kits · Conferir expedição");
+  await screen.findByText("OS-0019 · " + product.name + " · 30 → 28 unidades · Conferir expedição");
   // Terceiro dia, T2-13: o motivo e o botão têm um espaço entre eles, e não ficam colados.
   const line = screen.getByRole("button", { name: "Conferir divergência" }).parentElement;
   expect(line?.textContent).toBe(
-    "OS-0019 · " + product.name + " · 30 → 28 kits · Conferir expedição Conferir divergência",
+    "OS-0019 · " + product.name + " · 30 → 28 unidades · Conferir expedição Conferir divergência",
   );
   await click("Conferir divergência");
   expect(await screen.findByRole("heading", { name: product.name })).toBeTruthy();
@@ -533,7 +533,7 @@ test("criação rejeitada libera a correção dos dados para uma nova tentativa"
   expect(sessionStorage).toHaveLength(0);
   await enter("Produto", "barco");
   await enter("Versão da ficha", "1");
-  await enter("Quantidade de kits", "20");
+  await enter("Quantidade de unidades", "20");
   await click("Criar OS");
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
   expect(attempts[1]).not.toBe(attempts[0]);
@@ -617,15 +617,15 @@ test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async
   );
   await open();
   await click(/OS-0019/);
-  await click("Conferir kits");
+  await click("Conferir produtos");
   await click("Cancelar");
-  await click("Conferir kits");
-  await enter("Kits conferidos", "30");
+  await click("Conferir produtos");
+  await enter("Unidades conferidas", "30");
   await click("Confirmar entrada");
   await screen.findByText("Reenvie a mesma conferência para confirmar a entrada.");
   await click("Reenviar conferência");
-  expect(await screen.findByText("Entrada confirmada de 30 kits.")).toBeTruthy();
-  expect(screen.getByText("30 kits")).toBeTruthy();
+  expect(await screen.findByText("Entrada confirmada de 30 unidades.")).toBeTruthy();
+  expect(screen.getByText("30 unidades")).toBeTruthy();
   expect(screen.getByText("Liberada")).toBeTruthy();
 });
 
@@ -642,8 +642,8 @@ test("o saldo de 1 kit na conferência fica no singular", async () => {
   await open();
   await click(/OS-0019/);
   const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
-  expect(await within(panel).findByText("1 kit")).toBeTruthy();
-  expect(within(panel).queryByText("1 kits")).toBeNull();
+  expect(await within(panel).findByText("1 unidade")).toBeTruthy();
+  expect(within(panel).queryByText("1 unidades")).toBeNull();
 });
 
 /**
@@ -662,8 +662,8 @@ test("Por conferir mostra só os kits que a conferência aceita e o campo vai at
   await click(/OS-0019/);
   const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
   expect((await within(panel).findByText("Por conferir")).nextElementSibling?.textContent).toBe("3");
-  await click("Conferir kits");
-  expect(screen.getByLabelText("Kits conferidos").getAttribute("max")).toBe("3");
+  await click("Conferir produtos");
+  expect(screen.getByLabelText("Unidades conferidas").getAttribute("max")).toBe("3");
   cleanup();
   checkable = 0;
   portal(reply, [...grants, "production.receive"]);
@@ -671,7 +671,7 @@ test("Por conferir mostra só os kits que a conferência aceita e o campo vai at
   await click(/OS-0019/);
   const empty = await screen.findByRole("region", { name: "Conferência de acabados" });
   expect((await within(empty).findByText("Por conferir")).nextElementSibling?.textContent).toBe("0");
-  expect(within(empty).queryByRole("button", { name: "Conferir kits" })).toBeNull();
+  expect(within(empty).queryByRole("button", { name: "Conferir produtos" })).toBeNull();
 });
 
 /**
@@ -694,27 +694,27 @@ test("a conferência acima do Por conferir diz a frase, marca o campo e não env
   );
   await open();
   await click(/OS-0019/);
-  await click("Conferir kits");
-  await enter("Kits conferidos", "18");
+  await click("Conferir produtos");
+  await enter("Unidades conferidas", "18");
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "A conferência cabe até 17 kits: é o que está em «Por conferir».",
+    "A conferência cabe até 17 unidades: é o que está em «Por conferir».",
   );
-  const field = screen.getByLabelText("Kits conferidos");
+  const field = screen.getByLabelText("Unidades conferidas");
   expect(field.getAttribute("aria-invalid")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Confirmar entrada" }));
   expect(sent).toEqual([]);
   // Terceiro dia, R2-01: o zero e o fracionado também dizem a frase, não só a bolha do navegador.
   for (const typed of ["0", "2.5"]) {
-    await enter("Kits conferidos", typed);
-    expect((await screen.findByRole("alert")).textContent).toBe("Informe um número inteiro de 1 a 17 kits.");
+    await enter("Unidades conferidas", typed);
+    expect((await screen.findByRole("alert")).textContent).toBe("Informe um número inteiro de 1 a 17 unidades.");
     expect(field.getAttribute("aria-invalid")).toBe("true");
     expect(fireEvent(field, new Event("invalid", { cancelable: true }))).toBe(false);
   }
-  await enter("Kits conferidos", "17");
+  await enter("Unidades conferidas", "17");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(field.getAttribute("aria-invalid")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Confirmar entrada" }));
-  await screen.findByText("Entrada confirmada de 17 kits.");
+  await screen.findByText("Entrada confirmada de 17 unidades.");
   expect(sent).toEqual([{ quantity: 17 }]);
 });
 
@@ -734,8 +734,8 @@ test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async
   await click(/OS-0019/);
   const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
   fireEvent.click(await within(panel).findByRole("button"));
-  await click("Conferir kits");
-  await enter("Kits conferidos", "30");
+  await click("Conferir produtos");
+  await enter("Unidades conferidas", "30");
   await click("Confirmar entrada");
   await screen.findByText(/Entrada recusada/);
   expect(sessionStorage.length).toBeLessThan(3);
@@ -783,9 +783,9 @@ test("a OS encerrada separa o não produzido do produzido e não recebido (R2-09
   await click(/OS-0019/);
   const totals = await screen.findByRole("region", { name: "Conferência de acabados" });
   const value = (label: string) => within(totals).getByText(label).nextElementSibling?.textContent;
-  await within(totals).findByText("Recebidos desta OS");
+  await within(totals).findByText("Recebidas desta OS");
   expect(
-    ["Recebidos desta OS", "Produzidos e não recebidos", "Perdidos no roteiro", "Kits não produzidos"].map(value),
+    ["Recebidas desta OS", "Produzidas e não recebidas", "Perdidas no roteiro", "Unidades não produzidas"].map(value),
   ).toEqual(["8", "11", "1", "0"]);
   expect(within(totals).queryByText("Por conferir")).toBeNull();
 });
@@ -823,7 +823,7 @@ test("a correção da conferência e a fila de divergências só aparecem a quem
   portal(handler, sector, true);
   await open();
   await click(/OS-0019/);
-  await screen.findByRole("heading", { name: "Conferência de kits" });
+  await screen.findByRole("heading", { name: "Conferência de produtos acabados" });
   expect(screen.queryByText("Consultando conferências…") ?? screen.queryByText("Corrigir conferência")).toBeNull();
   await open();
   await screen.findByText("OS-0019");
@@ -1331,16 +1331,16 @@ test("a recusa da conferência anterior some enquanto a nova entrada grava", asy
   );
   await open();
   await click(/OS-0019/);
-  await click("Conferir kits");
-  await enter("Kits conferidos", "6");
+  await click("Conferir produtos");
+  await enter("Unidades conferidas", "6");
   await click("Confirmar entrada");
   expect(await screen.findByText(/Entrada recusada/)).toBeTruthy();
-  await enter("Kits conferidos", "5");
+  await enter("Unidades conferidas", "5");
   await click("Confirmar entrada");
   await waitFor(() => expect(puts).toBe(2));
   expect(screen.queryByText(/Entrada recusada/)).toBeNull();
   await act(async () => answer(new Response(JSON.stringify({ received: 5, remaining: 95, stock: 5 }))));
-  expect(await screen.findByText("Entrada confirmada de 5 kits.")).toBeTruthy();
+  expect(await screen.findByText("Entrada confirmada de 5 unidades.")).toBeTruthy();
 });
 /** A2-27 (dia na fábrica): a conferência que entra com divergência aberta na OS diz se a cobriu. */
 test("a conferência que cobre a divergência aberta diz isso", async () => {
@@ -1355,12 +1355,12 @@ test("a conferência que cobre a divergência aberta diz isso", async () => {
   );
   await open();
   await click(/OS-0019/);
-  await click("Conferir kits");
-  await enter("Kits conferidos", "1");
+  await click("Conferir produtos");
+  await enter("Unidades conferidas", "1");
   await click("Confirmar entrada");
   expect(
     await screen.findByText(
-      "Entrada confirmada de 1 kit. A entrada cobre a divergência aberta desta OS: concilie em Corrigir conferência.",
+      "Entrada confirmada de 1 unidade. A entrada cobre a divergência aberta desta OS: concilie em Corrigir conferência.",
     ),
   ).toBeTruthy();
 });
@@ -1375,9 +1375,9 @@ test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto d
   });
   await newOrder();
   expect((await screen.findByRole("alert")).textContent).toBe("Ficha publicada ausente");
-  expect(screen.getByLabelText("Quantidade de kits").getAttribute("max")).toBe("1000000");
-  await enter("Quantidade de kits", "1000001");
-  expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
+  expect(screen.getByLabelText("Quantidade de unidades").getAttribute("max")).toBe("1000000");
+  await enter("Quantidade de unidades", "1000001");
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 unidades na OS.");
   expect(screen.getByRole("button", { name: "Criar OS" })).toBeTruthy();
 });
 
@@ -1389,14 +1389,14 @@ test("o lote da Nova OS fora da faixa marca o campo e o Criar OS não envia", as
     return path === base ? page([]) : path === catalog ? [product] : draft;
   });
   await newOrder();
-  const field = screen.getByLabelText("Quantidade de kits");
+  const field = screen.getByLabelText("Quantidade de unidades");
   expect(field.getAttribute("aria-invalid")).toBeNull();
-  await enter("Quantidade de kits", "1000001");
-  expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
+  await enter("Quantidade de unidades", "1000001");
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 unidades na OS.");
   expect(field.getAttribute("aria-invalid")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Criar OS" }));
   expect(posts).toEqual([]);
-  await enter("Quantidade de kits", "1000000");
+  await enter("Quantidade de unidades", "1000000");
   expect(field.getAttribute("aria-invalid")).toBeNull();
 });
 
@@ -1414,8 +1414,8 @@ test("a quantidade da Nova OS escrita com expoente ou decimal tem o aviso de kit
   });
   await newOrder();
   for (const typed of ["1e3", "2.5"]) {
-    await enter("Quantidade de kits", typed);
-    expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 kits na OS.");
+    await enter("Quantidade de unidades", typed);
+    expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 unidades na OS.");
     fireEvent.submit(checkNotNull(screen.getByRole("button", { name: "Criar OS" }).closest("form"), "formulário"));
   }
   expect(reads.some((path) => path.includes("quantity=1e3") || path.includes("quantity=2.5"))).toBe(false);

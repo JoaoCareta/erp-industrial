@@ -61,9 +61,9 @@ object SeparatedKits {
         ensureNoConflict(room >= kits) {
             val step = "A etapa ${order.productSteps.first().name}"
             when (room) {
-                0L -> "$step já tem os kits do lote inteiro desta OS"
-                1L -> "$step só recebe mais 1 kit nesta OS"
-                else -> "$step só recebe mais $room kits nesta OS"
+                0L -> "$step já tem as unidades do lote inteiro desta OS"
+                1L -> "$step só recebe mais 1 unidade nesta OS"
+                else -> "$step só recebe mais $room unidades nesta OS"
             }
         }
         return taken
@@ -106,7 +106,7 @@ object SeparatedKits {
         val cancelled = order.withSeparations(order.separations.map { if (it.id == id) it.copy(cancelled = true) else it })
         val after = RoutingProgress.balances(cancelled, reports)[order.pieces.size].first()
         ensureNoConflict(used(order.separations, taken(entry)).getOrDefault(id, 0L) == 0L && after.available >= 0) {
-            "A etapa ${order.productSteps.first().name} já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
+            "A etapa ${order.productSteps.first().name} já usou unidades desta separação: estorne os apontamentos dela antes de cancelar"
         }
     }
 
@@ -133,8 +133,8 @@ object SeparatedKits {
         val open = entry(order, reports)?.let { open(order.separations, taken(it)).values.sum() } ?: 0
         ensureNoConflict(open == 0L) {
             when (open) {
-                1L -> "Há 1 kit separado desta OS no roteiro sem conferência: confira-o ou aponte a perda"
-                else -> "Há $open kits separados desta OS no roteiro sem conferência: confira-os ou aponte a perda"
+                1L -> "Há 1 unidade separada desta OS no roteiro sem conferência: confira-a ou aponte a perda"
+                else -> "Há $open unidades separadas desta OS no roteiro sem conferência: confira-as ou aponte a perda"
             }
         }
     }

@@ -909,6 +909,7 @@ ui|tests/domain-dashboard.test.ts#acesso ao painel > sem nenhum movimento libera
 ui|tests/domain-dashboard.test.ts#acesso ao painel > sem o painel da unidade restam os blocos do Kanban
 ui|tests/domain-dashboard.test.ts#acesso ao painel > unidade gerenciada com o painel inteiro
 ui|tests/domain-dashboard.test.ts#acesso ao painel > valores de Gestão exigem a leitura e a concessão de Gestão
+ui|tests/domain-dashboard.test.ts#indicadores > a quantidade não se separa da unidade na quebra de linha
 ui|tests/domain-dashboard.test.ts#indicadores > cor pela palavra inteira
 ui|tests/domain-dashboard.test.ts#indicadores > grupos de movimentos
 ui|tests/domain-dashboard.test.ts#indicadores > montagem final entre colchetes
@@ -1159,6 +1160,7 @@ ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite re
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
 ui|tests/engineering-editor.test.tsx#com peça sem ficha publicada, o custo do kit fica fora da tela até publicar a ficha
 ui|tests/engineering-editor.test.tsx#mudar a quantidade por kit da linha antiga refaz o ciclo com as mesmas peças, sem acumular o que se digita
+ui|tests/engineering-editor.test.tsx#o calculado do produto que não chega avisa que não foi possível calcular
 ui|tests/engineering-editor.test.tsx#o cartão mostra os campos do setor da etapa e envia só os preenchidos no rascunho
 ui|tests/engineering-editor.test.tsx#o corte antigo entra nos campos que o setor tem e o parâmetro que ele não tem fica em Fora do setor
 ui|tests/engineering-editor.test.tsx#o rascunho salvo mostra os materiais e os minutos do kit calculados e o custo do kit
