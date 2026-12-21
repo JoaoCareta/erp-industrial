@@ -53,6 +53,12 @@ data class OrderPiece(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val inputs: List<PieceInput> = emptyList(),
 )
 
+/**
+ * Produto acabado da OS de kit de produtos (ADR 0028), copiado da ficha publicada: [perBundle] unidades dele em cada unidade do
+ * kit. A separação os tira do estoque de acabados e a conferência do kit os baixa.
+ */
+data class OrderBundleLine(val productId: UUID, val code: String, val name: String, val perBundle: Int)
+
 /** Intermediário que a OS abastece no estoque, copiado da ficha publicada. */
 data class OrderOutput(val materialId: UUID, val materialCode: String, val materialName: String, val unitId: UUID, val unitCode: String)
 
@@ -91,6 +97,8 @@ data class OrderView(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val shortages: List<MaterialShortage> = emptyList(),
     /** Roteiro do produto, copiado da ficha; apontado no índice original na OS inteira; na visão setorial use a execução. */
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val productSteps: List<RouteStep> = emptyList(),
+    /** Kit de produtos (ADR 0028): os produtos por unidade do kit; vazia na OS que não é de kit. */
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<OrderBundleLine> = emptyList(),
 ) {
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
 }

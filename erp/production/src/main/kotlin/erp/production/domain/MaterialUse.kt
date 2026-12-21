@@ -74,8 +74,11 @@ object MaterialUse {
         return order.pieces.getOrNull(pieceIndex)?.let { automatic(it, stepIndex, before, units) }.orEmpty().plus(steps)
     }
 
-    /** A OS do formato novo: alguma peça tem ficha com insumos, e cada material dela tem baixa automática (composição, 7.2). */
-    private fun ProductionOrder.partSheets() = pieces.any { it.inputs.isNotEmpty() }
+    /**
+     * A OS do formato novo: alguma peça tem ficha com insumos, ou é de kit de produtos (ADR 0028); cada material dela tem baixa
+     * automática (composição, 7.2).
+     */
+    private fun ProductionOrder.partSheets() = bundle || pieces.any { it.inputs.isNotEmpty() }
 
     /**
      * O material com baixa automática: qualquer material da OS do formato novo; na OS do formato antigo (a peça com roteiro na

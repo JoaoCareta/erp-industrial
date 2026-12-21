@@ -4,6 +4,7 @@ import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.PublishedCut
 import erp.production.api.MaterialShortage
+import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -135,7 +136,12 @@ data class ProductionOrder(
      * [partnerSteps], vem de Terceiros ([withPartners]).
      */
     val sentKits: Long = 0,
+    /** Kit de produtos (ADR 0028): os produtos por unidade do kit, que a OS recebe só pela separação ([SeparatedKits]). */
+    val bundleLines: List<OrderBundleLine> = emptyList(),
 ) {
+    /** OS de kit de produtos: sem peças, as unidades entram no roteiro do kit só pelas separações dos produtos. */
+    val bundle get() = bundleLines.isNotEmpty()
+
     val status: OrderStatus
         get() = when {
             closedAt != null -> OrderStatus.CLOSED
@@ -178,6 +184,7 @@ data class ProductionOrder(
         closedAt, closureReason, output, status,
         shortages = (reserved?.let { remaining(it, adjusted) } ?: shortages).takeIf { status == OrderStatus.RELEASED }.orEmpty(),
         productSteps = productSteps,
+        bundleLines = bundleLines,
     )
 
     /** Liberada e aberta, ficou com falta na liberação: espera as entradas dos materiais que faltaram (composição, 5.7). */

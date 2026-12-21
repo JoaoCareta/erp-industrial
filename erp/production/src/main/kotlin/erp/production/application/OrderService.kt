@@ -4,6 +4,7 @@ import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.SheetVersion
 import erp.production.api.ExternalKitBacklog
+import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -48,6 +49,10 @@ internal fun ProductionSheet.orderPieces(): List<OrderPiece> = pieces.map { piec
     OrderPiece(piece.name, piece.perKit, piece.steps, piece.partId, inputs)
 }
 
+/** Os produtos por unidade do kit que a OS de kit de produtos copia da ficha publicada (ADR 0028). */
+internal fun ProductionSheet.orderBundleLines(): List<OrderBundleLine> =
+    bundleLines.map { OrderBundleLine(it.productId, it.code, it.name, it.perBundle) }
+
 /** O intermediário que a OS criada da ficha publicada abastece, quando ela tem saída. */
 internal fun ProductionSheet.orderOutput(): OrderOutput? =
     output?.let { OrderOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
@@ -55,7 +60,7 @@ internal fun ProductionSheet.orderOutput(): OrderOutput? =
 /** A OS de [quantity] kits que a ficha publicada criaria, antes de existir (sem id nem número): a prévia da Nova OS. */
 internal fun ProductionSheet.draftOrder(quantity: Int) = ProductionOrder(
     UUID(0, 0), 0, product.productId, product.code, product.name, product.version, quantity, Instant.EPOCH, null,
-    orderPieces(), orderMaterials(quantity), output = orderOutput(), productSteps = productSteps,
+    orderPieces(), orderMaterials(quantity), output = orderOutput(), productSteps = productSteps, bundleLines = orderBundleLines(),
 )
 
 /**

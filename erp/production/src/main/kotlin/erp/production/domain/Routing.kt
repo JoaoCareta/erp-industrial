@@ -77,16 +77,20 @@ object RoutingProgress {
 
     /**
      * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
-     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro. As prontas que as
-     * separações tiraram da OS ([SeparatedKits.held], A2-26 e R2-07) não fecham kits por aqui (A2-31).
+     * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro; na OS de kit de produtos,
+     * nenhum: as unidades vêm só das separações (ADR 0028). As prontas que as separações tiraram da OS ([SeparatedKits.held],
+     * A2-26 e R2-07) não fecham kits por aqui (A2-31).
      */
-    private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>): Long =
+    private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>): Long = if (order.bundle) {
+        0
+    } else {
         order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
             .minOfOrNull { (index, it) ->
                 val ready = StockParts.ready(order, index) - SeparatedKits.held(order, order.separations, index)
                 (it.second.last().done + maxOf(0, ready)) / it.first.perKit
             }
             ?: order.quantity.toLong()
+    }
 
     /**
      * Unidades (kits, ou unidades do intermediário) que o roteiro já terminou: com roteiro do produto, o concluído na última

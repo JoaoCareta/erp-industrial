@@ -2,6 +2,7 @@ package erp.production.adapters.persistence
 
 import erp.production.api.Consumption
 import erp.production.api.MaterialShortage
+import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -80,6 +81,7 @@ internal fun orderRows(json: ObjectMapper) = RowMapper { row, _ ->
         json.list<MaterialShortage>(row.getString("shortage")),
         json.list<RouteStep>(row.getString("product_steps")),
         json.stockParts(row.getString("stock_parts")),
+        bundleLines = json.list<OrderBundleLine>(row.getString("bundle_lines")),
     )
 }
 

@@ -75,7 +75,7 @@ class OrderLifecycle(
         orders.insertIfAbsent(
             NewOrder(
                 plant, id, productId, version, quantity, sheet.product.code, sheet.product.name, sheet.orderMaterials(quantity),
-                sheet.orderPieces(), sheet.orderOutput(), actor, sheet.productSteps,
+                sheet.orderPieces(), sheet.orderOutput(), actor, sheet.productSteps, sheet.orderBundleLines(),
             ),
         )
         val order = orders.required(plant, id)

@@ -10418,6 +10418,32 @@
           }
         }
       },
+      "OrderBundleLine": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "perBundle": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unidades do produto em cada unidade do kit"
+          }
+        },
+        "required": [
+          "productId",
+          "code",
+          "name",
+          "perBundle"
+        ]
+      },
       "ProductionOrder": {
         "type": "object",
         "required": [
@@ -10555,6 +10581,13 @@
               "$ref": "#/components/schemas/RouteStep"
             },
             "description": "Roteiro do produto, apontado no índice original na OS inteira; na visão setorial use a execução, e aqui ficam só as etapas permitidas. Omitido quando a OS não tem."
+          },
+          "bundleLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderBundleLine"
+            },
+            "description": "Kit de produtos (ADR 0028): os produtos por unidade do kit, copiados da ficha publicada; ausente na OS que não é de kit, que não tem peças e recebe as unidades só pela separação dos produtos"
           }
         }
       },
