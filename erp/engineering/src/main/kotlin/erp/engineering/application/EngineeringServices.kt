@@ -87,6 +87,7 @@ class CatalogService(
         val references = found(group, listOfNotNull(input.categoryId, input.unitId))
         CatalogRules.validate(kind, input) { id, type -> CatalogRules.pick(references, id, type) }
         CatalogRules.requireUnitKept(kind, current, input) { stocked.stocked(it) }
+        CatalogRules.requireBundleKept(kind, current, input) { sheets.nextVersion(it) > 1 }
         val saved = get(group, write(group, existing, kind, CatalogRules.normalized(input)), kind)
         if (photo != null) photos.replace(saved.id, content)
         events.publishEvent(CatalogChanged(group))

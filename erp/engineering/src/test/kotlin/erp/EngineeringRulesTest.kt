@@ -106,6 +106,34 @@ class EngineeringRulesTest {
         assertEquals(listOf(material.id), asked)
     }
 
+    /** Kit de produtos: só o produto é marcado como kit; nos demais cadastros, a coluna gravada não vale. */
+    @Test fun onlyProductsAreBundles() {
+        CatalogRules.validate(Kind.PRODUCT, product.value.copy(isBundle = true), ::lookup)
+        CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", isBundle = false), ::lookup)
+        val part = invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", isBundle = true), ::lookup) }
+        assertEquals("Somente produtos podem ser kits", part.message)
+        assertEquals(listOf(true, false), listOf(true, false).map { Kind.PRODUCT.bundle(it) })
+        assertEquals(listOf(null, null, null, null), listOf(Kind.CATEGORY, Kind.UNIT, Kind.MATERIAL, Kind.PART).map { it.bundle(true) })
+    }
+
+    /** Kit de produtos: depois da primeira publicação, o produto não vira kit nem o kit vira produto; sem a marca, nada muda. */
+    @Test fun aPublishedProductKeepsWhatItIs() {
+        val bundle = product.value.copy(isBundle = true)
+        val asked = mutableListOf<UUID>()
+        val published = { id: UUID -> true.also { asked += id } }
+        CatalogRules.requireBundleKept(Kind.PRODUCT, null, bundle, published)
+        CatalogRules.requireBundleKept(Kind.PRODUCT, product, product.value.copy(name = "Vila nova"), published)
+        CatalogRules.requireBundleKept(Kind.PRODUCT, product, product.value.copy(isBundle = null), published)
+        CatalogRules.requireBundleKept(Kind.MATERIAL, material, material.value, published)
+        assertEquals(emptyList<UUID>(), asked)
+        CatalogRules.requireBundleKept(Kind.PRODUCT, product, bundle) { false }
+        val changed = assertThrows<DomainError.Conflict> { CatalogRules.requireBundleKept(Kind.PRODUCT, product, bundle, published) }
+        assertEquals("Este produto já tem ficha publicada: para trocar entre produto e kit, cadastre outro item", changed.message)
+        val kit = product.copy(value = bundle)
+        assertThrows<DomainError.Conflict> { CatalogRules.requireBundleKept(Kind.PRODUCT, kit, product.value.copy(isBundle = false), published) }
+        assertEquals(listOf(product.id, product.id), asked)
+    }
+
     /** Volta ao 10/10, 4.6: o roteiro oferece, pelo nome, só os setores marcados como etapa da produção. */
     @Test fun theRouteOffersTheProductionStepSectors() {
         val sectors = listOf(PlantSector("s2", "Pintura"), PlantSector("s1", "Corte"), PlantSector("s3", "Expedição", false))

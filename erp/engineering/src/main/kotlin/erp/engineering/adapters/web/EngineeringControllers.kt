@@ -59,8 +59,9 @@ data class ItemRequest(
     val unitId: UUID? = null,
     val isSubproduct: Boolean? = null,
     val photo: PhotoRequest? = null,
+    val isBundle: Boolean? = null,
 ) {
-    fun input() = ItemInput(code, name, dimension, active, categoryId, unitId, isSubproduct)
+    fun input() = ItemInput(code, name, dimension, active, categoryId, unitId, isSubproduct, isBundle)
 
     fun photo() = photo?.let { ItemPhoto(it.dataUrl) }
 }

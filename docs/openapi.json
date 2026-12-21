@@ -11091,6 +11091,11 @@
             "nullable": true,
             "description": "Classificação explícita de um material como subproduto. Omitir o campo preserva a classificação ao editar."
           },
+          "isBundle": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Produto marcado como kit: a ficha leva produtos acabados, matérias-primas e etapas. Só para produtos; omitir o campo preserva a marca ao editar, e o produto com ficha publicada não troca entre produto e kit. Ausente na resposta dos demais cadastros."
+          },
           "code": {
             "type": "string",
             "maxLength": 40
