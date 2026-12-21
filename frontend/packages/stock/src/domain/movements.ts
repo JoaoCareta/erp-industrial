@@ -20,6 +20,9 @@ export type ProductBalance = {
   reserved: number;
   available: number;
   disputed: number;
+  /** Kit de produtos (ADR 0028): separados para OS de kit, fora do disponível, e usados nas conferências, fora do físico. */
+  bundleSeparated?: number;
+  bundleUsed?: number;
   subproducts: StockItem[];
 };
 export type MovementKind = "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return";

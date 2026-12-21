@@ -19,40 +19,47 @@ import { useFinishedProducts } from "./useFinishedProducts";
 import { useSalesAccess } from "./useSalesAccess";
 import "../sales.css";
 
-const columns = [
-  "Produto",
-  "Inicial",
-  "Produzido líquido",
-  "Expedido",
-  "Devolvido aproveitável",
-  "Físico",
-  "Reservado à venda",
-  "Em disputa por recontagem",
-  "Disponível",
+type Balance = FinishedProduct["balance"];
+const columns: [string, (b: Balance) => number][] = [
+  ["Inicial", (b) => b.opening],
+  ["Produzido líquido", (b) => b.produced],
+  ["Expedido", (b) => b.sold],
+  ["Devolvido aproveitável", (b) => b.returned],
+  ["Usados em kits", (b) => b.bundleUsed ?? 0],
+  ["Físico", (b) => b.physical],
+  ["Reservado à venda", (b) => b.reserved],
+  ["Separados para kit", (b) => b.bundleSeparated ?? 0],
+  ["Em disputa por recontagem", (b) => b.disputed],
+  ["Disponível", (b) => b.available],
 ];
+/** As colunas do kit de produtos (ADR 0028), que só aparecem quando algum produto foi separado ou usado em kit. */
+const bundleColumns = new Set(["Usados em kits", "Separados para kit"]);
 
-/** O físico menos o reservado e os kits em disputa por recontagem dá o disponível (Terceiro dia, T1-16). */
+/**
+ * O físico menos o reservado, os separados para kit e os kits em disputa por recontagem dá o disponível (Terceiro dia, T1-16).
+ */
 function FinishedStock({ products }: Readonly<{ products: FinishedProduct[] }>) {
+  const bundled = products.some(({ balance: b }) => b.bundleUsed || b.bundleSeparated);
+  const shown = columns.filter(([name]) => bundled || !bundleColumns.has(name));
   return (
     <div className="industrial-table">
       <table>
         <caption>Estoque de acabados</caption>
         <thead>
           <tr>
-            {columns.map((h) => (
-              <th key={h}>{h}</th>
+            <th>Produto</th>
+            {shown.map(([name]) => (
+              <th key={name}>{name}</th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {products.map(({ productId, name, balance: b }) => (
+          {products.map(({ productId, name, balance }) => (
             <tr key={productId}>
               <th>{name}</th>
-              {[b.opening, b.produced, b.sold, b.returned, b.physical, b.reserved, b.disputed, b.available].map(
-                (n, i) => (
-                  <td key={columns[i + 1]}>{n}</td>
-                ),
-              )}
+              {shown.map(([column, value]) => (
+                <td key={column}>{value(balance)}</td>
+              ))}
             </tr>
           ))}
         </tbody>

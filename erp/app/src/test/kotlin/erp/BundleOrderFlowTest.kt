@@ -11,6 +11,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Text
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -129,6 +130,7 @@ class BundleOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json: Obj
         val order = released(30)
         assertEquals(listOf("0", "0"), packing(order))
         assertEquals(40L, capacity())
+        assertTrue(read("$units/planning/products/${ninja.id}/versions/1/capacity")["bundle"].booleanValue())
         val key = UUID.randomUUID()
         separate(order, 25, key)
         assertEquals(listOf(40L, 15L, 25L, 0L), finished(bandana))

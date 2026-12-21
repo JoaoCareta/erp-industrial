@@ -20,7 +20,8 @@ data class PartCapacity(
     val kits: Long,
 )
 
-data class Capacity(val kits: Long, val parts: List<PartCapacity>)
+/** [bundle]: a capacidade do kit de produtos (ADR 0028), em que as linhas são produtos acabados e contam unidades. */
+data class Capacity(val kits: Long, val parts: List<PartCapacity>, val bundle: Boolean = false)
 
 /** Linha do roteiro com a peça cadastrada e quantas unidades entram em um kit. */
 data class KitPart(val partId: UUID, val name: String, val perKit: Int)

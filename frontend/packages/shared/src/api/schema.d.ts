@@ -13525,6 +13525,8 @@ export interface components {
         Capacity: {
             /** Format: int64 */
             kits: number;
+            /** @description Capacidade do kit de produtos (ADR 0028): as linhas são produtos acabados, com o saldo de acabados, e contam unidades */
+            bundle: boolean;
             parts: components["schemas"]["PartCapacity"][];
         };
         Restock: {

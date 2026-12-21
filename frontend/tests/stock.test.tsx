@@ -119,6 +119,31 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele �
   expect(within(outputs).getByRole("listitem").textContent).toBe("Subproduto · " + painted.code + " · " + painted.name);
 });
 
+/** Kit de produtos (ADR 0028): os separados para OS de kit saem do disponível e os usados nas conferências, do físico. */
+test("o produto do kit mostra os separados para kit e os usados em kits", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/products") return parents;
+    if (path === "stock/products/quadro")
+      return {
+        physical: 30,
+        reserved: 0,
+        available: 10,
+        disputed: 0,
+        bundleSeparated: 20,
+        bundleUsed: 1,
+        subproducts: [],
+      };
+    if (path === "stock/items/quadro/photo") return { dataUrl: null };
+    return [];
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Produtos" }));
+  await screen.findByRole("option", { name: /Quadro de rotina/ });
+  enter("Produto", "quadro");
+  expect(await screen.findByText("Separados para kit: 20 unidades.")).toBeTruthy();
+  expect(screen.getByText("Usados em kits: 1 unidade.")).toBeTruthy();
+});
+
 test("as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível", async () => {
   let productCalls = 0;
   const api = vi.fn(async (path: string) => {

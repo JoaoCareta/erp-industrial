@@ -58,7 +58,7 @@ class PartPlanning(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun capacity(group: GroupId, plant: PlantId, product: UUID, version: Int): Capacity {
         val sheet = sheets.sheet(group, product, version)
-        return capacity(sheet.kitLines(), balances(group, plant, listOf(sheet)))
+        return capacity(sheet.kitLines(), balances(group, plant, listOf(sheet))).copy(bundle = sheet.bundleLines.isNotEmpty())
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

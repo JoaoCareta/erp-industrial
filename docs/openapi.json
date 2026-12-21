@@ -13079,6 +13079,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "bundle": {
+            "type": "boolean",
+            "description": "Capacidade do kit de produtos (ADR 0028): as linhas são produtos acabados, com o saldo de acabados, e contam unidades"
+          },
           "parts": {
             "type": "array",
             "items": {
@@ -13088,7 +13092,8 @@
         },
         "required": [
           "kits",
-          "parts"
+          "parts",
+          "bundle"
         ]
       },
       "Restock": {

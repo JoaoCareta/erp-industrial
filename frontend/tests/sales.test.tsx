@@ -806,6 +806,36 @@ test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto"
   expect(await screen.findByText("Operação recusada. Saldo de acabados insuficiente.")).toBeTruthy();
 });
 
+/** Kit de produtos (ADR 0028): as colunas do kit só aparecem quando algum produto foi separado ou usado em kit. */
+test("o estoque de acabados mostra os separados para kit e os usados em kits", async () => {
+  const balance = {
+    opening: 30,
+    produced: 0,
+    sold: 0,
+    returned: 0,
+    physical: 28,
+    reserved: 0,
+    disputed: 0,
+    available: 8,
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products")
+      return [
+        { productId: "s", name: "Shuriken", balance: { ...balance, bundleSeparated: 20, bundleUsed: 2 } },
+        { productId: "p", name: "Kit Casinha", balance },
+      ];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  const table = await screen.findByRole("table", { name: "Estoque de acabados" });
+  const rows = within(table)
+    .getAllByRole("row")
+    .map((row) => [...row.children].map((cell) => cell.textContent));
+  const column = (name: string) => rows.map((row) => row[rows[0].indexOf(name)]);
+  expect(column("Usados em kits")).toEqual(["Usados em kits", "2", "0"]);
+  expect(column("Separados para kit")).toEqual(["Separados para kit", "20", "0"]);
+});
+
 test("os kits em disputa por recontagem aparecem no estoque de acabados, e a venda recusada cita a disputa", async () => {
   const balance = {
     opening: 10,

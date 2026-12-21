@@ -9,7 +9,8 @@ export type Part = {
   free: number;
   kits: number;
 };
-export type Capacity = { kits: number; parts: Part[] };
+/** [bundle]: a capacidade do kit de produtos (ADR 0028), em que os componentes são produtos acabados, contados em unidades. */
+export type Capacity = { kits: number; parts: Part[]; bundle?: boolean };
 export type Separation = { id: string; quantity: number; consumed: number; cancelled: boolean; lost: number };
 /** As prontas do estoque que a OS guarda, por peça cadastrada. */
 export type Held = Record<string, number>;
@@ -45,9 +46,14 @@ export function capacityAfter(capacity: Capacity, kits: number, held: Held = {})
   return Math.max(0, Math.min(...capacity.parts.map((p) => Math.floor((p.free - fromFree(p, kits, held)) / p.perKit))));
 }
 
-/** `Faltam 4.000.000 peças`: os números com separador de milhar, como o resto do sistema mostra (terceiro dia, T2-04). */
-export const missingText = (missing: number) =>
-  missing === 1 ? "Falta 1 peça" : "Faltam " + displayInteger(missing) + " peças";
+/**
+ * `Faltam 4.000.000 peças`: os números com separador de milhar, como o resto do sistema mostra (terceiro dia, T2-04). No kit de
+ * produtos ([bundle]) faltam unidades do produto.
+ */
+export function missingText(missing: number, bundle = false) {
+  const [one, many] = bundle ? ["unidade", "unidades"] : ["peça", "peças"];
+  return missing === 1 ? "Falta 1 " + one : "Faltam " + displayInteger(missing) + " " + many;
+}
 
 /** Kits conferidos de uma separação e os perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */
 export function separationChecks(s: Separation): string {
