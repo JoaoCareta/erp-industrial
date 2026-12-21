@@ -47,6 +47,7 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const label = (name: string) => page.getByLabel(name, { exact: true });
+  const select = (name: string) => page.getByRole("combobox", { name, exact: true });
   const choose = async (field: string, index: number, code: string, name: string) => {
     await label(field)
       .nth(index)
@@ -54,14 +55,14 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
     await button(code + "-" + suffix + " · " + name + " " + suffix).click();
   };
   await button("Engenharia").click();
-  await label("Ficha de").selectOption("bundle");
-  await label("Kit").selectOption(ninja);
+  await select("Ficha de").selectOption("bundle");
+  await select("Kit").selectOption(ninja);
   await choose("Produto do kit", 0, "BAN", "Bandana");
   await button("Adicionar item").click();
   await choose("Produto do kit", 1, "SHU", "Shuriken");
   await label("Quantidade por unidade").nth(1).fill("2");
   await button("Adicionar item").click();
-  await label("Tipo de item").nth(2).selectOption("material");
+  await select("Tipo de item").nth(2).selectOption("material");
   await choose("Item direto", 0, "CX", "Caixa");
   await label("Nova etapa").fill(step);
   await button("Incluir etapa").click();
@@ -77,10 +78,10 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
   await put(order, { productId: ninja, version: 1, quantity: 2 });
   await put(order + "/release");
   await button("Planejamento").click();
-  await label("Ficha publicada").selectOption(ninja + "|1");
+  await select("Ficha publicada").selectOption(ninja + "|1");
   const detail = page.getByRole("region", { name: "Detalhe de montagem" });
   await expect(detail.getByText("Físico 10 · 2 por unidade", { exact: true })).toBeVisible();
-  await label("OS da montagem").selectOption(orderId);
+  await select("OS da montagem").selectOption(orderId);
   await label("Kits para simular").fill("2");
   await button("Simular separação").click();
   await button("Confirmar separação").click();
@@ -89,9 +90,9 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
   await finishRouting(page.request, authorization, plant + order);
   await put(order + "/finished-receipts/" + randomUUID(), { quantity: 2 });
   await button("Estoque").click();
-  await page.getByRole("tab", { name: "Produtos" }).click();
-  await label("Produto").selectOption(shuriken);
+  await page.getByRole("tab", { name: "Produtos", exact: true }).click();
+  await select("Produto").selectOption(shuriken);
   await expect(page.getByText("Usados em kits: 4 unidades.", { exact: true })).toBeVisible();
-  await label("Produto").selectOption(ninja);
+  await select("Produto").selectOption(ninja);
   await expect(page.getByText("2 kits").first()).toBeVisible();
 });
