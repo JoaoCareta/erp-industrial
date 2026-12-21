@@ -14,31 +14,65 @@ import java.util.UUID
 
 private const val RECEIPT_CONFLICT = "Confira a liberação, o saldo da OS e o lote informado"
 private const val NOT_FINISHED = "A conferência passa do que a última etapa do roteiro concluiu"
+private const val LOSS_BEYOND = "A perda passa do que terminou o roteiro sem conferência"
 
-/**
- * A recusa da conferência de kits além do que a última etapa concluiu diz quantos ela ainda tem para conferir (R2-02) e, na OS
- * que mandou kits ao terceiro ([sent]), que eles não voltam a ela (T2-09).
- */
-private fun unfinished(left: Long, sent: Boolean) = NOT_FINISHED + (if (sent) " e não foi ao terceiro: " else ": ") + when {
+/** Quantas unidades a OS ainda tem para conferir ([left]), na frase das recusas da conferência. */
+private fun toCheck(left: Long) = when {
     left <= 0 -> "ela não tem unidade para conferir"
     left == 1L -> "ela tem 1 unidade para conferir"
     else -> "ela tem $left unidades para conferir"
 }
 
+/**
+ * A recusa da conferência de kits além do que a última etapa concluiu diz quantos ela ainda tem para conferir (R2-02) e, na OS
+ * que mandou kits ao terceiro ([sent]), que eles não voltam a ela (T2-09).
+ */
+private fun unfinished(left: Long, sent: Boolean) = NOT_FINISHED + (if (sent) " e não foi ao terceiro: " else ": ") + toCheck(left)
+
+/**
+ * A conferência de unidades (kits acabados) que chega numa chave: as conferidas e as perdidas depois do roteiro do produto
+ * (A1), que se perderam depois da última etapa dele e antes da conferência.
+ */
+data class KitCheck(val quantity: Int, val lost: Int = 0) {
+    companion object {
+        /** O que a chave já gravou: a conferência ([quantity]), a perda ([lost]) ou as duas; nulo quando a chave é nova. */
+        fun recorded(quantity: Int?, lost: Int?): KitCheck? =
+            if (quantity == null && lost == null) null else KitCheck(quantity ?: 0, lost ?: 0)
+    }
+}
+
+/**
+ * A OS com a perda depois do roteiro ([ProductionOrder.finishedLost], A1) que [read] traz; a OS que não a tem
+ * ([ProductionOrder.finishedLossAllowed]) não lê nada.
+ */
+fun ProductionOrder.withFinishedLoss(read: () -> Long) = if (finishedLossAllowed) copy(finishedLost = read()) else this
+
 /** Conferência física do que a OS produziu: kits acabados ou unidades de intermediário. */
 object ReceiptPolicy {
-    /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido; o excedente conferido não deixa negativo. */
-    fun balance(ordered: Int, received: Int, stock: Quantity, lost: Int) =
-        FinishedBalance(received, (ordered - received - lost).coerceAtLeast(0), stock, lost, false)
+    /**
+     * O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido, no roteiro ([lost]) ou depois dele
+     * ([finishedLost], A1); o excedente conferido não deixa negativo.
+     */
+    fun balance(ordered: Int, received: Int, stock: Quantity, lost: Int, finishedLost: Long = 0) =
+        FinishedBalance(received, (ordered - received - lost - finishedLost).coerceAtLeast(0L).toInt(), stock, lost, false)
 
     /** Kits perdidos no roteiro do produto (R2-02): não chegam à conferência, e "Por conferir" não os conta. */
-    fun lostKits(order: ProductionOrder, reports: List<StageReport>): Int =
+    fun routeLost(order: ProductionOrder, reports: List<StageReport>): Int =
         RoutingProgress.balances(order, reports).getOrNull(order.pieces.size).orEmpty().sumOf { it.lost }.toInt()
 
-    /** Sem intermediário na ficha, a conferência registra só kits aprovados: sem perdas e a partir de 1. */
-    fun requireKitEntry(quantity: Int, lost: Int) {
-        ensure(lost == 0) { "Perdas nesta conferência exigem um intermediário na ficha" }
-        ensure(quantity >= 1) { "Informe um número inteiro a partir de 1" }
+    /**
+     * Kits perdidos no roteiro do produto ([routeLost]) e depois dele, sem conferência ([ProductionOrder.finishedLost], A1): a
+     * perda depois do roteiro conta como uma perda na última etapa dele.
+     */
+    fun lostKits(order: ProductionOrder, reports: List<StageReport>): Long = routeLost(order, reports) + order.finishedLost
+
+    /**
+     * Sem intermediário na ficha, a conferência registra kits aprovados a partir de 1. Com o roteiro do produto ([lossAllowed]),
+     * ela também aponta a perda depois dele (A1), e aí as aprovadas podem ser zero.
+     */
+    fun requireKitEntry(quantity: Int, lost: Int, lossAllowed: Boolean = false) {
+        ensure(lost == 0 || lossAllowed) { "A perda depois do roteiro exige o roteiro do produto na ficha" }
+        ensure(quantity >= 1 || lost > 0) { "Informe um número inteiro a partir de 1" }
     }
 
     /**
@@ -46,11 +80,12 @@ object ReceiptPolicy {
      * os kits que voltaram de terceiros ([returned]). Sem roteiro do produto, somam-se os que as [separations] montaram com peças
      * do estoque ([SeparatedKits.of]) e saem os mandados na remessa por kit ([ProductionOrder.sentKits]), que levaram as prontas
      * (T2-09: o perdido lá não volta a ser kit); com ele, os separados passam pelo roteiro e só contam embalados (A2-31), e os
-     * mandados já saíram da 1ª etapa dele ([RoutingProgress.balances]).
+     * mandados já saíram da 1ª etapa dele ([RoutingProgress.balances]). A perda depois do roteiro ([ProductionOrder.finishedLost],
+     * A1) também sai.
      */
     fun unchecked(order: ProductionOrder, received: Int, returned: Long, separations: List<Separation>, finished: Long): Long {
         val assembled = if (order.productSteps.isEmpty()) SeparatedKits.of(separations) - minOf(order.sentKits, finished) else 0
-        return finished + assembled - (received - returned)
+        return finished + assembled - (received - returned) - order.finishedLost
     }
 
     /**
@@ -106,26 +141,33 @@ object ReceiptPolicy {
     fun unchecked(entries: List<IntermediateCheck>, finished: Long): Long = finished - entries.sumOf { it.quantity.toLong() + it.lost }
 
     /**
-     * Kits acabados. Devolve falso quando a mesma chave já conferiu a mesma quantidade. Entradas internas não ocupam
-     * o saldo reservado para os kits que ainda estão com terceiros e não passam de [unchecked], os kits que o roteiro
-     * interno terminou ou que a separação montou com peças do estoque e ainda não foram conferidos (auditoria N1).
+     * Kits acabados: os conferidos e os perdidos depois do roteiro do [entry] somam. Devolve falso quando a mesma chave já
+     * gravou o mesmo [entry] ([previous], as duas partes). Entradas internas não ocupam o saldo reservado para os kits que ainda
+     * estão com terceiros e não passam de [unchecked], os kits que o roteiro interno terminou ou que a separação montou com peças
+     * do estoque e ainda não foram conferidos (auditoria N1); com perda, a recusa diz o "Por conferir" (A1).
      */
     fun acceptsKits(
         order: ProductionOrder,
-        quantity: Int,
-        previous: Int?,
+        entry: KitCheck,
+        previous: KitCheck?,
         remaining: Int,
         withPartners: () -> Long,
         external: Boolean,
         unchecked: () -> Long = { Long.MAX_VALUE },
     ): Boolean {
-        ensureNoConflict(!order.producesIntermediate && quantity >= 1) { RECEIPT_CONFLICT }
-        if (previous == quantity) return false
-        ensureNoConflict(previous == null && order.status == OrderStatus.RELEASED && quantity <= remaining) { RECEIPT_CONFLICT }
+        val checked = entry.quantity + entry.lost
+        ensureNoConflict(!order.producesIntermediate && entry.quantity >= 0 && checked >= 1) { RECEIPT_CONFLICT }
+        if (previous != null) {
+            ensureNoConflict(previous == entry) { RECEIPT_CONFLICT }
+            return false
+        }
+        ensureNoConflict(order.status == OrderStatus.RELEASED && checked <= remaining) { RECEIPT_CONFLICT }
         if (!external) {
-            ensureNoConflict(quantity <= remaining - withPartners()) { RECEIPT_CONFLICT }
+            val room = remaining - withPartners()
             val left = unchecked()
-            ensureNoConflict(quantity <= left) { unfinished(left, order.sentKits > 0) }
+            ensureNoConflict(entry.lost == 0 || checked <= minOf(room, left)) { "$LOSS_BEYOND: ${toCheck(minOf(room, left))}" }
+            ensureNoConflict(checked <= room) { RECEIPT_CONFLICT }
+            ensureNoConflict(checked <= left) { unfinished(left, order.sentKits > 0) }
         }
         return true
     }

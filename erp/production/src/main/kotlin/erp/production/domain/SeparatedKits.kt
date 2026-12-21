@@ -146,7 +146,8 @@ object SeparatedKits {
      * são as [received] menos as dos kits que o terceiro devolveu ([returned]) e as que levaram kits das separações. A
      * conferência leva primeiro os separados ([checkable]); a perda, os da OS. Sem roteiro, nada. Os kits da OS que a 1ª etapa
      * toma depois de uma perda não a cobrem (terceiro dia, T2-17): o perdido quando só o separado estava no roteiro continua da
-     * separação, também depois de a OS montar outros kits ([uncovered]).
+     * separação, também depois de a OS montar outros kits ([uncovered]). A perda depois do roteiro (A1) conta como uma perda na
+     * última etapa dele ([ReceiptPolicy.lostKits]).
      */
     fun lost(order: ProductionOrder, reports: List<StageReport>, received: Int, returned: Long): Map<UUID, Int> {
         val taken = entry(order, reports)?.let(::taken) ?: return emptyMap()
@@ -175,5 +176,5 @@ private fun taken(step: StepBalance) = step.done + step.lost
  */
 private fun uncovered(order: ProductionOrder, reports: List<StageReport>): Long {
     val taken = taken(RoutingProgress.balances(order, reports).last().first())
-    return ReceiptPolicy.lostKits(order, reports) - (taken - SeparatedKits.used(order.separations, taken).values.sum())
+    return ReceiptPolicy.routeLost(order, reports) - (taken - SeparatedKits.used(order.separations, taken).values.sum())
 }

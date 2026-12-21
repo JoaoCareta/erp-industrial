@@ -138,9 +138,17 @@ data class ProductionOrder(
     val sentKits: Long = 0,
     /** Kit de produtos (ADR 0028): os produtos por unidade do kit, que a OS recebe só pela separação ([SeparatedKits]). */
     val bundleLines: List<OrderBundleLine> = emptyList(),
+    /**
+     * As unidades que terminaram o roteiro do produto e se perderam sem conferência (A1), apontadas na conferência. Não fica na
+     * linha da OS: quem confere a lê ([withFinishedLoss]).
+     */
+    val finishedLost: Long = 0,
 ) {
     /** OS de kit de produtos: sem peças, as unidades entram no roteiro do kit só pelas separações dos produtos. */
     val bundle get() = bundleLines.isNotEmpty()
+
+    /** Só a OS de unidades com roteiro do produto perde unidades depois dele (A1); sem ele, a unidade se forma na conferência. */
+    val finishedLossAllowed get() = !producesIntermediate && productSteps.isNotEmpty()
 
     val status: OrderStatus
         get() = when {
