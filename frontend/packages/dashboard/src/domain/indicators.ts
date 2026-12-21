@@ -18,8 +18,8 @@ export type ShiftEvent = {
 export const eventGroups: { kind: string; label: string; action: Action }[] = [
   { kind: "order", label: "Ordens criadas", action: "production.read" },
   { kind: "stage", label: "Peças apontadas nas etapas", action: "production.read" },
-  { kind: "finished", label: "Kits conferidos líquidos", action: "production.read" },
-  { kind: "sale", label: "Kits vendidos", action: "sales.read" },
+  { kind: "finished", label: "Produtos conferidos líquidos", action: "production.read" },
+  { kind: "sale", label: "Produtos vendidos", action: "sales.read" },
   { kind: "purchase", label: "Compras líquidas (R$)", action: "purchases.read" },
 ];
 
@@ -31,13 +31,13 @@ export function eventTotal(kind: string, rows: ShiftEvent[]): string {
 
 /** Unidades contadas do movimento, no singular e no plural; as demais (`OS`) não mudam. */
 const countedUnits = new Map([
-  ["kits", ["kit", "kits"]],
+  ["kits", ["unidade", "unidades"]],
   ["peças", ["peça", "peças"]],
 ]);
 
 /**
  * A quantidade do movimento como a tela mostra: a compra em reais (`R$ 3,00`); as demais, o número com milhar e a unidade
- * no singular só para uma (`1 kit`, `-1 kit`, `1.200 kits`).
+ * no singular só para uma (`1 unidade`, `-1 unidade`, `1.200 unidades`). A chave `kits` vem do back.
  */
 export function eventAmount({ quantity, unit }: ShiftEvent): string {
   if (unit === "R$") return money(quantity);

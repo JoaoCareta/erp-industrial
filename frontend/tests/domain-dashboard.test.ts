@@ -128,8 +128,8 @@ describe("indicadores", () => {
     expect(eventGroups).toEqual([
       { kind: "order", label: "Ordens criadas", action: "production.read" },
       { kind: "stage", label: "Peças apontadas nas etapas", action: "production.read" },
-      { kind: "finished", label: "Kits conferidos líquidos", action: "production.read" },
-      { kind: "sale", label: "Kits vendidos", action: "sales.read" },
+      { kind: "finished", label: "Produtos conferidos líquidos", action: "production.read" },
+      { kind: "sale", label: "Produtos vendidos", action: "sales.read" },
       { kind: "purchase", label: "Compras líquidas (R$)", action: "purchases.read" },
     ]);
   });
