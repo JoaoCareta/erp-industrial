@@ -2,7 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { loadCatalog, loadSectorSteps, materialCatalogs, removeItem, saveItem } from "../api";
-import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
+import {
+  emptyCatalog,
+  type Catalog,
+  type FormKind,
+  type ItemValue,
+  type Kind,
+  type PhotoChange,
+} from "../domain/catalog";
 import type { RouteSector } from "../domain/sheet";
 import { CatalogPanel } from "./CatalogPanel";
 import { MaterialPreview } from "./MaterialPreview";
@@ -12,7 +19,7 @@ import { SheetPage } from "./SheetPage";
 import { SubproductSheetPage } from "./SubproductSheetPage";
 import { LOADING, useRun } from "./useRun";
 
-const sheetsOf = ["product", "subproduct", "part"] as const;
+const sheetsOf = ["product", "bundle", "subproduct", "part"] as const;
 type SheetOf = (typeof sheetsOf)[number];
 
 /** Engenharia do produto: cadastros, prévia de materiais e a ficha técnica com roteiro do produto, do subproduto ou da peça. */
@@ -23,7 +30,7 @@ export function EngineeringPage() {
   const canEdit = usePermission("engineering.edit");
   // A chave remonta o painel a cada abertura, com o tipo pedido e campos limpos. [sequence]: aberto por "Cadastros", para
   // cadastrar um item atrás do outro; o produto salvo ali não fecha o painel.
-  const [catalog, setCatalog] = useState<{ kind: Kind; key: number; sequence?: boolean } | null>(null);
+  const [catalog, setCatalog] = useState<{ kind: FormKind; key: number; sequence?: boolean } | null>(null);
   const [createdProduct, setCreatedProduct] = useState("");
   const [sheetOf, setSheetOf] = useState<SheetOf>("product");
   const [sectorSteps, setSectorSteps] = useState<RouteSector[]>([]);
@@ -51,9 +58,16 @@ export function EngineeringPage() {
     await run(reload);
     if (kind === "product" && !id && !catalog?.sequence) {
       setCreatedProduct(saved.id);
-      setSheetOf("product");
+      setSheetOf(value.isBundle ? "bundle" : "product");
       setCatalog(null);
-      notify("Produto cadastrado: " + value.code + " · " + value.name + ". Monte a ficha abaixo.");
+      notify(
+        (value.isBundle ? "Kit" : "Produto") +
+          " cadastrado: " +
+          value.code +
+          " · " +
+          value.name +
+          ". Monte a ficha abaixo.",
+      );
     }
     return saved;
   };
@@ -61,7 +75,7 @@ export function EngineeringPage() {
     await removeItem(api, kind, id);
     await run(reload);
   };
-  const openCatalog = (kind: Kind, sequence = false) => setCatalog({ kind, key: Date.now(), sequence });
+  const openCatalog = (kind: FormKind, sequence = false) => setCatalog({ kind, key: Date.now(), sequence });
   const panel = catalog && (
     <CatalogPanel
       key={catalog.key}
@@ -90,13 +104,15 @@ export function EngineeringPage() {
               onChange={(e) => setSheetOf(sheetsOf.find((kind) => kind === e.target.value) ?? "product")}
             >
               <option value="product">Produto</option>
+              <option value="bundle">Kit</option>
               <option value="subproduct">Subproduto</option>
               <option value="part">Peça</option>
             </select>
           </label>
-          {sheetOf === "product" && (
+          {(sheetOf === "product" || sheetOf === "bundle") && (
             <SheetPage
-              key={createdProduct}
+              key={sheetOf + createdProduct}
+              bundle={sheetOf === "bundle"}
               initialProduct={createdProduct}
               all={all}
               catalog={panel}

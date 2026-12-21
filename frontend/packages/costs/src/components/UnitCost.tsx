@@ -65,6 +65,12 @@ function CostBody({ value, retry, per }: Readonly<{ value: Read; retry: () => vo
       <p>{cost.version === null ? "Custo do rascunho salvo" : "Custo da V" + cost.version}</p>
       <CostLines cost={cost} per={per} />
       <dl className="order-log">
+        {cost.products !== "0.00" && (
+          <div>
+            <dt>Produtos</dt>
+            <dd>{sum(cost.products)}</dd>
+          </div>
+        )}
         <div>
           <dt>Materiais</dt>
           <dd>{sum(cost.materials)}</dd>

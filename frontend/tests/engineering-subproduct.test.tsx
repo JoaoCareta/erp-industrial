@@ -51,6 +51,7 @@ const cost = (version: number | null, method: string) => ({
     method,
     inputs: [line("mdf", "Placa crua", "PL", "1", "39.60"), line("tinta", "Tinta branca", "L", "0.15", null)],
     stages: [{ name: "pintura", minutes: "10", rate: "30.00", amount: "5.00" }],
+    products: "0.00",
     materials: null,
     labor: "5.00",
     total: null,

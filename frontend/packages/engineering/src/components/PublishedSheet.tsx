@@ -15,7 +15,8 @@ const quantity = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
 
 /**
  * A versão publicada: cada peça pelo roteiro da ficha dela congelada na versão ou, no formato antigo, pelo da linha; o
- * consumo previsto por kit (produto e etapas somados) e o roteiro do produto.
+ * consumo previsto por kit (produto e etapas somados) e o roteiro do produto. Na ficha do kit de produtos (ADR 0028), os
+ * produtos por unidade no lugar das peças e o roteiro do kit.
  */
 export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
   const productSteps = view.sheet.productSteps ?? [];
@@ -26,6 +27,7 @@ export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
   }));
   // O roteiro do produto conta kits.
   const kit = { name: view.product.value.name, quantity: 1, steps: normalizeSteps(productSteps, undefined, []) };
+  const bundled = view.sheet.bundleLines ?? [];
   return (
     <article className="published-sheet">
       <h3>
@@ -37,6 +39,11 @@ export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
         </p>
       )}
       <ul>
+        {bundled.map((line, i) => (
+          <li key={line.productId}>
+            {view.bundled?.[i]?.value.name} · {line.quantity} por unidade
+          </li>
+        ))}
         {view.sheet.pieces.map((p, i) => {
           const frozen = frozenPart(view, p);
           return (
@@ -52,7 +59,11 @@ export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
           </li>
         ))}
       </ul>
-      {productSteps.length > 0 && <p>Roteiro do produto · {route(productSteps)}</p>}
+      {productSteps.length > 0 && (
+        <p>
+          {bundled.length ? "Roteiro do kit" : "Roteiro do produto"} · {route(productSteps)}
+        </p>
+      )}
       <CyclePlanner pieces={[...pieces, kit]} />
     </article>
   );

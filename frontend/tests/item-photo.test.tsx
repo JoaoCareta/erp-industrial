@@ -1,5 +1,5 @@
 import React from "react";
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import type { ApiClient } from "../packages/shared/src/api/http";
@@ -21,7 +21,7 @@ async function openEditor() {
     return (path === "catalog/product" ? [product] : []) as T;
   };
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
-  await screen.findByRole("option", { name: "Kit" });
+  await within(screen.getByLabelText("Produto pai")).findByRole("option", { name: "Kit" });
   fireEvent.click(screen.getByRole("button", { name: "Novo" }));
   return save;
 }
@@ -99,7 +99,7 @@ test("a foto salva que não carrega oferece Tentar novamente e aparece na nova c
     return (path === "catalog/product" ? [product] : []) as T;
   };
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
-  await screen.findByRole("option", { name: "Kit" });
+  await within(screen.getByLabelText("Produto pai")).findByRole("option", { name: "Kit" });
   fireEvent.click(screen.getByRole("button", { name: "Novo" }));
   fireEvent.click(screen.getByRole("button", { name: "KIT · Kit" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Não foi possível consultar a foto.");

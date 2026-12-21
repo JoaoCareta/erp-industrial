@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import type { Catalog, Item, Kind } from "../domain/catalog";
+import { itemsOf, type Catalog, type FormKind, type Item } from "../domain/catalog";
 import { filledProduct } from "../domain/filled";
 import type { EditableSheet, Snapshot } from "../domain/sheet";
 import { draftPreviewPath, versionPreviewPath } from "../api";
@@ -22,7 +22,9 @@ type Props = {
   initialProduct: string;
   catalog: React.ReactNode;
   run: Run;
-  onCatalog: (kind: Kind) => void;
+  onCatalog: (kind: FormKind) => void;
+  /** A ficha do kit de produtos (ADR 0028): só os kits na escolha, e só produtos que não são kit na ficha do produto. */
+  bundle?: boolean;
 };
 
 const activeOptions = (items: Item[]) =>
@@ -34,7 +36,7 @@ const activeOptions = (items: Item[]) =>
       </option>
     ));
 
-type SheetProps = Readonly<Pick<Props, "all" | "onCatalog"> & { state: ReturnType<typeof useProductSheet> }>;
+type SheetProps = Readonly<Pick<Props, "all" | "onCatalog" | "bundle"> & { state: ReturnType<typeof useProductSheet> }>;
 type State = SheetProps["state"];
 
 /** A última versão em consulta, ainda no formato antigo: alguma peça com roteiro na linha (composição, 4.7). */
@@ -84,7 +86,7 @@ function PublishedKit({ product, view, latest }: Readonly<{ product: string; vie
 }
 
 /** A composição em edição e, depois de salvo o rascunho, o calculado do kit e o custo do kit (composição, 4.8). */
-function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: EditableSheet }) {
+function Editing({ state, all, onCatalog, sheet, bundle }: SheetProps & { sheet: EditableSheet }) {
   const canPublish = usePermission("engineering.publish");
   const { product, draft } = state;
   return (
@@ -99,6 +101,7 @@ function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: Editabl
         cancel={() => state.setSheet(null)}
         onCatalog={onCatalog}
         saved={state.saved}
+        bundle={bundle}
       />
       {draft && (
         <KitPreview path={draftPreviewPath(product, draft.id)} revision={draft.revision}>
@@ -109,7 +112,7 @@ function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: Editabl
   );
 }
 
-function ProductSheet({ state, all, run, onCatalog }: SheetProps & Readonly<{ run: Run }>) {
+function ProductSheet({ state, all, run, onCatalog, bundle }: SheetProps & Readonly<{ run: Run }>) {
   const canEdit = usePermission("engineering.edit");
   const [conversion, setConversion] = useState<"open" | "done" | null>(null);
   const { sheet, view, versions } = state;
@@ -145,33 +148,41 @@ function ProductSheet({ state, all, run, onCatalog }: SheetProps & Readonly<{ ru
       {conversion === "done" && (
         <StatusLine>Rascunhos criados: publique a ficha de cada peça e depois a do produto.</StatusLine>
       )}
-      {canEdit && sheet && <Editing state={state} all={all} onCatalog={onCatalog} sheet={sheet} />}
+      {canEdit && sheet && <Editing state={state} all={all} onCatalog={onCatalog} sheet={sheet} bundle={bundle} />}
     </>
   );
 }
 
 /** Consulta das versões publicadas e edição do rascunho da ficha do produto. */
-export function SheetPage({ all, initialProduct, catalog, run, onCatalog }: Readonly<Props>) {
+export function SheetPage({ all, initialProduct, catalog, run, onCatalog, bundle = false }: Readonly<Props>) {
   const canEdit = usePermission("engineering.edit");
-  const state = useProductSheet(initialProduct, run);
+  const state = useProductSheet(initialProduct, run, bundle);
+  const kind = bundle ? "bundle" : "product";
+  const products = itemsOf(all, kind);
   // O produto excluído em "Cadastros" com a ficha dele aberta leva a ficha junto.
-  const open = all.product.some((i) => i.id === state.product);
+  const open = products.some((i) => i.id === state.product);
   return (
     <section>
-      <h2>Ficha do produto e roteiro</h2>
-      <p>Selecione um produto para consultar suas peças, materiais e etapas de fabricação.</p>
+      <h2>{bundle ? "Ficha do kit e roteiro" : "Ficha do produto e roteiro"}</h2>
+      <p>
+        {bundle
+          ? "Selecione um kit para consultar seus produtos, materiais e etapas."
+          : "Selecione um produto para consultar suas peças, materiais e etapas de fabricação."}
+      </p>
       <div className="sheet-toolbar">
         <label>
-          Produto pai{" "}
+          {bundle ? "Kit" : "Produto pai"}{" "}
           <select value={state.product} onChange={(e) => state.choose(e.target.value)}>
             <option value="">Selecione</option>
-            {activeOptions(all.product)}
+            {activeOptions(products)}
           </select>
         </label>
-        {canEdit && <button onClick={() => onCatalog("product")}>Novo</button>}
+        {canEdit && <button onClick={() => onCatalog(kind)}>Novo</button>}
       </div>
       {catalog}
-      {open && <ProductSheet key={state.product} state={state} all={all} run={run} onCatalog={onCatalog} />}
+      {open && (
+        <ProductSheet key={state.product} state={state} all={all} run={run} onCatalog={onCatalog} bundle={bundle} />
+      )}
     </section>
   );
 }

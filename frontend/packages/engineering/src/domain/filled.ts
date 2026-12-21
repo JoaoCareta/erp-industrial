@@ -1,6 +1,6 @@
 import type { Catalog, Item } from "./catalog";
 import type { EditablePart } from "./part";
-import { isPiece, type EditableSheet, type RouteStep } from "./sheet";
+import { isBundled, isPiece, type EditableSheet, type RouteStep } from "./sheet";
 import type { EditableSubproduct } from "./subproduct";
 
 /** O que o rascunho salvo já traz preenchido, por bloco da ficha: o título do bloco e os nomes dele. */
@@ -30,13 +30,17 @@ export const filledPart = ({ lines, route: { steps } }: EditablePart, all: Catal
 
 export const filledProduct = ({ lines, productSteps }: EditableSheet, all: Catalog): Filled =>
   blocks({
+    Produtos: names(
+      all.product,
+      lines.flatMap(({ item }) => (isBundled(item) ? item.productId : [])),
+    ),
     Peças: names(
       all.part,
       lines.flatMap(({ item }) => (isPiece(item) ? item.partId : [])),
     ),
     "Itens diretos": names(
       all.material,
-      lines.flatMap(({ item }) => (isPiece(item) ? [] : item.materialId)),
+      lines.flatMap(({ item }) => (isPiece(item) || isBundled(item) ? [] : item.materialId)),
     ),
     "Etapas do produto": route(productSteps),
   });

@@ -18,6 +18,8 @@ export type ItemValue = {
   categoryId?: string;
   unitId?: string;
   isSubproduct?: boolean;
+  /** Kit de produtos (ADR 0028): o produto montado com outros produtos acabados. */
+  isBundle?: boolean;
 };
 /** Foto escolhida no cadastro; `dataUrl` nula remove a foto salva. */
 export type PhotoChange = { dataUrl: string | null };
@@ -27,31 +29,44 @@ export type Catalog = Record<Kind, Item[]>;
 export const blankValue = (): ItemValue => ({ code: "", name: "", active: true, dimension: "" });
 export const emptyCatalog = (): Catalog => ({ category: [], unit: [], material: [], product: [], part: [] });
 
-/** Tipos do formulário: matéria-prima e subproduto são o mesmo cadastro de material, separados pela classificação. */
+/**
+ * Tipos do formulário: matéria-prima e subproduto são o mesmo cadastro de material, separados pela classificação; o kit é um
+ * produto marcado (ADR 0028).
+ */
 export const formLabels = {
   category: "Família do material",
   unit: "Unidade",
   material: "Matéria-prima",
   subproduct: "Subproduto",
   product: "Produto",
+  bundle: "Kit",
   part: "Peça",
 };
 export type FormKind = keyof typeof formLabels;
 export const formKinds = Object.keys(formLabels) as FormKind[];
-export const storedKind = (kind: FormKind): Kind => (kind === "subproduct" ? "material" : kind);
+const stored: Partial<Record<FormKind, Kind>> = { subproduct: "material", bundle: "product" };
+export const storedKind = (kind: FormKind): Kind => stored[kind] ?? (kind as Kind);
 
-/** Itens do tipo escolhido; um material sem classificação gravada conta como matéria-prima. */
+/** Itens do tipo escolhido; um material sem classificação gravada conta como matéria-prima, e um produto sem marca, como produto. */
 export function itemsOf(catalog: Catalog, kind: FormKind): Item[] {
   const items = catalog[storedKind(kind)];
   if (kind === "material") return items.filter((i) => !i.value.isSubproduct);
   if (kind === "subproduct") return items.filter((i) => i.value.isSubproduct);
+  if (kind === "product") return items.filter((i) => !i.value.isBundle);
+  if (kind === "bundle") return items.filter((i) => i.value.isBundle);
   return items;
 }
 
-/** A classificação vem do tipo: só materiais a enviam. */
+/**
+ * A classificação vem do tipo: o material manda se é subproduto, e o kit, a marca; o produto não a manda, e o servidor mantém a
+ * gravada.
+ */
 export function withClassification(kind: FormKind, value: ItemValue): ItemValue {
   if (storedKind(kind) === "material") return { ...value, isSubproduct: kind === "subproduct" };
-  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "isSubproduct")) as ItemValue;
+  const plain = Object.fromEntries(
+    Object.entries(value).filter(([key]) => key !== "isSubproduct" && key !== "isBundle"),
+  ) as ItemValue;
+  return kind === "bundle" ? { ...plain, isBundle: true } : plain;
 }
 
 export function matches(item: Item, query: string): boolean {

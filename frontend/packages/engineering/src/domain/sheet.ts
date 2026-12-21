@@ -26,6 +26,8 @@ export type Piece = {
   steps: RouteStep[];
 };
 export type Output = { materialId: string; unitId: string } | null;
+/** Produto acabado da ficha do kit de produtos (ADR 0028), com as unidades dele em cada unidade do kit. */
+export type BundledProduct = { productId: string; quantity: number };
 /** Linha de material como o contrato a publica: quantidade em número JSON. */
 export type PublishedMaterial = { materialId: string; quantity: number; unitId: string };
 export type PublishedPiece = Omit<Piece, "steps"> & { steps: StoredStep[]; stageMinutes?: Record<string, number> };
@@ -34,6 +36,7 @@ export type PublishedSheet = {
   materials: PublishedMaterial[];
   output?: Output;
   productSteps?: StoredStep[];
+  bundleLines?: BundledProduct[];
 };
 /** A ficha publicada de uma peça, congelada na versão do produto que a usa pela ficha dela (composição, 4.2). */
 export type FrozenPart = { version: number; snapshot: { part: Item; sheet: components["schemas"]["PartSheet"] } };
@@ -46,17 +49,21 @@ export type Snapshot = {
   output?: { materialCode: string; materialName: string; unitCode: string } | null;
   /** Ausente no formato antigo, em que o roteiro está na linha da peça. */
   partSheets?: FrozenPart[];
+  /** Os produtos da ficha do kit de produtos, na ordem de `sheet.bundleLines`. */
+  bundled?: Item[];
 };
 
 /** No editor a quantidade de material é texto decimal: `0.1` não passa por ponto flutuante até o servidor. */
 export type MaterialLine = { materialId: string; quantity: string; unitId: string };
-export type SheetLine = { key: number; item: Piece | MaterialLine };
+export type SheetItem = Piece | MaterialLine | BundledProduct;
+export type SheetLine = { key: number; item: SheetItem };
 /** Composição, 6.4: o editor não tem destino da produção; a ficha antiga com destino continua lida pela publicação. */
 export type EditableSheet = { lines: SheetLine[]; productSteps: RouteStep[] };
 type SheetRequest = {
   pieces: Piece[];
   materials: { materialId: string; quantity: JsonDecimal; unitId: string }[];
   productSteps: RouteStep[];
+  bundleLines?: BundledProduct[];
 };
 
 /** Limite de caracteres do nome da etapa e do parâmetro, o mesmo do servidor. */
@@ -84,8 +91,14 @@ export function stepChoices(...lists: string[][]): string[] {
 }
 export const blankPiece = (): Piece => ({ partId: "", quantity: 1, steps: [] });
 export const blankMaterial = (): MaterialLine => ({ materialId: "", quantity: "1", unitId: "" });
-export const firstSheet = (): EditableSheet => ({ lines: [{ key: 1, item: blankPiece() }], productSteps: [] });
-export const isPiece = (item: Piece | MaterialLine): item is Piece => "partId" in item;
+export const blankBundled = (): BundledProduct => ({ productId: "", quantity: 1 });
+/** A ficha nova começa pela peça; a do kit de produtos, pelo produto. */
+export const firstSheet = (bundle = false): EditableSheet => ({
+  lines: [{ key: 1, item: bundle ? blankBundled() : blankPiece() }],
+  productSteps: [],
+});
+export const isPiece = (item: SheetItem): item is Piece => "partId" in item;
+export const isBundled = (item: SheetItem): item is BundledProduct => "productId" in item;
 export const stepName = (step: StoredStep) => (typeof step === "string" ? step : step.name);
 /** Tempo da etapa: a soma dos parâmetros de tempo, cada um dividido pelo "a cada" dele. */
 export const stepMinutes = (step: RouteStep) =>
@@ -151,8 +164,9 @@ export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]
     ...m,
     quantity: typedDecimal(decimalFromNumber(m.quantity), SHEET_QUANTITY_DIGITS),
   }));
+  const bundled = (sheet.bundleLines ?? []).map(({ productId, quantity }): BundledProduct => ({ productId, quantity }));
   return {
-    lines: [...pieces, ...materials].map((item, index) => ({ key: index + 1, item })),
+    lines: [...bundled, ...pieces, ...materials].map((item, index) => ({ key: index + 1, item })),
     productSteps: typedSteps(normalizeSteps(sheet.productSteps ?? [], undefined, sectors)),
   };
 }
@@ -160,8 +174,17 @@ export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]
 /** O pedido do rascunho; o número digitado com mais de duas casas para aqui, com a recusa do servidor (ADR 0016). */
 export function toSheet(editor: EditableSheet): SheetRequest {
   const sheet: SheetRequest = { pieces: [], materials: [], productSteps: editor.productSteps };
+  const bundleLines: BundledProduct[] = [];
   requireTypedRoute(editor.productSteps);
   for (const { item } of editor.lines) {
+    if (isBundled(item)) {
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > PIECES_PER_KIT_MAX)
+        throw new Error(
+          "Informe de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + " unidades do produto por unidade do kit.",
+        );
+      bundleLines.push(item);
+      continue;
+    }
     if (isPiece(item)) {
       if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > PIECES_PER_KIT_MAX)
         throw new Error("Informe a quantidade por kit da peça de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + ".");
@@ -180,7 +203,8 @@ export function toSheet(editor: EditableSheet): SheetRequest {
       );
     sheet.materials.push({ ...item, quantity: new JsonDecimal(quantity) });
   }
-  return sheet;
+  // A ficha do produto não manda o campo, que o servidor só aceita na do kit.
+  return bundleLines.length ? { ...sheet, bundleLines } : sheet;
 }
 
 /** O servidor recusa publicar etapa sem setor com a mesma mensagem; aqui ela vem antes de enviar. */
