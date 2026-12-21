@@ -2,8 +2,8 @@ package erp.planning.domain
 
 import erp.planning.api.DaySale
 import erp.planning.api.Direction
-import erp.planning.api.ItemUse
 import erp.shared.kernel.Quantity
+import erp.stock.api.ItemUse
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant

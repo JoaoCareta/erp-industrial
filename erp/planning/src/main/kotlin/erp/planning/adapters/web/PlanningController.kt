@@ -6,8 +6,9 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
-import erp.planning.api.PlanningWeek
+import erp.planning.api.FortnightView
 import erp.planning.application.AssemblyOrder
+import erp.planning.application.FortnightQuery
 import erp.planning.application.PartPlanning
 import erp.planning.application.Replenishment
 import erp.planning.application.Restock
@@ -41,6 +42,7 @@ class PlanningController(
     private val planning: PartPlanning,
     private val separations: SeparationService,
     private val replenishment: Replenishment,
+    private val fortnights: FortnightQuery,
 ) {
     @ScopedProjection
     @GetMapping("/products")
@@ -54,9 +56,9 @@ class PlanningController(
         planning.capacity(access.group, access.plant, product, version)
 
     @ScopedProjection
-    @GetMapping("/weekly")
+    @GetMapping("/fortnight")
     @RequiresAction(Permission.PLANNING_OPEN, Permission.STOCK_OPEN)
-    fun weekly(access: PlantAccess): PlanningWeek = planning.week(access.group, access.plant)
+    fun fortnight(access: PlantAccess): FortnightView = fortnights.fortnight(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/replenishment")

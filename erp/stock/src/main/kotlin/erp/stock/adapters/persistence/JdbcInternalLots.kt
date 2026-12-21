@@ -47,6 +47,16 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
         order,
     )
 
+    override fun settled(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select order_id,sum(accepted+lost) settled from internal_receipt
+                where plant_id=? and order_id in (${chunk.marks()}) group by order_id""",
+            { row, _ -> row.getObject("order_id", UUID::class.java) to row.getLong("settled") },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
+
     override fun available(plant: PlantId, material: UUID): BigDecimal = db.one(
         """select (select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?)
         - (select coalesce(sum(quantity-consumed-relinquished),0) from stock_reservation where plant_id=? and material_id=?)""",

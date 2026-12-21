@@ -218,6 +218,7 @@ class PublishedSheets(
             sheet.bundleLines.zip(bundled) { line, item ->
                 PublishedBundleLine(line.productId, item.value.code, item.value.name, line.quantity)
             },
+            sheet.materialTotals().associate { it.materialId to Quantity.of(it.quantity) },
         )
     }
 }

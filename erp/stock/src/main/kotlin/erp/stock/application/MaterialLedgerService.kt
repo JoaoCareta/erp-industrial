@@ -13,11 +13,11 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
 import erp.stock.api.Balance
+import erp.stock.api.ItemUse
 import erp.stock.api.MaterialBalance
 import erp.stock.api.MaterialBalances
 import erp.stock.api.MaterialPosted
 import erp.stock.api.MaterialStock
-import erp.stock.api.MaterialWindow
 import erp.stock.api.MovementKind
 import erp.stock.api.OrderNumbers
 import erp.stock.api.StockMaterial
@@ -188,12 +188,12 @@ class MaterialLedgerService(
 class MaterialWindowQuery(private val stock: MaterialStock, private val windows: MaterialWindows) : MaterialBalances {
     /** O físico inclui o extrato inteiro. Somente as baixas reais no intervalo (início, fim] compõem o consumo. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID?): MaterialWindow {
+    override fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID?): List<MaterialBalance> {
         val ledger = windows.totals(plant, start, end, material)
         val held = windows.reservedByMaterial(plant, material)
-        val untouched = LedgerTotals(BigDecimal.ZERO, BigDecimal.ZERO, null)
+        val untouched = LedgerTotals(BigDecimal.ZERO, BigDecimal.ZERO)
         val items = if (material == null) stock.list(group, plant) else listOfNotNull(stock.listed(group, plant, material))
-        val rows = items.map { item ->
+        return items.map { item ->
             val totals = ledger.getOrDefault(item.id, untouched)
             val physical = Quantity.of(totals.physical)
             val reserved = Quantity.of(held[item.id] ?: BigDecimal.ZERO)
@@ -207,6 +207,7 @@ class MaterialWindowQuery(private val stock: MaterialStock, private val windows:
                 Quantity.of(totals.consumed),
             )
         }
-        return MaterialWindow(rows, ledger.values.mapNotNull { it.firstConsumptionAt }.minOrNull())
     }
+
+    override fun uses(plant: PlantId, start: Instant, end: Instant): List<ItemUse> = windows.uses(plant, start, end)
 }

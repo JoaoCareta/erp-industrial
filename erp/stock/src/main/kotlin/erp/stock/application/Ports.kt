@@ -9,6 +9,7 @@ import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalReceiving
 import erp.stock.api.InternalUse
+import erp.stock.api.ItemUse
 import erp.stock.api.KitBalance
 import erp.stock.api.Movement
 import erp.stock.api.MovementKind
@@ -90,7 +91,7 @@ interface MaterialAccounts {
 /** Uma baixa sem devolução: a [quantity] baixada (positiva) e de onde ela saiu ([draw]). */
 data class ReportConsumption(val movement: UUID, val material: UUID, val quantity: BigDecimal, val draw: ConsumptionDraw)
 
-data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal, val firstConsumptionAt: Instant?)
+data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal)
 
 interface MaterialWindows {
     /** Com [material], só o extrato dele. */
@@ -104,6 +105,9 @@ interface MaterialWindows {
 
     /** Os materiais da fábrica com o saldo livre negativo, numa consulta só, com a OS da baixa mais recente de cada um. */
     fun negative(plant: PlantId): List<StockAlert>
+
+    /** Uma linha por baixa e por devolução no intervalo (start, end], esta no instante da baixa que desfaz. */
+    fun uses(plant: PlantId, start: Instant, end: Instant): List<ItemUse>
 }
 
 interface Reservations {
@@ -163,6 +167,8 @@ interface InternalLots {
     fun link(plant: PlantId, receipt: UUID, consumption: UUID, quantity: BigDecimal)
 
     fun consumptions(plant: PlantId, order: UUID): List<InternalUse>
+
+    fun settled(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 }
 
 interface FinishedAccounts {

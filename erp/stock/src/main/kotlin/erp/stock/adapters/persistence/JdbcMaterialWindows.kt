@@ -8,6 +8,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.plain
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalUse
+import erp.stock.api.ItemUse
 import erp.stock.api.Movement
 import erp.stock.api.MovementKind
 import erp.stock.api.ReservationRelease
@@ -33,8 +34,7 @@ import java.util.UUID
 class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
     /** A devolução de um estorno (Economia) desconta a baixa que desfez, no instante dela: o apontamento estornado sai da janela. */
     override fun totals(plant: PlantId, start: Instant, end: Instant, material: UUID?): Map<UUID, LedgerTotals> = db.query(
-        """select material_id,sum(quantity) physical,sum(case when used_at is not null then -quantity else 0 end) consumed,
-                min(case when kind='consumption' then used_at end) first_consumption_at
+        """select material_id,sum(quantity) physical,sum(case when used_at is not null then -quantity else 0 end) consumed
             from (select material_id,quantity,kind,case when used_at>? and used_at<=? then used_at end used_at from (
                 select m.material_id,m.quantity,m.kind,case m.kind when 'consumption' then m.occurred_at when 'return' then s.occurred_at
                 end used_at from stock_movement m left join stock_movement s on m.kind='return' and s.plant_id=m.plant_id
@@ -44,7 +44,6 @@ class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
             row.getObject("material_id", UUID::class.java) to LedgerTotals(
                 row.getBigDecimal("physical"),
                 row.getBigDecimal("consumed"),
-                row.getObject("first_consumption_at", LocalDateTime::class.java)?.utc(),
             )
         },
         LocalDateTime.ofInstant(start, ZoneOffset.UTC),
@@ -53,6 +52,25 @@ class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
         material == null,
         material,
     ).toMap()
+
+    override fun uses(plant: PlantId, start: Instant, end: Instant): List<ItemUse> = db.query(
+        """select material_id,used_at,quantity from (
+                select m.material_id,-m.quantity quantity,case m.kind when 'consumption' then m.occurred_at else s.occurred_at end used_at
+                from stock_movement m left join stock_movement s on m.kind='return' and s.plant_id=m.plant_id
+                    and s.material_id=m.material_id and s.request_id=m.source_id
+                where m.plant_id=? and m.kind in ('consumption','return')) dated
+            where used_at>? and used_at<=?""",
+        { row, _ ->
+            ItemUse(
+                row.getObject("material_id", UUID::class.java),
+                row.getObject("used_at", LocalDateTime::class.java).utc(),
+                Quantity.of(row.getBigDecimal("quantity")),
+            )
+        },
+        plant.value,
+        LocalDateTime.ofInstant(start, ZoneOffset.UTC),
+        LocalDateTime.ofInstant(end, ZoneOffset.UTC),
+    )
 
     override fun reservedByMaterial(plant: PlantId, material: UUID?): Map<UUID, BigDecimal> = db.query(
         """select material_id,sum(quantity-consumed-relinquished) reserved from stock_reservation

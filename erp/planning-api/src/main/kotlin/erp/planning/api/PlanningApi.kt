@@ -5,7 +5,6 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.stock.api.MaterialBalance
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -13,13 +12,54 @@ import java.util.UUID
 /** Versão de produto que pode ser montada com o saldo livre de peças da fábrica. */
 data class AssemblyOption(val productId: UUID, val productName: String, val version: Int, val kits: Long, val limitingParts: List<String>)
 
-/** Consumo de materiais nas últimas 168 horas. `expiresAt` indica quando a baixa mais antiga sai da janela. */
-data class PlanningWeek(val asOf: Instant, val rows: List<MaterialBalance>, val expiresAt: Instant?)
+/** Quem pede um item pelas fichas e quanto; no kit, também cada produto dele e quantos vão numa unidade. */
+data class Source(val id: UUID, val name: String, val quantity: Quantity)
+
+/** A direção da saída do item e a variação do previsto sobre os 15 dias (em fração); [slope] é a inclinação da reta por dia. */
+data class FortnightTrend(val direction: Direction, val change: Quantity, val slope: Quantity)
+
+/**
+ * Um item na análise da quinzena: a saída de cada um dos 15 dias ([daily]) e o total; o previsto da venda própria (kit e
+ * produto); o pedido (previsto mais o que as fichas pedem, por quem em [sources]); o livre, o que já está em produção (kit,
+ * produto e subproduto) e a sugestão: comprar, produzir ou montar. [unit] é a do material e do subproduto.
+ */
+data class FortnightItem(
+    val id: UUID,
+    val name: String,
+    val unit: String?,
+    val daily: List<Quantity>,
+    val total: Quantity,
+    val trend: FortnightTrend,
+    val forecast: Quantity?,
+    val demand: Quantity,
+    val free: Quantity,
+    val inProduction: Quantity?,
+    val suggestion: Quantity,
+    val sources: List<Source>,
+    val lines: List<Source> = emptyList(),
+)
+
+/** A tendência e a sugestão da quinzena: a saída de [from] até [until] (hoje) e a sugestão até [next], em cinco áreas. */
+data class FortnightView(
+    val asOf: Instant,
+    val expiresAt: Instant,
+    val from: LocalDate,
+    val until: LocalDate,
+    val next: LocalDate,
+    val materials: List<FortnightItem>,
+    val subproducts: List<FortnightItem>,
+    val parts: List<FortnightItem>,
+    val products: List<FortnightItem>,
+    val bundles: List<FortnightItem>,
+)
+
+/** A tendência e a sugestão da quinzena, publicada para o Painel. */
+fun interface PlanningFortnight {
+    fun fortnight(group: GroupId, plant: PlantId): FortnightView
+}
 
 /** Consultas de planejamento publicadas para o Painel. */
 interface PlanningQueries {
-    fun week(group: GroupId, plant: PlantId): PlanningWeek
-
     /** Cada versão usa o mesmo saldo da fábrica; somar os máximos contaria o estoque compartilhado mais de uma vez. */
     fun assembly(group: GroupId, plant: PlantId): List<AssemblyOption>
 }
@@ -43,5 +83,7 @@ enum class Direction(override val key: String) : Keyed {
 /** Unidades de um produto ou kit vendidas na data comercial: a venda confirmada, sem a cancelada. */
 data class DaySale(val productId: UUID, val date: LocalDate, val units: Long)
 
-/** Saída de um item num instante: o consumo real de um material (a devolução no instante da baixa) ou a peça montada. */
-data class ItemUse(val itemId: UUID, val at: Instant, val quantity: Quantity)
+/** As vendas de cada dia entre [from] e [until], inclusive. Implementado por Vendas (`sales.adapters.persistence.JdbcSalesHistory`). */
+fun interface SalesHistory {
+    fun sold(plant: PlantId, from: LocalDate, until: LocalDate): List<DaySale>
+}

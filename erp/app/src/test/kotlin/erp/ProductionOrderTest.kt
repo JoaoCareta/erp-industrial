@@ -2058,7 +2058,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("closed", put("$order/closure", closure)["status"].stringValue())
     }
 
-    @Test fun currentDashboardExplainsStagesAndRollingMaterialShortages() {
+    @Test fun currentDashboardExplainsStagesAndFortnightSuggestions() {
         val material = plate()
         val draft = sheets.create(
             GroupId(group),
@@ -2076,35 +2076,29 @@ class ProductionOrderTest @Autowired constructor(
         put("$base/$order/reports/${UUID.randomUUID()}", work(quantity = 6, material = material, used = "25"))
         put("$base/$order/reports/${UUID.randomUUID()}", work(step = 1, quantity = 2))
         val current = "/api/units/$plant/dashboard/current"
-        val materialRow = get("$current/materials")["rows"].single()
-        assertEquals(material.toString(), materialRow["materialId"].stringValue())
-        assertEquals(
-            listOf("50", "30", "20", "25"),
-            listOf("physical", "reserved", "available", "consumed").map {
-                materialRow[it].stringValue()
-            },
-        )
-        assertEquals(materialRow, get("/api/units/$plant/planning/weekly")["rows"].single())
+        val fortnight = get("$current/fortnight")
+        val materialRow = fortnight["materials"].single()
+        assertEquals(material.toString(), materialRow["id"].stringValue())
+        assertEquals(listOf("25", "20", "0", "0"), listOf("total", "free", "demand", "suggestion").map { materialRow[it].stringValue() })
+        assertEquals("25", materialRow["daily"][14].stringValue())
+        assertEquals("up", materialRow["trend"]["direction"].stringValue())
+        assertTrue(materialRow["forecast"].isNull)
+        assertEquals(fortnight["materials"], get("/api/units/$plant/planning/fortnight")["materials"])
+        assertTrue(fortnight["products"].isEmpty)
         val stages = get("$current/stages")["rows"].toList()
         assertEquals(listOf("4", "4", "2"), stages.map { it["quantity"].stringValue() })
         assertEquals(listOf("Corte", "Pintura", null), stages.map { if (it["stage"].isNull) null else it["stage"].stringValue() })
         assertTrue(stages.all { it["cardCount"].intValue() == 1 && it["cards"].single()["orderId"].stringValue() == order.toString() })
         db.rewritingLedger("stock_movement") {
             db.update(
-                "update stock_movement set occurred_at=date_sub(utc_timestamp(6),interval 169 hour) where plant_id=? and kind='consumption'",
+                "update stock_movement set occurred_at=date_sub(utc_timestamp(6),interval 16 day) where plant_id=? and kind='consumption'",
                 plant,
             )
         }
-        assertTrue(get("$current/materials")["rows"].isEmpty)
-        assertEquals("0", get("/api/units/$plant/planning/weekly")["rows"].single()["consumed"].stringValue())
-        val newMaterial = plate()
-        val weekly = "/api/units/$plant/planning/weekly"
-        fun virgin() = get(weekly)["rows"].single { it["materialId"].stringValue() == newMaterial.toString() }
-        assertEquals("0", virgin()["physical"].stringValue())
-        assertFalse(virgin()["reorder"].booleanValue())
-        open(newMaterial, "2")
-        assertEquals("0", virgin()["reserved"].stringValue())
-        assertTrue(get(weekly)["expiresAt"].isNull)
+        assertTrue(get("$current/fortnight")["materials"].isEmpty)
+        val untouched = plate()
+        open(untouched, "2")
+        assertTrue(get("/api/units/$plant/planning/fortnight")["materials"].none { it["id"].stringValue() == untouched.toString() })
 
         val other = "other-$plant"
         db.update("insert into plant(id,group_id,name) values(?,?,?)", other, group, other)
@@ -2124,47 +2118,73 @@ class ProductionOrderTest @Autowired constructor(
         db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)", group, viewer, role, plant)
         val session = user(viewer)
         get("$current/stages", actor = session)
-        for (section in listOf("materials", "assembly", "outsourcing")) get("$current/$section", 403, session)
+        for (section in listOf("fortnight", "assembly", "outsourcing")) get("$current/$section", 403, session)
         get(current.replace(plant, other) + "/stages", 403, session)
         db.update("delete from role_action where role_id=? and action='production.read'", role)
         get("$current/stages", 403, session)
     }
 
-    @Test fun rollingWeekUsesExactInstantsAndTheCurrentReservation(@Autowired planning: erp.planning.application.PartPlanning) {
+    /**
+     * Quinzena: a venda confirmada de hoje sobe a tendência do produto, e a sugestão desce pela ficha até a peça e a matéria-prima,
+     * descontando o livre de cada nível. A venda cancelada e a de fora dos 15 dias não contam; a leitura pede Planejamento e Estoque.
+     */
+    @Test fun fortnightCascadesTheSalesTrendIntoTheSheets() {
         val material = plate()
-        publish(material to "0.25")
-        open(material, "75")
-        val order = "$base/${UUID.randomUUID()}"
-        put(order, command())
-        put("$order/release")
-        val end = java.time.Instant.parse("2026-11-10T17:00:00Z")
-        val limit = end.minus(168, java.time.temporal.ChronoUnit.HOURS)
-        for ((index, at) in listOf(limit.minusSeconds(1), limit, limit.plusSeconds(1), end, end.plusSeconds(1)).withIndex()) {
-            val key = UUID.randomUUID()
-            put("$order/reports/$key", work(quantity = 1, material = material, used = (index + 1).toString()))
-            db.rewritingLedger("stock_movement") {
-                db.update(
-                    "update stock_movement set occurred_at=? where plant_id=? and report_id=?",
-                    java.time.LocalDateTime.ofInstant(at, java.time.ZoneOffset.UTC),
-                    plant,
-                    key,
-                )
-            }
+        publish(material to "0.5")
+        open(material, "1")
+        put("/api/units/$plant/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 50))
+        val planning = "/api/units/$plant/planning/fortnight"
+        val today = LocalDate.parse(get(planning)["until"].stringValue())
+        fun sell(quantity: Int, date: LocalDate) = "/api/units/$plant/sales/${UUID.randomUUID()}".also {
+            put(
+                it,
+                saleOf(
+                    "productId" to product,
+                    "quantity" to quantity,
+                    "unitPrice" to "10",
+                    "channel" to "Loja",
+                    "date" to date.toString(),
+                ),
+            )
         }
-        val snapshot = planning.week(GroupId(group), PlantId(plant), end)
-        assertEquals(end.plusSeconds(1), snapshot.expiresAt)
-        assertNull(planning.week(GroupId(group), PlantId(plant), end.plus(169, java.time.temporal.ChronoUnit.HOURS)).expiresAt)
-        val item = snapshot.rows.single()
-        assertEquals("7", item.consumed.toString())
-        assertFalse(item.reorder)
-        val extra = "$base/${UUID.randomUUID()}"
-        put(extra, command(180))
-        put("$extra/release")
-        val updated = planning.week(GroupId(group), PlantId(plant), end).rows.single()
-        assertEquals("5", updated.available.toString())
-        assertTrue(updated.reorder)
-        put("$extra/closure", mapOf("reason" to "Liberação da reserva"))
-        assertFalse(planning.week(GroupId(group), PlantId(plant), end).rows.single().reorder)
+        sell(12, today)
+        put("${sell(5, today)}/cancellation", mapOf("date" to today.toString()))
+        sell(3, today.minusDays(15))
+        val view = get(planning)
+        assertEquals(
+            listOf(today.minusDays(14), today, today.plusDays(15)).map { it.toString() },
+            listOf("from", "until", "next").map { view[it].stringValue() },
+        )
+        val car = view["products"].single()
+        assertEquals(
+            listOf("12", "44", "44", "35", "0", "9"),
+            listOf("total", "forecast", "demand", "free", "inProduction", "suggestion").map { car[it].stringValue() },
+        )
+        val wheels = view["parts"].single()
+        assertEquals(listOf(wheel.toString(), "36", "36"), listOf("id", "demand", "suggestion").map { wheels[it].stringValue() })
+        val asked = wheels["sources"].single()
+        assertEquals(listOf("Carrinho de madeira", "36"), listOf(asked["name"].stringValue(), asked["quantity"].stringValue()))
+        val plates = view["materials"].single()
+        assertEquals(listOf("4.5", "1", "3.5"), listOf("demand", "free", "suggestion").map { plates[it].stringValue() })
+        assertTrue(plates["inProduction"].isNull)
+        assertEquals(view["products"], get("/api/units/$plant/dashboard/current/fortnight")["products"])
+
+        val viewer = UUID.randomUUID()
+        val role = "planner-$viewer"
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            viewer,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            viewer.toString(),
+            role,
+        )
+        db.update("insert into job_role values(?,?)", role, role)
+        db.update("insert into role_action values(?,'planning.read')", role)
+        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)", group, viewer, role, plant)
+        get(planning, 403, user(viewer))
+        db.update("insert into role_action values(?,'stock.read')", role)
+        assertEquals(view["products"], get(planning, actor = user(viewer))["products"])
     }
 
     /** Os tetos (peças por kit e kits por OS) mantêm os totais longe do limite do JavaScript e do `Long` (auditoria N6). */

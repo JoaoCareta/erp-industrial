@@ -14,10 +14,12 @@ import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.outsourcing.api.PendingServices
+import erp.planning.api.SalesHistory
 import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
 import erp.production.api.MaterialCosts
+import erp.production.api.PartAssemblies
 import erp.production.api.StageHourlyRates
 import erp.production.api.StageLocator
 import erp.production.api.StageTotals
@@ -39,6 +41,8 @@ import erp.shared.kernel.Quantity
 import erp.shared.web.TrustedIssuers
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
+import erp.stock.api.InternalProductionStock
+import erp.stock.api.MaterialBalances
 import erp.stock.api.NegativeStock
 import erp.stock.api.OrderNumbers
 import erp.stock.api.OrderParts
@@ -64,6 +68,7 @@ import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -111,6 +116,10 @@ class PortContractTest @Autowired constructor(
     private val shifts: SectorShifts,
     private val output: StageOutput,
     private val times: StageTimes,
+    private val sales: SalesHistory,
+    private val assemblies: PartAssemblies,
+    private val windows: MaterialBalances,
+    private val internal: InternalProductionStock,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -123,6 +132,15 @@ class PortContractTest @Autowired constructor(
         assertEquals(0L, backlog.outstandingKits(plant, order))
         assertTrue(backlog.returnedKits(plant, listOf(order)).isEmpty())
         assertTrue(backlog.partnerSteps(plant, listOf(order)).isEmpty())
+    }
+
+    /** A quinzena do Planejamento lê a fábrica sem venda, sem saída e sem recebimento como listas e mapas vazios. */
+    @Test fun aFactoryWithoutMovementHasAnEmptyFortnight() {
+        val (start, end) = Instant.EPOCH to Instant.now()
+        assertTrue(sales.sold(plant, LocalDate.EPOCH, LocalDate.now()).isEmpty())
+        assertTrue(assemblies.between(plant, start, end).isEmpty())
+        assertTrue(windows.uses(plant, start, end).isEmpty())
+        assertTrue(internal.settled(plant, listOf(order)).isEmpty())
     }
 
     /** O Cadastro só aceita trocar a unidade de um material que nunca abriu conta de estoque. */
