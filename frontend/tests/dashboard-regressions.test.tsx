@@ -108,7 +108,7 @@ test("o painel usa o dia da fábrica e descarta valores e movimentos de um perí
     oldSales.resolve({ total: "80", entries: [] });
   });
   expect(screen.getByText("Total líquido · R$ 320,00")).toBeTruthy();
-  fireEvent.click(screen.getByText("Kits vendidos · 8 · data da venda"));
+  fireEvent.click(screen.getByText("Produtos vendidos · 8 · data da venda"));
   fireEvent.click(screen.getByRole("button", { name: "Abrir venda" }));
   expect(open).toHaveBeenCalledWith({ page: "sales", saleId: "venda-do-período" });
 });
@@ -201,13 +201,13 @@ const periodEvent = (kind: string, quantity: string, unit: string, date = "2026-
   unit,
 });
 
-/** Varredura V08: a venda cancelada fica fora de "Kits vendidos", e o texto do grupo diz isso. */
+/** Varredura V08: a venda cancelada fica fora de "Produtos vendidos", e o texto do grupo diz isso. */
 test("o grupo Kits vendidos diz que a venda cancelada fica de fora", () => {
   const view = renderWithPlant(<PeriodEvents events={[periodEvent("sale", "2", "kits", "2026-12-10")]} />, {
     api: vi.fn(),
     actions: ["sales.read"],
   });
-  fireEvent.click(screen.getByText("Kits vendidos · 2 · data da venda"));
+  fireEvent.click(screen.getByText("Produtos vendidos · 2 · data da venda"));
   expect(
     screen.getByText("Quantidade dos pedidos pela data da venda registrada; a venda cancelada fica de fora."),
   ).toBeTruthy();
@@ -250,17 +250,17 @@ test("os movimentos de um kit e de uma peça falam no singular", () => {
     { api: vi.fn(), actions: ["production.read"] },
   );
   for (const text of [
-    "Casinha · 1 kit",
-    "Casinha · -1 kit",
-    "Casinha · 1.200 kits",
-    "Casinha · 1 peça",
-    "Casinha · 2 peças",
+    "Casinha · 1\u00a0unidade",
+    "Casinha · -1\u00a0unidade",
+    "Casinha · 1.200\u00a0unidades",
+    "Casinha · 1\u00a0peça",
+    "Casinha · 2\u00a0peças",
   ]) {
     const row = (_: string, node: Element | null) =>
       node?.tagName === "LI" && node.textContent?.endsWith(text + "Abrir OS");
     expect(screen.getByText(row)).toBeTruthy();
   }
-  expect(screen.queryByText(/1 kits|1 peças/)).toBeNull();
+  expect(screen.queryByText(/1 unidades|1 peças/)).toBeNull();
   view.unmount();
 });
 

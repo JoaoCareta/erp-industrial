@@ -102,10 +102,10 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele �
   expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Produtos", selected: true }));
   await screen.findByRole("option", { name: /Quadro de rotina/ });
   enter("Produto", "quadro");
-  await screen.findByText("18 kits");
-  expect(screen.getByText("1 kit")).toBeTruthy();
-  expect(screen.getByText("15 kits")).toBeTruthy();
-  expect(screen.getByText(/2 kits em disputa/)).toBeTruthy();
+  await screen.findByText("18 unidades");
+  expect(screen.getByText("1 unidade")).toBeTruthy();
+  expect(screen.getByText("15 unidades")).toBeTruthy();
+  expect(screen.getByText(/2 unidades em disputa/)).toBeTruthy();
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.queryByText("Registrar entrada")).toBeNull();
   expect(screen.queryByRole("region", { name: "Usado em" })).toBeNull();
@@ -201,7 +201,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   fireEvent.click(await screen.findByRole("button", { name: "Recarregar foto" }));
   await screen.findByRole("img", { name: "Foto de Quadro de rotina" });
-  expect(screen.getAllByText("4 kits")).toHaveLength(2);
+  expect(screen.getAllByText("4 unidades")).toHaveLength(2);
   expect(screen.queryByText(/em disputa/)).toBeNull();
   expect(screen.getByText("Nenhum subproduto vinculado a este produto nas fichas vigentes.")).toBeTruthy();
   expect(balances).toBe(2);
@@ -940,7 +940,7 @@ test("aba Peças filtra pelo produto e mostra em estoque, reservadas e livres", 
   expect(screen.getByRole("row", { name: /Casinha Branca/ }).getAttribute("aria-current")).toBeNull();
   expect(screen.getByText(/Em estoque 120 · Reservadas 20 · Livres 100/)).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Usada em" })).toBeTruthy();
-  expect(screen.getByText("Vila Natalina 1 (2 por kit)")).toBeTruthy();
+  expect(screen.getByText("Vila Natalina 1 (2 por unidade)")).toBeTruthy();
   expect(screen.getByText(/Inventário inicial · 20 · Contagem de 05\/12/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
   expect(screen.queryByText("Estornar movimento")).toBeNull();

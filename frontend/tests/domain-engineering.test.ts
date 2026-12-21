@@ -315,6 +315,8 @@ describe("ficha técnica", () => {
     expect(() => toSheet(zero)).toThrow(
       new Error("Informe a quantidade de material com até 12 dígitos inteiros e 4 casas decimais."),
     );
+    const none = { productSteps: [], lines: [{ key: 1, item: { partId: "a", quantity: 0, steps: [] } }] };
+    expect(() => toSheet(none)).toThrow(new Error("Informe a quantidade da peça por unidade, de 1 a 100.000."));
   });
 
   /**

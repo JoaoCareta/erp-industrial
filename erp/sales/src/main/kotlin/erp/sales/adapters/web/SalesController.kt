@@ -60,7 +60,7 @@ data class InspectionInput(val date: LocalDate, val good: JsonNode, val damaged:
 
 data class InspectionReversalInput(val date: LocalDate, val reason: String)
 
-private fun JsonNode.kits(minimum: Int) = integerAtLeast(minimum, "Informe de $minimum a ${Caps.KITS} kits", Caps.KITS)
+private fun JsonNode.kits(minimum: Int) = integerAtLeast(minimum, "Informe de $minimum a ${Caps.KITS} unidades", Caps.KITS)
 
 @RestController
 @RequestMapping("/api/units/{plant}/sales")

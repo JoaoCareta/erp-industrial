@@ -74,7 +74,7 @@ export function SheetEditor(props: Readonly<Props>) {
         <p>
           {bundle
             ? "Etapas do kit, como a embalagem, feitas uma vez por unidade com os produtos já prontos."
-            : "Etapas do produto montado, como limpeza e embalagem, feitas depois das peças, uma vez por kit."}
+            : "Etapas do produto montado, como limpeza e embalagem, feitas depois das peças, uma vez por unidade."}
         </p>
         <RouteEditor
           title={bundle ? "Etapas do kit" : "Etapas do produto"}

@@ -55,13 +55,13 @@ export function missingText(missing: number, bundle = false) {
   return missing === 1 ? "Falta 1 " + one : "Faltam " + displayInteger(missing) + " " + many;
 }
 
-/** Kits conferidos de uma separação e os perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */
+/** Unidades conferidas de uma separação e as perdidas no roteiro do produto, que ela dá por consumidas (R2-03). */
 export function separationChecks(s: Separation): string {
-  const checked = "Conferidos " + displayInteger(s.consumed - s.lost);
-  return s.lost ? checked + " · Perdidos no roteiro " + displayInteger(s.lost) : checked;
+  const checked = "Conferidas " + displayInteger(s.consumed - s.lost);
+  return s.lost ? checked + " · Perdidas no roteiro " + displayInteger(s.lost) : checked;
 }
 
-/** Situação de uma separação: saldo liberado ou kits ainda por conferir. */
+/** Situação de uma separação: saldo liberado ou unidades ainda por conferir. */
 export function separationState(s: Separation): string {
   return s.cancelled ? "Saldo liberado" : displayInteger(s.quantity - s.consumed) + " aguardando conferência";
 }

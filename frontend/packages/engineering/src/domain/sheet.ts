@@ -70,7 +70,7 @@ type SheetRequest = {
 export const STEP_NAME_MAX = 80;
 /** Limite do servidor para o parâmetro Informativo de uma etapa (`SheetLimits.INFO`). */
 export const INFO_MAX = 80;
-/** Teto do servidor para a quantidade por kit da peça e para o ciclo do tempo e do rendimento (`SheetLimits`). */
+/** Teto do servidor para a quantidade da peça por unidade e para o ciclo do tempo e do rendimento (`SheetLimits`). */
 export const PIECES_PER_KIT_MAX = 100_000;
 export const PER_CYCLE_MAX = 100_000;
 /** Texto limpo como o servidor exige: sem espaços repetidos nem nas pontas. */
@@ -127,7 +127,9 @@ export function normalizeSteps(
 
 /** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça (composição, 4.1). */
 export const isRouted = (piece: { steps: unknown[] }) => piece.steps.length > 0;
-/** A linha antiga que perde todas as etapas passa a seguir a ficha da peça: fica só a peça e a quantidade por kit. */
+/**
+ * A linha antiga que perde todas as etapas passa a seguir a ficha da peça: fica só a peça e a quantidade por unidade.
+ */
 export const lineRoute = (piece: Piece): Piece =>
   isRouted(piece) ? piece : { partId: piece.partId, quantity: piece.quantity, steps: [] };
 
@@ -187,7 +189,7 @@ export function toSheet(editor: EditableSheet): SheetRequest {
     }
     if (isPiece(item)) {
       if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > PIECES_PER_KIT_MAX)
-        throw new Error("Informe a quantidade por kit da peça de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + ".");
+        throw new Error("Informe a quantidade da peça por unidade, de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + ".");
       requireTypedRoute(item.steps);
       sheet.pieces.push(item);
       continue;

@@ -71,21 +71,25 @@ function StartEditing({ state, convert }: Readonly<{ state: State; convert: () =
 }
 
 /**
- * A versão consultada, com o calculado do kit que vem das fichas das peças congeladas nela; a mais recente mostra também o
- * custo do kit, como a peça e o subproduto publicados.
+ * A versão consultada, com o calculado do produto que vem das fichas das peças congeladas nela; a mais recente mostra
+ * também o custo do produto, como a peça e o subproduto publicados.
  */
 function PublishedKit({ product, view, latest }: Readonly<{ product: string; view: Snapshot; latest: number }>) {
   return (
     <React.Fragment key={view.version}>
       <PublishedSheet view={view} />
       <KitPreview path={versionPreviewPath(product, view.version)}>
-        {view.version === latest && <UnitCost itemId={product} per="kit" />}
+        {view.version === latest && (
+          <UnitCost itemId={product} per="kit" bundle={Boolean(view.sheet.bundleLines?.length)} />
+        )}
       </KitPreview>
     </React.Fragment>
   );
 }
 
-/** A composição em edição e, depois de salvo o rascunho, o calculado do kit e o custo do kit (composição, 4.8). */
+/**
+ * A composição em edição e, depois de salvo o rascunho, o calculado do produto e o custo do produto (composição, 4.8).
+ */
 function Editing({ state, all, onCatalog, sheet, bundle }: SheetProps & { sheet: EditableSheet }) {
   const canPublish = usePermission("engineering.publish");
   const { product, draft } = state;
@@ -105,7 +109,7 @@ function Editing({ state, all, onCatalog, sheet, bundle }: SheetProps & { sheet:
       />
       {draft && (
         <KitPreview path={draftPreviewPath(product, draft.id)} revision={draft.revision}>
-          <UnitCost itemId={product} draft={draft.id} revision={draft.revision} per="kit" />
+          <UnitCost itemId={product} draft={draft.id} revision={draft.revision} per="kit" bundle={bundle} />
         </KitPreview>
       )}
     </>

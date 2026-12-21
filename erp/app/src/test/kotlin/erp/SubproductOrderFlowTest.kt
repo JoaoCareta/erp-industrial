@@ -158,7 +158,7 @@ class SubproductOrderFlowTest @Autowired constructor(
             assertEquals(409, put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to unit)).status)
         }
         val kits = put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to "kit")).contentAsString
-        assertTrue(kits.contains("A OS de subproduto não produz kits: envie as peças dela por peça"), kits)
+        assertTrue(kits.contains("A OS de subproduto não monta produto: envie as peças dela por peça"), kits)
         assertTrue(painted.id.toString() !in ids("$units/planning/products"))
         val capacity = mvc.get("$units/planning/products/${painted.id}/versions/1/capacity") { with(admin) }.andReturn().response
         assertEquals(404, capacity.status)

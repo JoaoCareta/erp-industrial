@@ -20,7 +20,7 @@ const countable = (quantity: number, lost: number) =>
  * que o lote da peça ([lot]) ainda deixa nascer.
  */
 function countRefusal(available: number, extra: number, lot: number | null, kits: boolean): string {
-  const counted = kits ? "kits concluídos ou perdidos" : "peças concluídas ou perdidas";
+  const counted = kits ? "unidades concluídas ou perdidas" : "peças concluídas ou perdidas";
   const whole = "Informe " + counted + " como quantidade inteira, somando até ";
   if (lot === null) return whole + Math.min(available + extra, INT_MAX) + " (saldo da etapa).";
   return whole + available + " (saldo da etapa), mais até " + lot + " de excedente (o lote da peça).";
@@ -31,7 +31,7 @@ function countRefusal(available: number, extra: number, lot: number | null, kits
  * excedente quando concluídas mais perdidas esgotam o disponível. Em toda etapa, inclusive a primeira, as concluídas completam
  * o lote antes (o kit precisa delas) e a perda que sobra é do excedente; só a perda que passa do excedente fica com o lote. Na
  * primeira, [lot] (o lote da peça) limita o excedente que nasce com o perdido dele. Devolve a recusa do servidor quando não cabe.
- * `step.kits`: o roteiro do produto conta kits, e a recusa também (dia na fábrica, A2-22).
+ * `step.kits`: o roteiro do produto conta unidades, e a recusa também (dia na fábrica, A2-22).
  */
 export function splitReport(
   step: StepProgress & { kits?: boolean },
@@ -84,12 +84,13 @@ export function excessWarning(counts: ReportCounts | null, { lot, last, next, ch
 /**
  * Terceiro dia, T2-07 e Q2-04: o que o estorno faz com as peças do apontamento. O lote (concluídas e perdidas) volta à etapa; o
  * excedente volta à etapa aonde chegou, mas na primeira, onde nasceu, ele se desfaz: "O estorno devolve 20 peças à etapa,
- * desfaz o excedente de 20 peças e devolve o consumo ao estoque.". No roteiro do produto ([kits]) a contagem é em kits, e o
+ * desfaz o excedente de 20 peças e devolve o consumo ao estoque.". No roteiro do produto ([kits]) a contagem é em unidades, e o
  * consumo ao estoque só entra quando o apontamento baixou material ([consumed]).
  */
 export function reversalText(report: ReportData, kits = false, consumed = true): string {
   const { lot, extra } = reportTotals(report);
-  const units = (n: number) => amount(n) + " " + (kits ? pluralOf(n, "kit", "kits") : pluralOf(n, "peça", "peças"));
+  const units = (n: number) =>
+    amount(n) + " " + (kits ? pluralOf(n, "unidade", "unidades") : pluralOf(n, "peça", "peças"));
   if (report.stepIndex > 0 || !extra) {
     const returned = [lot ? units(lot) : "", extra ? amount(extra) + " de excedente" : ""].filter(Boolean);
     return (
@@ -125,14 +126,14 @@ export function cardAmount({ step, finished }: Card): string {
 }
 
 /**
- * `1 disponível`, `100 + 5 excedente disponíveis`, `1 concluída`: o [cardAmount] com a palavra no número certo; o kit
- * concluído diz o nome, `19 kits concluídos` (terceiro dia, T2-15).
+ * `1 disponível`, `100 + 5 excedente disponíveis`, `1 concluída`: o [cardAmount] com a palavra no número certo; a
+ * unidade concluída diz o nome, `19 unidades concluídas` (terceiro dia, T2-15).
  */
 export function cardCount(card: Card): string {
   const { step, finished } = card;
   const done = Number(step.completed);
   if (finished && card.piece.product)
-    return cardAmount(card) + " " + pluralOf(done, "kit concluído", "kits concluídos");
+    return cardAmount(card) + " " + pluralOf(done, "unidade concluída", "unidades concluídas");
   if (finished) return cardAmount(card) + " " + pluralOf(done, "concluída", "concluídas");
   const one = step.available === "1" && (step.excess ?? "0") === "0";
   return cardAmount(card) + (one ? " disponível" : " disponíveis");
@@ -179,23 +180,23 @@ export function lostAmount({ lost = 0, excessLost }: ExcessOf & { lost?: number 
 
 /**
  * `100 peças + 5 excedente · segue · 2 + 1 excedente perdidas` (`1 peça`, `1 perdida`): o apontamento, pendente ou gravado; no
- * roteiro do produto ([kits]), `10 kits · 1 perdido` (dia na fábrica, A2-22).
+ * roteiro do produto ([kits]), `10 unidades · 1 perdida` (dia na fábrica, A2-22).
  */
 export function pendingCounts(data: ReportData, kits = false): string {
   const lostTotal = (data.lost ?? 0) + (data.excessLost ?? 0);
-  const words = kits ? ["kit", "kits", "perdido", "perdidos"] : ["peça", "peças", "perdida", "perdidas"];
+  const words = kits ? ["unidade", "unidades", "perdida", "perdidas"] : ["peça", "peças", "perdida", "perdidas"];
   const lost = lostTotal ? " · " + lostAmount(data) + " " + pluralOf(lostTotal, words[2], words[3]) : "";
   return amount(data.quantity) + " " + pluralOf(Number(data.quantity), words[0], words[1]) + excessNote(data) + lost;
 }
 
-/** O [pendingCounts] do apontamento na OS: em kits quando ele é do roteiro do produto. */
+/** O [pendingCounts] do apontamento na OS: em unidades quando ele é do roteiro do produto. */
 export const reportCounts = (work: Execution, data: ReportData) =>
   pendingCounts(data, !!work.pieces.find((piece) => piece.pieceIndex === data.pieceIndex)?.product);
 
-/** Os rótulos das contagens do apontamento: kits no roteiro do produto (dia na fábrica, A2-22), peças nos outros. */
+/** Os rótulos das contagens do apontamento: unidades no roteiro do produto (dia na fábrica, A2-22), peças nos outros. */
 export const countLabels = (piece: PieceProgress) =>
   piece.product
-    ? { done: "Kits concluídos", lost: "Kits perdidos" }
+    ? { done: "Unidades concluídas", lost: "Unidades perdidas" }
     : { done: "Peças concluídas", lost: "Peças perdidas" };
 
 /** Os dois campos das contagens do apontamento. */

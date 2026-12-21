@@ -51,7 +51,7 @@ test("o rascunho salvo volta depois de recarregar e continua na mesma revisão",
   const { write } = await openProduct(saved);
   fireEvent.click(button("Retomar rascunho"));
   expect(screen.getByDisplayValue("5")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Quantidade por kit", { exact: true }), { target: { value: "6" } });
+  fireEvent.change(screen.getByLabelText("Quantidade por unidade", { exact: true }), { target: { value: "6" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -72,7 +72,7 @@ test("retomar o rascunho do produto avisa de quando ele é e o que já veio pree
     "Itens diretos: Madeira",
     "Etapas do produto: Limpeza",
   ]);
-  fireEvent.change(screen.getByLabelText("Quantidade por kit", { exact: true }), { target: { value: "6" } });
+  fireEvent.change(screen.getByLabelText("Quantidade por unidade", { exact: true }), { target: { value: "6" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });

@@ -20,9 +20,9 @@ private const val NOT_FINISHED = "A conferência passa do que a última etapa do
  * que mandou kits ao terceiro ([sent]), que eles não voltam a ela (T2-09).
  */
 private fun unfinished(left: Long, sent: Boolean) = NOT_FINISHED + (if (sent) " e não foi ao terceiro: " else ": ") + when {
-    left <= 0 -> "ela não tem kit para conferir"
-    left == 1L -> "ela tem 1 kit para conferir"
-    else -> "ela tem $left kits para conferir"
+    left <= 0 -> "ela não tem unidade para conferir"
+    left == 1L -> "ela tem 1 unidade para conferir"
+    else -> "ela tem $left unidades para conferir"
 }
 
 /** Conferência física do que a OS produziu: kits acabados ou unidades de intermediário. */
@@ -213,8 +213,8 @@ data class KitRecount(
         }
         val missing = missing(unreserved)
         ensureNoConflict(missing == 0L) {
-            val lacking = if (missing == 1L) "falta 1 kit" else "faltam $missing kits"
-            "Para conciliar, o saldo do produto precisa cobrir ${removed()} kits e cobre $unreserved: $lacking"
+            val lacking = if (missing == 1L) "falta 1 unidade" else "faltam $missing unidades"
+            "Para conciliar, o saldo do produto precisa cobrir ${removed()} unidades e cobre $unreserved: $lacking"
         }
         return true
     }
@@ -237,7 +237,7 @@ data class KitRecount(
             ensureNoConflict(line.revision == revision) { "Esta conferência já foi corrigida; consulte a revisão atual" }
             ensureNoConflict(delta != 0) { "A quantidade recontada é igual à vigente desta conferência" }
             ensureNoConflict(receivedTotal + delta <= capacity) {
-                "A correção passa do lote da OS: as conferências somariam ${receivedTotal + delta} de no máximo $capacity kits"
+                "A correção passa do lote da OS: as conferências somariam ${receivedTotal + delta} de no máximo $capacity unidades"
             }
             val state = if (available + delta < 0) RecountState.PENDING else RecountState.APPLIED
             return KitRecount(line.id, revision, line.effective, counted, reason, state, null)

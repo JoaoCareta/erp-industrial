@@ -69,16 +69,16 @@ export const withinAdjusted =
             "A inspeção cabe até " +
             kits(room) +
             ": " +
-            counted(adjusted, "estornado", "estornados") +
+            counted(adjusted, "estornada", "estornadas") +
             " nesta expedição, " +
-            counted(inspected, "já inspecionado", "já inspecionados") +
+            counted(inspected, "já inspecionada", "já inspecionadas") +
             ".",
         }
       : null;
   };
 
-/** A inspeção sem nenhum kit, aproveitável ou avariado. */
+/** A inspeção sem nenhuma unidade, aproveitável ou avariada. */
 export const someReturned: Check = (values) =>
   Number(values.good) + Number(values.damaged) === 0
-    ? { name: "good", text: "Informe ao menos 1 kit aproveitável ou avariado." }
+    ? { name: "good", text: "Informe ao menos 1 unidade aproveitável ou avariada." }
     : null;

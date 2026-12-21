@@ -148,10 +148,10 @@ class RecountService(
 
     /**
      * A correção no Histórico de acessos (T1-18): o alvo diz a OS pelo número, a conferência (o id, que a tela não mostra) e de
-     * quanto para quanto ("OS 1/12->0 kits"); o motivo ([why]) é o da [operation].
+     * quanto para quanto ("OS 1/12->0 unidades"); o motivo ([why]) é o da [operation].
      */
     private fun audit(actor: Actor, operation: AuditedOperation, plant: PlantId, order: ProductionOrder, recount: KitRecount, why: String) {
-        val change = "OS ${order.number}/${recount.prior}->${recount.counted} kits"
+        val change = "OS ${order.number}/${recount.prior}->${recount.counted} unidades"
         audit.record(actor, operation, "$plant/${order.id}/${recount.receiptId}/$change", why)
     }
 

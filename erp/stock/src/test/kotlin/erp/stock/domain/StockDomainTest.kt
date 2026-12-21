@@ -76,10 +76,13 @@ class StockDomainTest {
             assertThrows<DomainError.Conflict> { FinishedDebit.settled(false) }.message,
         )
         assertEquals(
-            "A reserva de kits é menor que a venda cancelada",
+            "A reserva de unidades é menor que a venda cancelada",
             assertThrows<DomainError.Conflict> { FinishedDebit.cancelled(false) }.message,
         )
-        assertEquals("A devolução passa dos kits vendidos", assertThrows<DomainError.Conflict> { FinishedDebit.returned(false) }.message)
+        assertEquals(
+            "A devolução passa das unidades vendidas",
+            assertThrows<DomainError.Conflict> { FinishedDebit.returned(false) }.message,
+        )
     }
 
     /**
@@ -91,11 +94,11 @@ class StockDomainTest {
         val current = KitBalance(opening = 10, produced = 0, sold = 3, disputed = 2, reserved = 4, returned = 1)
         FinishedOpening.requireCorrectable(current, 8)
         assertEquals(
-            "As vendas já comprometem 8 kits: o saldo inicial correto é de no mínimo 8",
+            "As vendas já comprometem 8 unidades: o saldo inicial correto é de no mínimo 8",
             assertThrows<DomainError.Conflict> { FinishedOpening.requireCorrectable(current, 7) }.message,
         )
         assertEquals(
-            "As vendas já comprometem 1 kit: o saldo inicial correto é de no mínimo 1",
+            "As vendas já comprometem 1 unidade: o saldo inicial correto é de no mínimo 1",
             assertThrows<DomainError.Conflict> {
                 FinishedOpening.requireCorrectable(KitBalance(opening = 5, produced = 0, sold = 0, reserved = 1), 0)
             }.message,

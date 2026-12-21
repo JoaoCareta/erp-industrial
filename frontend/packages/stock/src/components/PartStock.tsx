@@ -65,7 +65,7 @@ function Totals({ part }: Readonly<{ part: PartDetail }>) {
           <ul>
             {part.usedIn.map((use) => (
               <li key={use.productId}>
-                {use.productName} ({use.perKit} por kit)
+                {use.productName} ({use.perKit} por unidade)
               </li>
             ))}
           </ul>

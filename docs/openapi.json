@@ -751,7 +751,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
       "put": {
-        "summary": "Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. O apontamento fecha o início de quem aponta naquela peça e etapa e grava o início e os minutos trabalhados; sem início, grava o tempo informado (minutes). O início de outra pessoa continua aberto, e a resposta traz os inícios abertos. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos e devolve o gravado sem pedir o tempo de novo, mesmo depois que o início foi consumido.",
+        "summary": "Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto das unidades terminadas) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. O apontamento fecha o início de quem aponta naquela peça e etapa e grava o início e os minutos trabalhados; sem início, grava o tempo informado (minutes). O início de outra pessoa continua aberto, e a resposta traz os inícios abertos. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos e devolve o gravado sem pedir o tempo de novo, mesmo depois que o início foi consumido.",
         "parameters": [
           {
             "name": "plant",
@@ -1081,7 +1081,7 @@
     },
     "/api/units/{plant}/stock/products/{productId}": {
       "get": {
-        "summary": "Consultar o saldo de kits acabados com stock.read",
+        "summary": "Consultar o saldo de produtos acabados com stock.read",
         "parameters": [
           {"name":"plant","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"productId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
@@ -2225,7 +2225,7 @@
     },
     "/api/units/{plant}/products/{product}/drafts/{id}/preview": {
       "get": {
-        "summary": "Calcular o kit do rascunho salvo, para o editor: materiais e minutos por etapa (composição, 4.8)",
+        "summary": "Calcular o produto do rascunho salvo, para o editor: materiais e minutos por etapa (composição, 4.8)",
         "parameters": [
           {
             "name": "plant",
@@ -2256,7 +2256,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Os materiais e os minutos do kit, com as peças que já têm ficha publicada; as demais vão pelo nome em pending",
+            "description": "Os materiais e os minutos do produto, com as peças que já têm ficha publicada; as demais vão pelo nome em pending",
             "content": {
               "application/json": {
                 "schema": {
@@ -2513,7 +2513,7 @@
     },
     "/api/units/{plant}/products/{product}/versions/{version}/preview": {
       "get": {
-        "summary": "Calcular o kit da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8)",
+        "summary": "Calcular o produto da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8)",
         "parameters": [
           {
             "name": "plant",
@@ -2543,7 +2543,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Os materiais e os minutos do kit da versão, como o rascunho os mostrava; pending sempre vazio",
+            "description": "Os materiais e os minutos do produto da versão, como o rascunho os mostrava; pending sempre vazio",
             "content": {
               "application/json": {
                 "schema": {
@@ -3785,21 +3785,21 @@
                       "type": "integer",
                       "format": "int64",
                       "nullable": true,
-                      "description": "Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
+                      "description": "Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
                     },
                     "estimateMissing": {
                       "type": "boolean",
-                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
+                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso."
                     },
                     "produced": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
+                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
                     },
                     "checkable": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote"
+                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote"
                     }
                   }
                 }
@@ -3820,7 +3820,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/finished-receipts/{requestId}": {
       "put": {
-        "summary": "Conferir a entrada física de kits ou de material intermediário na unidade",
+        "summary": "Conferir a entrada física de produtos acabados ou de material intermediário na unidade",
         "parameters": [
           {
             "name": "plant",
@@ -3908,21 +3908,21 @@
                       "type": "integer",
                       "format": "int64",
                       "nullable": true,
-                      "description": "Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
+                      "description": "Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
                     },
                     "estimateMissing": {
                       "type": "boolean",
-                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso."
+                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso."
                     },
                     "produced": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
+                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
                     },
                     "checkable": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote"
+                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote"
                     }
                   }
                 }
@@ -4419,7 +4419,7 @@
     },
     "/api/units/{plant}/production-orders/materials": {
       "get": {
-        "summary": "Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity kits da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. Exige orders.open na unidade inteira.",
+        "summary": "Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. Exige orders.open na unidade inteira.",
         "parameters": [
           {
             "name": "plant",
@@ -4475,7 +4475,7 @@
             }
           },
           "400": {
-            "description": "Lote fora de 1 a 1.000.000 kits"
+            "description": "Lote fora de 1 a 1.000.000 unidades"
           },
           "401": {
             "description": "Credencial inválida"
@@ -4491,7 +4491,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/planned-materials": {
       "get": {
-        "summary": "Previsto exato de quantity concluídas e lost perdidas (e excess e excessLost do excedente, que contam nos insumos por peça e no material da etapa) na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto dos kits que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa.",
+        "summary": "Previsto exato de quantity concluídas e lost perdidas (e excess e excessLost do excedente, que contam nos insumos por peça e no material da etapa) na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto das unidades que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa.",
         "parameters": [
           {
             "name": "plant",
@@ -6097,7 +6097,7 @@
     },
     "/api/units/{plant}/costs/stages": {
       "get": {
-        "summary": "Etapas de todas as fichas vigentes (kit, peça e subproduto), para o R$/hora de cada uma",
+        "summary": "Etapas de todas as fichas vigentes (produto, peça e subproduto), para o R$/hora de cada uma",
         "parameters": [
           {
             "name": "plant",
@@ -8256,7 +8256,7 @@
     },
     "/api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation": {
       "put": {
-        "summary": "Liberar o saldo da separação que ainda não entrou em kits",
+        "summary": "Liberar o saldo da separação que ainda não foi conferido",
         "parameters": [
           {
             "name": "plant",
@@ -9008,7 +9008,7 @@
       },
       "PersonOutput": {
         "type": "object",
-        "description": "Peças, dias e minutos de uma pessoa; nas etapas do roteiro do produto, a peça é o kit",
+        "description": "Peças, dias e minutos de uma pessoa; nas etapas do roteiro do produto, a peça é a unidade do produto",
         "properties": {
           "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
           "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
@@ -9025,7 +9025,7 @@
       },
       "SectorProductivity": {
         "type": "object",
-        "description": "Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit",
+        "description": "Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é a unidade do produto",
         "properties": {
           "sectorId": {"type": ["string", "null"], "description": "Nulo na linha das etapas que já não têm setor"},
           "sector": {"type": ["string", "null"], "description": "Nome do setor"},
@@ -9182,7 +9182,7 @@
       },
       "PartnerTotals": {
         "type": "object",
-        "description": "Peças e kits separados, nulos sem lote no período nem em aberto; payable é nulo sem ver custos e preços",
+        "description": "Peças e produtos separados, nulos sem lote no período nem em aberto; payable é nulo sem ver custos e preços",
         "properties": {
           "lots": {"type": "integer", "format": "int64"},
           "openLots": {"type": "integer", "format": "int64"},
@@ -9566,7 +9566,7 @@
             "format": "int32",
             "minimum": 0,
             "maximum": 2147483647,
-            "description": "Peças além do lote concluídas na etapa (excedente). Só depois que o lote da etapa se esgota; na primeira etapa da peça, o excedente com o perdido dele vai até o lote da peça. Nunca vira kit."
+            "description": "Peças além do lote concluídas na etapa (excedente). Só depois que o lote da etapa se esgota; na primeira etapa da peça, o excedente com o perdido dele vai até o lote da peça. Nunca vira unidade do produto."
           },
           "excessLost": {
             "type": "integer",
@@ -9663,7 +9663,7 @@
           "excess": {
             "type": "string",
             "pattern": "^[0-9]+$",
-            "description": "Excedente disponível na etapa, fora do lote (available), em inteiro decimal exato; nunca vira kit."
+            "description": "Excedente disponível na etapa, fora do lote (available), em inteiro decimal exato; nunca vira unidade do produto."
           },
           "fromStock": {
             "type": "string",
@@ -10678,7 +10678,7 @@
           "inputs",
           "steps"
         ],
-        "description": "A ficha da peça que a linha com roteiro vira: o roteiro da linha e os minutos por kit ÷ a quantidade, em seis casas"
+        "description": "A ficha da peça que a linha com roteiro vira: o roteiro da linha e os minutos por unidade ÷ a quantidade, em seis casas"
       },
       "RouteChoice": {
         "type": "object",
@@ -10724,7 +10724,7 @@
           },
           "quantity": {
             "type": "integer",
-            "description": "Peças por kit"
+            "description": "Peças por unidade"
           },
           "sheet": {
             "$ref": "#/components/schemas/ProposedPartSheet"
@@ -10787,7 +10787,7 @@
           },
           "quantity": {
             "type": "number",
-            "description": "Por kit"
+            "description": "Por unidade"
           }
         }
       },
@@ -11232,7 +11232,7 @@
           "quantity": {"type": "number", "nullable": true},
           "text": {"type": "string", "nullable": true},
           "value": {"type": "number", "nullable": true, "description": "Valor do parâmetro Número: positivo, até 100000 com duas casas"},
-          "every": {"type": "integer", "minimum": 1, "maximum": 100000, "nullable": true, "description": "No parâmetro Tempo, a cada quantas unidades da ficha (peças, kits) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só"}
+          "every": {"type": "integer", "minimum": 1, "maximum": 100000, "nullable": true, "description": "No parâmetro Tempo, a cada quantas unidades da ficha (peças, unidades do produto) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só"}
         }
       },
       "PieceLine": {
@@ -11259,7 +11259,7 @@
               "type": "number",
               "minimum": 0
             },
-            "description": "Minutos por kit desta peça por etapa."
+            "description": "Minutos desta peça por unidade do produto, por etapa."
           }
         },
         "required": [
@@ -11369,7 +11369,7 @@
       },
       "KitPreview": {
         "type": "object",
-        "description": "O calculado do kit do rascunho salvo (composição, 4.8).",
+        "description": "O calculado do produto do rascunho salvo (composição, 4.8).",
         "required": [
           "materials",
           "stageMinutes",
@@ -11384,7 +11384,7 @@
           },
           "stageMinutes": {
             "type": "object",
-            "description": "Minutos por kit em cada etapa, na ordem do roteiro.",
+            "description": "Minutos por unidade em cada etapa, na ordem do roteiro.",
             "additionalProperties": {
               "type": "string",
               "description": "Quantidade decimal exata, em unidade de referência, com ponto decimal."
@@ -11424,7 +11424,7 @@
           },
           "perKit": {
             "type": "string",
-            "description": "Quantidade por kit que a OS reservaria, com as seis casas do estoque."
+            "description": "Quantidade por unidade que a OS reservaria, com as seis casas do estoque."
           }
         }
       },
@@ -12403,7 +12403,7 @@
       },
       "Correction": {
         "type": "object",
-        "description": "Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo, T2-11)",
+        "description": "Uma recontagem com a OS e o produto dela; missing são as unidades que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo, T2-11)",
         "properties": {
           "id": {
             "type": "string",
@@ -12977,7 +12977,7 @@
           "assembled": {
             "type": "integer",
             "format": "int64",
-            "description": "Usadas na montagem: consumidas pelas separações, as dos kits que o roteiro da própria OS montou (conferidos ou, com roteiro do produto, embalados) e as baixas manuais de montagem, líquidas dos estornos delas"
+            "description": "Usadas na montagem: consumidas pelas separações, as das unidades que o roteiro da própria OS montou (conferidas ou, com roteiro do produto, embaladas) e as baixas manuais de montagem, líquidas dos estornos delas"
           },
           "physical": {
             "type": "integer",
@@ -12986,7 +12986,7 @@
           "reserved": {
             "type": "integer",
             "format": "int64",
-            "description": "Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e os kits delas ainda não levaram"
+            "description": "Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e as unidades delas ainda não levaram"
           },
           "free": {
             "type": "integer",
@@ -13399,7 +13399,7 @@
           "unitCode": {
             "type": "string",
             "nullable": true,
-            "description": "Nulo na linha da peça do kit (composição, 4.4) e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade"
+            "description": "Nulo na linha da peça do produto (composição, 4.4) e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade"
           },
           "quantity": {
             "type": "string",
@@ -13593,7 +13593,7 @@
           },
           "kits": {
             "type": "boolean",
-            "description": "A OS produz kits; a de subproduto não, e só manda peças a terceiros."
+            "description": "A OS monta produto; a de subproduto não, e só manda peças a terceiros."
           }
         }
       },
@@ -13836,7 +13836,7 @@
           "inspected": {
             "type": "integer",
             "format": "int32",
-            "description": "Kits inspecionados, sem as inspeções estornadas"
+            "description": "Unidades inspecionadas, sem as inspeções estornadas"
           },
           "inspections": {
             "type": "array",
@@ -14126,7 +14126,7 @@
           "unit": {
             "type": "string",
             "enum": [
-              "kit",
+              "produto",
               "peça"
             ]
           },
@@ -14196,7 +14196,7 @@
           "consumed": {
             "type": "integer",
             "format": "int32",
-            "description": "Kits que saíram da separação: os conferidos e os perdidos no roteiro do produto (lost)."
+            "description": "Unidades que saíram da separação: as conferidas e as perdidas no roteiro do produto (lost)."
           },
           "cancelled": {
             "type": "boolean"

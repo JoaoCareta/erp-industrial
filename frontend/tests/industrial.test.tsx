@@ -370,13 +370,13 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
   await screen.findByText("Placa branca");
   expect(await screen.findByText(/Capacidade de montagem: 5/)).toBeTruthy();
   await field("OS da montagem", "os");
-  await field("Kits para simular", "6");
+  await field("Unidades para simular", "6");
   await send("Simular separação");
   expect(await screen.findByText(/Faltam 2 peças/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
-  await field("Kits para simular", "1");
+  await field("Unidades para simular", "1");
   await send("Simular separação");
-  await screen.findByText("Capacidade depois de separar: 4 kits");
+  await screen.findByText("Capacidade depois de separar: 4 unidades");
   expect(fn.mock.calls.some(([, method]) => method === "PUT")).toBe(false);
   await send("Confirmar separação");
   await screen.findByText(/Capacidade de montagem: 4/);
@@ -384,7 +384,7 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
   // A2-32: cancelar pede confirmação; "Manter separação" não envia nada.
   const cancellation = () => fn.mock.calls.some(([path]) => path === "planning/orders/os/separations/sep/cancellation");
   await send("Cancelar separação");
-  expect(screen.getByText("As peças de 1 kit ainda não conferido voltam ao saldo livre.")).toBeTruthy();
+  expect(screen.getByText("As peças de 1 unidade ainda não conferida voltam ao saldo livre.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Manter separação", hidden: true }));
   expect(cancellation()).toBe(false);
   await send("Cancelar separação");
@@ -406,18 +406,18 @@ test("a prévia da separação usa primeiro as peças que a OS guarda, depois as
   expect(await screen.findByText(/Capacidade de montagem: 1/)).toBeTruthy();
   const cell = (label: string) => document.querySelector(`td[data-label="${label}"]`)?.textContent;
   await field("OS da montagem", "os");
-  await field("Kits para simular", "2");
+  await field("Unidades para simular", "2");
   await send("Simular separação");
-  await screen.findByText("Capacidade depois de separar: 1 kit");
+  await screen.findByText("Capacidade depois de separar: 1 unidade");
   expect([cell("Reservadas"), cell("Livres")]).toEqual(["8→após separar 8", "4→após separar 4"]);
   expect(screen.getByRole("button", { name: "Confirmar separação" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
-  await field("Kits para simular", "3");
+  await field("Unidades para simular", "3");
   await send("Simular separação");
-  await screen.findByText("Capacidade depois de separar: 0 kits");
+  await screen.findByText("Capacidade depois de separar: 0 unidades");
   expect([cell("Reservadas"), cell("Livres")]).toEqual(["8→após separar 12", "4→após separar 0"]);
   fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
-  await field("Kits para simular", "5");
+  await field("Unidades para simular", "5");
   await send("Simular separação");
   expect(await screen.findByText("Faltam 8 peças de Parede.")).toBeTruthy();
   // Terceiro dia, T2-03: com falta, a separação não tira nenhuma peça: a tabela fica como está, sem livre negativo.
@@ -436,16 +436,16 @@ test("a simulação de separação mostra os números grandes com separador de m
   });
   show(<PlanningPage sheet={sheet} />, fn, ["planning.write", "stock.read"]);
   const cell = (label: string) => document.querySelector(`td[data-label="${label}"]`)?.textContent;
-  expect(await screen.findByText("Físico 1.200.000 · 4 por kit")).toBeTruthy();
+  expect(await screen.findByText("Físico 1.200.000 · 4 por unidade")).toBeTruthy();
   await field("OS da montagem", "os");
-  await field("Kits para simular", "1000000");
+  await field("Unidades para simular", "1000000");
   await send("Simular separação");
   expect(await screen.findByText("Faltam 2.800.000 peças de Parede.")).toBeTruthy();
   expect([cell("Reservadas"), cell("Livres")]).toEqual(["0", "1.200.000"]);
   fireEvent.click(screen.getByRole("button", { name: "Limpar simulação" }));
-  await field("Kits para simular", "1000");
+  await field("Unidades para simular", "1000");
   await send("Simular separação");
-  await screen.findByText("Capacidade depois de separar: 299.000 kits");
+  await screen.findByText("Capacidade depois de separar: 299.000 unidades");
   expect([cell("Reservadas"), cell("Livres")]).toEqual(["0→após separar 4.000", "1.200.000→após separar 1.196.000"]);
 });
 test("consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura", async () => {
@@ -471,9 +471,9 @@ test("consulta de montagem recupera as OS e permite conferir uma separação can
   const { navigate: open } = show(<PlanningPage sheet={sheet} />, m.fn, ["production.read"]);
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   await field("OS da montagem", "os");
-  await field("Kits para simular", "2");
+  await field("Unidades para simular", "2");
   await send("Simular separação");
-  await screen.findByText("A OS permite separar até 1 kit.");
+  await screen.findByText("A OS permite separar até 1 unidade.");
   expect(screen.getByText(/Saldo liberado/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Confirmar separação" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Cancelar separação" })).toBeNull();
@@ -552,7 +552,7 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   show(<PriceSimulation />, fn);
   await field("Produto e versão", "toy|1");
   await field("R$/hora em Corte", "60");
-  await field("Serviço externo por kit (R$)", "0");
+  await field("Serviço externo por unidade (R$)", "0");
   await send("Calcular custo");
   await screen.findByRole("alert");
   fail = false;
@@ -568,9 +568,9 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   expect(screen.getByText(/Corte · 6 min × R\$ 60,00\/h ÷ 60 = R\$ 6,00/)).toBeTruthy();
   expect(screen.getByText(/Materiais: pendente · Mão de obra: R\$ 6,00/)).toBeTruthy();
   // Revalidação R3AN04: a memória do custo quebra o nome longo sem espaço dentro da caixa (regra em costs.css).
-  expect(screen.getByText("Custo direto por kit").closest("section")?.className).toBe("quote-memory");
+  expect(screen.getByText("Custo direto por unidade").closest("section")?.className).toBe("quote-memory");
   await field("Custo dos materiais", "last");
-  expect(screen.queryByText("Custo direto por kit")).toBeNull();
+  expect(screen.queryByText("Custo direto por unidade")).toBeNull();
 });
 test("o subproduto com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta", async () => {
   const fn = vi.fn(async (p: string) =>
@@ -641,19 +641,19 @@ test("painel filtra datas, abre origem e só exibe áreas autorizadas", async ()
         ],
   );
   const { navigate: open } = show(<ShiftDashboard />, m.fn, ["production.read", "planning.read"]);
-  await screen.findByText(/Kits conferidos líquidos · 30/);
+  await screen.findByText(/Produtos conferidos líquidos · 30/);
   fireEvent.click(screen.getByRole("button", { name: "Abrir OS", hidden: true }));
   expect(open).toHaveBeenCalledWith({ page: "order", orderId: "os" });
   fireEvent.click(await screen.findByRole("button", { name: "Kit · V1" }));
   expect(open).toHaveBeenCalledWith({ page: "planning", ...sheet });
-  expect(screen.queryByText(/Kits vendidos/)).toBeNull();
+  expect(screen.queryByText(/Produtos vendidos/)).toBeNull();
   await field("Início do período", "");
   await screen.findByText("Confira as datas do período.");
   await field("Início do período", "2025-11-26");
   await screen.findByText("O período máximo é de 1 ano.");
   await field("Início do período", "2026-01-01");
   await field("Fim do período", "2026-11-27");
-  await screen.findByText(/Kits conferidos líquidos · 30/);
+  await screen.findByText(/Produtos conferidos líquidos · 30/);
 });
 test("correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa", async () => {
   const m = mock((p) =>
@@ -686,7 +686,7 @@ test("correção identifica a conferência por data, conferente e quantidade e e
           ]),
   );
   show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
-  expect(await screen.findByRole("option", { name: "27/11/2026, 09:30 · Ana · 30 kits" })).toBeTruthy();
+  expect(await screen.findByRole("option", { name: "27/11/2026, 09:30 · Ana · 30 unidades" })).toBeTruthy();
   expect(screen.queryByRole("option", { name: /rec/ })).toBeNull();
   // A revisão mostra a data no fuso da fábrica, não o texto cru do servidor em UTC (validação dos defeitos do manual).
   expect(await screen.findByText("27/11/2026, 11:05")).toBeTruthy();
@@ -695,10 +695,10 @@ test("correção identifica a conferência por data, conferente e quantidade e e
   await field("Quantidade recontada", "29");
   await screen.findByText(/Saldo projetado: 0/);
   await field("Quantidade recontada", "28");
-  await screen.findByText("Ajuste de -2 kits. Falta 1 kit para conciliar.");
+  await screen.findByText("Ajuste de -2 unidades. Falta 1 unidade para conciliar.");
   // A2-27: a divergência aberta diz o que ficou retido e o que falta.
   expect(
-    screen.getByText(/A conferência segue com 30 kits até conciliar, e a divergência retém 1 kit do saldo/),
+    screen.getByText(/A conferência segue com 30 unidades até conciliar, e a divergência retém 1 unidade do saldo/),
   ).toBeTruthy();
   await field("Motivo da correção", "Recontagem");
   await send("Confirmar correção");
@@ -740,13 +740,13 @@ test("a recontagem refeita com a divergência aberta diz o efeito antes de confi
   await field("Conferência original", "rec|0");
   await field("Quantidade recontada", "12");
   const close =
-    "Fecha a divergência aberta (12 → 0) sem mexer no saldo: a conferência segue com 12 kits, e a retenção acaba.";
+    "Fecha a divergência aberta (12 → 0) sem mexer no saldo: a conferência segue com 12 unidades, e a retenção acaba.";
   expect(await screen.findByText(close)).toBeTruthy();
   const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar correção" });
   expect(confirm.disabled).toBe(false);
   await field("Quantidade recontada", "10");
   expect(
-    await screen.findByText("Substitui a divergência aberta (12 → 0). Ajuste de -2 kits. Saldo projetado: 7."),
+    await screen.findByText("Substitui a divergência aberta (12 → 0). Ajuste de -2 unidades. Saldo projetado: 7."),
   ).toBeTruthy();
   await field("Motivo da correção", "Eram 10");
   await send("Confirmar correção");
@@ -770,7 +770,7 @@ test("corrigir conferência avisa o total acima do lote e a recontagem igual ant
   await field("Quantidade recontada", "8");
   await field("Motivo da correção", "Recontagem");
   expect(
-    await screen.findByText("A correção passa do lote da OS: as conferências somariam 11 de no máximo 10 kits."),
+    await screen.findByText("A correção passa do lote da OS: as conferências somariam 11 de no máximo 10 unidades."),
   ).toBeTruthy();
   // Revalidação V10: enquanto o aviso vale, "Confirmar correção" fica desabilitado, como nos formulários que barram antes.
   const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar correção" });
@@ -782,7 +782,7 @@ test("corrigir conferência avisa o total acima do lote e a recontagem igual ant
   await send("Confirmar correção");
   expect(m.fn).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
   await field("Quantidade recontada", "7");
-  expect(await screen.findByText("Ajuste de 2 kits. Saldo projetado: 10.")).toBeTruthy();
+  expect(await screen.findByText("Ajuste de 2 unidades. Saldo projetado: 10.")).toBeTruthy();
   expect(confirm.disabled).toBe(false);
   await send("Confirmar correção");
   await sent(m.fn, "os/corrections/", { receiptId: "five", revision: 0, counted: 7, reason: "Recontagem" });
@@ -806,7 +806,7 @@ test("corrigir conferência apaga a recusa anterior quando a recontagem muda", a
   // Dia na fábrica, A1-37: a mensagem do servidor ganha o ponto final.
   expect(await screen.findByText("Operação recusada. " + refusal + ".")).toBeTruthy();
   await field("Quantidade recontada", "3");
-  expect(await screen.findByText("Ajuste de -2 kits. Saldo projetado: 3.")).toBeTruthy();
+  expect(await screen.findByText("Ajuste de -2 unidades. Saldo projetado: 3.")).toBeTruthy();
   expect(screen.queryByText(/Operação recusada/)).toBeNull();
 });
 test("conferências do intermediário mostram data, conferente e quantidades, sem o código interno", async () => {

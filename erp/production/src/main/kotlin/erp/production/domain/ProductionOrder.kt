@@ -228,7 +228,7 @@ data class ProductionOrder(
         if (!producesIntermediate) ensure(totalCost == null) { "O custo final informado exige uma OS de intermediário" }
         if (closureReason == reason) return false
         ensureNoConflict(status == OrderStatus.RELEASED) { "A OS deve estar liberada" }
-        ensureNoConflict(externalKits <= 0) { "Há kits desta OS aguardando entrega de terceiros" }
+        ensureNoConflict(externalKits <= 0) { "Há produtos desta OS aguardando entrega de terceiros" }
         ensureNoConflict(!PartnerWork.pending(this)) { "Há peças desta OS com terceiros" }
         return true
     }

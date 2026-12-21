@@ -5,7 +5,7 @@ import { kits } from "@erp/shared/format/quantity";
 import type { Sale } from "../api";
 import { statuses } from "../domain/shipping";
 
-/** `10 × R$ 5,00 = R$ 50,00` com o preço à vista; sem ele, `1 kit` ou `10 kits`. */
+/** `10 × R$ 5,00 = R$ 50,00` com o preço à vista; sem ele, `1 unidade` ou `10 unidades`. */
 const amount = (s: Sale) =>
   s.unitPrice != null && s.total != null
     ? s.quantity + " × " + money(s.unitPrice) + " = " + money(s.total)

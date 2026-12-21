@@ -31,7 +31,7 @@ data class KitPart(val partId: UUID, val name: String, val perKit: Int)
  * peça sem peça cadastrada e não monta kits.
  */
 fun kitParts(pieces: List<PublishedPiece>): List<KitPart> =
-    pieces.map { KitPart(it.partId ?: notFound("Ficha de kit ausente"), it.name, it.perKit) }
+    pieces.map { KitPart(it.partId ?: notFound("Ficha de produto ausente"), it.name, it.perKit) }
 
 /** As fichas que montam kits: sem saída para o estoque de material (nem a do subproduto, nem a do produto antigo com destino). */
 fun kitProducts(products: List<PublishedProduct>): List<PublishedProduct> = products.filter { it.outputUnitCode == null }

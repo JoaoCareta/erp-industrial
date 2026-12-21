@@ -59,8 +59,9 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
 });
 
 /**
- * Terceiro dia, T1-18: a correção da conferência de kits diz a OS e de quanto para quanto, sem os ids da OS e da conferência,
- * como "Corrigiu conferência · OS-0001 · 12 → 0 kits"; a recontagem refeita e a conciliação também.
+ * Terceiro dia, T1-18: a correção da conferência diz a OS e de quanto para quanto, sem os ids da OS e da conferência,
+ * como "Corrigiu conferência · OS-0001 · 12 → 0 unidades"; a recontagem refeita e a conciliação também. O registro antigo,
+ * gravado com "kits", aparece com a palavra de hoje.
  */
 test("a correção da conferência de kits diz a OS e de quanto para quanto", () => {
   const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
@@ -71,8 +72,10 @@ test("a correção da conferência de kits diz a OS e de quanto para quanto", ()
   expect(
     ["production.recount", "production.recount.replace", "production.recount.resolve"].map((a) => historyLabel(a, [])),
   ).toEqual(["Corrigiu conferência", "Substituiu recontagem", "Conciliou divergência"]);
-  expect(target("12->0 kits")).toBe("OS-0001 · 12 → 0 kits");
-  expect(target("12->1 kits")).toBe("OS-0001 · 12 → 1 kit");
+  expect(target("12->0 kits")).toBe("OS-0001 · 12 → 0 unidades");
+  expect(target("12->1 kits")).toBe("OS-0001 · 12 → 1 unidade");
+  expect(target("12->0 unidades")).toBe("OS-0001 · 12 → 0 unidades");
+  expect(target("12->1 unidades")).toBe("OS-0001 · 12 → 1 unidade");
 });
 
 test("resultado do histórico soma as negativas repetidas", () => {
@@ -139,11 +142,13 @@ test("o histórico mostra quantidade, data, OS e cadastro como o resto da tela",
   expect(historyReason("5.000000 de RB-Madeireira", names)).toBe("5 de RB-Madeireira");
   expect(historyReason("2.500000 de RB-Madeireira", names)).toBe("2,5 de RB-Madeireira");
   expect(historyReason("Placa: 35.90 -> 36.10", names)).toBe("Placa: 35,90 → 36,10");
-  expect(historyReason("2 kits em 2026-12-11", names)).toBe("2 kits em 11/12/2026");
-  // Revalidação R2AN02: um kit no singular, na venda e na separação canceladas.
-  expect(historyReason("1 kits em 2026-12-11", names)).toBe("1 kit em 11/12/2026");
-  expect(historyReason("1 kits", names)).toBe("1 kit");
-  expect(historyReason("11 kits", names)).toBe("11 kits");
+  expect(historyReason("2 kits em 2026-12-11", names)).toBe("2 unidades em 11/12/2026");
+  // Revalidação R2AN02: uma unidade no singular, na venda e na separação canceladas; o registro antigo diz "kits".
+  expect(historyReason("1 kits em 2026-12-11", names)).toBe("1 unidade em 11/12/2026");
+  expect(historyReason("1 kits", names)).toBe("1 unidade");
+  expect(historyReason("11 kits", names)).toBe("11 unidades");
+  expect(historyReason("1 unidades em 2026-12-11", names)).toBe("1 unidade em 11/12/2026");
+  expect(historyReason("11 unidades", names)).toBe("11 unidades");
   expect(historyReason("OS 10", names)).toBe("OS-0010");
   expect(historyReason("OS 8: RC-Fim do lote de placas", names)).toBe("OS-0008: RC-Fim do lote de placas");
   expect(historyTarget(`eduk/${product}/5->6`, names)).toBe("5 → 6");

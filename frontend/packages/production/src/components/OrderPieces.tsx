@@ -6,8 +6,8 @@ import { perUnit, stepName, type Order } from "../domain/order";
 
 /**
  * Roteiro impresso com coluna de assinatura por peça e a lista de peças da tela. O roteiro do produto vem depois das
- * peças, com o nome do produto e um por kit (na OS de intermediário, por unidade do intermediário). Na OS do kit de produtos
- * (ADR 0028), os produtos do kit, sem roteiro, ficam no lugar das peças.
+ * peças, com o nome do produto e um por unidade (na OS de intermediário, por unidade do intermediário). Na OS do kit de
+ * produtos (ADR 0028), os produtos do kit, sem roteiro, ficam no lugar das peças.
  */
 export function OrderPieces({ order }: Readonly<{ order: Order }>) {
   const productSteps = order.productSteps ?? [];

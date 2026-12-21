@@ -38,7 +38,7 @@ test("salva a comissão na própria linha e leva o preço negociado ao rascunho 
   await page.getByRole("button", { name: "Custos e preços", exact: true }).click();
   await page.getByLabel("Produto e versão").selectOption(productId + "|1");
   await page.getByLabel("R$/hora em Montagem").fill("0");
-  await page.getByLabel("Serviço externo por kit (R$)").fill("6.16");
+  await page.getByLabel("Serviço externo por unidade (R$)").fill("6.16");
   await page.getByRole("button", { name: "Calcular custo" }).click();
   await expect(page.getByText("R$ 6,16", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Preços por canal" }).click();

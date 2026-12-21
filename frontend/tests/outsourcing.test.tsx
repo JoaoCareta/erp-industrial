@@ -85,16 +85,16 @@ test("o lote de 1 kit diz cada número no singular", async () => {
     return path === "outsourcing" ? { items: [lot], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
-  expect(await screen.findByText("Registrar retorno ou perda · 1 kit com o terceiro")).toBeTruthy();
+  expect(await screen.findByText("Registrar retorno ou perda · 1 produto com o terceiro")).toBeTruthy();
   const delivered = screen.getAllByText("Entregue").map((dt) => dt.nextElementSibling?.textContent);
-  expect(delivered).toEqual(["1 kit", "1 kit"]);
-  expect(screen.getByText("1 kit · 1 perda")).toBeTruthy();
+  expect(delivered).toEqual(["1 produto", "1 produto"]);
+  expect(screen.getByText("1 produto · 1 perda")).toBeTruthy();
   expect(
     screen
       .getByText(/· Reposição$/)
       .closest("li")
       ?.querySelector("strong")?.textContent,
-  ).toBe("1 kit");
+  ).toBe("1 produto");
 });
 
 test("a busca sem resultado diz que nenhum lote foi encontrado, mesmo com um lote aberto", async () => {
@@ -133,7 +133,7 @@ test("o retorno antes do envio ou acima do que está com o terceiro é recusado 
   expect(screen.getByText("A data do retorno não pode ser anterior à data do envio (02/12/2026).")).toBeTruthy();
   expect(date.getAttribute("aria-invalid")).toBe("true");
   await send("2026-12-05", "1", "1");
-  expect(screen.getByText("Devolvidas e perdas passam do que está com o terceiro: até 1 kit.")).toBeTruthy();
+  expect(screen.getByText("Devolvidas e perdas passam do que está com o terceiro: até 1 produto.")).toBeTruthy();
   expect(screen.getByLabelText("Devolvidas").getAttribute("aria-invalid")).toBe("true");
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
@@ -180,7 +180,7 @@ test("o complemento acima das perdas a repor diz o limite e marca o campo, sem a
     fireEvent.change(screen.getByLabelText("Motivo do complemento"), { target: { value: "Quebra" } });
     fireEvent.click(screen.getByRole("button", { name: "Registrar complemento", hidden: true }));
   });
-  expect(screen.getByText("O complemento passa das perdas a repor: até 1 kit.")).toBeTruthy();
+  expect(screen.getByText("O complemento passa das perdas a repor: até 1 produto.")).toBeTruthy();
   expect(quantity.getAttribute("aria-invalid")).toBe("true");
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
@@ -267,8 +267,8 @@ test("encerrar com a perda: confirma dizendo o valor das devolvidas e envia o en
   const api = closing(withLoss);
   fireEvent.click(await screen.findByRole("button", { name: "Encerrar com a perda" }));
   expect(screen.getByRole("heading", { name: "Encerrar o lote 1 com a perda?", hidden: true })).toBeTruthy();
-  expect(screen.getByText(/O lote será liberado pelo que voltou: 4 kits · R\$ 3,20\./)).toBeTruthy();
-  expect(screen.getByText(/Não voltou 1 kit, e a reposição não virá/)).toBeTruthy();
+  expect(screen.getByText(/O lote será liberado pelo que voltou: 4 produtos · R\$ 3,20\./)).toBeTruthy();
+  expect(screen.getByText(/Não voltou 1 produto, e a reposição não virá/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Manter lote aberto", hidden: true }));
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
   fireEvent.click(screen.getByRole("button", { name: "Encerrar com a perda" }));

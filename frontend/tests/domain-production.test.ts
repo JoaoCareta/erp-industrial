@@ -200,8 +200,8 @@ describe("ordem de produção", () => {
     expect(statusLabels).toEqual({ draft: "Rascunho", released: "Liberada", closed: "Encerrada" });
     expect(lotUnit({ output: { unitCode: "kg" }, partial: true })).toBe("kg");
     expect(lotUnit({ output: null, partial: true })).toBe("unidades");
-    expect(lotUnit({})).toBe("kits");
-    expect(lotUnit({ quantity: 1 })).toBe("kit");
+    expect(lotUnit({})).toBe("unidades");
+    expect(lotUnit({ quantity: 1 })).toBe("unidade");
     expect(lotUnit({ quantity: 1, partial: true })).toBe("unidade");
     expect(lotUnit({ quantity: 1, output: { unitCode: "kg" } })).toBe("kg");
   });
@@ -695,9 +695,9 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
    */
   test("o aviso do estorno do roteiro do produto diz kits e só cita o consumo que houve", () => {
     const report = { pieceIndex: 1, stepIndex: 0, quantity: 10, consumption: [] };
-    expect(reversalText(report, true, false)).toBe("O estorno devolve 10 kits à etapa.");
-    expect(reversalText({ ...report, quantity: 0, lost: 1 }, true, false)).toBe("O estorno devolve 1 kit à etapa.");
-    expect(reversalText(report, true)).toBe("O estorno devolve 10 kits à etapa e o consumo ao estoque.");
+    expect(reversalText(report, true, false)).toBe("O estorno devolve 10 unidades à etapa.");
+    expect(reversalText({ ...report, quantity: 0, lost: 1 }, true, false)).toBe("O estorno devolve 1 unidade à etapa.");
+    expect(reversalText(report, true)).toBe("O estorno devolve 10 unidades à etapa e o consumo ao estoque.");
     const pieces = { ...report, quantity: 20 };
     expect(reversalText(pieces, false, false)).toBe("O estorno devolve 20 peças à etapa.");
     expect(reversalText({ ...pieces, excess: 20 }, false, false)).toBe(
@@ -777,9 +777,9 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
   test("o cartão do kit em Concluído diz kits concluídos", () => {
     const done = card("0", "0", true);
     const kit = { ...done, piece: { ...done.piece, product: true }, step: { ...done.step, completed: "19" } };
-    expect(cardCount(kit)).toBe("19 kits concluídos");
-    expect(cardCount({ ...kit, step: { ...kit.step, completed: "1" } })).toBe("1 kit concluído");
-    expect(cardCount({ ...kit, step: { ...kit.step, completed: "1000" } })).toBe("1.000 kits concluídos");
+    expect(cardCount(kit)).toBe("19 unidades concluídas");
+    expect(cardCount({ ...kit, step: { ...kit.step, completed: "1" } })).toBe("1 unidade concluída");
+    expect(cardCount({ ...kit, step: { ...kit.step, completed: "1000" } })).toBe("1.000 unidades concluídas");
     expect(cardCount({ ...done, step: { ...done.step, completed: "19" } })).toBe("19 concluídas");
   });
 
@@ -819,13 +819,13 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
   /** Dia na fábrica, A2-22: o apontamento do roteiro do produto conta kits, não peças. */
   test("o apontamento do roteiro do produto diz kits", () => {
     const pending = { pieceIndex: 1, stepIndex: 0, consumption: [] };
-    expect(pendingCounts({ ...pending, quantity: 10 }, true)).toBe("10 kits");
-    expect(pendingCounts({ ...pending, quantity: 1 }, true)).toBe("1 kit");
-    expect(pendingCounts({ ...pending, quantity: 9, lost: 1 }, true)).toBe("9 kits · 1 perdido");
-    expect(pendingCounts({ ...pending, quantity: 8, lost: 2 }, true)).toBe("8 kits · 2 perdidos");
+    expect(pendingCounts({ ...pending, quantity: 10 }, true)).toBe("10 unidades");
+    expect(pendingCounts({ ...pending, quantity: 1 }, true)).toBe("1 unidade");
+    expect(pendingCounts({ ...pending, quantity: 9, lost: 1 }, true)).toBe("9 unidades · 1 perdida");
+    expect(pendingCounts({ ...pending, quantity: 8, lost: 2 }, true)).toBe("8 unidades · 2 perdidas");
     const product = { stepIndex: 0, name: "Montagem", available: "10", completed: "0", kits: true };
     expect(splitReport(product, null, 0, 0)).toBe(
-      "Informe kits concluídos ou perdidos como quantidade inteira, somando até 10 (saldo da etapa).",
+      "Informe unidades concluídas ou perdidas como quantidade inteira, somando até 10 (saldo da etapa).",
     );
   });
 

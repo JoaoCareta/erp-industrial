@@ -118,7 +118,7 @@ class SeparationService(
         if (!row.cancelled) {
             route.requireCancellable(plant, id, key)
             assembly.cancel(plant, id, key, actor)
-            audit.record(actor, AuditedOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} kits")
+            audit.record(actor, AuditedOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} unidades")
             events.publishEvent(SeparationCancelled(plant, id))
         }
         return row.copy(cancelled = true)

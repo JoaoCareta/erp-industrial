@@ -122,7 +122,7 @@ test("painel com acesso parcial abre a compra histórica e distingue uma entrega
         rows: [
           {
             partner: "Oficina",
-            unit: "kit",
+            unit: "produto",
             openLots: 1,
             pending: 1,
             lots: [{ shipmentId: "lote", lotNumber: 2, orderNumber: 9, quantity: 1, pending: 1 }],
@@ -147,11 +147,11 @@ test("painel com acesso parcial abre a compra histórica e distingue uma entrega
   });
   const capacity = await screen.findByRole("region", { name: "Capacidade de montagem" });
   const firstSheet = within(await within(capacity).findByRole("group", { name: "Kit · V1" }));
-  expect(firstSheet.getByText("0 kits")).toBeTruthy();
+  expect(firstSheet.getByText("0 unidades")).toBeTruthy();
   expect(firstSheet.getByRole("heading", { name: "Componentes limitantes · 0" })).toBeTruthy();
   expect(firstSheet.queryByRole("list")).toBeNull();
   const nextSheet = within(capacity).getByRole("group", { name: "Kit · V2" });
-  expect(within(nextSheet).getByText("1 kit")).toBeTruthy();
+  expect(within(nextSheet).getByText("1 unidade")).toBeTruthy();
   expect(within(nextSheet).getByRole("heading", { name: "Componentes limitantes · 6" })).toBeTruthy();
   const tags = within(nextSheet).getAllByRole("listitem");
   expect(tags.map((tag) => [tag.textContent, tag.getAttribute("data-color")])).toEqual([
@@ -167,8 +167,8 @@ test("painel com acesso parcial abre a compra histórica e distingue uma entrega
   fireEvent.click(within(nextSheet).getByRole("button", { name: "Kit · V2" }));
   expect(open).toHaveBeenCalledWith({ page: "planning", productId: "kit", version: 2 });
   const services = screen.getByRole("region", { name: "Serviços de terceiros" });
-  expect(within(services).getByText("1 de 1 kit a entregar")).toBeTruthy();
-  expect(within(services).getByRole("cell", { name: "1 kit" })).toBeTruthy();
+  expect(within(services).getByText("1 de 1 produto a entregar")).toBeTruthy();
+  expect(within(services).getByRole("cell", { name: "1 produto" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Abrir compra", hidden: true }));
   expect(open).toHaveBeenCalledWith({ page: "purchases", purchaseId: "old-purchase" });
   expect(screen.queryByRole("heading", { name: "Gestão" })).toBeNull();

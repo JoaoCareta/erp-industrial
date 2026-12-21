@@ -47,16 +47,16 @@ function Calculated({ preview }: Readonly<{ preview: Preview }>) {
   ]);
   return (
     <>
-      <section className="unit-cost" aria-label="Materiais do kit (calculado)">
-        <h4>Materiais do kit (calculado)</h4>
+      <section className="unit-cost" aria-label="Materiais do produto (calculado)">
+        <h4>Materiais do produto (calculado)</h4>
         {preview.pending.length > 0 && (
           <p>Fora da conta até publicar a ficha da peça: {list.format(preview.pending)}.</p>
         )}
-        <Table head={["Material", "Por kit"]} rows={materials} />
+        <Table head={["Material", "Por unidade"]} rows={materials} />
       </section>
       <section className="unit-cost" aria-label="Minutos por etapa (calculado)">
         <h4>Minutos por etapa (calculado)</h4>
-        <Table head={["Etapa", "Minutos por kit"]} rows={stages} />
+        <Table head={["Etapa", "Minutos por unidade"]} rows={stages} />
       </section>
     </>
   );
@@ -66,17 +66,17 @@ function Calculated({ preview }: Readonly<{ preview: Preview }>) {
 type Props = { path: string; revision?: number; children?: React.ReactNode };
 
 /**
- * O calculado do kit (composição, 4.8) do rascunho salvo ou da versão publicada: os materiais com as seis casas que a OS
- * reservaria e os minutos por etapa, das peças pela ficha publicada delas e dos itens diretos. Só leitura. O custo do kit
- * ([children]) só aparece com todas as peças publicadas: com alguma pendente o servidor o recusa, e a falta já está citada
- * no calculado.
+ * O calculado do produto (composição, 4.8) do rascunho salvo ou da versão publicada: os materiais com as seis casas que
+ * a OS reservaria e os minutos por etapa, das peças pela ficha publicada delas e dos itens diretos. Só leitura. O custo
+ * do produto ([children]) só aparece com todas as peças publicadas: com alguma pendente o servidor o recusa, e a falta
+ * já está citada no calculado.
  */
 export function KitPreview({ path, revision, children }: Readonly<Props>) {
   const api = useApi();
   const result = useRead<Preview>(api, path, revision);
   const value = result.value;
-  if (value === "error") return <ReadError retry={result.reload} message="Não foi possível calcular o kit." />;
-  if (value === null) return <StatusLine>Calculando o kit…</StatusLine>;
+  if (value === "error") return <ReadError retry={result.reload} message="Não foi possível calcular o produto." />;
+  if (value === null) return <StatusLine>Calculando o produto…</StatusLine>;
   return (
     <>
       <Calculated preview={value} />

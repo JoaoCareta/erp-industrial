@@ -8,10 +8,9 @@ import { STOCK_READ_ERROR, type ProductBalance, type StockItem } from "../domain
 import { RelatedItems, StockSummary } from "./StockSummary";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
-const kits = (amount: number) => display(String(amount), amount === 1 ? "kit" : "kits");
-const units = (amount: number) => display(String(amount), amount === 1 ? "unidade" : "unidades");
+const kits = (amount: number) => display(String(amount), amount === 1 ? "unidade" : "unidades");
 
-/** Saldo do produto acabado em kits; produtos não recebem lançamentos nesta tela. */
+/** Saldo do produto acabado em unidades; produtos não recebem lançamentos nesta tela. */
 export function ProductStock({ item }: Readonly<{ item: StockItem }>) {
   const stock = useRead<ProductBalance>(useApi(), stockPaths.product(item.id));
   if (!stock.value) return <StatusLine>Consultando saldo…</StatusLine>;
@@ -27,8 +26,8 @@ export function ProductStock({ item }: Readonly<{ item: StockItem }>) {
         available={kits(available)}
       />
       {disputed > 0 && <p>{kits(disputed)} em disputa por recontagem.</p>}
-      {bundleSeparated > 0 && <p>Separados para kit: {units(bundleSeparated)}.</p>}
-      {bundleUsed > 0 && <p>Usados em kits: {units(bundleUsed)}.</p>}
+      {bundleSeparated > 0 && <p>Separados para kit: {kits(bundleSeparated)}.</p>}
+      {bundleUsed > 0 && <p>Usados em kits: {kits(bundleUsed)}.</p>}
       <RelatedItems category="product" items={subproducts} />
     </div>
   );

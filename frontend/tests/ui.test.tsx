@@ -255,13 +255,13 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await click("Fechar cadastros");
   await click("Remover peça");
   await click("Adicionar item");
-  field("Peça do kit", "part");
+  field("Peça do produto", "part");
   await click("part · part");
   await click("Cadastrar peça");
   await click("Fechar cadastros");
   const line = (name: string) => within(screen.getByRole("group", { name }));
   const perKit = (name: string, value?: string) => {
-    const input = line(name).getByLabelText<HTMLInputElement>("Quantidade por kit");
+    const input = line(name).getByLabelText<HTMLInputElement>("Quantidade por unidade");
     if (value !== undefined) fireEvent.change(input, { target: { value } });
     return input.value;
   };
@@ -298,7 +298,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await act(async () => {
     field("Produto pai", "second-product");
   });
-  field("Peça do kit", "part");
+  field("Peça do produto", "part");
   await click("part · part");
   perKit("Peça 1", "4");
   await click("Publicar ficha");
@@ -321,7 +321,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   field("Código", "P2");
   field("Descrição", "Kit novo");
   await click("Salvar cadastro");
-  expect(screen.getByLabelText("Peça do kit")).toBeTruthy();
+  expect(screen.getByLabelText("Peça do produto")).toBeTruthy();
 });
 test("inicialização OIDC, renovação e saída", async () => {
   const init = vi.fn().mockResolvedValue(true),

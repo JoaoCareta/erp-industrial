@@ -62,7 +62,10 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
         // A publicação devolve o número da versão publicada.
         return (path.endsWith("/publication") ? 2 : { id: "draft", revision: 1 }) as T;
       }
-      return (reads[path] ?? []) as T;
+      // A leitura que o teste quer falhar vem como Error.
+      const read = reads[path];
+      if (read instanceof Error) throw read;
+      return (read ?? []) as T;
     },
   });
   await within(screen.getByLabelText("Produto pai")).findByRole("option", { name: "Kit" });
@@ -79,7 +82,7 @@ test("adiciona o item ao fim da composição mista e permite trocar seu tipo no 
   const types = () => screen.getAllByLabelText<HTMLSelectElement>("Tipo de item");
   expect(types().map((select) => select.value)).toEqual(["material", "part"]);
   expect(document.activeElement).toBe(types()[1]);
-  change("Peça do kit", "busca de peça");
+  change("Peça do produto", "busca de peça");
   fireEvent.click(button("Adicionar item"));
   fireEvent.change(types()[1], { target: { value: "material" } });
   expect(types().map((select) => select.value)).toEqual(["material", "material", "part"]);
@@ -129,7 +132,7 @@ test("classifica um material já cadastrado como subproduto", async () => {
 
 test("cancelar Novo fecha o cadastro e mantém as alterações da composição", async () => {
   const write = await openProduct();
-  change("Quantidade por kit", "8");
+  change("Quantidade por unidade", "8");
   fireEvent.click(button("Novo"));
   change("Código", "ACIDENTAL");
   fireEvent.click(button("Cancelar cadastro"));
@@ -142,13 +145,13 @@ test("cancelar Novo fecha o cadastro e mantém as alterações da composição",
 
 test("cancelar a composição volta à publicação e preserva somente o rascunho salvo", async () => {
   const write = await openProduct();
-  change("Quantidade por kit", "8");
+  change("Quantidade por unidade", "8");
   fireEvent.click(button("Cancelar edição"));
   expect(screen.getByText("Madeira · 2 PL")).toBeTruthy();
   expect(write).not.toHaveBeenCalled();
   fireEvent.click(button("Editar composição"));
   expect(screen.getByDisplayValue("2")).toBeTruthy();
-  change("Quantidade por kit", "3");
+  change("Quantidade por unidade", "3");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -162,7 +165,7 @@ test("cancelar a composição volta à publicação e preserva somente o rascunh
   expect(screen.getByText("Madeira · 2 PL")).toBeTruthy();
   fireEvent.click(button("Retomar rascunho"));
   expect(screen.getByDisplayValue("3")).toBeTruthy();
-  expect(screen.queryByLabelText("Peça do kit")).toBeNull();
+  expect(screen.queryByLabelText("Peça do produto")).toBeNull();
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -171,12 +174,12 @@ test("cancelar a composição volta à publicação e preserva somente o rascunh
 
 test("cancelar a primeira composição permite recomeçar no mesmo produto", async () => {
   const write = await openProduct(false);
-  change("Quantidade por kit", "8");
+  change("Quantidade por unidade", "8");
   fireEvent.click(button("Cancelar edição"));
-  expect(screen.queryByLabelText("Peça do kit")).toBeNull();
+  expect(screen.queryByLabelText("Peça do produto")).toBeNull();
   expect(screen.getByLabelText<HTMLSelectElement>("Produto pai").value).toBe("kit");
   fireEvent.click(button("Criar composição"));
-  expect(screen.getByLabelText<HTMLInputElement>("Quantidade por kit").value).toBe("1");
+  expect(screen.getByLabelText<HTMLInputElement>("Quantidade por unidade").value).toBe("1");
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -245,16 +248,16 @@ test("a peça nova leva só a peça e a quantidade por kit; a linha antiga sem e
   fireEvent.click(button("Adicionar item"));
   const added = within(screen.getByRole("group", { name: "Peça 2" }));
   expect(added.queryByLabelText("Nova etapa")).toBeNull();
-  fireEvent.change(added.getByLabelText("Peça do kit"), { target: { value: "tel" } });
+  fireEvent.change(added.getByLabelText("Peça do produto"), { target: { value: "tel" } });
   fireEvent.click(added.getByRole("button", { name: "TEL · Telhado" }));
-  fireEvent.change(added.getByLabelText("Quantidade por kit"), { target: { value: "3" } });
+  fireEvent.change(added.getByLabelText("Quantidade por unidade"), { target: { value: "3" } });
   const old = within(screen.getByRole("group", { name: "Peça 1" }));
   expect(old.getByLabelText("Nova etapa")).toBeTruthy();
   fireEvent.click(card("corte").getByRole("button", { name: "Excluir etapa" }));
   expect(old.queryByLabelText("Nova etapa")).toBeNull();
   const direct = within(screen.getByRole("group", { name: "Item direto 1" }));
   expect(direct.getByLabelText<HTMLInputElement>("Item direto").value).toBe("MDF · Madeira");
-  expect(direct.getByLabelText<HTMLInputElement>("Quantidade por kit").value).toBe("2");
+  expect(direct.getByLabelText<HTMLInputElement>("Quantidade por unidade").value).toBe("2");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -300,31 +303,31 @@ test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o cu
     },
     "costs/items/kit?method=average&draft=draft": { cost },
   });
-  expect(screen.queryByRole("region", { name: "Materiais do kit (calculado)" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Materiais do produto (calculado)" })).toBeNull();
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
-  const materials = within(await screen.findByRole("region", { name: "Materiais do kit (calculado)" }));
+  const materials = within(await screen.findByRole("region", { name: "Materiais do produto (calculado)" }));
   expect(materials.getAllByRole("row").map((row) => row.textContent)).toEqual([
-    "MaterialPor kit",
+    "MaterialPor unidade",
     "CX · Caixa1 CX",
     "PBP · Placa branca pintada0,071119 PL",
   ]);
   const minutes = within(screen.getByRole("region", { name: "Minutos por etapa (calculado)" }));
   expect(minutes.getAllByRole("row").map((row) => row.textContent)).toEqual([
-    "EtapaMinutos por kit",
+    "EtapaMinutos por unidade",
     "Corte Laser0,3 min",
     "Montagem2 min",
   ]);
-  const kit = within(screen.getByRole("region", { name: "Custo do kit" }));
-  expect(kit.getByRole("heading", { name: "Custo do kit" })).toBeTruthy();
+  const kit = within(screen.getByRole("region", { name: "Custo do produto" }));
+  expect(kit.getByRole("heading", { name: "Custo do produto" })).toBeTruthy();
   expect(kit.getAllByRole("row").map((row) => row.textContent)).toEqual([
-    "ItemPor kitCusto unitárioValor",
+    "ItemPor unidadeCusto unitárioValor",
     "Chalé A Branca1R$\u00a01,34R$\u00a01,34",
     "Caixa1 CXR$\u00a02,00R$\u00a02,00",
     "Corte Laser0,1 minR$\u00a060,00/hR$\u00a00,10",
   ]);
-  const sums = ["Materiais", "Mão de obra", "Total por kit"].map(
+  const sums = ["Materiais", "Mão de obra", "Total por unidade"].map(
     (name) => kit.getByText(name).nextSibling?.textContent,
   );
   expect(sums).toEqual(["R$\u00a03,34", "R$\u00a00,10", "R$\u00a03,44"]);
@@ -341,9 +344,9 @@ test("com peça sem ficha publicada, o custo do kit fica fora da tela até publi
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
-  const materials = within(await screen.findByRole("region", { name: "Materiais do kit (calculado)" }));
+  const materials = within(await screen.findByRole("region", { name: "Materiais do produto (calculado)" }));
   expect(materials.getByText("Fora da conta até publicar a ficha da peça: Casinha e Telhado.")).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "Custo do kit" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Custo do produto" })).toBeNull();
 });
 
 test("os cartões do roteiro, empilhados, sobem e descem pelas setas ↑ e ↓, e a dica diz quais setas", async () => {
@@ -376,10 +379,10 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e grava o cort
   fireEvent.keyDown(paint, { key: "ArrowRight" });
   fireEvent.keyDown(cut, { key: "ArrowLeft" });
   expect(stepNames()).toEqual(["corte", "Pintura"]);
-  expect(card("corte").getByText("Tempo de corte · Tempo · 3 min a cada 4 kits")).toBeTruthy();
+  expect(card("corte").getByText("Tempo de corte · Tempo · 3 min a cada 4 unidades")).toBeTruthy();
   expect(
     piece().getByText(
-      "Ao mudar a quantidade por kit, o tempo “a cada” se refaz; os outros tempos são por kit: confira-os.",
+      "Ao mudar a quantidade por unidade, o tempo “a cada” se refaz; os outros tempos são por unidade: confira-os.",
     ),
   ).toBeTruthy();
   fireEvent.change(card("Pintura").getByLabelText("Secagem (min)"), { target: { value: "3" } });
@@ -402,18 +405,18 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e grava o cort
 test("mudar a quantidade por kit da linha antiga refaz o ciclo com as mesmas peças, sem acumular o que se digita", async () => {
   await openProduct(true, routed.slice(0, 1));
   const cycleAt = (quantity: string) => {
-    fireEvent.change(piece().getByLabelText("Quantidade por kit"), { target: { value: quantity } });
+    fireEvent.change(piece().getByLabelText("Quantidade por unidade"), { target: { value: quantity } });
     return card("corte").getByText(/^Tempo de corte · Tempo/).textContent;
   };
-  expect(cycleAt("")).toBe("Tempo de corte · Tempo · 3 min a cada 4 kits");
-  expect(cycleAt("4")).toBe("Tempo de corte · Tempo · 3 min a cada 2 kits");
+  expect(cycleAt("")).toBe("Tempo de corte · Tempo · 3 min a cada 4 unidades");
+  expect(cycleAt("4")).toBe("Tempo de corte · Tempo · 3 min a cada 2 unidades");
   // 8 peças por ciclo não dividem por 3: os minutos é que se multiplicam.
-  expect(cycleAt("3")).toBe("Tempo de corte · Tempo · 9 min a cada 8 kits");
-  expect(cycleAt("2")).toBe("Tempo de corte · Tempo · 3 min a cada 4 kits");
+  expect(cycleAt("3")).toBe("Tempo de corte · Tempo · 9 min a cada 8 unidades");
+  expect(cycleAt("2")).toBe("Tempo de corte · Tempo · 3 min a cada 4 unidades");
   // Mexer no roteiro vale dali em diante: o ciclo de 3 por kit, já digitado, é o ponto de partida.
   cycleAt("4");
   fireEvent.click(piece().getByRole("checkbox", { name: "Pintura" }));
-  expect(cycleAt("1")).toBe("Tempo de corte · Tempo · 3 min a cada 8 kits");
+  expect(cycleAt("1")).toBe("Tempo de corte · Tempo · 3 min a cada 8 unidades");
 });
 
 /**
@@ -479,7 +482,7 @@ test("o cartão mostra os campos do setor da etapa e envia só os preenchidos no
   fireEvent.change(paint().getByLabelText("Tinta azul"), { target: { value: " " } });
   expect(paint().queryByText("PL")).toBeNull();
   chooseInk();
-  fireEvent.change(paint().getByLabelText("Quantidade de Tinta azul por kit"), { target: { value: "0.5" } });
+  fireEvent.change(paint().getByLabelText("Quantidade de Tinta azul por unidade"), { target: { value: "0.5" } });
   expect(paint().getByText("PL")).toBeTruthy();
   fireEvent.change(paint().getByLabelText("Cor"), { target: { value: "Verde" } });
   fireEvent.change(paint().getByLabelText("Cor"), { target: { value: "" } });
@@ -539,10 +542,10 @@ test("o corte antigo entra nos campos que o setor tem e o parâmetro que ele nã
   for (const text of [
     "Velho · Informativo · 5,00",
     "Furos · Número · 3",
-    "Espera · Tempo · 1,5 min por kit",
-    "Forno · Tempo · 30 min a cada 200 kits",
-    "Cola · Material · Madeira · 0,0037 PL por kit",
-    "Fita · Material · material · 1 por kit",
+    "Espera · Tempo · 1,5 min por unidade",
+    "Forno · Tempo · 30 min a cada 200 unidades",
+    "Cola · Material · Madeira · 0,0037 PL por unidade",
+    "Fita · Material · material · 1 por unidade",
   ])
     expect(plate().getByText(text)).toBeTruthy();
   expect(plate().getByText(/O setor Laser não tem estes parâmetros/)).toBeTruthy();
@@ -551,7 +554,7 @@ test("o corte antigo entra nos campos que o setor tem e o parâmetro que ele nã
   const sector = (value: string) => fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value } });
   sector("laser");
   expect(card("corte").getByLabelText<HTMLInputElement>("Tempo de corte (min)").value).toBe("3");
-  expect(card("corte").getByLabelText<HTMLInputElement>("Tempo de corte a cada (kits)").value).toBe("4");
+  expect(card("corte").getByLabelText<HTMLInputElement>("Tempo de corte a cada (unidades)").value).toBe("4");
   expect(card("corte").queryByText("Fora do setor")).toBeNull();
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
@@ -613,7 +616,7 @@ test("o setor gravado fora da lista aparece no cartão como está no estado", as
 
 test("a quantidade por kit da peça é inteira: esvazia, não põe zero à esquerda e nunca troca o que se digitou", async () => {
   const write = await openProduct(true, [{ partId: "casa", quantity: 2, steps: [] }]);
-  const quantity = () => piece().getByLabelText<HTMLInputElement>("Quantidade por kit");
+  const quantity = () => piece().getByLabelText<HTMLInputElement>("Quantidade por unidade");
   const type = (value: string) => fireEvent.change(quantity(), { target: { value } });
   type("");
   expect(quantity().value).toBe("");
@@ -645,7 +648,7 @@ test("a quantidade por kit da peça é inteira: esvazia, não põe zero à esque
 
 test("a quantidade por kit da peça tem o teto do servidor: acima de 100.000 fica marcada, com o teto no aviso, e nada sai", async () => {
   const write = await openProduct(true, [{ partId: "casa", quantity: 2, steps: [] }]);
-  const quantity = () => piece().getByLabelText<HTMLInputElement>("Quantidade por kit");
+  const quantity = () => piece().getByLabelText<HTMLInputElement>("Quantidade por unidade");
   for (const typed of ["99999999999999999999", "2147483648", "100001"]) {
     fireEvent.change(quantity(), { target: { value: typed } });
     expect(quantity().value).toBe(typed);
@@ -670,12 +673,12 @@ test("a quantidade por kit da peça tem o teto do servidor: acima de 100.000 fic
 
 test("salvar o rascunho e publicar a ficha confirmam na tela, e a confirmação some ao voltar a editar", async () => {
   await openProduct();
-  change("Quantidade por kit", "3");
+  change("Quantidade por unidade", "3");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
   expect(screen.getByText("Rascunho salvo.")).toBeTruthy();
-  change("Quantidade por kit", "4");
+  change("Quantidade por unidade", "4");
   expect(screen.queryByText("Rascunho salvo.")).toBeNull();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
@@ -702,11 +705,17 @@ test("a versão publicada mostra os materiais do kit que vêm das fichas das pe�
     "costs/items/kit?method=average": { cost },
   });
   fireEvent.click(button("Cancelar edição"));
-  const materials = within(await screen.findByRole("region", { name: "Materiais do kit (calculado)" }));
+  const materials = within(await screen.findByRole("region", { name: "Materiais do produto (calculado)" }));
   expect(materials.getAllByRole("row").map((row) => row.textContent)).toEqual([
-    "MaterialPor kit",
+    "MaterialPor unidade",
     "PBP · Placa branca pintada0,75 PL",
   ]);
-  const kit = within(await screen.findByRole("region", { name: "Custo do kit" }));
-  expect(kit.getByText("Total por kit").nextSibling?.textContent).toBe("R$ 3,00");
+  const kit = within(await screen.findByRole("region", { name: "Custo do produto" }));
+  expect(kit.getByText("Total por unidade").nextSibling?.textContent).toBe("R$ 3,00");
+});
+
+test("o calculado do produto que não chega avisa que não foi possível calcular", async () => {
+  await openProduct(true, [], { "products/kit/versions/1/preview": new Error("sem resposta") });
+  fireEvent.click(button("Cancelar edição"));
+  expect(await screen.findByText("Não foi possível calcular o produto.")).toBeTruthy();
 });

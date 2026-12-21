@@ -9,7 +9,7 @@ import { plant, prepareVillage, productName } from "./village";
 /** O planejamento por ciclo do corte da Vila para o lote de 150 kits, aberto na ficha publicada do produto escolhido. */
 async function checkCycleLoad(page: Page) {
   await page.getByText("Planejamento por ciclo", { exact: true }).click();
-  await page.getByLabel("Quantidade de kits").fill("150");
+  await page.getByLabel("Quantidade de unidades").fill("150");
   const load = page.getByRole("table", { name: "Corte Laser · carga por ciclo da ficha publicada" });
   // Names follow the selected red variant in Estrutura Roteiros. The expected numbers
   // come from Planejamento Laser PCP C7:C17, E7:E17 and I7:I17 for the 150-kit lot.
@@ -53,7 +53,7 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await button("Nova OS").click();
   await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
   await page.getByRole("combobox", { name: "Versão da ficha", exact: true }).selectOption("1");
-  await page.getByLabel("Quantidade de kits").fill("150");
+  await page.getByLabel("Quantidade de unidades").fill("150");
   const create = page.waitForResponse(
     (res) => res.request().method() === "PUT" && res.url().includes("/production-orders/"),
   );
@@ -160,7 +160,7 @@ test("o planejamento por ciclo da Vila feita pelas fichas das peças lê o corte
   const { productId } = await prepareVillage(page.request, authorization, true);
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
   await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
-  const route = "Chalé A Branca · 1 por kit · Corte Laser → Limpeza → Emb. Parcial · ficha da peça V1";
+  const route = "Chalé A Branca · 1 por unidade · Corte Laser → Limpeza → Emb. Parcial · ficha da peça V1";
   await expect(page.getByText(route, { exact: true })).toBeVisible();
   await checkCycleLoad(page);
 });
@@ -298,11 +298,11 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await finishRouting(page.request, headers.authorization, path);
   await page.getByRole("button", { name: "Ordens de produção", exact: true }).click();
   await page.getByRole("button", { name: new RegExp("OS-" + String(order.number).padStart(4, "0")) }).click();
-  await page.getByRole("button", { name: "Conferir kits" }).click();
+  await page.getByRole("button", { name: "Conferir produtos" }).click();
   await expect(page.locator("form.order-confirm")).not.toHaveCSS("animation-name", "none");
-  await page.getByRole("spinbutton", { name: "Kits conferidos", exact: true }).fill("30");
+  await page.getByRole("spinbutton", { name: "Unidades conferidas", exact: true }).fill("30");
   await page.getByRole("button", { name: "Confirmar entrada" }).click();
-  await expect(page.getByRole("status")).toContainText("Entrada confirmada de 30 kits");
+  await expect(page.getByRole("status")).toContainText("Entrada confirmada de 30 unidades");
   await expect(page.getByText("Liberada", { exact: true })).toBeVisible();
   expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toEqual({
     received: 30,
@@ -335,7 +335,7 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await sale.getByRole("button").click();
   const details = page.getByRole("region", { name: "Venda selecionada" });
   await details.getByLabel("Data da expedição").fill("2026-11-27");
-  await details.getByLabel("Kits a expedir").fill("10");
+  await details.getByLabel("Unidades a expedir").fill("10");
   await details.getByRole("button", { name: "Registrar expedição" }).click();
   await expect(details.getByRole("heading")).toContainText("Expedida");
   await button("Ordens de produção").click();
@@ -346,7 +346,7 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await page.getByLabel("Motivo da correção").fill("Conferência física");
   await expect(page.getByText(/Saldo projetado: 18/)).toBeVisible();
   await button("Confirmar correção").click();
-  await expect(page.getByText("18 kits", { exact: true })).toBeVisible();
+  await expect(page.getByText("18 unidades", { exact: true })).toBeVisible();
   await page.getByText("Encerrar OS", { exact: true }).click();
   await page.getByLabel("Motivo do encerramento").fill("Fim do lote");
   await button("Confirmar encerramento").click();
@@ -418,11 +418,11 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await expect(card("Montagem")).toHaveCount(0);
   await expect(card("Limpeza (produto)")).toContainText("10 disponíveis");
   await card("Limpeza (produto)").click();
-  await expect(page.getByText("Kits no lote", { exact: true })).toBeVisible();
+  await expect(page.getByText("Unidades no lote", { exact: true })).toBeVisible();
   await expect(page.getByText("Álcool isopropílico", { exact: true })).toBeVisible();
-  await expect(page.getByText("15 min previstos (1,5 min por kit)", { exact: true })).toBeVisible();
+  await expect(page.getByText("15 min previstos (1,5 min por unidade)", { exact: true })).toBeVisible();
   // Dia na fábrica, A2-22: o roteiro do produto conta kits.
-  await page.getByLabel("Kits concluídos", { exact: true }).fill("10");
+  await page.getByLabel("Unidades concluídas", { exact: true }).fill("10");
   // Sem Iniciar etapa, o apontamento pede quanto tempo levou.
   await page.getByLabel("min", { exact: true }).fill("30");
   await button("Registrar apontamento").click();
@@ -433,13 +433,13 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await report({ pieceIndex: 1, stepIndex: 1, quantity: 10 });
   await page.reload();
   await button("Kanban").click();
-  await expect(card("Concluído")).toContainText("10 kits concluídos");
+  await expect(card("Concluído")).toContainText("10 unidades concluídas");
   await button("Ordens de produção").click();
   await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
-  await button("Conferir kits").click();
-  await page.getByRole("spinbutton", { name: "Kits conferidos", exact: true }).fill("10");
+  await button("Conferir produtos").click();
+  await page.getByRole("spinbutton", { name: "Unidades conferidas", exact: true }).fill("10");
   await button("Confirmar entrada").click();
-  await expect(page.getByRole("status")).toContainText("Entrada confirmada de 10 kits");
+  await expect(page.getByRole("status")).toContainText("Entrada confirmada de 10 unidades");
   expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toMatchObject({
     received: 10,
     remaining: 0,

@@ -90,16 +90,14 @@ export const releasedShortages = (
 export const shortageText = (items: MaterialShortage[]) =>
   items.map((m) => displayQuantity(m.quantity, m.unitCode) + " de " + m.name).join(", ");
 
-/** Unidade do lote: o intermediário produzido, kits ou, na visão parcial do setor, unidades; no singular para 1. */
+/** Unidade do lote: o intermediário produzido ou unidades (também na visão parcial do setor); no singular para 1. */
 export function lotUnit(order: { output?: { unitCode: string } | null; partial?: boolean; quantity?: number }) {
   if (order.output) return order.output.unitCode;
-  const one = order.quantity === 1;
-  if (order.partial) return one ? "unidade" : "unidades";
-  return one ? "kit" : "kits";
+  return order.quantity === 1 ? "unidade" : "unidades";
 }
 
-/** A unidade do "por" da OS: a do intermediário produzido ou o kit (`Por PL`, `1 por kit`). */
-export const perUnit = (order: { output?: { unitCode: string } | null }) => order.output?.unitCode ?? "kit";
+/** A unidade do "por" da OS: a do intermediário produzido ou a unidade do produto (`Por PL`, `1 por unidade`). */
+export const perUnit = (order: { output?: { unitCode: string } | null }) => order.output?.unitCode ?? "unidade";
 
 /**
  * Produtos com ficha publicada. O seletor mostra o nome da versão mais recente; o comando guarda a
@@ -186,7 +184,7 @@ const scaled = (text: string) => {
 
 /**
  * A nota do insumo com rendimento, reservado por ciclo inteiro (composição, 7.1; ADR 0022): o "Necessário para a OS" passa de
- * "por kit × kits" (0,75 × 20 = 15, reserva 16) e a tela diz por quê. Nos outros, nada.
+ * "por unidade × unidades" (0,75 × 20 = 15, reserva 16) e a tela diz por quê. Nos outros, nada.
  */
 export function cutRounding(order: Pick<Order, "pieces" | "quantity">, material: OrderMaterial): string | undefined {
   const uses = order.pieces.flatMap((piece) => piece.inputs ?? []).filter((i) => i.materialId === material.materialId);

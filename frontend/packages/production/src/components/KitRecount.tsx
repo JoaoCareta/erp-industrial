@@ -26,7 +26,7 @@ export const openDivergence = (history: Adjustment[], receipt: string) =>
   history.find((a) => a.state === "pending" && receipt === a.receiptId + "|" + a.revision);
 
 /**
- * Ajuste em kits e saldo projetado do produto depois da recontagem. Com a divergência [open] da conferência, a recontagem a
+ * Ajuste em unidades e saldo projetado do produto depois da recontagem. Com a divergência [open] da conferência, a recontagem a
  * substitui, e a retenção dela volta ao saldo antes; voltar ao número vigente só a fecha (T2-11).
  */
 export function recountPreview(
@@ -53,7 +53,7 @@ export function recountPreview(
     "Ajuste de " +
     delta +
     " " +
-    pluralOf(Math.abs(delta), "kit", "kits") +
+    pluralOf(Math.abs(delta), "unidade", "unidades") +
     ". " +
     (projected < 0 ? lacking(-projected) + " para conciliar." : "Saldo projetado: " + projected + ".")
   );
@@ -75,15 +75,15 @@ export function recountRefusal(
   if (delta === 0 && !open) return "A quantidade recontada é igual à vigente desta conferência.";
   const total = receipts.reduce((sum, r) => sum + r.effective, 0) + delta;
   if (total <= lot) return "";
-  return "A correção passa do lote da OS: as conferências somariam " + total + " de no máximo " + lot + " kits.";
+  return "A correção passa do lote da OS: as conferências somariam " + total + " de no máximo " + kits(lot) + ".";
 }
 
 /** A correção fechada na lista: aplicada, ou refeita com o motivo da recontagem que a substituiu (T2-11). */
 const closedText = (a: Adjustment) => (a.state === "replaced" ? " · Refeita: " + a.resolution : " · Aplicada");
 
 /**
- * Recontagem de uma conferência de kits. Saldo insuficiente abre divergência para conciliar; enquanto ela está aberta, a
- * recontagem da mesma conferência a refaz (T2-11).
+ * Recontagem de uma conferência de produtos acabados. Saldo insuficiente abre divergência para conciliar; enquanto ela está
+ * aberta, a recontagem da mesma conferência a refaz (T2-11).
  */
 export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; refresh: () => void }>) {
   const api = useApi();

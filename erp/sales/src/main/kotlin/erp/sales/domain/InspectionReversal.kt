@@ -39,7 +39,7 @@ data class InspectionReversal(val date: LocalDate, val reason: String) {
         }
         ensureNoConflict(date >= inspection.date) { "A data do estorno não pode ser anterior à data da inspeção" }
         ensureNoConflict(inspection.good <= available) {
-            "O estorno tira ${counted(inspection.good, "kit aproveitável", "kits aproveitáveis")} do estoque de acabados; " +
+            "O estorno tira ${counted(inspection.good, "unidade aproveitável", "unidades aproveitáveis")} do estoque de acabados; " +
                 "disponível: ${kits(available)}"
         }
         return true

@@ -232,10 +232,10 @@ class KitSeparationFlowTest @Autowired constructor(
         val closure = "$orders/$order/closure"
         val reason = mapOf("reason" to "Lote encerrado")
         fun refusal() = send(closure, reason, 409)["error"].stringValue()
-        assertEquals(Text.sentence("Há 2 kits separados desta OS no roteiro sem conferência: confira-os ou aponte a perda"), refusal())
+        assertEquals(Text.sentence("Há 2 unidades separadas desta OS no roteiro sem conferência: confira-as ou aponte a perda"), refusal())
         report(order, 1, 1, 1)
         receive(order, 1)
-        assertEquals(Text.sentence("Há 1 kit separado desta OS no roteiro sem conferência: confira-o ou aponte a perda"), refusal())
+        assertEquals(Text.sentence("Há 1 unidade separada desta OS no roteiro sem conferência: confira-a ou aponte a perda"), refusal())
         report(order, 1, 1, 0, lost = 1)
         send(closure, reason)
         assertEquals(listOf(0L, 0L, 0L, 8L, 0L), stock())
@@ -295,12 +295,12 @@ class KitSeparationFlowTest @Autowired constructor(
         report(order, 1, 1, 2, lost = 1)
         assertEquals(2, read("$orders/$order/finished-receipts")["remaining"].intValue())
         assertEquals(0, choice(order)["remaining"].intValue())
-        val whole = "A etapa Montagem já tem os kits do lote inteiro desta OS."
+        val whole = "A etapa Montagem já tem as unidades do lote inteiro desta OS."
         assertEquals(whole, send(separation(order), mapOf("quantity" to 1), 409)["error"].stringValue())
         val unfinished = "A conferência passa do que a última etapa do roteiro concluiu"
-        assertEquals("$unfinished: ela tem 2 kits para conferir.", receive(order, 3, 409)["error"].stringValue())
+        assertEquals("$unfinished: ela tem 2 unidades para conferir.", receive(order, 3, 409)["error"].stringValue())
         assertEquals(0, receive(order, 2)["remaining"].intValue())
-        assertEquals("$unfinished: ela não tem kit para conferir.", receive(order, 1, 409)["error"].stringValue())
+        assertEquals("$unfinished: ela não tem unidade para conferir.", receive(order, 1, 409)["error"].stringValue())
         assertEquals(0, choice(order)["remaining"].intValue())
     }
 
@@ -315,12 +315,12 @@ class KitSeparationFlowTest @Autowired constructor(
         report(order, 1, 0, 2)
         assertEquals(3, choice(order)["remaining"].intValue())
         val more = send(separation(order), mapOf("quantity" to 4), 409)["error"].stringValue()
-        assertEquals("A etapa Montagem só recebe mais 3 kits nesta OS.", more)
+        assertEquals("A etapa Montagem só recebe mais 3 unidades nesta OS.", more)
         send("$units/stock/parts/$wall/movements/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 8, "reason" to "Achadas"))
         report(order, 1, 0, 2)
         assertEquals(1, choice(order)["remaining"].intValue())
         val one = send(separation(order), mapOf("quantity" to 2), 409)["error"].stringValue()
-        assertEquals("A etapa Montagem só recebe mais 1 kit nesta OS.", one)
+        assertEquals("A etapa Montagem só recebe mais 1 unidade nesta OS.", one)
     }
 
     /**
@@ -386,7 +386,7 @@ class KitSeparationFlowTest @Autowired constructor(
         val totals = read("$orders/$order/finished-receipts")
         assertEquals(listOf(2L, 2L), listOf("received", "checkable").map { totals[it].longValue() })
         val refusal = receive(order, 3, 409)["error"].stringValue()
-        assertEquals("$UNFINISHED e não foi ao terceiro: ela tem 2 kits para conferir.", refusal)
+        assertEquals("$UNFINISHED e não foi ao terceiro: ela tem 2 unidades para conferir.", refusal)
         val checked = receive(order, 2)
         assertEquals(listOf(4L, 0L), listOf(checked["stock"].longValue(), checked["checkable"].longValue()))
         assertEquals(listOf(0L, 0L, 0L, 20L, 0L), stock())
@@ -402,7 +402,7 @@ class KitSeparationFlowTest @Autowired constructor(
         val shipment = dispatch(order, mapOf("contractUnit" to "piece", "pieceIndex" to 0, "stepIndex" to 0, "quantity" to 8))
         back(shipment, returned = 4, lost = 4)
         assertEquals(1L, read("$orders/$order/finished-receipts")["checkable"].longValue())
-        assertEquals("$UNFINISHED: ela tem 1 kit para conferir.", receive(order, 2, 409)["error"].stringValue())
+        assertEquals("$UNFINISHED: ela tem 1 unidade para conferir.", receive(order, 2, 409)["error"].stringValue())
         assertEquals(0L, receive(order, 1)["checkable"].longValue())
     }
 
@@ -453,11 +453,11 @@ class KitSeparationFlowTest @Autowired constructor(
         val number = read("$orders/$order")["number"].longValue()
         assertEquals(
             listOf(
-                "production.recount OS $number/4->0 kits · Contei errado",
-                "production.recount.replace OS $number/4->0 kits · Eram 4 mesmo",
-                "production.recount OS $number/4->2 kits · Faltam 2",
-                "production.recount.replace OS $number/4->2 kits · Falta 1",
-                "production.recount OS $number/4->3 kits · Falta 1",
+                "production.recount OS $number/4->0 unidades · Contei errado",
+                "production.recount.replace OS $number/4->0 unidades · Eram 4 mesmo",
+                "production.recount OS $number/4->2 unidades · Faltam 2",
+                "production.recount.replace OS $number/4->2 unidades · Falta 1",
+                "production.recount OS $number/4->3 unidades · Falta 1",
             ),
             audits(order, receipt),
         )
@@ -480,8 +480,9 @@ class KitSeparationFlowTest @Autowired constructor(
         receive(order, 1)
         repeat(2) { send("$correction/resolution", mapOf("reason" to "Kit conferido depois")) }
         val number = read("$orders/$order")["number"].longValue()
-        val recounted = "production.recount OS $number/2->0 kits · Caixas vazias"
-        assertEquals(listOf(recounted, "production.recount.resolve OS $number/2->0 kits · Kit conferido depois"), audits(order, receipt))
+        val recounted = "production.recount OS $number/2->0 unidades · Caixas vazias"
+        val resolved = "production.recount.resolve OS $number/2->0 unidades · Kit conferido depois"
+        assertEquals(listOf(recounted, resolved), audits(order, receipt))
     }
 
     /** As correções da conferência [receipt] no Histórico de acessos, da mais antiga à mais nova: ação, alvo sem os ids e motivo. */
@@ -504,6 +505,6 @@ class KitSeparationFlowTest @Autowired constructor(
     private companion object {
         const val REDONE = "A recontagem foi refeita, e esta divergência já está fechada"
         const val UNFINISHED = "A conferência passa do que a última etapa do roteiro concluiu"
-        const val USED = "A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar"
+        const val USED = "A etapa Montagem já usou unidades desta separação: estorne os apontamentos dela antes de cancelar"
     }
 }

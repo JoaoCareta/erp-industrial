@@ -1662,7 +1662,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto dos kits terminados) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. O apontamento fecha o início de quem aponta naquela peça e etapa e grava o início e os minutos trabalhados; sem início, grava o tempo informado (minutes). O início de outra pessoa continua aberto, e a resposta traz os inícios abertos. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos e devolve o gravado sem pedir o tempo de novo, mesmo depois que o início foi consumido. */
+        /** Apontar peças no Kanban e o consumo real de material, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa; quem aponta só em alguns setores informa só o material previsto na etapa. O apontamento baixa o consumo real de cada material e grava o previsto da baixa automática (os insumos das peças marcados na etapa, o material da etapa e o item direto das unidades terminadas) e o custo médio do momento (Economia). O material previsto que a lista omite sai pelo previsto. A baixa sai da reserva da OS, depois do saldo livre e, sem os dois, deixa o estoque negativo com alerta. O excedente que vai ao estoque (excessTo stock, ou na última etapa) entra no estoque de peças daquela etapa (pronto na última) com o custo da OS, antes da baixa. O apontamento fecha o início de quem aponta naquela peça e etapa e grava o início e os minutos trabalhados; sem início, grava o tempo informado (minutes). O início de outra pessoa continua aberto, e a resposta traz os inícios abertos. Reenviar a mesma chave com o mesmo consumo real, em qualquer ordem da lista, preserva peças e saldos e devolve o gravado sem pedir o tempo de novo, mesmo depois que o início foi consumido. */
         put: {
             parameters: {
                 query?: never;
@@ -2166,7 +2166,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Consultar o saldo de kits acabados com stock.read */
+        /** Consultar o saldo de produtos acabados com stock.read */
         get: {
             parameters: {
                 query?: never;
@@ -3735,7 +3735,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Calcular o kit do rascunho salvo, para o editor: materiais e minutos por etapa (composição, 4.8) */
+        /** Calcular o produto do rascunho salvo, para o editor: materiais e minutos por etapa (composição, 4.8) */
         get: {
             parameters: {
                 query?: never;
@@ -3749,7 +3749,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Os materiais e os minutos do kit, com as peças que já têm ficha publicada; as demais vão pelo nome em pending */
+                /** @description Os materiais e os minutos do produto, com as peças que já têm ficha publicada; as demais vão pelo nome em pending */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -4126,7 +4126,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Calcular o kit da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8) */
+        /** Calcular o produto da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8) */
         get: {
             parameters: {
                 query?: never;
@@ -4140,7 +4140,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Os materiais e os minutos do kit da versão, como o rascunho os mostrava; pending sempre vazio */
+                /** @description Os materiais e os minutos do produto da versão, como o rascunho os mostrava; pending sempre vazio */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -5536,19 +5536,19 @@ export interface paths {
                             lost?: number;
                             /**
                              * Format: int64
-                             * @description Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
+                             * @description Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
                              */
                             missing?: number | null;
-                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
+                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso. */
                             estimateMissing?: boolean;
                             /**
                              * Format: int64
-                             * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
+                             * @description O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
                              */
                             produced?: number;
                             /**
                              * Format: int64
-                             * @description Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote
+                             * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote
                              */
                             checkable?: number;
                         };
@@ -5593,7 +5593,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Conferir a entrada física de kits ou de material intermediário na unidade */
+        /** Conferir a entrada física de produtos acabados ou de material intermediário na unidade */
         put: {
             parameters: {
                 query?: never;
@@ -5635,19 +5635,19 @@ export interface paths {
                             lost?: number;
                             /**
                              * Format: int64
-                             * @description Kits que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
+                             * @description Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
                              */
                             missing?: number | null;
-                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); nos kits, falso. */
+                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso. */
                             estimateMissing?: boolean;
                             /**
                              * Format: int64
-                             * @description O que o roteiro da OS terminou (kits embalados ou, sem roteiro do produto, os que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
+                             * @description O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
                              */
                             produced?: number;
                             /**
                              * Format: int64
-                             * @description Por conferir: os kits que a conferência interna aceita agora, o que falta do lote sem os kits com terceiros, até o que o roteiro terminou sem conferência e sem os kits mandados na remessa por kit (T2-09, T2-12); no intermediário, o que falta do lote
+                             * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote
                              */
                             checkable?: number;
                         };
@@ -6293,7 +6293,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity kits da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. Exige orders.open na unidade inteira. */
+        /** Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. Exige orders.open na unidade inteira. */
         get: {
             parameters: {
                 query: {
@@ -6318,7 +6318,7 @@ export interface paths {
                         "application/json": components["schemas"]["MaterialAvailability"][];
                     };
                 };
-                /** @description Lote fora de 1 a 1.000.000 kits */
+                /** @description Lote fora de 1 a 1.000.000 unidades */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6363,7 +6363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Previsto exato de quantity concluídas e lost perdidas (e excess e excessLost do excedente, que contam nos insumos por peça e no material da etapa) na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto dos kits que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa. */
+        /** Previsto exato de quantity concluídas e lost perdidas (e excess e excessLost do excedente, que contam nos insumos por peça e no material da etapa) na etapa stepIndex da peça pieceIndex (índices da OS inteira), pela mesma conta da baixa automática do apontamento (insumos da peça, material da etapa e item direto das unidades que ele termina), sobre os apontamentos já gravados e não estornados. O formulário de apontamento do Kanban o mostra. Exige board.open no setor da etapa. */
         get: {
             parameters: {
                 query: {
@@ -8422,7 +8422,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Etapas de todas as fichas vigentes (kit, peça e subproduto), para o R$/hora de cada uma */
+        /** Etapas de todas as fichas vigentes (produto, peça e subproduto), para o R$/hora de cada uma */
         get: {
             parameters: {
                 query?: never;
@@ -11282,7 +11282,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Liberar o saldo da separação que ainda não entrou em kits */
+        /** Liberar o saldo da separação que ainda não foi conferido */
         put: {
             parameters: {
                 query?: never;
@@ -11686,7 +11686,7 @@ export interface components {
             sector: string | null;
             output: components["schemas"]["PersonOutput"];
         };
-        /** @description Peças, dias e minutos de uma pessoa; nas etapas do roteiro do produto, a peça é o kit */
+        /** @description Peças, dias e minutos de uma pessoa; nas etapas do roteiro do produto, a peça é a unidade do produto */
         PersonOutput: {
             /**
              * Format: int64
@@ -11739,7 +11739,7 @@ export interface components {
              */
             unmeasured: number;
         };
-        /** @description Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é o kit */
+        /** @description Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é a unidade do produto */
         SectorProductivity: {
             /** @description Nulo na linha das etapas que já não têm setor */
             sectorId: string | null;
@@ -11950,7 +11950,7 @@ export interface components {
             }[];
             total: components["schemas"]["PartnerTotals"];
         };
-        /** @description Peças e kits separados, nulos sem lote no período nem em aberto; payable é nulo sem ver custos e preços */
+        /** @description Peças e produtos separados, nulos sem lote no período nem em aberto; payable é nulo sem ver custos e preços */
         PartnerTotals: {
             /** Format: int64 */
             lots: number;
@@ -12158,7 +12158,7 @@ export interface components {
             consumption?: components["schemas"]["TypedConsumption"][] | components["schemas"]["StageConsumption"];
             /**
              * Format: int32
-             * @description Peças além do lote concluídas na etapa (excedente). Só depois que o lote da etapa se esgota; na primeira etapa da peça, o excedente com o perdido dele vai até o lote da peça. Nunca vira kit.
+             * @description Peças além do lote concluídas na etapa (excedente). Só depois que o lote da etapa se esgota; na primeira etapa da peça, o excedente com o perdido dele vai até o lote da peça. Nunca vira unidade do produto.
              */
             excess?: number;
             /**
@@ -12198,7 +12198,7 @@ export interface components {
             parameters?: components["schemas"]["StepParameter"][];
             /** @description O que a baixa automática leva de cada material se todo o disponível da etapa for apontado; o Kanban preenche o apontamento com ele, repartido pelas peças apontadas. Omitido quando vazio. */
             planned?: components["schemas"]["PlannedMaterial"][];
-            /** @description Excedente disponível na etapa, fora do lote (available), em inteiro decimal exato; nunca vira kit. */
+            /** @description Excedente disponível na etapa, fora do lote (available), em inteiro decimal exato; nunca vira unidade do produto. */
             excess: string;
             /** @description Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos. */
             fromStock: string;
@@ -12598,7 +12598,7 @@ export interface components {
             /** @description Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem. */
             usedIn: components["schemas"]["UsedIn"][];
         };
-        /** @description A ficha da peça que a linha com roteiro vira: o roteiro da linha e os minutos por kit ÷ a quantidade, em seis casas */
+        /** @description A ficha da peça que a linha com roteiro vira: o roteiro da linha e os minutos por unidade ÷ a quantidade, em seis casas */
         ProposedPartSheet: {
             /** @description Vazio: os insumos são distribuídos pelo cliente na conversão */
             inputs: components["schemas"]["PartInput"][];
@@ -12621,7 +12621,7 @@ export interface components {
             /** Format: uuid */
             partId: string;
             name: string;
-            /** @description Peças por kit */
+            /** @description Peças por unidade */
             quantity: number;
             sheet: components["schemas"]["ProposedPartSheet"];
             /** @description Roteiros diferentes da mesma peça noutros produtos, um de cada */
@@ -12639,7 +12639,7 @@ export interface components {
             code: string;
             name: string;
             unitCode: string;
-            /** @description Por kit */
+            /** @description Por unidade */
             quantity: number;
         };
         ConversionProposal: {
@@ -12853,7 +12853,7 @@ export interface components {
             text?: string | null;
             /** @description Valor do parâmetro Número: positivo, até 100000 com duas casas */
             value?: number | null;
-            /** @description No parâmetro Tempo, a cada quantas unidades da ficha (peças, kits) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só */
+            /** @description No parâmetro Tempo, a cada quantas unidades da ficha (peças, unidades do produto) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só */
             every?: number | null;
         };
         PieceLine: {
@@ -12862,7 +12862,7 @@ export interface components {
             quantity: number;
             /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro */
             steps?: components["schemas"]["RouteStep"][];
-            /** @description Minutos por kit desta peça por etapa. */
+            /** @description Minutos desta peça por unidade do produto, por etapa. */
             stageMinutes?: {
                 [key: string]: number;
             };
@@ -12895,10 +12895,10 @@ export interface components {
                 unitId: string;
             } | null;
         };
-        /** @description O calculado do kit do rascunho salvo (composição, 4.8). */
+        /** @description O calculado do produto do rascunho salvo (composição, 4.8). */
         KitPreview: {
             materials: components["schemas"]["PreviewMaterial"][];
-            /** @description Minutos por kit em cada etapa, na ordem do roteiro. */
+            /** @description Minutos por unidade em cada etapa, na ordem do roteiro. */
             stageMinutes: {
                 [key: string]: string;
             };
@@ -12911,7 +12911,7 @@ export interface components {
             code: string;
             name: string;
             unitCode: string;
-            /** @description Quantidade por kit que a OS reservaria, com as seis casas do estoque. */
+            /** @description Quantidade por unidade que a OS reservaria, com as seis casas do estoque. */
             perKit: string;
         };
         Draft: {
@@ -13254,7 +13254,7 @@ export interface components {
             /** Format: date-time */
             receivedAt?: string | null;
         };
-        /** @description Uma recontagem com a OS e o produto dela; missing são os kits que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo, T2-11) */
+        /** @description Uma recontagem com a OS e o produto dela; missing são as unidades que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo, T2-11) */
         Correction: {
             /** Format: uuid */
             id: string;
@@ -13478,14 +13478,14 @@ export interface components {
             adjusted: number;
             /**
              * Format: int64
-             * @description Usadas na montagem: consumidas pelas separações, as dos kits que o roteiro da própria OS montou (conferidos ou, com roteiro do produto, embalados) e as baixas manuais de montagem, líquidas dos estornos delas
+             * @description Usadas na montagem: consumidas pelas separações, as das unidades que o roteiro da própria OS montou (conferidas ou, com roteiro do produto, embaladas) e as baixas manuais de montagem, líquidas dos estornos delas
              */
             assembled: number;
             /** Format: int64 */
             physical: number;
             /**
              * Format: int64
-             * @description Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e os kits delas ainda não levaram
+             * @description Reservadas: a reserva manual, as separações em aberto e as prontas que as OS abertas receberam do estoque e as unidades delas ainda não levaram
              */
             reserved: number;
             /** Format: int64 */
@@ -13615,7 +13615,7 @@ export interface components {
             materialId: string;
             code: string;
             name: string;
-            /** @description Nulo na linha da peça do kit (composição, 4.4) e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade */
+            /** @description Nulo na linha da peça do produto (composição, 4.4) e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade */
             unitCode: string | null;
             /** @description Quantidade decimal em texto, até seis casas */
             quantity: string;
@@ -13681,7 +13681,7 @@ export interface components {
             number: number;
             productName: string;
             pieces: components["schemas"]["DispatchPiece"][];
-            /** @description A OS produz kits; a de subproduto não, e só manda peças a terceiros. */
+            /** @description A OS monta produto; a de subproduto não, e só manda peças a terceiros. */
             kits: boolean;
         };
         ValidationError: {
@@ -13760,7 +13760,7 @@ export interface components {
             adjusted: number;
             /**
              * Format: int32
-             * @description Kits inspecionados, sem as inspeções estornadas
+             * @description Unidades inspecionadas, sem as inspeções estornadas
              */
             inspected: number;
             /** @description Inspeções da remessa; a estornada traz reversedOn */
@@ -13861,7 +13861,7 @@ export interface components {
         ServiceGroup: {
             partner: string;
             /** @enum {string} */
-            unit: "kit" | "peça";
+            unit: "produto" | "peça";
             /** Format: int32 */
             openLots: number;
             /** Format: int64 */
@@ -13884,7 +13884,7 @@ export interface components {
             quantity: number;
             /**
              * Format: int32
-             * @description Kits que saíram da separação: os conferidos e os perdidos no roteiro do produto (lost).
+             * @description Unidades que saíram da separação: as conferidas e as perdidas no roteiro do produto (lost).
              */
             consumed: number;
             cancelled: boolean;

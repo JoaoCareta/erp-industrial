@@ -28,17 +28,11 @@ type CancelProps = {
 
 /** O que volta quando a separação é cancelada: as peças ao saldo livre ou, no kit de produtos, os produtos ao disponível. */
 function releasedText(left: number, bundle = false) {
-  if (bundle)
-    return (
-      "Os produtos de " +
-      pluralOf(left, "1 unidade ainda não conferida", left + " unidades ainda não conferidas") +
-      " voltam ao disponível de acabados."
-    );
   return (
-    "As peças de " +
+    (bundle ? "Os produtos de " : "As peças de ") +
     kits(left) +
-    pluralOf(left, " ainda não conferido", " ainda não conferidos") +
-    " voltam ao saldo livre."
+    pluralOf(left, " ainda não conferida", " ainda não conferidas") +
+    (bundle ? " voltam ao disponível de acabados." : " voltam ao saldo livre.")
   );
 }
 

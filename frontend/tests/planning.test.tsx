@@ -117,23 +117,23 @@ test("Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits
   });
   renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 1 }} />, { api });
   await field("OS da montagem", "os");
-  const kits = screen.getByLabelText<HTMLInputElement>("Kits para simular");
+  const kits = screen.getByLabelText<HTMLInputElement>("Unidades para simular");
   expect(kits.max).toBe("1000000");
   // A2-32: o zero também diz a faixa, não só o balão do navegador.
-  await field("Kits para simular", "0");
-  expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 kits.");
+  await field("Unidades para simular", "0");
+  expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 unidades.");
   // Terceiro dia, Q2-05: com a frase na tela, o campo vem marcado e a bolha do navegador não abre por cima.
   expect(kits.getAttribute("aria-invalid")).toBe("true");
   expect(fireEvent(kits, new Event("invalid", { cancelable: true }))).toBe(false);
   // Terceiro dia, R2-01: o fracionado também diz a faixa, em vez da bolha do navegador.
-  await field("Kits para simular", "2.5");
-  expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 kits.");
+  await field("Unidades para simular", "2.5");
+  expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 unidades.");
   expect(kits.getAttribute("aria-invalid")).toBe("true");
-  await field("Kits para simular", "1000001");
+  await field("Unidades para simular", "1000001");
   expect(kits.validity.rangeOverflow).toBe(true);
   expect(kits.getAttribute("aria-invalid")).toBe("true");
-  expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 kits.");
-  await field("Kits para simular", "1000000");
+  expect(screen.getByRole("alert").textContent).toBe("Informe de 1 a 1.000.000 unidades.");
+  await field("Unidades para simular", "1000000");
   expect(kits.validity.valid).toBe(true);
   expect(kits.getAttribute("aria-invalid")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
@@ -187,7 +187,7 @@ test("a capacidade do kit de produtos conta os produtos em unidades", async () =
   renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 1 }} />, { api });
   await field("OS da montagem", "os");
   expect(screen.getByText("Físico 7 · 2 por unidade")).toBeTruthy();
-  await field("Kits para simular", "4");
+  await field("Unidades para simular", "4");
   submit("Simular separação");
   expect(await screen.findByText("Faltam 3 unidades de Shuriken.")).toBeTruthy();
 });

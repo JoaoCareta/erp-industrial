@@ -440,9 +440,9 @@ class ProductionRulesTest {
         assertTrue(accepts(4, unchecked = 4))
         // R2-02: a recusa diz quantos kits a última etapa ainda tem para conferir.
         val unfinished = "A conferência passa do que a última etapa do roteiro concluiu: ela"
-        assertEquals("$unfinished tem 4 kits para conferir", conflict { accepts(5, unchecked = 4) }.message)
-        assertEquals("$unfinished tem 1 kit para conferir", conflict { accepts(2, unchecked = 1) }.message)
-        assertEquals("$unfinished não tem kit para conferir", conflict { accepts(1, unchecked = 0) }.message)
+        assertEquals("$unfinished tem 4 unidades para conferir", conflict { accepts(5, unchecked = 4) }.message)
+        assertEquals("$unfinished tem 1 unidade para conferir", conflict { accepts(2, unchecked = 1) }.message)
+        assertEquals("$unfinished não tem unidade para conferir", conflict { accepts(1, unchecked = 0) }.message)
         assertTrue(accepts(5, unchecked = 0, external = true))
         val checks = listOf(IntermediateCheck(UUID.randomUUID(), 2, 1))
         assertTrue(ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 1, 1, checks, finished = 5))
@@ -532,17 +532,17 @@ class ProductionRulesTest {
         val cut = listOf(report(0, 0, 8))
         assertEquals(0, SeparatedKits.requireSeparable(routed, cut, 1, emptyMap()))
         val full = conflict { SeparatedKits.requireSeparable(routed, cut, 2, emptyMap()) }
-        assertEquals("A etapa Montagem só recebe mais 1 kit nesta OS", full.message)
+        assertEquals("A etapa Montagem só recebe mais 1 unidade nesta OS", full.message)
         assertEquals(0, SeparatedKits.requireSeparable(released, cut, 2, emptyMap()))
         val whole = conflict { SeparatedKits.requireSeparable(routed, cut + report(0, 0, 2), 1, emptyMap()) }
-        assertEquals("A etapa Montagem já tem os kits do lote inteiro desta OS", whole.message)
+        assertEquals("A etapa Montagem já tem as unidades do lote inteiro desta OS", whole.message)
         // A separação grava os kits que a Montagem já tomou; a que tira as prontas da OS não ocupa vaga a mais no lote.
         assertEquals(1, SeparatedKits.requireSeparable(routed, cut + report(1, 0, 1), 1, emptyMap()))
         SeparatedKits.requireSeparable(given, emptyList(), 5, mapOf(part to 4))
         SeparatedKits.requireCancellable(separated, emptyList(), two.id)
         val assembled = listOf(report(1, 0, 2))
         val used = conflict { SeparatedKits.requireCancellable(separated, cut + assembled, two.id) }
-        assertEquals("A etapa Montagem já usou kits desta separação: estorne os apontamentos dela antes de cancelar", used.message)
+        assertEquals("A etapa Montagem já usou unidades desta separação: estorne os apontamentos dela antes de cancelar", used.message)
         SeparatedKits.requireCancellable(routed.withSeparations(listOf(later)), cut + assembled, later.id)
         // O kit separado perdido na Montagem também foi tomado por ela (R2-03).
         conflict { SeparatedKits.requireCancellable(separated, listOf(StageReport(id(), 1, 0, 0, emptyList(), null, now, 1)), two.id) }
@@ -610,10 +610,10 @@ class ProductionRulesTest {
         fun montagem(done: Int, lost: Int = 0) = listOf(StageReport(id(), 1, 0, done, emptyList(), null, now, lost))
         val two = Separation(id(), 2, 0, cancelled = false)
         val both = conflict { SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), montagem(2)) }
-        assertEquals("Há 2 kits separados desta OS no roteiro sem conferência: confira-os ou aponte a perda", both.message)
+        assertEquals("Há 2 unidades separadas desta OS no roteiro sem conferência: confira-as ou aponte a perda", both.message)
         val lost = routed.withSeparations(listOf(two.copy(consumed = 1, lost = 1)))
         val one = conflict { SeparatedKits.requireClosable(lost, montagem(1, lost = 1)) }
-        assertEquals("Há 1 kit separado desta OS no roteiro sem conferência: confira-o ou aponte a perda", one.message)
+        assertEquals("Há 1 unidade separada desta OS no roteiro sem conferência: confira-a ou aponte a perda", one.message)
         SeparatedKits.requireClosable(routed.withSeparations(listOf(two.copy(consumed = 2, lost = 1))), montagem(1, lost = 1))
         SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), emptyList())
         SeparatedKits.requireClosable(released.withSeparations(listOf(two)), emptyList())
@@ -644,7 +644,7 @@ class ProductionRulesTest {
             conflict { KitRecount.open(line, 2, 8, "Igual", 8, 10, 0) }.message,
         )
         assertEquals(
-            "A correção passa do lote da OS: as conferências somariam 11 de no máximo 10 kits",
+            "A correção passa do lote da OS: as conferências somariam 11 de no máximo 10 unidades",
             conflict { KitRecount.open(line, 2, 11, "Acima", 8, 10, 0) }.message,
         )
         assertEquals(2, KitRecount.open(line, 2, 10, "No limite", 8, 10, 0).delta)
@@ -661,11 +661,11 @@ class ProductionRulesTest {
         // A2-27: a divergência aberta diz quantos kits ainda faltam no saldo, e a recusa de conciliar também.
         assertEquals(listOf(4L, 1L, 0L, 0L), listOf(-1L, 2L, 3L, 9L).map { held.missing(it) })
         assertEquals(
-            "Para conciliar, o saldo do produto precisa cobrir 3 kits e cobre 2: falta 1 kit",
+            "Para conciliar, o saldo do produto precisa cobrir 3 unidades e cobre 2: falta 1 unidade",
             conflict { held.resolves("Baixa", unreserved = 2) }.message,
         )
         assertEquals(
-            "Para conciliar, o saldo do produto precisa cobrir 3 kits e cobre 0: faltam 3 kits",
+            "Para conciliar, o saldo do produto precisa cobrir 3 unidades e cobre 0: faltam 3 unidades",
             conflict { held.resolves("Baixa", unreserved = 0) }.message,
         )
         val applied = held.copy(state = RecountState.APPLIED, resolution = "Baixa")

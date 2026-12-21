@@ -7,8 +7,9 @@ import { missingText } from "../domain/unitCost";
 const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 
 /**
- * Memória do custo direto por kit. O subproduto com ficha publicada entra pelo custo calculado dela; sem ele (falta preço
- * de matéria-prima ou R$/hora de etapa), a tela diz o que falta, como faz com o material sem compra nem preço digitado.
+ * Memória do custo direto por unidade. O subproduto com ficha publicada entra pelo custo calculado dela; sem ele (falta
+ * preço de matéria-prima ou R$/hora de etapa), a tela diz o que falta, como faz com o material sem compra nem preço
+ * digitado.
  */
 export function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
   const pending = quote.materials.filter((m) => m.amount === null);
@@ -18,7 +19,7 @@ export function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
   const known = totalCents([quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")]);
   return (
     <section className="quote-memory">
-      <h2>Custo direto por kit</h2>
+      <h2>Custo direto por unidade</h2>
       <strong className="price-result">{currency(quote.direct === null ? known : minorUnits(quote.direct))}</strong>
       {unpriced.length > 0 && (
         <output>

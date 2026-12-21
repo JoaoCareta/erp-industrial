@@ -80,12 +80,12 @@ test("painel abre a ficha de montagem, simula um kit e confirma a separação pe
   await button(productName + " · V1").click();
   await expect(page.getByLabel("Ficha publicada")).toHaveValue(productId + "|1");
   await page.getByLabel("OS da montagem").selectOption(orderId);
-  await page.getByLabel("Kits para simular").fill("1");
+  await page.getByLabel("Unidades para simular").fill("1");
   await button("Simular separação").click();
   const detail = page.getByRole("region", { name: "Detalhe de montagem" });
   // R2-06: a separação tira primeiro as peças que a OS guarda; as livres e a capacidade ficam como estão.
-  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 3 kits" })).toBeVisible();
-  await expect(detail.getByText("Capacidade depois de separar: 3 kits")).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 3 unidades" })).toBeVisible();
+  await expect(detail.getByText("Capacidade depois de separar: 3 unidades")).toBeVisible();
   await expect(detail.locator('td[data-label="Livres"]').first()).toHaveText("6→após separar 6");
   for (const width of [320, 768, 1024]) {
     await page.setViewportSize({ width, height: 820 });
@@ -105,16 +105,16 @@ test("painel abre a ficha de montagem, simula um kit e confirma a separação pe
     });
   }
   await button("Confirmar separação").click();
-  await expect(detail.getByText("Separação de 1 kit · Conferidos 0 · 1 aguardando conferência")).toBeVisible();
-  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 3 kits" })).toBeVisible();
+  await expect(detail.getByText("Separação de 1 unidade · Conferidas 0 · 1 aguardando conferência")).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 3 unidades" })).toBeVisible();
   await expect(page.getByLabel("OS da montagem")).toHaveValue(orderId);
   await button("Cancelar separação").click();
   await page
     .getByRole("dialog", { name: "Cancelar separação?" })
     .getByRole("button", { name: "Liberar saldo" })
     .click();
-  await expect(detail.getByText("Separação de 1 kit · Conferidos 0 · Saldo liberado")).toBeVisible();
-  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 3 kits" })).toBeVisible();
+  await expect(detail.getByText("Separação de 1 unidade · Conferidas 0 · Saldo liberado")).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 3 unidades" })).toBeVisible();
   await button("Abrir conferências da OS").click();
   await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();
 });

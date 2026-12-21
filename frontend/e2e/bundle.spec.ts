@@ -82,10 +82,10 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
   const detail = page.getByRole("region", { name: "Detalhe de montagem" });
   await expect(detail.getByText("Físico 10 · 2 por unidade", { exact: true })).toBeVisible();
   await select("OS da montagem").selectOption(orderId);
-  await label("Kits para simular").fill("2");
+  await label("Unidades para simular").fill("2");
   await button("Simular separação").click();
   await button("Confirmar separação").click();
-  await expect(detail.getByText("Separação de 2 kits · Conferidos 0 · 2 aguardando conferência")).toBeVisible();
+  await expect(detail.getByText("Separação de 2 unidades · Conferidas 0 · 2 aguardando conferência")).toBeVisible();
 
   await finishRouting(page.request, authorization, plant + order);
   await put(order + "/finished-receipts/" + randomUUID(), { quantity: 2 });
@@ -94,5 +94,5 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
   await select("Produto").selectOption(shuriken);
   await expect(page.getByText("Usados em kits: 4 unidades.", { exact: true })).toBeVisible();
   await select("Produto").selectOption(ninja);
-  await expect(page.getByText("2 kits").first()).toBeVisible();
+  await expect(page.getByText("2 unidades").first()).toBeVisible();
 });

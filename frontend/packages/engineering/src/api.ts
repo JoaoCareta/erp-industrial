@@ -56,8 +56,8 @@ export function saveDraft(api: ApiClient, product: string, draft: DraftRef | nul
     : api<DraftRef>(urlPath("products", product, "drafts"), "POST", sheet);
 }
 
-/** O calculado do kit do rascunho salvo: materiais e minutos por etapa (composição, 4.8). */
-/** O calculado do kit da versão publicada, o mesmo que o rascunho mostrava, das fichas das peças congeladas nela. */
+/** O calculado do produto do rascunho salvo: materiais e minutos por etapa (composição, 4.8). */
+/** O calculado do produto da versão publicada, o mesmo que o rascunho mostrava, das fichas das peças congeladas. */
 export const versionPreviewPath = (product: string, version: number) =>
   urlPath("products", product, "versions", version, "preview");
 

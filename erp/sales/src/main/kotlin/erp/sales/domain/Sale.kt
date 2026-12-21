@@ -23,11 +23,11 @@ enum class SaleStatus(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-/** `1 estornado`, `2 estornados`: a quantidade nas recusas de Vendas, no singular com 1. */
+/** `1 estornada`, `2 estornadas`: a quantidade nas recusas de Vendas, no singular com 1. */
 internal fun counted(count: Number, one: String, many: String) = "$count " + if (count.toLong() == 1L) one else many
 
-/** `1 kit`, `6 kits`. */
-internal fun kits(count: Number) = counted(count, "kit", "kits")
+/** `1 unidade`, `6 unidades`. */
+internal fun kits(count: Number) = counted(count, "unidade", "unidades")
 
 /**
  * Venda de kits acabados. A confirmação reserva o saldo de acabados até a expedição ou o cancelamento.
@@ -63,8 +63,8 @@ data class Sale(
         ensureNoConflict(status == SaleStatus.CONFIRMED) { "Só a venda confirmada pode ser expedida" }
         ensureNoConflict(on >= date) { "A data da expedição não pode ser anterior à data da venda" }
         ensureNoConflict(count <= quantity - shipped) {
-            "A expedição cabe até ${kits(quantity - shipped)}: ${counted(quantity, "vendido", "vendidos")}, " +
-                counted(shipped, "já expedido", "já expedidos")
+            "A expedição cabe até ${kits(quantity - shipped)}: ${counted(quantity, "vendida", "vendidas")}, " +
+                counted(shipped, "já expedida", "já expedidas")
         }
     }
 
@@ -173,20 +173,20 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
     /** Dia na fábrica, A1-36: a inspeção física cabe só nos kits estornados da remessa que ainda não foram inspecionados. */
     private fun requireInspectable(shipment: SaleDispatch) {
         ensureNoConflict(shipment.adjusted > 0) {
-            "Nenhum kit foi estornado nesta expedição: reconheça o estorno comercial antes da inspeção física"
+            "Nenhuma unidade foi estornada nesta expedição: reconheça o estorno comercial antes da inspeção física"
         }
         // As inspeções gravadas antes desta regra podem passar dos estornados: o que cabe nunca fica negativo.
         val room = (shipment.adjusted - shipment.inspected).coerceAtLeast(0)
         ensureNoConflict(quantity <= room) {
             "A inspeção cabe até ${kits(room)}: " +
-                "${counted(shipment.adjusted, "estornado", "estornados")} nesta expedição, " +
-                counted(shipment.inspected, "já inspecionado", "já inspecionados")
+                "${counted(shipment.adjusted, "estornada", "estornadas")} nesta expedição, " +
+                counted(shipment.inspected, "já inspecionada", "já inspecionadas")
         }
     }
 
     private fun requireAdjustable(shipment: SaleDispatch) = ensureNoConflict(quantity <= shipment.quantity - shipment.adjusted) {
-        "O estorno cabe até ${kits(shipment.quantity - shipment.adjusted)}: ${counted(shipment.quantity, "expedido", "expedidos")}, " +
-            counted(shipment.adjusted, "já estornado", "já estornados")
+        "O estorno cabe até ${kits(shipment.quantity - shipment.adjusted)}: ${counted(shipment.quantity, "expedida", "expedidas")}, " +
+            counted(shipment.adjusted, "já estornada", "já estornadas")
     }
 
     companion object {
@@ -196,7 +196,7 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
         /** A inspeção separa os kits bons, que voltam ao estoque, dos avariados; juntos somam a devolução. */
         fun inspection(date: LocalDate, good: Int, damaged: Int, reason: String): ReturnRecord {
             val quantity = good.toLong() + damaged
-            ensure(quantity in 1..Int.MAX_VALUE.toLong()) { "Informe ao menos 1 kit aproveitável ou avariado" }
+            ensure(quantity in 1..Int.MAX_VALUE.toLong()) { "Informe ao menos 1 unidade aproveitável ou avariada" }
             return ReturnRecord(ReturnKind.INSPECTION, date, quantity.toInt(), damaged, Text.clean(reason))
         }
     }

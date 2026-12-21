@@ -44,8 +44,7 @@ export function ComponentTable({
             <th scope="row">
               {p.name}
               <small>
-                Físico {displayInteger(p.ready)} · {displayInteger(p.perKit)}{" "}
-                {capacity.bundle ? "por unidade" : "por kit"}
+                Físico {displayInteger(p.ready)} · {displayInteger(p.perKit)} por unidade
               </small>
             </th>
             <td data-label="Reservadas">

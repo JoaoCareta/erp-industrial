@@ -449,7 +449,7 @@ erp.shared.kernel.Shown.Account
   "name-a (Removido)"
   "name-b"
 erp.shared.kernel.Shown.ContractUnit
-  "kit"
+  "produto"
   "peça"
 erp.shared.kernel.Shown.Finished
   "Concluído"

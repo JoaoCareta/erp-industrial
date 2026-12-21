@@ -190,7 +190,7 @@ test("o serviço externo acima do teto diz o limite, marca o campo e não envia 
   const { api } = fixture();
   await openProduct();
   fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
-  const external = () => screen.getByLabelText("Serviço externo por kit (R$)");
+  const external = () => screen.getByLabelText("Serviço externo por unidade (R$)");
   fireEvent.change(external(), { target: { value: "1000000000,01" } });
   fireEvent.click(button("Calcular custo"));
   expect((await screen.findByRole("alert")).textContent).toBe("Informe um valor de até R$ 1.000.000.000,00.");
@@ -370,7 +370,7 @@ test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   click("Custo do produto");
   change("R$/hora em Corte", "0");
   click("Calcular custo");
-  await screen.findByRole("heading", { name: "Custo direto por kit" });
+  await screen.findByRole("heading", { name: "Custo direto por unidade" });
   click("Preços por canal");
   change("Ajustar por", "margin");
   change("Margem desejada (%)", "30");
@@ -386,7 +386,7 @@ test("a recusa atrasada da margem anterior é ignorada: só a resposta do valor 
   click("Custo do produto");
   change("R$/hora em Corte", "0");
   click("Calcular custo");
-  await screen.findByRole("heading", { name: "Custo direto por kit" });
+  await screen.findByRole("heading", { name: "Custo direto por unidade" });
   click("Preços por canal");
   change("Ajustar por", "margin");
   change("Margem desejada (%)", "80");
@@ -455,7 +455,7 @@ test("sugere preço pela API com base industrial integral e soma fixa sem contam
   click("Custo do produto");
   change("R$/hora em Corte", "0");
   click("Calcular custo");
-  await screen.findByRole("heading", { name: "Custo direto por kit" });
+  await screen.findByRole("heading", { name: "Custo direto por unidade" });
   click("Preços por canal");
   change("Margem desejada (%)", "30");
   const endpoint = "costs/products/p/versions/1/simulation";
@@ -734,7 +734,7 @@ test("R$/hora das etapas sem leitura tenta de novo e avisa quando não salva", a
 test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal vazio ou repetido", async () => {
   fixture();
   await openProduct();
-  const base = () => screen.getByLabelText("Preço base por kit (R$)");
+  const base = () => screen.getByLabelText("Preço base por unidade (R$)");
   for (const [typed, text] of [
     ["0", "Informe um preço maior que zero."],
     ["99999999999999", "Informe um valor de até R$\u00a01.000.000.000,00."],
@@ -839,7 +839,7 @@ test("o nome que o servidor recusa por repetido (outro canal gravado agora) diz 
 test("corrigido o preço base, a recusa e a marca do campo saem antes de salvar de novo", async () => {
   fixture();
   await openProduct();
-  const base = () => screen.getByLabelText("Preço base por kit (R$)");
+  const base = () => screen.getByLabelText("Preço base por unidade (R$)");
   fireEvent.change(base(), { target: { value: "0" } });
   click("Salvar preço base");
   await screen.findByText("Informe um preço maior que zero.");
@@ -850,7 +850,7 @@ test("corrigido o preço base, a recusa e a marca do campo saem antes de salvar 
 test("o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado", async () => {
   const { api } = fixture();
   await openProduct();
-  const field = (await screen.findByLabelText("Preço base por kit (R$)")) as HTMLInputElement;
+  const field = (await screen.findByLabelText("Preço base por unidade (R$)")) as HTMLInputElement;
   fireEvent.change(field, { target: { value: "0" } });
   click("Salvar preço base");
   expect((await screen.findByRole("alert")).textContent).toMatch(/maior que zero/);
@@ -861,7 +861,7 @@ test("o preço base salvo no custo volta preenchido, avisa o resultado e pode se
   click("Salvar preço base");
   expect(await screen.findByText("Preço base salvo.")).toBeTruthy();
   expect(api).toHaveBeenCalledWith("costs/products/p/base-price", "PUT", { price: 3590 });
-  const reloaded = (await screen.findByLabelText("Preço base por kit (R$)")) as HTMLInputElement;
+  const reloaded = (await screen.findByLabelText("Preço base por unidade (R$)")) as HTMLInputElement;
   expect(reloaded.value).toBe("35,90");
   fireEvent.change(reloaded, { target: { value: "" } });
   click("Salvar preço base");

@@ -104,7 +104,7 @@ test("o resumo abre com todos os terceiros, pela liberação, do primeiro dia do
     "outsourcing/statement?by=release&from=" + monthStart + "&until=" + today,
   ]);
   expect(rows(table)).toEqual([
-    ["Terceiro", "Lotes no período", "Peças", "Kits", "A pagar"],
+    ["Terceiro", "Lotes no período", "Peças", "Produtos", "A pagar"],
     ["Enviadas", "Devolvidas", "Perdas", "Em aberto hoje", "Enviados", "Devolvidos", "Perdas", "Em aberto hoje"],
     ["Dobra Fácil", "2", "1.800", "1.796", "4", "60", "40", "40", "0", "0", "R$ 512,00"],
     // Só serviço em aberto: o traço no período, e kits, sem movimento nenhum, com o traço em tudo.
@@ -115,7 +115,7 @@ test("o resumo abre com todos os terceiros, pela liberação, do primeiro dia do
     "Terceiro",
     "Lotes no período",
     ...["Peças enviadas", "Peças devolvidas", "Peças perdidas", "Peças em aberto hoje"],
-    ...["Kits enviados", "Kits devolvidos", "Kits perdidos", "Kits em aberto hoje"],
+    ...["Produtos enviados", "Produtos devolvidos", "Produtos perdidos", "Produtos em aberto hoje"],
     "A pagar",
   ]);
 });
@@ -134,11 +134,11 @@ test("o nome abre os lotes do terceiro com o total dele, e o lote abre o detalhe
   expect(narrow(table)).toEqual([
     ...["Lote e OS", "Serviço", "Enviado em", "Liberado em"],
     ...["Peças enviadas", "Peças devolvidas", "Peças perdidas"],
-    ...["Kits enviados", "Kits devolvidos", "Kits perdidos"],
+    ...["Produtos enviados", "Produtos devolvidos", "Produtos perdidos"],
     ...["Valor unitário", "A pagar"],
   ]);
   expect(rows(table)).toEqual([
-    ["Lote e OS", "Serviço", "Enviado em", "Liberado em", "Peças", "Kits", "Valor unitário", "A pagar"],
+    ["Lote e OS", "Serviço", "Enviado em", "Liberado em", "Peças", "Produtos", "Valor unitário", "A pagar"],
     ["Enviadas", "Devolvidas", "Perdas", "Enviados", "Devolvidos", "Perdas"],
     [
       "Lote 15 · OS-0032",
@@ -240,7 +240,7 @@ test("o terceiro só com serviço em aberto diz o que falta entregar, no plural"
   expect(await screen.findByText("Nenhum lote liberado no período.")).toBeTruthy();
   expect(
     screen.getByText(
-      "2 lotes deste terceiro ainda não foram liberados e não entram no total a pagar: 120 peças e 1 kit a entregar.",
+      "2 lotes deste terceiro ainda não foram liberados e não entram no total a pagar: 120 peças e 1 produto a entregar.",
     ),
   ).toBeTruthy();
 });
@@ -390,6 +390,6 @@ test("a frase do que falta entregar só existe com lote em aberto e cita só a u
   expect(openText({ ...bent, openLots: 0, pieces: null, kits: null })).toBeNull();
   const kitsOnly = { ...bent, pieces: null, kits: { lots: 0, sent: 0, returned: 0, lost: 0, open: 1250 } };
   expect(openText(kitsOnly)).toBe(
-    "1 lote deste terceiro ainda não foi liberado e não entra no total a pagar: 1.250 kits a entregar.",
+    "1 lote deste terceiro ainda não foi liberado e não entra no total a pagar: 1.250 produtos a entregar.",
   );
 });

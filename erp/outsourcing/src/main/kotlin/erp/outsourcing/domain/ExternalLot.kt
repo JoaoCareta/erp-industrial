@@ -23,12 +23,12 @@ import java.util.UUID
  */
 enum class ContractUnit(override val key: String, private val one: String, private val many: String) : Keyed {
     PIECE("piece", "peça", "peças"),
-    KIT("kit", "kit", "kits"),
+    KIT("kit", "produto", "produtos"),
     ;
 
     override fun toString() = key
 
-    /** A quantidade com a unidade na concordância: "1 peça", "0 peças", "2 kits". */
+    /** A quantidade com a unidade na concordância: "1 peça", "0 peças", "2 produtos". */
     fun count(quantity: Long) = "$quantity ${if (quantity == 1L) one else many}"
 
     companion object {
@@ -127,7 +127,7 @@ data class Dispatch(
     fun requireFits(order: OrderView, capacity: () -> Long) {
         ensureNoConflict(order.status == OrderStatus.RELEASED) { "A OS não está liberada: só OS liberada envia a terceiros" }
         ensureNoConflict(unit != ContractUnit.KIT || order.output == null) {
-            "A OS de subproduto não produz kits: envie as peças dela por peça"
+            "A OS de subproduto não monta produto: envie as peças dela por peça"
         }
         val limit = capacity()
         ensureNoConflict(quantity <= limit) {

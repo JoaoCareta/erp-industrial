@@ -146,7 +146,7 @@ class PlanningRulesTest {
         assertEquals(listOf(KitPart(part, "Casinha", 2), KitPart(wheel, "Roda", 4)), kitParts(pieces))
         val subproduct =
             assertThrows<DomainError.NotFound> { kitParts(listOf(PublishedPiece("Placa branca pintada", 1, listOf(RouteStep("Pintura"))))) }
-        assertEquals("Ficha de kit ausente", subproduct.message)
+        assertEquals("Ficha de produto ausente", subproduct.message)
     }
 
     /**
