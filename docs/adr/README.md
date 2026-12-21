@@ -32,6 +32,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0026](0026-inicio-e-fim-da-tarefa.md) | O operador inicia a etapa no Kanban e o apontamento grava os minutos, só no horário da equipe do setor; quem esqueceu informa o tempo, só o administrador corrige e a eficiência da pessoa é o tempo da ficha sobre o medido |
 | [0027](0027-subproduto-de-subproduto.md) | O subproduto leva outro subproduto, sem limite de níveis: só o ciclo é recusado, o custo soma todos os níveis e cada nível tem a OS dele |
 | [0028](0028-kit-de-produtos.md) | O kit de produtos é um produto marcado (`bundle`), montado por OS com produtos do estoque de acabados: a separação os tira do disponível, a conferência do físico, e o custo soma a última ficha de cada um |
+| [0029](0029-tendencia-da-quinzena.md) | A quinzena sugere compra, produção e montagem pela tendência da venda dos últimos 15 dias, descida pelas fichas do kit à matéria-prima; o uso passado da matéria-prima é só referência |
 
 ## Formato
 
