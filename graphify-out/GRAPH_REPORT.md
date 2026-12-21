@@ -1,7 +1,7 @@
 # Graph Report - tendencia-quinzena  (2026-12-21)
 
 ## Corpus Check
-- 1110 files · ~940,056 words
+- 1110 files · ~940,070 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 64 file(s) not represented in the graph (top: .lockfile 27, .css 17, (none) 6)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c9e802dd`
+- Built from commit: `6d4dfbcb`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1457,7 +1457,7 @@ Nodes (31): currentPart(), currentProduct(), currentRoute(), cuttingStep(), cycl
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `PlantId` connect `PlantId` to `CatalogService`, `VersionRemovalFlowTest.kt`, `PartSheetFlowTest`, `ProductionOrder`, `ExcessStockFlowTest`, `StockLedgerRegressionTest.kt`, `MachineService.kt`, `SalesService`, `currentActor`, `MachineMaintenanceFlowTest`, `CostRulesTest.kt`, `MaterialPriceTest.kt`, `CostServices.kt`, `AdministrationRulesTest.kt`, `ProductionControllers.kt`, `SalesChannelService`, `CommandRacesTest`, `StageCommand`, `InternalProductionStock`, `KitSeparationFlowTest`, `ReportMaterial`, `RecentUpgradeTest.kt`, `ProductionRows.kt`, `SheetService`, `KitBalance`, `EntryIntegrityTest.kt`, `EngineeringControllers.kt`, `Quantity`, `JdbcAccountReader`, `SubproductSheetFlowTest`, `erp/app: MockMvc`, `ReceiptService`, `OrderShortageFlowTest`, `RequiresAction`, `LotPeriod`, `BoundariesTest`, `Window`, `Actor`, `Tarefa 1: o Estoque passa a ser dono do estoque de peças`, `MaterialLedgerService`, `StockController.kt`, `JdbcAccounts.kt`, `SubproductOrderFlowTest`, `ProductionOrderTest.kt`, `MaterialUseFlowTest`, `Task 5: Excedente gravado, custo da entrada, entrada no estoque e estorno`, `AuditAction`, `PeopleProductivityFlowTest`, `WorkbookCommercialTest.kt`, `PartEvent`, `PlantSectors`, `access/application/Ports.kt`, `ProductionVisibility`, `StockedParts`, `StockTest`, `PartStockTest.kt`, `JdbcStageReports`, `AssemblyStockService`, `ExternalLot`, `WaitingOrders`, `DashboardChangesTest.kt`, `ItemCostTest.kt`, `TeamScheduleFlowTest`, `MaintenanceController.kt`, `Task 3: Movimentos por etapa no banco, na rota e na leitura do saldo`, `AccessWeb.kt`, `PortContractTest`, `.key`, `SalesChannelSettingsTest.kt`, `OrderService`, `Excluir versão da ficha: plano de construção`, `PurchaseService`, `UnitModule`, `StageKey`, `AdminProfile`, `.of`, `Shown`, `ProductionOrders`, `OutsourcingController.kt`, `RouteFixture.kt`, `ChannelSettings`, `JdbcTeams`, `uuid`, `PermissionRulesTest`, `ConversionFlowTest.kt`, `KernelValuesTest`, `ensure`, `AdminPerson`, `JdbcStageStarts.kt`, `StageRateSettingsTest.kt`, `OutsourcingService.kt`, `Authority`, `.of`, `PurchaseController.kt`, `AccessDecisionsTest.kt`, `Sheet`, `.setPrice`, `ItemInput`, `JdbcPurchases`, `EngineeringServices.kt`, `ChannelChange`, `JdbcMaterialWindows`, `AuthorityTest.kt`, `StageRateRepository`, `ItemCostService`, `BundleOrderFlowTest`, `PersonRule`, `GroupId`, `JdbcWorkedFixes.kt`, `JdbcMachines.kt`, `DashboardQueries.kt`, `JdbcPlantSectors.kt`, `StageTimeControllers.kt`, `BundleAccounts`, `SheetRemovalService`?**
-  _High betweenness centrality (0.220) - this node is a cross-community bridge._
+  _High betweenness centrality (0.218) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `PlantId` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`PlantId` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ANONYMOUS`, `NO_GRANT`, `OPERADOR` to the rest of the system?**
@@ -1465,7 +1465,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `CatalogService` be split into smaller, more focused modules?**
   _Cohesion score 0.03816721776098252 - nodes in this community are weakly interconnected._
 - **Why does `GroupId` connect `GroupId` to `CatalogService`, `PlantId`, `VersionRemovalFlowTest.kt`, `PartSheetFlowTest`, `ProductionOrder`, `ExcessStockFlowTest`, `StockLedgerRegressionTest.kt`, `SalesService`, `CostRulesTest.kt`, `.of`, `MaterialPriceTest.kt`, `CostServices.kt`, `AdministrationRulesTest.kt`, `SalesChannelService`, `EngineeringTest.kt`, `CommandRacesTest`, `StageCommand`, `KitSeparationFlowTest`, `RecentUpgradeTest.kt`, `ProductionRows.kt`, `SheetService`, `Quantity`, `JdbcAccountReader`, `SubproductSheetFlowTest`, `erp/app: MockMvc`, `OrderShortageFlowTest`, `RequiresAction`, `BundleSheetFlowTest.kt`, `ConversionTest.kt`, `KeycloakDirectory.kt`, `Actor`, `Tarefa 1: o Estoque passa a ser dono do estoque de peças`, `MaterialLedgerService`, `StockController.kt`, `JdbcAccounts.kt`, `SubproductOrderFlowTest`, `WorkbookOperationsTest.kt`, `ProductionOrderTest.kt`, `MaterialUseFlowTest`, `Task 5: Excedente gravado, custo da entrada, entrada no estoque e estorno`, `AuditAction`, `PeopleProductivityFlowTest`, `WorkbookCommercialTest.kt`, `platform/access: .addresses()`, `RepoFiles`, `KeycloakDirectory.kt`, `access/application/Ports.kt`, `StockedParts`, `ResponseContractTest.kt`, `StockTest`, `PartStockTest.kt`, `PartnerStatementFlowTest.kt`, `DashboardChangesTest.kt`, `ItemCostTest.kt`, `Task 3: Movimentos por etapa no banco, na rota e na leitura do saldo`, `PortContractTest`, `.key`, `TenantIsolationTest.kt`, `SalesChannelSettingsTest.kt`, `OrderService`, `Excluir versão da ficha: plano de construção`, `PurchaseService`, `StageKey`, `AdminProfile`, `Shown`, `ProductionOrders`, `ChannelSettings`, `uuid`, `PermissionRulesTest`, `ConversionFlowTest.kt`, `KernelValuesTest`, `ensure`, `AdminPerson`, `OutsourcingService.kt`, `Authority`, `FactDiscipline.kt`, `StageProjectionTest`, `.of`, `PurchaseController.kt`, `UnitFieldProjectionTest.kt`, `AccessDecisionsTest.kt`, `Sheet`, `.setPrice`, `ItemInput`, `JdbcPurchases`, `ProductivityFlowTest.kt`, `EngineeringServices.kt`, `AuthorityTest.kt`, `ItemCostService`, `BundleOrderFlowTest`, `0020: a versão publicada pode ser excluída, e a OS guarda a dela`, `DashboardQueries.kt`, `SheetRemovalService`?**
-  _High betweenness centrality (0.080) - this node is a cross-community bridge._
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `Actor` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`Actor` has 5 INFERRED edges - model-reasoned connections that need verification._
 
