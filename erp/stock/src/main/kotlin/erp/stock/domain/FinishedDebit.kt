@@ -22,4 +22,7 @@ object FinishedDebit {
     fun withdrawn(debited: Boolean) = ensureNoConflict(debited) { "Saldo de acabados insuficiente" }
 
     fun settled(debited: Boolean) = ensureNoConflict(debited) { "Saldo físico comprometido pelas vendas" }
+
+    /** A separação do kit (ADR 0028) não acha o produto no disponível, ou devolve mais do que tinha separado ou usado. */
+    fun bundled(debited: Boolean) = ensureNoConflict(debited) { "Saldo de acabados insuficiente para o kit" }
 }

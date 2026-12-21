@@ -9,11 +9,11 @@ object FinishedOpening {
     fun registered(opened: Boolean, same: () -> Boolean) = ensureNoConflict(opened || same()) { "Inventário inicial já registrado" }
 
     /**
-     * O físico com a nova abertura ainda cobre o que as vendas reservam e as recontagens retêm; a recusa diz o mínimo da
-     * abertura (Dia na fábrica, R1-08).
+     * O físico com a nova abertura ainda cobre o que as vendas reservam, as recontagens retêm e os kits separaram (ADR 0028);
+     * a recusa diz o mínimo da abertura (Dia na fábrica, R1-08).
      */
     fun requireCorrectable(current: KitBalance, opening: Int) {
-        val least = current.opening - (current.physical - current.reserved - current.disputed)
+        val least = current.opening - (current.unreserved - current.disputed)
         ensureNoConflict(opening >= least) {
             "As vendas já comprometem $least ${if (least == 1L) "kit" else "kits"}: o saldo inicial correto é de no mínimo $least"
         }

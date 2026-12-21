@@ -19,6 +19,7 @@ import erp.stock.api.Separation
 import erp.stock.api.StockAlert
 import erp.stock.api.StockReservations
 import erp.stock.api.StockWentNegative
+import erp.stock.domain.Bundles
 import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.FinishedDebit
 import erp.stock.domain.FinishedOpening
@@ -284,7 +285,7 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
 }
 
 @Service
-class AssemblyStockService(private val separations: Separations) : AssemblyStock {
+class AssemblyStockService(private val separations: Separations, private val accounts: FinishedAccounts) : AssemblyStock {
     override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = separations.effects(plant, parts)
 
     override fun forOrder(plant: PlantId, order: UUID): List<Separation> = separations.forOrders(plant, listOf(order))[order].orEmpty()
@@ -296,25 +297,59 @@ class AssemblyStockService(private val separations: Separations) : AssemblyStock
     override fun lockParts(plant: PlantId, parts: Collection<UUID>) = separations.touchParts(plant, parts.sorted())
 
     @Transactional(propagation = MANDATORY)
-    override fun create(plant: PlantId, order: UUID, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation {
-        separations.insert(plant, order, separation, parts, actor)
+    override fun create(
+        plant: PlantId,
+        order: UUID,
+        separation: Separation,
+        parts: Map<UUID, Int>,
+        actor: Actor,
+        products: Map<UUID, Int>,
+    ): Separation {
+        synced(plant, order, products.isNotEmpty()) {
+            separations.insert(plant, order, separation, parts, actor)
+            separations.insertBundle(plant, order, separation.id, products)
+        }
         return separation
     }
 
     @Transactional(propagation = MANDATORY)
-    override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) = separations.cancel(plant, order, key, actor)
+    override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) = synced(plant, order) {
+        separations.cancel(plant, order, key, actor)
+    }
 
     @Transactional(propagation = MANDATORY)
-    override fun close(plant: PlantId, order: UUID) = separations.cancelAll(plant, order)
+    override fun close(plant: PlantId, order: UUID) = synced(plant, order) { separations.cancelAll(plant, order) }
 
     @Transactional(propagation = MANDATORY)
-    override fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>) = separations.lose(plant, order, lost)
+    override fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>) = synced(plant, order) { separations.lose(plant, order, lost) }
 
     @Transactional(propagation = MANDATORY)
     override fun receive(plant: PlantId, order: UUID, receipt: UUID, quantity: Int, changeInReceipt: Int) {
         val current = forOrder(plant, order)
         if (current.isEmpty()) return
         val changes = allocateAssembly(current, separations.assigned(plant, order, receipt), quantity, changeInReceipt)
-        changes.forEach { (separation, assigned) -> separations.assign(plant, order, separation, receipt, assigned) }
+        synced(plant, order) {
+            changes.forEach { (separation, assigned) -> separations.assign(plant, order, separation, receipt, assigned) }
+        }
     }
+
+    /**
+     * Aplica [change] às separações da OS e leva ao saldo de acabados o que os produtos do kit ganharam ou perderam (ADR 0028),
+     * produto a produto em ordem estável, soltando antes de tomar. A OS sem produto de kit custa uma leitura e não grava nada,
+     * a não ser que a mudança grave os primeiros ([bundled]).
+     */
+    private fun synced(plant: PlantId, order: UUID, bundled: Boolean = false, change: () -> Unit) {
+        val before = bundles(plant, order) ?: if (bundled) emptyMap() else return change()
+        change()
+        for (shift in Bundles.shifts(before, bundles(plant, order).orEmpty())) {
+            if (shift.released > 0) FinishedDebit.bundled(accounts.releaseBundle(plant, shift.product, shift.released))
+            if (shift.restored > 0) FinishedDebit.bundled(accounts.restoreBundle(plant, shift.product, shift.restored))
+            if (shift.separated > 0) FinishedDebit.bundled(accounts.separateBundle(plant, shift.product, shift.separated))
+            if (shift.used > 0) FinishedDebit.bundled(accounts.useBundle(plant, shift.product, shift.used))
+        }
+    }
+
+    /** O que os produtos do kit têm separado e usado nas separações da OS; nulo na OS sem produto de kit. */
+    private fun bundles(plant: PlantId, order: UUID): Map<UUID, AssemblyEffect>? =
+        separations.bundleComponents(plant, order).takeIf { it.isNotEmpty() }?.let { Bundles.effects(forOrder(plant, order), it) }
 }

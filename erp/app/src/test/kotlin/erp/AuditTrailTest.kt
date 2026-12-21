@@ -74,5 +74,5 @@ private val LEDGERS = listOf(
     "external_return", "sale_dispatch", "sale_return_event", "material_purchase", "internal_consumption", "external_supplement",
     "product_sale", "finished_kit_receipt", "kit_correction", "assembly_separation", "external_shipment", "removed_record",
     "production_report_material", "production_report_reversal", "production_closure_material", "sale_inspection_reversal",
-    "external_closure", "machine_maintenance", "machine_maintenance_reversal", "production_report_worked_fix",
+    "external_closure", "machine_maintenance", "machine_maintenance_reversal", "production_report_worked_fix", "bundle_component",
 )

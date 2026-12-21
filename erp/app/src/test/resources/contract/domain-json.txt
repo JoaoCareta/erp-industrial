@@ -493,6 +493,12 @@ erp.shared.kernel.StepParameter
 erp.stock.domain.Allocation
   {"need":{"orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","pieceIndex":7,"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","quantity":7,"targets":[{"stage":"stage-a","stepIndex":7}]},"target":{"stage":"stage-a","stepIndex":7},"quantity":7}
   {"need":{"orderId":"8d917831-3202-3edd-a543-211c39bdd804","pieceIndex":3,"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","quantity":3,"targets":[{"stage":"stage-b","stepIndex":3}]},"target":{"stage":"stage-b","stepIndex":3},"quantity":3}
+erp.stock.domain.BundleComponent
+  {"separation":"a58b8d0f-b715-3a18-a4b4-8f3bfc516c49","product":"db0b3834-2e7d-3a36-8caf-b869a3ec6e41","perBundle":7}
+  {"separation":"f276c933-286a-3d06-b77a-5740d07c4a29","product":"627a150a-2cb3-3d3c-9d69-47444126397b","perBundle":3}
+erp.stock.domain.BundleShift
+  {"product":"db0b3834-2e7d-3a36-8caf-b869a3ec6e41","released":7,"restored":7,"separated":7,"used":7}
+  {"product":"627a150a-2cb3-3d3c-9d69-47444126397b","released":3,"restored":3,"separated":3,"used":3}
 erp.stock.domain.ConsumptionDraw
   {"fromReserve":7.25,"fromFree":7.25,"beyondFree":7.25,"reserved":14.50}
   {"fromReserve":3.50,"fromFree":3.50,"beyondFree":3.50,"reserved":7.00}

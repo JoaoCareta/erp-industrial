@@ -11909,6 +11909,16 @@
           "physical": {
             "type": "integer",
             "format": "int64"
+          },
+          "bundleSeparated": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Kit de produtos (ADR 0028): separados para OS de kit e ainda não conferidos; saem do disponível, não do físico"
+          },
+          "bundleUsed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Kit de produtos (ADR 0028): usados nas conferências de OS de kit; saem do físico"
           }
         },
         "required": [
