@@ -2,7 +2,7 @@ import React from "react";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { stockPaths } from "../api";
-import { itemLabels, relationLabels } from "../domain/categories";
+import { relationLabels, usedInLabels } from "../domain/categories";
 import type { StockCategory, StockItem, UsedIn } from "../domain/movements";
 
 const iconPaths: Record<StockCategory, string> = {
@@ -115,7 +115,7 @@ export function RelatedItems({
         <ul>
           {items.map((item) => (
             <li key={item.id}>
-              {"kind" in item && itemLabels[item.kind] + " · "}
+              {"kind" in item && usedInLabels[item.kind] + " · "}
               {item.code} · {item.name}
             </li>
           ))}

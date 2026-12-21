@@ -147,6 +147,8 @@ class BundleSheetFlowTest @Autowired constructor(
         assertEquals(listOf("Caixa"), sheet.materials.map { it.name })
         assertEquals(listOf("Bandana", "Shuriken"), body(ninja, version)["bundled"].values().map { it["value"]["name"].stringValue() })
         assertEquals(emptyList<Any>(), production.sheet(group, shuriken.id, cutVersion).bundleLines)
+        val usedIn = read("$units/stock/materials").values().single { it["id"].stringValue() == carton.id.toString() }["usedIn"]
+        assertEquals(listOf("bundle Kit Ninja"), usedIn.values().map { it["kind"].stringValue() + " " + it["name"].stringValue() })
     }
 
     /** Decisão 4 do plano e Review Focus 5: com ficha publicada, nem o produto vira kit nem o kit volta a produto. */

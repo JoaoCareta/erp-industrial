@@ -179,6 +179,9 @@ enum class SheetKind(override val key: String) : Keyed {
     SUBPRODUCT("subproduct"),
     PART("part"),
     PRODUCT("product"),
+
+    /** A ficha do kit de produtos (ADR 0028). */
+    BUNDLE("bundle"),
     ;
 
     override fun toString() = key

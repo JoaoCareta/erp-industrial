@@ -144,6 +144,18 @@ test("o produto do kit mostra os separados para kit e os usados em kits", async 
   expect(screen.getByText("Usados em kits: 1 unidade.")).toBeTruthy();
 });
 
+test("a matéria-prima da ficha de um kit diz Kit em Usado em", async () => {
+  const ninja = { id: "ninja", code: "KN-01", name: "Kit Ninja", kind: "bundle" };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [{ ...material, usedIn: [ninja] }];
+    if (path === "stock/items/mdf/photo") return { dataUrl: null };
+    return path === "stock/materials/mdf" ? balance : [];
+  });
+  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read"] });
+  const usage = await screen.findByRole("region", { name: "Usado em" });
+  expect(within(usage).getByRole("listitem").textContent).toBe("Kit · KN-01 · Kit Ninja");
+});
+
 test("as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível", async () => {
   let productCalls = 0;
   const api = vi.fn(async (path: string) => {

@@ -207,10 +207,12 @@ test("a OS de kit lista os produtos do kit e o roteiro do kit", async () => {
   portal({
     ...order,
     pieces: [],
+    shortages: [],
     productSteps: ["Embalagem"],
     bundleLines: [{ productId: "shuriken", code: "SHU", name: "Shuriken", perBundle: 2 }],
   });
   await openOrder();
+  expect(screen.getByText("Acompanhe os saldos de material e as etapas do kit desta OS.")).toBeTruthy();
   const products = screen.getByRole("region", { name: "Produtos e roteiro" });
   expect(within(products).getByText("Shuriken")).toBeTruthy();
   expect(within(products).getByText("200 no lote")).toBeTruthy();

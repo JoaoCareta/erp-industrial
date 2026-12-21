@@ -5,7 +5,7 @@ import { formatDate } from "@erp/shared/format/dates";
 export type StockItem = { id: string; code: string; name: string };
 export type StockCategory = "raw" | "subproduct" | "product" | "part";
 /** A ficha vigente que usa o material: a do subproduto, a da peça ou a do produto. */
-export type UsedIn = StockItem & { kind: "subproduct" | "part" | "product" };
+export type UsedIn = StockItem & { kind: "subproduct" | "part" | "product" | "bundle" };
 export type StockMaterial = StockItem & {
   unitId: string;
   unitCode: string;

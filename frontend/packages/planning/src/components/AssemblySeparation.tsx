@@ -171,6 +171,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
       {order && (
         <Separations
           order={order}
+          bundle={capacity.bundle}
           simulated={separable}
           separated={() => clear("Separação confirmada para " + orderNumber(order.orderNumber) + ".")}
           cancelled={() => {

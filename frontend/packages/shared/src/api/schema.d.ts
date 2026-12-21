@@ -12680,10 +12680,10 @@ export interface components {
         };
         UsedIn: components["schemas"]["StockItemReference"] & {
             /**
-             * @description A ficha que usa o material.
+             * @description A ficha que usa o material; bundle é a do kit de produtos.
              * @enum {string}
              */
-            kind: "subproduct" | "part" | "product";
+            kind: "subproduct" | "part" | "product" | "bundle";
         };
         InventoryProductBalance: components["schemas"]["KitBalance"] & {
             /** @description Subprodutos utilizados na versão publicada mais recente do produto. */

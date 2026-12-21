@@ -103,7 +103,7 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
      */
     override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = db.query(
         """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
-                  if(i.kind='material','subproduct',i.kind) as sheet_kind,
+                  if(i.kind='material','subproduct',if(i.is_bundle,'bundle',i.kind)) as sheet_kind,
                   output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
            from item i join current_publication p on p.product_id=i.id and $latestPublication $consumed
            left join item output_item on output_item.group_id=i.group_id and output_item.kind='material'

@@ -191,3 +191,25 @@ test("a capacidade do kit de produtos conta os produtos em unidades", async () =
   submit("Simular separação");
   expect(await screen.findByText("Faltam 3 unidades de Shuriken.")).toBeTruthy();
 });
+
+test("cancelar a separação do kit de produtos diz que os produtos voltam ao disponível", async () => {
+  const separation = { id: "sep", quantity: 2, consumed: 0, cancelled: false, lost: 0 };
+  const api = planning((path) => {
+    if (path.endsWith("/capacity"))
+      return {
+        kits: 2,
+        bundle: true,
+        parts: [{ partId: "s", name: "Shuriken", perKit: 2, ready: 7, reserved: 0, free: 5, kits: 2 }],
+      };
+    if (path.endsWith("/orders"))
+      return [{ orderId: "os", orderNumber: 13, remaining: 8, separations: [separation], held: {} }];
+    return [];
+  });
+  renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 1 }} />, { api, actions: ["planning.write"] });
+  await field("OS da montagem", "os");
+  const cancel = await screen.findByRole("button", { name: "Cancelar separação" });
+  fireEvent.submit(checkNotNull(cancel.closest("form"), "formulário"));
+  expect(
+    await screen.findByText("Os produtos de 2 unidades ainda não conferidas voltam ao disponível de acabados."),
+  ).toBeTruthy();
+});

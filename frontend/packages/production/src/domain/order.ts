@@ -166,7 +166,8 @@ export function releaseText(order: Order): string | undefined {
   if (!order.materials.length) return "A liberação desta OS mantém os saldos de estoque.";
   if (order.status === "released" && order.shortages?.length)
     return "Liberada com falta: " + shortageText(order.shortages) + ".";
-  if (order.status === "released") return "Acompanhe os saldos de material e as etapas das peças desta OS.";
+  if (order.status === "released")
+    return `Acompanhe os saldos de material e as etapas ${order.bundleLines?.length ? "do kit" : "das peças"} desta OS.`;
   return "A liberação reserva os materiais da ficha para este lote e mantém o saldo físico.";
 }
 
