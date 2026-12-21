@@ -63,7 +63,7 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
  * como "Corrigiu conferência · OS-0001 · 12 → 0 unidades"; a recontagem refeita e a conciliação também. O registro antigo,
  * gravado com "kits", aparece com a palavra de hoje.
  */
-test("a correção da conferência diz a OS e de quanto para quanto", () => {
+test("a correção da conferência de kits diz a OS e de quanto para quanto", () => {
   const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
   const order = "0b6f8d1e-6f1a-4c7e-9a52-3c1d2e4f5a6b";
   const receipt = "7c9e6679-7425-40de-944b-e07fc1f90ae7";

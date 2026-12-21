@@ -202,7 +202,7 @@ const periodEvent = (kind: string, quantity: string, unit: string, date = "2026-
 });
 
 /** Varredura V08: a venda cancelada fica fora de "Produtos vendidos", e o texto do grupo diz isso. */
-test("o grupo Produtos vendidos diz que a venda cancelada fica de fora", () => {
+test("o grupo Kits vendidos diz que a venda cancelada fica de fora", () => {
   const view = renderWithPlant(<PeriodEvents events={[periodEvent("sale", "2", "kits", "2026-12-10")]} />, {
     api: vi.fn(),
     actions: ["sales.read"],

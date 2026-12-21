@@ -13,7 +13,7 @@ test("alinha o cálculo industrial aos campos e permite a quebra de linha no cel
   await page.getByRole("button", { name: "Custos e preços" }).click();
   await page.getByLabel("Produto e versão").selectOption("kit|1");
   const submit = page.getByRole("button", { name: "Calcular custo" });
-  const external = page.getByLabel("Serviço externo por kit (R$)");
+  const external = page.getByLabel("Serviço externo por unidade (R$)");
   for (const width of [1440, 360]) {
     await page.setViewportSize({ width, height: 800 });
     await submit.scrollIntoViewIfNeeded();

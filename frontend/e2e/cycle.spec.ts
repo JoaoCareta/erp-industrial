@@ -84,7 +84,7 @@ test("a peça só com os campos do setor reserva por ciclo, custa a fração exa
   await button("Engenharia").click();
   await select("Produto pai").selectOption(productId);
   await page.getByText("Planejamento por ciclo", { exact: true }).click();
-  await field("Quantidade de kits").fill("3");
+  await field("Quantidade de unidades").fill("3");
   const load = page.getByRole("table", { name: step + " · carga por ciclo da ficha publicada" });
   await expect(load.locator("tbody td")).toHaveText(["1.700", "45", "3", "1", "0,0265", "45"]);
 
