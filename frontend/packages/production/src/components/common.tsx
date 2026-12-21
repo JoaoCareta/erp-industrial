@@ -63,7 +63,7 @@ function Closed({ closed, unitCode }: Readonly<{ closed: ClosedTotals; unitCode:
 export function MaterialTotals({
   material,
   perKit,
-  unit = "kit",
+  unit = "unidade",
   closed,
   rounding,
 }: Readonly<{ material: MaterialUse; perKit?: string; unit?: string; closed?: ClosedTotals; rounding?: string }>) {

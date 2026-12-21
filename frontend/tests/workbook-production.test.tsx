@@ -38,7 +38,7 @@ const portuguese = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 it("confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel", () => {
   render(<CyclePlanner pieces={[...parts(), { name: "Finalização", quantity: 1, steps: [{ name: "Embalagem" }] }]} />);
   fireEvent.click(screen.getByText("Planejamento por ciclo"));
-  fireEvent.change(screen.getByLabelText("Quantidade de kits"), { target: { value: String(numberAt(14, "C4")) } });
+  fireEvent.change(screen.getByLabelText("Quantidade de unidades"), { target: { value: String(numberAt(14, "C4")) } });
   const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
   expect(rows).toHaveLength(cutRows.length);
   for (const [i, row] of cutRows.entries()) {
@@ -80,7 +80,7 @@ it("confere lote, quantidades e roteiro impresso contra as doze linhas da ordem 
   };
   const { container } = renderWithPlant(<OrderDetail orderId="order" />, { api, accountId: "operator" });
   await screen.findByRole("heading", { name: order.productName });
-  expect(container.querySelector(".order-lot strong")?.textContent).toBe(numberAt(6, "C6") + " kits");
+  expect(container.querySelector(".order-lot strong")?.textContent).toBe(numberAt(6, "C6") + " unidades");
   const rows = Array.from(container.querySelectorAll<HTMLTableRowElement>(".print-routing tbody tr"));
   expect(rows).toHaveLength(12);
   expect(container.querySelector(".print-routing thead tr:last-child th:last-child")?.textContent).toBe("Assinatura");

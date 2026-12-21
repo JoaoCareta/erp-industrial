@@ -5,7 +5,7 @@ import { FinishedKitReceipt } from "./FinishedKitReceipt";
 import { IntermediateReceipt } from "./IntermediateReceipt";
 import { KitRecount } from "./KitRecount";
 
-/** As revisões que releem as linhas da OS e as conferências de kits depois de uma conferência ou recontagem. */
+/** As revisões que releem as linhas da OS e as conferências de produtos acabados depois de uma conferência ou recontagem. */
 export type Revisions = { lines: number; refreshLines: () => void; refreshReceipts: () => void; receipts: number };
 
 /** A pessoa vê o custeio do intermediário: a decisão do servidor ou, sem ela, a concessão de custos da unidade. */
@@ -14,7 +14,7 @@ export function useCostsShown(order: Order) {
   return order.canSeeInternalCosts ?? costsGranted;
 }
 
-/** Recontagem e conferência de kits, ou conferência do intermediário produzido. */
+/** Recontagem e conferência de produtos acabados, ou conferência do intermediário produzido. */
 export function Receipts({ order, revisions: r }: Readonly<{ order: Order; revisions: Revisions }>) {
   const canReceive = usePermission("production.receive") && order.status === "released";
   const canCorrect = useAllowed("orders.correct.unit", "production.correct");

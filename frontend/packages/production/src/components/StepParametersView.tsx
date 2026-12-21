@@ -16,7 +16,7 @@ type Props = {
   planned?: PlannedMaterial[];
   cardQuantity: number;
   perKit: number;
-  /** O cartão anda em kits (o roteiro do produto), não em peças: o tempo por unidade é "por kit". */
+  /** O cartão anda em unidades do produto (o roteiro do produto), não em peças: o tempo é "por unidade". */
   product: boolean;
 };
 
@@ -42,7 +42,7 @@ function value(parameter: StepParameter, card: Omit<Props, "parameters">): strin
       " min previstos (" +
       each +
       " min por " +
-      (product ? "kit" : "peça") +
+      (product ? "unidade" : "peça") +
       ")"
     );
   }

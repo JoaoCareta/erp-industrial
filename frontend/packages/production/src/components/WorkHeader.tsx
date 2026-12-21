@@ -34,10 +34,10 @@ export function WorkHeader({ work, target }: Readonly<{ work: Execution; target:
         </div>
       </div>
       <div className="order-lot">
-        <span className="order-label">{piece?.product ? "Kits no lote" : "Quantidade da peça no lote"}</span>
+        <span className="order-label">{piece?.product ? "Unidades no lote" : "Quantidade da peça no lote"}</span>
         <strong>
           {integerFormat.format(BigInt(lot))}{" "}
-          {piece?.product ? pluralOf(Number(lot), "kit", "kits") : pluralOf(Number(lot), "peça", "peças")}
+          {piece?.product ? pluralOf(Number(lot), "unidade", "unidades") : pluralOf(Number(lot), "peça", "peças")}
         </strong>
       </div>
     </div>
