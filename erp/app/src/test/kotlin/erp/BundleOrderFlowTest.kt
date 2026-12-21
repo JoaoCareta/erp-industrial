@@ -250,7 +250,7 @@ class BundleOrderFlowTest @Autowired constructor(
         separate(released(30), 25)
         refused(
             "$units/sales/products/${bandana.id}/opening/correction",
-            "As vendas já comprometem 25 kits: o saldo inicial correto é de no mínimo 25",
+            "As vendas já comprometem 25 unidades: o saldo inicial correto é de no mínimo 25",
             mapOf("quantity" to 24, "reason" to "Recontagem"),
         )
     }
