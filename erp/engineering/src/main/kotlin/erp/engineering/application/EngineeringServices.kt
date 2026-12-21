@@ -14,6 +14,7 @@ import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedOutput
 import erp.engineering.api.PublishedPiece
+import erp.engineering.api.PublishedBundleLine
 import erp.engineering.api.PublishedProduct
 import erp.engineering.api.PublishedRequirement
 import erp.engineering.api.SheetVersion
@@ -214,6 +215,7 @@ class PublishedSheets(
             },
             published,
             sheet.productSteps,
+            sheet.bundleLines.zip(bundled) { line, item -> PublishedBundleLine(line.productId, item.value.code, item.value.name, line.quantity) },
         )
     }
 }

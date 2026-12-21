@@ -1,6 +1,19 @@
 package erp
 
+import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.PublishedBundleLine
 import erp.engineering.application.CatalogService
+import erp.engineering.domain.BundleLine
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
+import erp.shared.adapters.persistence.one
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Text
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -10,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockHttpServletRequestDsl
@@ -26,7 +40,14 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class BundleSheetFlowTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMapper, val catalog: CatalogService) {
+class BundleSheetFlowTest @Autowired constructor(
+    val mvc: MockMvc,
+    val json: ObjectMapper,
+    val catalog: CatalogService,
+    val production: ProductionCatalog,
+    val db: JdbcTemplate,
+) {
+    private val group = GroupId("mundo-eduk")
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
     private val units = "/api/units/eduk"
     private val code = UUID.randomUUID().toString().take(8)
@@ -54,12 +75,93 @@ class BundleSheetFlowTest @Autowired constructor(val mvc: MockMvc, val json: Obj
         assertTrue(created["value"]["isBundle"].booleanValue())
         val path = "$units/catalog/product/${created["id"].stringValue()}"
         assertTrue(ok(put(path, mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2")))["value"]["isBundle"].booleanValue())
-        val listed = read("$units/catalog/product").single { it["id"] == created["id"] }
+        val listed = read("$units/catalog/product").values().single { it["id"] == created["id"] }
         assertEquals("Kit Ninja 2", listed["value"]["name"].stringValue())
         assertTrue(listed["value"]["isBundle"].booleanValue())
         assertFalse(ok(put(path, mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2", "isBundle" to false)))["value"]["isBundle"].booleanValue())
         refused(post("$units/catalog/part", mapOf("code" to "P-$code", "name" to "Peça", "isBundle" to true)), 400, "Somente produtos podem ser kits")
         val part = ok(post("$units/catalog/part", mapOf("code" to "P-$code", "name" to "Peça")))
         assertFalse(part["value"].has("isBundle"))
+    }
+
+    private fun item(kind: Kind, name: String, unit: Item? = null, bundle: Boolean? = null): Item {
+        val family = unit?.let { catalog.save(group, Kind.CATEGORY, ItemInput("F-$name-$code", "Família $name"), null) }
+        val input = ItemInput("$name-$code", name, if (unit == null) "contagem" else "", categoryId = family?.id, unitId = unit?.id)
+        return catalog.save(group, kind, input.copy(isBundle = bundle), null)
+    }
+
+    // Os cadastros nascem dentro da transação de cada teste (`by lazy`), e o rollback os leva embora.
+    private val box by lazy { item(Kind.UNIT, "CX") }
+    private val carton by lazy { item(Kind.MATERIAL, "Caixa", box) }
+    private val star by lazy { item(Kind.PART, "Estrela") }
+    private val bandana by lazy { item(Kind.PRODUCT, "Bandana") }
+    private val shuriken by lazy { item(Kind.PRODUCT, "Shuriken") }
+    private val ninja by lazy { item(Kind.PRODUCT, "Kit Ninja", bundle = true) }
+
+    /** A ficha do Kit Ninja: 1 Bandana, 2 Shurikens e a caixa, embalados na etapa Embalagem. */
+    private fun kit(vararg lines: BundleLine = arrayOf(BundleLine(bandana.id, 1), BundleLine(shuriken.id, 2))) = Sheet(
+        emptyList(),
+        listOf(MaterialLine(carton.id, box.id, "1".toBigDecimal())),
+        productSteps = listOf(RouteStep("Embalagem", "montagem")),
+        bundleLines = lines.toList(),
+    )
+
+    /** O Shuriken no formato antigo, com o roteiro na linha: a peça não precisa de ficha própria. */
+    private fun cut(output: StockOutput? = null) = Sheet(listOf(PieceLine(star.id, 1, listOf(RouteStep("Corte", "corte")))), emptyList(), output)
+
+    private fun drafting(product: Item, sheet: Sheet) = post("$units/products/${product.id}/drafts", sheet)
+    private fun publishing(product: Item, sheet: Sheet): MockHttpServletResponse {
+        val draft = ok(drafting(product, sheet))["id"].stringValue()
+        return post("$units/products/${product.id}/drafts/$draft/publication", mapOf("revision" to 1))
+    }
+    private fun publish(product: Item, sheet: Sheet): Int = ok(publishing(product, sheet)).intValue()
+    private fun body(product: Item, version: Int) =
+        json.readTree(db.one("select body from publication where product_id=? and version=?", String::class.java, product.id, version))
+
+    /**
+     * Decisões 1 e 3 do plano: a ficha do kit leva produtos com ficha (o Shuriken) e sem ficha (a Bandana, só com inventário
+     * inicial); a Produção lê os produtos com a quantidade por unidade, e a ficha de produto comum não muda de corpo.
+     */
+    @Test fun aBundleSheetIsPublishedAndProductionReadsItsProducts() {
+        val cutVersion = publish(shuriken, cut())
+        assertFalse(body(shuriken, cutVersion).has("bundled"))
+        assertFalse(body(shuriken, cutVersion)["sheet"].has("bundleLines"))
+        val version = publish(ninja, kit())
+        val sheet = production.sheet(group, ninja.id, version)
+        assertEquals(
+            listOf(PublishedBundleLine(bandana.id, bandana.value.code, "Bandana", 1), PublishedBundleLine(shuriken.id, shuriken.value.code, "Shuriken", 2)),
+            sheet.bundleLines,
+        )
+        assertEquals(emptyList<Any>(), sheet.pieces)
+        assertEquals(listOf("Embalagem"), sheet.steps())
+        assertEquals(listOf("Caixa"), sheet.materials.map { it.name })
+        assertEquals(listOf("Bandana", "Shuriken"), body(ninja, version)["bundled"].values().map { it["value"]["name"].stringValue() })
+        assertEquals(emptyList<Any>(), production.sheet(group, shuriken.id, cutVersion).bundleLines)
+    }
+
+    /** Decisão 4 do plano e Review Focus 5: com ficha publicada, nem o produto vira kit nem o kit volta a produto. */
+    @Test fun aPublishedProductOrBundleKeepsWhatItIs() {
+        publish(shuriken, cut())
+        publish(ninja, kit())
+        val message = "Este produto já tem ficha publicada: para trocar entre produto e kit, cadastre outro item"
+        val shurikenPath = "$units/catalog/product/${shuriken.id}"
+        refused(put(shurikenPath, mapOf("code" to shuriken.value.code, "name" to "Shuriken", "isBundle" to true)), 409, message)
+        refused(put("$units/catalog/product/${ninja.id}", mapOf("code" to ninja.value.code, "name" to "Kit", "isBundle" to false)), 409, message)
+        val draft = ok(drafting(ninja, kit()))["id"].stringValue()
+        ok(put("$units/catalog/product/${bandana.id}", mapOf("code" to bandana.value.code, "name" to "Bandana", "isBundle" to true)))
+        refused(post("$units/products/${ninja.id}/drafts/$draft/publication", mapOf("revision" to 1)), 400, "Produto 1: um kit não entra em outro kit")
+    }
+
+    /** O kit leva produto acabado: o que vai para um intermediário, inativo ou kit fica de fora; a ficha do kit não leva peça. */
+    @Test fun aBundleTakesOnlyFinishedProducts() {
+        val plate = item(Kind.MATERIAL, "Placa", box)
+        publish(shuriken, cut(StockOutput(plate.id, box.id)))
+        refused(drafting(ninja, kit()), 409, "Shuriken vai para um intermediário, não para o estoque de acabados")
+        refused(drafting(ninja, kit(BundleLine(ninja.id, 1))), 400, "Produto 1: um kit não entra em outro kit")
+        refused(drafting(ninja, kit().copy(pieces = cut().pieces)), 400, "A ficha do kit leva produtos, não peças")
+        refused(drafting(ninja, kit().copy(productSteps = emptyList())), 400, "Inclua uma etapa no roteiro do kit")
+        refused(drafting(bandana, kit()), 400, "Só a ficha do kit leva produtos")
+        ok(put("$units/catalog/product/${bandana.id}", mapOf("code" to bandana.value.code, "name" to "Bandana", "active" to false)))
+        refused(drafting(ninja, kit(BundleLine(bandana.id, 1))), 400, "Cadastro inativo: ${bandana.value.code}")
     }
 }

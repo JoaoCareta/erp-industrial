@@ -103,6 +103,9 @@ interface SheetRepository {
     /** As publicações do grupo sem saída intermediária (as de kit); o banco filtra antes de o corpo ser lido. */
     fun kitPublications(group: GroupId): List<StoredPublication<PublicationSnapshot>>
 
+    /** A última versão vigente da ficha de cada um dos [products] que tem ficha publicada. */
+    fun latest(group: GroupId, products: Collection<UUID>): List<StoredPublication<PublicationSnapshot>>
+
     fun publishedProducts(group: GroupId): List<PublishedProductRow>
 }
 

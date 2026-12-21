@@ -7,6 +7,7 @@ import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
 import erp.engineering.application.PublicationAuthor
 import erp.engineering.application.display
+import erp.engineering.domain.BundleLine
 import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
@@ -132,6 +133,33 @@ class EngineeringRulesTest {
         val kit = product.copy(value = bundle)
         assertThrows<DomainError.Conflict> { CatalogRules.requireBundleKept(Kind.PRODUCT, kit, product.value.copy(isBundle = false), published) }
         assertEquals(listOf(product.id, product.id), asked)
+    }
+
+    /** Kit de produtos (ADR 0028): a cópia publicada guarda os produtos do kit, ativos, que não são kit nem vão a um intermediário. */
+    @Test fun aBundleCopiesItsProducts() {
+        val kit = Item(UUID.randomUUID(), Kind.PRODUCT, ItemInput("KIT", "Kit Ninja", isBundle = true))
+        val bandana = Item(UUID.randomUUID(), Kind.PRODUCT, ItemInput("BAN", "Bandana", isBundle = false))
+        val found = items + listOf(kit, bandana).associateBy { it.id }
+        val find = { id: UUID, kind: Kind -> CatalogRules.pick(found, id, kind) }
+        val sheet = Sheet(
+            emptyList(),
+            listOf(MaterialLine(material.id, unit.id, "1".toBigDecimal())),
+            productSteps = listOf(RouteStep("Embalagem")),
+            bundleLines = listOf(BundleLine(bandana.id, 1), BundleLine(product.id, 2)),
+        )
+        val snapshot = PublicationSnapshot.of(kit, sheet, find)
+        assertEquals(listOf(bandana, product), snapshot.bundled)
+        assertEquals(emptyList<Item>(), PublicationSnapshot.of(product, Sheet(listOf(PieceLine(part.id, 1)), emptyList()), find).bundled)
+        val nested = sheet.copy(bundleLines = listOf(BundleLine(kit.id, 1)))
+        assertEquals("Produto 1: um kit não entra em outro kit", invalid { PublicationSnapshot.of(kit, nested, find) }.message)
+        assertEquals("Só a ficha do kit leva produtos", invalid { PublicationSnapshot.of(product, sheet, find) }.message)
+        val inactive = bandana.copy(value = bandana.value.copy(active = false))
+        val idle = invalid { PublicationSnapshot.of(kit, sheet) { id, kind -> if (id == bandana.id) inactive else find(id, kind) } }
+        assertEquals("Cadastro inativo: BAN", idle.message)
+        assertThrows<DomainError.NotFound> { PublicationSnapshot.of(kit, sheet.copy(bundleLines = listOf(BundleLine(part.id, 1))), find) }
+        snapshot.requireFinished(emptySet())
+        val intermediate = assertThrows<DomainError.Conflict> { snapshot.requireFinished(setOf(product.id)) }
+        assertEquals("Vila vai para um intermediário, não para o estoque de acabados", intermediate.message)
     }
 
     /** Volta ao 10/10, 4.6: o roteiro oferece, pelo nome, só os setores marcados como etapa da produção. */

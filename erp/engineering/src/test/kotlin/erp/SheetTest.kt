@@ -1,9 +1,11 @@
 package erp
 
+import erp.engineering.domain.BundleLine
 import erp.engineering.domain.Composition
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.engineering.domain.SheetLimits
 import erp.engineering.domain.StockOutput
 import erp.engineering.domain.typed
 import erp.shared.kernel.DomainError
@@ -376,5 +378,43 @@ class SheetTest {
         }
         assertEquals("Escolha o setor da etapa Embalagem", product.message)
         sheet.requireSectors { true }
+    }
+
+    private val bandana = BundleLine(UUID.randomUUID(), 1)
+    private val shuriken = BundleLine(UUID.randomUUID(), 2)
+    private val box = MaterialLine(UUID.randomUUID(), UUID.randomUUID(), BigDecimal.ONE)
+    private val bundle = Sheet(emptyList(), listOf(box), productSteps = listOf(RouteStep("Embalagem")), bundleLines = listOf(bandana, shuriken))
+
+    private fun bundleProblem(sheet: Sheet) = assertThrows(DomainError::class.java) { sheet.validate(bundle = true) }.message
+
+    /** Kit de produtos (ADR 0028): a ficha do kit leva produtos acabados, matérias-primas e etapas, e cita os produtos. */
+    @Test fun aBundleIsMadeOfProductsAndRawMaterials() {
+        bundle.validate(bundle = true)
+        assertEquals(setOf(bandana.productId, shuriken.productId, box.materialId, box.unitId), bundle.references())
+    }
+
+    @Test fun aBundleTakesNoPieceAndAProductTakesNoBundleLine() {
+        assertEquals("A ficha do kit leva produtos, não peças", bundleProblem(bundle.copy(pieces = listOf(wheel))))
+        assertEquals("Só a ficha do kit leva produtos", problem(Sheet(listOf(wheel), emptyList(), bundleLines = listOf(bandana))))
+    }
+
+    /** Sem etapa, a matéria-prima do kit não teria quando baixar e a montagem não passaria pelo Kanban. */
+    @Test fun aBundleNeedsAProductAndAStep() {
+        assertEquals("Inclua um produto no kit", bundleProblem(bundle.copy(bundleLines = emptyList())))
+        assertEquals("Inclua uma etapa no roteiro do kit", bundleProblem(bundle.copy(productSteps = emptyList())))
+    }
+
+    @Test fun aBundleLineTakesAPositiveQuantityOnce() {
+        assertEquals("Produto repetido", bundleProblem(bundle.copy(bundleLines = listOf(bandana, bandana.copy(quantity = 3)))))
+        val none = bundle.copy(bundleLines = listOf(bandana, shuriken.copy(quantity = 0)))
+        assertEquals("Produto 2: informe de 1 a ${SheetLimits.PIECES_PER_KIT} por unidade do kit", bundleProblem(none))
+        bundle.copy(bundleLines = listOf(bandana.copy(quantity = SheetLimits.PIECES_PER_KIT))).validate(bundle = true)
+        val many = bundle.copy(bundleLines = listOf(bandana.copy(quantity = SheetLimits.PIECES_PER_KIT + 1)))
+        assertEquals("Produto 1: informe de 1 a ${SheetLimits.PIECES_PER_KIT} por unidade do kit", bundleProblem(many))
+    }
+
+    @Test fun aBundleHasNoIntermediate() {
+        val output = bundle.copy(output = StockOutput(UUID.randomUUID(), UUID.randomUUID()))
+        assertEquals("O kit vai para o estoque de acabados", bundleProblem(output))
     }
 }

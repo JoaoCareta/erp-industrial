@@ -63,6 +63,9 @@ data class PublishedOutput(
 /** Linhas de uma ficha técnica (peças e materiais somados), publicadas para quem filtra por peças. */
 const val SHEET_LINES = 200
 
+/** Produto acabado da ficha do kit (ADR 0028): [perBundle] unidades dele em cada unidade do kit. */
+data class PublishedBundleLine(val productId: UUID, val code: String, val name: String, val perBundle: Int)
+
 data class ProductionSheet(
     val product: PublishedProduct,
     val pieces: List<PublishedPiece>,
@@ -70,6 +73,8 @@ data class ProductionSheet(
     val stageMinutes: Map<String, Quantity>,
     val output: PublishedOutput? = null,
     val productSteps: List<RouteStep> = emptyList(),
+    /** Os produtos da ficha do kit; vazia na ficha de produto e na de subproduto. */
+    val bundleLines: List<PublishedBundleLine> = emptyList(),
 ) {
     /** Nomes das etapas sem repetição: as das peças, na ordem em que aparecem, e depois as do roteiro do produto. */
     fun steps(): List<String> = (pieces.flatMap { it.steps } + productSteps).map { it.name }.distinct()

@@ -149,6 +149,18 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         group.value,
     )
 
+    override fun latest(group: GroupId, products: Collection<UUID>): List<StoredPublication<PublicationSnapshot>> = products
+        .chunked(IN_CHUNK)
+        .flatMap { chunk ->
+            db.query(
+                """select p.product_id,p.version,p.body $currentProduct and p.product_id in (${chunk.joinToString(",") { "?" }})
+                    and p.version=(select max(v.version) from current_publication v where v.product_id=p.product_id)""",
+                stored,
+                group.value,
+                *chunk.toTypedArray(),
+            )
+        }
+
     override fun publishedProducts(group: GroupId): List<PublishedProductRow> = db.query(
         """select p.product_id,p.version,json_unquote(json_extract(p.body,'$.product.value.code')) as code,
             json_unquote(json_extract(p.body,'$.product.value.name')) as name,

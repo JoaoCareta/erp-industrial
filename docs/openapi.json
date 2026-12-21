@@ -11260,6 +11260,25 @@
           "quantity"
         ]
       },
+      "BundleLine": {
+        "type": "object",
+        "description": "Produto acabado da ficha do kit: quantas unidades dele vão em uma unidade do kit. O produto é ativo, não é kit e não vai para um intermediário",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "productId",
+          "quantity"
+        ]
+      },
       "Sheet": {
         "type": "object",
         "properties": {
@@ -11268,7 +11287,7 @@
             "items": {
               "$ref": "#/components/schemas/PieceLine"
             },
-            "minItems": 1
+            "description": "Ao menos uma na ficha do produto; vazia na ficha do kit"
           },
           "materials": {
             "type": "array",
@@ -11281,7 +11300,15 @@
             "items": {
               "$ref": "#/components/schemas/RouteStep"
             },
-            "description": "Roteiro do produto, depois das etapas das peças"
+            "description": "Roteiro do produto, depois das etapas das peças; na ficha do kit, o roteiro do kit, com ao menos uma etapa"
+          },
+          "bundleLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundleLine"
+            },
+            "maxItems": 200,
+            "description": "Produtos acabados da ficha do kit, ao menos um e sem repetição; ausente na ficha do produto, que não os aceita"
           },
           "output": {
             "type": "object",
@@ -11464,6 +11491,13 @@
               }
             },
             "nullable": true
+          },
+          "bundled": {
+            "type": "array",
+            "description": "Na ficha do kit, os produtos das linhas, na ordem delas, com o cadastro da publicação. Ausente na ficha do produto",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
           },
           "partSheets": {
             "type": "array",
