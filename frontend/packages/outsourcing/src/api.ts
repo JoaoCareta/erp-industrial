@@ -1,4 +1,5 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { components } from "@erp/shared/api/schema";
 import type { LotFilter } from "./domain/lots";
 import type { StatementFilter } from "./domain/statement";
 
@@ -19,6 +20,10 @@ export const outsourcingPaths = {
   statement: ({ by, from, until }: StatementFilter) => filtered("outsourcing/statement", { by, from, until }),
   partnerLots: (filter: StatementFilter) => filtered("outsourcing", filter),
 };
+
+/** A OS inteira, para saber de qual ficha ela saiu: a lista de OS da remessa não traz o cadastro. */
+export const readOrder = (api: ApiClient, id: string) =>
+  api<components["schemas"]["ProductionOrder"]>(urlPath("production-orders", id));
 
 export const dispatchLot = (api: ApiClient, id: string, body: unknown) => api(lot(id), "PUT", body);
 

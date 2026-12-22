@@ -16,6 +16,29 @@
 .purchase-reverse {
   width: 6.5rem;
 }
+/* A data não precisa da largura de um nome, e no tablet a tabela aperta para nenhuma coluna ficar cortada. */
+.shift-table[aria-label="Histórico de compras"] td:first-child {
+  min-width: 0;
+  white-space: nowrap;
+}
+@media (min-width: 34.01rem) and (max-width: 56rem) {
+  .shift-table[aria-label="Histórico de compras"] {
+    font-size: 0.875rem;
+  }
+  .shift-table[aria-label="Histórico de compras"] :is(td, th) {
+    padding-inline: 0.3rem;
+  }
+  .shift-table[aria-label="Histórico de compras"] td[data-text] {
+    min-width: 5rem;
+  }
+  .shift-table[aria-label="Histórico de compras"] td[data-label="Situação"] {
+    min-width: 0;
+  }
+  .shift-table[aria-label="Histórico de compras"] :is(.status-tag, .purchase-reverse) {
+    width: 5rem;
+    padding-inline: 0.4rem;
+  }
+}
 .purchase-filters {
   margin-block-end: 1rem;
 }

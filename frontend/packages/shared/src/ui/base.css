@@ -1038,6 +1038,13 @@ th {
   color: var(--alert);
   font-size: 0.875rem;
 }
+/* A mensagem e a opção comprida não alargam o campo: com erro, os vizinhos ficam onde estavam. */
+.entry-field > .field-error {
+  contain: inline-size;
+}
+.entry-field:has(> label > select) {
+  max-width: min(28.75rem, 100%);
+}
 :is(input, select, textarea)[aria-invalid="true"]:focus-visible {
   outline-color: var(--danger);
 }

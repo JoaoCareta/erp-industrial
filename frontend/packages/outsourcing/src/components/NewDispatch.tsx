@@ -1,27 +1,47 @@
 import React from "react";
 import { orderNumber } from "@erp/production";
 import { todayIn } from "@erp/shared/format/dates";
+import type { Route } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi, useNavigate, useTimeZone } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { dispatchLot, outsourcingPaths } from "../api";
-import { serviceOf, serviceOptions, unregisteredPieces, type SourceOrder } from "../domain/lots";
+import { dispatchLot, outsourcingPaths, readOrder } from "../api";
+import { serviceOf, serviceOptions, sheetOfOrder, unregisteredPieces, type SourceOrder } from "../domain/lots";
 
-/** Aviso das peças que ficam fora da remessa por não estarem ligadas ao cadastro, com o caminho para resolver. */
+const tabOf = (order: SourceOrder): Route => ({ page: "engineering", sheet: order.kits ? "product" : "subproduct" });
+
+/** Aviso das peças que ficam fora da remessa por não estarem ligadas ao cadastro, com o caminho até a ficha de cada OS. */
 function Unregistered({ orders }: Readonly<{ orders: SourceOrder[] }>) {
   const navigate = useNavigate();
   const canOpen = useAllowed("engineering.unit", "engineering.read");
-  const pieces = unregisteredPieces(orders, orderNumber);
-  if (pieces.length === 0) return null;
+  const api = useApi();
+  const pending = orders.filter((o) => o.pieces.some((p) => !p.registered));
+  if (pending.length === 0) return null;
+  // Quem não pode ler a OS inteira cai na aba certa da Engenharia, sem a ficha aberta.
+  const link = (order: SourceOrder) =>
+    void readOrder(api, order.id).then(
+      (whole) => navigate(whole.partial ? tabOf(order) : sheetOfOrder(whole)),
+      () => navigate(tabOf(order)),
+    );
   return (
     <p className="lot-warning">
-      Peças da OS sem vínculo com o cadastro não vão a terceiros: {pieces.join(", ")}.{" "}
-      {canOpen && (
-        <button type="button" className="text-action" onClick={() => navigate({ page: "engineering" })}>
-          Vincular na ficha
-        </button>
-      )}
+      Peças da OS sem vínculo com o cadastro não vão a terceiros:{" "}
+      {pending.map((order) => (
+        <React.Fragment key={order.id}>
+          {unregisteredPieces([order], orderNumber).join(", ")}.{" "}
+          {canOpen && (
+            <button
+              type="button"
+              className="text-action"
+              aria-label={"Vincular na ficha: " + orderNumber(order.number)}
+              onClick={() => link(order)}
+            >
+              Vincular na ficha
+            </button>
+          )}{" "}
+        </React.Fragment>
+      ))}
     </p>
   );
 }

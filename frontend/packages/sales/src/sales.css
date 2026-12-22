@@ -3,6 +3,25 @@
   background: var(--panel-inset);
   box-shadow: inset 3px 0 var(--accent);
 }
+/* A data não precisa da largura de um nome, e no tablet a tabela aperta para nenhuma coluna ficar cortada. */
+.sale-history .shift-table td:first-child {
+  min-width: 0;
+  white-space: nowrap;
+}
+@media (min-width: 34.01rem) and (max-width: 56rem) {
+  .sale-history .shift-table {
+    font-size: 0.875rem;
+  }
+  .sale-history .shift-table :is(td, th) {
+    padding-inline: 0.3rem;
+  }
+  .sale-history .shift-table td[data-text] {
+    min-width: 5rem;
+  }
+  .sale-history .shift-table td[data-label="Situação"] {
+    min-width: 5.75rem;
+  }
+}
 /* O botão do formulário que cancela ou estorna: o mesmo vermelho do botão da janela. */
 .sale-danger button[type="submit"]:not([value="save"], .danger) {
   color: var(--danger);

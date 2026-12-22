@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { expect, test, vi } from "vitest";
 import { OutsourcingPage } from "../packages/outsourcing/src";
 import { ApiError } from "../packages/shared/src/api/http";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { OPEN_LOTS_PATH, withoutPartners } from "./support/withoutPartners";
 import { DEFAULT_TIME_ZONE, formatDate, todayIn } from "../packages/shared/src/format/dates";
@@ -409,12 +410,39 @@ test("Nova remessa abre e fecha o formulário no alto sem perder o digitado, e o
   expect(screen.queryByRole("button", { name: "Registrar remessa" })).toBeNull();
   fireEvent.click(button);
   fireEvent.change(await screen.findByLabelText("Quantidade enviada"), { target: { value: "9" } });
-  fireEvent.click(await screen.findByRole("button", { name: "Vincular na ficha" }));
-  expect(view.navigate).toHaveBeenCalledWith({ page: "engineering" });
+  fireEvent.click(await screen.findByRole("button", { name: "Vincular na ficha: OS-0007" }));
+  await waitFor(() => expect(view.navigate).toHaveBeenCalled());
   fireEvent.click(button);
   expect(screen.queryByRole("button", { name: "Registrar remessa" })).toBeNull();
   fireEvent.click(button);
   expect(screen.getByLabelText<HTMLInputElement>("Quantidade enviada").value).toBe("9");
+});
+
+/** O aviso das peças sem vínculo leva à ficha da OS dele, e não à Engenharia vazia (item 63). */
+test.each([
+  ["do subproduto", { output: { materialId: "cpl" } }, { sheet: "subproduct", itemId: "cpl" }],
+  ["do kit", { bundleLines: [{ productId: "p", perUnit: 2 }] }, { sheet: "bundle", itemId: "made" }],
+  ["do produto", {}, { sheet: "product", itemId: "made" }],
+  ["na aba certa, quando a OS não pode ser lida inteira", { partial: true }, { sheet: "subproduct" }],
+  ["na aba certa, quando a OS não pode ser lida", null, { sheet: "subproduct" }],
+])("Vincular na ficha abre a ficha %s", async (_, order, sheet) => {
+  const pieces = [{ name: "Eixo", registered: false, steps: [] }];
+  const other = { id: "first", number: 6, productName: "Outro", pieces, kits: true };
+  const api = vi.fn(async (path: string) => {
+    if (path === "outsourcing/orders")
+      return [other, { id: "os", number: 7, productName: "Placa", pieces, kits: false }];
+    if (path === "production-orders/os") {
+      if (!order) throw new Error("sem permissão");
+      return { id: "os", productId: "made", ...order };
+    }
+    return path === OPEN_LOTS_PATH ? { items: [], next: null } : [];
+  });
+  const actions: Action[] = ["outsourcing.write", "engineering.read"];
+  const view = renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api), actions });
+  fireEvent.click(screen.getByRole("button", { name: "Nova remessa" }));
+  // Cada OS do aviso tem o seu caminho.
+  fireEvent.click(await screen.findByRole("button", { name: "Vincular na ficha: OS-0007" }));
+  await waitFor(() => expect(view.navigate).toHaveBeenCalledWith({ page: "engineering", ...sheet }));
 });
 
 test("cada leitura que falha em Terceiros diz a parte e oferece tentar de novo", async () => {

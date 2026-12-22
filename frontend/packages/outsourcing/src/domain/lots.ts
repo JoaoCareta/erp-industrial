@@ -1,7 +1,9 @@
+import type { components } from "@erp/shared/api/schema";
 import { formatDate } from "@erp/shared/format/dates";
 import { currency, money, priceOf } from "@erp/shared/format/money";
 import { pluralOf } from "@erp/shared/domain/plural";
 import { shareOf } from "@erp/shared/format/quantity";
+import { routes } from "@erp/shared/navigation/routes";
 import { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
 /**
@@ -74,6 +76,14 @@ export function serviceOptions(orders: SourceOrder[], label: (number: number) =>
       ),
     ];
   });
+}
+
+/** A ficha em que a peça da OS se liga ao cadastro: a do subproduto, a do kit ou a do produto que a OS faz. */
+export function sheetOfOrder(
+  order: Pick<components["schemas"]["ProductionOrder"], "productId" | "output" | "bundleLines">,
+) {
+  if (order.output) return routes.engineeringSheet("subproduct", order.output.materialId);
+  return routes.engineeringSheet(order.bundleLines?.length ? "bundle" : "product", order.productId);
 }
 
 /** Peças das OS sem vínculo com o cadastro, fora das escolhas da remessa. */
