@@ -478,3 +478,10 @@ fieldset.route-choices label {
   padding-inline-start: 0.75rem;
   color: var(--alert);
 }
+
+/* No toque, cada opção de etapa e de quantidade ou rendimento tem a altura mínima de um alvo. */
+@media (pointer: coarse) {
+  :is(.route-choices, .amount-choice) label {
+    min-height: 44px;
+  }
+}
