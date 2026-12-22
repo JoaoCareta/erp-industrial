@@ -31,7 +31,7 @@ function order(text: Read): Route {
 /** Cada página lê só os seus parâmetros; os demais são ignorados. */
 const parsers: Record<Page, (text: Read) => Route> = {
   team: () => ({ page: "team" }),
-  access: () => ({ page: "access" }),
+  access: (text) => (text("tab") === "teams" ? { page: "access", tab: "teams" } : { page: "access" }),
   dashboard: () => ({ page: "dashboard" }),
   productivity: () => ({ page: "productivity" }),
   costs: () => ({ page: "costs" }),

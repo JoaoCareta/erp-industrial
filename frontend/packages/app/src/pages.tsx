@@ -91,7 +91,7 @@ const screens: Screens = {
       <TeamRoster />
     </section>
   ),
-  access: () => <UserAdministration />,
+  access: ({ tab }) => <UserAdministration key={tab} tab={tab} />,
   dashboard: () => <ShiftDashboard />,
   productivity: () => <ProductivityPage />,
   costs: (_, sale) => <CostsPage sale={sale} />,

@@ -361,7 +361,7 @@ test("os setores sem horário dão um aviso só, com o caminho para cadastrar a 
   // O setor cadastrado em minúscula aparece com inicial maiúscula, como nas outras telas (item 21).
   expect(screen.getByText("Pintura")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Cadastrar horários" }));
-  expect(navigate).toHaveBeenCalledWith({ page: "access" });
+  expect(navigate).toHaveBeenCalledWith({ page: "access", tab: "teams" });
   unmount();
   renderWithPlant(<ProductivityPage />, { api, actions: [] });
   expect((await screen.findByText(notice)).textContent).toContain("O horário fica em Permissões › Equipes e setores.");

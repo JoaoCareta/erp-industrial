@@ -286,6 +286,12 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
   );
 });
 
+test("quem vem de Gerenciar equipes ou Cadastrar horários cai direto na aba das equipes", async () => {
+  renderWithPlant(<UserAdministration tab="teams" />, { api: server() });
+  const tab = await screen.findByRole("tab", { name: "Equipes e setores" });
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+});
+
 /**
  * Varredura V02 e terceiro dia, T1-04: a busca de integrante acima do limite do servidor é recusada pela tela, com o motivo
  * e o campo marcado, sem ir ao servidor nem dizer que ninguém foi encontrado; a equipe fica de pé.

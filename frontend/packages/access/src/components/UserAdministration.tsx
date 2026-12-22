@@ -142,16 +142,17 @@ function AdministrationScreen({ directory, admin, version }: Readonly<Versioned>
 }
 
 /** Every displayed grant and preview field comes from the server for the selected plant and account. */
-export function UserAdministration() {
+export function UserAdministration({ tab }: Readonly<{ tab?: "teams" }>) {
   const api = useApi();
   const { value, reload, refresh } = useRead<Directory>(api, administrationPaths.directory);
   useSectorsRefresh(refresh);
   // Cada comando confirmado relê o diretório, a lista de pessoas e a ficha aberta.
   const [version, setVersion] = useState(0);
-  const admin = useAdministration(api, () => {
+  const changed = () => {
     refresh();
     setVersion((n) => n + 1);
-  });
+  };
+  const admin = useAdministration(api, changed, tab);
   const { message, fault, reloadable, busy, screen, open } = admin;
   const feedback = message && (
     <div className="ua-feedback" role={fault ? "alert" : "status"} tabIndex={-1} ref={focusFeedback}>

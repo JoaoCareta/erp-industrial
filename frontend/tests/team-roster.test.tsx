@@ -72,5 +72,5 @@ test("a equipe que falha é citada pelo nome, sem esconder as outras, e a nova t
 test("quem administra os acessos vai da Equipe a Permissões", async () => {
   const navigate = open(server({ sector: "" }), ["access.operations"]);
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
-  expect(navigate).toHaveBeenCalledWith({ page: "access" });
+  expect(navigate).toHaveBeenCalledWith({ page: "access", tab: "teams" });
 });

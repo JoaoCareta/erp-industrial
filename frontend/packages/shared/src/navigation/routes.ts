@@ -4,7 +4,7 @@
  */
 export type Route =
   | { page: "team" }
-  | { page: "access" }
+  | { page: "access"; tab?: "teams" }
   | { page: "dashboard" }
   | { page: "productivity" }
   | { page: "costs" }

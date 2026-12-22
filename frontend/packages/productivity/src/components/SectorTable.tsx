@@ -25,7 +25,7 @@ function ScheduleNotice({ count }: Readonly<{ count: number }>) {
         {!canOpen && " O horário fica em Permissões › Equipes e setores."}
       </span>
       {canOpen && (
-        <button type="button" onClick={() => navigate({ page: "access" })}>
+        <button type="button" onClick={() => navigate({ page: "access", tab: "teams" })}>
           Cadastrar horários
         </button>
       )}

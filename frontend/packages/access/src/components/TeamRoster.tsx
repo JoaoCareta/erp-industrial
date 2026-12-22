@@ -86,7 +86,7 @@ function ManageTeams() {
   const navigate = useNavigate();
   if (!usePermission("access.operations")) return null;
   return (
-    <button type="button" onClick={() => navigate({ page: "access" })}>
+    <button type="button" onClick={() => navigate({ page: "access", tab: "teams" })}>
       Gerenciar equipes
     </button>
   );

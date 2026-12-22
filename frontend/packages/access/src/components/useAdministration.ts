@@ -57,8 +57,8 @@ function commandEntry({ mode, item, data }: DirectoryCommand, createId: string):
 }
 
 /** Screen navigation and directory commands; each command waits for the server and rereads the directory. */
-export function useAdministration(api: ApiClient, refresh: () => void) {
-  const [screen, setScreen] = useState<Screen>("people");
+export function useAdministration(api: ApiClient, refresh: () => void, start: Screen = "people") {
+  const [screen, setScreen] = useState<Screen>(start);
   const [personId, setPersonId] = useState("");
   const [teamId, setTeamId] = useState("");
   const [profileId, setProfileId] = useState("");
