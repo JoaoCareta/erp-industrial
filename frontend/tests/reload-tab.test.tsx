@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
 import { checkNotNull } from "./support/checkNotNull";
+import { useUnsavedEdits } from "../packages/app/src/ReloadGuard";
 import { ConfirmDialog } from "../packages/shared/src/ui/ConfirmDialog";
 
 const plant = {
@@ -145,4 +146,39 @@ test("no modo estrito a janela de confirmação abre uma vez só", () => {
   );
   expect(showModal).toHaveBeenCalledTimes(1);
   showModal.mockRestore();
+});
+
+/** Permissões grava dentro do próprio envio, sem espera antes; a recusa da tela, que nem chama o servidor, também não grava. */
+test("o formulário que grava dentro do envio e o que a tela recusa continuam por salvar", async () => {
+  const saved = vi.fn(async () => Promise.reject(new Error("Login já cadastrado")));
+  let pending = () => false;
+  function Page() {
+    const edits = useUnsavedEdits();
+    pending = edits.pending;
+    const api = edits.guarded(saved as never);
+    const save = (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (event.currentTarget.checkValidity()) api("people/ana", "PUT", {}).catch(() => {});
+    };
+    return (
+      <main {...edits.watch}>
+        <form noValidate onSubmit={save}>
+          <input aria-label="Login" required />
+        </form>
+      </main>
+    );
+  }
+  render(<Page />);
+  const login = screen.getByLabelText("Login");
+  const send = () => act(async () => void fireEvent.submit(login.closest("form") as HTMLFormElement));
+  fireEvent.change(login, { target: { value: "bia" } });
+  await send();
+  expect([saved.mock.calls.length, pending()]).toEqual([1, true]);
+  fireEvent.change(login, { target: { value: "" } });
+  await send();
+  expect([saved.mock.calls.length, pending()]).toEqual([1, true]);
+  saved.mockImplementation(async () => ({}) as never);
+  fireEvent.change(login, { target: { value: "caio" } });
+  await send();
+  expect([saved.mock.calls.length, pending()]).toEqual([2, false]);
 });

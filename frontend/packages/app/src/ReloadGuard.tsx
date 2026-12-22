@@ -16,8 +16,10 @@ export function useUnsavedEdits() {
       const form = (event.target as Element).closest("form");
       if (form) edited.current.add(form);
     },
-    onSubmit: (event: React.FormEvent) => {
+    // Na captura, antes do `submit` da tela: Permissões grava dentro dele. O que a tela recusa (campo inválido) não é enviado.
+    onSubmitCapture: (event: React.FormEvent) => {
       const form = event.target as HTMLFormElement;
+      if (form.matches(":invalid")) return;
       sent.current = edited.current.delete(form) ? form : null;
     },
   };
