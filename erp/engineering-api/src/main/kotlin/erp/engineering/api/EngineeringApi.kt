@@ -75,6 +75,8 @@ data class ProductionSheet(
     val productSteps: List<RouteStep> = emptyList(),
     /** Os produtos da ficha do kit; vazia na ficha de produto e na de subproduto. */
     val bundleLines: List<PublishedBundleLine> = emptyList(),
+    /** O que um kit leva de cada material direto (lista da ficha e etapas), sem os insumos das peças, que vêm das fichas delas. */
+    val direct: Map<UUID, Quantity> = emptyMap(),
 ) {
     /** Nomes das etapas sem repetição: as das peças, na ordem em que aparecem, e depois as do roteiro do produto. */
     fun steps(): List<String> = (pieces.flatMap { it.steps } + productSteps).map { it.name }.distinct()

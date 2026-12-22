@@ -41,6 +41,39 @@ function ledgerUnits(value: string): bigint {
   return value.startsWith("-") ? -units : units;
 }
 
+/** [total] menos cada uma das [parts], exato, com as seis casas do estoque: (`13.3`, `0`, `4`) vira `9.300000`. */
+export function subtract(total: string, ...parts: string[]): string {
+  const units = parts.reduce((left, part) => left - ledgerUnits(part), ledgerUnits(total));
+  const abs = (units < 0n ? -units : units).toString().padStart(LEDGER_DIGITS + 1, "0");
+  return (units < 0n ? "-" : "") + abs.slice(0, -LEDGER_DIGITS) + "." + abs.slice(-LEDGER_DIGITS);
+}
+
+/** Potência de dez de cada casa decimal. */
+const DECIMAL_BASE = 10n;
+
+/** [units] milionésimos divididos por [step], meia para cima, no valor absoluto. */
+function roundedSteps(units: bigint, step: bigint): bigint {
+  const abs = units < 0n ? -units : units;
+  return (abs + (step >> 1n)) / step;
+}
+
+/** [quantity] ÷ [divisor] com [places] casas (até seis), meia para cima, sem ponto flutuante: (`84`, 1, 15) vira `5,6`. */
+export function displayRounded(quantity: string, places: number, divisor = 1): string {
+  const units = ledgerUnits(quantity);
+  const steps = roundedSteps(units, (LEDGER_UNIT / DECIMAL_BASE ** BigInt(places)) * BigInt(divisor));
+  const digits = steps.toString().padStart(places + 1, "0");
+  const cut = digits.length - places;
+  const sign = units < 0n && steps > 0n ? "-" : "";
+  return sign + groupThousands(digits.slice(0, cut)) + (places ? "," + digits.slice(cut) : "");
+}
+
+/** A variação em fração como percentual inteiro com sinal: `0.276786` vira `+28%`; `-0.35`, `−35%`; `-0.001`, `+0%`. */
+export function signedPercent(fraction: string): string {
+  const units = ledgerUnits(fraction);
+  const whole = roundedSteps(units, LEDGER_UNIT / 100n);
+  return (units < 0n && whole > 0n ? "−" : "+") + whole.toString() + "%";
+}
+
 /**
  * A entrada inteira que cobre a [shortage] e, antes dela, o negativo do livre [available], arredondada para cima: falta de
  * 2 com o livre em -2 pede 4; falta de 3,5 com o livre em 6 pede 4.

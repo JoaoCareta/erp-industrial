@@ -55,14 +55,17 @@ test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças 
   await put(order + "/reports/" + randomUUID(), { pieceIndex: 0, stepIndex: 1, quantity: 2, minutes: 30 });
   const panel = page.getByRole("button", { name: "Painel do turno", exact: true });
   await panel.click();
+  // A quinzena mostra o material usado nos 15 dias: livre 20 (75 − 25 usados − 30 ainda reservados) e nada a comprar.
   const row = page
-    .getByRole("region", { name: "Materiais a repor" })
+    .getByRole("region", { name: "Tendência e sugestão da quinzena" })
+    .getByRole("region", { name: "Matéria-prima" })
     .getByRole("row")
     .filter({ hasText: materialName });
   for (const width of [320, 768, 1024]) {
     await page.setViewportSize({ width, height: 830 });
-    await expect(row).toContainText("20 PL");
-    await expect(row).toContainText("25 PL");
+    // No cartão do celular, a célula leva o rótulo da coluna antes do número.
+    await expect(row.getByRole("cell", { name: /^(Livre )?20,00 PL$/ })).toBeVisible();
+    await expect(row).toContainText("Em dia");
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: resolve("../reports/painel-fabrica-" + width + ".png"), animations: "disabled" });
   }
@@ -95,7 +98,8 @@ test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças 
   await panel.click();
   await expect(row).toBeVisible();
   await put(ledger + "/receipts/" + randomUUID(), { quantity: "10", unitId });
-  await expect(row).toHaveCount(0, { timeout: 10_000 });
+  // A entrada de 10 chega ao Painel sem recarregar: o livre passa de 20 para 30, e o material segue na área pelo uso da quinzena.
+  await expect(row.getByRole("cell", { name: /^(Livre )?30,00 PL$/ })).toBeVisible({ timeout: 10_000 });
 });
 
 test("o consumo além da reserva e do livre abre o alerta de estoque negativo, e a entrada o fecha", async ({

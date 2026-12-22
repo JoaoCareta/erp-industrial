@@ -101,6 +101,7 @@ Venda de produtos acabados: confirmação com reserva do saldo de acabados, expe
 ## Integrações e configuração
 
 - Consome Custos (`SalesChannelDirectory`: canais habilitados, nome vigente com bloqueio, referência e condições), Estoque (`FinishedStock`: saldo, bloqueio, reserva, baixa, cancelamento, devolução, inventário inicial), Engenharia (`CatalogLookup`) e Acesso (`Authorizer`, `PlantDirectory` para a data de hoje da fábrica, `OperationAudit`, `CorrectionAudit`).
+- Implementa a SPI `SalesHistory` do Planejamento (`JdbcSalesHistory`): as unidades vendidas por produto e data comercial, sem a venda cancelada, para a tendência da quinzena (ADR 0029).
 - Permissões usadas: `sales.open`, `sales.write`, `sales.data.prices`, `sales.data.margin`, `stock.write`, `admin.open`.
 - Tela: registrar venda, expedir, cancelar e estornar exigem `sales.write.unit`/`sales.write` e `sales.unit`/`sales.read`; inventário e inspeção exigem `sales.stock.unit`/`stock.write`; corrigir o inventário inicial exige `admin.open`.
 - Rascunho vindo de Custos e preços vale só para a próxima abertura de Vendas.

@@ -149,17 +149,18 @@ data class MaterialBalance(
     val reserved: Quantity,
     val available: Quantity,
     val consumed: Quantity,
-) {
-    /** Repor quando o disponível não cobre o consumo da janela. */
-    val reorder get() = available < consumed
-}
+)
 
-data class MaterialWindow(val rows: List<MaterialBalance>, val firstConsumptionAt: Instant?)
+/** A saída de um item num instante: o consumo real de um material ou as peças montadas numa conferência. */
+data class ItemUse(val itemId: UUID, val at: Instant, val quantity: Quantity)
 
 /** Saldos de todos os materiais com o consumo real no intervalo (início, fim]. */
 interface MaterialBalances {
     /** Com [material], só a linha dele, lida só do extrato e das reservas dele. */
-    fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID? = null): MaterialWindow
+    fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID? = null): List<MaterialBalance>
+
+    /** Cada baixa do intervalo e, com sinal trocado, cada devolução, no instante da baixa que ela desfaz (como [between]). */
+    fun uses(plant: PlantId, start: Instant, end: Instant): List<ItemUse>
 }
 
 /** Uma linha da reserva de uma OS, com o nome e a unidade que a recusa usa para dizer o que falta (composição, 5.1). */
@@ -396,6 +397,9 @@ interface InternalProductionStock {
     fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String)
 
     fun consumptions(plant: PlantId, order: UUID): List<InternalUse>
+
+    /** O que cada OS de [orders] já resolveu na conferência (aprovadas e perdidas); a OS sem conferência fica fora. */
+    fun settled(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 }
 
 /** Uma abertura, entrada ou estorno foi lançado no razão de um material. */

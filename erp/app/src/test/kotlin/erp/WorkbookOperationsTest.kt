@@ -137,15 +137,15 @@ class WorkbookOperationsTest @Autowired constructor(
         // Sensitivity case: supply exactly the missing UF quantity on its own UUID; the source has no corresponding receipt.
         opening(greenUf, plates, quantity("4!K5"))
         put("$order/release")
-        val weekly = get("planning/weekly")["rows"].associateBy { it["materialId"].stringValue() }
         val funded = mapOf(white to "9!B14", red to "9!B13", greenDf to "9!B15", greenUf to "4!K5", box to "9!B10")
         for ((id, free) in mapOf(white to "470", red to "480.0005", greenDf to "500", greenUf to "0", box to "850")) {
-            val row = weekly.getValue(id.toString())
+            val row = get("stock/materials/$id")
             assertEquals(quantity(funded.getValue(id)), row["physical"].stringValue())
             assertEquals(required[id.toString()] ?: "0", row["reserved"].stringValue())
             assertEquals(free, row["available"].stringValue())
-            assertEquals("0", row["consumed"].stringValue())
         }
+        // Sem baixa e sem venda na quinzena, nenhum material pede compra: a reserva da OS não é consumo.
+        assertTrue(get("planning/fortnight")["materials"].isEmpty)
         val stages = get("dashboard/current/stages")["rows"].toList()
         val cut = stages.single { it["stage"].isString && it["stage"].stringValue() == "Corte Laser" }
         val checklist = stages.single { it["stage"].isString && it["stage"].stringValue() == "Checklist" }
@@ -174,21 +174,17 @@ class WorkbookOperationsTest @Autowired constructor(
                 "supplier" to "Fornecedor do ensaio",
             ),
         )
-        val week = get("planning/weekly")["rows"].associateBy { it["materialId"].stringValue() }
-        val stock = week.getValue(raw.toString())
+        val stock = get("stock/materials/$raw")
         assertEquals(
-            listOf(quantity("9!E4"), "0", quantity("9!E4"), quantity("9!F4")),
-            listOf("physical", "reserved", "available", "consumed").map { stock[it].stringValue() },
+            listOf(quantity("9!E4"), "0", quantity("9!E4")),
+            listOf("physical", "reserved", "available").map { stock[it].stringValue() },
         )
         assertEquals(0, workbookNumber("9!H4").compareTo(get("purchases/summary?materialId=$raw")["average"].stringValue().toBigDecimal()))
-        assertFalse(stock["reorder"].booleanValue())
-        val empty = week.getValue(paint.toString())
-        assertEquals(quantity("9!E5"), empty["available"].stringValue())
-        assertEquals(quantity("9!F5"), empty["consumed"].stringValue())
-        assertFalse(empty["reorder"].booleanValue())
-        assertTrue(get("dashboard/current/materials")["rows"].isEmpty)
-        // Terceiro dia, T2-02: without a threshold the date simulation follows the weekly summary (0 against 0 is enough
-        // stock); the sheet's <= comparison (9!G5 "REPOR") is reproduced when the period consumption is typed as the threshold.
+        // 9!F4 e 9!F5 não têm consumo: na quinzena, nenhum dos dois materiais aparece nem pede compra.
+        assertEquals(listOf(0, 0), listOf("9!F4", "9!F5").map { workbookNumber(it).signum() })
+        assertTrue(get("dashboard/current/fortnight")["materials"].isEmpty)
+        // Terceiro dia, T2-02: without a threshold the date simulation reads 0 against 0 as enough stock; the sheet's <=
+        // comparison (9!G5 "REPOR") is reproduced when the period consumption is typed as the threshold.
         val simulation = "planning/replenishment?material=$paint&from=2026-11-01&until=2026-11-07&basis=physical"
         assertFalse(get(simulation)["reorder"].booleanValue())
         assertTrue(get("$simulation&threshold=${quantity("9!F5")}")["reorder"].booleanValue())

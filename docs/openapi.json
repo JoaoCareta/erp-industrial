@@ -7814,9 +7814,9 @@
         }
       }
     },
-    "/api/units/{plant}/dashboard/current/materials": {
+    "/api/units/{plant}/dashboard/current/fortnight": {
       "get": {
-        "summary": "Consultar situação atual com dashboard.read, planning.read e stock.read",
+        "summary": "Consultar a tendência e a sugestão da quinzena com dashboard.read, planning.read e stock.read",
         "parameters": [
           {
             "name": "plant",
@@ -7833,29 +7833,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/MaterialBalance"
-                      }
-                    },
-                    "expiresAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "Próximo instante em que um consumo sai da janela de 168 horas. Nulo quando a janela está vazia."
-                    }
-                  }
+                  "$ref": "#/components/schemas/FortnightView"
                 }
               }
             }
@@ -8065,9 +8043,9 @@
         }
       }
     },
-    "/api/units/{plant}/planning/weekly": {
+    "/api/units/{plant}/planning/fortnight": {
       "get": {
-        "summary": "Consultar saldos e consumo nas últimas 168 horas com planning.read e stock.read",
+        "summary": "Consultar a tendência dos últimos 15 dias e a sugestão para os próximos 15 com planning.read e stock.read",
         "parameters": [
           {
             "name": "plant",
@@ -8084,29 +8062,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/MaterialBalance"
-                      }
-                    },
-                    "expiresAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "Próximo instante em que um consumo sai da janela de 168 horas. Nulo quando a janela está vazia."
-                    }
-                  }
+                  "$ref": "#/components/schemas/FortnightView"
                 }
               }
             }
@@ -13916,20 +13872,72 @@
           }
         }
       },
-      "MaterialBalance": {
+      "FortnightSource": {
         "type": "object",
         "required": [
-          "materialId",
+          "id",
           "name",
-          "unit",
-          "physical",
-          "reserved",
-          "available",
-          "consumed",
-          "reorder"
+          "quantity"
         ],
         "properties": {
-          "materialId": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          }
+        }
+      },
+      "FortnightTrend": {
+        "type": "object",
+        "required": [
+          "direction",
+          "change",
+          "slope"
+        ],
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "steady"
+            ],
+            "description": "Subindo, caindo ou estável: a variação do previsto sobre os 15 dias passa de 5% para cima ou para baixo."
+          },
+          "change": {
+            "type": "string",
+            "description": "Variação do previsto sobre o total dos 15 dias, em fração (0.25 = +25%)."
+          },
+          "slope": {
+            "type": "string",
+            "description": "Inclinação da reta dos 15 dias, por dia."
+          }
+        }
+      },
+      "FortnightItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "unit",
+          "daily",
+          "total",
+          "trend",
+          "forecast",
+          "demand",
+          "free",
+          "inProduction",
+          "suggestion",
+          "sources",
+          "lines"
+        ],
+        "properties": {
+          "id": {
             "type": "string",
             "format": "uuid"
           },
@@ -13937,22 +13945,126 @@
             "type": "string"
           },
           "unit": {
+            "type": "string",
+            "nullable": true,
+            "description": "Código da unidade da matéria-prima e do subproduto; nulo em peça, produto e kit, que se contam inteiros."
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Saída de cada um dos 15 dias, do mais antigo a hoje: venda no produto e no kit, uso nos demais."
+          },
+          "total": {
             "type": "string"
           },
-          "physical": {
+          "trend": {
+            "$ref": "#/components/schemas/FortnightTrend"
+          },
+          "forecast": {
+            "type": "string",
+            "nullable": true,
+            "description": "Venda prevista para os próximos 15 dias no ritmo de hoje; nulo fora do produto e do kit."
+          },
+          "demand": {
+            "type": "string",
+            "description": "O que a quinzena pede do item: o previsto mais o que as fichas de cima pedem."
+          },
+          "free": {
             "type": "string"
           },
-          "reserved": {
-            "type": "string"
+          "inProduction": {
+            "type": "string",
+            "nullable": true,
+            "description": "O que as OS liberadas ainda entregam; nulo na matéria-prima e na peça."
           },
-          "available": {
-            "type": "string"
+          "suggestion": {
+            "type": "string",
+            "description": "Comprar, produzir ou montar: o pedido menos o livre e o em produção, nunca negativo."
           },
-          "consumed": {
-            "type": "string"
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FortnightSource"
+            },
+            "description": "Quem pede o item pelas fichas e quanto."
           },
-          "reorder": {
-            "type": "boolean"
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FortnightSource"
+            },
+            "description": "No kit, cada produto e quantos vão numa unidade."
+          }
+        }
+      },
+      "FortnightView": {
+        "type": "object",
+        "required": [
+          "asOf",
+          "expiresAt",
+          "from",
+          "until",
+          "next",
+          "materials",
+          "subproducts",
+          "parts",
+          "products",
+          "bundles"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Meia-noite da fábrica, quando a janela anda um dia."
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "format": "date"
+          },
+          "next": {
+            "type": "string",
+            "format": "date",
+            "description": "Último dia da sugestão, 15 dias depois de hoje."
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FortnightItem"
+            }
+          },
+          "subproducts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FortnightItem"
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FortnightItem"
+            }
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FortnightItem"
+            }
+          },
+          "bundles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FortnightItem"
+            }
           }
         }
       },

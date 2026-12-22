@@ -207,7 +207,12 @@ class StockLedgerRegressionTest @Autowired constructor(
         put("planning/orders/$intermediate/separations/${UUID.randomUUID()}", one, 409)
         assertEquals(product, planning.assembly(GroupId(group), PlantId(plant)).single().productId)
         assertEquals(1L, planning.capacity(GroupId(group), PlantId(plant), product, 1).kits)
-        val freshMaterial = planning.week(GroupId(group), PlantId(plant), Instant.now()).rows.single()
+        val freshMaterial = windows.between(
+            GroupId(group),
+            PlantId(plant),
+            Instant.now().minus(1, ChronoUnit.HOURS),
+            Instant.now(),
+        ).single()
         assertEquals(
             listOf("0", "0", "0", "0"),
             listOf(freshMaterial.physical, freshMaterial.reserved, freshMaterial.available, freshMaterial.consumed).map { it.toString() },
@@ -231,7 +236,8 @@ class StockLedgerRegressionTest @Autowired constructor(
         sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia"))
     }
 
-    @Test fun rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant() {
+    /** A quinzena lê cada baixa no instante dela, no intervalo (início, fim]; a reposição soma o mesmo intervalo. */
+    @Test fun materialUsesFollowTheWindowBoundsAtTheEvaluationInstant() {
         publish(BigDecimal.ONE)
         stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 62.toBigDecimal(), unit)
         val order = UUID.randomUUID()
@@ -266,17 +272,19 @@ class StockLedgerRegressionTest @Autowired constructor(
             assertEquals(1, updated)
         }
 
-        fun check(at: Instant, consumption: String, alert: Boolean) {
-            val week = planning.week(GroupId(group), PlantId(plant), at)
-            assertEquals(at, week.asOf)
-            val row = week.rows.single { it.materialId == material }
+        fun check(at: Instant, consumption: String, uses: List<Pair<Instant, String>>) {
+            val row = windows.between(GroupId(group), PlantId(plant), at.minus(168, ChronoUnit.HOURS), at).single {
+                it.materialId ==
+                    material
+            }
             assertEquals("2", row.available.toString())
             assertEquals(consumption, row.consumed.toString(), at.toString())
-            assertEquals(alert, row.reorder, at.toString())
+            val read = windows.uses(PlantId(plant), at.minus(168, ChronoUnit.HOURS), at).filter { it.itemId == material }
+            assertEquals(uses, read.map { it.at to it.quantity.toString() }.sortedBy { it.first }, at.toString())
         }
         // A baixa de 167h59 ainda conta. Um minuto depois cruza o limite inferior exclusivo.
-        check(asOf, "3", true)
-        check(asOf.plusSeconds(60), "1", false)
+        check(asOf, "3", listOf(start.plusSeconds(60) to "2", asOf to "1"))
+        check(asOf.plusSeconds(60), "1", listOf(asOf to "1"))
     }
 
     /**
@@ -300,7 +308,9 @@ class StockLedgerRegressionTest @Autowired constructor(
         fun consumed(): String {
             val now = Instant.now()
             val window = windows.between(GroupId(group), PlantId(plant), now.minus(1, ChronoUnit.HOURS), now.plusSeconds(60), material)
-            return window.rows.single().consumed.toString()
+            val uses = windows.uses(PlantId(plant), now.minus(1, ChronoUnit.HOURS), now.plusSeconds(60)).filter { it.itemId == material }
+            assertEquals(window.single().consumed, uses.fold(Quantity.ZERO) { total, use -> total + use.quantity })
+            return window.single().consumed.toString()
         }
         assertEquals("3", consumed())
         // Na mesma etapa, o estorno vai do apontamento mais novo ao mais antigo (revisão final da Economia, I1).
@@ -320,9 +330,9 @@ class StockLedgerRegressionTest @Autowired constructor(
         val start = end.minus(168, ChronoUnit.HOURS)
         val all = windows.between(GroupId(group), PlantId(plant), start, end)
         val one = windows.between(GroupId(group), PlantId(plant), start, end, material)
-        assertEquals(setOf(material, other), all.rows.map { it.materialId }.toSet())
-        assertEquals(all.rows.filter { it.materialId == material }, one.rows)
-        assertEquals(listOf("5"), one.rows.map { it.physical.toString() })
+        assertEquals(setOf(material, other), all.map { it.materialId }.toSet())
+        assertEquals(all.filter { it.materialId == material }, one)
+        assertEquals(listOf("5"), one.map { it.physical.toString() })
     }
 
     private data class LedgerEntry(val kind: MovementKind, val key: UUID, val cents: Int, val origin: UUID? = null)

@@ -16,6 +16,12 @@
 .shift-title {
   justify-content: space-between;
 }
+.shift-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+}
 .shift-dates {
   align-items: end;
 }
@@ -68,11 +74,6 @@
 .shift-table th {
   font-size: 0.8rem;
   color: var(--muted);
-}
-@media (min-width: 34.01rem) {
-  .shift-materials td:first-child {
-    width: 30%;
-  }
 }
 .shift-table td:first-child,
 .shift-table th:first-child {

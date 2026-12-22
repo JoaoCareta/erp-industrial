@@ -203,7 +203,13 @@ interface KitReceiptRepository {
     fun lines(plant: PlantId, order: UUID): List<ReceiptRevision>
 
     fun revise(plant: PlantId, order: UUID, receipt: UUID, effective: Int)
+
+    /** As conferências feitas no intervalo (start, end], com a quantidade efetiva de agora. */
+    fun between(plant: PlantId, start: Instant, end: Instant): List<ReceivedAt>
 }
+
+/** Uma conferência de kits: a OS, o instante e as unidades efetivas. */
+data class ReceivedAt(val orderId: UUID, val at: Instant, val quantity: Int)
 
 data class StoredRecount(val id: UUID, val orderId: UUID, val recount: KitRecount, val actor: String, val createdAt: String)
 

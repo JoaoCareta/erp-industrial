@@ -14,7 +14,6 @@ import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
 import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningQueries
-import erp.planning.api.PlanningWeek
 import erp.production.api.ProductionOrders
 import erp.production.api.StageLocator
 import erp.production.api.StageTotal
@@ -205,11 +204,6 @@ class CurrentSituation(
     private val authorizer: Authorizer,
     private val locator: StageLocator,
 ) {
-    fun materials(group: GroupId, plant: PlantId): PlanningWeek {
-        val week = planning.week(group, plant)
-        return week.copy(rows = week.rows.filter { it.reorder })
-    }
-
     /** Colunas do Kanban com os cartões cujo setor está no escopo do Painel e no do Kanban; a de concluídos exige a fábrica inteira. */
     fun stages(actor: Actor, plant: PlantId): CurrentRows<StageTotal> {
         val panel = authorizer.scope(actor, Permission.DASHBOARD_OPEN, plant)
