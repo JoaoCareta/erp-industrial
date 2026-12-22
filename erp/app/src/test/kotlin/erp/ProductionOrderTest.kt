@@ -1118,9 +1118,6 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(get(consumer)["number"].longValue(), get(costs)["consumptions"].single()["orderNumber"].longValue())
         put("$path/reports/${UUID.randomUUID()}", work(quantity = 2))
         put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
-        // A conferência entra na tendência da quinzena da peça: 2 unidades × 1 Roda por unidade.
-        val wheels = get("$planning/fortnight")["parts"].single { it["id"].stringValue() == wheel.toString() }
-        assertEquals("2", wheels["total"].stringValue())
         val physical = get(stock(plates))
         val closure = mapOf("reason" to "Lote encerrado", "totalCost" to "300.00")
         // Sem material nem R$/hora o custo calculado é zero, e o intermediário já consumido pede o apurado (dia na fábrica, A2-23).

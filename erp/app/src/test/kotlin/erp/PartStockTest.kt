@@ -246,6 +246,9 @@ class PartStockTest @Autowired constructor(
         assertEquals(gained, stock())
         put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 3))
         assertEquals(gained, stock())
+        // A tendência da quinzena conta a conferência pelo que vale agora: (2 corrigidos + 3) kits × 4 Chalés.
+        val fortnight = get("/api/units/$plant/planning/fortnight")["parts"].single { it["id"].stringValue() == chalet.toString() }
+        assertEquals("20", fortnight["total"].stringValue())
     }
 
     @Test fun historyIsPagedAndMarksReversals() {
