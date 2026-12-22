@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
   addCatalogItem,
   countingUnit,
@@ -11,13 +11,8 @@ import {
 } from "./catalog";
 import { plant } from "./village";
 
-/**
- * Kit de produtos (ADR 0028): o Kit Ninja leva 1 Bandana e 2 Shurikens do estoque de acabados, 1 caixa e a Embalagem. A ficha
- * é montada na tela; a separação de 2 kits tira os produtos do disponível; conferidos, os 2 kits entram no estoque deles e os
- * produtos saem do físico.
- */
-test("monta o kit com os produtos do estoque de acabados e o kit entra no estoque dele", async ({ page }) => {
-  test.slow(); // Publica a ficha na tela, separa no Planejamento e confere antes de abrir o Estoque.
+/** O Kit Ninja com os produtos dele: 5 Bandanas, 10 Shurikens e 10 caixas no estoque, com o sufixo da execução. */
+async function ninjaKit(page: Page) {
   const authorization = await loginToFactory(page);
   const headers = { authorization };
   const suffix = randomUUID().slice(0, 8);
@@ -47,11 +42,22 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
     categoryId,
     unitId: box,
   });
-  const step = "Embalagem " + suffix;
-  await stepSectors(page.request, authorization, [step]);
   await put("/sales/products/" + bandana + "/opening/" + randomUUID(), { quantity: 5 });
   await put("/sales/products/" + shuriken + "/opening/" + randomUUID(), { quantity: 10 });
   await put("/stock/materials/" + carton + "/opening/" + randomUUID(), { unitId: box, quantity: "10" });
+  return { authorization, headers, suffix, put, bandana, shuriken, ninja, box, carton };
+}
+
+/**
+ * Kit de produtos (ADR 0028): o Kit Ninja leva 1 Bandana e 2 Shurikens do estoque de acabados, 1 caixa e a Embalagem. A ficha
+ * é montada na tela; a separação de 2 kits tira os produtos do disponível; conferidos, os 2 kits entram no estoque deles e os
+ * produtos saem do físico.
+ */
+test("monta o kit com os produtos do estoque de acabados e o kit entra no estoque dele", async ({ page }) => {
+  test.slow(); // Publica a ficha na tela, separa no Planejamento e confere antes de abrir o Estoque.
+  const { authorization, suffix, put, shuriken, ninja } = await ninjaKit(page);
+  const step = "Embalagem " + suffix;
+  await stepSectors(page.request, authorization, [step]);
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const label = (name: string) => page.getByLabel(name, { exact: true });
@@ -112,39 +118,8 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
  */
 test("a perda depois do roteiro devolve os produtos do kit e deixa a OS encerrar", async ({ page }) => {
   test.slow(); // Publica a ficha, separa, aponta e confere pela API antes de apontar a perda na tela.
-  const authorization = await loginToFactory(page);
-  const headers = { authorization };
-  const suffix = randomUUID().slice(0, 8);
-  const put = async (path: string, data?: object) => {
-    const response = await page.request.put(plant + path, { headers, data });
-    expect(response.ok(), await response.text()).toBe(true);
-    const body = await response.text();
-    return body ? JSON.parse(body) : null;
-  };
-  const product = (code: string, name: string, isBundle = false) =>
-    addCatalogItem(page.request, authorization, "product", {
-      code: code + "-" + suffix,
-      name: name + " " + suffix,
-      isBundle,
-    });
-  const bandana = await product("BAN", "Bandana");
-  const shuriken = await product("SHU", "Shuriken");
-  const ninja = await product("KN", "Kit Ninja", true);
-  const box = await countingUnit(page.request, authorization, "CX", "Caixa");
-  const categoryId = await addCatalogItem(page.request, authorization, "category", {
-    code: "EMB-" + suffix,
-    name: "Embalagens " + suffix,
-  });
-  const carton = await addCatalogItem(page.request, authorization, "material", {
-    code: "CX-" + suffix,
-    name: "Caixa " + suffix,
-    categoryId,
-    unitId: box,
-  });
+  const { authorization, headers, put, bandana, shuriken, ninja, box, carton } = await ninjaKit(page);
   await stepSectors(page.request, authorization, ["Embalagem"]);
-  await put("/sales/products/" + bandana + "/opening/" + randomUUID(), { quantity: 5 });
-  await put("/sales/products/" + shuriken + "/opening/" + randomUUID(), { quantity: 10 });
-  await put("/stock/materials/" + carton + "/opening/" + randomUUID(), { unitId: box, quantity: "10" });
   await publishSheet(page.request, authorization, "/products/" + ninja, {
     pieces: [],
     materials: [{ materialId: carton, unitId: box, quantity: 1 }],
