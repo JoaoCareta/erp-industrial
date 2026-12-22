@@ -61,6 +61,16 @@ test("confirma o cadastro novo e a alteração dentro do painel", async () => {
   expect(within(panel).getAllByRole("status").at(-1)?.textContent).toBe("Alterações salvas: UN · Unidade");
 });
 
+// Validação de 22/12: o item clicado no fim da lista abria um formulário fora da vista, com o foco preso na linha.
+test("clicar num item da lista leva a tela e o foco ao formulário dele", async () => {
+  await openCatalog(catalogApi(() => ({})));
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
+  expect(scroll.mock.contexts).toEqual([document.querySelector(".catalog-panel")]);
+  expect(document.activeElement).toBe(screen.getByLabelText("Código"));
+  scroll.mockRestore();
+});
+
 test("mostra o erro do servidor no painel e mantém o que foi digitado", async () => {
   const api = catalogApi(() => {
     throw new Error("Código já cadastrado.");

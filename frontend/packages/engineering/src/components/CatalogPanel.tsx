@@ -54,6 +54,12 @@ function KindSelect({ kind, choose }: Readonly<{ kind: FormKind; choose: (next: 
   );
 }
 
+/** Leva a tela ao alto do painel, com o foco no primeiro [field] dele. */
+function showPanel(panel: HTMLElement | null, field: "select" | "input") {
+  panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+  panel?.querySelector(field)?.focus({ preventScroll: true });
+}
+
 /** Cadastros de categorias, unidades, matérias-primas, subprodutos, produtos e peças. */
 export function CatalogPanel({ all, initialKind, save, remove, saved, close }: Readonly<Props>) {
   const canEdit = usePermission("engineering.edit");
@@ -71,10 +77,7 @@ export function CatalogPanel({ all, initialKind, save, remove, saved, close }: R
   const price = useMaterialPrice(kind, unitCode, editing);
   const panel = useRef<HTMLElement>(null);
   // Aberto por um botão longe do topo (Cadastrar peça na composição), a tela vai até o painel.
-  useEffect(() => {
-    panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    panel.current?.querySelector("select")?.focus({ preventScroll: true });
-  }, []);
+  useEffect(() => showPanel(panel.current, "select"), []);
   /** Esquece o que era do item anterior: foto escolhida, preço digitado e a mensagem do último envio. */
   const forget = () => {
     clear();
@@ -174,6 +177,8 @@ export function CatalogPanel({ all, initialKind, save, remove, saved, close }: R
           forget();
           setId(i.id);
           setValue(i.value);
+          // O item clicado no fim da lista abre no formulário, que fica no alto.
+          showPanel(panel.current, "input");
         }}
       />
     </section>
