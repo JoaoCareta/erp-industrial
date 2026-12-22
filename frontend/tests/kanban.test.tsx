@@ -1335,6 +1335,7 @@ test("Iniciar etapa tira a recusa do envio anterior", async () => {
 test("o tempo correndo anda de minuto em minuto, e Cancelar início volta o Iniciar etapa e o tempo informado", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(seenAt);
+  const ticking = vi.spyOn(window, "setInterval");
   const calls: string[] = [];
   let work: object = initial;
   portal((path, method) => {
@@ -1347,6 +1348,8 @@ test("o tempo correndo anda de minuto em minuto, e Cancelar início volta o Inic
   await click("Kanban");
   await click(cut);
   expect(await screen.findByText("Desde 08:12 · 1 h 25 até agora")).toBeTruthy();
+  // O texto aparece antes de o relógio da tela ligar: só então o minuto avança.
+  await vi.waitFor(() => expect(ticking).toHaveBeenCalledWith(expect.any(Function), 60_000));
   act(() => vi.advanceTimersByTime(60_000));
   expect(screen.getByText("Desde 08:12 · 1 h 26 até agora")).toBeTruthy();
   expect(timeGroup()).toBeNull();
