@@ -1,6 +1,7 @@
 import React, { useId, useState } from "react";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { quiet } from "@erp/shared/ui/forms";
+import { FieldError, refusedField } from "./common";
 import { NO_TIME, WORKED_MINUTES_MAX, typedMinutes } from "../domain/starts";
 
 /** As horas e os minutos digitados, como estão nos campos. */
@@ -23,9 +24,10 @@ export function useTypedTime(started: boolean) {
  */
 export function TypedTime({ time, change, worked, asked }: Readonly<ReturnType<typeof useTypedTime>>) {
   const hoursId = useId();
+  const errorId = useId();
   if (worked === undefined) return null;
   const refusal = typeof worked === "string" && (worked !== NO_TIME || asked) ? worked : "";
-  const shared = { "aria-invalid": !!refusal || undefined, onInvalid: quiet(!!refusal) };
+  const shared = { ...refusedField(errorId, refusal), onInvalid: quiet(!!refusal) };
   return (
     <fieldset className="typed-time">
       <legend>Quanto tempo levou</legend>
@@ -48,7 +50,7 @@ export function TypedTime({ time, change, worked, asked }: Readonly<ReturnType<t
           min
         </span>
       </label>
-      {refusal && <p role="alert">{refusal}</p>}
+      <FieldError id={errorId} text={refusal} />
     </fieldset>
   );
 }

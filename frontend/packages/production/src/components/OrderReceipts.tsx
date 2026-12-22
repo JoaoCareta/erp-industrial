@@ -30,16 +30,15 @@ export function Receipts({ order, revisions: r }: Readonly<{ order: Order; revis
       />
     );
   return (
-    <>
+    <FinishedKitReceipt
+      orderId={order.id}
+      closed={order.status === "closed"}
+      bundle={!!order.bundleLines?.length}
+      canReceive={canReceive}
+      onReceived={r.refreshLines}
+      revision={r.receipts}
+    >
       {canCorrect && <KitRecount key={"recount-" + r.lines} orderId={order.id} refresh={r.refreshReceipts} />}
-      <FinishedKitReceipt
-        key={"receipts-" + r.receipts}
-        orderId={order.id}
-        closed={order.status === "closed"}
-        bundle={!!order.bundleLines?.length}
-        canReceive={canReceive}
-        onReceived={r.refreshLines}
-      />
-    </>
+    </FinishedKitReceipt>
   );
 }

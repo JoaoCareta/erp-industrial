@@ -3,7 +3,6 @@
 .order-detail {
   min-width: 0;
 }
-.order-title-row,
 .order-heading,
 .order-subtitle {
   display: flex;
@@ -12,12 +11,14 @@
   gap: 0.7rem 1rem;
 }
 .order-title-row {
-  justify-content: space-between;
   margin-bottom: 1.5rem;
 }
-.order-title-row h1,
 .order-heading h1 {
   margin: 0;
+}
+/* Abrir leva a tela até o título: o voltar, logo acima, continua à vista. */
+:is(.order-detail, .work-detail) h1 {
+  scroll-margin-top: 5rem;
 }
 .order-action {
   background: var(--accent);
@@ -32,15 +33,14 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.3rem;
-  margin: -0.5rem 0 0.7rem;
+  margin: 0 0 0.7rem;
   padding: 0 0.1rem;
   border: 0;
   color: var(--muted);
   background: transparent;
 }
-.order-back + button {
-  margin-inline-start: 0.65rem;
+.order-actions {
+  margin-bottom: 1rem;
 }
 .order-back span {
   color: var(--link);
@@ -64,8 +64,8 @@
   gap: 0.45rem;
   padding: 0.3rem 0.65rem;
   border-radius: 0.25rem;
-  color: var(--warning);
-  background: var(--warning-panel);
+  color: var(--muted);
+  background: var(--chip);
   font-size: 0.82rem;
   font-weight: 650;
 }
@@ -74,12 +74,15 @@
   border: 0.2rem solid currentColor;
   border-radius: 50%;
 }
+.order-badge[data-status="draft"] {
+  background: var(--warning-panel);
+  color: var(--warning);
+}
 .order-badge[data-status="released"] {
   background: var(--success-panel);
   color: var(--success);
 }
 .order-empty,
-.order-list,
 .order-lot {
   border: 1px solid var(--edge);
   border-radius: 0.4rem;
@@ -89,30 +92,13 @@
 .order-lot {
   padding: 1.15rem 1.4rem;
 }
-.order-list,
 .order-pieces ul,
 .order-pieces ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.order-list li + li {
-  border-top: 1px solid var(--edge);
-}
-.order-list button {
-  display: grid;
-  grid-template-columns: minmax(6rem, 0.7fr) minmax(0, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr);
-  align-items: center;
-  width: 100%;
-  gap: 0.6rem 1.2rem;
-  padding: 1.1rem 1.3rem;
-  border: 0;
-  text-align: left;
-  background: transparent;
-}
-.order-list strong,
-.order-heading h1,
-.order-material h3 {
+.order-heading h1 {
   overflow-wrap: anywhere;
 }
 .order-summary {
@@ -144,7 +130,7 @@
 .order-label {
   display: block;
   font:
-    500 0.72rem/1.4 ui-monospace,
+    500 0.8125rem/1.4 ui-monospace,
     Consolas,
     monospace;
   letter-spacing: 0.06em;
@@ -153,7 +139,7 @@
 }
 .order-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   grid-template-areas: "stage materials" "pieces materials";
   gap: 1.25rem;
@@ -187,21 +173,25 @@
 .order-pieces {
   grid-area: pieces;
 }
-/* Os apontamentos de toda a OS: uma faixa inteira depois das outras seções, nunca a área das peças. */
+/* A etapa não tem a área das peças: sem ela, os apontamentos ficam logo abaixo. */
+.work-detail .order-columns {
+  grid-template-areas: "stage materials";
+  grid-template-rows: none;
+}
+/* Os apontamentos: uma faixa inteira depois das outras seções, nunca a área das peças. */
 .order-columns > .order-reports {
   grid-column: 1 / -1;
 }
 .work-history h2 {
   margin-bottom: 1rem;
 }
-.order-stage {
-  border-inline-start: 0.32rem solid var(--accent);
-}
-.order-stage > .order-label {
-  color: var(--accent);
+/* São muitas colunas curtas: cada uma ocupa o seu texto, sem partir o nome da pessoa no meio. */
+.work-history td:is(:first-child, [data-text]) {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .order-stage > h2 {
-  margin: 0.85rem 0 0.5rem;
+  margin: 0 0 0.5rem;
   font-size: clamp(1.5rem, 2.1vw, 2.15rem);
 }
 .order-stage > button,
@@ -227,44 +217,12 @@ fieldset.order-confirm {
 .order-confirm button + .row {
   margin-top: 0.65rem;
 }
-.order-material {
-  margin-top: 0.85rem;
-}
-.order-material + .order-material {
-  margin-top: 1.2rem;
-  padding-top: 1.2rem;
-  border-top: 1px solid var(--control-edge);
-}
-.order-material h3 {
-  font-size: clamp(1.25rem, 1.85vw, 1.85rem);
-}
-.order-material dl {
-  margin: 1.2rem 0 0;
-}
-.order-material dl > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.2rem 0.8rem;
-  padding: 0.6rem 0;
-  border-top: 1px solid var(--edge);
-}
-.order-material dt,
 .order-pieces li > span {
   color: var(--muted);
 }
 .order-pieces small {
   display: block;
   color: var(--text);
-}
-.order-material dd {
-  margin: 0;
-  font-weight: 650;
-}
-.order-material dl > :last-child dd {
-  color: var(--accent);
-  font-size: 1.2rem;
 }
 .order-pieces h2 {
   margin-bottom: 1rem;
@@ -313,16 +271,103 @@ fieldset.order-confirm {
 .order-form label {
   margin: 0;
 }
-.order-detail [role="alert"],
-.order-new [role="alert"] {
-  margin-block: 1rem;
+.order-new form > button {
+  margin-top: 1rem;
+}
+.order-new .order-stage > h2 {
+  font-size: 1.5rem;
+}
+.order-new .order-shortage {
+  padding: 0 0 0 1rem;
+}
+.order-new form ~ * {
+  margin-top: 1.5rem;
+}
+/* A opção comprida não empurra a Versão para longe, e o motivo da recusa fica fora do anel de foco do campo. */
+.order-form .entry-field {
+  max-width: min(24rem, 100%);
+}
+.order-form .field-error {
+  margin: 0.5rem 0 0;
+}
+.order-search {
+  display: block;
+  width: min(24rem, 100%);
+}
+.order-search input,
+.order-form select {
+  width: min(24rem, 100%);
+}
+.order-stage > .action-disclosure {
+  margin-top: 1.25rem;
+}
+/* O número não se separa da unidade ("0,04 C-L"). */
+.material-table td:not(:first-child, [colspan]) {
+  white-space: nowrap;
+}
+.order-new .order-form {
+  align-items: flex-start;
+}
+/* O aviso único de falta, no alto da OS e na Nova OS. */
+.order-shortage {
+  display: grid;
+  gap: 0.75rem;
+  border-inline-start: 3px solid var(--danger);
+}
+.order-shortage > p {
   color: var(--alert);
 }
-.order-shortage {
-  margin-block: 1rem;
-  border-left: 3px solid var(--alert);
-  padding-left: 0.75rem;
-  color: var(--alert);
+.order-shortage-actions {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.order-shortage-actions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+/* O nome do material em cima do "Ver conta"; a conta abre logo abaixo da linha dele. */
+.material-name {
+  display: block;
+}
+.order-materials h2 {
+  margin-bottom: 0.75rem;
+}
+.material-account dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+}
+.material-account dt,
+.material-account p {
+  color: var(--muted);
+}
+.material-account dd {
+  margin: 0;
+}
+/* A perda: o campo com a mesma largura em toda linha e a unidade numa coluna própria. */
+.closure-loss {
+  display: inline-grid;
+  grid-template-columns: 7rem 3rem;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+}
+.closure-loss input {
+  width: 100%;
+  margin: 0;
+}
+.closure-review > :not(h2, :last-child) {
+  margin-bottom: 1.25rem;
+}
+.closure-cost small {
+  display: block;
+  max-width: 70ch;
 }
 @media (max-width: 48rem) {
   .order-columns,
@@ -334,21 +379,39 @@ fieldset.order-confirm {
     grid-template-rows: none;
     gap: 1rem;
   }
+  .work-detail .order-columns {
+    grid-template-areas: "stage" "materials";
+  }
   .order-columns:has(.finished-kits) {
     grid-template-areas: "stage" "finished" "materials" "pieces";
     grid-template-rows: none;
-  }
-  .order-list button {
-    grid-template-columns: 1fr auto;
-  }
-  .order-list strong {
-    order: -1;
   }
   .order-pieces ul > li {
     grid-template-columns: 1fr auto;
   }
   .order-pieces ol {
     grid-column: 1 / -1;
+  }
+}
+/* No tablet em pé, as oito colunas dos apontamentos cabem sem rolar. */
+@media (min-width: 34.01rem) and (max-width: 48rem) {
+  .work-history :is(td, th) {
+    padding-inline: 0.35rem;
+  }
+}
+/* O corte é o das tabelas em lista (.shift-table). */
+@media (max-width: 34rem) {
+  .material-account td {
+    display: block;
+  }
+  .closure-review th {
+    display: block;
+    border: 0;
+    padding: 0;
+  }
+  .order-actions .order-back {
+    flex-basis: 100%;
+    justify-content: flex-start;
   }
 }
 @media (max-width: 32rem) {
@@ -358,13 +421,13 @@ fieldset.order-confirm {
   .order-form input {
     width: 100%;
   }
-  .order-title-row {
-    align-items: start;
-  }
 }
 @media screen {
   .order-columns {
     row-gap: var(--section-gap);
+  }
+  .print-only {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -372,7 +435,6 @@ fieldset.order-confirm {
   .order-new,
   .order-detail,
   .order-confirm,
-  .order-list,
   .order-new section,
   .order-detail section,
   .order-stage > button,
@@ -437,12 +499,26 @@ fieldset.order-confirm {
     --link: #111;
   }
   .order-detail .no-print,
+  .order-detail :is(.order-actions, .tabs),
   body:has(.order-detail) .station-header,
   .order-detail button,
   .order-detail .finished-kits,
   .order-detail .order-materials,
   .order-detail .order-stage > :not(.order-log, h2, p) {
     display: none;
+  }
+  .order-detail .order-stage {
+    border-inline-start: 0.32rem solid var(--accent);
+  }
+  .order-detail .order-stage > h2 {
+    margin-top: 0.85rem;
+  }
+  /* A OS aberta deixa o foco no título: no papel, sem contorno. */
+  .order-detail h1 {
+    outline: none;
+  }
+  .order-detail .order-label {
+    font-size: 0.72rem;
   }
   .order-detail .print-materials,
   .order-detail .order-columns {
@@ -503,23 +579,6 @@ fieldset.order-confirm {
     color: #222;
   }
 }
-.order-tabs {
-  display: flex;
-  gap: 0 clamp(0.25rem, 2vw, 1.5rem);
-  margin-bottom: 1rem;
-  border-bottom: 1px solid var(--edge);
-}
-.order-tabs [role="tab"] {
-  padding: 0.55rem clamp(0.3rem, 1vw, 0.75rem);
-  border: 0;
-  border-radius: 0;
-  color: var(--muted);
-  background: transparent;
-}
-.order-tabs [aria-selected="true"] {
-  box-shadow: inset 0 -3px var(--accent);
-  color: var(--text);
-}
 .consumption-badge {
   display: flex;
   flex-wrap: wrap;
@@ -541,13 +600,6 @@ fieldset.order-confirm {
   .order-detail .order-columns[hidden] {
     display: block;
   }
-}
-
-/* A nota da placa do corte reservada por corte inteiro, logo abaixo dos números do material. */
-.order-material-note {
-  margin: 0.4rem 0 0;
-  color: var(--muted);
-  font-size: 0.9em;
 }
 
 /* A OS aberta do subproduto na faixa de falta: um link para ela, antes do atalho de criar outra. */

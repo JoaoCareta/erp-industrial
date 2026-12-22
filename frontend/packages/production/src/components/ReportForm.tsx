@@ -1,14 +1,6 @@
-import React, { useState } from "react";
-import { parseDecimal, typedDecimal } from "@erp/shared/domain/decimal";
-import {
-  countLabels,
-  excessRoute,
-  excessWarning,
-  refusedCounts,
-  splitReport,
-  type CountField,
-  type ReportCounts,
-} from "../domain/excess";
+import React, { useEffect, useRef, useState } from "react";
+import { typedDecimal } from "@erp/shared/domain/decimal";
+import { excessRoute, excessWarning, splitReport, type ReportCounts } from "../domain/excess";
 import {
   overrunQuestion,
   prefilledConsumption,
@@ -20,6 +12,7 @@ import {
   type StepProgress,
 } from "../domain/execution";
 import { ConsumptionFields, type ConsumptionLine } from "./ConsumptionFields";
+import { CountFields } from "./CountFields";
 import { ExcessChoice } from "./ExcessChoice";
 import { TypedTime, useTypedTime } from "./TypedTime";
 import { useExactPlanned } from "./useExactPlanned";
@@ -38,58 +31,41 @@ type Props = {
   save: (counts: ReportCounts & { excessTo?: ExcessTo; minutes?: number }, consumption: Consumption[]) => void;
 };
 
+/** O primeiro campo recusado; no destino do excedente a marca é do grupo, e o foco vai à primeira opção. */
+const FIRST_REFUSED = ':is(input, select)[aria-invalid="true"], [aria-invalid="true"] input';
+
 /** O lote da peça na primeira etapa, onde o excedente nasce; o roteiro do produto não tem excedente. */
 const lotAt = (piece: PieceProgress, step: StepProgress) =>
   step.stepIndex === 0 && !piece.product ? Number(piece.total) : null;
 
-type Checked = {
-  split: ReportCounts | string;
-  consumption: Consumption[] | string;
-  typed: Record<CountField, string>;
-  sent: ConsumptionLine[];
-};
-
-/**
- * Revalidação R3CN01: os campos que a recusa mostrada ([error]) aponta, feita antes de enviar. Mudar qualquer campo apaga a
- * recusa e, com ela, a marca.
- */
-function marked(error: string, { split, consumption, typed, sent }: Checked) {
-  if (error === "") return { counted: [], refused: undefined };
-  return {
-    counted: error === split ? refusedCounts(typed) : [],
-    refused: error === consumption ? sent.find((line) => parseDecimal(line.real) === null)?.materialId : undefined,
-  };
+/** O consumo recusado de cada material alterado ou incluído, com o motivo. */
+function refusedLines(sent: ConsumptionLine[]): Record<string, string> {
+  return Object.fromEntries(
+    sent.flatMap((line) => {
+      const checked = typedConsumption([line]);
+      return typeof checked === "string" ? [[line.materialId, checked]] : [];
+    }),
+  );
 }
 
-/**
- * Peças concluídas e perdidas na etapa e o consumo real de cada material (Economia). O previsto acompanha concluídas mais
- * perdidas até o operador alterar o campo: o exato do servidor quando ele responde, senão o estimado proporcional. Só vai o
- * material que o operador alterou (o zero inclusive) ou incluiu; o resto o servidor baixa pelo seu previsto exato. O que passa
- * do lote é excedente (estoque de peças), e fora da última etapa a pessoa escolhe se ele segue ou vai para o estoque.
- */
-export function ReportForm({ orderId, piece, step, subproduct, materials, started, save }: Readonly<Props>) {
-  const [pieces, setPieces] = useState("");
-  const [losses, setLosses] = useState("");
-  const typed = useTypedTime(started);
-  const [edited, setEdited] = useState<Record<string, string>>({});
-  const [added, setAdded] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  /** A pergunta do consumo acima do dobro do previsto já feita: enviar de novo, sem mudar nada, confirma. */
-  const [asked, setAsked] = useState("");
-  const [choice, setChoice] = useState<ExcessTo | null>(null);
-  const lot = lotAt(piece, step);
-  const split = splitReport({ ...step, kits: !!piece.product }, lot, Number(pieces || 0), Number(losses || 0));
-  const labels = countLabels(piece);
-  const counts = typeof split === "string" ? null : split;
-  const route = excessRoute(piece, step);
+/** O previsto de cada material: o exato do servidor quando ele responde, senão o estimado proporcional. */
+function usePlanned({ orderId, piece, step }: Pick<Props, "orderId" | "piece" | "step">, counts: ReportCounts | null) {
   const estimate = prefilledConsumption(step, counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : 0);
   const exact = useExactPlanned(
     { orderId, pieceIndex: piece.pieceIndex, stepIndex: step.stepIndex, ...(counts ?? { quantity: 0, lost: 0 }) },
     counts !== null && estimate.length > 0,
   );
-  const planned = estimate.map((line) =>
+  return estimate.map((line) =>
     exact ? { ...line, planned: typedDecimal(exact[line.materialId] ?? "0") } : { ...line, estimated: true },
   );
+}
+
+/** O consumo real: o previsto da etapa mais os materiais incluídos, com o que a pessoa alterou; [sent] é só o que vai. */
+function useConsumption(props: Readonly<Props>, counts: ReportCounts | null) {
+  const { materials } = props;
+  const [edited, setEdited] = useState<Record<string, string>>({});
+  const [added, setAdded] = useState<string[]>([]);
+  const planned = usePlanned(props, counts);
   const listed = new Set([...planned.map((line) => line.materialId), ...added]);
   const lines: ConsumptionLine[] = [
     // O previsto abre no campo como o operador digita, com vírgula.
@@ -98,75 +74,106 @@ export function ReportForm({ orderId, piece, step, subproduct, materials, starte
       .filter((m) => added.includes(m.materialId))
       .map(({ materialId, name, unitCode }) => ({ materialId, name, unitCode, real: edited[materialId] ?? "" })),
   ];
-  const sent = lines.filter((line) => line.materialId in edited || added.includes(line.materialId));
+  return {
+    lines,
+    sent: lines.filter((line) => line.materialId in edited || added.includes(line.materialId)),
+    others: materials.filter((m) => !listed.has(m.materialId)),
+    change: (materialId: string, real: string) => setEdited({ ...edited, [materialId]: real }),
+    include: (materialId: string) => setAdded([...added, materialId]),
+  };
+}
+
+/** O que o envio recusou, todos os campos de uma vez, até a pessoa mudar qualquer um; o foco vai ao primeiro. */
+function useRefusals() {
+  const [tried, setTried] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (tried) form.current?.querySelector<HTMLElement>(FIRST_REFUSED)?.focus();
+  }, [tried]);
+  return { tried, setTried, form };
+}
+
+/** A pergunta e o registro, no pé. Um amarelo por vez: sem o início, o passo é "Iniciar etapa", e o registro fica neutro. */
+function ReportBar({ asked, started }: Readonly<{ asked: string; started: boolean }>) {
+  return (
+    <div className="report-bar">
+      {asked && (
+        <p role="alert" className="field-refusal">
+          {asked}
+        </p>
+      )}
+      <button type="submit" value={started || asked ? undefined : "save"}>
+        {asked ? "Confirmar apontamento" : "Registrar apontamento"}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Peças concluídas e perdidas na etapa e o consumo real de cada material (Economia). O previsto acompanha concluídas mais
+ * perdidas até o operador alterar o campo: o exato do servidor quando ele responde, senão o estimado proporcional. Só vai o
+ * material que o operador alterou (o zero inclusive) ou incluiu; o resto o servidor baixa pelo seu previsto exato. O que passa
+ * do lote é excedente (estoque de peças), e fora da última etapa a pessoa escolhe se ele segue ou vai para o estoque.
+ */
+export function ReportForm(props: Readonly<Props>) {
+  const { piece, step, subproduct, started, save } = props;
+  const [typedCounts, setTypedCounts] = useState({ pieces: "", losses: "" });
+  const typed = useTypedTime(started);
+  const { tried, setTried, form } = useRefusals();
+  /** A pergunta do consumo acima do dobro do previsto já feita: enviar de novo, sem mudar nada, confirma. */
+  const [asked, setAsked] = useState("");
+  const [choice, setChoice] = useState<ExcessTo | null>(null);
+  const lot = lotAt(piece, step);
+  const [done, lost] = [typedCounts.pieces, typedCounts.losses].map((text) => Number(text || 0));
+  const split = splitReport({ ...step, kits: !!piece.product }, lot, done, lost);
+  const refusal = typeof split === "string" ? split : undefined;
+  const counts = typeof split === "string" ? null : split;
+  const route = excessRoute(piece, step);
+  const { sent, ...fields } = useConsumption(props, counts);
   const consumption = typedConsumption(sent);
   // Terceiro dia, T2-06: o excedente que nasce na primeira etapa pede confirmação, com o destino que ele vai ter.
   const warning = excessWarning(counts, { lot, ...route, choice });
-  const question = typeof consumption === "string" ? "" : overrunQuestion(sent, warning);
-  const { counted, refused } = marked(error, { split, consumption, typed: { pieces, losses }, sent });
+  const passes = counts !== null && counts.excess > 0 && !route.last;
+  const unsettled = passes && !subproduct && !choice;
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (typeof split === "string") return setError(split);
-    if (typeof typed.worked === "string") return typed.ask();
-    const asks = split.excess > 0 && !route.last && !subproduct;
-    if (asks && !choice) return setError("Escolha se o excedente segue para a próxima etapa ou vai para o estoque.");
-    if (typeof consumption === "string") return setError(consumption);
-    if (question !== asked) {
-      setAsked(question);
-      return setError(question);
-    }
-    const excessTo = split.excess > 0 && !route.last ? (choice ?? "next") : undefined;
-    save({ ...split, excessTo, minutes: typed.worked }, consumption);
+    typed.ask();
+    if (!counts || typeof consumption === "string" || typeof typed.worked === "string" || unsettled)
+      return setTried(true);
+    const question = overrunQuestion(sent, warning);
+    if (question !== asked) return setAsked(question);
+    save({ ...counts, excessTo: passes ? (choice ?? "next") : undefined, minutes: typed.worked }, consumption);
   }
   return (
     // O aviso do envio anterior some quando a pessoa corrige qualquer campo.
     <form
+      ref={form}
       className="report-form"
       onSubmit={submit}
       onChange={() => {
-        setError("");
+        setTried(false);
         setAsked("");
       }}
     >
-      <label>
-        {labels.done}{" "}
-        <input
-          type="number"
-          min="0"
-          step="1"
-          value={pieces}
-          aria-invalid={counted.includes("pieces")}
-          onChange={(e) => setPieces(e.target.value)}
+      <div className="report-fields">
+        <CountFields
+          piece={piece}
+          values={typedCounts}
+          change={(name, text) => setTypedCounts({ ...typedCounts, [name]: text })}
+          refusal={tried ? refusal : undefined}
         />
-      </label>
-      <label>
-        {labels.lost}{" "}
-        <input
-          type="number"
-          min="0"
-          step="1"
-          value={losses}
-          aria-invalid={counted.includes("losses")}
-          onChange={(e) => setLosses(e.target.value)}
+        <TypedTime {...typed} />
+        <ExcessChoice
+          excess={counts?.excess ?? 0}
+          {...route}
+          subproduct={subproduct}
+          choice={choice}
+          refused={tried && unsettled}
+          choose={setChoice}
         />
-      </label>
-      <TypedTime {...typed} />
-      <ExcessChoice
-        excess={counts?.excess ?? 0}
-        {...route}
-        subproduct={subproduct}
-        choice={choice}
-        choose={setChoice}
-      />
-      <ConsumptionFields
-        lines={lines}
-        refused={refused}
-        others={materials.filter((m) => !listed.has(m.materialId))}
-        change={(materialId, real) => setEdited({ ...edited, [materialId]: real })}
-        include={(materialId) => setAdded([...added, materialId])}
-      />
-      {error && <p role="alert">{error}</p>}
-      <button type="submit">{asked ? "Confirmar apontamento" : "Registrar apontamento"}</button>
+        <ConsumptionFields {...fields} refused={tried ? refusedLines(sent) : {}} />
+      </div>
+      <ReportBar asked={asked} started={started} />
     </form>
   );
 }

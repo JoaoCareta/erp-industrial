@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useId } from "react";
 import { integerFormat } from "@erp/shared/format/quantity";
 import type { ExcessTo } from "../domain/execution";
+import { FieldError, refusedField } from "./common";
 
 type Props = {
   excess: number;
@@ -11,6 +12,8 @@ type Props = {
   /** OS de subproduto: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
   subproduct: boolean;
   choice: ExcessTo | null;
+  /** O apontamento foi enviado sem o destino. */
+  refused: boolean;
   choose: (choice: ExcessTo) => void;
 };
 
@@ -18,8 +21,10 @@ type Props = {
  * O destino do excedente do apontamento (estoque de peças): fora da última etapa, segue para a próxima ou vai para o estoque
  * daquela etapa; na última, entra pronto. A OS de subproduto não tem estoque pela metade: no meio do roteiro ele só segue.
  */
-export function ExcessChoice({ excess, last, next, subproduct, choice, choose }: Readonly<Props>) {
+export function ExcessChoice({ excess, last, next, subproduct, choice, refused, choose }: Readonly<Props>) {
+  const errorId = useId();
   if (!excess) return null;
+  const refusal = refused ? "Escolha se o excedente segue para a próxima etapa ou vai para o estoque." : undefined;
   const pieces = "O excedente de " + integerFormat.format(excess) + (excess === 1 ? " peça" : " peças");
   if (last)
     return (
@@ -31,7 +36,7 @@ export function ExcessChoice({ excess, last, next, subproduct, choice, choose }:
   const following = next ?? "a próxima etapa";
   if (subproduct) return <p>{pieces + " segue para " + following + ": o do subproduto só vai ao estoque pronto."}</p>;
   return (
-    <fieldset className="excess-choice">
+    <fieldset className="excess-choice" role="radiogroup" {...refusedField(errorId, refusal)}>
       <legend>{pieces} segue para a próxima etapa ou vai para o estoque?</legend>
       <label>
         <input type="radio" name="excessTo" checked={choice === "next"} onChange={() => choose("next")} /> Segue para{" "}
@@ -41,6 +46,7 @@ export function ExcessChoice({ excess, last, next, subproduct, choice, choose }:
         <input type="radio" name="excessTo" checked={choice === "stock"} onChange={() => choose("stock")} /> Vai para o
         estoque
       </label>
+      <FieldError id={errorId} text={refusal} />
     </fieldset>
   );
 }

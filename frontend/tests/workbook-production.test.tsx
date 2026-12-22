@@ -42,8 +42,10 @@ it("confere necessidade, rendimento, cortes, minutos por kit e carga das onze li
   const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
   expect(rows).toHaveLength(cutRows.length);
   for (const [i, row] of cutRows.entries()) {
+    // A primeira coluna é a peça.
     const quantities = within(rows[i])
       .getAllByRole("cell")
+      .slice(1)
       .map((cell) => cell.textContent);
     // G,H,E,C,I are the Excel detail columns in the order presented by the ERP.
     expect(quantities, "Planejamento Laser PCP, linha " + row).toEqual([

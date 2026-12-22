@@ -1,5 +1,6 @@
 import React from "react";
 import { displayInteger, integerFormat } from "@erp/shared/format/quantity";
+import { stageName } from "@erp/shared/navigation/routes";
 import { keyed } from "@erp/shared/ui/keyed";
 import { orderNumber, piecesInLot } from "../domain/execution";
 import { perUnit, stepName, type Order } from "../domain/order";
@@ -60,7 +61,7 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
               </span>
               <ol aria-label={"Roteiro de " + piece.name}>
                 {keyed(piece.steps, (step) => step).map(({ key: stepKey, item: step }) => (
-                  <li key={stepKey}>{step}</li>
+                  <li key={stepKey}>{stageName(step)}</li>
                 ))}
               </ol>
             </li>

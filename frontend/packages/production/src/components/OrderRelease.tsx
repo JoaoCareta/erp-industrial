@@ -21,11 +21,15 @@ function releaseFailure(error: unknown): string {
  * "Liberar mesmo assim" (composição, 5.5a): libera reservando só o disponível; com a falta já na tela, na primeira
  * confirmação (dia na fábrica, A2-29), e, sem ela, depois da recusa por falta.
  */
-function ReleaseAnyway({ busy, release }: Readonly<{ busy: boolean; release: () => void }>) {
-  const [confirm, setConfirm] = useState(false);
+function ReleaseAnyway({
+  busy,
+  confirm,
+  ask,
+  release,
+}: Readonly<{ busy: boolean; confirm: boolean; ask: () => void; release: () => void }>) {
   if (!confirm)
     return (
-      <button type="button" disabled={busy} onClick={() => setConfirm(true)}>
+      <button type="button" disabled={busy} onClick={ask}>
         Liberar mesmo assim
       </button>
     );
@@ -80,6 +84,17 @@ function History({ order }: Readonly<{ order: Order }>) {
   );
 }
 
+function BoardLink({ order }: Readonly<{ order: Order }>) {
+  const navigate = useNavigate();
+  const canOpenBoard = useAllowed("board.open", "production.read");
+  if (order.status !== "released" || !canOpenBoard) return null;
+  return (
+    <button type="button" onClick={() => navigate(routes.kanban({ orderId: order.id }))}>
+      Acompanhar etapas
+    </button>
+  );
+}
+
 /**
  * Liberação da OS: reserva os materiais da ficha. O PUT é idempotente pelo estado da OS, então o
  * reenvio após uma resposta perdida devolve a OS já liberada.
@@ -94,14 +109,14 @@ export function OrderRelease({
   update: (order: Order) => void;
 }>) {
   const api = useApi();
-  const navigate = useNavigate();
   const canRelease = usePermission("production.release") && !order.partial;
-  const canOpenBoard = useAllowed("board.open", "production.read");
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const [error, setError] = useState("");
   const [short, setShort] = useState(false);
+  /** "Liberar mesmo assim" já pedido: o amarelo passa para a confirmação com falta, um só por decisão. */
+  const [lacking, setLacking] = useState(false);
   const anyway = useReleaseAnyway(order, confirm, short);
   const amount = integerFormat.format(order.quantity) + " " + lotUnit(order);
   async function release(withShortage = false) {
@@ -122,14 +137,10 @@ export function OrderRelease({
   }
   return (
     <section className="order-stage" aria-label="Liberação da ordem">
-      <span className="order-label">{started ? "Execução da ordem" : "Liberação da ordem"}</span>
       <h2>{releaseHeading(order, started)}</h2>
-      <p>{releaseText(order)}</p>
-      {order.status === "released" && canOpenBoard && (
-        <button type="button" className="order-action" onClick={() => navigate(routes.kanban({ orderId: order.id }))}>
-          Acompanhar etapas
-        </button>
-      )}
+      {/* Na OS liberada a frase é da folha impressa: na tela, a falta tem um aviso só, no alto, e as abas dizem o resto. */}
+      <p className={order.status === "released" ? "print-only" : undefined}>{releaseText(order)}</p>
+      <BoardLink order={order} />
       {canRelease &&
         order.status === "draft" &&
         (confirm ? (
@@ -137,12 +148,23 @@ export function OrderRelease({
             <p>
               {order.materials.length ? "Confirmar a reserva" : "Confirmar a liberação"} para {amount}?
             </p>
-            {error && <p role="alert">{error}</p>}
-            {anyway && <ReleaseAnyway busy={busy} release={() => void release(true)} />}
+            {error && (
+              <p role="alert" className="field-refusal">
+                {error}
+              </p>
+            )}
+            {anyway && (
+              <ReleaseAnyway
+                busy={busy}
+                confirm={lacking}
+                ask={() => setLacking(true)}
+                release={() => void release(true)}
+              />
+            )}
             <div className="row">
               <button
                 type="button"
-                className="order-action"
+                className={lacking ? undefined : "order-action"}
                 ref={focusOnMount}
                 disabled={busy}
                 onClick={() => void release()}
@@ -156,6 +178,7 @@ export function OrderRelease({
                   setConfirm(false);
                   setError("");
                   setShort(false);
+                  setLacking(false);
                 }}
               >
                 Cancelar

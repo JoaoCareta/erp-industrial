@@ -2,7 +2,7 @@ import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { Execution } from "./domain/execution";
 import type { CreateIntent, ReceiptIntent, ReportIntent } from "./domain/intents";
 import type { Correction } from "./domain/corrections";
-import type { Order } from "./domain/order";
+import type { Order, OrderStatus } from "./domain/order";
 
 const orders = "production-orders";
 const order = (id: string) => urlPath(orders, id);
@@ -52,7 +52,9 @@ export type Adjustment = Correction & {
 };
 
 export const productionPaths = {
-  orders,
+  /** As ordens de uma situação; [search]: o número da OS ou parte do nome do produto. */
+  list: (status: OrderStatus, search: string) =>
+    orders + "?" + new URLSearchParams({ status, ...(search ? { q: search } : {}) }).toString(),
   products: orders + "/products",
   corrections: orders + "/corrections",
   kanban: orders + "/kanban",

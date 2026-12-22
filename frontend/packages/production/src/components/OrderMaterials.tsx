@@ -1,193 +1,88 @@
 import React from "react";
-import { displayQuantity, integerFormat } from "@erp/shared/format/quantity";
-import { routes } from "@erp/shared/navigation/routes";
+import { displayQuantity } from "@erp/shared/format/quantity";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { aligned, some } from "../domain/aligned";
 import type { Execution } from "../domain/execution";
-import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, useNavigate, usePermission } from "@erp/shared/session/PlantSession";
-import { productionPaths } from "../api";
 import {
   closedMaterial,
   cutRounding,
-  missing,
-  isNegative,
-  openOrderText,
   perUnit,
-  releasedShortages,
-  shortageText,
-  stillMissing,
-  subproductOrders,
   type ConsumptionSummary,
   type MaterialAvailability,
-  type DraftShortage,
-  type OpenOrder,
   type Order,
-  type PublishedProduct,
+  type OrderMaterial,
 } from "../domain/order";
-import { MaterialTotals, ProductionError } from "./common";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { ProductionError } from "./common";
+import { MaterialTable, Short, UsedMaterials, type MaterialLine } from "./MaterialTable";
 
 type Progress = { value: Execution | "error" | null; reload: () => void };
-
 type Availability = MaterialAvailability[] | "error" | null;
+type Summary = ConsumptionSummary | "error" | null;
 
-type SubproductLine = ReturnType<typeof subproductOrders>[number];
+const UNKNOWN = "—";
 
-/**
- * O atalho de um subproduto; com OS dele que ainda entrega, a faixa avisa de cada uma, com o link e quanto entrega, e o atalho
- * vira "Criar outra" pelo que falta depois delas; coberta a falta, o atalho some (dia na fábrica, A2-14 e R2-05).
- */
-function SubproductOrder({ line: m }: Readonly<{ line: SubproductLine }>) {
-  const navigate = useNavigate();
-  const open = useRead<OpenOrder[]>(useApi(), productionPaths.open(m.materialId));
-  if (open.value === null) return null;
-  const orders = Array.isArray(open.value) ? open.value : [];
-  const lot = stillMissing(m.lot, orders);
-  return (
-    <li>
-      <span>{m.name}</span>{" "}
-      {orders.map((o) => (
-        <button key={o.id} type="button" className="order-open-link" onClick={() => navigate(routes.order(o.id))}>
-          {openOrderText(o, m.unitCode)}
-        </button>
-      ))}{" "}
-      {lot > 0 && (
-        <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, lot))}>
-          {`${orders.length ? "Criar outra OS" : "Criar OS"} de subproduto (${integerFormat.format(lot)} ${m.unitCode})`}
-        </button>
-      )}
-    </li>
-  );
+/** Necessário, disponível e falta de um material; sem o disponível lido, os dois ficam com o traço, nunca zero. */
+function availableCells(required: string, unitCode: string, known: MaterialAvailability | undefined) {
+  const text = aligned([required, known?.available, known?.shortage, known?.spared], unitCode);
+  const rest = known
+    ? [text(known.available), <Short key="short" quantity={known.shortage} text={text(known.shortage)} />]
+    : [UNKNOWN, UNKNOWN];
+  return { text, cells: [text(required), ...rest] };
 }
 
-/** Composição, 6.3: na falta de um subproduto com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
-function SubproductOrders({ items }: Readonly<{ items: DraftShortage[] }>) {
-  const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
-  const lines = Array.isArray(catalog.value) ? subproductOrders(items, catalog.value) : [];
-  if (!lines.length) return null;
-  return (
-    <ul className="order-shortage-actions">
-      {lines.map((m) => (
-        <SubproductOrder key={m.materialId} line={m} />
-      ))}
-    </ul>
-  );
+/** O que o estoque de peças já cobre: sem dizer, o necessário menos o disponível não dá a falta. */
+const sparedAccount = (known: MaterialAvailability | undefined, text: (quantity: string) => string) =>
+  known?.spared && some(known.spared)
+    ? [["Poupado pelas peças do estoque", text(known.spared)] satisfies [string, string]]
+    : [];
+
+const plannedColumns = ["Necessário", "Disponível", "Falta"];
+
+/** Os materiais da ficha e do lote escolhidos na Nova OS, antes de criá-la. */
+export function PreviewMaterials({ rows }: Readonly<{ rows: MaterialAvailability[] }>) {
+  const lines = rows.map((m) => {
+    const { text, cells } = availableCells(m.required, m.unitCode, m);
+    return { id: m.materialId, name: m.name, cells, account: sparedAccount(m, text) };
+  });
+  return <MaterialTable columns={plannedColumns} lines={lines} />;
 }
 
-/**
- * Aviso de falta (composição, 5.5): os materiais que o saldo livre da fábrica não cobre; na OS, com o atalho do 6.3. O material
- * com estoque negativo tem o aviso de que a entrada cobre primeiro o negativo, e o atalho soma essa parte, antes e depois da
- * liberação (terceiro dia, T2-10).
- */
-function ShortageNotice({ items, actions }: Readonly<{ items: DraftShortage[]; actions: boolean }>) {
-  const canCreate = usePermission("production.create");
-  if (!items.length) return null;
-  const negative = items.filter(isNegative);
-  return (
-    <section aria-label="Faltam materiais" className="order-shortage">
-      <h3>Faltam materiais</h3>
-      <p>{shortageText(items)}</p>
-      {negative.map((m) => (
-        <p key={m.materialId}>
-          {"Estoque negativo de " + m.name + " (" + displayQuantity(m.available, m.unitCode) + "): "}a entrada cobre
-          primeiro o negativo, antes de chegar à OS.
-        </p>
-      ))}
-      {actions && canCreate && <SubproductOrders items={items} />}
-    </section>
-  );
-}
-
-/** A falta gravada na liberação, com o disponível de agora: o negativo segue somado, como no rascunho (terceiro dia, T2-10). */
-function ReleasedShortage({ shortages, orderId }: Readonly<{ shortages: DraftShortage[]; orderId: string }>) {
-  const rows = useRead<MaterialAvailability[]>(useApi(), shortages.length ? productionPaths.materials(orderId) : null);
-  if (rows.value === null) return null;
-  return <ShortageNotice items={releasedShortages(shortages, rows.value)} actions />;
-}
-
-/** O aviso antes de criar a OS, sem o atalho: a OS ainda não existe. */
-export function ShortageAlert({ rows }: Readonly<{ rows: Availability }>) {
-  return <ShortageNotice items={Array.isArray(rows) ? missing(rows) : []} actions={false} />;
+function plannedLine(order: Order, m: OrderMaterial, known: MaterialAvailability | undefined): MaterialLine {
+  const { text, cells } = availableCells(m.required, m.unitCode, known);
+  const account: [string, string][] = [
+    ["Por " + perUnit(order), displayQuantity(m.perKit, m.unitCode)],
+    ...sparedAccount(known, text),
+  ];
+  return { id: m.materialId, name: m.name, cells, account, note: cutRounding(order, m) };
 }
 
 function Planned({ order, rows }: Readonly<{ order: Order; rows: Availability }>) {
-  return order.materials.map((m) => {
-    const known = Array.isArray(rows) ? rows.find((r) => r.materialId === m.materialId) : undefined;
-    return (
-      <PlannedMaterial
-        key={m.materialId}
-        material={m}
-        known={known}
-        unit={perUnit(order)}
-        rounding={cutRounding(order, m)}
-      />
-    );
-  });
-}
-
-type PlannedProps = {
-  material: Order["materials"][number];
-  known?: MaterialAvailability;
-  unit: string;
-  rounding?: string;
-};
-
-function PlannedMaterial({ material: m, known, unit, rounding }: Readonly<PlannedProps>) {
+  const known = (id: string) => (Array.isArray(rows) ? rows.find((r) => r.materialId === id) : undefined);
   return (
-    <div className="order-material">
-      <h3>{m.name}</h3>
-      <dl>
-        <div>
-          <dt>{"Por " + unit}</dt>
-          <dd>{displayQuantity(m.perKit, m.unitCode)}</dd>
-        </div>
-        <div>
-          <dt>Necessário para a OS</dt>
-          <dd>{displayQuantity(m.required, m.unitCode)}</dd>
-        </div>
-        {known && (
-          <>
-            {known.spared && /[1-9]/.test(known.spared) && (
-              <div>
-                <dt>Poupado pelas peças do estoque</dt>
-                <dd>{displayQuantity(known.spared, m.unitCode)}</dd>
-              </div>
-            )}
-            <div>
-              <dt>Disponível</dt>
-              <dd>{displayQuantity(known.available, m.unitCode)}</dd>
-            </div>
-            <div>
-              <dt>Falta</dt>
-              <dd>{displayQuantity(known.shortage, m.unitCode)}</dd>
-            </div>
-          </>
-        )}
-      </dl>
-      {rounding && <p className="order-material-note">{rounding}</p>}
-    </div>
+    <MaterialTable
+      columns={plannedColumns}
+      lines={order.materials.map((m) => plannedLine(order, m, known(m.materialId)))}
+    />
   );
 }
 
-type Summary = ConsumptionSummary | "error" | null;
-
 /** Na OS encerrada, com o Consumo já lido, cada material diz também a perda do encerramento e o devolvido. */
 function Reserved({ order, progress, summary }: Readonly<{ order: Order; progress: Progress; summary: Summary }>) {
-  if (progress.value === "error") return <ProductionError retry={progress.reload} />;
+  if (progress.value === "error")
+    return <ProductionError retry={progress.reload} part="as reservas e o consumo dos materiais" />;
   if (!progress.value) return <StatusLine>Consultando reservas…</StatusLine>;
   const ended = order.status === "closed" && summary && summary !== "error" ? summary : null;
-  return progress.value.materials.map((m) => {
-    const line = order.materials.find((planned) => planned.materialId === m.materialId);
-    return (
-      <MaterialTotals
-        key={m.materialId}
-        material={m}
-        perKit={line?.perKit}
-        unit={perUnit(order)}
-        closed={ended ? closedMaterial(m, ended) : undefined}
-        rounding={line && cutRounding(order, line)}
-      />
-    );
+  const lines = progress.value.materials.map((material) => {
+    const line = order.materials.find((planned) => planned.materialId === material.materialId);
+    return {
+      material,
+      perKit: line?.perKit,
+      unit: perUnit(order),
+      closed: ended ? closedMaterial(material, ended) : undefined,
+      rounding: line && cutRounding(order, line),
+    };
   });
+  return <UsedMaterials lines={lines} />;
 }
 
 /** Antes da liberação mostra o necessário; depois, a reserva e o consumo apontado e, encerrada, o devolvido. */
@@ -195,22 +90,16 @@ export function OrderMaterials({
   order,
   progress,
   summary,
-}: Readonly<{ order: Order; progress: Progress; summary: Summary }>) {
+  rows,
+}: Readonly<{ order: Order; progress: Progress; summary: Summary; rows: Availability }>) {
   const hasMaterials = order.materials.length > 0;
-  const draft = order.status === "draft" && hasMaterials;
-  const availability = useRead<MaterialAvailability[]>(useApi(), draft ? productionPaths.materials(order.id) : null);
   return (
     <>
       <section aria-label="Materiais da ordem" className="order-materials">
-        <h2 className="order-label">Materiais da ordem</h2>
+        <h2>Materiais da ordem</h2>
         {!hasMaterials && <p>Esta ficha não exige reserva de material.</p>}
-        {draft && Array.isArray(availability.value) && <ShortageNotice items={missing(availability.value)} actions />}
-        {order.status === "released" && <ReleasedShortage shortages={order.shortages ?? []} orderId={order.id} />}
-        {order.status !== "draft" && hasMaterials ? (
-          <Reserved order={order} progress={progress} summary={summary} />
-        ) : (
-          <Planned order={order} rows={availability.value} />
-        )}
+        {hasMaterials && order.status === "draft" && <Planned order={order} rows={rows} />}
+        {hasMaterials && order.status !== "draft" && <Reserved order={order} progress={progress} summary={summary} />}
       </section>
       <section className="print-materials">
         <h2>Materiais da ficha</h2>

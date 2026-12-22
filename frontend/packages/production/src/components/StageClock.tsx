@@ -17,6 +17,8 @@ type Props = {
   step: StepProgress;
   update: (work: Execution) => void;
   reload: () => void;
+  /** Iniciar é o passo de agora: o amarelo é dele, e não do apontamento pendente. */
+  primary: boolean;
   /** A mensagem da tela: vazia ao começar; a recusa ou a falta de confirmação depois. */
   say: (error: string) => void;
 };
@@ -37,7 +39,7 @@ function useNow() {
  * O tempo correndo é o relógio da parede, e o medido desconta o almoço e o fora do horário: a frase avisa a diferença (R23).
  * Nenhum dos dois reenvia sozinho: a chave do início some com ele, e reenviar depois criaria outro.
  */
-export function StageClock({ orderId, target, step, update, reload, say }: Readonly<Props>) {
+export function StageClock({ orderId, target, step, update, reload, primary, say }: Readonly<Props>) {
   const api = useApi();
   const timeZone = useTimeZone();
   const now = useNow();
@@ -76,15 +78,13 @@ export function StageClock({ orderId, target, step, update, reload, say }: Reado
     <div className="task-clock">
       <button
         type="button"
-        className="order-action"
+        className={primary ? "order-action" : undefined}
         disabled={busy}
         onClick={() => void run(() => startStage(api, orderId, crypto.randomUUID(), target))}
       >
         Iniciar etapa
       </button>
-      <p>
-        Clique em <b>Iniciar etapa</b> quando começar. Sem iniciar, informe no apontamento quanto tempo levou.
-      </p>
+      <p>Sem iniciar, informe no apontamento quanto tempo levou.</p>
     </div>
   );
 }

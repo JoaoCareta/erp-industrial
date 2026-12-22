@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useId } from "react";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import type { MaterialUse } from "../domain/execution";
+import { FieldError, refusedField } from "./common";
 
 /**
  * Um material do apontamento: o previsto da etapa (ausente no material incluído; [estimated] enquanto o exato do servidor não
@@ -20,8 +21,8 @@ type Props = {
   lines: ConsumptionLine[];
   /** Os outros materiais da OS; vazio na visão do setor, que não conhece a OS inteira. */
   others: MaterialUse[];
-  /** O material cujo consumo a tela recusou antes de enviar: o campo dele fica marcado. */
-  refused?: string;
+  /** O motivo da recusa de cada material cujo consumo a tela não aceitou, embaixo do campo dele. */
+  refused: Record<string, string | undefined>;
   change: (materialId: string, real: string) => void;
   include: (materialId: string) => void;
 };
@@ -31,28 +32,32 @@ type Props = {
  * outro material da OS. Vai no apontamento só o que ele alterou ou incluiu, o zero inclusive.
  */
 export function ConsumptionFields({ lines, others, refused, change, include }: Readonly<Props>) {
+  const errorId = useId();
   if (!lines.length && !others.length) return null;
   return (
     <fieldset className="consumption-fields">
       <legend>Consumo real de material</legend>
       {lines.map((line) => (
-        <label key={line.materialId} className="work-amount">
-          <span>{"Consumo real de " + line.name}</span>
-          <span>
-            <AmountInput
-              value={line.real}
-              onValue={(real) => change(line.materialId, real)}
-              aria-label={"Consumo real de " + line.name}
-              aria-invalid={line.materialId === refused}
-            />{" "}
-            {line.unitCode}
-          </span>
-          {line.planned !== undefined && (
-            <small>
-              {"Previsto " + displayQuantity(line.planned, line.unitCode) + (line.estimated ? " (estimado)" : "")}
-            </small>
-          )}
-        </label>
+        <div key={line.materialId} className="entry-field">
+          <label className="work-amount">
+            <span>{"Consumo real de " + line.name}</span>
+            <span>
+              <AmountInput
+                value={line.real}
+                onValue={(real) => change(line.materialId, real)}
+                aria-label={"Consumo real de " + line.name}
+                {...refusedField(errorId + line.materialId, refused[line.materialId])}
+              />{" "}
+              {line.unitCode}
+            </span>
+            {line.planned !== undefined && (
+              <small>
+                {"Previsto " + displayQuantity(line.planned, line.unitCode) + (line.estimated ? " (estimado)" : "")}
+              </small>
+            )}
+          </label>
+          <FieldError id={errorId + line.materialId} text={refused[line.materialId]} />
+        </div>
       ))}
       {others.length > 0 && (
         <label>

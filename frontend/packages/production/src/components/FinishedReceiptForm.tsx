@@ -1,7 +1,8 @@
 import { kits } from "@erp/shared/format/quantity";
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { focusOnMount, quiet } from "@erp/shared/ui/forms";
 import type { ReceiptIntent } from "../domain/intents";
+import { FieldError, refusedField } from "./common";
 
 type Props = {
   max: number;
@@ -41,12 +42,14 @@ type FieldProps = {
   max: number;
   value: string | number;
   batch: boolean;
-  refused: boolean;
+  /** O motivo da recusa e o id do texto dele, o mesmo para os dois campos: a conta é a soma. */
+  why: string | undefined;
+  errorId: string;
   change: (value: string) => void;
   focus?: boolean;
 };
 
-function Field({ label, min, max, value, batch, refused, change, focus = false }: Readonly<FieldProps>) {
+function Field({ label, min, max, value, batch, why, errorId, change, focus = false }: Readonly<FieldProps>) {
   return (
     <label>
       {label}{" "}
@@ -58,8 +61,8 @@ function Field({ label, min, max, value, batch, refused, change, focus = false }
         step="1"
         value={value}
         disabled={batch}
-        aria-invalid={refused || undefined}
-        onInvalid={quiet(refused)}
+        {...refusedField(errorId, why)}
+        onInvalid={quiet(!!why)}
         onChange={(e) => change(e.target.value)}
       />
     </label>
@@ -82,23 +85,27 @@ function typedRefusal(props: Readonly<Props>): string | null {
 }
 
 /** As conferidas e, na OS com o roteiro do produto, as perdidas depois dele (A1); o pendente mostra os números dele. */
-function Fields({ props, refused }: Readonly<{ props: Readonly<Props>; refused: boolean }>) {
+function Fields({ props, why }: Readonly<{ props: Readonly<Props>; why: string | undefined }>) {
+  const errorId = useId();
   const { max, lossAllowed, batch, amount, lost } = props;
-  const shared = { max, batch: !!batch, refused };
+  const shared = { max, batch: !!batch, why, errorId };
   return (
-    <>
-      <Field
-        label="Unidades conferidas"
-        min={lossAllowed ? 0 : 1}
-        value={batch?.quantity ?? amount}
-        change={props.setAmount}
-        focus
-        {...shared}
-      />
-      {lossAllowed && (
-        <Field label="Unidades perdidas" min={0} value={batch?.lost ?? lost} change={props.setLost} {...shared} />
-      )}
-    </>
+    <div className="entry-field">
+      <div className="order-form">
+        <Field
+          label="Unidades conferidas"
+          min={lossAllowed ? 0 : 1}
+          value={batch?.quantity ?? amount}
+          change={props.setAmount}
+          focus
+          {...shared}
+        />
+        {lossAllowed && (
+          <Field label="Unidades perdidas" min={0} value={batch?.lost ?? lost} change={props.setLost} {...shared} />
+        )}
+      </div>
+      <FieldError id={errorId} text={why} />
+    </div>
   );
 }
 
@@ -115,23 +122,24 @@ export function FinishedReceiptForm(props: Readonly<Props>) {
     );
   return (
     <form
-      className="order-confirm order-form"
+      className="order-confirm"
       onSubmit={(e) => {
         e.preventDefault();
         if (submitRefusal(props) === null) receive();
         else setTried(true);
       }}
     >
-      <Fields props={props} refused={why !== null} />
-      {why && <p role="alert">{why}</p>}
-      <button type="submit" disabled={busy}>
-        {batch ? "Reenviar conferência" : "Confirmar entrada"}
-      </button>
-      {!batch && (
-        <button type="button" onClick={() => setEditing(false)}>
-          Cancelar
+      <Fields props={props} why={why ?? undefined} />
+      <div className="row">
+        <button type="submit" disabled={busy}>
+          {batch ? "Reenviar conferência" : "Confirmar entrada"}
         </button>
-      )}
+        {!batch && (
+          <button type="button" onClick={() => setEditing(false)}>
+            Cancelar
+          </button>
+        )}
+      </div>
     </form>
   );
 }

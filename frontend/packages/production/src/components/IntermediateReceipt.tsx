@@ -1,9 +1,9 @@
 import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
-import { pluralOf } from "@erp/shared/domain/plural";
 import { displayQuantity, integerFormat } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { DataTable } from "@erp/shared/ui/DataTable";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { productionPaths, receiveIntermediate, type InternalBalance, type ReceiptLine } from "../api";
@@ -48,19 +48,9 @@ function EstimateMissing({ balance, shown }: Readonly<{ balance: InternalBalance
   return <p className="order-material-note">{ESTIMATE_MISSING}</p>;
 }
 
-/** Uma conferência registrada: "2 C-PL aprovadas · 1 perdida", na unidade do intermediário e no singular com 1. */
-const checked = (line: ReceiptLine, unit: string) =>
-  displayQuantity(String(line.quantity), unit) +
-  " " +
-  pluralOf(line.quantity, "aprovada", "aprovadas") +
-  " · " +
-  integerFormat.format(line.lost) +
-  " " +
-  pluralOf(line.lost, "perdida", "perdidas");
-
 /** Falha de leitura com nova tentativa, ou a consulta em andamento. */
 function Waiting({ failed, retry }: Readonly<{ failed: boolean; retry: () => void }>) {
-  if (failed) return <ProductionError retry={retry} />;
+  if (failed) return <ProductionError retry={retry} part="a conferência do intermediário" />;
   return <StatusLine>Consultando conferências…</StatusLine>;
 }
 
@@ -118,14 +108,19 @@ export function IntermediateReceipt({ orderId, output, canReceive, refresh, revi
           {ready.l.length > 0 && (
             <details>
               <summary>Conferências registradas</summary>
-              <ul>
-                {ready.l.map((l) => (
-                  <li key={l.id}>
-                    <time dateTime={l.receivedAt}>{formatDateTime(l.receivedAt, timeZone)}</time> · {l.actor} ·{" "}
-                    {checked(l, output.unitCode)}
-                  </li>
-                ))}
-              </ul>
+              <DataTable
+                label="Conferências registradas"
+                columns={["Quando", { label: "Quem", text: true }, "Aprovadas", "Perdidas"]}
+                rows={ready.l.map((l) => ({
+                  id: l.id,
+                  cells: [
+                    formatDateTime(l.receivedAt, timeZone),
+                    l.actor,
+                    displayQuantity(String(l.quantity), output.unitCode),
+                    integerFormat.format(l.lost),
+                  ],
+                }))}
+              />
             </details>
           )}
         </>

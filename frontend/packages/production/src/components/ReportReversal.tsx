@@ -44,7 +44,7 @@ export function ReportReversal({ orderId, report, kits, consumed, done, start, r
   }
   return (
     <>
-      <button type="button" disabled={busy} onClick={() => setConfirming(true)}>
+      <button type="button" className="danger" disabled={busy} onClick={() => setConfirming(true)}>
         Estornar
       </button>
       {confirming && (
@@ -52,6 +52,7 @@ export function ReportReversal({ orderId, report, kits, consumed, done, start, r
           title="Estornar apontamento?"
           confirm="Estornar apontamento"
           cancel="Manter apontamento"
+          danger
           onConfirm={() => void reverse()}
           close={() => setConfirming(false)}
         >

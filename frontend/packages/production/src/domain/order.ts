@@ -62,6 +62,8 @@ export type Order = CreateOrder & {
   output?: OutputMaterial | null;
   /** Liberada com falta: o que a liberação "mesmo assim" não reservou. Ausente sem falta. */
   shortages?: MaterialShortage[];
+  /** Unidades do lote já conferidas; só na lista das ordens, e ausente na visão do setor. */
+  checked?: number;
 };
 export const statusLabels: Record<OrderStatus, string> = {
   draft: "Rascunho",

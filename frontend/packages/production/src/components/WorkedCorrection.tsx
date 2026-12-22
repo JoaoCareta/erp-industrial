@@ -42,11 +42,15 @@ function Editor({ entry, saved, close }: Readonly<Props & { close: () => void }>
   return (
     <div>
       <TypedTime {...typed} />
-      {refusal && <p role="alert">{refusal}</p>}
-      <button type="button" disabled={busy} onClick={() => void save()}>
+      {refusal && (
+        <p role="alert" className="field-refusal">
+          {refusal}
+        </p>
+      )}
+      <button type="button" className="plain" disabled={busy} onClick={() => void save()}>
         Salvar
       </button>{" "}
-      <button type="button" disabled={busy} onClick={close}>
+      <button type="button" className="plain" disabled={busy} onClick={close}>
         Cancelar
       </button>
     </div>

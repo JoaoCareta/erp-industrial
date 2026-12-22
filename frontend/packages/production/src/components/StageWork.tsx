@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { refusalDetail } from "@erp/shared/api/http";
-import { integerFormat } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths, reportStage } from "../api";
@@ -8,13 +7,14 @@ import { perKitOf, type Execution, type StepProgress } from "../domain/execution
 import type { ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
 import { ownStart, reportedNotice } from "../domain/starts";
-import { MaterialTotals, ProductionError } from "./common";
+import { ProductionError } from "./common";
 import type { ReportCommand } from "./KanbanBoard";
+import { UsedMaterials } from "./MaterialTable";
 import { ReportArea } from "./ReportArea";
 import { StageClock } from "./StageClock";
 import { StageHistory } from "./StageHistory";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import { StepParametersView } from "./StepParametersView";
+import { StepTotals } from "./StepTotals";
 import { WorkHeader } from "./WorkHeader";
 
 type Props = { target: WorkTarget; canReport: boolean; back: () => void; command: ReportCommand; resume: () => void };
@@ -33,27 +33,6 @@ type StepProps = Omit<Props, "back"> & {
 };
 
 const quiet: Feedback = { notice: "", error: "" };
-
-/**
- * O custo, o preço e as comissões da OS que a concessão libera: valores da OS, num bloco à parte, e não parâmetros da etapa
- * (dia na fábrica, A2-21).
- */
-function OrderValues({ fields = [] }: Readonly<{ fields?: NonNullable<StepProgress["fields"]> }>) {
-  if (!fields.length) return null;
-  return (
-    <section className="order-values" aria-label="Valores da OS">
-      <span className="order-label">Valores da OS</span>
-      <dl className="work-totals">
-        {fields.map((field) => (
-          <div key={field.label}>
-            <dt>{field.label}</dt>
-            <dd>{field.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
 
 /**
  * Saldo da etapa e apontamento; a mensagem do resultado fica junto do formulário. A mensagem vive
@@ -90,35 +69,13 @@ function StepSection({
   }
   return (
     <section className="order-stage" aria-label="Etapa da peça">
-      <span className="order-label">{target.finished ? "Última etapa" : "Etapa selecionada"}</span>
-      <h2>{step.name}</h2>
-      <dl className="work-totals">
-        <div>
-          <dt>Disponíveis para esta etapa</dt>
-          <dd>{integerFormat.format(BigInt(step.available))}</dd>
-        </div>
-        {(step.excess ?? "0") !== "0" && (
-          <div>
-            <dt>Excedente nesta etapa</dt>
-            <dd>{integerFormat.format(BigInt(step.excess ?? "0"))}</dd>
-          </div>
-        )}
-        <StepParametersView
-          parameters={step.parameters ?? []}
-          materials={work.materials}
-          planned={step.planned}
-          cardQuantity={Number(target.finished ? step.completed : step.available)}
-          perKit={perKit}
-          product={product}
-        />
-        <div>
-          <dt>Apontadas nesta etapa</dt>
-          <dd>{integerFormat.format(BigInt(step.completed))}</dd>
-        </div>
-      </dl>
-      <OrderValues fields={step.fields} />
+      <StepTotals work={work} step={step} finished={!!target.finished} perKit={perKit} product={product} />
       {notice && <StatusLine>{notice}</StatusLine>}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="field-refusal">
+          {error}
+        </p>
+      )}
       {canReport && step.canReport !== false && (
         <>
           <StageClock
@@ -127,6 +84,7 @@ function StepSection({
             step={step}
             update={update}
             reload={reload}
+            primary={!command.pending}
             say={(text) => setFeedback({ ...quiet, error: text })}
           />
           <ReportArea
@@ -159,7 +117,11 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
     return (
       <>
         {returnButton}
-        {work === null ? <StatusLine>Consultando etapa…</StatusLine> : <ProductionError retry={read.reload} />}
+        {work === null ? (
+          <StatusLine>Consultando etapa…</StatusLine>
+        ) : (
+          <ProductionError retry={read.reload} part="esta etapa" />
+        )}
       </>
     );
   const { pieceIndex, stepIndex } = props.target;
@@ -190,11 +152,12 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
         />
         {!work.partial && (
           <section className="order-materials" aria-label="Materiais da etapa">
-            <h2 className="order-label">Materiais da ordem</h2>
-            {work.materials.map((m) => (
-              <MaterialTotals key={m.materialId} material={m} />
-            ))}
-            {!work.materials.length && <p>Esta ficha não exige reserva de material.</p>}
+            <h2>Materiais da ordem</h2>
+            {work.materials.length > 0 ? (
+              <UsedMaterials lines={work.materials.map((material) => ({ material }))} />
+            ) : (
+              <p>Esta ficha não exige reserva de material.</p>
+            )}
           </section>
         )}
         <StageHistory

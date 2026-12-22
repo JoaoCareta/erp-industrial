@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { allowedRoute, visibleMenu } from "../packages/app/src/menu";
 import { checkNotNull } from "./support/checkNotNull";
+import { pickSheet } from "./support/pickSheet";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -156,8 +157,8 @@ test("seleção de unidade, setores e revogação", async () => {
   expect(groupAtSignOut()).toBe(otherUnit.groupName);
   await screen.findByText("Bruno");
   expect(screen.getByText("Ana")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Equipe de Corte" })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Equipe de Pintura" })).toBeTruthy();
+  expect(screen.getByRole("row", { name: /Ana.*Corte$/ })).toBeTruthy();
+  expect(screen.getByRole("row", { name: /Bruno.*Pintura$/ })).toBeTruthy();
   field("Setor", "corte");
   await screen.findByText("Ana");
   expect(screen.queryByText("Bruno")).toBeNull();
@@ -238,14 +239,13 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
     return { id: "draft", revision: 1 };
   });
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
-  await screen.findByRole("button", { name: "Novo" });
-  await click("Novo");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Cadastros" }).matches(":disabled")).toBe(false));
+  await click("Cadastros");
   field("Tipo", "category");
   await click("category · category");
   expect(screen.getByText(/Editando category · category/)).toBeTruthy();
   field("Descrição", "Madeira");
   await click("Salvar alterações");
-  await click("Limpar campos");
   field("Tipo", "unit");
   field("Código", "kg");
   field("Descrição", "Quilo");
@@ -260,16 +260,14 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await click("Salvar cadastro");
   field("Filtrar itens cadastrados", "sem resultados");
   expect(screen.queryByText("material · material")).toBeNull();
-  await act(async () => {
-    field("Produto pai", "product");
-  });
-  await click("Fechar cadastros");
+  await click("Cancelar cadastro");
+  await pickSheet("Produto", "product · product");
   await click("Remover peça");
   await click("Adicionar item");
   field("Peça do produto", "part");
   await click("part · part");
   await click("Cadastrar peça");
-  await click("Fechar cadastros");
+  await click("Cancelar cadastro");
   const line = (name: string) => within(screen.getByRole("group", { name }));
   const perKit = (name: string, value?: string) => {
     const input = line(name).getByLabelText<HTMLInputElement>("Quantidade por unidade");
@@ -293,7 +291,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   field("Item direto", "material");
   await click("material · material");
   await click("Cadastrar matéria-prima");
-  await click("Fechar cadastros");
+  await click("Cancelar cadastro");
   perKit("Item direto 1", "0.5");
   await click("Salvar rascunho");
   perKit("Peça 1", "3");
@@ -301,34 +299,25 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await click("Salvar rascunho");
   await click("Publicar ficha");
   await click("Consultar V1");
-  expect(screen.getByText("product · V1")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "product · V1" })).toBeTruthy();
   await click("Editar composição");
   expect(perKit("Peça 1")).toBe("2");
   expect(perKit("Item direto 1")).toBe("0,5");
   field("Item direto", "");
-  await act(async () => {
-    field("Produto pai", "second-product");
-  });
+  await pickSheet("Produto", "KIT2 · Segundo kit");
   field("Peça do produto", "part");
   await click("part · part");
   perKit("Peça 1", "4");
   await click("Publicar ficha");
-  expect(screen.getByText("Segundo kit · V1")).toBeTruthy();
-  await act(async () => {
-    field("Produto pai", "product");
-  });
-  expect(screen.getByText("product · V1")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Segundo kit · V1" })).toBeTruthy();
+  await pickSheet("Produto", "product · product");
+  expect(screen.getByRole("heading", { name: "product · V1" })).toBeTruthy();
   await click("Editar composição");
   expect(perKit("Peça 1")).toBe("2");
-  await act(async () => {
-    field("Produto pai", "second-product");
-  });
+  await pickSheet("Produto", "KIT2 · Segundo kit");
   await click("Editar composição");
   expect(perKit("Peça 1")).toBe("4");
-  await act(async () => {
-    field("Produto pai", "");
-  });
-  await click("Novo");
+  await click("Novo produto");
   field("Código", "P2");
   field("Descrição", "Kit novo");
   await click("Salvar cadastro");
@@ -423,8 +412,7 @@ test("a nova OS pelo endereço só abre para quem cria OS", () => {
 test("o nome longo de setor quebra na Equipe e nos Setores", () => {
   const source = (file: string) => readFileSync(resolve(__dirname, "../packages/access/src", file), "utf8");
   const css = (file: string) => source(file).replace(/\s+/g, " ");
-  expect(css("team.css")).toContain(".team-sector h2 { overflow-wrap: anywhere; }");
-  expect(css("team.css")).toContain(".team-roster li > div { min-width: 0; }");
+  expect(css("team.css")).toContain(".team-person strong { min-width: 0; overflow-wrap: anywhere; }");
   expect(css("administration.css")).toContain(
     ".ua-sectors > li > span:first-child { min-width: 0; overflow-wrap: anywhere; }",
   );

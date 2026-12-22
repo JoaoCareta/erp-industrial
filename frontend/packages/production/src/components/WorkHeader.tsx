@@ -3,6 +3,7 @@ import React from "react";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useAllowed, useNavigate } from "@erp/shared/session/PlantSession";
+import { goTo } from "@erp/shared/ui/goTo";
 import { orderNumber, type Execution } from "../domain/execution";
 import type { WorkTarget } from "../domain/kanban";
 
@@ -15,7 +16,9 @@ export function WorkHeader({ work, target }: Readonly<{ work: Execution; target:
   return (
     <div className="order-summary">
       <div>
-        <h1>{piece?.name}</h1>
+        <h1 ref={goTo} tabIndex={-1}>
+          {piece?.name}
+        </h1>
         <div className="order-subtitle">
           {canOpenOrder ? (
             <button

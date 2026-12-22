@@ -81,8 +81,7 @@ test("a falta de 4 PL de placa pintada cria pela OS de kits a OS de subproduto d
   test.slow(); // Publica três fichas e abre três saldos antes da tela.
   const { suffix, kitNumber } = await prepare(page);
   await openOrder(page, kitNumber);
-  const materials = page.getByRole("region", { name: "Materiais da ordem" });
-  const shortage = materials.getByRole("region", { name: "Faltam materiais" });
+  const shortage = page.getByRole("region", { name: "Faltam materiais" });
   await expect(shortage).toContainText("4 PL de Placa branca pintada " + suffix);
   await shortage.getByRole("button", { name: "Criar OS de subproduto (4 PL)", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Nova ordem de produção" })).toBeVisible();
@@ -104,7 +103,7 @@ test("as 4 PL que a OS de subproduto põe no estoque tiram o aviso de falta da O
   await ok(page.request.put(plant + "/costs/internal-orders/" + id + "/estimate", { headers, data: estimate }));
   await ok(page.request.put(path + "/finished-receipts/" + randomUUID(), { headers, data: { quantity: 4, lost: 0 } }));
   await openOrder(page, kitNumber);
-  await expect(page.getByText("Reserva confirmada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reserva confirmada", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Faltam materiais" })).toHaveCount(0);
   await expect(page.getByText(/Liberada com falta/)).toHaveCount(0);
 });

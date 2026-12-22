@@ -1,5 +1,8 @@
 import type { Statement } from "../../packages/outsourcing/src/domain/statement";
 
+/** A lista com que a tela abre: só os lotes que ainda têm o que receber. */
+export const OPEN_LOTS_PATH = "outsourcing?state=open%2Cpartial";
+
 type Call = (path: string, method?: string, body?: unknown, signal?: AbortSignal) => Promise<unknown>;
 
 export const emptyStatement: Statement = {

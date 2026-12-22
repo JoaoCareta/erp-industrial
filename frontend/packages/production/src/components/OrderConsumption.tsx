@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { money } from "@erp/shared/format/money";
-import { displayQuantity, integerFormat } from "@erp/shared/format/quantity";
+import { integerFormat } from "@erp/shared/format/quantity";
+import { stageName } from "@erp/shared/navigation/routes";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { aligned } from "../domain/aligned";
 import { quantityDifference, type ConsumptionSummary, type MaterialUsage, type StepUsage } from "../domain/order";
 import { ProductionError } from "./common";
 
@@ -13,13 +15,13 @@ function amountText({ amount, uncosted }: Usage) {
   return money(amount) + (uncosted ? " (parte sem custo)" : "");
 }
 
-/** Previsto, real, diferença e, com custos, o R$ de uma linha. */
-function Cells({ usage, unitCode, costs }: Readonly<{ usage: Usage; unitCode: string; costs: boolean }>) {
+/** Previsto, real, diferença e, com custos, o R$ de uma linha; [text] dá as mesmas casas ao material e às etapas dele. */
+function Cells({ usage, text, costs }: Readonly<{ usage: Usage; text: (quantity: string) => string; costs: boolean }>) {
   return (
     <>
-      <td data-label="Previsto">{displayQuantity(usage.planned, unitCode)}</td>
-      <td data-label="Real">{displayQuantity(usage.actual, unitCode)}</td>
-      <td data-label="Diferença">{displayQuantity(quantityDifference(usage.actual, usage.planned), unitCode)}</td>
+      <td data-label="Previsto">{text(usage.planned)}</td>
+      <td data-label="Real">{text(usage.actual)}</td>
+      <td data-label="Diferença">{text(quantityDifference(usage.actual, usage.planned))}</td>
       {costs && <td data-label="R$">{amountText(usage)}</td>}
     </>
   );
@@ -28,6 +30,10 @@ function Cells({ usage, unitCode, costs }: Readonly<{ usage: Usage; unitCode: st
 /** A linha do material; aberta, o detalhe por etapa e a perda do encerramento. */
 function MaterialRows({ material, costs }: Readonly<{ material: MaterialUsage; costs: boolean }>) {
   const [open, setOpen] = useState(false);
+  const text = aligned(
+    [material, ...material.steps].flatMap((usage) => [usage.planned, usage.actual]),
+    material.unitCode,
+  );
   return (
     <>
       <tr>
@@ -36,13 +42,13 @@ function MaterialRows({ material, costs }: Readonly<{ material: MaterialUsage; c
             {material.name}
           </button>
         </th>
-        <Cells usage={material} unitCode={material.unitCode} costs={costs} />
+        <Cells usage={material} text={text} costs={costs} />
       </tr>
       {open &&
         material.steps.map((step) => (
           <tr key={step.stage + ":" + step.pieceIndex + ":" + step.stepIndex} className="consumption-step">
-            <td data-label="Etapa">{step.stage}</td>
-            <Cells usage={step} unitCode={material.unitCode} costs={costs} />
+            <td data-label="Etapa">{stageName(step.stage)}</td>
+            <Cells usage={step} text={text} costs={costs} />
           </tr>
         ))}
     </>
@@ -54,7 +60,7 @@ export function OrderConsumption({
   summary,
   retry,
 }: Readonly<{ summary: ConsumptionSummary | "error" | null; retry: () => void }>) {
-  if (summary === "error") return <ProductionError retry={retry} />;
+  if (summary === "error") return <ProductionError retry={retry} part="o consumo da OS" />;
   if (!summary) return <StatusLine>Consultando consumo…</StatusLine>;
   const costs = summary.net !== null;
   const parts = summary.stockParts;
@@ -89,49 +95,5 @@ export function OrderConsumption({
         </div>
       )}
     </section>
-  );
-}
-
-export type OrderTab = "order" | "consumption";
-const tabs: { id: OrderTab; label: string }[] = [
-  { id: "order", label: "Ordem" },
-  { id: "consumption", label: "Consumo" },
-];
-/** Prefixo dos painéis das abas da OS (`order-tab-panel-order`, `-consumption`), ligados pelo `aria-controls`. */
-export const ORDER_PANEL = "order-tab-panel";
-const keys: Record<string, OrderTab> = {
-  ArrowLeft: "order",
-  Home: "order",
-  ArrowRight: "consumption",
-  End: "consumption",
-};
-
-/** Abas Ordem e Consumo, com setas, Home e End (padrão ARIA de abas, como as do estoque). */
-export function OrderTabs({ tab, choose }: Readonly<{ tab: OrderTab; choose: (next: OrderTab) => void }>) {
-  function navigate(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const next = keys[event.key] as OrderTab | undefined;
-    if (next === undefined) return;
-    event.preventDefault();
-    choose(next);
-    document.getElementById("order-tab-" + next)?.focus();
-  }
-  return (
-    <div className="order-tabs no-print" role="tablist" aria-label="Seções da OS">
-      {tabs.map(({ id, label }) => (
-        <button
-          type="button"
-          role="tab"
-          id={"order-tab-" + id}
-          key={id}
-          aria-selected={id === tab}
-          aria-controls={ORDER_PANEL + "-" + id}
-          tabIndex={id === tab ? 0 : -1}
-          onClick={() => choose(id)}
-          onKeyDown={navigate}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
   );
 }

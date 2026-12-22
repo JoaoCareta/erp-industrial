@@ -21,6 +21,8 @@ export function KanbanBoard({ orderId = "", stage = "" }: Readonly<{ orderId?: s
   const [target, setTarget] = useState<WorkTarget | null>(null);
   const [order, setOrder] = useState(orderId);
   const [lane, setLane] = useState(stage);
+  /** O cartão de onde a pessoa voltou: o quadro devolve o foco a ele. */
+  const [left, setLeft] = useState<WorkTarget | null>(null);
   const { pending } = command;
   function resume() {
     if (pending)
@@ -32,7 +34,10 @@ export function KanbanBoard({ orderId = "", stage = "" }: Readonly<{ orderId?: s
         key={JSON.stringify(target)}
         target={target}
         canReport={canReport}
-        back={() => setTarget(null)}
+        back={() => {
+          setLeft(target);
+          setTarget(null);
+        }}
         command={command}
         resume={resume}
       />
@@ -43,8 +48,13 @@ export function KanbanBoard({ orderId = "", stage = "" }: Readonly<{ orderId?: s
         select={setTarget}
         orderId={order}
         stage={lane}
-        filterStage={setLane}
+        left={left}
+        filterStage={(name) => {
+          setLeft(null);
+          setLane(name);
+        }}
         filterOrder={(id) => {
+          setLeft(null);
           setOrder(id);
           setLane("");
         }}
