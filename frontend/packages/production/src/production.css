@@ -302,7 +302,7 @@ fieldset.order-confirm {
   margin: 0.5rem 0 0;
 }
 .order-search {
-  display: block;
+  display: grid;
   width: min(24rem, 100%);
 }
 .order-search input,
