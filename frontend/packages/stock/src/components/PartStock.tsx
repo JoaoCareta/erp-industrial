@@ -12,7 +12,7 @@ import { partCells, pieces } from "../domain/balances";
 import { relationLabels } from "../domain/categories";
 import { STOCK_READ_ERROR } from "../domain/movements";
 import { canMovePart, canReverse, moveTitle } from "../domain/partMovements";
-import { offeredText } from "../domain/partStages";
+import { offeredText, stockStageLabel } from "../domain/partStages";
 import { PartMovementForm } from "./PartMovementForm";
 import { ReversePart } from "./ReversePart";
 import { StockSummary } from "./StockSummary";
@@ -33,7 +33,7 @@ function PartPlaces({ part }: Readonly<{ part: PartDetail }>) {
             columns={["Etapa", ...partCells(part).map((cell) => cell.label)]}
             rows={part.stages.map((row) => ({
               id: row.stage,
-              cells: [row.stage, ...partCells(row).map((cell) => cell.text)],
+              cells: [stockStageLabel(row.stage), ...partCells(row).map((cell) => cell.text)],
             }))}
           />
         </section>
@@ -85,7 +85,7 @@ function PartHistory({
           ) : (
             "—"
           ),
-          moveTitle(entry) + (entry.stage ? " · " + entry.stage : ""),
+          moveTitle(entry) + (entry.stage ? " · " + stockStageLabel(entry.stage) : ""),
           displayInteger(entry.quantity),
           entry.reason,
           entry.actorName ?? "—",

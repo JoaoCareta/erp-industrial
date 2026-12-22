@@ -903,13 +903,14 @@ const cellsOf = (label: string) =>
     .getAllByRole("cell")
     .map((cell) => cell.textContent);
 
-const corte = { stage: "Corte", physical: 10, reserved: 0, free: 10, averageCost: "2.50" };
+/** Gravada em minúscula: a tela mostra "Corte", e o servidor recebe "corte". */
+const corte = { stage: "corte", physical: 10, reserved: 0, free: 10, averageCost: "2.50" };
 const corteOpening = {
   ...chaleEntry,
   id: "7a1d1f0e-0000-4000-8000-000000000004",
   quantity: 10,
   reason: "Contagem do corte",
-  stage: "Corte",
+  stage: "corte",
   unitCost: "2.50",
 };
 const corteExcess = {
@@ -918,7 +919,7 @@ const corteExcess = {
   kind: "excess",
   quantity: 3,
   reason: "Excedente do apontamento",
-  stage: "Corte",
+  stage: "corte",
   orderId: "7a1d1f0e-0000-4000-8000-000000000019",
   orderNumber: 19,
   // O de sistema se desfaz pela OS: o servidor diz que a tela não o estorna.
@@ -928,7 +929,7 @@ const stagedDetail = {
   ...chaleDetail,
   averageCost: "4.00",
   stages: [corte],
-  stageNames: ["Corte", "Pintura"],
+  stageNames: ["corte", "Pintura"],
   history: { items: [corteExcess, corteOpening, chaleLoss], next: null },
   showsCosts: true,
 };
@@ -1022,7 +1023,7 @@ test("responsável do estoque sem administração lança e estorna peças", asyn
   expect(within(excess).queryByRole("button")).toBeNull();
   await reverse(move(/Inventário inicial · Corte 10 Contagem do corte/), "Contagem dobrada");
   expect(sent.map((s) => s.body)).toEqual([
-    { kind: "reversal", quantity: 10, reason: "Contagem dobrada", origin: corteOpening.id, stage: "Corte" },
+    { kind: "reversal", quantity: 10, reason: "Contagem dobrada", origin: corteOpening.id, stage: "corte" },
   ]);
 });
 
@@ -1066,7 +1067,7 @@ test("inventário inicial por etapa envia etapa e custo", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
   expect(optionsOf("Etapa")).toEqual(["Selecione", "Pronta", "Corte", "Pintura"]);
-  enter("Etapa", "Corte");
+  enter("Etapa", "corte");
   expect(optionsOf("Operação")).toEqual(["Selecione", "Inventário inicial", "Perda confirmada", "Ajuste para mais"]);
   enter("Operação", "loss");
   expect(screen.getByText("De: Livre (10) → Para: Baixa por perda")).toBeTruthy();
@@ -1077,7 +1078,7 @@ test("inventário inicial por etapa envia etapa e custo", async () => {
   enter("Motivo", "Contagem do corte");
   await act(async () => click("Lançar movimento"));
   expect(sent.map((s) => s.body)).toEqual([
-    { kind: "opening", quantity: 10, reason: "Contagem do corte", stage: "Corte", unitCost: "2.50" },
+    { kind: "opening", quantity: 10, reason: "Contagem do corte", stage: "corte", unitCost: "2.50" },
   ]);
 });
 

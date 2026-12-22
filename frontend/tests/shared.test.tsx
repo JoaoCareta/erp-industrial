@@ -372,8 +372,7 @@ test("toda tabela rola na própria caixa e a célula não parte palavra", () => 
   expect(flat("shared/src/ui/base.css")).toContain(
     ".table-scroll { position: relative; max-width: 100%; overflow-x: auto; }",
   );
-  const boxes =
-    /table-scroll|industrial-table|stock-ledger|shift-table-scroll|ua-history|print-routing|component-table/;
+  const boxes = /table-scroll|industrial-table|shift-table-scroll|ua-history|print-routing|component-table/;
   const tables = readdirSync(packages, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(".tsx") && !file.includes("node_modules"))
     .filter((file) => flat(file).includes("<table"));

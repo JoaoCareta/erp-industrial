@@ -1,10 +1,11 @@
 import { counted } from "@erp/shared/domain/plural";
+import { stageName } from "@erp/shared/navigation/routes";
 
 /** Valor da opção "Pronta" no campo Etapa: nenhuma etapa tem nome em branco, porque o servidor apara os nomes. */
 export const READY = " ";
 
-/** A etapa em que a peça parou, ou "pronta" (etapa nula, o saldo que a montagem usa). */
-export const stockStageLabel = (stage?: string | null): string => stage ?? "pronta";
+/** O nome na tela da etapa em que a peça parou, ou "pronta" (etapa nula, o saldo que a montagem usa). */
+export const stockStageLabel = (stage?: string | null): string => (stage == null ? "pronta" : stageName(stage));
 
 /** "Chalé · Corte" ou "Chalé · pronta". */
 export const partStageLabel = (name: string, stage?: string | null) => name + " · " + stockStageLabel(stage);
@@ -12,7 +13,7 @@ export const partStageLabel = (name: string, stage?: string | null) => name + " 
 /** Opções do campo Etapa: "Pronta" e as etapas dos roteiros vigentes da peça. */
 export const stageOptions = (names: readonly string[]) => [
   { value: READY, label: "Pronta" },
-  ...names.map((name) => ({ value: name, label: name })),
+  ...names.map((name) => ({ value: name, label: stageName(name) })),
 ];
 
 /** A etapa enviada ao servidor: nula na pronta (ou sem escolha). */
