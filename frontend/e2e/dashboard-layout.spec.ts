@@ -66,7 +66,13 @@ test("o painel alinha a capacidade por coluna, preserva as palavras e empilha os
   const capacity = page.getByRole("region", { name: "Capacidade de montagem" });
   const sheet = (name: string) => capacity.getByRole("button", { name, exact: true });
   const product = sheet(productName + " · V2");
-  const limiting = capacity.getByRole("row").filter({ has: product }).getByRole("cell").nth(2);
+  const limitingOf = (name: string) =>
+    capacity
+      .getByRole("row")
+      .filter({ has: page.getByRole("button", { name, exact: true }) })
+      .getByRole("cell")
+      .nth(2);
+  const limiting = limitingOf(productName + " · V2");
   await expect(product).toBeVisible();
   await expect(limiting).toHaveText([...limitingParts.slice(0, -1), "Montagem final"].join(", "));
 
@@ -131,7 +137,7 @@ test("o painel alinha a capacidade por coluna, preserva as palavras e empilha os
     await page.getByRole("button", { name: "Atualizar", exact: true }).click();
     const longName = sheet(productName + " · V2");
     await expect(longName).toBeVisible();
-    const longPart = capacity.getByRole("row").filter({ has: longName }).getByRole("cell").nth(2);
+    const longPart = limitingOf(productName + " · V2");
     await expect(longPart).toContainText(limitingParts[0]);
     const card = await box(capacity);
     for (const text of [longName, longPart]) {

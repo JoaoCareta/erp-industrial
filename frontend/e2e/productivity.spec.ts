@@ -121,9 +121,9 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
         .filter((button) => button.checkVisibility() && getComputedStyle(button).backgroundColor === color)
         .map((button) => button.textContent);
     });
-  expect(await accented()).toEqual(["Cadastrar máquina"]);
+  await expect.poll(accented).toEqual(["Cadastrar máquina"]);
   await page.locator("summary").getByText("Registrar manutenção", { exact: true }).click();
-  expect(await accented()).toEqual(["Registrar manutenção"]);
+  await expect.poll(accented).toEqual(["Registrar manutenção"]);
   await form("Registrar manutenção").getByLabel("Máquina", { exact: true }).selectOption({ label: option });
   await form("Registrar manutenção")
     .getByLabel("Serviço", { exact: true })

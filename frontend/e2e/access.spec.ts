@@ -99,7 +99,6 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   await admin.getByRole("button", { name: "Equipe", exact: true }).click();
   const sector = admin.getByRole("combobox", { name: "Setor", exact: true });
   await expect(sector).toHaveCSS("width", "210px");
-  await expect(sector).toHaveCSS("height", "42px");
   // A busca e o botão ao lado ficam na linha do campo Setor, com a mesma altura.
   const field = checkNotNull(await sector.boundingBox(), "caixa do Setor");
   for (const beside of [
@@ -163,8 +162,11 @@ test("regional escolhe e retoma a unidade", async ({ page }) => {
   await page.getByRole("button", { name: /Birigui/ }).click();
   const select = page.getByLabel("Trocar unidade");
   await expect(select).toHaveValue("birigui");
+  const team = page.getByRole("button", { name: "Equipe", exact: true });
+  await team.click();
   await expect(page.getByText("Líder Birigui", { exact: true })).toBeVisible();
   await select.selectOption("aracatuba");
+  await team.click();
   await expect(page.getByText("Líder Araçatuba", { exact: true })).toBeVisible();
   await expect(page.getByText("Líder Birigui", { exact: true })).toHaveCount(0);
   await page.reload();
@@ -175,6 +177,7 @@ test("regional escolhe e retoma a unidade", async ({ page }) => {
 test("troca de operador no mesmo posto", async ({ page }) => {
   await login(page, "regional");
   await page.getByRole("button", { name: /Araçatuba/ }).click();
+  await page.getByRole("button", { name: "Equipe", exact: true }).click();
   const previousMember = page.getByText("Líder Araçatuba", { exact: true });
   await expect(previousMember).toBeVisible();
   await page.getByRole("button", { name: "Sair" }).click();

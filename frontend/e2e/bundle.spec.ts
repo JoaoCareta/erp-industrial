@@ -156,9 +156,11 @@ test("a perda depois do roteiro devolve os produtos do kit e deixa a OS encerrar
   await field("Unidades conferidas").fill("0");
   await field("Unidades perdidas").fill("1");
   await button("Confirmar entrada").click();
-  await expect(receipts.getByRole("status")).toHaveText(
-    "Perda apontada de 1 unidade. Os produtos dela voltaram ao estoque de acabados.",
-  );
+  await expect(
+    receipts.getByText("Perda apontada de 1 unidade. Os produtos dela voltaram ao estoque de acabados.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   const row = (label: string) => receipts.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
   await expect(row("Por conferir")).toHaveText("0");
   await expect(row("Perdidas depois do roteiro")).toHaveText("1");

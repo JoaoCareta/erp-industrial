@@ -322,7 +322,7 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await expect(page.locator("form.order-confirm")).not.toHaveCSS("animation-name", "none");
   await page.getByRole("spinbutton", { name: "Unidades conferidas", exact: true }).fill("30");
   await page.getByRole("button", { name: "Confirmar entrada" }).click();
-  await expect(page.getByRole("status")).toContainText("Entrada confirmada de 30 unidades");
+  await expect(page.getByRole("status").filter({ hasText: "Entrada confirmada de 30 unidades" })).toBeVisible();
   await expect(page.getByText("Liberada", { exact: true })).toBeVisible();
   expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toEqual({
     received: 30,
@@ -463,7 +463,7 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await button("Conferir produtos").click();
   await page.getByRole("spinbutton", { name: "Unidades conferidas", exact: true }).fill("10");
   await button("Confirmar entrada").click();
-  await expect(page.getByRole("status")).toContainText("Entrada confirmada de 10 unidades");
+  await expect(page.getByRole("status").filter({ hasText: "Entrada confirmada de 10 unidades" })).toBeVisible();
   expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toMatchObject({
     received: 10,
     remaining: 0,
@@ -534,7 +534,7 @@ test("o excedente do corte vai para o estoque e a OS liberada antes o recebe na 
     const stage = page
       .getByRole("row")
       .filter({ has: page.getByText("Casinha Branca · Corte Laser", { exact: true }) });
-    await expect(stage.getByRole("cell").nth(1)).toHaveText("0");
+    await expect(stage.getByRole("cell").nth(1)).toHaveText("0 peças");
     await expect(stage.getByRole("cell").nth(3)).toHaveText("0");
     await button("Ver Casinha Branca").click();
     // Revisão 8: o movimento de sistema diz qual OS mandou o excedente e qual recebeu a reserva.
