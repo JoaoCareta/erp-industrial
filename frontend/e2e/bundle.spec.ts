@@ -45,6 +45,14 @@ async function ninjaKit(page: Page) {
     categoryId,
     unitId: box,
   });
+  // O kit só publica com a ficha de cada produto publicada (achado 3 do manual).
+  const strip = await addCatalogItem(page.request, authorization, "part", {
+    code: "TIR-" + suffix,
+    name: "Tira " + suffix,
+  });
+  await stepSectors(page.request, authorization, ["Corte"]);
+  const loose = { pieces: [{ partId: strip, quantity: 1, steps: [{ name: "Corte", parameters: [] }] }], materials: [] };
+  for (const id of [bandana, shuriken]) await publishSheet(page.request, authorization, "/products/" + id, loose);
   await put("/sales/products/" + bandana + "/opening/" + randomUUID(), { quantity: 5 });
   await put("/sales/products/" + shuriken + "/opening/" + randomUUID(), { quantity: 10 });
   await put("/stock/materials/" + carton + "/opening/" + randomUUID(), { unitId: box, quantity: "10" });

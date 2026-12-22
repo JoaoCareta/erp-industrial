@@ -6,6 +6,7 @@ import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
+import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -93,14 +94,21 @@ class BundleOrderFlowTest @Autowired constructor(
         send("$units/sales/products/${bandana.id}/opening/${UUID.randomUUID()}", mapOf("quantity" to 40))
         send("$units/sales/products/${shuriken.id}/opening/${UUID.randomUUID()}", mapOf("quantity" to 100))
         send("$units/stock/materials/${carton.id}/opening/${UUID.randomUUID()}", mapOf("unitId" to box.id, "quantity" to "50"))
+        val star = item(Kind.PART, "Estrela")
+        val loose = Sheet(listOf(PieceLine(star.id, 1, listOf(RouteStep("Corte", "corte")))), emptyList())
+        listOf(bandana, shuriken).forEach { publish(it, loose) }
         val sheet = Sheet(
             emptyList(),
             listOf(MaterialLine(carton.id, box.id, "1".toBigDecimal())),
             productSteps = listOf(RouteStep("Embalagem", "montagem")),
             bundleLines = listOf(BundleLine(bandana.id, 1), BundleLine(shuriken.id, 2)),
         )
-        val draft = send("$units/products/${ninja.id}/drafts", sheet, post = true)["id"].stringValue()
-        send("$units/products/${ninja.id}/drafts/$draft/publication", mapOf("revision" to 1), post = true)
+        publish(ninja, sheet)
+    }
+
+    private fun publish(product: Item, sheet: Sheet) {
+        val draft = send("$units/products/${product.id}/drafts", sheet, post = true)["id"].stringValue()
+        send("$units/products/${product.id}/drafts/$draft/publication", mapOf("revision" to 1), post = true)
     }
 
     private fun released(kits: Int): UUID = UUID.randomUUID().also {

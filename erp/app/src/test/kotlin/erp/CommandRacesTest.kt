@@ -850,8 +850,11 @@ class CommandRacesTest @Autowired constructor(
         put("$unitPath/sales/products/$bandana/opening/${UUID.randomUUID()}", mapOf("quantity" to stock))
         val sheet =
             Sheet(emptyList(), emptyList(), productSteps = listOf(RouteStep("Embalagem")), bundleLines = listOf(BundleLine(bandana, 1)))
-        val draft = sheets.create(GroupId(group), kit, sheet)
-        sheets.publishIn(db, plant, GroupId(group), kit, draft, draft.revision, Actor("teste", "Direção"))
+        val loose = Sheet(listOf(PieceLine(item(Kind.PART, "Tira"), 1, listOf(RouteStep("Corte")))), emptyList())
+        for ((product, body) in listOf(bandana to loose, kit to sheet)) {
+            val draft = sheets.create(GroupId(group), product, body)
+            sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+        }
         return bandana to List(orders) {
             val id = UUID.randomUUID()
             put("$base/$id", mapOf("productId" to kit, "version" to 1, "quantity" to 1))
