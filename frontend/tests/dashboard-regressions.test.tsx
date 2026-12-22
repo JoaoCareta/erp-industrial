@@ -283,7 +283,7 @@ test("o período recusado marca as datas, e a Gestão diz que espera um período
   await act(async () => {
     fireEvent.change(dates[0], { target: { value: "2099-12-13" } });
   });
-  expect(screen.getByText("Confira as datas do período.")).toBeTruthy();
+  expect(screen.getByText("A data final vem antes da inicial.")).toBeTruthy();
   expect(dates.map((date) => date.getAttribute("aria-invalid"))).toEqual(["true", "true"]);
   expect(screen.getByRole("heading", { name: "Gestão" })).toBeTruthy();
   expect(screen.getByText("Os indicadores da Gestão aguardam um período válido.")).toBeTruthy();

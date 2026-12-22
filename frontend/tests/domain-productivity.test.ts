@@ -17,7 +17,6 @@ import {
 } from "../packages/productivity/src/domain/machines";
 import {
   openingPeriod,
-  periodRefusal,
   periodNotes,
   sectorCells,
   sectorName,
@@ -58,16 +57,11 @@ test("a tela abre no mês atual, do dia 1 até hoje, e o período pede datas em 
   expect(periodProblem("2026-12-01", "2027-12-01")).toBeNull();
   expect(periodProblem("2026-12-01", "2027-12-02")).toBe("O período máximo é de 1 ano.");
   for (const [from, until] of [
-    ["2026-12-02", "2026-12-01"],
     ["", "2026-12-01"],
     ["2026-12-01", ""],
   ])
     expect(periodProblem(from, until)).toBe("Confira as datas do período.");
-  expect(periodRefusal({ from: "2026-12-02", until: "2026-12-01" })).toBe("A data final vem antes da inicial.");
-  expect(periodRefusal({ from: "2026-12-02", until: "" })).toBe("Confira as datas do período.");
-  expect(periodRefusal({ from: "", until: "2026-12-01" })).toBe("Confira as datas do período.");
-  expect(periodRefusal({ from: "2026-12-01", until: "2027-12-02" })).toBe("O período máximo é de 1 ano.");
-  expect(periodRefusal({ from: "2026-12-01", until: "2026-12-01" })).toBeNull();
+  expect(periodProblem("2026-12-02", "2026-12-01")).toBe("A data final vem antes da inicial.");
 });
 
 test("o setor mostra as horas e a porcentagem; sem horário, só o que produziu", () => {

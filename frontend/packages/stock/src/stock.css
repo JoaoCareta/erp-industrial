@@ -116,12 +116,12 @@
 }
 .stock-summary-balances dd {
   margin: 0.1rem 0 0;
-  font-size: clamp(1.1rem, 2vw, 1.45rem);
+  font-size: var(--text-l);
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 .stock-summary-balances + .stock-summary-balances dd {
-  font-size: 1rem;
+  font-size: var(--text-m);
 }
 .stock-detail > .stock-relations {
   padding: 0;

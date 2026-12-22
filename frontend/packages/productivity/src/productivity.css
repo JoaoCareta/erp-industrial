@@ -56,7 +56,7 @@
   clip-path: inset(50%);
 }
 .productivity [data-label="Produtividade"] {
-  font-size: 1.1rem;
+  font-size: var(--text-l);
   font-weight: 700;
 }
 .productivity .shift-table td {

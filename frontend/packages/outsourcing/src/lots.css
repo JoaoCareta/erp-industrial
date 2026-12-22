@@ -47,16 +47,16 @@
 }
 .lot-numbers dt,
 .lot-layout nav button > span:not(.status-tag) {
-  font-size: 0.875rem;
+  font-size: var(--text-s);
   color: var(--muted);
 }
 .lot-numbers dd {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--text-l);
   font-weight: 650;
 }
 .lot-numbers small {
-  font-size: 0.875rem;
+  font-size: var(--text-s);
   font-weight: 400;
 }
 /* Resumo por terceiro: usa as tabelas do Painel (.shift-table), com as peças e os produtos em grupos separados. */
@@ -102,7 +102,7 @@
 /* Com o notebook ou o tablet, a tabela aperta; a que tem lote a lote, ou peças e produtos juntos, vira ficha antes. */
 @media (min-width: 34.01rem) and (max-width: 80rem) {
   .lot-statement .shift-table {
-    font-size: 0.875rem;
+    font-size: var(--text-s);
   }
   .lot-statement .shift-table :is(td, th) {
     padding-inline: 0.35rem;

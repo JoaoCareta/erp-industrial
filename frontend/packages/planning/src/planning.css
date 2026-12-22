@@ -9,7 +9,7 @@
   margin-block-start: 1rem;
 }
 .component-table small {
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
 }
 .assembly-work:has(> table:only-child) {
   grid-template-columns: 1fr;
@@ -130,7 +130,7 @@
   border-color: var(--warning);
 }
 .replenishment-result strong {
-  font-size: 1.25rem;
+  font-size: var(--text-l);
 }
 .replenishment-result p {
   margin: 0.35rem 0 0;
@@ -251,7 +251,7 @@
 .fortnight-count,
 .fortnight-note {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-s);
 }
 .fortnight-area {
   container: fortnight-full fortnight-cards / inline-size;
@@ -284,7 +284,7 @@
   text-align: right;
 }
 .fortnight-table th {
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .fortnight-table :is(.fortnight-name, .fortnight-trend, .fortnight-suggestion) {
@@ -309,7 +309,7 @@
 }
 .fortnight-table small {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
 }
 .fortnight-table .fortnight-name small {
   display: block;

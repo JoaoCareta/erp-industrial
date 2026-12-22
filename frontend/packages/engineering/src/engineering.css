@@ -145,7 +145,7 @@
     padding-block-end: 0.35rem;
     border-block-end: 1px solid var(--edge);
     color: var(--muted);
-    font-size: 0.875rem;
+    font-size: var(--text-s);
   }
   .sheet-editor fieldset.sheet-line {
     padding-block: 0.45rem;
@@ -229,7 +229,7 @@
 }
 .family-field small {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
 }
 /* O balão se ancora no campo inteiro, e não no ⓘ, para caber na tela estreita. */
 .info-tip {
@@ -247,7 +247,7 @@
   border-radius: 50%;
   color: var(--muted);
   background: transparent;
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   line-height: 1;
   cursor: help;
@@ -269,7 +269,7 @@
   border-radius: 0.3rem;
   color: var(--text);
   background: var(--panel);
-  font-size: 0.85rem;
+  font-size: var(--text-s);
   line-height: 1.45;
   visibility: hidden;
 }
@@ -362,7 +362,7 @@ fieldset.route-choices label {
   min-width: 8.5rem;
 }
 .route-step details p {
-  font-size: 0.9rem;
+  font-size: var(--text-s);
 }
 /* Os grupos do bloco (campos simples, materiais) separados por uma linha tracejada. */
 .route-step details > :not(summary) + :not(summary) {
@@ -376,7 +376,7 @@ fieldset.route-choices label {
 .step-group-title {
   display: block;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: var(--text-s);
   font-weight: 600;
 }
 .step-inputs,
@@ -432,7 +432,7 @@ fieldset.route-choices label {
   gap: 0.75rem;
 }
 .step-outside p {
-  font-size: 0.85rem;
+  font-size: var(--text-s);
 }
 @media (max-width: 760px) {
   .step-outside li {

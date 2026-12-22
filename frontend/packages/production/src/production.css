@@ -44,7 +44,7 @@
 }
 .order-back span {
   color: var(--link);
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
 }
 .order-back:hover:enabled {
   background: transparent;
@@ -66,7 +66,7 @@
   border-radius: 0.25rem;
   color: var(--muted);
   background: var(--chip);
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   font-weight: 650;
 }
 .order-badge::before {
@@ -109,7 +109,7 @@
   margin-bottom: clamp(1.25rem, 3vw, 2.4rem);
 }
 .order-heading h1 {
-  font-size: clamp(2rem, 3.3vw, 3.3rem);
+  font-size: var(--text-title);
   text-wrap: balance;
 }
 .order-subtitle {
@@ -125,7 +125,7 @@
   gap: 0.3rem;
 }
 .order-lot strong {
-  font-size: 1.55rem;
+  font-size: var(--text-xl);
 }
 .order-label {
   display: block;
@@ -197,7 +197,7 @@
 }
 .order-stage > h2 {
   margin: 0 0 0.5rem;
-  font-size: clamp(1.5rem, 2.1vw, 2.15rem);
+  font-size: var(--text-xl);
 }
 .order-stage > button,
 .order-confirm {
@@ -267,7 +267,7 @@ fieldset.order-confirm {
 }
 .order-log dt {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-s);
 }
 .order-log dd {
   margin: 0.2rem 0 0;
@@ -286,7 +286,7 @@ fieldset.order-confirm {
   margin-top: 1rem;
 }
 .order-new .order-stage > h2 {
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
 }
 .order-new .order-shortage {
   padding: 0 0 0 1rem;
@@ -420,7 +420,7 @@ fieldset.order-confirm {
   /* A OS encerrada tem quatro números por material. */
   .material-table td {
     padding-inline: 0.35rem;
-    font-size: 0.9375rem;
+    font-size: var(--text-s);
   }
   .material-table td:first-child {
     min-width: 6rem;

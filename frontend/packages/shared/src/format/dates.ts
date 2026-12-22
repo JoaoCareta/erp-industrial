@@ -61,7 +61,8 @@ export function withinYear(from: string, until: string): boolean {
 
 /** O que falta nas datas do período antes de consultar, ou nulo. */
 export function periodProblem(from: string, until: string): string | null {
-  if (!from || !until || from > until) return "Confira as datas do período.";
+  if (!from || !until) return "Confira as datas do período.";
+  if (from > until) return "A data final vem antes da inicial.";
   return withinYear(from, until) ? null : "O período máximo é de 1 ano.";
 }
 

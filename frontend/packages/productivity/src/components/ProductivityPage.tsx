@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { todayIn } from "@erp/shared/format/dates";
+import { periodProblem, todayIn } from "@erp/shared/format/dates";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { LastAction } from "@erp/shared/ui/EntryArea";
@@ -8,7 +8,7 @@ import { ReadError } from "@erp/shared/ui/ReadError";
 import { Tabs, type Tab } from "@erp/shared/ui/Tabs";
 import { productivityPaths } from "../api";
 import type { MachineBoard } from "../domain/machines";
-import { openingPeriod, periodRefusal, type Period, type Report } from "../domain/productivity";
+import { openingPeriod, type Period, type Report } from "../domain/productivity";
 import { Machines } from "./Machines";
 import { MaintenanceHistory } from "./MaintenanceHistory";
 import { PeopleSection } from "./PeopleSection";
@@ -44,7 +44,7 @@ export function ProductivityPage() {
   // Cresce a cada registro da tela: a manutenção muda a conta, as próximas datas e o histórico.
   const [revision, setRevision] = useState(0);
   const changed = () => setRevision((n) => n + 1);
-  const problem = periodRefusal(period);
+  const problem = periodProblem(period.from, period.until);
   const report = useRead<Report>(api, problem ? null : productivityPaths.report(period), revision);
   const board = useRead<MachineBoard>(api, productivityPaths.machines, revision);
   const notice = problem ?? report.refusal;
