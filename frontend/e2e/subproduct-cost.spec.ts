@@ -40,10 +40,9 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   expect(rate.ok(), await rate.text()).toBe(true);
 
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
-  // O rótulo de um <select> embrulhado inclui o texto das opções no Playwright: o campo se acha pelo papel.
-  const select = (name: string) => page.getByRole("combobox", { name, exact: true });
-  await select("Ficha de").selectOption("subproduct");
-  await select("Subproduto").selectOption(painted);
+  await page.getByRole("tab", { name: "Subproduto", exact: true }).click();
+  await page.getByRole("textbox", { name: "Subproduto", exact: true }).fill("PBP-" + suffix);
+  await page.getByRole("button", { name: "PBP-" + suffix + " · Placa branca pintada " + suffix, exact: true }).click();
   const choose = async (index: number, code: string, name: string) => {
     await page
       .getByLabel("Insumo do subproduto", { exact: true })

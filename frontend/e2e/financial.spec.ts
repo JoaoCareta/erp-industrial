@@ -30,7 +30,9 @@ test("a Gestão abre os lançamentos da expedição e do estorno que somam R$ 32
   await page.getByLabel("Quantidade", { exact: true }).fill("10");
   await page.getByLabel("Preço unitário (R$)").fill("40");
   await page.getByRole("button", { name: "Registrar venda", exact: true }).click();
-  await page.getByRole("listitem").getByRole("button").filter({ hasText: name }).click();
+  // No histórico, a data de cada linha abre a venda.
+  const opener = ["Abrir venda de 23/11/2026", name, "Loja " + suffix].join(", ");
+  await page.getByRole("button", { name: opener, exact: true }).click();
   const detail = page.getByRole("region", { name: "Venda selecionada" });
   await expect(detail.getByRole("heading")).toContainText("Confirmada");
   await detail.getByLabel("Data da expedição").fill("2026-11-24");

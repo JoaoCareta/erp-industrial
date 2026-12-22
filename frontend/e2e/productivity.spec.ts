@@ -51,7 +51,7 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
 
   // O horário entra pela tela da equipe: todos os dias, das 7h às 16h com 1 h de almoço.
   await button("Permissões").click();
-  await button("Gerenciar equipes").click();
+  await page.getByRole("tab", { name: "Equipes e setores", exact: true }).click();
   await button("Criar equipe").click();
   await page.getByLabel("Nome da equipe", { exact: true }).fill("Turno " + suffix);
   await page.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: sector });

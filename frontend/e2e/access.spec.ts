@@ -85,9 +85,9 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   await expect(page.getByRole("banner").locator('dt:text-is("Unidade") + dd')).toHaveText("Mundo Eduk");
   await expect(page.getByRole("button", { name: "Equipe", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Atualizar equipe" })).toHaveCount(0);
-  const member = page.getByRole("listitem").filter({ hasText: "Ana" });
+  const member = page.getByRole("table", { name: "Pessoas da equipe" }).getByRole("row").filter({ hasText: "Ana" });
   await expect(member.getByText("A", { exact: true })).toBeVisible();
-  await expect(member.getByText("Líder", { exact: true })).toBeVisible();
+  await expect(member.getByRole("cell", { name: "Líder", exact: true })).toBeVisible();
   const foreign = await page.request.get("/api/units/eduk/sectors/pintura/team", {
     headers: { authorization: headers.authorization },
   });
@@ -96,9 +96,21 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
     baseURL: process.env.WEB_ORIGIN || "http://localhost:18081",
   });
   await login(admin, "admin");
+  await admin.getByRole("button", { name: "Equipe", exact: true }).click();
   const sector = admin.getByRole("combobox", { name: "Setor", exact: true });
   await expect(sector).toHaveCSS("width", "210px");
   await expect(sector).toHaveCSS("height", "42px");
+  // A busca e o botão ao lado ficam na linha do campo Setor, com a mesma altura.
+  const field = checkNotNull(await sector.boundingBox(), "caixa do Setor");
+  for (const beside of [
+    admin.getByRole("searchbox", { name: "Pessoa", exact: true }),
+    admin.getByRole("button", { name: "Gerenciar equipes", exact: true }),
+  ]) {
+    const box = checkNotNull(await beside.boundingBox(), "caixa ao lado do Setor");
+    expect(Math.abs(box.y - field.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.height - field.height)).toBeLessThanOrEqual(1);
+    expect(box.x).toBeGreaterThanOrEqual(field.x + field.width);
+  }
   await sector.selectOption("corte");
   await expect(admin.getByText("Ana", { exact: true })).toBeVisible();
   await expect(admin.getByRole("navigation", { name: "Menu principal" })).toBeVisible();

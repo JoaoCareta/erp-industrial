@@ -332,9 +332,9 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await page.getByLabel("Quantidade", { exact: true }).fill("10");
   await page.getByLabel("Preço unitário (R$)", { exact: true }).fill("12.50");
   await button("Registrar venda").click();
-  const sale = page.getByRole("listitem").filter({ hasText: channel });
+  const sale = page.getByRole("table", { name: "Histórico de vendas" }).getByRole("row").filter({ hasText: channel });
   await expect(sale).toContainText("125,00");
-  await sale.getByRole("button").click();
+  await sale.getByRole("button", { name: /^Abrir venda de 27\/11\/2026, / }).click();
   const details = page.getByRole("region", { name: "Venda selecionada" });
   await details.getByLabel("Data da expedição").fill("2026-11-27");
   await details.getByLabel("Unidades a expedir").fill("10");

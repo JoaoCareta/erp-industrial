@@ -3,6 +3,7 @@ import { loginToFactory } from "./catalog";
 import { checkNotNull } from "../tests/support/checkNotNull";
 
 test("alinha o cálculo industrial aos campos e permite a quebra de linha no celular", async ({ page }) => {
+  await page.route("**/costs/stage-rates", (route) => route.fulfill({ json: {} }));
   await page.route("**/costs/products", (route) =>
     route.fulfill({
       json: [{ productId: "kit", name: "Kit", version: 1 }],
@@ -14,16 +15,36 @@ test("alinha o cálculo industrial aos campos e permite a quebra de linha no cel
   await page.getByLabel("Produto e versão").selectOption("kit|1");
   const submit = page.getByRole("button", { name: "Calcular custo" });
   const external = page.getByLabel("Serviço externo por unidade (R$)");
-  for (const width of [1440, 360]) {
-    await page.setViewportSize({ width, height: 800 });
-    await submit.scrollIntoViewIfNeeded();
-    const field = checkNotNull(await external.boundingBox(), "caixa do campo");
-    const button = checkNotNull(await submit.boundingBox(), "caixa do botão");
-    const aligned = Math.abs(button.y + button.height - field.y - field.height) <= 1;
-    expect(width === 1440 ? aligned : aligned || button.y >= field.y + field.height).toBe(true);
-    expect(button.x).toBeGreaterThanOrEqual(0);
-    expect(button.x + button.width).toBeLessThanOrEqual(width);
+  const summary = page.locator(".quote-memory");
+  async function measure() {
+    for (const width of [1440, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await submit.evaluate((button) => button.scrollIntoView({ block: "end" }));
+      const field = checkNotNull(await external.boundingBox(), "caixa do campo");
+      const button = checkNotNull(await submit.boundingBox(), "caixa do botão");
+      const cost = checkNotNull(await summary.boundingBox(), "caixa do custo");
+      // O custo fica à vista enquanto se mexe nos valores: ao lado deles ou, no celular, acima.
+      await expect(summary).toBeInViewport();
+      expect(cost.y).toBeGreaterThanOrEqual(0);
+      if (width === 1440) {
+        expect(Math.abs(button.y - field.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(button.y + button.height - field.y - field.height)).toBeLessThanOrEqual(1);
+        expect(cost.x).toBeGreaterThanOrEqual(button.x + button.width);
+      } else {
+        expect(button.y).toBeGreaterThanOrEqual(field.y + field.height);
+        expect(cost.y + cost.height).toBeLessThanOrEqual(field.y);
+      }
+      expect(button.x).toBeGreaterThanOrEqual(0);
+      expect(button.x + button.width).toBeLessThanOrEqual(width);
+    }
   }
+  await measure();
+  // A recusa embaixo do campo não tira o botão da linha dele.
+  await external.fill("");
+  await submit.click();
+  await expect(page.getByText("Informe o R$/hora.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Informe o valor; sem serviço externo, use zero.", { exact: true })).toBeVisible();
+  await measure();
 });
 
 test("abre o editor imediatamente após a taxa acionada e devolve o foco ao fechar", async ({ page }) => {
@@ -66,7 +87,7 @@ test("abre o editor imediatamente após a taxa acionada e devolve o foco ao fech
   await loginToFactory(page);
   await page.getByRole("button", { name: "Custos e preços" }).click();
   await page.getByLabel("Produto e versão").selectOption("kit|1");
-  await page.getByRole("button", { name: "Preços por canal" }).click();
+  await page.getByRole("tab", { name: "Preços por canal", exact: true }).click();
   await page.getByLabel("Canal de venda").selectOption("ml");
   await page.getByText("Composição das taxas", { exact: true }).click();
   for (const width of [360, 1024]) {

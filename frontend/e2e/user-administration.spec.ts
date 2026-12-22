@@ -163,6 +163,8 @@ for (const kind of ["nova", "existente"] as const) {
       const login = kind === "nova" ? "pintura-" + randomUUID() : "operador";
       const password = kind === "nova" ? "Temporaria-" + randomUUID() : "demo-industrial";
       const adminButton = (name: string) => page.getByRole("button", { name, exact: true });
+      // As caixas por módulo ficam num bloco que abre recolhido a cada edição.
+      const openAdjustments = () => page.getByText(/^Ajustar acessos deste usuário/).click();
       await adminButton("Permissões").click();
       if (kind === "nova") {
         await adminButton("Cadastrar usuário").click();
@@ -179,6 +181,7 @@ for (const kind of ["nova", "existente"] as const) {
         await expect(page.getByRole("heading", { name: "Bia da pintura", exact: true })).toBeVisible();
         await adminButton("Editar usuário").click();
         await page.getByLabel("Nome", { exact: true }).fill("Bia");
+        await openAdjustments();
         await page.getByLabel("Kanban · Consultar", { exact: true }).uncheck();
         await adminButton("Salvar alterações").click();
       }
@@ -209,6 +212,7 @@ for (const kind of ["nova", "existente"] as const) {
         async function grant(open: "allow" | "deny", price: "allow" | "deny") {
           await page.bringToFront();
           await adminButton("Editar usuário").click();
+          await openAdjustments();
           await page.getByLabel("Aplicar aos registros de").selectOption("pintura");
           await page.getByLabel("Kanban · Consultar", { exact: true }).setChecked(open === "allow");
           await page.getByLabel("Kanban · Preços e valores comerciais", { exact: true }).setChecked(price === "allow");
