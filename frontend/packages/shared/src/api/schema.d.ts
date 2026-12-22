@@ -4574,7 +4574,67 @@ export interface paths {
             };
         };
         post?: never;
-        delete?: never;
+        /** Excluir o rascunho ainda não publicado, na revisão informada */
+        delete: {
+            parameters: {
+                query: {
+                    /** @description Revisão que a pessoa viu. */
+                    revision: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    subproduct: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rascunho excluído */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão ausente ou inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de editar fichas em todas as unidades do grupo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto ou rascunho ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description O rascunho foi alterado ou já publicado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -5105,7 +5165,67 @@ export interface paths {
             };
         };
         post?: never;
-        delete?: never;
+        /** Excluir o rascunho ainda não publicado, na revisão informada */
+        delete: {
+            parameters: {
+                query: {
+                    /** @description Revisão que a pessoa viu. */
+                    revision: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rascunho excluído */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão ausente ou inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de editar fichas em todas as unidades do grupo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça ou rascunho ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description O rascunho foi alterado ou já publicado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;

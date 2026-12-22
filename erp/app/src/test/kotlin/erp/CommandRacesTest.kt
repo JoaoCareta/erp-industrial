@@ -214,6 +214,7 @@ class CommandRacesTest @Autowired constructor(
         "POST /api/units/{plant}/subproducts/{subproduct}/drafts",
         "PUT /api/units/{plant}/subproducts/{subproduct}/drafts/{id}",
         "POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication",
+        "DELETE /api/units/{plant}/subproducts/{subproduct}/drafts/{id}",
     )
     fun subproductDraftsRaceWithoutLosingAnEditOrARawMaterial() {
         db.update("insert into sector(plant_id,id,name) values(?,'pintura','Pintura')", plant)
@@ -233,6 +234,8 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
         assertEquals(1, count("select count(*) from publication where draft_id=?", UUID.fromString(kept)))
+        val dropped = get("$subproduct/draft")["draft"]["id"].stringValue()
+        assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
         // Sem a trava, o rascunho leria a tinta antes de a exclusão gravar, e os dois passariam (200 e 204).
         val outcome = race(posting(drafts, sheet(1, raw, paint)), deleting("$unitPath/catalog/material/$paint"))
         assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
@@ -270,6 +273,7 @@ class CommandRacesTest @Autowired constructor(
         "POST /api/units/{plant}/parts/{part}/drafts",
         "PUT /api/units/{plant}/parts/{part}/drafts/{id}",
         "POST /api/units/{plant}/parts/{part}/drafts/{id}/publication",
+        "DELETE /api/units/{plant}/parts/{part}/drafts/{id}",
     )
     fun partDraftsRaceWithoutLosingAnEditOrAnInput() {
         db.update("insert into sector(plant_id,id,name) values(?,'montagem','Montagem')", plant)
@@ -288,6 +292,8 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
         assertEquals(1, count("select count(*) from publication where draft_id=?", UUID.fromString(kept)))
+        val dropped = get("$part/draft")["draft"]["id"].stringValue()
+        assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
         // Sem a trava, o rascunho leria a cola antes de a exclusão gravar, e os dois passariam (200 e 204).
         val outcome = race(posting(drafts, sheet(1, board, glue)), deleting("$unitPath/catalog/material/$glue"))
         assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())

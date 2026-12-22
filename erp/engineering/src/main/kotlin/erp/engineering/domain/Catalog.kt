@@ -143,9 +143,12 @@ data class Draft(val id: UUID, val revision: Int, val sheet: Sheet) {
 /** Rascunho da ficha de um subproduto ou de uma peça ([sheet]), com a mesma revisão do rascunho da ficha do produto. */
 data class ItemDraft<S>(val id: UUID, val revision: Int, val sheet: S) {
     fun edit(expectedRevision: Int, published: Boolean, next: S): ItemDraft<S> {
-        requireChangeable(revision, expectedRevision, published)
+        requireChangeable(expectedRevision, published)
         return ItemDraft(id, revision + 1, next)
     }
+
+    /** Editar ou excluir pede o mesmo que no rascunho do produto ([Draft.requireChangeable]). */
+    fun requireChangeable(expectedRevision: Int, published: Boolean) = requireChangeable(revision, expectedRevision, published)
 
     fun requireRevision(expected: Int) = requireRevision(revision, expected)
 }

@@ -3,6 +3,7 @@ import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
 import type { Item } from "../domain/catalog";
 import type { Filled } from "../domain/filled";
+import { DiscardDraft } from "./DiscardDraft";
 import { DraftNotice } from "./DraftNotice";
 import { RemoveVersion } from "./RemoveVersion";
 import { SheetChoice } from "./SheetChoice";
@@ -38,14 +39,19 @@ type Body<E, S, V extends { version: number; sheet: S }> = Pick<
   "name" | "per" | "state" | "published" | "filled" | "fields" | "removal"
 >;
 
-/** O botão de editar a composição ou retomar o rascunho. */
-function EditButton<E, S, V extends { version: number; sheet: S }>({ state }: Readonly<Pick<Body<E, S, V>, "state">>) {
+/** Os botões de começar: editar a composição ou retomar o rascunho, e excluí-lo. */
+function StartEditing<E, S, V extends { version: number; sheet: S }>({
+  state,
+}: Readonly<Pick<Body<E, S, V>, "state">>) {
   const canEdit = usePermission("engineering.edit");
   if (!canEdit || !state.canStartEditing) return null;
   return (
-    <button type="button" onClick={state.edit}>
-      {state.editLabel}
-    </button>
+    <div className="row">
+      <button type="button" onClick={state.edit}>
+        {state.editLabel}
+      </button>
+      {state.resumable && <DiscardDraft discard={state.discard} />}
+    </div>
   );
 }
 
@@ -64,7 +70,7 @@ function ItemPublished<E, S, V extends { version: number; sheet: S }>(props: Rea
       {view ? (
         <React.Fragment key={view.version}>
           <SheetHeading name={name} version={view.version} item={latest ? item : undefined} per={per ?? "unidade"}>
-            <EditButton state={state} />
+            <StartEditing state={state} />
           </SheetHeading>
           {published}
           {latest && <UnitCost itemId={item} per={per} />}
@@ -73,7 +79,7 @@ function ItemPublished<E, S, V extends { version: number; sheet: S }>(props: Rea
           </RemoveVersion>
         </React.Fragment>
       ) : (
-        <EditButton state={state} />
+        <StartEditing state={state} />
       )}
     </>
   );

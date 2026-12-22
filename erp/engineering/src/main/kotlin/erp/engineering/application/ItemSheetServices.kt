@@ -75,6 +75,14 @@ abstract class ItemSheetService<S, P>(
         return drafts.openDraft(owner)
     }
 
+    /** Exclui um rascunho esquecido ou recusado na publicação, como na ficha do produto (achado 1 do manual). */
+    @Transactional
+    open fun removeDraft(group: GroupId, owner: UUID, id: UUID, revision: Int) {
+        owner(group, owner)
+        lockDraft(owner, id).requireChangeable(revision, sheets.publishedVersion(id) != null)
+        sheets.deleteDraft(id)
+    }
+
     /** Publicar de novo o mesmo rascunho devolve a versão já gravada, como na ficha do produto. */
     @Transactional
     open fun publish(group: GroupId, owner: UUID, id: UUID, revision: Int, actor: Actor, plant: PlantId, authorName: String? = null): Int {
