@@ -303,6 +303,14 @@ interface ProductionOrders {
     fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int): Long
 }
 
+/** As peças de uma OS de produto montadas numa conferência: as unidades conferidas × as peças por kit, no instante dela. */
+data class AssembledParts(val partId: UUID, val at: Instant, val quantity: Long)
+
+/** As peças montadas nas conferências do intervalo (start, end]; a OS de kit de produtos e a peça sem cadastro não entram. */
+fun interface PartAssemblies {
+    fun between(plant: PlantId, start: Instant, end: Instant): List<AssembledParts>
+}
+
 /** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */
 interface SeparationRoute {
     /**

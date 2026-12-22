@@ -8,6 +8,7 @@ import erp.production.api.StageReport
 import erp.production.application.KitReceiptRepository
 import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
+import erp.production.application.ReceivedAt
 import erp.production.application.RecountRepository
 import erp.production.application.StageReports
 import erp.production.application.StoredRecount
@@ -28,6 +29,7 @@ import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.readValue
 import java.sql.ResultSet
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -56,6 +58,21 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         { row, _ -> row.getObject(1, UUID::class.java) to row.getInt(2) },
         plant.value,
     ).toMap()
+
+    override fun between(plant: PlantId, start: Instant, end: Instant): List<ReceivedAt> = db.query(
+        """select order_id,received_at,effective_quantity from finished_kit_receipt
+            where plant_id=? and received_at>? and received_at<=? and effective_quantity>0""",
+        { row, _ ->
+            ReceivedAt(
+                row.getObject("order_id", UUID::class.java),
+                row.getObject("received_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC),
+                row.getInt("effective_quantity"),
+            )
+        },
+        plant.value,
+        LocalDateTime.ofInstant(start, ZoneOffset.UTC),
+        LocalDateTime.ofInstant(end, ZoneOffset.UTC),
+    )
 
     override fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int? = db.queryForList(
         "select quantity from finished_kit_receipt where plant_id=? and order_id=? and request_id=?",

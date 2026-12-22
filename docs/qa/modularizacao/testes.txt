@@ -118,6 +118,7 @@ e2e|dashboard.spec.ts#o consumo além da reserva e do livre abre o alerta de est
 e2e|dashboard.spec.ts#o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis
 e2e|engineering.spec.ts#publica V1 e V2 pelas fichas das peças e preserva a composição e o roteiro de cada versão
 e2e|financial.spec.ts#a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320
+e2e|fortnight.spec.ts#a quinzena alinha pílulas, tendências e números por coluna no Planejamento e no Painel
 e2e|history.spec.ts#histórico após reiniciar a API
 e2e|internal.spec.ts#58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais
 e2e|material-use.spec.ts#98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a menos
@@ -413,6 +414,7 @@ integration|erp.PlatformCharacterizationTest#everyPooledConnectionReadsCommitted
 integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
 integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
 integration|erp.PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage
+integration|erp.PortContractTest#aFactoryWithoutMovementHasAnEmptyFortnight
 integration|erp.PortContractTest#aMaterialWithoutAccountHasNothingAvailable
 integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
 integration|erp.PortContractTest#aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse
@@ -488,7 +490,7 @@ integration|erp.ProductionOrderTest#costingDistinguishesMissingPurchasesFromZero
 integration|erp.ProductionOrderTest#costingReadsTheRoutingStagesAndValuesOnlyOrdersThatSupplyAnIntermediate
 integration|erp.ProductionOrderTest#costsApplyEachStageRateAndChannelPercentages
 integration|erp.ProductionOrderTest#costsUsePublishedTimesAndRoundAfterSumming
-integration|erp.ProductionOrderTest#currentDashboardExplainsStagesAndRollingMaterialShortages
+integration|erp.ProductionOrderTest#currentDashboardExplainsStagesAndFortnightSuggestions
 integration|erp.ProductionOrderTest#cuttingTheVillageConsumesTwelveWhitePlatesOnce
 integration|erp.ProductionOrderTest#dashboardAggregatesOnlyTheStagesVisibleInBothModules
 integration|erp.ProductionOrderTest#entriesRacingAReleaseCoverTheOldestShortageFirstWithoutOverReserving
@@ -499,6 +501,7 @@ integration|erp.ProductionOrderTest#filtersShiftPeriodsAndRejectsInvalidOnes
 integration|erp.ProductionOrderTest#finishedDebitsBeyondTheBalanceAreConflictsThatChangeNothing
 integration|erp.ProductionOrderTest#finishedInventoryAndCompetingSalesNeverOverdraw
 integration|erp.ProductionOrderTest#finishedStockRefusesSalesAndDispatchesBeyondTheBalance
+integration|erp.ProductionOrderTest#fortnightCascadesTheSalesTrendIntoTheSheets
 integration|erp.ProductionOrderTest#fullyDamagedInternalLotLeavesPhysicalStockAndLegacyKitReceiptsIntact
 integration|erp.ProductionOrderTest#inspectionAndCommercialAdjustmentEnforceIndependentPlantGrants
 integration|erp.ProductionOrderTest#insufficientSecondMaterialRollsBackReleaseAndAllReservations
@@ -553,7 +556,6 @@ integration|erp.ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutst
 integration|erp.ProductionOrderTest#reversalRacingTheNextStageNeverLeavesNegativePieces
 integration|erp.ProductionOrderTest#reversalRacingTheSeparationNeverTakesSeparatedParts
 integration|erp.ProductionOrderTest#reversalReturnsConsumptionToTheReserveThenTheFree
-integration|erp.ProductionOrderTest#rollingWeekUsesExactInstantsAndTheCurrentReservation
 integration|erp.ProductionOrderTest#saleReducesOnlyFinishedStockAndReplayIsSafe
 integration|erp.ProductionOrderTest#salesLedgersOnlyAcceptNewRowsWithTheCorrectionMessage
 integration|erp.ProductionOrderTest#salesListEveryProductBalanceInOneRead
@@ -611,9 +613,9 @@ integration|erp.StockLedgerRegressionTest#aMaterialWindowReadsOnlyThatMaterial
 integration|erp.StockLedgerRegressionTest#aReversedReportLeavesTheConsumptionWindow
 integration|erp.StockLedgerRegressionTest#assemblyUsesFrozenPartsAndOnlyOutstandingKitsOfAReleasedFinishedOrder
 integration|erp.StockLedgerRegressionTest#generatedStockCommandsReconcileAfterEveryCommitAndReplay
+integration|erp.StockLedgerRegressionTest#materialUsesFollowTheWindowBoundsAtTheEvaluationInstant
 integration|erp.StockLedgerRegressionTest#mismatchedOutputUnitRollsBackTheEntireInternalReceipt
 integration|erp.StockLedgerRegressionTest#protectedInternalLotsReconcileConsumptionAcrossTwoReceipts
-integration|erp.StockLedgerRegressionTest#rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant
 integration|erp.StockTest#aMaterialWithoutAccountOpensItAndGoesNegative
 integration|erp.StockTest#checksPrecisionUnitAndHistoricalCatalog
 integration|erp.StockTest#competingConsumptionCannotOverdrawTheOrderReservation
@@ -959,6 +961,17 @@ ui|tests/domain-engineering.test.ts#planejamento por ciclo > cada Tempo com a ca
 ui|tests/domain-engineering.test.ts#planejamento por ciclo > dois tempos na mesma etapa somam, com os ciclos completos de cada um
 ui|tests/domain-engineering.test.ts#planejamento por ciclo > lote válido entre 1 e o maior inteiro do contrato
 ui|tests/domain-engineering.test.ts#planejamento por ciclo > sem tempo por ciclo não há etapa
+ui|tests/domain-fortnight.test.ts#números da quinzena > a falta subtrai exato, sem ponto flutuante, e fica negativa quando sobra
+ui|tests/domain-fortnight.test.ts#números da quinzena > a variação é inteira, com sinal e o menos tipográfico
+ui|tests/domain-fortnight.test.ts#números da quinzena > arredonda meia para cima, sem ponto flutuante, e divide pela quinzena
+ui|tests/domain-fortnight.test.ts#números da quinzena > datas do período no dia e mês, com a virada do ano
+ui|tests/domain-fortnight.test.ts#por que > a matéria-prima conta o que as fichas pedem; o uso é só referência
+ui|tests/domain-fortnight.test.ts#por que > fora da matéria-prima a OS produz inteiro; a ficha diz quanto de cada material
+ui|tests/domain-fortnight.test.ts#por que > o item em dia diz por quê, e o kit fala em montagem
+ui|tests/domain-fortnight.test.ts#por que > o produto conta a venda, a tendência, os kits, o que tem e o que pede
+ui|tests/domain-fortnight.test.ts#textos das áreas > a contagem diz quantos pedem ação, ou tudo em dia
+ui|tests/domain-fortnight.test.ts#textos das áreas > a sugestão fala o verbo da área, com unidade só na matéria-prima e no subproduto
+ui|tests/domain-fortnight.test.ts#textos das áreas > a tendência diz a seta, a palavra e a variação
 ui|tests/domain-material-file.test.ts#conferência do arquivo > cabeçalho e colunas obrigatórios
 ui|tests/domain-material-file.test.ts#conferência do arquivo > códigos repetidos apontam as linhas
 ui|tests/domain-material-file.test.ts#conferência do arquivo > o código compara como o servidor, sem caixa nem acento: o já cadastrado com outra grafia não é material novo
@@ -1226,6 +1239,7 @@ ui|tests/entry-form.test.tsx#a recusa do limite do campo diz o que falta ou o qu
 ui|tests/entry-form.test.tsx#a área guarda a confirmação quando a última ação tira o formulário da tela
 ui|tests/entry-form.test.tsx#o campo de texto vazio pede um texto e o decimal malformado diz o nome do campo
 ui|tests/entry-form.test.tsx#o fracionado num campo inteiro pede um número inteiro
+ui|tests/factory-dashboard.test.tsx#a quinzena relê sozinha na meia-noite da fábrica, sem aguardar outra movimentação
 ui|tests/factory-dashboard.test.tsx#etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças
 ui|tests/factory-dashboard.test.tsx#o painel mostra o alerta de estoque negativo com material, OS e quanto falta
 ui|tests/factory-dashboard.test.tsx#operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero
@@ -1233,7 +1247,6 @@ ui|tests/factory-dashboard.test.tsx#reabre expedição, liberação e compra est
 ui|tests/factory-dashboard.test.tsx#reconsulta no foco e durante o turno e interrompe ao sair do painel
 ui|tests/factory-dashboard.test.tsx#saldos têm origem selecionada, datas só alteram movimentos e valores reconciliam
 ui|tests/factory-dashboard.test.tsx#sem alerta, o bloco não aparece
-ui|tests/factory-dashboard.test.tsx#uma baixa que completa 168 horas sai do alerta sem aguardar outra movimentação
 ui|tests/industrial.test.tsx#Compras permite repetir uma consulta indisponível
 ui|tests/industrial.test.tsx#Correções permite repetir uma consulta indisponível
 ui|tests/industrial.test.tsx#Custos permite repetir uma consulta indisponível
@@ -1248,7 +1261,6 @@ ui|tests/industrial.test.tsx#a recontagem refeita com a divergência aberta diz 
 ui|tests/industrial.test.tsx#a simulação de separação mostra os números grandes com separador de milhar
 ui|tests/industrial.test.tsx#a última conferência do intermediário confirma mesmo sem restante a conferir
 ui|tests/industrial.test.tsx#abre o lote indicado no painel, discrimina a unidade e repõe perdas antes da entrega final
-ui|tests/industrial.test.tsx#atualizar resumo relê o consumo da semana
 ui|tests/industrial.test.tsx#compras filtram período e fornecedor e estornam pela origem
 ui|tests/industrial.test.tsx#conferências do intermediário mostram data, conferente e quantidades, sem o código interno
 ui|tests/industrial.test.tsx#consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura
@@ -1261,10 +1273,9 @@ ui|tests/industrial.test.tsx#lançamento retoma a mesma chave após perder respo
 ui|tests/industrial.test.tsx#mostra módulos liberados no menu do posto
 ui|tests/industrial.test.tsx#o subproduto com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta
 ui|tests/industrial.test.tsx#painel filtra datas, abre origem e só exibe áreas autorizadas
-ui|tests/industrial.test.tsx#planejamento exige OS para simular e mostra a reposição antes do resumo
+ui|tests/industrial.test.tsx#planejamento exige OS para simular e mostra a quinzena antes da ficha e da reposição
 ui|tests/industrial.test.tsx#planejamento mostra o gargalo e simula reposição
 ui|tests/industrial.test.tsx#reposição recupera a consulta e mostra saldo acima do consumo
-ui|tests/industrial.test.tsx#resumo de reposição atualiza quando a primeira baixa sai da janela sem outra operação
 ui|tests/industrial.test.tsx#só o administrador corrige o inventário inicial de kits, com motivo
 ui|tests/industrial.test.tsx#terceiros exibem remessa parcial e lançam o retorno
 ui|tests/industrial.test.tsx#terceiros somam as perdas do lote e mostram datas no formato brasileiro
@@ -1398,6 +1409,10 @@ ui|tests/partner-statement.test.tsx#pelo envio, o lote aberto e o contrato antig
 ui|tests/partner-statement.test.tsx#sem lote no período, o resumo diz qual dia o período conta
 ui|tests/partner-statement.test.tsx#sem lote pedido, a tela abre no topo; o clique no lote traz o detalhe para a parte visível
 ui|tests/partner-statement.test.tsx#sem ver preços, as colunas de valor não existem
+ui|tests/planning-fortnight.test.tsx#a falha da leitura oferece nova tentativa, e Atualizar análise relê sem apagar a tela
+ui|tests/planning-fortnight.test.tsx#as cinco áreas vêm do que se compra ao que se monta, com os quadros e a contagem
+ui|tests/planning-fortnight.test.tsx#no painel, as tabelas são curtas e o nome leva ao extrato ou ao Planejamento
+ui|tests/planning-fortnight.test.tsx#o nome abre e fecha a explicação; a do material leva ao extrato
 ui|tests/planning.test.tsx#Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits
 ui|tests/planning.test.tsx#a capacidade do kit de produtos conta os produtos em unidades
 ui|tests/planning.test.tsx#a falha de rede da reposição continua com Tentar novamente e não marca as datas
@@ -1806,6 +1821,7 @@ unit|erp.AdministrationRulesTest#staleRevisionsAreConflicts
 unit|erp.AdministrationRulesTest#teamsBelongToASectorOfThePlant
 unit|erp.AdministrationRulesTest#theHistoryRecordsTheScopeOfAProfileRule
 unit|erp.AdministrationRulesTest#theTemporaryPasswordDiffersFromTheLogin
+unit|erp.AssembledPartsTest#eachReceiptAssemblesTheRegisteredPiecesOfItsOrder
 unit|erp.AuthorityTest#aRouteWithoutProjectionNeedsTheWholeModuleWithEveryField
 unit|erp.AuthorityTest#aSectorGrantIsTheRuleOfThatSectorNotTheWholeFactory
 unit|erp.AuthorityTest#aWholeRecordRouteNeedsTheModuleOrTheAdministrator
@@ -2390,6 +2406,30 @@ unit|erp.dashboard.domain.DashboardRulesTest#stagesShowOnlyWhereTheDashboardAndT
 unit|erp.dashboard.domain.PanelWaitsTest#eachPersonKeepsAtMostTenWaitsAndTheFactoryTwoHundred
 unit|erp.dashboard.domain.PanelWaitsTest#whoIsBehindGetsTheCurrentRevisionAndWhoIsUpToDateWaitsForTheNext
 unit|erp.planning.domain.BundleCapacityTest#aBundleCapacityComesFromTheAvailableOfEachProduct
+unit|erp.planning.domain.CascadeRulesTest#aCycleIsRefused
+unit|erp.planning.domain.CascadeRulesTest#cascadeFromBundleToMaterial
+unit|erp.planning.domain.CascadeRulesTest#materialRoundsUpToCents
+unit|erp.planning.domain.CascadeRulesTest#negativeStockIsBoughtBack
+unit|erp.planning.domain.CascadeRulesTest#sharedInputWaitsForEveryConsumer
+unit|erp.planning.domain.CascadeRulesTest#stockAboveDemandIsUpToDate
+unit|erp.planning.domain.CascadeRulesTest#subproductOfSubproductGoesInOrder
+unit|erp.planning.domain.FortnightPlanTest#anItemWithoutOutflowOrDemandStaysOut
+unit|erp.planning.domain.FortnightPlanTest#eachAreaCarriesWhatItsTableShows
+unit|erp.planning.domain.FortnightPlanTest#ordersStillDeliverWhatTheyHaveNotReceived
+unit|erp.planning.domain.FortnightPlanTest#repeatedLinesAddUp
+unit|erp.planning.domain.FortnightPlanTest#theFiveAreasFollowTheCascade
+unit|erp.planning.domain.FortnightPlanTest#upToDateItemsFollowByName
+unit|erp.planning.domain.FortnightRulesTest#aSeriesOfOtherLengthIsRefused
+unit|erp.planning.domain.FortnightRulesTest#emptySeriesIsSteady
+unit|erp.planning.domain.FortnightRulesTest#expiresAtTheNextPlantMidnight
+unit|erp.planning.domain.FortnightRulesTest#flatSeriesKeepsThePace
+unit|erp.planning.domain.FortnightRulesTest#paceNeverGoesBelowZero
+unit|erp.planning.domain.FortnightRulesTest#salesLandOnTheirCommercialDate
+unit|erp.planning.domain.FortnightRulesTest#steadyInsideTheBand
+unit|erp.planning.domain.FortnightRulesTest#trendFollowsTheLeastSquaresPaceOfToday
+unit|erp.planning.domain.FortnightRulesTest#useLandsOnThePlantDay
+unit|erp.planning.domain.FortnightRulesTest#useLandsOnThePlantDayAcrossDaylightSaving
+unit|erp.planning.domain.FortnightRulesTest#windowCountsFifteenDaysUntilToday
 unit|erp.planning.domain.PlanningRulesTest#aRemovedVersionStaysWhileAReleasedOrderUsesIt
 unit|erp.planning.domain.PlanningRulesTest#capacityIsLimitedByTheScarcestPart
 unit|erp.planning.domain.PlanningRulesTest#everyPartOfTheKitNeedsFreeBalance
@@ -2440,6 +2480,7 @@ unit|erp.shared.web.ValueJsonTest#shownLabelsAreWrittenHere
 unit|erp.shared.web.ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands
 unit|erp.shared.web.ValueJsonTest#valuesTravelAsDecimalText
 unit|erp.stock.application.MaterialWindowQueryTest#aWindowOfOneMaterialReadsOnlyThatMaterial
+unit|erp.stock.application.MaterialWindowQueryTest#usesComeFromTheLedger
 unit|erp.stock.application.ReleaseLocksTest#theClosureLocksEveryAccountOfTheOrderInOneRead
 unit|erp.stock.domain.BundleStockTest#aBundleSeparationHoldsItsProductsUntilTheCheck
 unit|erp.stock.domain.BundleStockTest#aLostBundleGivesItsProductsBack

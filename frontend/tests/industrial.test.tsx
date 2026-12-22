@@ -16,6 +16,7 @@ import { renderWithPlant } from "./support/renderWithPlant";
 import { emptyStatement, withoutPartners } from "./support/withoutPartners";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
+import { fortnightItem, fortnightView } from "./support/fortnight";
 
 const key = "7f480b4c-bde2-4585-8ad8-369ba08c3300";
 const product = { productId: "toy", name: "Kit", version: 1 };
@@ -269,8 +270,8 @@ test("planejamento mostra o gargalo e simula reposição", async () => {
       ? [material]
       : p === "planning/products"
         ? [product]
-        : p === "planning/weekly"
-          ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
+        : p === "planning/fortnight"
+          ? fortnightView()
           : p.endsWith("/orders")
             ? []
             : p.includes("capacity")
@@ -303,7 +304,7 @@ test("reposição recupera a consulta e mostra saldo acima do consumo", async ()
   let failed = false;
   const m = mock((path) => {
     if (path === "stock/materials") return [material];
-    if (path === "planning/weekly") return { asOf: "2026-11-28T12:00:00Z", rows: [] };
+    if (path === "planning/fortnight") return fortnightView();
     if (!path.startsWith("planning/replenishment?")) return [];
     if (!failed) {
       failed = true;
@@ -350,21 +351,7 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
       separated = !path.endsWith("/cancellation");
       return {};
     }
-    return {
-      asOf: "2026-11-28T12:00:00Z",
-      rows: [
-        {
-          materialId: "m",
-          name: "Placa branca",
-          unit: "PL",
-          available: "20",
-          reserved: "30",
-          physical: "50",
-          consumed: "25",
-          reorder: true,
-        },
-      ],
-    };
+    return fortnightView({ materials: [fortnightItem({ id: "m", name: "Placa branca", unit: "PL", total: "25" })] });
   });
   show(<PlanningPage sheet={sheet} />, fn, ["planning.write", "stock.read"]);
   await screen.findByText("Placa branca");
@@ -400,7 +387,7 @@ test("a prévia da separação usa primeiro as peças que a OS guarda, depois as
       return { kits: 1, parts: [{ partId: "p", name: "Parede", perKit: 4, ready: 12, reserved: 8, free: 4, kits: 1 }] };
     if (path.endsWith("/orders"))
       return [{ orderId: "os", orderNumber: 7, remaining: 5, separations: [], held: { p: 8 } }];
-    return { asOf: "2026-11-28T12:00:00Z", rows: [] };
+    return fortnightView();
   });
   show(<PlanningPage sheet={sheet} />, fn, ["planning.write", "stock.read"]);
   expect(await screen.findByText(/Capacidade de montagem: 1/)).toBeTruthy();
@@ -432,7 +419,7 @@ test("a simulação de separação mostra os números grandes com separador de m
     if (path.endsWith("/capacity")) return { kits: 300000, parts };
     if (path.endsWith("/orders"))
       return [{ orderId: "os", orderNumber: 7, remaining: 1000000, separations: [], held: {} }];
-    return { asOf: "2026-11-28T12:00:00Z", rows: [] };
+    return fortnightView();
   });
   show(<PlanningPage sheet={sheet} />, fn, ["planning.write", "stock.read"]);
   const cell = (label: string) => document.querySelector(`td[data-label="${label}"]`)?.textContent;
@@ -479,51 +466,6 @@ test("consulta de montagem recupera as OS e permite conferir uma separação can
   expect(screen.queryByRole("button", { name: "Cancelar separação" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Abrir conferências da OS" }));
   expect(open).toHaveBeenCalledWith({ page: "order", orderId: "os" });
-});
-test("resumo de reposição atualiza quando a primeira baixa sai da janela sem outra operação", async () => {
-  let reads = 0;
-  const m = mock((path) => {
-    if (path !== "planning/weekly") return [];
-    const first = reads++ === 0;
-    return {
-      asOf: "2026-11-28T12:00:00Z",
-      expiresAt: first ? "2026-11-28T12:00:00.050Z" : null,
-      rows: [
-        {
-          materialId: "m",
-          name: "Placa",
-          unit: "PL",
-          physical: "50",
-          reserved: "30",
-          available: "20",
-          consumed: first ? "25" : "18",
-          reorder: first,
-        },
-      ],
-    };
-  });
-  show(<PlanningPage />, m.fn, ["stock.read"]);
-  await screen.findByText("Repor", { exact: true });
-  await screen.findByText("Saldo suficiente");
-  expect(reads).toBe(2);
-});
-test("atualizar resumo relê o consumo da semana", async () => {
-  let reads = 0;
-  const m = mock((path) => {
-    if (path !== "planning/weekly") return [];
-    reads++;
-    const row = { materialId: "m", name: "Placa", unit: "PL", physical: "50", reserved: "0", available: "50" };
-    return {
-      asOf: "2026-11-28T12:00:00Z",
-      expiresAt: null,
-      rows: [{ ...row, consumed: String(reads * 10), reorder: false }],
-    };
-  });
-  show(<PlanningPage />, m.fn, ["stock.read"]);
-  await screen.findByText("10 PL");
-  fireEvent.click(screen.getByRole("button", { name: "Atualizar resumo" }));
-  await screen.findByText("20 PL");
-  expect(reads).toBe(2);
 });
 test("custos exigem taxas por etapa e identificam material sem compra", async () => {
   let fail = true;
@@ -995,14 +937,14 @@ test("mostra módulos liberados no menu do posto", async () => {
     vi.unstubAllGlobals();
   }
 });
-test("planejamento exige OS para simular e mostra a reposição antes do resumo", async () => {
+test("planejamento exige OS para simular e mostra a quinzena antes da ficha e da reposição", async () => {
   const m = mock((p) =>
     p === "planning/products"
       ? [product]
       : p === "stock/materials"
         ? [material]
-        : p === "planning/weekly"
-          ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
+        : p === "planning/fortnight"
+          ? fortnightView()
           : p.endsWith("/orders")
             ? [{ orderId: "os", orderNumber: 1, remaining: 3, separations: [] }]
             : {
@@ -1017,8 +959,9 @@ test("planejamento exige OS para simular e mostra a reposição antes do resumo"
   await field("OS da montagem", "os");
   expect(simulate).toHaveProperty("disabled", false);
   const replenish = await screen.findByRole("button", { name: "Simular reposição" });
-  const weekly = await screen.findByText(/Resumo semanal/);
-  expect(replenish.compareDocumentPosition(weekly) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const fortnight = screen.getByRole("region", { name: "Tendência e sugestão da quinzena" });
+  expect(fortnight.compareDocumentPosition(simulate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(fortnight.compareDocumentPosition(replenish) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 test("terceiros somam as perdas do lote e mostram datas no formato brasileiro", async () => {
   const lot = {

@@ -5,6 +5,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.Balance
+import erp.stock.api.ItemUse
 import erp.stock.api.MaterialBalance
 import erp.stock.api.MaterialStock
 import erp.stock.api.StockAlert
@@ -48,19 +49,27 @@ class MaterialWindowQueryTest {
 
     private val windows = object : MaterialWindows {
         override fun totals(plant: PlantId, start: Instant, end: Instant, material: UUID?) =
-            mapOf(paper.id to LedgerTotals(BigDecimal("5"), BigDecimal("1"), null))
+            mapOf(paper.id to LedgerTotals(BigDecimal("5"), BigDecimal("1")))
 
         override fun reservedByMaterial(plant: PlantId, material: UUID?) = mapOf(paper.id to BigDecimal("2"))
 
         override fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal> = error("fora do caso")
 
         override fun negative(plant: PlantId): List<StockAlert> = error("fora do caso")
+
+        override fun uses(plant: PlantId, start: Instant, end: Instant): List<ItemUse> =
+            listOf(ItemUse(paper.id, start, Quantity.of(BigDecimal.ONE)))
     }
 
     @Test fun aWindowOfOneMaterialReadsOnlyThatMaterial() {
         fun window(material: UUID) = MaterialWindowQuery(stock, windows).between(group, plant, Instant.EPOCH, Instant.EPOCH, material)
         fun q(text: String) = Quantity.of(BigDecimal(text))
-        assertEquals(listOf(MaterialBalance(paper.id, "Papel", "kg", q("5"), q("2"), q("3"), q("1"))), window(paper.id).rows)
-        assertEquals(emptyList<MaterialBalance>(), window(UUID.randomUUID()).rows)
+        assertEquals(listOf(MaterialBalance(paper.id, "Papel", "kg", q("5"), q("2"), q("3"), q("1"))), window(paper.id))
+        assertEquals(emptyList<MaterialBalance>(), window(UUID.randomUUID()))
+    }
+
+    @Test fun usesComeFromTheLedger() {
+        val uses = MaterialWindowQuery(stock, windows).uses(plant, Instant.EPOCH, Instant.EPOCH)
+        assertEquals(listOf(ItemUse(paper.id, Instant.EPOCH, Quantity.of(BigDecimal.ONE))), uses)
     }
 }

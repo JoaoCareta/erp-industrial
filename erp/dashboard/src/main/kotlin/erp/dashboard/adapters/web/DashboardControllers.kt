@@ -18,7 +18,8 @@ import erp.dashboard.domain.ManagementMetric
 import erp.dashboard.domain.PanelWaits
 import erp.outsourcing.api.ServiceGroup
 import erp.planning.api.AssemblyOption
-import erp.planning.api.PlanningWeek
+import erp.planning.api.FortnightView
+import erp.planning.api.PlanningFortnight
 import erp.production.api.StageTotal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
@@ -101,11 +102,11 @@ class DashboardController(private val shifts: ShiftQuery, private val management
 @RestController
 @RequestMapping("/api/units/{plant}/dashboard/current")
 @UnitRoutes(UnitModule.DASHBOARD)
-class CurrentDashboardController(private val current: CurrentSituation) {
+class CurrentDashboardController(private val current: CurrentSituation, private val fortnights: PlanningFortnight) {
     @ScopedProjection
-    @GetMapping("/materials")
+    @GetMapping("/fortnight")
     @RequiresAction(Permission.DASHBOARD_OPEN, Permission.PLANNING_OPEN, Permission.STOCK_OPEN)
-    fun materials(access: PlantAccess): PlanningWeek = current.materials(access.group, access.plant)
+    fun fortnight(access: PlantAccess): FortnightView = fortnights.fortnight(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/stages")

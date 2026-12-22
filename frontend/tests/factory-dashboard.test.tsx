@@ -5,6 +5,7 @@ import { ShiftDashboard } from "../packages/dashboard/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
+import { fortnightItem, fortnightView } from "./support/fortnight";
 
 const asOf = "2026-11-24T17:00:00Z";
 const actions: Action[] = [
@@ -16,18 +17,16 @@ const actions: Action[] = [
   "sales.read",
   "dashboard.management",
 ];
+const wood = fortnightItem({
+  id: "wood",
+  name: "Placa MDF",
+  unit: "PL",
+  free: "20",
+  total: "25",
+  demand: "30",
+  suggestion: "10",
+});
 const data: Record<string, unknown[]> = {
-  materials: [
-    {
-      materialId: "wood",
-      name: "Placa MDF",
-      unit: "PL",
-      physical: "50",
-      reserved: "30",
-      available: "20",
-      consumed: "25",
-    },
-  ],
   stages: [
     {
       stage: "Corte",
@@ -49,6 +48,7 @@ const data: Record<string, unknown[]> = {
   ],
 };
 function read(path: string) {
+  if (path === "dashboard/current/fortnight") return fortnightView({ materials: [wood] });
   if (path.startsWith("dashboard/current/"))
     return { asOf, rows: data[checkNotNull(path.split("/").pop(), "painel na rota")] };
   if (path.startsWith("dashboard/management/sales"))
@@ -85,8 +85,9 @@ function read(path: string) {
 test("saldos têm origem selecionada, datas só alteram movimentos e valores reconciliam", async () => {
   const api = vi.fn(async (path: string) => read(path));
   const { navigate: open } = renderWithPlant(<ShiftDashboard />, { api, actions: actions });
-  const materials = await screen.findByRole("region", { name: "Materiais a repor" });
-  fireEvent.click(await within(materials).findByRole("button", { name: "Placa MDF" }));
+  const materials = await screen.findByRole("region", { name: "Matéria-prima" });
+  expect(within(materials).getByText("Comprar 10,00 PL")).toBeTruthy();
+  fireEvent.click(within(materials).getByRole("button", { name: "Placa MDF" }));
   expect(open).toHaveBeenCalledWith({ page: "stock", materialId: "wood" });
   fireEvent.click(screen.getByRole("button", { name: "Corte" }));
   expect(open).toHaveBeenCalledWith({ page: "kanban", stage: "Corte" });
@@ -128,7 +129,7 @@ test("o painel mostra o alerta de estoque negativo com material, OS e quanto fal
 test("sem alerta, o bloco não aparece", async () => {
   const api = vi.fn(async (path: string) => read(path));
   renderWithPlant(<ShiftDashboard />, { api, actions });
-  await screen.findByRole("region", { name: "Materiais a repor" });
+  await screen.findByRole("region", { name: "Matéria-prima" });
   await waitFor(() => expect(api.mock.calls.some(([p]) => p.endsWith("/stock-alerts"))).toBe(true));
   expect(screen.queryByRole("region", { name: "Estoque negativo" })).toBeNull();
 });
@@ -250,15 +251,15 @@ test("reconsulta no foco e durante o turno e interrompe ao sair do painel", asyn
   }
 });
 
-test("uma baixa que completa 168 horas sai do alerta sem aguardar outra movimentação", async () => {
+test("a quinzena relê sozinha na meia-noite da fábrica, sem aguardar outra movimentação", async () => {
   vi.useFakeTimers();
   try {
     let first = true;
     const api = vi.fn(async (path: string) => {
-      if (!path.endsWith("/materials")) return path.includes("/current/") ? { asOf, rows: [] } : [];
-      if (!first) return { asOf, rows: [], expiresAt: null };
+      if (!path.endsWith("/fortnight")) return path.includes("/current/") ? { asOf, rows: [] } : [];
+      if (!first) return fortnightView({ asOf: "2026-12-22T03:00:00Z", from: "2026-12-08", until: "2026-12-22" });
       first = false;
-      return { asOf, rows: data.materials, expiresAt: "2026-11-24T17:00:02Z" };
+      return fortnightView({ materials: [wood], asOf: "2026-12-22T02:59:58Z" });
     });
     renderWithPlant(<ShiftDashboard />, { api, actions: ["planning.read", "stock.read"] });
     await act(async () => {});
@@ -266,8 +267,10 @@ test("uma baixa que completa 168 horas sai do alerta sem aguardar outra moviment
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2001);
     });
-    expect(screen.getByText("0 materiais a repor.")).toBeTruthy();
-    expect(api.mock.calls.filter(([p]) => p.endsWith("/materials"))).toHaveLength(2);
+    const materials = within(screen.getByRole("region", { name: "Matéria-prima" }));
+    expect(materials.getByText("Sem venda, uso nem pedido nesta quinzena.")).toBeTruthy();
+    expect(screen.getByText("08/12 a 22/12")).toBeTruthy();
+    expect(api.mock.calls.filter(([p]) => p.endsWith("/fortnight"))).toHaveLength(2);
   } finally {
     vi.useRealTimers();
   }

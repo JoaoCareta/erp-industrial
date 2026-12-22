@@ -53,12 +53,17 @@
         "headings": [
           "Capacidade de montagem",
           "Gestão",
-          "Materiais a repor",
+          "Kit",
+          "Matéria-prima",
           "Movimentos do período",
           "Painel do turno",
+          "Peça",
           "Produção por etapa",
+          "Produto",
           "Serviços de terceiros",
           "Situação atual",
+          "Subproduto",
+          "Tendência e sugestão da quinzena",
           "Valor das vendas expedidas",
           "Valor liberado a terceiros"
         ],
@@ -100,12 +105,17 @@
       },
       "planning": {
         "headings": [
+          "Kit",
+          "Matéria-prima",
+          "Peça",
           "Planejamento",
+          "Produto",
           "Reposição de matéria-prima",
-          "Resumo semanal de reposição"
+          "Subproduto",
+          "Tendência e sugestão da quinzena"
         ],
         "buttons": [
-          "Atualizar resumo",
+          "Atualizar análise",
           "Simular reposição"
         ],
         "columns": [],

@@ -28,6 +28,8 @@ class InternalStockService(
 
     override fun consumptions(plant: PlantId, order: UUID): List<InternalUse> = lots.consumptions(plant, order)
 
+    override fun settled(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = lots.settled(plant, orders)
+
     /** Unidades aceitas entram no extrato como movimento interno; as perdas ficam só na conferência. */
     @Transactional(propagation = MANDATORY)
     override fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String) {

@@ -9,38 +9,11 @@ import { plural } from "../domain/indicators";
 import { AssemblyProduct, type AssemblyCapacity } from "./AssemblyProduct";
 import { SnapshotBlock } from "./SnapshotBlock";
 
-type Material = {
-  materialId: string;
-  name: string;
-  unit: string;
-  physical: string;
-  reserved: string;
-  available: string;
-  consumed: string;
-};
 /** `product`: coluna do roteiro do produto, depois das colunas das peças. */
 type Stage = { stage: string | null; product?: boolean; cardCount: number; quantity: string };
 type StockAlert = { materialId: string; name: string; unitCode: string; free: string; orderNumber: number | null };
 type Lot = { shipmentId: string; lotNumber: number; orderNumber: number; quantity: number; pending: number };
 type Service = { partner: string; unit: string; openLots: number; pending: number; lots: Lot[] };
-
-function Materials({ rows }: Readonly<{ rows: Material[] }>) {
-  const navigate = useNavigate();
-  return (
-    <DataTable
-      columns={["Material", "Físico", "Reservado", "Livre", "Consumo em 168 h"]}
-      rows={rows.map((m) => ({
-        id: m.materialId,
-        cells: [
-          <button key="material" onClick={() => navigate(routes.stockMaterial(m.materialId))}>
-            {m.name}
-          </button>,
-          ...[m.physical, m.reserved, m.available, m.consumed].map((n) => displayQuantity(n, m.unit)),
-        ],
-      }))}
-    />
-  );
-}
 
 /** O que falta é o livre negativo sem o sinal, na unidade do material. */
 function StockAlerts({ rows }: Readonly<{ rows: StockAlert[] }>) {
@@ -118,16 +91,6 @@ export function CurrentSituation({ refresh }: Readonly<{ refresh: number }>) {
   const can = dashboardAccess(plant).canRead;
   return (
     <div className="shift-grid">
-      {can("planning.read") && can("stock.read") && (
-        <SnapshotBlock<Material>
-          refresh={refresh}
-          title="Materiais a repor"
-          source="materials"
-          empty="0 materiais a repor."
-        >
-          {(rows) => <Materials rows={rows} />}
-        </SnapshotBlock>
-      )}
       {can("stock.read") && (
         <SnapshotBlock<StockAlert>
           refresh={refresh}

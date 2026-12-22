@@ -9,6 +9,9 @@
   "include": ["src"],
   "references": [
     {
+      "path": "../planning"
+    },
+    {
       "path": "../production"
     },
     {

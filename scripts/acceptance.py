@@ -30,7 +30,8 @@ suites = {
         "confere lote, quantidades e roteiro impresso contra as doze linhas da ordem selecionada no Excel"]),
     "painel-geral": (JUNIT, [
         "factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset()",
-        "currentDashboardExplainsStagesAndRollingMaterialShortages()",
+        "currentDashboardExplainsStagesAndFortnightSuggestions()",
+        "fortnightCascadesTheSalesTrendIntoTheSheets()",
         "stageTotalsPreserveEveryPieceAtTheCeilings()",
         "separationMovesSharedCapacityAndReceiptConsumesItOnce(ApplicationEvents)",
         "managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates()",
@@ -43,7 +44,7 @@ suites = {
         "o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior",
         "uma atualização do material substitui o vencimento anterior e cancela a consulta ao sair do painel",
         "trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos",
-        "uma baixa que completa 168 horas sai do alerta sem aguardar outra movimentação"]),
+        "a quinzena relê sozinha na meia-noite da fábrica, sem aguardar outra movimentação"]),
     "painel-no-posto": (JOURNEYS, [
         "58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais",
         "a reserva e a entrada em outro posto atualizam os materiais no painel aberto",
@@ -51,7 +52,7 @@ suites = {
         "a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320",
         "painel abre a ficha de montagem, simula um kit e confirma a separação pela OS"]),
     "regressao-estoque": (JUNIT, [
-        "rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant()",
+        "materialUsesFollowTheWindowBoundsAtTheEvaluationInstant()",
         "generatedStockCommandsReconcileAfterEveryCommitAndReplay()",
         "checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()"]),
     "contratos-de-resposta": (JUNIT, [

@@ -29,7 +29,7 @@ route|GET /api/units/{plant}/costs/stage-rates|erp.costs.adapters.web.CostingCon
 route|GET /api/units/{plant}/costs/stages|erp.costs.adapters.web.CostingController#allStages|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/dashboard/changes|erp.dashboard.adapters.web.DashboardController#changes|auth=RequiresAction:dashboard.open|unit=dashboard
 route|GET /api/units/{plant}/dashboard/current/assembly|erp.dashboard.adapters.web.CurrentDashboardController#assembly|auth=RequiresAction:dashboard.open+planning.open|unit=dashboard
-route|GET /api/units/{plant}/dashboard/current/materials|erp.dashboard.adapters.web.CurrentDashboardController#materials|auth=RequiresAction:dashboard.open+planning.open+stock.open|unit=dashboard
+route|GET /api/units/{plant}/dashboard/current/fortnight|erp.dashboard.adapters.web.CurrentDashboardController#fortnight|auth=RequiresAction:dashboard.open+planning.open+stock.open|unit=dashboard
 route|GET /api/units/{plant}/dashboard/current/outsourcing|erp.dashboard.adapters.web.CurrentDashboardController#outsourcing|auth=RequiresAction:dashboard.open+outsourcing.open|unit=dashboard
 route|GET /api/units/{plant}/dashboard/current/stages|erp.dashboard.adapters.web.CurrentDashboardController#stages|auth=Authorizer|unit=dashboard
 route|GET /api/units/{plant}/dashboard/current/stock-alerts|erp.dashboard.adapters.web.CurrentDashboardController#stockAlerts|auth=RequiresAction:dashboard.open+stock.open|unit=dashboard
@@ -45,11 +45,11 @@ route|GET /api/units/{plant}/parts/{part}/draft|erp.engineering.adapters.web.Par
 route|GET /api/units/{plant}/parts/{part}/outdated-products|erp.engineering.adapters.web.CompositionController#outdated|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/parts/{part}/versions/{version}|erp.engineering.adapters.web.PartSheetController#version|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/parts/{part}/versions|erp.engineering.adapters.web.PartSheetController#versions|auth=RequiresAction:engineering.open|unit=engineering
+route|GET /api/units/{plant}/planning/fortnight|erp.planning.adapters.web.PlanningController#fortnight|auth=RequiresAction:planning.open+stock.open|unit=planning
 route|GET /api/units/{plant}/planning/products/{product}/versions/{version}/capacity|erp.planning.adapters.web.PlanningController#capacity|auth=RequiresAction:planning.open|unit=planning
 route|GET /api/units/{plant}/planning/products/{product}/versions/{version}/orders|erp.planning.adapters.web.PlanningController#choices|auth=RequiresAction:planning.open|unit=planning
 route|GET /api/units/{plant}/planning/products|erp.planning.adapters.web.PlanningController#products|auth=RequiresAction:planning.open|unit=planning
 route|GET /api/units/{plant}/planning/replenishment|erp.planning.adapters.web.PlanningController#replenishment|auth=RequiresAction:planning.open+stock.open|unit=planning
-route|GET /api/units/{plant}/planning/weekly|erp.planning.adapters.web.PlanningController#weekly|auth=RequiresAction:planning.open+stock.open|unit=planning
 route|GET /api/units/{plant}/production-orders/corrections|erp.production.adapters.web.ReceiptController#history|auth=RequiresAction:orders.open|unit=orders
 route|GET /api/units/{plant}/production-orders/kanban|erp.production.adapters.web.ExecutionController#board|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders/materials|erp.production.adapters.web.OrderMaterialsController#preview|auth=RequiresAction:orders.open|unit=orders
@@ -169,6 +169,7 @@ bean|accountsController|erp.access.adapters.web.AccountsController
 bean|administrationGate|erp.access.application.AdministrationGate
 bean|administrationQuery|erp.access.application.AdministrationQuery
 bean|application|erp.Application
+bean|assemblyHistoryQuery|erp.production.application.AssemblyHistoryQuery
 bean|assemblyStockService|erp.stock.application.AssemblyStockService
 bean|authorizationService|erp.access.application.AuthorizationService
 bean|averageMaterialCosts|erp.costs.application.AverageMaterialCosts
@@ -199,6 +200,9 @@ bean|factoryChanges|erp.dashboard.adapters.web.FactoryChanges
 bean|filterChain|org.springframework.security.web.SecurityFilterChain
 bean|finishedStockService|erp.stock.application.FinishedStockService
 bean|flyway|org.flywaydb.core.Flyway
+bean|fortnightBalances|erp.planning.application.FortnightBalances
+bean|fortnightCatalog|erp.planning.application.FortnightCatalog
+bean|fortnightQuery|erp.planning.application.FortnightQuery
 bean|intermediateReceipts|erp.production.application.IntermediateReceipts
 bean|internalCostController|erp.costs.adapters.web.InternalCostController
 bean|internalCostLedger|erp.costs.application.InternalCostLedger
@@ -238,6 +242,7 @@ bean|jdbcPurchases|erp.purchasing.adapters.persistence.JdbcPurchases
 bean|jdbcRecounts|erp.production.adapters.persistence.JdbcRecounts
 bean|jdbcReservations|erp.stock.adapters.persistence.JdbcReservations
 bean|jdbcSalesChannels|erp.costs.adapters.persistence.JdbcSalesChannels
+bean|jdbcSalesHistory|erp.sales.adapters.persistence.JdbcSalesHistory
 bean|jdbcSales|erp.sales.adapters.persistence.JdbcSales
 bean|jdbcSeparations|erp.stock.adapters.persistence.JdbcSeparations
 bean|jdbcSheetRemovals|erp.engineering.adapters.persistence.JdbcSheetRemovals
@@ -1009,13 +1014,22 @@ class|erp.outsourcing.domain.UnitMovement
 class|erp.planning.adapters.web.PlanningController
 class|erp.planning.adapters.web.SeparateKits
 class|erp.planning.api.AssemblyOption
+class|erp.planning.api.DaySale
+class|erp.planning.api.Direction
+class|erp.planning.api.FortnightItem
+class|erp.planning.api.FortnightTrend
+class|erp.planning.api.FortnightView
 class|erp.planning.api.KitsSeparated
+class|erp.planning.api.PlanningFortnight
 class|erp.planning.api.PlanningQueries
-class|erp.planning.api.PlanningWeek
+class|erp.planning.api.SalesHistory
 class|erp.planning.api.SeparationCancelled
+class|erp.planning.api.Source
 class|erp.planning.application.AssemblyOrder
+class|erp.planning.application.FortnightBalances
+class|erp.planning.application.FortnightCatalog
+class|erp.planning.application.FortnightQuery
 class|erp.planning.application.PartPlanning
-class|erp.planning.application.PartPlanningKt
 class|erp.planning.application.Replenishment
 class|erp.planning.application.Restock
 class|erp.planning.application.SeparationService
@@ -1026,13 +1040,33 @@ class|erp.planning.domain.CapacityKt$plannedProducts$$inlined$compareBy$1
 class|erp.planning.domain.CapacityKt$plannedProducts$$inlined$thenBy$1
 class|erp.planning.domain.CapacityKt$plannedProducts$$inlined$thenBy$2
 class|erp.planning.domain.CapacityKt$plannedProducts$$inlined$thenByDescending$1
+class|erp.planning.domain.CascadeKt
+class|erp.planning.domain.CascadeKt$cascade$1$2$1
+class|erp.planning.domain.CascadeKt$cascade$4$2
+class|erp.planning.domain.Dated
+class|erp.planning.domain.FortnightInput
+class|erp.planning.domain.FortnightKt
+class|erp.planning.domain.FortnightPlan
+class|erp.planning.domain.FortnightPlanKt
+class|erp.planning.domain.FortnightPlanKt$inProduction$1$2
+class|erp.planning.domain.FortnightPlanKt$inputs$2$1
+class|erp.planning.domain.FortnightPlanKt$inputs$3$1$1
+class|erp.planning.domain.FortnightPlanKt$special$$inlined$compareBy$1
+class|erp.planning.domain.FortnightPlanKt$special$$inlined$compareBy$2
+class|erp.planning.domain.FortnightPlanKt$special$$inlined$thenBy$1
+class|erp.planning.domain.FortnightPlanKt$special$$inlined$thenBy$2
+class|erp.planning.domain.FortnightPlanKt$special$$inlined$thenBy$3
 class|erp.planning.domain.KitPart
+class|erp.planning.domain.Need
+class|erp.planning.domain.Node
 class|erp.planning.domain.PartCapacity
 class|erp.planning.domain.PlannedProduct
 class|erp.planning.domain.RestockBasis
 class|erp.planning.domain.RestockQuery
 class|erp.planning.domain.RestockQuery$Companion
 class|erp.planning.domain.RestockQueryKt
+class|erp.planning.domain.Trend
+class|erp.planning.domain.Window
 class|erp.production.adapters.persistence.JdbcKitReceipts
 class|erp.production.adapters.persistence.JdbcOrders
 class|erp.production.adapters.persistence.JdbcRecounts
@@ -1074,6 +1108,7 @@ class|erp.production.adapters.web.ReportReversal
 class|erp.production.adapters.web.StageStartInput
 class|erp.production.adapters.web.StageTimeController
 class|erp.production.adapters.web.WorkedCorrectionInput
+class|erp.production.api.AssembledParts
 class|erp.production.api.BoardAmount
 class|erp.production.api.BoardFinances
 class|erp.production.api.Consumption
@@ -1092,6 +1127,7 @@ class|erp.production.api.OrderOutput
 class|erp.production.api.OrderPiece
 class|erp.production.api.OrderStatus
 class|erp.production.api.OrderView
+class|erp.production.api.PartAssemblies
 class|erp.production.api.PartnerStep
 class|erp.production.api.PieceInput
 class|erp.production.api.PieceProgress
@@ -1113,6 +1149,8 @@ class|erp.production.api.StageSectors
 class|erp.production.api.StageStartView
 class|erp.production.api.StageTotal
 class|erp.production.api.StageTotals
+class|erp.production.application.AssemblyHistoryQuery
+class|erp.production.application.AssemblyHistoryQueryKt
 class|erp.production.application.BoardCommand
 class|erp.production.application.BoardPreview
 class|erp.production.application.Correction
@@ -1150,6 +1188,7 @@ class|erp.production.application.ReceiptLine$Companion
 class|erp.production.application.ReceiptRecounted
 class|erp.production.application.ReceiptService
 class|erp.production.application.ReceiptTotals
+class|erp.production.application.ReceivedAt
 class|erp.production.application.RecountRepository
 class|erp.production.application.RecountRequest
 class|erp.production.application.RecountResolved
@@ -1332,6 +1371,7 @@ class|erp.purchasing.domain.PurchasePeriod
 class|erp.purchasing.domain.PurchaseSummary
 class|erp.sales.adapters.persistence.JdbcSales
 class|erp.sales.adapters.persistence.JdbcSales$WhenMappings
+class|erp.sales.adapters.persistence.JdbcSalesHistory
 class|erp.sales.adapters.web.AdjustmentInput
 class|erp.sales.adapters.web.CancellationInput
 class|erp.sales.adapters.web.DispatchInput
@@ -1482,6 +1522,7 @@ class|erp.stock.api.InternalProductionStock
 class|erp.stock.api.InternalReceipt
 class|erp.stock.api.InternalReceiving
 class|erp.stock.api.InternalUse
+class|erp.stock.api.ItemUse
 class|erp.stock.api.KitBalance
 class|erp.stock.api.MaterialBalance
 class|erp.stock.api.MaterialBalances
@@ -1489,7 +1530,6 @@ class|erp.stock.api.MaterialBalances$DefaultImpls
 class|erp.stock.api.MaterialPosted
 class|erp.stock.api.MaterialStock
 class|erp.stock.api.MaterialStock$DefaultImpls
-class|erp.stock.api.MaterialWindow
 class|erp.stock.api.Movement
 class|erp.stock.api.MovementKind
 class|erp.stock.api.NegativeStock

@@ -23,7 +23,6 @@
   "129": "frontend/stryker.config.json: stryker.config.json",
   "147": "erp/app: ModuleGraphTest.kt",
   "156": "erp/app: app/src/test/kotlin/erp/Cutove",
-  "157": "platform/web: httpstatus",
   "161": "scripts/cutover.ps1: common",
   "166": "docs/ui: Registrar apontamento (kits pr",
   "167": "docs/ui: Anotação vermelha: desalinhame",

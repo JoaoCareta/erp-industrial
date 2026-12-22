@@ -1,6 +1,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { fortnightView } from "./support/fortnight";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import type { ApiClient } from "../packages/shared/src/api/http";
@@ -56,6 +57,7 @@ test("uma sessão aberta recebe e perde módulos e campos quando o administrador
 
 test("painel acompanha concessões de módulo, setor e valores financeiros", async () => {
   const api = vi.fn(async (path: string) => {
+    if (path === "dashboard/current/fortnight") return fortnightView();
     if (path.startsWith("dashboard/current/")) return { asOf: "2026-11-28T18:00:00Z", rows: [] };
     if (path.startsWith("dashboard/management/")) return { total: "0", entries: [] };
     if (path === "dashboard/changes") return new Promise(() => {});
@@ -103,6 +105,7 @@ test("painel acompanha concessões de módulo, setor e valores financeiros", asy
 
 test("sem nenhum movimento liberado, o painel avisa no lugar das datas e não consulta os movimentos", async () => {
   const api = vi.fn(async (path: string) => {
+    if (path === "dashboard/current/fortnight") return fortnightView();
     if (path.startsWith("dashboard/current/")) return { asOf: "2026-11-28T18:00:00Z", rows: [] };
     if (path === "dashboard/changes") return new Promise(() => {});
     return [];
