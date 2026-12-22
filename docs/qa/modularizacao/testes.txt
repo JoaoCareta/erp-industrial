@@ -2395,6 +2395,7 @@ unit|erp.planning.domain.FortnightPlanTest#ordersStillDeliverWhatTheyHaveNotRece
 unit|erp.planning.domain.FortnightPlanTest#repeatedLinesAddUp
 unit|erp.planning.domain.FortnightPlanTest#theFiveAreasFollowTheCascade
 unit|erp.planning.domain.FortnightPlanTest#upToDateItemsFollowByName
+unit|erp.planning.domain.FortnightRulesTest#aSeriesOfOtherLengthIsRefused
 unit|erp.planning.domain.FortnightRulesTest#emptySeriesIsSteady
 unit|erp.planning.domain.FortnightRulesTest#expiresAtTheNextPlantMidnight
 unit|erp.planning.domain.FortnightRulesTest#flatSeriesKeepsThePace

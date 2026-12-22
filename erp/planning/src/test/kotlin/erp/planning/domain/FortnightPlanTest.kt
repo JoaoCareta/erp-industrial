@@ -159,11 +159,12 @@ class FortnightPlanTest {
         val second = order(kunai, 5)
         val done = order(kit, 3)
         val intermediate = order(legacy, 8, OrderOutput(board, "B", "Placa pintada", unit, "pl"))
+        val untouched = order(legacy, 3, OrderOutput(board, "B", "Placa pintada", unit, "pl"))
         val open = inProduction(
-            listOf(first, second, done, intermediate),
+            listOf(first, second, done, intermediate, untouched),
             mapOf(first.id to 4, done.id to 5),
             mapOf(intermediate.id to 6L),
         )
-        assertEquals(mapOf(kunai to q("11"), kit to q("0"), board to q("2")), open)
+        assertEquals(mapOf(kunai to q("11"), kit to q("0"), board to q("5")), open)
     }
 }

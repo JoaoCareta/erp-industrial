@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -39,6 +40,10 @@ class FortnightRulesTest {
         assertEquals(Quantity.ZERO, trend.forecast)
         assertEquals(q("-1"), trend.change)
         assertEquals(Direction.DOWN, trend.direction)
+    }
+
+    @Test fun aSeriesOfOtherLengthIsRefused() {
+        assertThrows<IllegalArgumentException> { trend(series(1, 2, 3)) }
     }
 
     @Test fun flatSeriesKeepsThePace() {

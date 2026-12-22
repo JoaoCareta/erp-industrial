@@ -63,7 +63,8 @@ test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças 
     .filter({ hasText: materialName });
   for (const width of [320, 768, 1024]) {
     await page.setViewportSize({ width, height: 830 });
-    await expect(row.getByRole("cell", { name: "20,00 PL", exact: true })).toBeVisible();
+    // No cartão do celular, a célula leva o rótulo da coluna antes do número.
+    await expect(row.getByRole("cell", { name: /^(Livre )?20,00 PL$/ })).toBeVisible();
     await expect(row).toContainText("Em dia");
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: resolve("../reports/painel-fabrica-" + width + ".png"), animations: "disabled" });

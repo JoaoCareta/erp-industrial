@@ -50,7 +50,7 @@ test("o painel alinha as etiquetas por coluna, preserva as palavras e reserva um
   await expect(tags).toHaveText([...limitingParts.slice(0, -1), "Montagem final"]);
   const finalAssembly = tags.filter({ hasText: "Montagem final" });
   await expect(finalAssembly.locator('svg[aria-hidden="true"]')).toBeVisible();
-  for (const [width, expectedColumns] of [[1600, 3], [1024], [460, 2], [320, 1]]) {
+  for (const [width, expectedColumns] of [[1600, 5], [1024], [460, 2], [320, 1]]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await wordLineCount(product, "(Desmontada)")).toBe(1);
     const positions = await tags.evaluateAll((items) =>

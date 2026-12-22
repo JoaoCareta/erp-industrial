@@ -103,7 +103,7 @@ internal class FortnightPlan(private val input: FortnightInput) {
 
     /** Em produção só existe no kit, no produto e no subproduto: a peça é feita dentro da OS do produto. */
     private fun item(id: UUID, sale: Boolean): FortnightItem? {
-        val need = needs[id] ?: return null
+        val need = needs.getValue(id)
         val trend = trend(series(id, sale))
         return FortnightItem(
             id,
