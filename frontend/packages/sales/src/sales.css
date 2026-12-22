@@ -4,7 +4,8 @@
   box-shadow: inset 3px 0 var(--accent);
 }
 /* A data não precisa da largura de um nome, e no tablet a tabela aperta para nenhuma coluna ficar cortada. */
-.sale-history .shift-table td:first-child {
+.sale-history .shift-table td:first-child,
+.sale-detail .shift-table td:first-child {
   min-width: 0;
   white-space: nowrap;
 }
@@ -50,14 +51,9 @@
 .finished-stock > details {
   margin-block-start: 1rem;
 }
-/* A venda aberta é o fim da página: com esta altura, a tela rola até o título dela ficar no alto (goTo). */
-.sale-detail {
-  min-block-size: 90svh;
-}
 .sale-detail h2 {
   scroll-margin-top: 1rem;
 }
-.sale-detail > :is(p, label, form, details, ul),
-.sale-detail li > details {
+.sale-detail > :is(p, label, form, details, .shift-table-scroll, .sale-danger) {
   margin-block: 0.75rem;
 }

@@ -95,7 +95,7 @@ export function DispatchOperations({
           </details>
         </EntryArea>
       )}
-      {canInspect && <InspectionList sale={sale} dispatch={dispatch} done={done} />}
+      {canInspect && <InspectionList key={"inspections:" + dispatch.id} sale={sale} dispatch={dispatch} done={done} />}
     </>
   );
 }

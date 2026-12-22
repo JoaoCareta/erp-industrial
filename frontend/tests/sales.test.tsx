@@ -1014,12 +1014,21 @@ test("a inspeção cabe só nos kits estornados, e a lançada errada é estornad
       { id: "old", date: "2026-11-25", good: 1, damaged: 0, reason: "Antiga", reversedOn: "2026-11-26" },
     ],
   };
+  const [wrong, old] = returned.inspections;
+  let reversed = false;
   const api = vi.fn(async (path: string, method?: string) => {
-    if (method === "PUT") return row;
+    if (method === "PUT") {
+      reversed = true;
+      return row;
+    }
     if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 2 } }];
     if (path === "sales") return { items: [row], next: null };
     if (path === "sales/sale") return row;
-    return path.endsWith("/dispatches") ? [untouched, returned] : [];
+    if (!path.endsWith("/dispatches")) return [];
+    return [
+      untouched,
+      reversed ? { ...returned, inspected: 0, inspections: [{ ...wrong, reversedOn: "2026-11-26" }, old] } : returned,
+    ];
   });
   renderWithPlant(<SalesPage saleId="sale" dispatchId="none" />, { api, actions: shipper });
   expect(
@@ -1046,9 +1055,14 @@ test("a inspeção cabe só nos kits estornados, e a lançada errada é estornad
   ).toBeTruthy();
   expect(screen.getByLabelText("Aproveitáveis").getAttribute("aria-invalid")).toBe("true");
   // As inspeções da remessa aparecem com o que voltou; a estornada diz quando, e só a outra pode ser estornada.
-  expect(screen.getByText("25/11/2026 · 2 aproveitáveis · 0 avariadas · Teste sem estorno")).toBeTruthy();
-  expect(screen.getByText("25/11/2026 · 1 aproveitável · 0 avariadas · Antiga · estornada em 26/11/2026")).toBeTruthy();
-  expect(screen.getAllByText("Estornar inspeção", { selector: "summary" })).toHaveLength(1);
+  const inspections = within(screen.getByRole("table", { name: "Inspeções da expedição", hidden: true }));
+  const rows = inspections.getAllByRole("row", { hidden: true }).slice(1) as HTMLTableRowElement[];
+  expect(rows.map((r) => [...r.cells].map((cell) => cell.textContent))).toEqual([
+    ["25/11/2026", "2", "0", "Teste sem estorno", "Estornar"],
+    ["25/11/2026", "1", "0", "Antiga", "Estornada em 26/11/2026"],
+  ]);
+  expect(screen.queryByLabelText("Motivo do estorno da inspeção")).toBeNull();
+  fireEvent.click(inspections.getByRole("button", { name: "Estornar", hidden: true }));
   fireEvent.change(screen.getByLabelText("Data do estorno da inspeção", { exact: true }), {
     target: { value: "2026-11-26" },
   });
@@ -1068,6 +1082,11 @@ test("a inspeção cabe só nos kits estornados, e a lançada errada é estornad
       { date: "2026-11-26", reason: "Os kits não voltaram" },
     ),
   );
+  // Estornada, a linha perde o botão, o formulário sai e a confirmação fica.
+  await waitFor(() => expect(screen.queryByLabelText("Motivo do estorno da inspeção")).toBeNull());
+  expect(inspections.getAllByText("Estornada em 26/11/2026")).toHaveLength(2);
+  expect(inspections.queryByRole("button", { name: "Estornar", hidden: true })).toBeNull();
+  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
 });
 
 /** Auditoria de UI, itens 1 e 68: registrar vem primeiro, e clicar numa venda leva a tela até ela. */
