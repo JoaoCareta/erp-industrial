@@ -112,6 +112,7 @@ e2e|bundle.spec.ts#monta o kit com os produtos do estoque de acabados e o kit en
 e2e|channel-pricing.spec.ts#salva a comissão na própria linha e leva o preço negociado ao rascunho da venda
 e2e|conversion.spec.ts#a conversão assistida cria os rascunhos das fichas das peças sem publicar
 e2e|cycle.spec.ts#a peça só com os campos do setor reserva por ciclo, custa a fração exata e entra no planejamento
+e2e|dashboard-layout.spec.ts#a barra do item aberto fica embaixo dele no menu, com e sem movimento
 e2e|dashboard-layout.spec.ts#o painel alinha a capacidade por coluna, preserva as palavras e empilha os blocos curtos
 e2e|dashboard-layout.spec.ts#os botões dos movimentos e da Gestão têm a mesma borda e a mesma largura em todas as linhas
 e2e|dashboard-live.spec.ts#a reserva e a entrada em outro posto atualizam os materiais no painel aberto
@@ -1132,6 +1133,7 @@ ui|tests/domain-production.test.ts#início e fim da tarefa > o tempo correndo di
 ui|tests/domain-production.test.ts#início e fim da tarefa > só o início da própria conta, com a chave, é o que o apontamento fecha e o Cancelar início apaga
 ui|tests/domain-production.test.ts#início e fim da tarefa > x h e  min dão Informe um tempo de 1 min a 99 h 59
 ui|tests/domain-production.test.ts#kanban > a etapa sem peças com início aberto continua com o cartão
+ui|tests/domain-production.test.ts#kanban > as peças apontadas vão para a próxima etapa da mesma peça ou, na última, para o Concluído
 ui|tests/domain-production.test.ts#kanban > as raias seguem a ordem dos roteiros, e não a da primeira OS lida
 ui|tests/domain-production.test.ts#kanban > chave da raia
 ui|tests/domain-production.test.ts#kanban > etapas que só diferem na maiúscula ficam na mesma raia, com o nome gravado em cada cartão
@@ -1354,6 +1356,7 @@ ui|tests/kanban.test.tsx#campos liberados da etapa aparecem no cartão e no deta
 ui|tests/kanban.test.tsx#cancelar o início com o apontamento pendente: o reenvio recusado aparece e pede quanto tempo levou
 ui|tests/kanban.test.tsx#consulta permite filtrar o quadro e abrir o histórico das peças concluídas
 ui|tests/kanban.test.tsx#consumo acima do reservado é enviado e confirmado como qualquer apontamento
+ui|tests/kanban.test.tsx#de volta ao quadro, as peças apontadas viajam para a etapa seguinte uma vez só, e a contagem mostra a mudança
 ui|tests/kanban.test.tsx#duas peças no mesmo corte compartilham a coluna e um envio pendente identifica a etapa original
 ui|tests/kanban.test.tsx#incluir outro material da OS só aparece para quem vê a OS inteira
 ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo
@@ -1419,6 +1422,16 @@ ui|tests/material-totals.test.tsx#na OS encerrada a linha diz a perda e o devolv
 ui|tests/material-totals.test.tsx#o material com falta mostra o reservado e a falta que resta
 ui|tests/material-totals.test.tsx#os números do material alinham pelas casas do que mais tem, sem esconder 0,0037
 ui|tests/material-totals.test.tsx#só a unidade comprida pode quebrar de linha
+ui|tests/motion.test.tsx#a espera da tabela anuncia o texto e esconde o contorno do leitor de tela
+ui|tests/motion.test.tsx#a janela cresce a partir do botão que a abriu e abre parada com movimento reduzido
+ui|tests/motion.test.tsx#a linha nova acende e as outras deslizam para abrir espaço
+ui|tests/motion.test.tsx#a tela que demora a abrir e o movimento reduzido mostram o número no lugar, sem viagem
+ui|tests/motion.test.tsx#a tela que se desmonta e volta mostra o que mudou enquanto esteve fechada
+ui|tests/motion.test.tsx#com movimento reduzido a linha nova só acende, e a estornada também
+ui|tests/motion.test.tsx#o cartão viaja por uma cópia fora da leitura, que some ao chegar
+ui|tests/motion.test.tsx#o número sai de onde foi clicado e chega ao lugar dele na tela seguinte, uma vez só
+ui|tests/motion.test.tsx#o valor que muda guarda o anterior só para o desenho; o primeiro não anima
+ui|tests/motion.test.tsx#só o registro que entrou numa tabela que continua a mesma conta como linha nova
 ui|tests/new-unit-dialog.test.tsx#Esc tira o foco do ⓘ da família, e as outras teclas não
 ui|tests/new-unit-dialog.test.tsx#a dica da família vale para a matéria-prima e para o subproduto
 ui|tests/new-unit-dialog.test.tsx#no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma
@@ -1486,6 +1499,7 @@ ui|tests/planning.test.tsx#a simulação de separação sem número diz a faixa 
 ui|tests/planning.test.tsx#a versão excluída ainda em OS liberada aparece marcada no seletor
 ui|tests/planning.test.tsx#cada lista que falha diz qual parte não veio; as fichas em leitura não parecem uma lista vazia
 ui|tests/planning.test.tsx#cancelar a separação do kit de produtos diz que os produtos voltam ao disponível
+ui|tests/planning.test.tsx#na separação confirmada do kit de produtos, só a nova junta os produtos
 ui|tests/planning.test.tsx#o componente com saldo negativo traz o aviso no detalhe da montagem
 ui|tests/planning.test.tsx#o período recusado marca as duas datas; mudar uma data tira a recusa e a marca, e a nova simulação segue
 ui|tests/planning.test.tsx#o resultado da reposição mostra as quantidades com vírgula e a unidade do material

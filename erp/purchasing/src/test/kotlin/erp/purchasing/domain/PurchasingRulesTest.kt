@@ -285,6 +285,7 @@ class PurchasingRulesTest {
     /** Auditoria de UI: o histórico filtra as compras que valem ou as estornadas; outra situação é recusada. */
     @Test fun theHistoryStateIsValidOrReversed() {
         assertEquals(listOf(PurchaseState.VALID, PurchaseState.REVERSED), listOf("valid", "reversed").map(PurchaseState::parse))
+        assertEquals(listOf("valid", "reversed"), PurchaseState.entries.map { "$it" })
         val unknown = assertThrows<DomainError.Invalid> { PurchaseState.parse("all") }
         assertEquals("Situação da compra inválida", unknown.message)
     }
