@@ -91,6 +91,10 @@ function disabled({ blocked }: Props, values: Raw, command: { pending: Intent | 
   return command.busy || (!command.pending && !!blocked?.(values));
 }
 
+/** O envio que ficou sem resposta oferece o reenvio; enquanto grava, o botão continua com o próprio nome. */
+const buttonText = (label: string, { pending, busy }: { pending: Intent | null; busy: boolean }) =>
+  pending && !busy ? "Reenviar " + label.toLowerCase() : label;
+
 function createIntent({ capture, draftKey }: Props, values: Raw): Intent | null {
   if (!capture) return { id: crypto.randomUUID(), values, draftKey };
   const payload = capture(values);
@@ -233,7 +237,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
       )}
       {hint && <output>{hint}</output>}
       <button ref={button} type="submit" disabled={disabled(props, values, command)}>
-        {pending && !busy ? "Reenviar " + label.toLowerCase() : label}
+        {buttonText(label, command)}
       </button>
       {action.visible(message.text) && <StatusLine refusal={message.refusal}>{message.text}</StatusLine>}
     </form>
