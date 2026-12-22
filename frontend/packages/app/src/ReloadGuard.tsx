@@ -3,9 +3,9 @@ import type { ApiClient } from "@erp/shared/api/http";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 
 /**
- * Formulários da tela com algo digitado depois do último envio. Um formulário que saiu da tela (Cancelar, Fechar
- * cadastros) não conta. Enviar conta como salvo até o servidor recusar ou não responder ([guarded]): nada foi gravado, e o
- * formulário volta a contar (achado 2 do manual).
+ * Formulários da tela com algo digitado depois da última gravação. Um formulário que saiu da tela (Cancelar, Fechar
+ * cadastros) não conta. Ele conta como salvo quando a gravação dele parte ([guarded]), e volta a contar se o servidor recusa
+ * ou não responde; o envio que a própria tela recusa não grava nada (achado 2 do manual).
  */
 export function useUnsavedEdits() {
   const edited = useRef(new Set<HTMLFormElement>());
@@ -13,14 +13,14 @@ export function useUnsavedEdits() {
   const watch = {
     // `change` só nasce em campo de formulário, e `submit` no próprio formulário.
     onChange: (event: React.FormEvent) => {
+      sent.current = null;
       const form = (event.target as Element).closest("form");
       if (form) edited.current.add(form);
     },
-    // Na captura, antes do `submit` da tela: Permissões grava dentro dele. O que a tela recusa (campo inválido) não é enviado.
+    // Na captura, antes do `submit` da tela: Permissões grava dentro dele.
     onSubmitCapture: (event: React.FormEvent) => {
       const form = event.target as HTMLFormElement;
-      if (form.matches(":invalid")) return;
-      sent.current = edited.current.delete(form) ? form : null;
+      sent.current = edited.current.has(form) ? form : null;
     },
   };
   /** O cliente [api] da tela, que devolve o formulário enviado aos não salvos quando a gravação dele falha. */
@@ -29,6 +29,7 @@ export function useUnsavedEdits() {
       if (method === "GET") return api(path, method, body, signal);
       const form = sent.current;
       sent.current = null;
+      if (form) edited.current.delete(form);
       try {
         return await api(path, method, body, signal);
       } catch (error) {

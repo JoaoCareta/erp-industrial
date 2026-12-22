@@ -158,12 +158,12 @@ test("o formulário que grava dentro do envio e o que a tela recusa continuam po
     const api = edits.guarded(saved as never);
     const save = (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
-      if (event.currentTarget.checkValidity()) api("people/ana", "PUT", {}).catch(() => {});
+      if (new FormData(event.currentTarget).get("login") !== "0") api("people/ana", "PUT", {}).catch(() => {});
     };
     return (
       <main {...edits.watch}>
         <form noValidate onSubmit={save}>
-          <input aria-label="Login" required />
+          <input aria-label="Login" name="login" />
         </form>
       </main>
     );
@@ -174,7 +174,8 @@ test("o formulário que grava dentro do envio e o que a tela recusa continuam po
   fireEvent.change(login, { target: { value: "bia" } });
   await send();
   expect([saved.mock.calls.length, pending()]).toEqual([1, true]);
-  fireEvent.change(login, { target: { value: "" } });
+  // O navegador aceita o valor, e quem recusa é a tela, sem gravar: como a quantidade 0 em Compras.
+  fireEvent.change(login, { target: { value: "0" } });
   await send();
   expect([saved.mock.calls.length, pending()]).toEqual([1, true]);
   saved.mockImplementation(async () => ({}) as never);
