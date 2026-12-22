@@ -231,6 +231,9 @@ p:has(> output:empty) {
   background: var(--panel-inset);
   color: var(--text);
 }
+.workspace-content > p + button {
+  margin-block-start: 1rem;
+}
 .unit-choices {
   display: flex;
   flex-wrap: wrap;

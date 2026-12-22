@@ -8,7 +8,7 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 /** O módulo não baixou: sem rede ou uma versão nova no ar com a aba antiga aberta. Recarregar resolve os dois. */
 const NotLoaded = () => (
   <ReadError
-    refusal="Não foi possível abrir a tela. Confira a rede e tente de novo."
+    message="Não foi possível abrir a tela. Confira a rede e tente de novo."
     retry={() => window.location.reload()}
   />
 );

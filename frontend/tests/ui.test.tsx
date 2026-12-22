@@ -54,7 +54,7 @@ test("estação de turno identifica o portal e o módulo em uso", async () => {
   expect(menu.getByRole("button", { name: "Engenharia", current: "page" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Engenharia", level: 1 })).toBeTruthy();
   expect(screen.queryByText(/Você não tem acesso/)).toBeNull();
-  expect(document.title).toBe("Engenharia · ERP Fábrica");
+  await waitFor(() => expect(document.title).toBe("Engenharia · ERP Fábrica"));
   expect(screen.getByRole("button", { name: "Menu · Engenharia", expanded: false })).toBeTruthy();
   await click("Menu · Engenharia");
   await click("Equipe");
@@ -358,6 +358,19 @@ test("inicialização OIDC, renovação e saída", async () => {
   expect(updateToken).toHaveBeenCalledWith(15);
   expect(logout).toHaveBeenCalled();
 });
+/** Uma versão nova no ar com a aba antiga aberta: o arquivo do módulo já não existe, e a tela não pode ficar em branco. */
+test("o módulo que não baixa oferece nova tentativa", async () => {
+  vi.resetModules();
+  vi.doMock("../packages/engineering/src", () => {
+    throw new Error("Failed to fetch dynamically imported module");
+  });
+  const { AppShell } = await import("../packages/app/src/AppShell");
+  useFetch(() => []);
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  expect(await screen.findByText("Não foi possível abrir a tela. Confira a rede e tente de novo.")).toBeTruthy();
+  expect(button("Tentar novamente")).toBeTruthy();
+  vi.doUnmock("../packages/engineering/src");
+});
 test("login indisponível", async () => {
   vi.doMock("keycloak-js", () => ({
     default: class {
@@ -371,7 +384,8 @@ test("login indisponível", async () => {
   await act(async () => {
     await import("../packages/app/src/main");
   });
-  await waitFor(() => expect(screen.getByText(/Login indisponível/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Login indisponível" })).toBeTruthy());
+  expect(button("Tentar novamente")).toBeTruthy();
 });
 test("o item Equipe só aparece para quem tem algum setor para consultar", () => {
   const pages = (sectors: typeof plant.sectors, managed = false) =>
