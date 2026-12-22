@@ -10,7 +10,13 @@ export type MaterialLine = {
   cells: ReactNode[];
   account: [string, string][];
   note?: string;
+  /** O que as peças do estoque poupam: sem isto na linha, o necessário menos o disponível não dá a falta. */
+  spared?: string;
+  unitCode: string;
 };
+
+/** Até este tamanho, o número e a unidade ficam na mesma linha; a unidade mais comprida quebra, em vez de sair do cartão. */
+const SHORT_UNIT = 8;
 
 /** A falta em destaque; o zero, número comum. */
 export function Short({ quantity, text }: Readonly<{ quantity: string; text: string }>) {
@@ -22,9 +28,10 @@ function Line({ line, columns }: Readonly<{ line: MaterialLine; columns: string[
   const accountId = useId();
   return (
     <>
-      <tr>
+      <tr data-long-unit={line.unitCode.length > SHORT_UNIT || undefined}>
         <td data-label="Material">
           <span className="material-name">{line.name}</span>
+          {line.spared && <small>Poupado pelas peças do estoque: {line.spared}</small>}
           {(line.account.length > 0 || line.note) && (
             <button
               type="button"
@@ -129,7 +136,14 @@ function usedLine(used: UsedMaterial, withShortage: boolean): MaterialLine {
         text(m.remaining),
         ...(withShortage ? [<Short key="short" quantity={shortage} text={text(shortage)} />] : []),
       ];
-  return { id: m.materialId, name: m.name, cells, account: accountOf(used, text), note: rounding };
+  return {
+    id: m.materialId,
+    name: m.name,
+    cells,
+    account: accountOf(used, text),
+    note: rounding,
+    unitCode: m.unitCode,
+  };
 }
 
 const closedColumns = ["Reserva inicial", "Consumo apontado", "Perda no encerramento", "Devolvido ao estoque"];

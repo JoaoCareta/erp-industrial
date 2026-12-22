@@ -49,6 +49,16 @@ test("o material com falta mostra o reservado e a falta que resta", async () => 
   expect(screen.queryByText("Falta")).toBeNull();
 });
 
+/** Item 94: número e unidade ficam juntos; só a unidade com mais de 8 caracteres pode quebrar de linha. */
+test("só a unidade comprida pode quebrar de linha", () => {
+  show(
+    { material: { ...glue, unitCode: "VAL-UNID" } },
+    { material: { ...glue, materialId: "fio", unitCode: "ROLO-50-M" } },
+  );
+  const rows = screen.getAllByRole("row").slice(1);
+  expect(rows.map((row) => row.hasAttribute("data-long-unit"))).toEqual([false, true]);
+});
+
 /** Item 98: as casas são as mesmas na linha inteira, e o consumo pequeno nunca some. */
 test("os números do material alinham pelas casas do que mais tem, sem esconder 0,0037", async () => {
   show({ material: { ...glue, initial: "2.000000", consumed: "0.003700", remaining: "1.996300" } });

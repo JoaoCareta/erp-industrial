@@ -6,6 +6,7 @@ import erp.engineering.api.PublishedCut
 import erp.production.api.Consumption
 import erp.production.api.FinishedBalance
 import erp.production.api.MaterialShortage
+import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -20,6 +21,7 @@ import erp.production.domain.KitRecount
 import erp.production.domain.MaterialAvailability
 import erp.production.domain.MaterialNeed
 import erp.production.domain.OrderFilter
+import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.ReceiptRevision
@@ -37,6 +39,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
 import erp.shared.kernel.UnitCost
+import erp.stock.api.KitBalance
 import erp.stock.api.Separation
 import erp.stock.api.StockPart
 import erp.stock.api.WaitingReservation
@@ -294,6 +297,21 @@ class ProductionRulesTest {
             val refused = assertThrows<DomainError.Invalid> { ProductionOrder.lot(wrong) }
             assertEquals("Informe de 1 a 1000000 unidades na OS", refused.message)
         }
+    }
+
+    /** Auditoria de UI, item 90: 3 kits de 2 caixas e 1 base pedem 6 e 3 prontas; a falta é o que o disponível não cobre. */
+    @Test fun theKitLotAsksForItsFinishedProducts() {
+        val (crate, base) = listOf(id(), id())
+        val lines = listOf(OrderBundleLine(crate, "CX", "Caixa montada", 2), OrderBundleLine(base, "BS", "Base simples", 1))
+        val finished = mapOf(crate to KitBalance(opening = 5, produced = 0, sold = 0, reserved = 1))
+        assertEquals(
+            listOf(
+                MaterialAvailability(crate, "Caixa montada", "", q("6"), q("4"), q("2")),
+                MaterialAvailability(base, "Base simples", "", q("3"), Quantity.ZERO, q("3")),
+            ),
+            PartNeeds.products(lines, 3, finished),
+        )
+        assertEquals(q("0"), PartNeeds.products(lines.take(1), 2, finished).single().shortage)
     }
 
     /** Composição, 5.3: com 6 placas pintadas livres, a OS de 100 Vilas tem falta de 4 PL; o material sem saldo falta inteiro. */

@@ -1,4 +1,5 @@
 import { displayRounded } from "@erp/shared/format/quantity";
+import { unitOf } from "./order";
 
 /** As casas usadas de uma quantidade do servidor, sem os zeros à direita: `1.500` tem uma. */
 function places(quantity: string): number {
@@ -14,7 +15,7 @@ function places(quantity: string): number {
  */
 export function aligned(quantities: (string | null | undefined)[], unitCode: string) {
   const most = Math.max(0, ...quantities.map((quantity) => (quantity ? places(quantity) : 0)));
-  return (quantity: string) => displayRounded(quantity, most) + " " + unitCode;
+  return (quantity: string) => displayRounded(quantity, most) + " " + unitOf(quantity, unitCode);
 }
 
 /** A quantidade não é zero. */

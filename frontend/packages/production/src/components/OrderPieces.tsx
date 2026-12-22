@@ -4,6 +4,7 @@ import { stageName } from "@erp/shared/navigation/routes";
 import { keyed } from "@erp/shared/ui/keyed";
 import { orderNumber, piecesInLot } from "../domain/execution";
 import { perUnit, stepName, type Order } from "../domain/order";
+import { BundleSeparation } from "./BundleSeparation";
 
 /**
  * Roteiro impresso com coluna de assinatura por peça e a lista de peças da tela. O roteiro do produto vem depois das
@@ -51,6 +52,7 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
       </table>
       <section className="order-pieces" aria-label={lines + " e roteiro"}>
         <h2>{lines} e roteiro</h2>
+        <BundleSeparation order={order} />
         <ul>
           {pieces.map(({ key, item: piece }) => (
             <li key={key}>

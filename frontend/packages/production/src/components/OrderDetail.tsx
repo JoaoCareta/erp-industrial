@@ -166,6 +166,7 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
             key={"stage-" + order.status}
             order={order}
             started={hasReports(progress.value)}
+            lacking={shortages.items.length > 0}
             update={update}
           />
           {!order.partial && (

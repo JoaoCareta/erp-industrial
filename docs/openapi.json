@@ -4445,7 +4445,7 @@
     },
     "/api/units/{plant}/production-orders/materials": {
       "get": {
-        "summary": "Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. Exige orders.open na unidade inteira.",
+        "summary": "Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. No kit de produtos (ADR 0028), antes dos materiais vêm os produtos prontos que o lote leva, diante do disponível de acabados. Exige orders.open na unidade inteira.",
         "parameters": [
           {
             "name": "plant",
@@ -10261,7 +10261,8 @@
             "type": "string"
           },
           "unitCode": {
-            "type": "string"
+            "type": "string",
+            "description": "Código da unidade; vazio no produto do kit de produtos, contado em unidades."
           },
           "required": {
             "type": "string",

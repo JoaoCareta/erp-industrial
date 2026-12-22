@@ -58,24 +58,24 @@
 .kanban-lane[data-tone="done"] {
   --lane-color: var(--success-fill);
 }
-/* A etapa sem peças mostra só o nome e o zero, e a largura fica com as cheias. */
-.kanban-lane[data-empty] {
-  flex: 0 0 7.5rem;
-}
 .kanban-lane header {
   position: sticky;
   top: -0.55rem;
   z-index: 1;
   background: var(--panel-inset);
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 0.5rem;
   padding: 0.6rem 0.15rem 1rem;
 }
+/* A palavra não se parte: sem espaço, o número desce; só a palavra maior que a raia inteira quebra. */
 .kanban-lane h2 {
+  flex: 1 1 min-content;
+  min-width: 0;
   font-size: 1.06rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .kanban-lane header span {
   background: var(--field);
@@ -151,7 +151,17 @@
   border-radius: 0.4rem;
   background: var(--lane-color);
 }
+/* No computador, a etapa sem peças mostra só o nome e o zero, e a largura fica com as cheias. */
 @media (min-width: 40.01rem) {
+  .kanban-lane[data-empty] {
+    flex: none;
+    width: min-content;
+    min-width: 7.5rem;
+    max-width: 13rem;
+  }
+  .kanban-lane[data-empty] header {
+    flex-wrap: nowrap;
+  }
   .lane-empty {
     display: none;
   }
@@ -237,6 +247,7 @@
 /* Cada "Consumo real de {material}" e o "Incluir material da OS" com espaço entre si: sem ele, os rótulos se encostam. */
 .consumption-fields label {
   margin-inline-end: 1.5rem;
+  vertical-align: top;
 }
 .work-amount input {
   width: 8rem;
@@ -372,8 +383,7 @@
     width: 100%;
     max-width: none;
   }
-  .kanban-lane,
-  .kanban-lane[data-empty] {
+  .kanban-lane {
     flex: 1 1 100%;
     min-height: 0;
     max-height: none;
@@ -449,6 +459,9 @@
   .task-clock button,
   .work-pending button {
     min-height: 3rem;
+  }
+  .work-order-link {
+    min-height: var(--control-height);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

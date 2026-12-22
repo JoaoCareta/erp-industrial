@@ -1,10 +1,12 @@
 package erp.production.domain
 
+import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
 import erp.production.api.StageReport
 import erp.production.domain.MaterialUse.Pieces
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.stock.api.KitBalance
 import erp.stock.api.ReservationLine
 import erp.stock.api.StageTarget
 import erp.stock.api.StockNeed
@@ -140,6 +142,13 @@ object PartNeeds {
     /** O alvo da entrada na etapa [stage]: só ela, quando a rota a tem. */
     fun at(stage: String?): (List<RouteStep>) -> List<StageTarget> =
         { route -> listOfNotNull(StockParts.target(route, stage)?.let { StageTarget(stage, it) }) }
+
+    /** Os produtos prontos que o lote da OS de kit de produtos leva (ADR 0028), diante do disponível de acabados [finished]. */
+    fun products(lines: List<OrderBundleLine>, kits: Int, finished: Map<UUID, KitBalance>): List<MaterialAvailability> = lines.map { line ->
+        val required = Quantity.of((line.perBundle.toLong() * kits).toBigDecimal())
+        val free = Quantity.of((finished[line.productId]?.available ?: 0).toBigDecimal())
+        MaterialAvailability(line.productId, line.name, "", required, free, MaterialNeed.uncovered(required, free))
+    }
 
     /**
      * Os materiais que a liberação reserva, já líquidos: o necessário menos o que as [parts] recebidas nela deixam de usar

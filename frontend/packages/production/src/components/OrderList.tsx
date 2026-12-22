@@ -158,6 +158,7 @@ export function OrderList() {
   const pending = hasPendingCommand(useCommandKey("production.create"));
   const [view, setView] = useState(openingListView(usePreviousRoute()?.page === "order"));
   const search = useDebounced(view.search.trim());
+  const field = useRef<HTMLInputElement>(null);
   const show = (next: ListView) => {
     setView(next);
     keepListView(next);
@@ -184,6 +185,7 @@ export function OrderList() {
         <label className="order-search">
           Buscar por OS ou produto
           <input
+            ref={field}
             type="search"
             autoComplete="off"
             maxLength={SEARCH_MAX}
@@ -191,7 +193,15 @@ export function OrderList() {
             onChange={(e) => show({ ...view, search: e.target.value })}
           />
         </label>
-        <OrderPage key={view.status} status={view.status} search={search} clear={() => show({ ...view, search: "" })} />
+        <OrderPage
+          key={view.status}
+          status={view.status}
+          search={search}
+          clear={() => {
+            show({ ...view, search: "" });
+            field.current?.focus();
+          }}
+        />
       </div>
     </div>
   );

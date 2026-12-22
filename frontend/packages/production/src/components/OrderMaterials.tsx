@@ -27,33 +27,26 @@ function availableCells(required: string, unitCode: string, known: MaterialAvail
   const rest = known
     ? [text(known.available), <Short key="short" quantity={known.shortage} text={text(known.shortage)} />]
     : [UNKNOWN, UNKNOWN];
-  return { text, cells: [text(required), ...rest] };
+  return { cells: [text(required), ...rest], spared: known?.spared && some(known.spared) ? text(known.spared) : "" };
 }
-
-/** O que o estoque de peças já cobre: sem dizer, o necessário menos o disponível não dá a falta. */
-const sparedAccount = (known: MaterialAvailability | undefined, text: (quantity: string) => string) =>
-  known?.spared && some(known.spared)
-    ? [["Poupado pelas peças do estoque", text(known.spared)] satisfies [string, string]]
-    : [];
 
 const plannedColumns = ["Necessário", "Disponível", "Falta"];
 
 /** Os materiais da ficha e do lote escolhidos na Nova OS, antes de criá-la. */
 export function PreviewMaterials({ rows }: Readonly<{ rows: MaterialAvailability[] }>) {
-  const lines = rows.map((m) => {
-    const { text, cells } = availableCells(m.required, m.unitCode, m);
-    return { id: m.materialId, name: m.name, cells, account: sparedAccount(m, text) };
-  });
+  const lines = rows.map((m) => ({
+    ...{ id: m.materialId, name: m.name, unitCode: m.unitCode, account: [] },
+    ...availableCells(m.required, m.unitCode, m),
+  }));
   return <MaterialTable columns={plannedColumns} lines={lines} />;
 }
 
 function plannedLine(order: Order, m: OrderMaterial, known: MaterialAvailability | undefined): MaterialLine {
-  const { text, cells } = availableCells(m.required, m.unitCode, known);
-  const account: [string, string][] = [
-    ["Por " + perUnit(order), displayQuantity(m.perKit, m.unitCode)],
-    ...sparedAccount(known, text),
-  ];
-  return { id: m.materialId, name: m.name, cells, account, note: cutRounding(order, m) };
+  return {
+    ...{ id: m.materialId, name: m.name, unitCode: m.unitCode, note: cutRounding(order, m) },
+    ...availableCells(m.required, m.unitCode, known),
+    account: [["Por " + perUnit(order), displayQuantity(m.perKit, m.unitCode)]],
+  };
 }
 
 function Planned({ order, rows }: Readonly<{ order: Order; rows: Availability }>) {

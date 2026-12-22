@@ -88,9 +88,12 @@ export const releasedShortages = (
     available: Array.isArray(rows) ? rows.find((r) => r.materialId === s.materialId)?.available : undefined,
   }));
 
+/** A unidade de uma quantidade; o produto do kit na prévia da Nova OS vem sem código e se conta em unidades. */
+export const unitOf = (quantity: string, unitCode: string) => unitCode || lotUnit({ quantity: Number(quantity) });
+
 /** "4 PL de Placa branca pintada, 100 CX de Caixa". */
 export const shortageText = (items: MaterialShortage[]) =>
-  items.map((m) => displayQuantity(m.quantity, m.unitCode) + " de " + m.name).join(", ");
+  items.map((m) => displayQuantity(m.quantity, unitOf(m.quantity, m.unitCode)) + " de " + m.name).join(", ");
 
 /** Unidade do lote: o intermediário produzido ou unidades (também na visão parcial do setor); no singular para 1. */
 export function lotUnit(order: { output?: { unitCode: string } | null; partial?: boolean; quantity?: number }) {
@@ -252,6 +255,19 @@ export function closureLosses(rows: { materialId: string; loss: string }[]): Con
     if (/[1-9]/.test(quantity)) losses.push({ materialId, quantity });
   }
   return losses;
+}
+
+/**
+ * O saldo de cada material que a perda digitada deixa negativo: o disponível ([rows]) mais a sobra da OS, que volta ao livre,
+ * menos a perda. A perda vazia ou fora do formato não avisa.
+ */
+export function closureNegatives(lines: ClosureRow[], rows: MaterialAvailability[]) {
+  return lines.flatMap(({ materialId, name, unitCode, leftover, loss }) => {
+    const [typed, free] = [parseDecimal(loss), rows.find((row) => row.materialId === materialId)?.available];
+    if (!typed || !free || !/[1-9]/.test(typed)) return [];
+    const balance = quantityDifference(free, quantityDifference(typed, leftover));
+    return balance.startsWith("-") ? [{ materialId, name, balance: displayQuantity(balance, unitCode) }] : [];
+  });
 }
 
 /**

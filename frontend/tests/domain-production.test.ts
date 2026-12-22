@@ -26,7 +26,7 @@ import {
   splitReport,
 } from "../packages/production/src/domain/excess";
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
-import { finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
+import { chosenLane, finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
 import {
   clockLine,
   idleStep,
@@ -400,6 +400,30 @@ describe("kanban", () => {
     expect(lanesFor([order])[1].cards).toEqual([{ order, piece, step: started, finished: false }]);
     const ended = { ...piece, steps: [piece.steps[0], { ...started, starts: [] }] };
     expect(lanesFor([{ ...order, pieces: [ended] }])[1].cards).toEqual([]);
+  });
+
+  /** Validação da auditoria de UI: "pintura" e "Pintura" gravadas em fichas diferentes são uma raia só. */
+  test("etapas que só diferem na maiúscula ficam na mesma raia, com o nome gravado em cada cartão", () => {
+    const piece = (pieceIndex: number, names: string[], product?: boolean) => ({
+      ...{ pieceIndex, name: "P" + pieceIndex, total: "4", product },
+      steps: names.map((name, i) => step(i, name, "0", "4")),
+    });
+    const lower: Execution = { ...execution, orderId: "o1", pieces: [piece(0, ["corte", "pintura"])] };
+    const upper: Execution = {
+      ...{ ...execution, orderId: "o2" },
+      pieces: [piece(0, ["Corte", "Pintura", "Montagem"]), piece(1, ["PINTURA"], true)],
+    };
+    const lanes = lanesFor([lower, upper]);
+    expect(lanes.map((lane) => stageLabel(lane.name, lane.product))).toEqual([
+      ...["Corte", "Pintura", "Montagem", "PINTURA (produto)", "Concluído"],
+    ]);
+    expect(lanes[1].cards.map((card) => card.order.orderId + " " + card.step.name)).toEqual([
+      "o1 pintura",
+      "o2 Pintura",
+    ]);
+    for (const stage of ["pintura", "Pintura", "PINTURA"]) expect(chosenLane(lanes, stage)).toBe("pintura");
+    expect(chosenLane(lanes, "#product:pintura")).toBe("#product:PINTURA");
+    expect([chosenLane(lanes, ""), chosenLane(lanes, "Lixa")]).toEqual(["", "Lixa"]);
   });
 
   test("chave da raia", () => {

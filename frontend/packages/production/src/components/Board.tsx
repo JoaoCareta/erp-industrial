@@ -3,7 +3,7 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
-import { laneKey, lanesFor, stageLabel, type Lane, type WorkTarget } from "../domain/kanban";
+import { chosenLane, laneKey, lanesFor, stageLabel, type Lane, type WorkTarget } from "../domain/kanban";
 import { ProductionError } from "./common";
 import { isCard, WorkCard } from "./WorkCard";
 import { RefreshButton } from "@erp/shared/ui/RefreshButton";
@@ -122,11 +122,12 @@ function BoardContent(
   if (orders === null) return <StatusLine>Carregando quadro…</StatusLine>;
   if (orders === "error") return <ProductionError retry={reload} part="o quadro de produção" />;
   if (!orders.length) return <p className="order-empty">Nenhuma OS liberada nesta unidade.</p>;
-  const phone = phoneLane(lanes, props.stage, props.left);
+  const stage = chosenLane(lanes, props.stage);
+  const phone = phoneLane(lanes, stage, props.left);
   return (
     <>
-      <Filters {...props} orders={orders} phone={phone} />
-      <Lanes lanes={lanes} stage={props.stage} phone={phone} select={props.select} left={props.left} />
+      <Filters {...props} orders={orders} stage={stage} phone={phone} />
+      <Lanes lanes={lanes} stage={stage} phone={phone} select={props.select} left={props.left} />
     </>
   );
 }

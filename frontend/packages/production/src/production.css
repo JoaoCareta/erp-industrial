@@ -140,8 +140,7 @@
 .order-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  grid-template-areas: "stage materials" "pieces materials";
+  grid-template-areas: "stage pieces" "materials materials";
   gap: 1.25rem;
   align-items: start;
 }
@@ -161,8 +160,8 @@
   margin-top: 1rem;
 }
 .order-columns:has(.finished-kits) {
-  grid-template-areas: "stage materials" "finished materials" "pieces materials";
-  grid-template-rows: auto auto 1fr;
+  grid-template-areas: "stage pieces" "finished pieces" "materials materials";
+  grid-template-rows: auto 1fr;
 }
 .order-columns > .finished-kits {
   grid-area: finished;
@@ -173,10 +172,16 @@
 .order-pieces {
   grid-area: pieces;
 }
-/* A etapa não tem a área das peças: sem ela, os apontamentos ficam logo abaixo. */
+/* A etapa não tem a área das peças: os materiais ficam ao lado, com a parte maior, que a tabela precisa. */
 .work-detail .order-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   grid-template-areas: "stage materials";
-  grid-template-rows: none;
+}
+@media (max-width: 79.99rem) {
+  .work-detail .order-columns {
+    grid-template-columns: 1fr;
+    grid-template-areas: "stage" "materials";
+  }
 }
 /* Os apontamentos: uma faixa inteira depois das outras seções, nunca a área das peças. */
 .order-columns > .order-reports {
@@ -214,8 +219,14 @@ fieldset.order-confirm {
 .order-confirm p {
   margin-bottom: 0.85rem;
 }
-.order-confirm button + .row {
-  margin-top: 0.65rem;
+.order-confirm > .entry-field + .row {
+  margin-top: 0.85rem;
+}
+.bundle-separation {
+  margin-bottom: 1rem;
+}
+.bundle-separation p {
+  margin: 0;
 }
 .order-pieces li > span {
   color: var(--muted);
@@ -302,8 +313,19 @@ fieldset.order-confirm {
   margin-top: 1.25rem;
 }
 /* O número não se separa da unidade ("0,04 C-L"). */
+.material-table :is(td, th) {
+  padding-inline: 0.4rem;
+}
+.material-table td:first-child {
+  min-width: 7rem;
+}
 .material-table td:not(:first-child, [colspan]) {
   white-space: nowrap;
+}
+.material-table [data-long-unit] td:not(:first-child) {
+  min-width: 7rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .order-new .order-form {
   align-items: flex-start;
@@ -377,11 +399,7 @@ fieldset.order-confirm {
   }
   .order-columns {
     grid-template-areas: "stage" "materials" "pieces";
-    grid-template-rows: none;
     gap: 1rem;
-  }
-  .work-detail .order-columns {
-    grid-template-areas: "stage" "materials";
   }
   .order-columns:has(.finished-kits) {
     grid-template-areas: "stage" "finished" "materials" "pieces";
@@ -398,6 +416,14 @@ fieldset.order-confirm {
 @media (min-width: 34.01rem) and (max-width: 48rem) {
   .work-history :is(td, th) {
     padding-inline: 0.35rem;
+  }
+  /* A OS encerrada tem quatro números por material. */
+  .material-table td {
+    padding-inline: 0.35rem;
+    font-size: 0.9375rem;
+  }
+  .material-table td:first-child {
+    min-width: 6rem;
   }
 }
 /* O corte é o das tabelas em lista (.shift-table). */

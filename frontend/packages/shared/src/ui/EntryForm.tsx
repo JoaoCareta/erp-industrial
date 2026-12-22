@@ -233,7 +233,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
       )}
       {hint && <output>{hint}</output>}
       <button ref={button} type="submit" disabled={disabled(props, values, command)}>
-        {pending ? "Reenviar " + label.toLowerCase() : label}
+        {pending && !busy ? "Reenviar " + label.toLowerCase() : label}
       </button>
       {action.visible(message.text) && <StatusLine refusal={message.refusal}>{message.text}</StatusLine>}
     </form>

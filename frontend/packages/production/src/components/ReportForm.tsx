@@ -83,9 +83,14 @@ function useConsumption(props: Readonly<Props>, counts: ReportCounts | null) {
   };
 }
 
-/** O que o envio recusou, todos os campos de uma vez, até a pessoa mudar qualquer um; o foco vai ao primeiro. */
-function useRefusals() {
-  const [tried, setTried] = useState(false);
+/**
+ * O que o envio recusou, todos os campos de uma vez, até a pessoa mudar qualquer um ou iniciar a etapa ([started]); o foco vai
+ * ao primeiro.
+ */
+function useRefusals(started: boolean) {
+  const [triedWith, setTriedWith] = useState<boolean | null>(null);
+  const tried = triedWith === started;
+  const setTried = (refused: boolean) => setTriedWith(refused ? started : null);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (tried) form.current?.querySelector<HTMLElement>(FIRST_REFUSED)?.focus();
@@ -119,7 +124,7 @@ export function ReportForm(props: Readonly<Props>) {
   const { piece, step, subproduct, started, save } = props;
   const [typedCounts, setTypedCounts] = useState({ pieces: "", losses: "" });
   const typed = useTypedTime(started);
-  const { tried, setTried, form } = useRefusals();
+  const { tried, setTried, form } = useRefusals(started);
   /** A pergunta do consumo acima do dobro do previsto já feita: enviar de novo, sem mudar nada, confirma. */
   const [asked, setAsked] = useState("");
   const [choice, setChoice] = useState<ExcessTo | null>(null);

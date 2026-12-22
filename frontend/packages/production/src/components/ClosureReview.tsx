@@ -12,8 +12,10 @@ import {
   closureDefaults,
   closureLeftover,
   closureLosses,
+  closureNegatives,
   type ClosureRow,
   type ConsumptionSummary,
+  type MaterialAvailability,
   type Order,
 } from "../domain/order";
 
@@ -121,6 +123,17 @@ function OutputCost(props: Readonly<Parameters<typeof ClosureCostField>[0] & { c
   return <p>O ERP calcula e grava o custo apurado desta OS ao encerrar.</p>;
 }
 
+/** A perda maior que o estoque é aceita: a conferência só avisa, antes de confirmar, como o saldo vai ficar. */
+function NegativeNotice({ orderId, rows }: Readonly<{ orderId: string; rows: ClosureRow[] }>) {
+  const read = useRead<MaterialAvailability[]>(useApi(), productionPaths.materials(orderId));
+  const negatives = Array.isArray(read.value) ? closureNegatives(rows, read.value) : [];
+  return negatives.map(({ materialId, name, balance }) => (
+    <p key={materialId} role="status" className="field-refusal">
+      {`O estoque de ${name} vai ficar em ${balance}.`}
+    </p>
+  ));
+}
+
 /**
  * Encerrar OS (Economia): por material, o previsto, o já baixado, a sobra (a reserva restante menos a perda digitada, que volta ao livre) e a perda,
  * vazia quando não há. Só a perda maior que zero vai ao servidor, que a baixa antes de devolver a reserva. No intermediário,
@@ -160,6 +173,7 @@ export function ClosureReview({
           {losses}
         </p>
       )}
+      {!hidden && rows.length > 0 && <NegativeNotice orderId={order.id} rows={rows} />}
       {order.output && <OutputCost orderId={order.id} losses={losses} typed={typed} type={setTyped} costs={costs} />}
       <EntryForm
         command={"production.close:" + order.id}

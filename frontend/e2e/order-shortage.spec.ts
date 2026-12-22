@@ -61,13 +61,18 @@ test("liberar mesmo assim a OS de 200 Vilas reserva as 150 caixas e mostra a fal
   await page.getByRole("tab", { name: "Rascunhos", exact: true }).click();
   await page.getByRole("button", { name: new RegExp(orderNumber + "\\b") }).click();
   await expectApart(page, "Voltar para ordens", "Imprimir OS");
+  // Sem a escolha explícita, o servidor recusa dizendo o que falta, e a OS segue em rascunho.
+  const refused = await page.request.put(plant + "/production-orders/" + id + "/release", { headers });
+  expect(refused.status()).toBe(409);
+  expect((await refused.json()).error).toContain("Faltam " + missing);
+  await expect(page.getByRole("region", { name: "Faltam materiais" })).toContainText(missing);
   await button(page, "Liberar OS").click();
-  await button(page, "Confirmar liberação").click();
-  await expect(page.getByRole("alert")).toContainText("Faltam " + missing);
   await expect(page.getByText("Rascunho", { exact: true })).toBeVisible();
-  await expectApart(page, "Liberar mesmo assim", "Confirmar liberação");
+  // Com a falta conhecida, a tela só oferece o caminho que funciona.
+  await expectApart(page, "Liberar mesmo assim", "Cancelar");
+  await expect(button(page, "Confirmar liberação")).toHaveCount(0);
   await button(page, "Liberar mesmo assim").click();
-  await expectApart(page, "Confirmar liberação com falta", "Confirmar liberação");
+  await expectApart(page, "Confirmar liberação com falta", "Cancelar");
   await button(page, "Confirmar liberação com falta").click();
   await expect(page.getByText("Liberada", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Reserva com falta", exact: true })).toBeVisible();

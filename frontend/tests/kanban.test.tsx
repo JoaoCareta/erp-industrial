@@ -1181,7 +1181,7 @@ test("o aviso do excedente acima do lote some ao corrigir a quantidade", async (
 test("os rótulos do consumo real têm espaço entre si no cartão da etapa", () => {
   const css = readFileSync(resolve(__dirname, "../packages/production/src/kanban.css"), "utf8").replace(/\s+/g, " ");
   const reset = css.indexOf(".report-form label { margin: 0; }");
-  const spaced = css.indexOf(".consumption-fields label { margin-inline-end: 1.5rem; }");
+  const spaced = css.indexOf(".consumption-fields label { margin-inline-end: 1.5rem;");
   expect(reset).toBeGreaterThan(-1);
   expect(spaced).toBeGreaterThan(reset);
 });
@@ -1266,6 +1266,23 @@ test("Iniciar etapa mostra o tempo correndo, dispensa o tempo informado e o cart
   const running = runningOf(await screen.findByRole("button", { name: cut }));
   expect(running.textContent).toBe("Em andamento desde 08:12Bruno e Elisa");
   expect(running.querySelector("small")?.textContent).toBe("Bruno e Elisa");
+});
+
+test("Iniciar etapa tira a recusa do envio anterior", async () => {
+  let work: object = unstarted;
+  portal((path) => {
+    if (path === board) return [work];
+    if (path !== execution) work = startedBy([{ since: startedAt, mine: true, id: "inicio-bruno" }]);
+    return work;
+  });
+  await click("Kanban");
+  await click(cut);
+  await screen.findByRole("button", { name: "Iniciar etapa" });
+  await click("Registrar apontamento");
+  expect(document.querySelectorAll(".field-error").length).toBeGreaterThan(0);
+  await click("Iniciar etapa");
+  expect(await screen.findByText("Em andamento")).toBeTruthy();
+  expect(document.querySelectorAll(".field-error")).toHaveLength(0);
 });
 
 test("o tempo correndo anda de minuto em minuto, e Cancelar início volta o Iniciar etapa e o tempo informado", async () => {
@@ -1403,7 +1420,10 @@ test("o apontamento de quem iniciou não leva o tempo e diz o tempo medido", asy
   await click(cut);
   await change("Peças concluídas", "60");
   await click("Registrar apontamento");
-  expect(await screen.findByText("Apontamento registrado. Tempo medido: 1 h 25.")).toBeTruthy();
+  const confirmed = await screen.findByText("Apontamento registrado. Tempo medido: 1 h 25.");
+  // O formulário saiu da tela com o foco: ele vai à confirmação, e não ao início da página.
+  expect(document.activeElement?.contains(confirmed)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
   expect(sent).toEqual({ pieceIndex: 0, stepIndex: 0, quantity: 60, consumption: [] });
   expect(await screen.findByRole("button", { name: "Iniciar etapa" })).toBeTruthy();
   expect(screen.getByText("Tempo medido: 1 h 25 · das 08:12 às 09:37")).toBeTruthy();
@@ -1627,6 +1647,28 @@ test("o apontamento estornado não oferece a correção; o sem tempo mostra o tr
 });
 
 const lane = (name: string) => screen.findByRole("region", { name });
+
+/** O endereço antigo filtra com qualquer grafia da etapa, e o cartão segue com o nome gravado nele. */
+test("o filtro do endereço vale para as duas grafias da etapa", async () => {
+  const other = structuredClone(afterCut);
+  other.orderId = "outra";
+  other.number = 2;
+  for (const step of other.pieces[0].steps) step.name = step.name.toLowerCase();
+  for (const stage of ["limpeza", "Limpeza"]) {
+    history.replaceState(null, "", "/?page=kanban&stage=" + stage);
+    portal(() => [afterCut, other]);
+    const cards = within(await lane("Limpeza")).getAllByRole("button");
+    expect(cards.map((card) => card.getAttribute("aria-label"))).toEqual([
+      "OS-0001 · Casinha Branca · Limpeza",
+      "OS-0002 · Casinha Branca · Limpeza",
+    ]);
+    expect(screen.queryByRole("region", { name: "Corte Laser" })).toBeNull();
+    const filter = screen.getByRole<HTMLSelectElement>("combobox", { name: "Filtrar por etapa" });
+    expect(filter.selectedOptions[0].textContent).toBe("Limpeza");
+    expect(within(filter).getAllByRole("option", { name: "Limpeza" })).toHaveLength(1);
+    cleanup();
+  }
+});
 
 /** Item 82: a raia vazia fica marcada (estreita no computador), e no celular aparece uma etapa por vez. */
 test("no celular a etapa que abre é a primeira com trabalho, e a escolha troca a etapa", async () => {

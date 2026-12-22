@@ -13,6 +13,7 @@ import { UsedMaterials } from "./MaterialTable";
 import { ReportArea } from "./ReportArea";
 import { StageClock } from "./StageClock";
 import { StageHistory } from "./StageHistory";
+import { focusOnMount } from "@erp/shared/ui/forms";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { StepTotals } from "./StepTotals";
 import { WorkHeader } from "./WorkHeader";
@@ -70,9 +71,14 @@ function StepSection({
   return (
     <section className="order-stage" aria-label="Etapa da peça">
       <StepTotals work={work} step={step} finished={!!target.finished} perKit={perKit} product={product} />
-      {notice && <StatusLine>{notice}</StatusLine>}
+      {/* O envio tira o formulário da tela, e o foco com ele: a mensagem do resultado o recebe. */}
+      {notice && (
+        <div ref={focusOnMount} tabIndex={-1}>
+          <StatusLine>{notice}</StatusLine>
+        </div>
+      )}
       {error && (
-        <p role="alert" className="field-refusal">
+        <p ref={focusOnMount} tabIndex={-1} role="alert" className="field-refusal">
           {error}
         </p>
       )}
