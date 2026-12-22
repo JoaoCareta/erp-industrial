@@ -2,6 +2,7 @@ import React, { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
+import { checkNotNull } from "./support/checkNotNull";
 import { ConfirmDialog } from "../packages/shared/src/ui/ConfirmDialog";
 
 const plant = {
@@ -100,6 +101,36 @@ test("formulário enviado ou fechado não conta como alteração pendente", asyn
     fireEvent.submit(screen.getByLabelText("Código").closest("form") as HTMLFormElement);
   });
   await click("Engenharia");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+/** Achado 2 do manual: a recusa do servidor não grava nada, então o digitado continua por salvar. */
+test("o cadastro recusado pelo servidor volta a contar como alteração pendente, e o aceito depois dele não", async () => {
+  serve();
+  let status = 409;
+  const answer = checkNotNull(vi.mocked(fetch).getMockImplementation());
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    if (init?.method === "POST" && status !== 200)
+      return new Response(JSON.stringify({ error: "Código já cadastrado" }), { status });
+    return answer(path, init);
+  });
+  await openEngineering();
+  await click("Novo produto");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
+  fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Vila" } });
+  const send = () =>
+    act(async () => {
+      fireEvent.submit(screen.getByLabelText("Código").closest("form") as HTMLFormElement);
+    });
+  await send();
+  expect(screen.getByRole("alert").textContent).toContain("Código já cadastrado");
+  await click("Equipe");
+  expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
+  await click("Continuar editando");
+  expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("MP-1");
+  status = 200;
+  await send();
+  await click("Equipe");
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 

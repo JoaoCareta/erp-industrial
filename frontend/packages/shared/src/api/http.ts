@@ -95,6 +95,25 @@ export function apiUrl(path: string): string {
   return url.pathname + url.search;
 }
 
+/**
+ * Quanto uma leitura espera pela resposta. Passa da maior espera que o servidor faz de propósito (os 25 s de `dashboard/changes`): a
+ * resposta retida no caminho vira falha, e a tela oferece "Tentar novamente" (achado 6 do manual). A gravação não tem limite: sem a
+ * resposta, a pessoa não saberia se o comando valeu.
+ */
+const READ_LIMIT_MS = 30_000;
+const TOO_LATE = "O servidor demorou a responder. Tente novamente.";
+
+/** Faz a leitura [read] com o limite de espera, somado ao cancelamento da tela ([screen]). */
+async function withinLimit<T>(read: (signal: AbortSignal) => Promise<T>, screen?: AbortSignal): Promise<T> {
+  const limit = AbortSignal.timeout(READ_LIMIT_MS);
+  try {
+    return await read(screen ? AbortSignal.any([screen, limit]) : limit);
+  } catch (error) {
+    if (limit.aborted && !screen?.aborted) throw new ApiError(Status.UNAVAILABLE, TOO_LATE);
+    throw error;
+  }
+}
+
 type Session = {
   token: () => Promise<string>;
   /** Chamado em 401 e 403: a sessão ou as permissões mudaram e o contexto deve ser relido. */
@@ -102,7 +121,7 @@ type Session = {
 };
 
 export function createHttpClient({ token, onAccessLost }: Session): ApiClient {
-  return async <T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> => {
+  async function send<T>(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     let credential: string;
     try {
       credential = await token();
@@ -127,7 +146,11 @@ export function createHttpClient({ token, onAccessLost }: Session): ApiClient {
     }
     const text = await response.text();
     return (text ? JSON.parse(text) : undefined) as T;
-  };
+  }
+  return <T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> =>
+    method === "GET"
+      ? withinLimit((limited) => send<T>(path, method, body, limited), signal)
+      : send<T>(path, method, body, signal);
 }
 
 /** Prefixa os caminhos com a unidade. */

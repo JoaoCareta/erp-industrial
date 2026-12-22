@@ -324,6 +324,33 @@ test("a mensagem do domínio vem só do corpo do contrato; o corpo padrão do se
   vi.restoreAllMocks();
 });
 
+/** Achado 6 do manual: a resposta que não chega vira falha depois do limite, e a tela oferece "Tentar novamente". */
+test("a leitura sem resposta falha no limite; a gravação e a leitura que a tela largou, não", async () => {
+  const limit = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(
+    (_, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+  );
+  const api = createHttpClient({ token: () => Promise.resolve("t"), onAccessLost: () => {} });
+  const late = api("x");
+  const { result } = renderHook(() => useRead(api, "y"));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(timeout).toHaveBeenCalledWith(30_000);
+  act(() => limit.abort(new DOMException("tempo", "TimeoutError")));
+  await expect(late).rejects.toMatchObject({
+    status: 503,
+    message: "O servidor demorou a responder. Tente novamente.",
+  });
+  await waitFor(() => expect(result.current.value).toBe("error"));
+  void api("z", "POST", {});
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  expect(fetch.mock.lastCall?.[1]?.signal).toBeUndefined();
+  vi.restoreAllMocks();
+});
+
 test("o pedido nunca sai de /api/ na própria origem", async () => {
   expect(apiUrl("units/a/sales?from=1..2")).toBe("/api/units/a/sales?from=1..2");
   for (const path of ["units/a/../../auth", "../x", "units/%2e%2e/x"]) expect(() => apiUrl(path)).toThrow(ApiError);
