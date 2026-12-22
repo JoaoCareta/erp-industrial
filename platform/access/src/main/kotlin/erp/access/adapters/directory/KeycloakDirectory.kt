@@ -95,10 +95,14 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         return response
     }
 
-    /** As mensagens da recusa do diretório, em minúsculas: a principal e a de cada campo; vazio quando não é JSON. */
+    /**
+     * As mensagens da recusa do diretório, em minúsculas: a principal, a de cada campo e o código da recusa da senha (`error`); vazio
+     * quando não é JSON.
+     */
     private fun reasons(body: String): String = try {
         val reply = json.readTree(body)
-        (listOf(reply) + reply.path("errors")).joinToString(" ") { it.path("errorMessage").asString("") }.lowercase()
+        val messages = (listOf(reply) + reply.path("errors")).map { it.path("errorMessage").asString("") }
+        (messages + reply.path("error").asString("")).joinToString(" ").lowercase()
     } catch (_: JacksonException) {
         ""
     }
@@ -197,13 +201,13 @@ private const val UNAVAILABLE = "Diretório de identidades indisponível"
 private fun unavailable(): Nothing = throw DomainError.Unavailable(UNAVAILABLE)
 
 /**
- * Status fora dos aceitos: 400 é cadastro recusado; 409, login ou e-mail em uso, dizendo qual quando as [reasons] do
+ * Status fora dos aceitos: 400 é cadastro recusado, dizendo que a senha é repetida quando as [reasons] citam o histórico; 409, login ou e-mail em uso, dizendo qual quando as [reasons] do
  * diretório ("User exists with same email", "usernameExistsMessage") citam um só dos dois; o resto, diretório indisponível.
  */
 private fun refusal(status: Int, reasons: String): DomainError = REFUSALS[status]?.invoke(reasons) ?: DomainError.Unavailable(UNAVAILABLE)
 
 private val REFUSALS: Map<Int, (String) -> DomainError> = mapOf(
-    HTTP_BAD_REQUEST to { _ -> identityRefused() },
+    HTTP_BAD_REQUEST to { reasons -> identityRefused(reasons) },
     HTTP_CONFLICT to { reasons -> identityTaken(reasons) },
 )
 
