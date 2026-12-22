@@ -45,6 +45,9 @@ internal const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_s
 private const val BALANCE = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
 internal const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
 
+/** A situação do lote em SQL, a mesma de `ExternalLot.state`. */
+private const val STATE = "case when $PENDING=0 then 'closed' when $DELIVERED>0 then 'partial' else 'open' end"
+
 /** A coluna do dia que o período conta; o lote ainda não liberado não tem o da liberação e fica fora dele. */
 internal val LotPeriod.column get() = when (by) {
     PeriodOf.RELEASE -> "s.release_date"
@@ -73,6 +76,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             .and(Search.like(LABEL), query.search?.let(Search::contains))
             .andAll("s.partner in (${spellings.orEmpty().joinToString(",") { "?" }})", spellings)
             .andAll("${query.period.column} between ? and ?", listOf(query.period.from, query.period.until))
+            .andAll("$STATE in (${query.states.orEmpty().joinToString(",") { "?" }})", query.states?.map { it.key })
             .andAll("(s.shipped,s.plant_lot_number)<(?,?)", after)
             .page(NEWEST, Page.SIZE + 1)
         return Page.of(shipments(plant, sql, *args)) { listOf(it.date, it.lotNumber) }

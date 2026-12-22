@@ -108,7 +108,7 @@ class TeamAdministrationService(
     fun deleteSector(actor: Actor, plant: PlantId, id: String) {
         gate.lockedGroup(actor, plant)
         if (id !in gate.sectorIds(plant)) notFound("Setor não encontrado")
-        requireSectorUnused(teams.sectorInUse(plant, id))
+        requireSectorUnused(teams.sectorUsage(plant)[id])
         teams.removeSector(plant, id)
         gate.done(actor, AuditAction.SECTOR_REMOVE, plant, id)
     }

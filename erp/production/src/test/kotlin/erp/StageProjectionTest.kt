@@ -120,7 +120,7 @@ class StageProjectionTest {
         ),
         listOf(OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", q("1"), q("6"))),
         closureReason = "Concluída", output = output, status = OrderStatus.CLOSED,
-        shortages = listOf(MaterialShortage(UUID.randomUUID(), "MDF", "pl", q("2"))),
+        shortages = listOf(MaterialShortage(UUID.randomUUID(), "MDF", "pl", q("2"))), checked = 4,
     )
 
     @Test fun sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut() {
@@ -134,6 +134,7 @@ class StageProjectionTest {
                 output = null,
                 partial = true,
                 shortages = emptyList(),
+                checked = null,
             ),
             painter.order(order),
         )
@@ -285,6 +286,7 @@ class StageProjectionTest {
         val board = ProductionView.BOARD.projection(packing, packer, packer)
         assertEquals(
             withProduct.copy(
+                checked = null,
                 pieces = emptyList(),
                 materials = emptyList(),
                 closureReason = null,

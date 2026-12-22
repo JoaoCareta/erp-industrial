@@ -197,6 +197,16 @@ class PartnerStatementFlowTest @Autowired constructor(
         assertEquals(listOf(10, 50), quantities("partner=Dobra Fácil&by=dispatch&until=2026-12-01"))
         assertEquals(listOf(20, 5, 10, 50, 10), quantities("after=2999-01-01~1"))
         assertTrue(quantities("partner=Oficina Nova").isEmpty())
+        // Auditoria de UI: cada lote diz a situação, e o filtro aceita uma ou várias, junto dos outros e do cursor.
+        val states = get(root)["items"].values().map { it["state"].stringValue() }
+        assertEquals(listOf("open", "closed", "partial", "closed", "partial"), states)
+        assertEquals(listOf(20, 5, 10, 50, 10), quantities("state="))
+        assertEquals(listOf(20), quantities("state=open"))
+        assertEquals(listOf(5, 50), quantities("state=closed"))
+        assertEquals(listOf(20, 10, 10), quantities("state=open,partial"))
+        assertEquals(listOf(10), quantities("state=open,partial&partner=dobra facil&by=dispatch&from=2026-12-01"))
+        assertEquals(listOf(10), quantities("state=partial&after=2026-12-01~1"))
+        assertEquals("Situação do lote inválida.", get("$root?state=open,aberto", 400)["error"].stringValue())
         for (path in listOf("$root/statement?", "$root?")) {
             val inverted = get("${path}from=2026-12-02&until=2026-12-01", 400)["error"].stringValue()
             assertEquals("A data inicial não pode ser posterior à data final.", inverted)
@@ -211,10 +221,11 @@ class PartnerStatementFlowTest @Autowired constructor(
 
     @Test fun theTotalCoversMoreLotsThanOnePage() {
         repeat(101) { legacy("Oficina Anterior", "2026-11-10", 1) }
-        assertEquals(listOf(101L, 101L, 0L, 0L, 101L), statement("by=dispatch").partner("Oficina Anterior")["pieces"].moved())
-        val first = get("$root?partner=Oficina Anterior")
+        returned(legacy("Oficina Anterior", "2026-11-11", 1), "2026-11-12", 1, 0)
+        assertEquals(listOf(102L, 102L, 1L, 0L, 101L), statement("by=dispatch").partner("Oficina Anterior")["pieces"].moved())
+        val first = get("$root?partner=Oficina Anterior&state=open")
         assertEquals(100, first["items"].size())
-        val next = get("$root?partner=Oficina Anterior&after=${first["next"].stringValue()}")
+        val next = get("$root?partner=Oficina Anterior&state=open&after=${first["next"].stringValue()}")
         assertEquals(1, next["items"].size())
         assertTrue(next["next"].isNull)
     }

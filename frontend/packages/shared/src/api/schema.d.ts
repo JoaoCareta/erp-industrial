@@ -67,6 +67,12 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Só o que esta conta fez (o id da pessoa); a conta de fora do grupo não traz linha */
+                    person?: string;
+                    /** @description Primeiro dia, no fuso da fábrica */
+                    from?: string;
+                    /** @description Último dia, inclusive, no fuso da fábrica */
+                    until?: string;
                     /** @description Valor de next da página anterior */
                     before?: number;
                 };
@@ -86,6 +92,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["AuditPage"];
                     };
+                };
+                /** @description Pessoa, período ou página inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -1744,6 +1757,10 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Só as OS nesta situação; sem ele, todas */
+                    status?: "draft" | "released" | "closed";
+                    /** @description Número da OS, com ou sem OS- e zeros, ou parte do nome ou do código do produto, sem diferenciar caixa nem acento */
+                    q?: string;
                     /** @description Valor de next da página anterior */
                     after?: string;
                 };
@@ -1763,6 +1780,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ProductionOrderPage"];
                     };
+                };
+                /** @description Situação, busca ou página inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -2114,7 +2138,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar produtos acabados disponíveis para consulta com stock.read */
+        /** Listar produtos acabados disponíveis para consulta com stock.read, cada um com o saldo na fábrica */
         get: {
             parameters: {
                 query?: never;
@@ -2132,7 +2156,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["StockItemReference"][];
+                        "application/json": components["schemas"]["InventoryListedProduct"][];
                     };
                 };
                 /** @description Credencial inválida */
@@ -2233,7 +2257,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar materiais disponíveis e materiais com histórico nesta unidade */
+        /** Listar materiais disponíveis e materiais com histórico nesta unidade, cada um com o saldo na fábrica */
         get: {
             parameters: {
                 query?: never;
@@ -6956,6 +6980,8 @@ export interface paths {
                     from?: string;
                     /** @description Data final */
                     until?: string;
+                    /** @description Só as compras válidas ou só as estornadas; sem ele, todas */
+                    state?: "valid" | "reversed";
                     /** @description Valor de next da página anterior */
                     after?: string;
                 };
@@ -7431,6 +7457,8 @@ export interface paths {
                     from?: string;
                     /** @description Data final; sem ela, até o último lote */
                     until?: string;
+                    /** @description Só os lotes nestas situações, separadas por vírgula (open,partial traz tudo o que ainda tem pendente); sem ele, todos */
+                    state?: ("open" | "partial" | "closed")[];
                     /** @description Valor de next da página anterior */
                     after?: string;
                 };
@@ -12032,11 +12060,34 @@ export interface components {
             /** Format: date-time */
             lastAt: string | null;
         };
+        /** @description Setor do diretório com o que impede a exclusão dele */
+        DirectorySectorInUse: components["schemas"]["DirectorySector"] & {
+            usage: components["schemas"]["SectorUsage"];
+        };
+        /** @description Onde o setor está em uso: com qualquer contagem acima de zero (inUse), a exclusão é recusada */
+        SectorUsage: {
+            /**
+             * Format: int32
+             * @description Equipes do setor
+             */
+            teams: number;
+            /**
+             * Format: int32
+             * @description Pessoas com regra de acesso própria no setor
+             */
+            people: number;
+            /**
+             * Format: int32
+             * @description Vínculos antigos de pessoas com o setor, de antes das equipes
+             */
+            links: number;
+            inUse: boolean;
+        };
         DirectoryView: {
             capabilities: components["schemas"]["Capability"][];
             teams: components["schemas"]["DirectoryTeam"][];
             profiles: components["schemas"]["DirectoryProfile"][];
-            sectors: components["schemas"]["DirectorySector"][];
+            sectors: components["schemas"]["DirectorySectorInUse"][];
             modules: components["schemas"]["PermissionModule"][];
         };
         /** @description Linha da lista de pessoas; a ficha completa vem de people/{id} */
@@ -12544,6 +12595,11 @@ export interface components {
             releasedAt: string | null;
             materials: components["schemas"]["OrderMaterial"][];
             pieces: components["schemas"]["OrderPiece"][];
+            /**
+             * Format: int64
+             * @description Unidades do lote já conferidas (o andamento é checked de quantity); no subproduto, as aprovadas e as perdidas, que com excedente passam do lote. Só na lista das OS e só para quem vê a OS inteira; ausente nas outras respostas.
+             */
+            checked?: number;
             /** Format: date-time */
             closedAt?: string | null;
             closureReason?: string | null;
@@ -12590,6 +12646,11 @@ export interface components {
             name: string;
         };
         InventoryMaterial: components["schemas"]["StockMaterial"] & {
+            physical: components["schemas"]["StockQuantity"];
+            reserved: components["schemas"]["StockQuantity"];
+            available: components["schemas"]["StockQuantity"];
+            /** @description Falso: o material nunca teve lançamento nesta fábrica (sem inventário inicial nem entrada), e o zero não é saldo contado. */
+            opened: boolean;
             /** @enum {string} */
             category: "raw" | "subproduct";
             /** @description Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem. */
@@ -12681,6 +12742,18 @@ export interface components {
              * @enum {string}
              */
             kind: "subproduct" | "part" | "product" | "bundle";
+        };
+        /** @description Produto da lista do estoque com o mesmo saldo de stock/products/{productId}; opened falso: sem inventário inicial nesta fábrica. */
+        InventoryListedProduct: components["schemas"]["StockItemReference"] & components["schemas"]["KitBalance"] & {
+            /** Format: int64 */
+            physical: number;
+            /**
+             * Format: int64
+             * @description Reservado para vendas
+             */
+            reserved: number;
+            /** @description Falso: sem inventário inicial */
+            opened: boolean;
         };
         InventoryProductBalance: components["schemas"]["KitBalance"] & {
             /** @description Subprodutos utilizados na versão publicada mais recente do produto. */
@@ -13407,6 +13480,11 @@ export interface components {
             /** Format: date */
             releasedOn?: string | null;
             releaseOnCompletion?: boolean;
+            /**
+             * @description closed: sem pendente; partial: voltou parte e ainda há pendente; open: nada voltou
+             * @enum {string}
+             */
+            state: "open" | "partial" | "closed";
         };
         PartMoveInput: {
             /** @enum {string} */

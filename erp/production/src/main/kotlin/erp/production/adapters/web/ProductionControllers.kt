@@ -11,7 +11,6 @@ import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.Execution
 import erp.production.api.OrderView
-import erp.production.application.BoardPreview
 import erp.production.application.Correction
 import erp.production.application.ExecutionService
 import erp.production.application.OrderLifecycle
@@ -24,13 +23,13 @@ import erp.production.application.RecountRequest
 import erp.production.application.RecountService
 import erp.production.application.StageReportEntry
 import erp.production.domain.ClosureEstimate
+import erp.production.domain.OrderFilter
 import erp.production.domain.RecountState
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
-import erp.shared.kernel.forbidden
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
 import erp.shared.web.positiveDecimal
@@ -119,8 +118,12 @@ class ProductionOrderController(
 
     @ScopedProjection
     @GetMapping
-    fun list(@PathVariable plant: String, @RequestParam(required = false) after: String?): Page<OrderView> =
-        visibility.orders(currentActor(), PlantId(plant), after)
+    fun list(
+        @PathVariable plant: String,
+        @RequestParam(required = false) status: String?,
+        @RequestParam(required = false) q: String?,
+        @RequestParam(required = false) after: String?,
+    ): Page<OrderView> = visibility.orders(currentActor(), PlantId(plant), OrderFilter.of(status, q), after)
 
     @ScopedProjection
     @GetMapping("/{id}")
@@ -218,15 +221,6 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
         @PathVariable requestId: UUID,
         @RequestBody input: ReportReversal,
     ): Execution = visibility.reverse(currentActor(), PlantId(plant), id, requestId, input.reportId)
-}
-
-/** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */
-@RestController
-@UnitRoutes(UnitModule.ADMINISTRATION)
-class BoardPreviewController(private val visibility: ProductionVisibility) {
-    @ScopedProjection
-    @GetMapping("/api/units/{plant}/user-administration/people/{id}/preview")
-    fun preview(@PathVariable plant: String, @PathVariable id: UUID): BoardPreview = visibility.preview(currentActor(), PlantId(plant), id)
 }
 
 @RestController

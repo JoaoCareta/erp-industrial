@@ -16,6 +16,7 @@ import erp.purchasing.domain.MaterialPrice
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
 import erp.purchasing.domain.PurchaseOrder
+import erp.purchasing.domain.PurchaseState
 import erp.purchasing.domain.PurchaseSummary
 import erp.shared.kernel.Actor
 import erp.shared.kernel.BusinessDate
@@ -43,6 +44,7 @@ data class PurchaseQuery(
     val supplier: String? = null,
     val from: LocalDate? = null,
     val until: LocalDate? = null,
+    val state: PurchaseState? = null,
 )
 
 interface PurchaseRepository {

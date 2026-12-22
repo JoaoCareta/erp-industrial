@@ -19,6 +19,7 @@ import erp.production.domain.KitCheck
 import erp.production.domain.KitRecount
 import erp.production.domain.MaterialAvailability
 import erp.production.domain.MaterialNeed
+import erp.production.domain.OrderFilter
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.ReceiptRevision
@@ -747,5 +748,16 @@ class ProductionRulesTest {
         assertEquals("Material repetido no encerramento", repeated.message)
         val foreign = conflict { ClosureMaterials.of(order, listOf(Consumption(id(), q("1")))) }
         assertEquals("Material ausente na ficha da OS", foreign.message)
+    }
+
+    /** Auditoria de UI: a busca acha a OS pelo número como a pessoa o escreve; o que não é número só procura no produto. */
+    @Test fun theOrderFilterReadsTheNumberAndRefusesAnUnknownStatus() {
+        val numbers = listOf("OS-0007", "os 7", "OS0007", " 0007 ", "7").map { OrderFilter.of(null, it).number }
+        assertEquals(List(numbers.size) { 7L }, numbers)
+        for (text in listOf("Carrinho", "CAR-7", "7 rodas", "OS-", "9".repeat(30))) assertNull(OrderFilter.of(null, text).number, text)
+        assertEquals(OrderFilter(null, null), OrderFilter.of(null, "  "))
+        assertEquals(OrderStatus.entries, OrderStatus.entries.map { OrderFilter.of(it.key, null).status })
+        val unknown = assertThrows<DomainError.Invalid> { OrderFilter.of("open", null) }
+        assertEquals("Situação da OS inválida", unknown.message)
     }
 }

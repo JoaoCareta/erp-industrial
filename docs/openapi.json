@@ -29,6 +29,9 @@
         "summary": "Histórico de acessos e operações da unidade, do mais recente ao mais antigo, 50 por página",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "person", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só o que esta conta fez (o id da pessoa); a conta de fora do grupo não traz linha"},
+          {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Primeiro dia, no fuso da fábrica"},
+          {"name": "until", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Último dia, inclusive, no fuso da fábrica"},
           {"name": "before", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
@@ -36,6 +39,7 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuditPage"}}}
           },
+          "400": {"description": "Pessoa, período ou página inválida"},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"}
         }
@@ -831,6 +835,8 @@
               "type": "string"
             }
           },
+          {"name": "status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["draft", "released", "closed"]}, "description": "Só as OS nesta situação; sem ele, todas"},
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}, "description": "Número da OS, com ou sem OS- e zeros, ou parte do nome ou do código do produto, sem diferenciar caixa nem acento"},
           {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
@@ -842,6 +848,7 @@
               }
             }
           },
+          "400": {"description": "Situação, busca ou página inválida"},
           "401": {
             "description": "Credencial inválida"
           },
@@ -1070,10 +1077,10 @@
     },
     "/api/units/{plant}/stock/products": {
       "get": {
-        "summary": "Listar produtos acabados disponíveis para consulta com stock.read",
+        "summary": "Listar produtos acabados disponíveis para consulta com stock.read, cada um com o saldo na fábrica",
         "parameters": [{"name":"plant","in":"path","required":true,"schema":{"type":"string"}}],
         "responses": {
-          "200": {"description":"Produtos do grupo, incluindo contas históricas da unidade","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/StockItemReference"}}}}},
+          "200": {"description":"Produtos do grupo, incluindo contas históricas da unidade","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/InventoryListedProduct"}}}}},
           "401": {"description":"Credencial inválida"},
           "403": {"description":"Sem permissão de Estoque nesta unidade"}
         }
@@ -1097,7 +1104,7 @@
     },
     "/api/units/{plant}/stock/materials": {
       "get": {
-        "summary": "Listar materiais disponíveis e materiais com histórico nesta unidade",
+        "summary": "Listar materiais disponíveis e materiais com histórico nesta unidade, cada um com o saldo na fábrica",
         "parameters": [
           {
             "name": "plant",
@@ -5014,6 +5021,7 @@
           {"name": "supplier", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Trecho do fornecedor, sem diferenciar maiúsculas"},
           {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data inicial"},
           {"name": "until", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data final"},
+          {"name": "state", "in": "query", "required": false, "schema": {"type": "string", "enum": ["valid", "reversed"]}, "description": "Só as compras válidas ou só as estornadas; sem ele, todas"},
           {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
@@ -5336,6 +5344,7 @@
           {"name": "by", "in": "query", "required": false, "schema": {"type": "string", "enum": ["release", "dispatch"], "default": "dispatch"}, "description": "Dia que o período conta: liberação para pagamento ou envio ao terceiro"},
           {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data inicial; sem ela, desde o primeiro lote"},
           {"name": "until", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data final; sem ela, até o último lote"},
+          {"name": "state", "in": "query", "required": false, "style": "form", "explode": false, "schema": {"type": "array", "items": {"type": "string", "enum": ["open", "partial", "closed"]}}, "description": "Só os lotes nestas situações, separadas por vírgula (open,partial traz tudo o que ainda tem pendente); sem ele, todos"},
           {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
@@ -9272,13 +9281,31 @@
         },
         "required": ["id", "at", "actorName", "action", "target", "result", "reason", "ip", "occurrences", "lastAt"]
       },
+      "DirectorySectorInUse": {
+        "description": "Setor do diretório com o que impede a exclusão dele",
+        "allOf": [
+          {"$ref": "#/components/schemas/DirectorySector"},
+          {"type": "object", "required": ["usage"], "properties": {"usage": {"$ref": "#/components/schemas/SectorUsage"}}}
+        ]
+      },
+      "SectorUsage": {
+        "type": "object",
+        "description": "Onde o setor está em uso: com qualquer contagem acima de zero (inUse), a exclusão é recusada",
+        "properties": {
+          "teams": {"type": "integer", "format": "int32", "minimum": 0, "description": "Equipes do setor"},
+          "people": {"type": "integer", "format": "int32", "minimum": 0, "description": "Pessoas com regra de acesso própria no setor"},
+          "links": {"type": "integer", "format": "int32", "minimum": 0, "description": "Vínculos antigos de pessoas com o setor, de antes das equipes"},
+          "inUse": {"type": "boolean"}
+        },
+        "required": ["teams", "people", "links", "inUse"]
+      },
       "DirectoryView": {
         "type": "object",
         "properties": {
           "capabilities": {"type": "array", "items": {"$ref": "#/components/schemas/Capability"}},
           "teams": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryTeam"}},
           "profiles": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryProfile"}},
-          "sectors": {"type": "array", "items": {"$ref": "#/components/schemas/DirectorySector"}},
+          "sectors": {"type": "array", "items": {"$ref": "#/components/schemas/DirectorySectorInUse"}},
           "modules": {"type": "array", "items": {"$ref": "#/components/schemas/PermissionModule"}}
         },
         "required": ["capabilities", "teams", "profiles", "sectors", "modules"]
@@ -10495,6 +10522,12 @@
               "$ref": "#/components/schemas/OrderPiece"
             }
           },
+          "checked": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Unidades do lote já conferidas (o andamento é checked de quantity); no subproduto, as aprovadas e as perdidas, que com excedente passam do lote. Só na lista das OS e só para quem vê a OS inteira; ausente nas outras respostas."
+          },
           "closedAt": {
             "type": "string",
             "format": "date-time",
@@ -10614,7 +10647,11 @@
       "InventoryMaterial": {
         "allOf":[
           {"$ref":"#/components/schemas/StockMaterial"},
-          {"type":"object","required":["category","usedIn"],"properties":{
+          {"type":"object","required":["category","usedIn","physical","reserved","available","opened"],"properties":{
+            "physical":{"$ref":"#/components/schemas/StockQuantity"},
+            "reserved":{"$ref":"#/components/schemas/StockQuantity"},
+            "available":{"$ref":"#/components/schemas/StockQuantity"},
+            "opened":{"type":"boolean","description":"Falso: o material nunca teve lançamento nesta fábrica (sem inventário inicial nem entrada), e o zero não é saldo contado."},
             "category":{"type":"string","enum":["raw","subproduct"]},
             "usedIn":{"type":"array","description":"Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem.","items":{"$ref":"#/components/schemas/UsedIn"}}
           }}
@@ -10879,6 +10916,18 @@
           {"$ref":"#/components/schemas/StockItemReference"},
           {"type":"object","required":["kind"],"properties":{
             "kind":{"type":"string","enum":["subproduct","part","product","bundle"],"description":"A ficha que usa o material; bundle é a do kit de produtos."}
+          }}
+        ]
+      },
+      "InventoryListedProduct": {
+        "description":"Produto da lista do estoque com o mesmo saldo de stock/products/{productId}; opened falso: sem inventário inicial nesta fábrica.",
+        "allOf":[
+          {"$ref":"#/components/schemas/StockItemReference"},
+          {"$ref":"#/components/schemas/KitBalance"},
+          {"type":"object","required":["physical","reserved","opened"],"properties":{
+            "physical":{"type":"integer","format":"int64"},
+            "reserved":{"type":"integer","format":"int64","description":"Reservado para vendas"},
+            "opened":{"type":"boolean","description":"Falso: sem inventário inicial"}
           }}
         ]
       },
@@ -12793,6 +12842,15 @@
           },
           "releaseOnCompletion": {
             "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "partial",
+              "closed"
+            ],
+            "description": "closed: sem pendente; partial: voltou parte e ainda há pendente; open: nada voltou"
           }
         },
         "required": [
@@ -12806,7 +12864,8 @@
           "quantity",
           "unitPrice",
           "deliveries",
-          "serviceOnReturned"
+          "serviceOnReturned",
+          "state"
         ]
       },
       "PartMoveInput": {

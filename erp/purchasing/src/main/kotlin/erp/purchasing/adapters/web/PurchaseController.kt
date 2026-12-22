@@ -16,6 +16,7 @@ import erp.purchasing.domain.MaterialPrice
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchasePeriod
+import erp.purchasing.domain.PurchaseState
 import erp.purchasing.domain.PurchaseSummary
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Page
@@ -72,10 +73,11 @@ class PurchaseController(
         @RequestParam(required = false) supplier: String?,
         @RequestParam(required = false) from: LocalDate?,
         @RequestParam(required = false) until: LocalDate?,
+        @RequestParam(required = false) state: String?,
         @RequestParam(required = false) after: String?,
     ): Page<ObjectNode> {
         val hidden = purchases.hiddenMembers(scope(access))
-        val query = PurchaseQuery(id, materialId, Search.of(supplier), from, until)
+        val query = PurchaseQuery(id, materialId, Search.of(supplier), from, until, state?.let(PurchaseState::parse))
         return purchases.history(access.plant, query, after).map { page ->
             page.map { purchase -> json.valueToTree<ObjectNode>(purchase).remove(hidden) }
         }

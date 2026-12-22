@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
 import java.util.UUID
 
 /** As exclusões levam a revisão lida na URL (`?revision=`), não no corpo, que um proxy pode descartar num `DELETE`. */
@@ -48,8 +49,13 @@ class UserAdministrationController(
     fun view(@PathVariable plant: String): DirectoryView = directory.view(currentActor(), PlantId(plant))
 
     @GetMapping("/history")
-    fun history(@PathVariable plant: String, @RequestParam(required = false) before: Long?): AuditPage =
-        directory.history(currentActor(), PlantId(plant), before)
+    fun history(
+        @PathVariable plant: String,
+        @RequestParam(required = false) person: UUID?,
+        @RequestParam(required = false) from: LocalDate?,
+        @RequestParam(required = false) until: LocalDate?,
+        @RequestParam(required = false) before: Long?,
+    ): AuditPage = directory.history(currentActor(), PlantId(plant), person, from, until, before)
 
     @GetMapping("/people")
     fun people(

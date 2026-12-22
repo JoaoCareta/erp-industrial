@@ -1,7 +1,10 @@
 package erp.access.application
 
+import erp.access.api.PlantDirectory
 import erp.access.api.PlantSectors
 import erp.access.domain.AdminPerson
+import erp.access.domain.AdminSector
+import erp.access.domain.AuditFilter
 import erp.access.domain.AuditPage
 import erp.access.domain.DirectoryView
 import erp.access.domain.PermissionCatalog
@@ -16,6 +19,8 @@ import erp.shared.kernel.Shown
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
+import java.util.UUID
 
 /** A tela de administração de usuários: equipes, setores, perfis e o catálogo numa leitura; as pessoas, paginadas. */
 @Service
@@ -27,6 +32,7 @@ class AdministrationQuery(
     private val authorization: AuthorizationService,
     private val audit: AuditLog,
     private val sectors: PlantSectors,
+    private val plants: PlantDirectory,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun view(actor: Actor, plant: PlantId): DirectoryView {
@@ -34,7 +40,7 @@ class AdministrationQuery(
         return DirectoryView(
             PermissionCatalog.capabilities,
             teams.teams(plant),
-            sectors.sectors(plant),
+            AdminSector.of(sectors.sectors(plant), teams.sectorUsage(plant)),
             PermissionCatalog.modules,
             profiles.profiles(plant),
         )
@@ -47,16 +53,20 @@ class AdministrationQuery(
 
     /** Ficha de uma pessoa da fábrica, com o resumo do acesso efetivo calculado pelo servidor. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun person(actor: Actor, plant: PlantId, id: java.util.UUID): AdminPerson {
+    fun person(actor: Actor, plant: PlantId, id: UUID): AdminPerson {
         authorization.requireAdmin(actor, plant)
         return gate.person(plant, id)
     }
 
-    /** Histórico de acessos e operações da fábrica (auditoria P4.7), só para o administrador. */
+    /**
+     * Histórico de acessos e operações da fábrica (auditoria P4.7), só para o administrador, de quem fez ([person]) e do
+     * período em dias da fábrica.
+     */
     @Transactional(readOnly = true)
-    fun history(actor: Actor, plant: PlantId, before: Long?): AuditPage {
+    fun history(actor: Actor, plant: PlantId, person: UUID?, from: LocalDate?, until: LocalDate?, before: Long?): AuditPage {
         val group = authorization.requireAdmin(actor, plant)
-        val rows = audit.history(group, plant, before, HISTORY_PAGE + 1)
+        val filter = AuditFilter.of(person, from, until) { plants.timeZone(plant) }
+        val rows = audit.history(group, plant, filter, before, HISTORY_PAGE + 1)
         val entries = rows.take(HISTORY_PAGE)
         val next = if (rows.size > HISTORY_PAGE) rows[HISTORY_PAGE - 1].id else null
         val ids = citedIds(entries)

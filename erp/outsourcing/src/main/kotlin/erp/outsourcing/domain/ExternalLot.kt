@@ -36,6 +36,20 @@ enum class ContractUnit(override val key: String, private val one: String, priva
     }
 }
 
+/** A situação de um lote: nada voltou, voltou parte ou nada mais é esperado ([ExternalLot.state]). */
+enum class LotState(override val key: String) : Keyed {
+    OPEN("open"),
+    PARTIAL("partial"),
+    CLOSED("closed"),
+    ;
+
+    override fun toString() = key
+
+    companion object {
+        fun parse(text: String) = ensureNotNull(keyed<LotState>(text)) { "Situação do lote inválida" }
+    }
+}
+
 data class Delivery(val id: UUID, val date: LocalDate, val returned: Int, val lost: Int, val note: String, val kitReceiptId: UUID? = null) {
     init {
         ensure(note.length in 1..Limits.NOTE && returned >= 0 && lost >= 0 && returned.toLong() + lost > 0) {
@@ -190,6 +204,11 @@ data class ExternalLot(
     val pending get() = when {
         releaseOnCompletion -> if (releasedOn == null) quantity.toLong() - delivered else 0L
         else -> withPartner
+    }
+    val state get() = when {
+        pending == 0L -> LotState.CLOSED
+        delivered > 0 -> LotState.PARTIAL
+        else -> LotState.OPEN
     }
     val serviceOnReturned: Money get() = unitPrice * delivered
 

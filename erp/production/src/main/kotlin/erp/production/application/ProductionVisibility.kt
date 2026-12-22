@@ -17,6 +17,7 @@ import erp.production.api.ProtectedField
 import erp.production.api.StageLocator
 import erp.production.api.StageProgress
 import erp.production.api.StageSectors
+import erp.production.domain.OrderFilter
 import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
@@ -68,10 +69,10 @@ class ProductionVisibility(
         ProductionView.ORDERS.projection(sectors(plant), reading).fullOrder(order)
 
     /** Uma página pode vir com menos itens que o tamanho: o filtro de setores esconde as OS fora do alcance. */
-    fun orders(actor: Actor, plant: PlantId, cursor: String?): Page<OrderView> {
-        val filter = viewing(actor, plant, ProductionView.ORDERS)
+    fun orders(actor: Actor, plant: PlantId, filter: OrderFilter, cursor: String?): Page<OrderView> {
+        val view = viewing(actor, plant, ProductionView.ORDERS)
         val after = pageCursor(cursor, 1) { it[0].toLong() }
-        return Page.of(orders.page(plant, after, Page.SIZE + 1)) { listOf(it.number) }.map { it.mapNotNull(filter::order) }
+        return Page.of(orders.page(plant, filter, after, Page.SIZE + 1)) { listOf(it.number) }.map { it.mapNotNull(view::order) }
     }
 
     fun order(actor: Actor, plant: PlantId, id: UUID): OrderView {

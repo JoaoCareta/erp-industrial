@@ -69,6 +69,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -1693,6 +1694,14 @@ class ProductionOrderTest @Autowired constructor(
         put("$second/reversal")
         balances(material, "10", "0", "10")
         assertEquals(1, get(path)["items"].count { it["reversed"].booleanValue() })
+        // Auditoria de UI: o histórico filtra as que valem ou as estornadas, junto do fornecedor e do cursor.
+        fun found(query: String) = get("$path?$query")["items"].values().map { "$path/${it["id"].stringValue()}" }
+        assertEquals(setOf(first, second), found("supplier=madeireira").toSet())
+        assertEquals(listOf(first), found("state=valid"))
+        assertEquals(listOf(second), found("state=reversed&supplier=madeireira"))
+        assertEquals(listOf(second), found("state=reversed&after=2026-11-28~2000-01-01T00:00~${UUID.randomUUID()}"))
+        assertTrue(found("state=reversed&supplier=outra").isEmpty())
+        assertEquals("Situação da compra inválida.", get("$path?state=all", 400)["error"].stringValue())
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
         assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
@@ -4573,14 +4582,17 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(1, released["version"].intValue())
         assertEquals(released, put("$path/release"))
         assertEquals(released, put(path, command()))
-        assertEquals(released, get(base)["items"].single())
+        // Auditoria de UI: a linha da lista é a própria OS mais o que já foi conferido dela.
+        val listed = (released.deepCopy() as ObjectNode).put("checked", 0L)
+        fun line(query: String) = json.readTree(json.writeValueAsString(get("$base$query")["items"].single()))
+        assertEquals(json.readTree(json.writeValueAsString(listed)), line(""))
         // P5.1: o cursor é o número da última OS lida; a página seguinte começa abaixo dele.
         val second = put("$base/${UUID.randomUUID()}", command())
         val first = get(base)
         assertEquals(2, second["number"].longValue())
         assertEquals(listOf(second["number"], released["number"]), first["items"].values().map { it["number"] }.toList())
         assertTrue(first["next"].isNull)
-        assertEquals(released, get("$base?after=${second["number"].longValue()}")["items"].single())
+        assertEquals(json.readTree(json.writeValueAsString(listed)), line("?after=${second["number"].longValue()}"))
         assertTrue(get("$base?after=${released["number"].longValue()}")["items"].isEmpty)
         for (bad in listOf("x", "1~2")) get("$base?after=$bad", 400)
         balances(plates, "100", "30", "70")
@@ -4763,5 +4775,37 @@ class ProductionOrderTest @Autowired constructor(
         sheets.publishIn(db, plant, GroupId(group), other, draft, draft.revision, Actor("teste", "Direção"))
         put(path, command() + ("productId" to other), 409)
         assertEquals(order, get(path))
+    }
+
+    /**
+     * Auditoria de UI: a lista de OS filtra pela situação e procura pelo número, com ou sem "OS-" e zeros, ou por parte do nome
+     * ou do código do produto, e a página seguinte continua a mesma busca; cada OS diz o que já foi conferido dela.
+     */
+    @Test fun ordersAreFilteredByStatusAndFoundByNumberOrProduct() {
+        publish()
+        val orders = List(3) { "$base/${UUID.randomUUID()}".also { path -> put(path, command(kits = 2)) } }
+        put("${orders[1]}/release")
+        put("${orders[2]}/release")
+        val work = mapOf("pieceIndex" to 0, "quantity" to 8, TOOK)
+        for (step in 0..1) put("${orders[2]}/reports/${UUID.randomUUID()}", work + ("stepIndex" to step))
+        put("${orders[2]}/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        fun list(query: String, actor: RequestPostProcessor = admin) = get("$base?$query", actor = actor)["items"].values()
+        fun found(query: String) = list(query).map { "$base/${it["id"].stringValue()}" }
+        assertEquals(orders.reversed(), found(""))
+        assertEquals(listOf(1, 0, 0), list("").map { it["checked"].intValue() })
+        assertNull(get(orders[2])["checked"])
+        assertEquals(listOf(orders[0]), found("status=draft"))
+        assertEquals(listOf(orders[2], orders[1]), found("status=released"))
+        assertTrue(found("status=closed").isEmpty())
+        for (number in listOf("OS-0002", "os 2", "2")) assertTrue(orders[1] in found("q=$number"), number)
+        assertEquals(listOf(orders[1]), found("q=OS-0002"))
+        assertEquals(orders.reversed(), found("q=CARRINHO"))
+        val code = list("").first()["productCode"].stringValue()
+        assertEquals(listOf(orders[2], orders[1]), found("q=${code.takeLast(12)}&status=released"))
+        assertEquals(listOf(orders[1]), found("q=carrinho&status=released&after=3"))
+        assertTrue(found("q=_").isEmpty())
+        assertEquals("Situação da OS inválida.", get("$base?status=open", 400)["error"].stringValue())
+        get("$base?q=" + "x".repeat(101), 400)
+        get("$base?status=draft", 403, user(UUID.randomUUID()))
     }
 }

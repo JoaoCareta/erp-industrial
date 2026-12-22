@@ -518,6 +518,8 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|37|V37__e
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|38|V38__stock_bundle_separation.sql|-1131780998
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|39|V39__production_order_bundle_lines.sql|1156154091
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|40|V40__production_finished_kit_loss.sql|-1157209350
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|41|V41__stock_reversal_material.sql|-1331629345
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|42|V42__purchasing_purchase_reversal.sql|-494968639
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -645,11 +647,15 @@ class|erp.access.application.WorkContextQuery
 class|erp.access.domain.AccessKt
 class|erp.access.domain.AdminPerson
 class|erp.access.domain.AdminProfile
+class|erp.access.domain.AdminSector
+class|erp.access.domain.AdminSector$Companion
 class|erp.access.domain.AdminTeam
 class|erp.access.domain.AdministrationKt
 class|erp.access.domain.AuditAction
 class|erp.access.domain.AuditActionKt
 class|erp.access.domain.AuditEntry
+class|erp.access.domain.AuditFilter
+class|erp.access.domain.AuditFilter$Companion
 class|erp.access.domain.AuditPage
 class|erp.access.domain.Authority
 class|erp.access.domain.AuthorityKt
@@ -681,6 +687,8 @@ class|erp.access.domain.SectorChange
 class|erp.access.domain.SectorInput
 class|erp.access.domain.SectorSchedule
 class|erp.access.domain.SectorSchedule$keepingSectorsOf$$inlined$sortedBy$1
+class|erp.access.domain.SectorUsage
+class|erp.access.domain.SectorUsage$Companion
 class|erp.access.domain.Shift
 class|erp.access.domain.TeamInput
 class|erp.access.domain.TeamMember
@@ -994,6 +1002,8 @@ class|erp.outsourcing.domain.ExternalLot$room$add$1
 class|erp.outsourcing.domain.ExternalLotKt
 class|erp.outsourcing.domain.LotPeriod
 class|erp.outsourcing.domain.LotPeriod$Companion
+class|erp.outsourcing.domain.LotState
+class|erp.outsourcing.domain.LotState$Companion
 class|erp.outsourcing.domain.PartnerMovement
 class|erp.outsourcing.domain.PartnerRow
 class|erp.outsourcing.domain.PartnerStatement
@@ -1069,6 +1079,7 @@ class|erp.planning.domain.Trend
 class|erp.planning.domain.Window
 class|erp.production.adapters.persistence.JdbcKitReceipts
 class|erp.production.adapters.persistence.JdbcOrders
+class|erp.production.adapters.persistence.JdbcOrdersKt
 class|erp.production.adapters.persistence.JdbcRecounts
 class|erp.production.adapters.persistence.JdbcStageOutput
 class|erp.production.adapters.persistence.JdbcStageOutput$page-zhbKPXI$$inlined$sortedByDescending$1
@@ -1244,6 +1255,8 @@ class|erp.production.domain.MaterialUsage
 class|erp.production.domain.MaterialUse
 class|erp.production.domain.MaterialUse$Pieces
 class|erp.production.domain.OpenOrder
+class|erp.production.domain.OrderFilter
+class|erp.production.domain.OrderFilter$Companion
 class|erp.production.domain.PartNeeds
 class|erp.production.domain.PartnerWork
 class|erp.production.domain.PlannedMaterials
@@ -1343,6 +1356,7 @@ class|erp.productivity.domain.WorkedPeriod$sectors$$inlined$thenBy$1
 class|erp.productivity.domain.WorkedPeriodKt
 class|erp.purchasing.adapters.persistence.JdbcMaterialPrices
 class|erp.purchasing.adapters.persistence.JdbcPurchases
+class|erp.purchasing.adapters.persistence.JdbcPurchasesKt
 class|erp.purchasing.adapters.web.MaterialPriceInput
 class|erp.purchasing.adapters.web.PurchaseController
 class|erp.purchasing.adapters.web.PurchaseInput
@@ -1368,6 +1382,8 @@ class|erp.purchasing.domain.PurchaseMath$WhenMappings
 class|erp.purchasing.domain.PurchaseOrder
 class|erp.purchasing.domain.PurchaseOrder$Companion
 class|erp.purchasing.domain.PurchasePeriod
+class|erp.purchasing.domain.PurchaseState
+class|erp.purchasing.domain.PurchaseState$Companion
 class|erp.purchasing.domain.PurchaseSummary
 class|erp.sales.adapters.persistence.JdbcSales
 class|erp.sales.adapters.persistence.JdbcSales$WhenMappings
@@ -1578,6 +1594,7 @@ class|erp.stock.application.InternalStockService
 class|erp.stock.application.InventoryMaterial
 class|erp.stock.application.InventoryProduct
 class|erp.stock.application.LedgerTotals
+class|erp.stock.application.ListedProduct
 class|erp.stock.application.MaterialAccounts
 class|erp.stock.application.MaterialLedgerService
 class|erp.stock.application.MaterialLedgerServiceKt
@@ -1620,6 +1637,8 @@ class|erp.stock.domain.LedgerEntry
 class|erp.stock.domain.LedgerKt
 class|erp.stock.domain.MaterialLedger
 class|erp.stock.domain.MaterialLedger$Companion
+class|erp.stock.domain.MaterialTotals
+class|erp.stock.domain.MaterialTotals$Companion
 class|erp.stock.domain.PartBalances
 class|erp.stock.domain.PartCost
 class|erp.stock.domain.PartDetail
@@ -1699,6 +1718,8 @@ resource|db/erp/V38__stock_bundle_separation.sql|eb53fc3d63794187f35cc87f387cfca
 resource|db/erp/V39__production_order_bundle_lines.sql|1106133fc08c8d7008472debe467eb097c442f7a388128f320903854749746e9
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V40__production_finished_kit_loss.sql|59e8318a1a36f85086c490e7dcf91689ca081a6566435aa2f0a26ba21ef2918f
+resource|db/erp/V41__stock_reversal_material.sql|a51123ebe5ec4ae578f3a2912239ad7b6ffc60c909e381be9b585b3648bd68e4
+resource|db/erp/V42__purchasing_purchase_reversal.sql|545f7191ee30670f94eecad387dd12677f4ea63829e7aa01689152cabdac8bc9
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
 resource|db/erp/V6__purchasing_add_material_price.sql|4a45b354a89544644e13e93e88b4b0c1364d2ab6a336b334b5be6b05bdc3d50f

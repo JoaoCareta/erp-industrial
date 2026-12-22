@@ -15,6 +15,7 @@ import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.LotPeriod
+import erp.outsourcing.domain.LotState
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.outsourcing.domain.kitsRoom
@@ -51,8 +52,11 @@ data class PendingBalance(
     val pending: Int,
 )
 
-/** Filtros da lista de lotes: [search] procura OS, lote, peça ou terceiro; [partner] é o terceiro inteiro, em qualquer grafia. */
-data class LotQuery(val search: String?, val partner: String?, val period: LotPeriod)
+/**
+ * Filtros da lista de lotes: [search] procura OS, lote, peça ou terceiro; [partner] é o terceiro inteiro, em qualquer grafia;
+ * [states] são as situações aceitas, e nulo não filtra.
+ */
+data class LotQuery(val search: String?, val partner: String?, val period: LotPeriod, val states: List<LotState>? = null)
 
 /** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */
 internal fun RecordScope.showsServicePrices() = shows(Permission.OUTSOURCING_COSTS, Permission.OUTSOURCING_PRICES)
@@ -129,6 +133,7 @@ data class Shipment(
     val withPartner: Long,
     val pending: Long,
     val serviceOnReturned: String?,
+    val state: LotState,
 ) {
     companion object {
         fun of(lot: ExternalLot, order: OrderView) = with(lot) {
@@ -153,6 +158,7 @@ data class Shipment(
                 withPartner = withPartner,
                 pending = pending,
                 serviceOnReturned = serviceOnReturned.toString(),
+                state = state,
             )
         }
     }
