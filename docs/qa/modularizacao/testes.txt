@@ -112,7 +112,8 @@ e2e|bundle.spec.ts#monta o kit com os produtos do estoque de acabados e o kit en
 e2e|channel-pricing.spec.ts#salva a comissão na própria linha e leva o preço negociado ao rascunho da venda
 e2e|conversion.spec.ts#a conversão assistida cria os rascunhos das fichas das peças sem publicar
 e2e|cycle.spec.ts#a peça só com os campos do setor reserva por ciclo, custa a fração exata e entra no planejamento
-e2e|dashboard-layout.spec.ts#o painel alinha as etiquetas por coluna, preserva as palavras e reserva uma linha para terceiros
+e2e|dashboard-layout.spec.ts#o painel alinha a capacidade por coluna, preserva as palavras e empilha os blocos curtos
+e2e|dashboard-layout.spec.ts#os botões dos movimentos e da Gestão têm a mesma borda e a mesma largura em todas as linhas
 e2e|dashboard-live.spec.ts#a reserva e a entrada em outro posto atualizam os materiais no painel aberto
 e2e|dashboard.spec.ts#o consumo além da reserva e do livre abre o alerta de estoque negativo, e a entrada o fecha
 e2e|dashboard.spec.ts#o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis
@@ -1933,6 +1934,7 @@ unit|erp.AdministrationRulesTest#rulesAreUniqueKnownAndDecided
 unit|erp.AdministrationRulesTest#sectorCodeComesFromTheNameWithoutAccentsOrSpaces
 unit|erp.AdministrationRulesTest#staleRevisionsAreConflicts
 unit|erp.AdministrationRulesTest#teamsBelongToASectorOfThePlant
+unit|erp.AdministrationRulesTest#theHistoryPeriodCoversWholePlantDays
 unit|erp.AdministrationRulesTest#theHistoryRecordsTheScopeOfAProfileRule
 unit|erp.AdministrationRulesTest#theTemporaryPasswordDiffersFromTheLogin
 unit|erp.AssembledPartsTest#eachReceiptAssemblesTheRegisteredPiecesOfItsOrder
@@ -2172,6 +2174,7 @@ unit|erp.OutsourcingRulesTest#returnsAreReplayedOrAcceptedWithinThePhysicalBalan
 unit|erp.OutsourcingRulesTest#supplementsOnlyReplaceLossesOfCompletionContracts
 unit|erp.OutsourcingRulesTest#theClosureReleasesOnTheLastReturnThatBroughtPiecesBack
 unit|erp.OutsourcingRulesTest#theLastReturnCompletesTheContractOnTheLatestReturnDate
+unit|erp.OutsourcingRulesTest#theLotStateFollowsWhatIsStillExpected
 unit|erp.OutsourcingRulesTest#thePieceDispatchNamesTheStepThePartnerDoes
 unit|erp.OutsourcingRulesTest#thePieceOfTheOrderGoesOrTheKitsDo
 unit|erp.OutsourcingRulesTest#theReturnEntersTheMaterialOrTheOrderKits
@@ -2260,7 +2263,9 @@ unit|erp.ProductionRulesTest#theClosureCostLeavesOutWhatHasNoPriceOrRoute
 unit|erp.ProductionRulesTest#theClosureLossAddsInCentsAsTheScreenShowsIt
 unit|erp.ProductionRulesTest#theCuttingPlateCountsByWholeCut
 unit|erp.ProductionRulesTest#theIntermediateCostIsTheMaterialTheLossAndTheMinutesOfTheRoute
+unit|erp.ProductionRulesTest#theKitLotAsksForItsFinishedProducts
 unit|erp.ProductionRulesTest#theKitsToCheckAreWhatTheInternalCheckAccepts
+unit|erp.ProductionRulesTest#theOrderFilterReadsTheNumberAndRefusesAnUnknownStatus
 unit|erp.ProductionRulesTest#theOrderKitsTakenAfterALossDoNotCoverIt
 unit|erp.ProductionRulesTest#theOrderReleasedWithShortageShowsIt
 unit|erp.ProductionRulesTest#thePreviewTakesTheLotOfTheCreation
@@ -2565,6 +2570,7 @@ unit|erp.purchasing.domain.PurchasingRulesTest#purchasePricesUseTheNewestOrTheWe
 unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceOvertakenByAPurchaseStoresItAgain
 unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceTiedWithThePurchaseStoresItAgain
 unit|erp.purchasing.domain.PurchasingRulesTest#repeatingThePriceInUseChangesNothing
+unit|erp.purchasing.domain.PurchasingRulesTest#theHistoryStateIsValidOrReversed
 unit|erp.purchasing.domain.PurchasingRulesTest#thePriceInUseNamesItsSource
 unit|erp.purchasing.domain.PurchasingRulesTest#theReversalTellsTheQuantityWithItsUnit
 unit|erp.purchasing.domain.PurchasingRulesTest#theSummaryWindowDefaultsToTheLastYear
@@ -2667,6 +2673,7 @@ unit|erp.stock.domain.StockDomainTest#reservationIsRefusedWhileTheFreeIsNegative
 unit|erp.stock.domain.StockDomainTest#reversalIsUniqueAndKeepsAvailableAndInternalUnits
 unit|erp.stock.domain.StockDomainTest#stockListKeepsTheBalanceUnitButShowsTheCurrentName
 unit|erp.stock.domain.StockDomainTest#theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys
+unit|erp.stock.domain.StockDomainTest#theListedTotalsSeparateNeverCountedFromZero
 unit|erp.stock.domain.StockDomainTest#theOpeningCorrectionKeepsWhatSalesAndRecountsHold
 unit|erp.stock.domain.StockDomainTest#theRefusalListsTheShortagesOncePerMaterialInTheOrderOfTheOrder
 unit|erp.stock.domain.StockDomainTest#theStockValueIsThePhysicalAtThePriceInUse
