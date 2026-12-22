@@ -13,23 +13,18 @@ const CLASSES = { up: "trend-up", down: "trend-down", steady: "trend-flat" };
 export function TrendCell({ item }: Readonly<{ item: FortnightItem }>) {
   const values = item.daily.map(Number);
   const max = Math.max(...values);
+  // A posição de cada barra é o dia da janela: ela identifica a barra.
+  const bars = values.map((value, day) => ({
+    x: day * BAR.step,
+    height: max > 0 && value > 0 ? Math.max(BAR.floor, (TALLEST * value) / max) : BAR.floor,
+  }));
   const { arrow, word, percent } = trendText(item.trend);
   return (
     <span className={"trend " + CLASSES[item.trend.direction]}>
       <svg viewBox={"0 0 " + VIEW_WIDTH + " " + BAR.height} aria-hidden="true">
-        {values.map((value, day) => {
-          const height = max > 0 && value > 0 ? Math.max(BAR.floor, (TALLEST * value) / max) : BAR.floor;
-          return (
-            <rect
-              key={day}
-              x={day * BAR.step}
-              y={BAR.height - height}
-              width={BAR.width}
-              height={height}
-              rx={BAR.radius}
-            />
-          );
-        })}
+        {bars.map(({ x, height }) => (
+          <rect key={x} x={x} y={BAR.height - height} width={BAR.width} height={height} rx={BAR.radius} />
+        ))}
       </svg>
       <span>
         {arrow} {word} <small>{percent}</small>

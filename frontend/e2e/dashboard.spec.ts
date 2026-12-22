@@ -98,7 +98,8 @@ test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças 
   await panel.click();
   await expect(row).toBeVisible();
   await put(ledger + "/receipts/" + randomUUID(), { quantity: "10", unitId });
-  await expect(row).toHaveCount(0, { timeout: 10_000 });
+  // A entrada de 10 chega ao Painel sem recarregar: o livre passa de 20 para 30, e o material segue na área pelo uso da quinzena.
+  await expect(row.getByRole("cell", { name: /^(Livre )?30,00 PL$/ })).toBeVisible({ timeout: 10_000 });
 });
 
 test("o consumo além da reserva e do livre abre o alerta de estoque negativo, e a entrada o fecha", async ({
