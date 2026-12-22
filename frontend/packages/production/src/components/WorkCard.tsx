@@ -3,7 +3,7 @@ import { useTimeZone } from "@erp/shared/session/PlantSession";
 import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { depart } from "@erp/shared/ui/motion";
 import { focusOnMount } from "@erp/shared/ui/forms";
-import { cardCount, fromStockNote, overReported, overReportedNote, partnerNote } from "../domain/excess";
+import { cardCount, fromStockNote, overReported, overReportedNote, partnerNote, stockAccount } from "../domain/excess";
 import { orderNumber, stepPercent } from "../domain/execution";
 import { cardKey, finishedLabel, stageLabel, targetOf, type Card, type WorkTarget } from "../domain/kanban";
 import { runningCard } from "../domain/starts";
@@ -26,11 +26,11 @@ function Running({ step }: Readonly<Pick<Card, "step">>) {
   );
 }
 
-/** O disponível, em alerta e com o motivo quando é negativo, o que veio do estoque e o que está com terceiros. */
+/** O que há para fazer, em alerta e com o motivo quando é negativo, a conta do estoque e o que está com terceiros. */
 function Counts({ card }: Readonly<{ card: Card }>) {
   const { step, finished } = card;
   const short = !finished && overReported(step);
-  const notes = finished ? [] : [fromStockNote(step), partnerNote(step)].filter(Boolean);
+  const notes = finished ? [] : [fromStockNote(step), stockAccount(card) || partnerNote(step)].filter(Boolean);
   return (
     <>
       <span className={short ? "card-quantity is-short" : "card-quantity"}>

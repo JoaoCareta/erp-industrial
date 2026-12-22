@@ -3,7 +3,7 @@ import { refusalDetail } from "@erp/shared/api/http";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths, reportStage } from "../api";
-import { perKitOf, type Execution, type StepProgress } from "../domain/execution";
+import { perKitOf, type Execution, type PieceProgress, type StepProgress } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
 import { ownStart, reportedNotice } from "../domain/starts";
@@ -31,10 +31,8 @@ type Props = {
 type Feedback = { notice: string; error: string };
 type StepProps = Omit<Props, "back"> & {
   work: Execution;
+  piece: PieceProgress;
   step: StepProgress;
-  perKit: number;
-  /** O cartão anda em unidades do produto (o roteiro do produto), não em peças. */
-  product: boolean;
   feedback: Feedback;
   setFeedback: (feedback: Feedback) => void;
   update: (work: Execution) => void;
@@ -49,9 +47,8 @@ const quiet: Feedback = { notice: "", error: "" };
  */
 function StepSection({
   work,
+  piece,
   step,
-  perKit,
-  product,
   target,
   canReport,
   command,
@@ -64,6 +61,7 @@ function StepSection({
 }: StepProps) {
   const api = useApi();
   const { notice, error } = feedback;
+  const [perKit, product] = [perKitOf(piece, work.quantity), !!piece.product];
   async function send(intent: ReportIntent) {
     setFeedback(quiet);
     const outcome = await command.submit(intent, (i) => reportStage(api, i));
@@ -73,14 +71,21 @@ function StepSection({
       setFeedback({ ...quiet, notice: reportedNotice(outcome.result, intent.requestId) });
     } else if (outcome.status === "refused") {
       reload();
-      const detail = refusalDetail(outcome.error, "Confira a quantidade disponível na etapa e o consumo informado.");
+      const detail = refusalDetail(outcome.error, "Confira o que há para fazer na etapa e o consumo informado.");
       setFeedback({ ...quiet, error: "Apontamento recusado. " + detail });
     } else if (outcome.status === "unconfirmed")
       setFeedback({ ...quiet, error: "A confirmação não chegou. Reenvie o apontamento para verificar o resultado." });
   }
   return (
     <section className="order-stage" aria-label="Etapa da peça">
-      <StepTotals work={work} step={step} finished={!!target.finished} perKit={perKit} product={product} />
+      <StepTotals
+        work={work}
+        piece={piece}
+        step={step}
+        finished={!!target.finished}
+        perKit={perKit}
+        product={product}
+      />
       {/* O envio tira o formulário da tela, e o foco com ele: a mensagem do resultado o recebe. */}
       {notice && (
         <div ref={focusOnMount} tabIndex={-1}>
@@ -160,9 +165,8 @@ export function StageWork({ back, ...props }: Readonly<Props>) {
           feedback={feedback}
           setFeedback={setFeedback}
           work={work}
+          piece={piece}
           step={step}
-          perKit={perKitOf(piece, work.quantity)}
-          product={!!piece.product}
           update={read.setValue}
           reload={read.refresh}
         />

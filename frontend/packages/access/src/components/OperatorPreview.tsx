@@ -13,9 +13,9 @@ import type { Person, Preview } from "../domain/administration";
 type Lane = Preview["lanes"][number];
 type Ticket = Lane["cards"][number];
 
-/** `2 disponíveis`, `1 concluída`, `19 unidades concluídas`: as palavras do cartão do Kanban. */
+/** `2 para fazer`, `1 concluída`, `19 unidades concluídas`: as palavras do cartão do Kanban. */
 function countText(count: number, finished: boolean, ofProduct: boolean) {
-  if (!finished) return displayInteger(count) + pluralOf(count, " disponível", " disponíveis");
+  if (!finished) return displayInteger(count) + " para fazer";
   const done = pluralOf(count, "concluída", "concluídas");
   return displayInteger(count) + " " + (ofProduct ? pluralOf(count, "unidade ", "unidades ") : "") + done;
 }

@@ -635,11 +635,11 @@ test("o cartão da prévia diz a OS, a peça, o produto e os disponíveis, como 
     [...ticket.children].map((line) => line.textContent),
   );
   expect(lines).toEqual([
-    ["OS-0012", "Árvore", "Kit Vila", "1.200 disponíveis"],
-    ["OS-0012", "Casinha", "Kit Vila", "1 disponível"],
-    ["OS-0012", "Placa", "Kit Vila", "-2 disponíveisApontado além do recebido. Confira."],
+    ["OS-0012", "Árvore", "Kit Vila", "1.200 para fazer"],
+    ["OS-0012", "Casinha", "Kit Vila", "1 para fazer"],
+    ["OS-0012", "Placa", "Kit Vila", "-2 para fazerApontado além do recebido. Confira."],
     // O cartão do produto não repete o nome dele.
-    ["OS-0012", "Kit Vila", "3 disponíveis"],
+    ["OS-0012", "Kit Vila", "3 para fazer"],
     ["OS-0012", "Árvore", "Kit Vila", "40 concluídas"],
     ["OS-0012", "Placa", "Kit Vila", "1 concluída"],
     ["OS-0012", "Kit Vila", "19 unidades concluídas"],

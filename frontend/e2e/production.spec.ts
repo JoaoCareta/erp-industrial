@@ -440,7 +440,7 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
       .getByRole("button", { name: number + " · " + name + " · " + lane, exact: true });
   await button("Kanban").click();
   await expect(card("Montagem")).toHaveCount(0);
-  await expect(card("Limpeza (produto)")).toContainText("10 disponíveis");
+  await expect(card("Limpeza (produto)")).toContainText("10 para fazer");
   await card("Limpeza (produto)").click();
   await expect(page.getByText("Unidades no lote", { exact: true })).toBeVisible();
   await expect(page.getByText("Álcool isopropílico", { exact: true })).toBeVisible();
@@ -452,7 +452,7 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await button("Registrar apontamento").click();
   await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
   await button("Voltar ao Kanban").click();
-  await expect(card("Embalagem (produto)")).toContainText("10 disponíveis");
+  await expect(card("Embalagem (produto)")).toContainText("10 para fazer");
   // O produto fica no índice seguinte ao da última peça.
   await report({ pieceIndex: 1, stepIndex: 1, quantity: 10 });
   await page.reload();
@@ -522,9 +522,16 @@ test("o excedente do corte vai para o estoque e a OS liberada antes o recebe na 
   });
 
   await test.step("a OS liberada antes recebe as 5 na Limpeza e corta só 95", async () => {
-    await expect(card(first, "Limpeza")).toContainText("5 disponíveis");
+    await expect(card(first, "Limpeza")).toContainText("5 para fazer");
     await expect(card(first, "Limpeza")).toContainText("5 do estoque");
-    await expect(card(first, "Corte Laser")).toContainText("95 disponíveis");
+    await expect(card(first, "Corte Laser")).toContainText("95 para fazer");
+    // Pedido do cliente, 22/12: a conta do estoque no cartão e na etapa aberta.
+    await expect(card(first, "Corte Laser")).toContainText("100 pedidas − 5 do estoque");
+    await card(first, "Corte Laser").click();
+    await expect(page.getByText("Pedido da OS", { exact: true }).locator("..")).toContainText("100");
+    await expect(page.getByText("Já tem no estoque", { exact: true }).locator("..")).toContainText("− 5");
+    await expect(page.getByText("Para fazer nesta etapa", { exact: true }).locator("..")).toContainText("95");
+    await button("Voltar ao Kanban").click();
   });
 
   await test.step("o Estoque mostra a etapa Corte Laser zerada e a reserva automática no histórico", async () => {

@@ -370,8 +370,8 @@ test("de volta ao quadro, as peças apontadas viajam para a etapa seguinte uma v
   await click("Voltar ao Kanban");
   await waitFor(() => expect(document.querySelectorAll(".travelling")).toHaveLength(1));
   expect(document.querySelector<HTMLElement>(".travelling")?.dataset.card).toBe("vila/0/1/step");
-  const left = within(screen.getByRole("button", { name: cut })).getByText("240 disponíveis");
-  expect(left.dataset.before).toBe("300 disponíveis");
+  const left = within(screen.getByRole("button", { name: cut })).getByText("240 para fazer");
+  expect(left.dataset.before).toBe("300 para fazer");
   await click(cut);
   await click("Voltar ao Kanban");
   expect(document.querySelectorAll(".travelling")).toHaveLength(1);
@@ -1049,11 +1049,27 @@ test("o cartão da etapa seguinte mostra 5 do estoque", async () => {
   portal((path) => (path === board ? [withStock] : withStock));
   await click("Kanban");
   const card = await screen.findByRole("button", { name: cleaning });
-  expect(card.textContent).toContain("60 + 2 excedente disponíveis");
+  expect(card.textContent).toContain("60 + 2 excedente para fazer");
   expect(card.textContent).toContain("5 do estoque");
   expect((await screen.findByRole("button", { name: cut })).textContent).not.toContain("do estoque");
   fireEvent.click(card);
   expect(await screen.findByText("Excedente nesta etapa")).toBeTruthy();
+});
+
+test("com peças do estoque adiante, o cartão e a etapa mostram o pedido menos o que já tem", async () => {
+  const covered = twoStepPiece({ available: "30", completed: "0", coveredByStock: "270" }, { available: "0" });
+  portal((path) => (path === board ? [covered] : covered));
+  await click("Kanban");
+  const card = await screen.findByRole("button", { name: cut });
+  expect(card.textContent).toContain("30 para fazer300 pedidas − 270 do estoque");
+  fireEvent.click(card);
+  const label = await screen.findByText("Pedido da OS");
+  const totals = checkNotNull(label.closest("dl"), "totais");
+  expect([...totals.children].slice(0, 3).map((row) => row.textContent)).toEqual([
+    "Pedido da OS300",
+    "Já tem no estoque− 270",
+    "Para fazer nesta etapa30",
+  ]);
 });
 
 test("o cartão diz quantas peças estão com o terceiro, também quando nada mais espera na etapa (R1-07)", async () => {
@@ -1061,7 +1077,7 @@ test("o cartão diz quantas peças estão com o terceiro, também quando nada ma
   portal((path) => (path === board ? [sent] : sent));
   await click("Kanban");
   const card = await screen.findByRole("button", { name: cleaning });
-  expect(card.textContent).toContain("16 disponíveis");
+  expect(card.textContent).toContain("16 para fazer");
   expect(card.textContent).toContain("4 no terceiro");
   cleanup();
   const away = twoStepPiece(
@@ -1745,7 +1761,7 @@ test("o disponível negativo fica em alerta e diz o motivo", async () => {
   await click("Kanban");
   const card = await screen.findByRole("button", { name: cut });
   const short = checkNotNull(card.querySelector(".is-short"), "alerta do cartão");
-  expect(short.textContent).toBe("-2 disponíveisApontado além do recebido. Confira.");
+  expect(short.textContent).toBe("-2 para fazerApontado além do recebido. Confira.");
   fireEvent.click(card);
   const stage = await screen.findByRole("region", { name: "Etapa da peça" });
   expect(stage.querySelector("dd.is-short")?.textContent).toBe("-2Apontado além do recebido. Confira.");

@@ -12250,6 +12250,8 @@ export interface components {
             excess: string;
             /** @description Peças do estoque que a OS recebeu nesta etapa, já contadas em available, em inteiro decimal exato; a primeira etapa corta a menos. */
             fromStock: string;
+            /** @description Peças do lote que o estoque já entregou adiante desta etapa, em inteiro decimal exato: não passam por ela e já saíram de available. */
+            coveredByStock: string;
             /** @description Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07). */
             withPartner?: string;
             /** @description Os inícios abertos na etapa (início e fim da tarefa), do mais antigo: o cartão diz "Em andamento desde" o primeiro. Omitido quando vazio. */

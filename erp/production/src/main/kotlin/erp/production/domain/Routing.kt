@@ -136,6 +136,7 @@ object RoutingProgress {
         val pieces = balances(order, reports).mapIndexed { pieceIndex, steps ->
             val piece = order.pieces.getOrNull(pieceIndex)
             val route = piece?.steps ?: order.productSteps
+            val stock = StockParts.received(order, pieceIndex)
             PieceProgress(
                 pieceIndex,
                 piece?.name ?: order.productName,
@@ -152,6 +153,7 @@ object RoutingProgress {
                         planned = PlannedMaterials.plan(order, reports, pieceIndex, stepIndex, step.available, step.excessAvailable),
                         excess = Quantity.of(step.excessAvailable.toBigDecimal()),
                         fromStock = Quantity.of(step.fromStock.toBigDecimal()),
+                        coveredByStock = Quantity.of(stock.filterKeys { it > stepIndex }.values.sum().toBigDecimal()),
                         withPartner = Quantity.of(step.withPartner.toBigDecimal()),
                     )
                 },
