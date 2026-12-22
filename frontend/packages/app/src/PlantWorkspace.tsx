@@ -65,10 +65,23 @@ function StationMenu({
   open: (page: Route["page"]) => void;
 }>) {
   const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  // Esc recolhe o menu aberto no celular e devolve o foco ao botão que o abriu.
+  useEffect(() => {
+    if (!expanded) return;
+    const close = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setExpanded(false);
+      toggle.current?.focus();
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [expanded]);
   const groups = menuGroups.filter((group) => entries.some((entry) => entry.group === group));
   return (
     <>
       <button
+        ref={toggle}
         type="button"
         className="station-menu"
         aria-expanded={expanded}

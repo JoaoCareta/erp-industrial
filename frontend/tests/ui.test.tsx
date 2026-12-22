@@ -58,6 +58,10 @@ test("estação de turno identifica o portal e o módulo em uso", async () => {
   await waitFor(() => expect(document.title).toBe("Engenharia · ERP Fábrica"));
   expect(screen.getByRole("button", { name: "Menu · Engenharia", expanded: false })).toBeTruthy();
   await click("Menu · Engenharia");
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  const toggle = screen.getByRole("button", { name: "Menu · Engenharia", expanded: false });
+  expect(document.activeElement).toBe(toggle);
+  await click("Menu · Engenharia");
   await click("Equipe");
   expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Menu · Equipe", expanded: false })).toBeTruthy();
