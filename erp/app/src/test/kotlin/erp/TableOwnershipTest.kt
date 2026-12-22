@@ -66,6 +66,7 @@ class TableOwnershipTest {
                 "outsourcing_management_posting",
             ),
             "production" to setOf(
+                "finished_kit_loss",
                 "finished_kit_receipt",
                 "finished_kit_receipt_author",
                 "kit_correction",
@@ -181,7 +182,7 @@ class TableOwnershipTest {
             "draft", "publication", "removed_publication", "current_publication", "external_closure", "external_lot_balance",
             "external_return", "external_shipment", "external_supplement",
             "outsourcing_management_posting", "piece_movement", "piece_movement_author", "finished_kit_receipt",
-            "finished_kit_receipt_author", "kit_correction",
+            "finished_kit_receipt_author", "finished_kit_loss", "kit_correction",
             "kit_correction_author", "order_label", "production_order", "production_shift_event", "production_stage_name",
             "production_stage_report", "stage_report_author", "production_report_material", "production_report_reversal",
             "production_report_worked_fix", "production_closure_material",

@@ -21,6 +21,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.SeparatedKits
 import erp.production.domain.StepTotal
+import erp.production.domain.withFinishedLoss
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
@@ -236,13 +237,15 @@ class SeparatedKitRoute(
         SeparatedKits.requireCancellable(routed(plant, id), reports.forOrder(plant, id), separation)
 
     /**
-     * Depois do apontamento ou do estorno ([reports], os da [order] já com ele) e antes do fato: grava em cada separação ativa
-     * os kits perdidos no roteiro do produto que saem dela ([SeparatedKits.lost], R2-03); sem separação ativa, nada lê.
+     * Depois do apontamento, do estorno ou da perda depois do roteiro ([reports], os da [order] já com ele) e antes do fato:
+     * grava em cada separação ativa os kits perdidos no roteiro do produto e depois dele (A1) que saem dela ([SeparatedKits.lost],
+     * R2-03); sem separação ativa, nada lê.
      */
     fun lose(plant: PlantId, order: ProductionOrder, reports: List<StageReport>) {
         if (order.separations.all { it.cancelled }) return
         val returned = external.returnedKits(plant, listOf(order.id)).getOrDefault(order.id, 0L)
-        val lost = SeparatedKits.lost(order, reports, receipts.received(plant, order.id), returned)
+        val routed = order.withFinishedLoss { receipts.finishedLost(plant, order.id) }
+        val lost = SeparatedKits.lost(routed, reports, receipts.received(plant, order.id), returned)
         if (lost.isNotEmpty()) assembly.lose(plant, order.id, lost)
     }
 }

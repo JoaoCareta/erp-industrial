@@ -5551,6 +5551,13 @@ export interface paths {
                              * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote
                              */
                             checkable?: number;
+                            /**
+                             * Format: int64
+                             * @description Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência (A1); saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro.
+                             */
+                            finishedLost?: number;
+                            /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1) */
+                            finishedLossAllowed?: boolean;
                         };
                     };
                 };
@@ -5612,6 +5619,7 @@ export interface paths {
                         quantity: number;
                         /**
                          * Format: int32
+                         * @description Unidades perdidas: no intermediário, as reprovadas; na OS de unidades com roteiro do produto, as que terminaram o roteiro e se perderam sem conferência (A1). Conferidas e perdidas cabem juntas no Por conferir, e a repetição da chave compara as duas.
                          * @default 0
                          */
                         lost?: number;
@@ -5650,6 +5658,13 @@ export interface paths {
                              * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote
                              */
                             checkable?: number;
+                            /**
+                             * Format: int64
+                             * @description Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência (A1); saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro.
+                             */
+                            finishedLost?: number;
+                            /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1) */
+                            finishedLossAllowed?: boolean;
                         };
                     };
                 };

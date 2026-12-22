@@ -218,6 +218,35 @@ class BundleOrderFlowTest @Autowired constructor(
         assertEquals(listOf(30L, 30L, 0L, 10L), finished(bandana))
     }
 
+    /**
+     * A1 (21/12/2026): a recontagem de 10 para 7 deixa 3 unidades do kit separadas sem conferência depois da Embalagem, e o
+     * encerramento as espera. A perda delas na conferência devolve os produtos ao disponível de acabados (por kit × perdidas),
+     * sem baixar a caixa de novo, e a OS encerra.
+     */
+    @Test fun aBundleLostAfterThePackingGivesItsProductsBackAndLetsTheOrderClose() {
+        factory()
+        val order = released(10)
+        separate(order, 10)
+        pack(order, 10)
+        val receipt = UUID.randomUUID()
+        receive(order, 10, receipt)
+        val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 7, "reason" to "Contei de novo")
+        assertEquals("applied", send("$orders/$order/corrections/${UUID.randomUUID()}", recount)["state"].stringValue())
+        assertEquals(listOf(33L, 30L, 3L, 7L), finished(bandana))
+        assertEquals(listOf(86L, 80L, 6L, 14L), finished(shuriken))
+        val closure = "$orders/$order/closure"
+        val reason = mapOf("reason" to "Lote encerrado")
+        refused(closure, "Há 3 unidades separadas desta OS no roteiro sem conferência: confira-as ou aponte a perda", reason)
+        val totals = send("$orders/$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 0, "lost" to 3))
+        assertEquals(listOf(0L, 3L), listOf(totals["checkable"].longValue(), totals["finishedLost"].longValue()))
+        assertEquals(listOf(33L, 33L, 0L, 7L), finished(bandana))
+        assertEquals(listOf(86L, 86L, 0L, 14L), finished(shuriken))
+        assertEquals(listOf(7L, 7L, 0L, 0L), finished(ninja))
+        assertEquals(40, cartons())
+        send(closure, reason)
+        assertEquals(listOf(33L, 33L, 0L, 7L), finished(bandana))
+    }
+
     /** O estorno do apontamento com perda devolve os produtos dela à separação, e saem de novo do disponível. */
     @Test fun aReversedLossTakesTheProductsBackToTheSeparation() {
         factory()

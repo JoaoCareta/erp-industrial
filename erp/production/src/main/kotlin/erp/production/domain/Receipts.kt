@@ -161,7 +161,9 @@ object ReceiptPolicy {
             ensureNoConflict(previous == entry) { RECEIPT_CONFLICT }
             return false
         }
-        ensureNoConflict(order.status == OrderStatus.RELEASED && checked <= remaining) { RECEIPT_CONFLICT }
+        ensureNoConflict(order.status == OrderStatus.RELEASED) { RECEIPT_CONFLICT }
+        // A perda acima do "Por conferir" diz quantas ele tem, mesmo acima do que falta do lote; na interna, o espaço sem as
+        // unidades com terceiros já cabe no que falta.
         if (!external) {
             val room = remaining - withPartners()
             val left = unchecked()
@@ -169,6 +171,7 @@ object ReceiptPolicy {
             ensureNoConflict(checked <= room) { RECEIPT_CONFLICT }
             ensureNoConflict(checked <= left) { unfinished(left, order.sentKits > 0) }
         }
+        ensureNoConflict(checked <= remaining) { RECEIPT_CONFLICT }
         return true
     }
 

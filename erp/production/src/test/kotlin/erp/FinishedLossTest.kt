@@ -126,6 +126,8 @@ class FinishedLossTest {
         conflict { accepts(KitCheck(0, 0)) }
         val beyond = "A perda passa do que terminou o roteiro sem conferência: ela"
         assertEquals("$beyond tem 2 unidades para conferir", conflict { accepts(KitCheck(2, 1)) }.message)
+        assertEquals("$beyond tem 3 unidades para conferir", conflict { accepts(KitCheck(3, 1), unchecked = 3) }.message)
+        assertEquals("Confira a liberação, o saldo da OS e o lote informado", conflict { accepts(KitCheck(4, 0), unchecked = 4) }.message)
         assertEquals("$beyond tem 1 unidade para conferir", conflict { accepts(KitCheck(0, 2), partners = 2) }.message)
         assertEquals("$beyond não tem unidade para conferir", conflict { accepts(KitCheck(0, 1), unchecked = 0) }.message)
         assertEquals("$beyond não tem unidade para conferir", conflict { accepts(KitCheck(0, 1), partners = 5) }.message)
