@@ -1,12 +1,14 @@
 route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#errorHtml|auth=-|unit=-
 route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#error|auth=-|unit=-
 route|DELETE /api/units/{plant}/catalog/{kind}/{id}|erp.engineering.adapters.web.CatalogController#remove|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
+route|DELETE /api/units/{plant}/parts/{part}/drafts/{id}|erp.engineering.adapters.web.PartSheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|DELETE /api/units/{plant}/parts/{part}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#part|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/production-orders/{id}/stage-starts/{requestId}|erp.production.adapters.web.StageTimeController#cancel|auth=Authorizer|unit=orders
 route|DELETE /api/units/{plant}/productivity/machines/{id}/preventives/{preventive}|erp.productivity.adapters.web.MachineController#removePreventive|auth=Authorizer|unit=productivity
 route|DELETE /api/units/{plant}/productivity/machines/{id}|erp.productivity.adapters.web.MachineController#remove|auth=Authorizer|unit=productivity
 route|DELETE /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|DELETE /api/units/{plant}/products/{product}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#product|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
+route|DELETE /api/units/{plant}/subproducts/{subproduct}/drafts/{id}|erp.engineering.adapters.web.SubproductSheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|DELETE /api/units/{plant}/subproducts/{subproduct}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#subproduct|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#deletePerson|auth=Authorizer|unit=administration
 route|DELETE /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#deleteProfile|auth=Authorizer|unit=administration
@@ -520,6 +522,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|39|V39__p
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|40|V40__production_finished_kit_loss.sql|-1157209350
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|41|V41__stock_reversal_material.sql|-1331629345
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|42|V42__purchasing_purchase_reversal.sql|-494968639
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|43|V43__erp_record_authors.sql|-2008911225
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -1146,7 +1149,6 @@ class|erp.production.api.PlannedMaterial
 class|erp.production.api.PreviewField
 class|erp.production.api.ProductionApiKt
 class|erp.production.api.ProductionOrders
-class|erp.production.api.ProductionOrders$DefaultImpls
 class|erp.production.api.ProtectedField
 class|erp.production.api.SeparableOrder
 class|erp.production.api.SeparationRoute
@@ -1198,6 +1200,7 @@ class|erp.production.application.ReceiptLine
 class|erp.production.application.ReceiptLine$Companion
 class|erp.production.application.ReceiptRecounted
 class|erp.production.application.ReceiptService
+class|erp.production.application.ReceiptServicesKt
 class|erp.production.application.ReceiptTotals
 class|erp.production.application.ReceivedAt
 class|erp.production.application.RecountRepository
@@ -1229,6 +1232,7 @@ class|erp.production.application.StockPartOrders
 class|erp.production.application.StoredRecount
 class|erp.production.application.WorkedCorrections
 class|erp.production.application.WorkedFixes
+class|erp.production.domain.AssemblyQueue
 class|erp.production.domain.ClosureCost
 class|erp.production.domain.ClosureEstimate
 class|erp.production.domain.ClosureMaterials
@@ -1251,6 +1255,7 @@ class|erp.production.domain.LotYield
 class|erp.production.domain.MaterialAvailability
 class|erp.production.domain.MaterialNeed
 class|erp.production.domain.MaterialNeed$Companion
+class|erp.production.domain.MaterialNeedsKt
 class|erp.production.domain.MaterialUsage
 class|erp.production.domain.MaterialUse
 class|erp.production.domain.MaterialUse$Pieces
@@ -1263,7 +1268,6 @@ class|erp.production.domain.PlannedMaterials
 class|erp.production.domain.PlantHours
 class|erp.production.domain.ProductionOrder
 class|erp.production.domain.ProductionOrder$Companion
-class|erp.production.domain.ProductionOrderKt
 class|erp.production.domain.ProductionView
 class|erp.production.domain.ProductionView$Companion
 class|erp.production.domain.ProductionViewKt
@@ -1388,6 +1392,7 @@ class|erp.purchasing.domain.PurchaseSummary
 class|erp.sales.adapters.persistence.JdbcSales
 class|erp.sales.adapters.persistence.JdbcSales$WhenMappings
 class|erp.sales.adapters.persistence.JdbcSalesHistory
+class|erp.sales.adapters.persistence.JdbcSalesKt
 class|erp.sales.adapters.web.AdjustmentInput
 class|erp.sales.adapters.web.CancellationInput
 class|erp.sales.adapters.web.DispatchInput
@@ -1426,6 +1431,7 @@ class|erp.sales.domain.SaleDispatch
 class|erp.sales.domain.SaleKt
 class|erp.sales.domain.SaleStatus
 class|erp.sales.domain.StoredReversal
+class|erp.shared.adapters.persistence.AuthorsKt
 class|erp.shared.adapters.persistence.JdbcKt
 class|erp.shared.adapters.persistence.Migrations
 class|erp.shared.adapters.persistence.Migrations$special$$inlined$sortedBy$1
@@ -1722,6 +1728,7 @@ resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebf
 resource|db/erp/V40__production_finished_kit_loss.sql|59e8318a1a36f85086c490e7dcf91689ca081a6566435aa2f0a26ba21ef2918f
 resource|db/erp/V41__stock_reversal_material.sql|a51123ebe5ec4ae578f3a2912239ad7b6ffc60c909e381be9b585b3648bd68e4
 resource|db/erp/V42__purchasing_purchase_reversal.sql|545f7191ee30670f94eecad387dd12677f4ea63829e7aa01689152cabdac8bc9
+resource|db/erp/V43__erp_record_authors.sql|3e3d2780afe1de3277785b45afa3da1941f1f418c9a4d8ec93f69af1cb5fad19
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
 resource|db/erp/V6__purchasing_add_material_price.sql|4a45b354a89544644e13e93e88b4b0c1364d2ab6a336b334b5be6b05bdc3d50f
