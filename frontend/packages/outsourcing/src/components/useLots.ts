@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
@@ -42,7 +42,8 @@ export function useLots(lotId: string | undefined, revision: number) {
     wanted.current = undefined;
     goTo(heading.current);
   };
-  useEffect(arrive);
+  // Antes de pintar: o lote já aparece com o foco e a tela no lugar, sem salto.
+  useLayoutEffect(arrive);
   return {
     shipments,
     rows: rows ?? [],
