@@ -73,7 +73,7 @@ class StockInventoryService(
         val totals = windows.current(plant)
         return stock.list(group, plant).map { material ->
             val category = if (material.id in intermediate) StockCategory.SUBPRODUCT else StockCategory.RAW
-            InventoryMaterial(material, category, byInput[material.id].orEmpty(), totals[material.id] ?: MaterialTotals.NONE)
+            InventoryMaterial(material, category, byInput[material.id].orEmpty(), totals[material.id] ?: MaterialTotals.UNMOVED)
         }
     }
 

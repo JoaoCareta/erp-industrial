@@ -166,7 +166,7 @@ data class MaterialTotals(val physical: Quantity, val reserved: Quantity, val op
 
     companion object {
         /** O material do cadastro que a fábrica nunca movimentou. */
-        val NONE = MaterialTotals(Quantity.ZERO, Quantity.ZERO, opened = false)
+        val UNMOVED = MaterialTotals(Quantity.ZERO, Quantity.ZERO, opened = false)
     }
 }
 

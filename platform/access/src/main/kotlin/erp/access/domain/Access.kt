@@ -20,7 +20,7 @@ data class SectorUsage(val teams: Int, val people: Int, val links: Int) {
     val inUse get() = teams + people + links > 0
 
     companion object {
-        val NONE = SectorUsage(0, 0, 0)
+        val UNUSED = SectorUsage(0, 0, 0)
     }
 }
 
@@ -35,7 +35,7 @@ data class AdminSector(
     companion object {
         /** Os [sectors] com o uso de cada um em [usage]; o que falta nela não está em uso. */
         fun of(sectors: List<PlantSector>, usage: Map<String, SectorUsage>) = sectors.map {
-            AdminSector(it.id, it.name, it.productionStep, it.parameters, usage[it.id] ?: SectorUsage.NONE)
+            AdminSector(it.id, it.name, it.productionStep, it.parameters, usage[it.id] ?: SectorUsage.UNUSED)
         }
     }
 }

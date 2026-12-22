@@ -679,8 +679,8 @@ class AdministrationRulesTest {
         assertEquals(null, PlantSector("corte", "Corte").changed(SectorChange(true)))
         assertEquals(PlantSector("corte", "Corte", false), PlantSector("corte", "Corte").changed(SectorChange(false)))
         assertDoesNotThrow { requireSectorUnused(null) }
-        assertDoesNotThrow { requireSectorUnused(SectorUsage.NONE) }
-        assertEquals(SectorUsage.NONE, AdminSector.of(listOf(PlantSector("corte", "Corte")), emptyMap()).single().usage)
+        assertDoesNotThrow { requireSectorUnused(SectorUsage.UNUSED) }
+        assertEquals(SectorUsage.UNUSED, AdminSector.of(listOf(PlantSector("corte", "Corte")), emptyMap()).single().usage)
         for (usage in listOf(SectorUsage(1, 0, 0), SectorUsage(0, 1, 0), SectorUsage(0, 0, 1))) {
             val refused = assertThrows<DomainError.Conflict> { requireSectorUnused(usage) }
             assertEquals("Setor em uso por equipes ou regras pessoais", refused.message)

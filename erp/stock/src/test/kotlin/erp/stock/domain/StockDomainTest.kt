@@ -374,6 +374,6 @@ class StockDomainTest {
     @Test fun theListedTotalsSeparateNeverCountedFromZero() {
         assertEquals(q("7.5"), MaterialTotals(q("10"), q("2.5"), opened = true).available)
         assertEquals(q("-3"), MaterialTotals(q("0"), q("3"), opened = false).available)
-        assertEquals(MaterialTotals(q("0"), q("0"), opened = false), MaterialTotals.NONE)
+        assertEquals(MaterialTotals(q("0"), q("0"), opened = false), MaterialTotals.UNMOVED)
     }
 }
