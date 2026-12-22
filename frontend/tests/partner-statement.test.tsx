@@ -173,7 +173,7 @@ test("o nome abre os lotes do terceiro com o total dele, e o lote abre o detalhe
   fireEvent.click(within(table).getByRole("button", { name: "Lote 15 · OS-0032" }));
   // O lote abre na aba Lotes, com o foco no título dele.
   const title = await screen.findByRole("heading", { name: "Lote 15 · Chassi · Dobra" });
-  expect(document.activeElement).toBe(title);
+  await waitFor(() => expect(document.activeElement).toBe(title));
   expect(screen.getByRole("tab", { name: "Lotes" }).getAttribute("aria-selected")).toBe("true");
   expect(screen.getByText("Entregas recebidas")).toBeTruthy();
   // De volta ao resumo, os filtros continuam; "Todos" volta ao resumo inteiro.

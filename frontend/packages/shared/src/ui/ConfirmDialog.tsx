@@ -1,4 +1,5 @@
 import React, { type ReactNode, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 
 type Props = {
   title: string;
@@ -12,7 +13,10 @@ type Props = {
   close: () => void;
 };
 
-/** Janela modal que pede confirmação antes de uma ação que descarta ou apaga dados. */
+/**
+ * Janela modal que pede confirmação antes de uma ação que descarta ou apaga dados. Fica no corpo da página, e não dentro da linha
+ * da tabela que a abre: lá ela herdaria o alinhamento, o riscado e o botão em forma de link da tabela.
+ */
 export function ConfirmDialog({ title, children, confirm, cancel, danger = false, onConfirm, close }: Readonly<Props>) {
   const ref = useRef<HTMLDialogElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
@@ -22,7 +26,7 @@ export function ConfirmDialog({ title, children, confirm, cancel, danger = false
     if (!ref.current?.open) ref.current?.showModal();
     if (danger) keep.current?.focus();
   }, [danger]);
-  return (
+  return createPortal(
     <dialog ref={ref} className="confirm-dialog" aria-labelledby={titleId} onClose={close}>
       <form
         onSubmit={(e) => {
@@ -42,6 +46,7 @@ export function ConfirmDialog({ title, children, confirm, cancel, danger = false
           {cancel}
         </button>
       </form>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
