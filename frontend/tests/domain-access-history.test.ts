@@ -78,6 +78,18 @@ test("a correção da conferência de kits diz a OS e de quanto para quanto", ()
   expect(target("12->1 unidades")).toBe("OS-0001 · 12 → 1 unidade");
 });
 
+/** A1: a perda depois do roteiro diz a OS pelo número e a unidade no singular. */
+test("a perda depois do roteiro diz a OS e quantas unidades", () => {
+  const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
+  expect(historyLabel("production.finished.loss", [])).toBe("Apontou perda depois do roteiro");
+  expect(historyReason("OS 7: perda de 1 unidades depois do roteiro", names)).toBe(
+    "OS-0007: perda de 1 unidade depois do roteiro",
+  );
+  expect(historyReason("OS 7: perda de 3 unidades depois do roteiro", names)).toBe(
+    "OS-0007: perda de 3 unidades depois do roteiro",
+  );
+});
+
 test("resultado do histórico soma as negativas repetidas", () => {
   expect(historyResult("allowed", 1)).toBe("Permitido");
   expect(historyResult("allowed", 3)).toBe("Permitido");

@@ -20,6 +20,9 @@ export type FinishedBalance = {
   missing?: number | null;
   produced?: number | null;
   checkable?: number;
+  /** As unidades perdidas depois do roteiro do produto; só a OS com [finishedLossAllowed] as aponta (A1). */
+  finishedLost?: number;
+  finishedLossAllowed?: boolean;
 };
 /** [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência exige (dia na fábrica, A2-20). */
 export type InternalBalance = {
@@ -124,6 +127,7 @@ export const correctWorked = (
 export const receiveKits = (api: ApiClient, orderId: string, intent: ReceiptIntent) =>
   api<FinishedBalance>(productionPaths.finishedReceipts(orderId) + "/" + urlPath(intent.id), "PUT", {
     quantity: intent.quantity,
+    ...(intent.lost ? { lost: intent.lost } : {}),
   });
 
 export const receiveIntermediate = (

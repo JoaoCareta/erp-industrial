@@ -140,6 +140,10 @@ enum class AuditedOperation(override val key: String) : Keyed {
     KIT_RECOUNT("production.recount"),
     KIT_RECOUNT_REPLACE("production.recount.replace"),
     KIT_RECOUNT_RESOLVE("production.recount.resolve"),
+
+    /** A perda da unidade que terminou o roteiro do produto sem conferência, apontada na conferência (A1). */
+    ORDER_FINISHED_LOSS("production.finished.loss"),
+
     SEPARATION_CANCEL("planning.separation.cancel"),
     STOCK_REVERSAL("stock.reverse"),
 

@@ -3,6 +3,7 @@ package erp
 import erp.production.api.OrderPiece
 import erp.production.api.PartnerStep
 import erp.production.api.StageReport
+import erp.production.domain.KitCheck
 import erp.production.domain.LotYield
 import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
@@ -126,7 +127,7 @@ class PartnerStepsTest {
         val loose = sent.copy(quantity = 5, productSteps = emptyList())
         assertEquals(2L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, emptyList(), finished = 5))
         assertEquals(0L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, emptyList(), finished = 0))
-        val third = assertThrows<DomainError.Conflict> { ReceiptPolicy.acceptsKits(loose, 3, null, 3, { 0 }, false) { 2 } }
+        val third = assertThrows<DomainError.Conflict> { ReceiptPolicy.acceptsKits(loose, KitCheck(3), null, 3, { 0 }, false) { 2 } }
         val kept = "A conferência passa do que a última etapa do roteiro concluiu e não foi ao terceiro: ela tem 2 unidades para conferir"
         assertEquals(kept, third.message)
         val id = UUID.randomUUID()

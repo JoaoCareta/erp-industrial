@@ -90,6 +90,35 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         )
     }
 
+    override fun finishedLost(plant: PlantId, order: UUID): Long = db.one(
+        "select coalesce(sum(quantity),0) from finished_kit_loss where plant_id=? and order_id=?",
+        Long::class.java,
+        plant.value,
+        order,
+    )
+
+    override fun lossOf(plant: PlantId, order: UUID, request: UUID): Int? = db.queryForList(
+        "select quantity from finished_kit_loss where plant_id=? and order_id=? and request_id=?",
+        Int::class.java,
+        plant.value,
+        order,
+        request,
+    ).singleOrNull()
+
+    override fun insertLoss(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) {
+        db.update(
+            """insert into finished_kit_loss(plant_id,order_id,request_id,quantity,actor_name,actor_subject,actor_issuer)
+            values(?,?,?,?,?,?,?)""",
+            plant.value,
+            order,
+            request,
+            quantity,
+            actorName,
+            actor.subject,
+            actor.issuer,
+        )
+    }
+
     override fun lines(plant: PlantId, order: UUID): List<ReceiptRevision> = db.query(
         "select * from finished_kit_receipt_author where plant_id=? and order_id=? order by received_at,request_id",
         { row, _ ->

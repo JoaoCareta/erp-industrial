@@ -6,16 +6,23 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.harness.Command
+import erp.harness.Races
+import erp.harness.race
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Text
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
@@ -483,6 +490,108 @@ class KitSeparationFlowTest @Autowired constructor(
         val recounted = "production.recount OS $number/2->0 unidades · Caixas vazias"
         val resolved = "production.recount.resolve OS $number/2->0 unidades · Kit conferido depois"
         assertEquals(listOf(recounted, resolved), audits(order, receipt))
+    }
+
+    /**
+     * A1 (21/12/2026): a separação de 2 kits passou pela Montagem e pela Embalagem, e a conferência dos 2 foi recontada para 1.
+     * O kit separado sem conferência segura o encerramento, e não há etapa onde apontar a perda dele. A conferência aponta a perda
+     * (0 conferidas e 1 perdida): "Por conferir" zera, a separação fica consumida, as Paredes do kit perdido seguem usadas e a OS
+     * encerra; a OS encerrada separa a perda depois do roteiro do produzido e não recebido. A repetição da chave não perde de
+     * novo, e a mesma chave com outro número é recusada. O Histórico de acessos diz a OS e quantas.
+     */
+    @Test fun aKitLostAfterTheRouteLetsTheOrderClose() {
+        publish()
+        opening(8)
+        val order = released(2)
+        send(separation(order), mapOf("quantity" to 2))
+        report(order, 1, 0, 2)
+        report(order, 1, 1, 2)
+        val receipt = UUID.randomUUID()
+        send("$orders/$order/finished-receipts/$receipt", mapOf("quantity" to 2))
+        val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 1, "reason" to "Caixa vazia")
+        assertEquals("applied", send("$orders/$order/corrections/${UUID.randomUUID()}", recount)["state"].stringValue())
+        val closure = "$orders/$order/closure"
+        val reason = mapOf("reason" to "Lote encerrado")
+        val held = "Há 1 unidade separada desta OS no roteiro sem conferência: confira-a ou aponte a perda"
+        refused(closure, held, reason)
+        val open = read("$orders/$order/finished-receipts")
+        assertEquals(listOf(1L, 0L, 1L), listOf("checkable", "finishedLost", "remaining").map { open[it].longValue() })
+        assertTrue(open["finishedLossAllowed"].booleanValue())
+        val loss = "$orders/$order/finished-receipts/${UUID.randomUUID()}"
+        repeat(2) {
+            val totals = send(loss, mapOf("quantity" to 0, "lost" to 1))
+            val shown = listOf("received", "checkable", "finishedLost", "remaining", "lost").map { totals[it].longValue() }
+            assertEquals(listOf(1L, 0L, 1L, 0L, 0L), shown)
+        }
+        refused(loss, "Confira a liberação, o saldo da OS e o lote informado", mapOf("quantity" to 0, "lost" to 2))
+        val consumed = choice(order)["separations"].values().single()
+        assertEquals(listOf(2, 1), listOf(consumed["consumed"].intValue(), consumed["lost"].intValue()))
+        send(closure, reason)
+        assertEquals(listOf(0L, 0L, 0L, 8L, 0L), stock())
+        val closed = read("$orders/$order/finished-receipts")
+        val totals = listOf("received", "remaining", "lost", "finishedLost", "produced").map { closed[it].longValue() }
+        assertEquals(listOf(1L, 0L, 0L, 1L, 2L), totals)
+        val number = read("$orders/$order")["number"].longValue()
+        val audited = db.queryForList(
+            "select reason from access_audit where action='production.finished.loss' and target=?",
+            String::class.java,
+            "$plant/$order",
+        )
+        assertEquals(listOf("OS $number: perda de 1 unidades depois do roteiro"), audited)
+    }
+
+    /**
+     * A1, decisão 2: conferidas e perdidas cabem juntas no "Por conferir"; a recusa diz quantas ele tem. A conferência e a perda
+     * na mesma chave entram juntas.
+     */
+    @Test fun aLossAfterTheRouteFitsTheKitsToCheck() {
+        publish()
+        opening(12)
+        val order = released(3)
+        report(order, 1, 0, 3)
+        report(order, 1, 1, 3)
+        receive(order, 1)
+        val beyond = "A perda passa do que terminou o roteiro sem conferência: ela tem 2 unidades para conferir"
+        refused("$orders/$order/finished-receipts/${UUID.randomUUID()}", beyond, mapOf("quantity" to 2, "lost" to 1))
+        val both = send("$orders/$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1, "lost" to 1))
+        assertEquals(listOf(2L, 0L, 1L), listOf("received", "checkable", "finishedLost").map { both[it].longValue() })
+    }
+
+    /** A1, decisão 1: sem roteiro do produto, a unidade se forma na conferência, e a conferência não aponta perda. */
+    @Test fun aLossAfterTheRouteNeedsTheProductRoute() {
+        publish(steps = emptyList())
+        opening(4)
+        val loose = released(1)
+        assertFalse(read("$orders/$loose/finished-receipts")["finishedLossAllowed"].booleanValue())
+        val refusal = send("$orders/$loose/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 0, "lost" to 1), 400)
+        assertEquals(Text.sentence("A perda depois do roteiro exige o roteiro do produto na ficha"), refusal["error"].stringValue())
+    }
+
+    /**
+     * A1, ADR 0010: a perda corre contra uma rival e contra a repetição dela. Com 1 unidade para conferir, só uma de duas
+     * perdas de chaves diferentes passa; a mesma chave duas vezes perde uma vez só.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/finished-receipts/{requestId}")
+    fun aLossAfterTheRouteIsRecordedOnce() {
+        publish()
+        opening(16)
+        val loss = json.writeValueAsString(mapOf("quantity" to 0, "lost" to 1))
+        fun losing(order: UUID, key: UUID = UUID.randomUUID()) = Command(HttpMethod.PUT, "$orders/$order/finished-receipts/$key", loss)
+        val rivals = released(2)
+        report(rivals, 1, 0, 2)
+        report(rivals, 1, 1, 2)
+        receive(rivals, 1)
+        assertEquals(listOf(200, 409), mvc.race(admin, losing(rivals), losing(rivals)))
+        assertEquals(1L, read("$orders/$rivals/finished-receipts")["finishedLost"].longValue())
+        val repeated = released(2)
+        report(repeated, 1, 0, 2)
+        report(repeated, 1, 1, 2)
+        val twice = losing(repeated)
+        assertEquals(listOf(200, 200), mvc.race(admin, twice, twice))
+        val totals = read("$orders/$repeated/finished-receipts")
+        assertEquals(listOf(1L, 1L), listOf(totals["finishedLost"].longValue(), totals["checkable"].longValue()))
     }
 
     /** As correções da conferência [receipt] no Histórico de acessos, da mais antiga à mais nova: ação, alvo sem os ids e motivo. */

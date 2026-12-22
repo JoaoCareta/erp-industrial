@@ -1,34 +1,46 @@
 import { kits } from "@erp/shared/format/quantity";
 import React, { useState } from "react";
 import { refusalDetail } from "@erp/shared/api/http";
+import { counted, pluralOf } from "@erp/shared/domain/plural";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
 import { productionPaths, receiveKits, type FinishedBalance } from "../api";
 import { receiptNote } from "../domain/corrections";
 import { parseReceipt, type ReceiptIntent } from "../domain/intents";
-import { focusOnMount, quiet } from "@erp/shared/ui/forms";
 import { ProductionError } from "./common";
+import { FinishedReceiptForm } from "./FinishedReceiptForm";
 
-type Props = { orderId: string; canReceive: boolean; closed?: boolean; onReceived?: () => void };
+/** [bundle]: a OS do kit de produtos, em que a perda devolve os produtos da unidade ao estoque de acabados (A1). */
+type Props = { orderId: string; canReceive: boolean; closed?: boolean; bundle?: boolean; onReceived?: () => void };
 
-/**
- * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro e não produzido (R2-09): somam o
- * lote com os recebidos.
- */
-function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
-  const unreceived = Math.max(0, (totals.produced ?? totals.received) - totals.received);
-  const rows: [string, number][] = [
-    ["Produzidas e não recebidas", unreceived],
-    ["Perdidas no roteiro", totals.lost ?? 0],
-    ["Unidades não produzidas", Math.max(0, totals.remaining - unreceived)],
-  ];
+/** A linha "Perdidas depois do roteiro" (A1), só quando a OS tem essa perda. */
+const finishedLoss = (totals: FinishedBalance): [string, number][] =>
+  totals.finishedLost ? [["Perdidas depois do roteiro", totals.finishedLost]] : [];
+
+function Rows({ rows }: Readonly<{ rows: [string, number][] }>) {
   return rows.map(([label, value]) => (
     <div key={label}>
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
   ));
+}
+
+/**
+ * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro, perdido depois dele (A1) e não
+ * produzido (R2-09): somam o lote com os recebidos.
+ */
+function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
+  const lostAfter = totals.finishedLost ?? 0;
+  const unreceived = Math.max(0, (totals.produced ?? totals.received) - totals.received - lostAfter);
+  const rows: [string, number][] = [
+    ["Produzidas e não recebidas", unreceived],
+    ["Perdidas no roteiro", totals.lost ?? 0],
+    ...finishedLoss(totals),
+    ["Unidades não produzidas", Math.max(0, totals.remaining - unreceived)],
+  ];
+  return <Rows rows={rows} />;
 }
 
 /** O "Por conferir": as unidades que a conferência interna aceita agora, e não o lote que falta (T2-09, T2-12). */
@@ -40,7 +52,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
       <progress
         aria-label="Unidades conferidas no lote"
         value={totals.received}
-        max={totals.received + totals.remaining}
+        max={totals.received + totals.remaining + (totals.finishedLost ?? 0)}
       />
       <dl className="order-log">
         <div>
@@ -50,10 +62,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
         {closed ? (
           <ClosedTotals totals={totals} />
         ) : (
-          <div>
-            <dt>Por conferir</dt>
-            <dd>{checkable(totals)}</dd>
-          </div>
+          <Rows rows={[["Por conferir", checkable(totals)], ...finishedLoss(totals)]} />
         )}
         <div>
           <dt>Saldo do produto na fábrica</dt>
@@ -64,94 +73,51 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
   );
 }
 
-type FormProps = {
-  max: number;
-  batch: ReceiptIntent | null;
-  busy: boolean;
-  editing: boolean;
-  setEditing: (editing: boolean) => void;
-  amount: string;
-  setAmount: (amount: string) => void;
-  receive: () => void;
-};
+/** Na OS de kit, a perda devolve os produtos das unidades perdidas ao estoque de acabados (A1). */
+const productsBack = (lost: number, bundle: boolean) =>
+  bundle ? " Os produtos " + pluralOf(lost, "dela", "delas") + " voltaram ao estoque de acabados." : "";
 
-/** Zero, negativo ou fracionado: o campo pede um inteiro de 1 em diante. */
-const notWhole = (amount: string) => Number(amount) < 1 || !Number.isInteger(Number(amount));
-
-const receiptRefusal = (over: boolean, max: number) =>
-  over
-    ? "A conferência cabe até " + kits(max) + ": é o que está em «Por conferir»."
-    : "Informe um número inteiro de 1 a " + kits(max) + ".";
-
-function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount, receive }: Readonly<FormProps>) {
-  // Terceiro dia, Q2-05: a conferência passa do "Por conferir"; a frase é da tela, e o navegador não abre a bolha dele.
-  const over = Number(amount) > max;
-  const refused = !batch && amount !== "" && (over || notWhole(amount));
-  if (!editing && !batch)
-    return (
-      <button className="order-action" onClick={() => setEditing(true)}>
-        Conferir produtos
-      </button>
-    );
-  return (
-    <form
-      className="order-confirm order-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        receive();
-      }}
-    >
-      <label>
-        Unidades conferidas{" "}
-        <input
-          ref={focusOnMount}
-          required
-          type="number"
-          min="1"
-          max={max}
-          step="1"
-          value={batch?.quantity ?? amount}
-          disabled={!!batch}
-          aria-invalid={refused || undefined}
-          onInvalid={quiet(refused)}
-          onChange={(e) => setAmount(e.target.value)}
-        />
-      </label>
-      {refused && <p role="alert">{receiptRefusal(over, max)}</p>}
-      <button type="submit" disabled={busy}>
-        {batch ? "Reenviar conferência" : "Confirmar entrada"}
-      </button>
-      {!batch && (
-        <button type="button" onClick={() => setEditing(false)}>
-          Cancelar
-        </button>
-      )}
-    </form>
-  );
+/** A confirmação diz as conferidas, a perda depois do roteiro ou as duas, como na conferência do intermediário (A1). */
+function confirmation({ quantity, lost = 0 }: ReceiptIntent, bundle: boolean, missing: number | null | undefined) {
+  if (!lost) return "Entrada confirmada de " + kits(quantity) + "." + receiptNote(missing);
+  const back = productsBack(lost, bundle);
+  if (!quantity) return "Perda apontada de " + kits(lost) + "." + back;
+  const parts = counted(quantity, "conferida", "conferidas") + " · " + counted(lost, "perdida", "perdidas");
+  return "Entrada confirmada: " + parts + "." + back + receiptNote(missing);
 }
 
 /** Conferência de produtos acabados com a mesma chave até o servidor confirmar ou recusar. */
-export function FinishedKitReceipt({ orderId, canReceive, closed = false, onReceived }: Readonly<Props>) {
+export function FinishedKitReceipt({
+  orderId,
+  canReceive,
+  closed = false,
+  bundle = false,
+  onReceived,
+}: Readonly<Props>) {
   const api = useApi();
   const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId));
   const command = useIdempotentCommand(useCommandKey("production.receive", orderId), parseReceipt);
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState("");
+  const [lost, setLost] = useState("0");
   const [message, setMessage] = useState("");
   const batch = command.pending;
   async function receive() {
     setMessage("");
-    const intent: ReceiptIntent = batch ?? { id: crypto.randomUUID(), quantity: Number(amount) };
+    const typed = { id: crypto.randomUUID(), quantity: Number(amount) };
+    const intent: ReceiptIntent = batch ?? (Number(lost) > 0 ? { ...typed, lost: Number(lost) } : typed);
     const outcome = await command.submit(intent, (i) => receiveKits(api, orderId, i));
     if (outcome.status === "confirmed") {
       balance.setValue(outcome.result);
       setAmount("");
+      setLost("0");
       setEditing(false);
       onReceived?.();
-      setMessage("Entrada confirmada de " + kits(Number(intent.quantity)) + "." + receiptNote(outcome.result.missing));
+      setMessage(confirmation(intent, bundle, outcome.result.missing));
     } else if (outcome.status === "refused") {
       balance.refresh();
-      setMessage("Entrada recusada. " + refusalDetail(outcome.error, "Confira o saldo e a permissão de conferência."));
+      const refused = intent.quantity ? "Entrada recusada. " : "Perda recusada. ";
+      setMessage(refused + refusalDetail(outcome.error, "Confira o saldo e a permissão de conferência."));
     } else if (outcome.status === "unconfirmed") setMessage("Reenvie a mesma conferência para confirmar a entrada.");
   }
   const totals = balance.value;
@@ -166,14 +132,17 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
           <>
             <Totals totals={totals} closed={closed} />
             {canReceive && (batch || checkable(totals) > 0) && (
-              <ReceiptForm
+              <FinishedReceiptForm
                 max={checkable(totals)}
+                lossAllowed={!!totals.finishedLossAllowed}
                 batch={batch}
                 busy={command.busy}
                 editing={editing}
                 setEditing={setEditing}
                 amount={amount}
                 setAmount={setAmount}
+                lost={lost}
+                setLost={setLost}
                 receive={() => void receive()}
               />
             )}

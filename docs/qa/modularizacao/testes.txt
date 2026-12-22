@@ -107,6 +107,7 @@ e2e|access.spec.ts#setor e suspensão com o mesmo token
 e2e|access.spec.ts#troca de operador no mesmo posto
 e2e|assembly.spec.ts#painel abre a ficha de montagem, simula um kit e confirma a separação pela OS
 e2e|assembly.spec.ts#simulação de reposição mantém a ação à direita do formulário
+e2e|bundle.spec.ts#a perda depois do roteiro devolve os produtos do kit e deixa a OS encerrar
 e2e|bundle.spec.ts#monta o kit com os produtos do estoque de acabados e o kit entra no estoque dele
 e2e|channel-pricing.spec.ts#salva a comissão na própria linha e leva o preço negociado ao rascunho da venda
 e2e|conversion.spec.ts#a conversão assistida cria os rascunhos das fichas das peças sem publicar
@@ -168,6 +169,7 @@ integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
 integration|erp.AuditTrailTest#historyAndLedgersOnlyAcceptNewRows
 integration|erp.AuditTrailTest#repeatedDenialsWithinAMinuteBecomeOneLineWithACounter
 integration|erp.AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards
+integration|erp.BundleOrderFlowTest#aBundleLostAfterThePackingGivesItsProductsBackAndLetsTheOrderClose
 integration|erp.BundleOrderFlowTest#aBundleLostInThePackingGivesItsProductsBackAndTheClosureTheRest
 integration|erp.BundleOrderFlowTest#aBundleSeparationTakesTheProductsOutOfTheAvailable
 integration|erp.BundleOrderFlowTest#aCheckedBundleLeavesTheProductsAndEntersItsOwnStock
@@ -304,9 +306,13 @@ integration|erp.JourneyTest#sectorAndSuspension
 integration|erp.JourneyTest#sectorGrantDoesNotAdvertisePlantManagement
 integration|erp.JourneyTest#teamWithoutThePeopleFieldIsEmpty
 integration|erp.KitSeparationFlowTest#aClosedOrderTellsTheProducedFromTheNotProduced
+integration|erp.KitSeparationFlowTest#aKitLostAfterTheRouteLetsTheOrderClose
 integration|erp.KitSeparationFlowTest#aKitLostAtThePartnerIsNotLeftToCheck
 integration|erp.KitSeparationFlowTest#aKitLostInThePackingIsNotLeftToCheckNorToSeparate
 integration|erp.KitSeparationFlowTest#aKitLostInTheProductRouteTakesItsParts
+integration|erp.KitSeparationFlowTest#aLossAfterTheRouteFitsTheKitsToCheck
+integration|erp.KitSeparationFlowTest#aLossAfterTheRouteIsRecordedOnce
+integration|erp.KitSeparationFlowTest#aLossAfterTheRouteNeedsTheProductRoute
 integration|erp.KitSeparationFlowTest#aPieceLostAtThePartnerLeavesTheKitsItCompletes
 integration|erp.KitSeparationFlowTest#aSeparatedKitLostInTheRouteIsConsumedAndItsPartsDoNotComeBack
 integration|erp.KitSeparationFlowTest#aSeparatedKitTheAssemblyTookCannotBeCancelled
@@ -844,6 +850,7 @@ ui|tests/decimal-input.test.tsx#o campo decimal do formulário de lançamento co
 ui|tests/decimal-input.test.tsx#o formulário de uma quantidade corta a 3ª casa e envia o texto canônico
 ui|tests/domain-access-history.test.ts#a correção da conferência de kits diz a OS e de quanto para quanto
 ui|tests/domain-access-history.test.ts#a correção da estimativa diz a OS e os valores em reais, e a alteração no canal diz preço ou taxa
+ui|tests/domain-access-history.test.ts#a perda depois do roteiro diz a OS e quantas unidades
 ui|tests/domain-access-history.test.ts#alvo e motivo do histórico com nomes no lugar dos ids
 ui|tests/domain-access-history.test.ts#o histórico diz o material, o produto, o canal, o preço em reais e o que mudou na equipe
 ui|tests/domain-access-history.test.ts#o histórico diz o que mudou na ficha da pessoa
@@ -1416,6 +1423,15 @@ ui|tests/planning.test.tsx#cancelar a separação do kit de produtos diz que os 
 ui|tests/planning.test.tsx#o componente com saldo negativo traz o aviso no detalhe da montagem
 ui|tests/planning.test.tsx#o período recusado marca as duas datas; mudar uma data tira a recusa e a marca, e a nova simulação segue
 ui|tests/planning.test.tsx#o resultado da reposição mostra as quantidades com vírgula e a unidade do material
+ui|tests/production-finished-loss.test.tsx#a OS encerrada separa a perda depois do roteiro do produzido e não recebido
+ui|tests/production-finished-loss.test.tsx#a conferência aponta a perda depois do roteiro e os totais mostram a linha dela
+ui|tests/production-finished-loss.test.tsx#a conferência com conferidas e perdidas diz as duas partes
+ui|tests/production-finished-loss.test.tsx#a intenção da conferência guarda a perda
+ui|tests/production-finished-loss.test.tsx#a perda recusada diz a frase do servidor
+ui|tests/production-finished-loss.test.tsx#a perda sem resposta reenvia as conferidas e as perdidas
+ui|tests/production-finished-loss.test.tsx#as conferidas em branco valem zero e o envio vazio diz a frase da tela
+ui|tests/production-finished-loss.test.tsx#conferidas e perdidas cabem juntas no Por conferir
+ui|tests/production-finished-loss.test.tsx#sem o roteiro do produto a conferência não tem o campo da perda
 ui|tests/production-intents.test.ts#apontamento offline aceita ajuste de sobra negativo
 ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
 ui|tests/production-intents.test.ts#apontamento só de excedente entra na fila offline
@@ -1941,6 +1957,13 @@ unit|erp.ExcessRulesTest#theExcessPaysTheCutTheLeftoverDoesNotCover
 unit|erp.FactoryChangesLimitTest#eachPersonKeepsAtMostTenWaits
 unit|erp.FactoryChangesLimitTest#theFactoryKeepsAtMostTwoHundredWaits
 unit|erp.FilteredQueryTest#onlyTheFiltersWithAValueEnterTheTextAndTheArguments
+unit|erp.FinishedLossTest#aKeyRecordsItsCheckAndItsLoss
+unit|erp.FinishedLossTest#aLossAfterARecountDownTakesTheSeparatedKitAndFreesTheClosure
+unit|erp.FinishedLossTest#aLossAfterTheRouteIsLostAndLeavesTheKitsToCheck
+unit|erp.FinishedLossTest#aLossAfterTheRouteNeedsTheProductRoute
+unit|erp.FinishedLossTest#aLossAfterTheRouteStaysWithinTheKitsToCheck
+unit|erp.FinishedLossTest#aLossAfterTheRouteTakesTheOrdersOwnKitFirst
+unit|erp.FinishedLossTest#onlyAnOrderWithAProductRouteHasALossAfterIt
 unit|erp.FoundationRulesTest#applicationClockIsUtc
 unit|erp.FoundationRulesTest#clientAddressIsTheCurrentRequestAddressUpTo45Characters
 unit|erp.FoundationRulesTest#listsStillAcceptTheLegacySingleObject

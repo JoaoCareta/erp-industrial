@@ -15,6 +15,7 @@ import erp.production.api.StageReport
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
 import erp.production.domain.IntermediateCheck
+import erp.production.domain.KitCheck
 import erp.production.domain.KitRecount
 import erp.production.domain.MaterialAvailability
 import erp.production.domain.MaterialNeed
@@ -383,7 +384,14 @@ class ProductionRulesTest {
             previous: Int? = null,
             partners: Long = 0,
             external: Boolean = false,
-        ) = ReceiptPolicy.acceptsKits(order, quantity, previous, remaining = 10, withPartners = { partners }, external = external)
+        ) = ReceiptPolicy.acceptsKits(
+            order,
+            KitCheck(quantity),
+            previous?.let { KitCheck(it) },
+            remaining = 10,
+            withPartners = { partners },
+            external = external,
+        )
         assertTrue(accepts())
         assertTrue(accepts(quantity = 10))
         assertTrue(accepts(quantity = 1))
@@ -430,7 +438,7 @@ class ProductionRulesTest {
         assertEquals(2L, RoutingProgress.finished(packed, assembled + report(2, 0, 2)))
         fun accepts(quantity: Int, unchecked: Long, external: Boolean = false) = ReceiptPolicy.acceptsKits(
             released,
-            quantity,
+            KitCheck(quantity),
             null,
             remaining = 10,
             withPartners = { 0 },
@@ -473,7 +481,7 @@ class ProductionRulesTest {
     @Test fun aKitReceiptHasNoLossesAndAtLeastOneKit() {
         ReceiptPolicy.requireKitEntry(quantity = 1, lost = 0)
         assertEquals(
-            "Perdas nesta conferência exigem um intermediário na ficha",
+            "A perda depois do roteiro exige o roteiro do produto na ficha",
             assertThrows<DomainError.Invalid> { ReceiptPolicy.requireKitEntry(quantity = 1, lost = 1) }.message,
         )
         assertEquals(

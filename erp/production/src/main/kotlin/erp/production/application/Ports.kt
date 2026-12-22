@@ -200,6 +200,15 @@ interface KitReceiptRepository {
 
     fun insert(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String)
 
+    /** As unidades da OS perdidas depois do roteiro do produto (A1), somadas. */
+    fun finishedLost(plant: PlantId, order: UUID): Long
+
+    /** A perda depois do roteiro que a chave [request] da conferência gravou, ou nulo. */
+    fun lossOf(plant: PlantId, order: UUID, request: UUID): Int?
+
+    /** Grava a perda depois do roteiro da conferência [request], assinada por quem confere. */
+    fun insertLoss(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String)
+
     fun lines(plant: PlantId, order: UUID): List<ReceiptRevision>
 
     fun revise(plant: PlantId, order: UUID, receipt: UUID, effective: Int)

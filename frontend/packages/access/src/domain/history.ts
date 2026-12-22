@@ -38,6 +38,8 @@ const historyLabels: Record<string, string> = {
   "production.recount": "Corrigiu conferência",
   "production.recount.replace": "Substituiu recontagem",
   "production.recount.resolve": "Conciliou divergência",
+  // A1: a perda da unidade que terminou o roteiro do produto sem conferência, apontada na conferência.
+  "production.finished.loss": "Apontou perda depois do roteiro",
   "planning.separation.cancel": "Cancelou separação",
   "stock.reverse": "Estornou movimento de estoque",
   "stock.opening-cost.change": "Alterou custo do inventário inicial",

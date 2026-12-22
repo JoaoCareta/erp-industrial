@@ -1,15 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, finishRouting, loginToFactory, stepSectors, stepTime } from "./catalog";
+import { expect, type Page, test } from "@playwright/test";
+import {
+  addCatalogItem,
+  countingUnit,
+  finishRouting,
+  loginToFactory,
+  publishSheet,
+  stepSectors,
+  stepTime,
+} from "./catalog";
 import { plant } from "./village";
 
-/**
- * Kit de produtos (ADR 0028): o Kit Ninja leva 1 Bandana e 2 Shurikens do estoque de acabados, 1 caixa e a Embalagem. A ficha
- * é montada na tela; a separação de 2 kits tira os produtos do disponível; conferidos, os 2 kits entram no estoque deles e os
- * produtos saem do físico.
- */
-test("monta o kit com os produtos do estoque de acabados e o kit entra no estoque dele", async ({ page }) => {
-  test.slow(); // Publica a ficha na tela, separa no Planejamento e confere antes de abrir o Estoque.
+/** O Kit Ninja com os produtos dele: 5 Bandanas, 10 Shurikens e 10 caixas no estoque, com o sufixo da execução. */
+async function ninjaKit(page: Page) {
   const authorization = await loginToFactory(page);
   const headers = { authorization };
   const suffix = randomUUID().slice(0, 8);
@@ -39,11 +42,22 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
     categoryId,
     unitId: box,
   });
-  const step = "Embalagem " + suffix;
-  await stepSectors(page.request, authorization, [step]);
   await put("/sales/products/" + bandana + "/opening/" + randomUUID(), { quantity: 5 });
   await put("/sales/products/" + shuriken + "/opening/" + randomUUID(), { quantity: 10 });
   await put("/stock/materials/" + carton + "/opening/" + randomUUID(), { unitId: box, quantity: "10" });
+  return { authorization, headers, suffix, put, bandana, shuriken, ninja, box, carton };
+}
+
+/**
+ * Kit de produtos (ADR 0028): o Kit Ninja leva 1 Bandana e 2 Shurikens do estoque de acabados, 1 caixa e a Embalagem. A ficha
+ * é montada na tela; a separação de 2 kits tira os produtos do disponível; conferidos, os 2 kits entram no estoque deles e os
+ * produtos saem do físico.
+ */
+test("monta o kit com os produtos do estoque de acabados e o kit entra no estoque dele", async ({ page }) => {
+  test.slow(); // Publica a ficha na tela, separa no Planejamento e confere antes de abrir o Estoque.
+  const { authorization, suffix, put, shuriken, ninja } = await ninjaKit(page);
+  const step = "Embalagem " + suffix;
+  await stepSectors(page.request, authorization, [step]);
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const label = (name: string) => page.getByLabel(name, { exact: true });
@@ -95,4 +109,60 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
   await expect(page.getByText("Usados em kits: 4 unidades.", { exact: true })).toBeVisible();
   await select("Produto").selectOption(ninja);
   await expect(page.getByText("2 unidades").first()).toBeVisible();
+});
+
+/**
+ * A1 (21/12/2026): os 2 kits separados passaram pela Embalagem e foram conferidos; a recontagem para 1 deixa 1 unidade
+ * separada sem conferência depois do roteiro, e o encerramento a espera. A conferência aponta a perda dela (0 conferidas e
+ * 1 perdida): "Por conferir" zera, os produtos voltam ao disponível de acabados e a OS encerra.
+ */
+test("a perda depois do roteiro devolve os produtos do kit e deixa a OS encerrar", async ({ page }) => {
+  test.slow(); // Publica a ficha, separa, aponta e confere pela API antes de apontar a perda na tela.
+  const { authorization, headers, put, bandana, shuriken, ninja, box, carton } = await ninjaKit(page);
+  await stepSectors(page.request, authorization, ["Embalagem"]);
+  await publishSheet(page.request, authorization, "/products/" + ninja, {
+    pieces: [],
+    materials: [{ materialId: carton, unitId: box, quantity: 1 }],
+    productSteps: [{ name: "Embalagem", sectorId: "embalagem", parameters: [] }],
+    bundleLines: [
+      { productId: bandana, quantity: 1 },
+      { productId: shuriken, quantity: 2 },
+    ],
+  });
+
+  const orderId = randomUUID();
+  const order = "/production-orders/" + orderId;
+  await put(order, { productId: ninja, version: 1, quantity: 2 });
+  const number = "OS-" + String((await put(order + "/release")).number).padStart(4, "0");
+  await put("/planning/orders/" + orderId + "/separations/" + randomUUID(), { quantity: 2 });
+  await finishRouting(page.request, authorization, plant + order);
+  const receipt = randomUUID();
+  await put(order + "/finished-receipts/" + receipt, { quantity: 2 });
+  const recount = { receiptId: receipt, revision: 0, counted: 1, reason: "Contei de novo" };
+  expect((await put(order + "/corrections/" + randomUUID(), recount)).state).toBe("applied");
+  const closure = { reason: "Lote encerrado" };
+  const refused = await page.request.put(plant + order + "/closure", { headers, data: closure });
+  expect(refused.status()).toBe(409);
+
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const field = (name: string) => page.getByRole("spinbutton", { name, exact: true });
+  await button("Ordens de produção").click();
+  await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
+  const receipts = page.getByRole("region", { name: "Conferência de acabados" });
+  await button("Conferir produtos").click();
+  await field("Unidades conferidas").fill("0");
+  await field("Unidades perdidas").fill("1");
+  await button("Confirmar entrada").click();
+  await expect(receipts.getByRole("status")).toHaveText(
+    "Perda apontada de 1 unidade. Os produtos dela voltaram ao estoque de acabados.",
+  );
+  const row = (label: string) => receipts.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
+  await expect(row("Por conferir")).toHaveText("0");
+  await expect(row("Perdidas depois do roteiro")).toHaveText("1");
+
+  const products = await (await page.request.get(plant + "/sales/products", { headers })).json();
+  const available = (id: string) =>
+    products.find((p: { productId: string }) => p.productId === id).balance.available as number;
+  expect([available(bandana), available(shuriken)]).toEqual([4, 8]);
+  await put(order + "/closure", closure);
 });
