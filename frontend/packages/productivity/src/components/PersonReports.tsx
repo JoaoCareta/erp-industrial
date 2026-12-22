@@ -12,7 +12,8 @@ type EntriesProps = { items: PersonReport[] | "error" | null; reload: () => void
 
 function Entries({ items, reload }: Readonly<EntriesProps>) {
   const timeZone = useTimeZone();
-  if (items === "error") return <ReadError retry={reload} />;
+  if (items === "error")
+    return <ReadError retry={reload} message="Não foi possível carregar os apontamentos da pessoa." />;
   if (!items) return <p>Consultando apontamentos…</p>;
   if (items.length === 0) return <p>Nenhum apontamento no período.</p>;
   const rows = items.map((report) => ({ id: report.id, cells: reportCells(report, timeZone) }));

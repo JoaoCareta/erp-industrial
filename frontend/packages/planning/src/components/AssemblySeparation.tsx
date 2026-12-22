@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { orderNumber } from "@erp/production";
 import { KITS_MAX, KITS_RANGE, kits } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
@@ -55,11 +55,16 @@ const outOfRange = (count: string) =>
 
 /** Unidades para simular: inteiro de 1 até o teto de unidades de um lançamento, com uma OS escolhida. */
 function SimulationForm({ order, count, input, change, simulate }: Readonly<FormProps>) {
+  // Sem número, o envio diz a faixa no lugar da bolha do navegador.
+  const [missing, setMissing] = useState(false);
+  const id = useId();
+  const refused = outOfRange(count) || (missing && count === "");
   return (
     <form
       className="assembly-simulation"
       onSubmit={(e) => {
         e.preventDefault();
+        setMissing(false);
         simulate();
       }}
     >
@@ -74,13 +79,21 @@ function SimulationForm({ order, count, input, change, simulate }: Readonly<Form
           required
           disabled={!order}
           value={count}
-          aria-invalid={outOfRange(count) || undefined}
-          onInvalid={quiet(outOfRange(count))}
+          aria-invalid={refused || undefined}
+          aria-describedby={refused ? id : undefined}
+          onInvalid={(e) => {
+            quiet(true)(e);
+            setMissing(count === "");
+          }}
           onChange={(e) => change(e.target.value)}
         />
       </label>
-      {outOfRange(count) && <p role="alert">{KITS_RANGE}</p>}
-      <button type="submit" disabled={!order}>
+      {refused && (
+        <p id={id} role="alert" className="field-error">
+          {KITS_RANGE}
+        </p>
+      )}
+      <button type="submit" value="save" disabled={!order}>
         Simular separação
       </button>
       {!order && <small>Selecione uma OS para simular a separação.</small>}
@@ -115,7 +128,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
   };
   return (
     <section className="assembly-detail" aria-label="Detalhe de montagem">
-      <h2>Capacidade de montagem: {kits(capacity.kits)}</h2>
+      <h3>Capacidade de montagem: {kits(capacity.kits)}</h3>
       <p>Componente limitante · {limitingParts(capacity).join(", ")}</p>
       {warning && (
         <p className="field-refusal" role="alert">
@@ -125,7 +138,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
       <div className="assembly-work">
         <div>
           {orders.value === "error" ? (
-            <ReadError retry={orders.reload} />
+            <ReadError retry={orders.reload} message="Não foi possível carregar as OS desta ficha." />
           ) : (
             orders.value && (
               <label>

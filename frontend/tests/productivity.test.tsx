@@ -82,6 +82,8 @@ function open(backend: Backend = {}) {
   return api;
 }
 
+/** A manutenção fica na aba dela (auditoria de UI, item 55). */
+const maintenance = () => fireEvent.click(screen.getByRole("tab", { name: "Manutenção das máquinas" }));
 const type = (form: HTMLElement, label: string, value: string) =>
   fireEvent.change(within(form).getByLabelText(label), { target: { value } });
 const click = (name: string) =>
@@ -98,7 +100,7 @@ test("a tela abre no mês atual com a porcentagem, as preventivas e o histórico
   expect(within(row).getByText("Corte a Laser")).toBeTruthy();
   expect(within(row).getByText("240 peças sem tempo na ficha: a produtividade real é maior")).toBeTruthy();
   expect(within(row).getByText("3 h").dataset.label).toBe("Máquina parada");
-  expect((await screen.findByText("Vencida há 7 dias")).className).toBe("late");
+  expect((await screen.findByText("Vencida há 7 dias")).className).toBe("is-short");
   expect(screen.getByText("Limpeza das lentes · a cada 7 dias", { selector: "td" })).toBeTruthy();
   expect(await screen.findByText("Lentes limpas")).toBeTruthy();
   const period = "?from=" + today.slice(0, 8) + "01&until=" + today;
@@ -132,6 +134,7 @@ test("o período errado não consulta, e o recusado pelo servidor mostra o motiv
 
 test("registrar manutenção manda a preventiva escolhida e relê a conta, as datas e o histórico", async () => {
   const api = open();
+  maintenance();
   await screen.findByText("Registrar manutenção", { selector: "summary" });
   const form = formOf("Registrar manutenção");
   type(form, "Máquina", "laser");
@@ -162,6 +165,7 @@ test("registrar manutenção manda a preventiva escolhida e relê a conta, as da
 test("o estorno pede confirmação, e a recusa do servidor fica junto do botão", async () => {
   const backend: Backend = {};
   const api = open(backend);
+  maintenance();
   const name = "Estornar Limpeza das lentes (preventiva) de Laser 1";
   await screen.findByRole("button", { name });
   await click(name);
@@ -190,6 +194,7 @@ test("o estorno pede confirmação, e a recusa do servidor fica junto do botão"
 test("cadastrar a primeira máquina abre o cadastro da preventiva dela", async () => {
   const backend: Backend = { board: { ...board, machines: [] }, history: [] };
   const api = open(backend);
+  maintenance();
   expect(await screen.findByText("Nenhuma máquina cadastrada.")).toBeTruthy();
   expect(await screen.findByText("Nenhuma manutenção registrada no período.")).toBeTruthy();
   expect(screen.queryByText("Registrar manutenção")).toBeNull();
@@ -219,6 +224,7 @@ test("cadastrar a primeira máquina abre o cadastro da preventiva dela", async (
 
 test("a máquina e a preventiva cadastradas se editam no lugar e se excluem depois de confirmar", async () => {
   const api = open();
+  maintenance();
   const preventive = "Limpeza das lentes · a cada 7 dias";
   await screen.findByText("Cadastrar máquina ou preventiva");
   await click("Editar Laser 1 · Corte a Laser");
@@ -258,6 +264,7 @@ test("a máquina e a preventiva cadastradas se editam no lugar e se excluem depo
 test("a edição recusada continua aberta, com o que foi digitado e o motivo", async () => {
   const backend: Backend = {};
   const api = open(backend);
+  maintenance();
   await screen.findByText("Cadastrar máquina ou preventiva");
   await click("Editar Laser 1 · Corte a Laser");
   type(formOf("Salvar máquina"), "Nome da máquina", "Laser 2");
@@ -278,6 +285,7 @@ test("a edição recusada continua aberta, com o que foi digitado e o motivo", a
 test("a máquina excluída em outra aba não leva embora a edição nem o motivo", async () => {
   const backend: Backend = {};
   open(backend);
+  maintenance();
   await screen.findByText("Cadastrar máquina ou preventiva");
   await click("Editar Laser 1 · Corte a Laser");
   type(formOf("Salvar máquina"), "Nome da máquina", "Laser 2");
@@ -294,6 +302,7 @@ test("a máquina excluída em outra aba não leva embora a edição nem o motivo
 test("quem só consulta não vê registro, cadastro nem estorno", async () => {
   const reader = { ...laser, canMaintain: false, canEdit: false };
   open({ board: { ...board, machines: [reader], sectors: [] }, history: [{ ...cleaned, canReverse: false }] });
+  maintenance();
   await screen.findByText("Lentes limpas");
   await screen.findByText("Vencida há 7 dias");
   expect(screen.queryAllByRole("button")).toEqual([]);
@@ -303,9 +312,14 @@ test("quem só consulta não vê registro, cadastro nem estorno", async () => {
 test("cada leitura que falha oferece nova tentativa sem derrubar as outras", async () => {
   const backend: Backend = { refuse: () => new Error("fora do ar") };
   const api = open(backend);
-  await waitFor(() => expect(screen.getAllByRole("button", { name: "Tentar novamente" })).toHaveLength(3));
+  maintenance();
+  const retries = () => screen.getAllByRole("button", { name: "Tentar novamente", hidden: true });
+  await waitFor(() => expect(retries()).toHaveLength(3));
+  // Cada falha diz qual parte não veio (item 27).
+  for (const part of ["a produtividade do período", "as máquinas", "as manutenções do período"])
+    expect(screen.getByText("Não foi possível carregar " + part + ".")).toBeTruthy();
   backend.refuse = undefined;
-  for (const retry of screen.getAllByRole("button", { name: "Tentar novamente" })) fireEvent.click(retry);
+  for (const retry of retries()) fireEvent.click(retry);
   expect(await screen.findByText("75%")).toBeTruthy();
   expect(await screen.findByText("Vencida há 7 dias")).toBeTruthy();
   expect(await screen.findByText("Lentes limpas")).toBeTruthy();
@@ -323,4 +337,45 @@ test("sem nada no período a tela diz, e o menu mostra a Produtividade a quem a 
   expect(shown(true, "dashboard.read")).toBe(false);
   expect(shown(false, "access.operations")).toBe(true);
   expect(shown(false, "dashboard.read")).toBe(false);
+});
+
+const unscheduled = {
+  ...report.rows[0],
+  sectorId: "pintura",
+  sector: "pintura",
+  teamMinutes: null,
+  availableMinutes: null,
+  percent: null,
+  untimed: 0,
+};
+
+test("os setores sem horário dão um aviso só, com o caminho para cadastrar a quem abre as Permissões", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "productivity/machines") return board;
+    if (path.startsWith("productivity/maintenance")) return { items: [], next: null };
+    return { ...report, rows: [report.rows[0], unscheduled, { ...unscheduled, sectorId: "corte2", sector: "Corte" }] };
+  });
+  const { navigate, unmount } = renderWithPlant(<ProductivityPage />, { api, actions: ["access.operations"] });
+  const notice = /2 setores sem horário: sem ele não há horas nem produtividade\./;
+  expect((await screen.findAllByText(notice)).length).toBe(1);
+  // O setor cadastrado em minúscula aparece com inicial maiúscula, como nas outras telas (item 21).
+  expect(screen.getByText("Pintura")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar horários" }));
+  expect(navigate).toHaveBeenCalledWith({ page: "access" });
+  unmount();
+  renderWithPlant(<ProductivityPage />, { api, actions: [] });
+  expect((await screen.findByText(notice)).textContent).toContain("O horário fica em Permissões › Equipes e setores.");
+  expect(screen.queryByRole("button", { name: "Cadastrar horários" })).toBeNull();
+});
+
+test("trocar de aba não apaga o que foi digitado no registro da manutenção", async () => {
+  open();
+  maintenance();
+  await screen.findByText("Registrar manutenção", { selector: "summary" });
+  type(formOf("Registrar manutenção"), "O que foi feito", "Troca do filtro");
+  fireEvent.click(screen.getByRole("tab", { name: "Produtividade" }));
+  expect(screen.queryByRole("button", { name: "Registrar manutenção" })).toBeNull();
+  maintenance();
+  const note = within(formOf("Registrar manutenção")).getByLabelText<HTMLInputElement>("O que foi feito");
+  expect(note.value).toBe("Troca do filtro");
 });

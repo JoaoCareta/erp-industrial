@@ -66,6 +66,21 @@ async function expectColumnsAligned(page: Page, areas: string[]) {
   }
 }
 
+/** Com largura, a mesma coluna fica no mesmo ponto nas cinco tabelas, mesmo na área que não tem uma delas. */
+async function expectSameColumnsInEveryArea(page: Page, areas: string[]) {
+  const tables = await page
+    .getByRole("region", { name: "Tendência e sugestão da quinzena" })
+    .locator("thead tr")
+    .evaluateAll((rows) => rows.map((tr) => Array.from(tr.children, (cell) => cell.getBoundingClientRect().left)));
+  expect(tables).toHaveLength(areas.length);
+  for (const [i, lefts] of tables.entries()) {
+    expect(lefts, areas[i]).toHaveLength(tables[0].length);
+    lefts.forEach((left, column) =>
+      expect(Math.abs(left - tables[0][column]), areas[i] + " coluna " + column).toBeLessThanOrEqual(0.5),
+    );
+  }
+}
+
 /**
  * Nada da quinzena fica escondido: nenhuma tabela rola para o lado, a tendência e a pílula cabem inteiras e o nome tem
  * largura para ser lido (a validação achou o nome com 0 px e a Sugestão atrás da rolagem entre 600 e 1280 px).
@@ -102,6 +117,7 @@ test("a quinzena alinha pílulas, tendências e números por coluna no Planejame
   for (const width of [1600, 1280, 1024]) {
     await expectNothingClipped(page, width);
     await expectColumnsAligned(page, areas);
+    if (width >= 1280) await expectSameColumnsInEveryArea(page, areas);
   }
   for (const width of [768, 375]) await expectNothingClipped(page, width);
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -114,7 +130,14 @@ test("a quinzena alinha pílulas, tendências e números por coluna no Planejame
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "Painel do turno", exact: true }).click();
+  // O resumo do Painel: à vista, só o que tem sugestão; o item em dia de cada área abre em "Ver 1 em dia".
   await expect(section.getByRole("columnheader")).toHaveCount(4 * areas.length);
+  await expect(section.getByRole("button", { name: "Kunai", exact: true })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Bandana", exact: true })).toHaveCount(0);
+  const upToDate = section.getByText("Ver 1 em dia", { exact: true });
+  await expect(upToDate).toHaveCount(areas.length);
+  for (const area of await upToDate.all()) await area.click();
+  await expect(section.getByRole("button", { name: "Bandana", exact: true })).toBeVisible();
   for (const width of [1600, 1280, 1024]) {
     await expectNothingClipped(page, width);
     await expectColumnsAligned(page, areas);

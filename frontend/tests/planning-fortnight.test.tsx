@@ -43,7 +43,7 @@ const regions = () =>
     .getAllByRole("region")
     .filter((r) => ["Matéria-prima", "Subproduto", "Peça", "Produto", "Kit"].includes(r.ariaLabel ?? ""));
 
-test("as cinco áreas vêm do que se compra ao que se monta, com os quadros e a contagem", async () => {
+test("as cinco áreas vêm do que se compra ao que se monta, com o resumo numa frase e a contagem", async () => {
   const api = vi.fn(async () => view);
   renderWithPlant(<FortnightAreas path="planning/fortnight" refresh={0} />, {
     api,
@@ -70,8 +70,36 @@ test("as cinco áreas vêm do que se compra ao que se monta, com os quadros e a 
       .map((h) => h.textContent),
   ).toContain("Para kits");
   expect(within(regions()[4]).getByText("2 Kunai + 1 Bandana")).toBeTruthy();
-  expect(screen.getByText("Comprar · Matéria-prima").nextSibling?.textContent).toBe("1 de 2");
-  expect(screen.getByText("Produzir · Subproduto").nextSibling?.textContent).toBe("0 de 1");
+  expect(
+    screen.getByText("1 matéria-prima a comprar, 1 peça a produzir, 1 produto a produzir e 1 kit a montar.", {
+      exact: false,
+    }).textContent,
+  ).toMatch(/O resto está em dia\.$/);
+  // Em cada área a coluna que ela não tem guarda o lugar: as cinco tabelas têm as mesmas oito colunas (item 51).
+  for (const region of regions()) expect(region.querySelectorAll("thead th")).toHaveLength(8);
+});
+
+test("a área toda em dia fica recolhida e abre com um clique", async () => {
+  renderWithPlant(<FortnightAreas path="planning/fortnight" refresh={0} />, {
+    api: vi.fn(async () => view),
+    actions: ["planning.read", "stock.read"],
+  });
+  await screen.findByText("07/12 a 21/12");
+  const subproduct = regions()[1];
+  const summary = within(subproduct).getByText("Ver 1 em dia");
+  expect(summary.closest("details")?.open).toBe(false);
+  fireEvent.click(summary);
+  expect(within(subproduct).getByRole("button", { name: "Placa preta" })).toBeTruthy();
+});
+
+test("o saldo negativo da quinzena tem a cor de falta e a queda, não", async () => {
+  const short = fortnightItem({ id: "mdf", name: "Placa MDF", unit: "pl", free: "-11", suggestion: "11" });
+  renderWithPlant(<FortnightAreas path="planning/fortnight" refresh={0} />, {
+    api: vi.fn(async () => fortnightView({ materials: [short] })),
+    actions: ["planning.read", "stock.read"],
+  });
+  expect((await screen.findByText("-11,00 pl")).className).toBe("is-short");
+  expect(screen.queryByText("O resto está em dia", { exact: false })).toBeNull();
 });
 
 test("o nome abre e fecha a explicação; a do material leva ao extrato", async () => {
@@ -93,19 +121,18 @@ test("o nome abre e fecha a explicação; a do material leva ao extrato", async 
 
 test("no painel, as tabelas são curtas e o nome leva ao extrato ou ao Planejamento", async () => {
   const api = vi.fn(async () => view);
-  const { navigate } = renderWithPlant(
-    <FortnightAreas
-      path="dashboard/current/fortnight"
-      refresh={0}
-      compact
-      action={<button>Atualizar painel</button>}
-    />,
-    { api, actions: ["planning.read", "stock.read"] },
-  );
+  const { navigate } = renderWithPlant(<FortnightAreas path="dashboard/current/fortnight" refresh={0} compact />, {
+    api,
+    actions: ["planning.read", "stock.read"],
+  });
   await screen.findByText("07/12 a 21/12");
   expect(api).toHaveBeenCalledWith("dashboard/current/fortnight", "GET", undefined, expect.anything());
-  expect(screen.queryByText("Comprar · Matéria-prima")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Atualizar análise" })).toBeNull();
+  // O resumo não tem o próprio "Atualizar": o do Painel vale para a tela inteira. O que está em dia fica recolhido.
+  expect(screen.queryByRole("button", { name: "Atualizar" })).toBeNull();
+  expect(within(regions()[0]).getByText("Ver 1 em dia").closest("details")?.open).toBe(false);
+  const fita = screen.getByRole("button", { name: "Fita" });
+  expect(fita.closest("details")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Placa MDF" }).closest("details")).toBeNull();
   expect(
     within(regions()[2])
       .getAllByRole("columnheader")
@@ -116,9 +143,12 @@ test("no painel, as tabelas são curtas e o nome leva ao extrato ou ao Planejame
   fireEvent.click(screen.getByRole("button", { name: "Lâmina" }));
   expect(navigate).toHaveBeenCalledWith({ page: "planning" });
   expect(screen.queryByRole("article")).toBeNull();
+  navigate.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Abrir o Planejamento" }));
+  expect(navigate).toHaveBeenCalledWith({ page: "planning" });
 });
 
-test("a falha da leitura oferece nova tentativa, e Atualizar análise relê sem apagar a tela", async () => {
+test("a falha da leitura oferece nova tentativa, e Atualizar relê sem apagar a tela", async () => {
   let reads = 0;
   const api = vi.fn(async () => {
     reads++;
@@ -129,9 +159,10 @@ test("a falha da leitura oferece nova tentativa, e Atualizar análise relê sem 
     api,
     actions: ["planning.read", "stock.read"],
   });
-  fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+  expect(await screen.findByText("Não foi possível carregar a tendência da quinzena.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
   await screen.findByText("07/12 a 21/12");
-  fireEvent.click(screen.getByRole("button", { name: "Atualizar análise" }));
+  fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
   expect(screen.getByText("07/12 a 21/12")).toBeTruthy();
   expect(reads).toBe(3);
 });

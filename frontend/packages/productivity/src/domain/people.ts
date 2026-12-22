@@ -1,8 +1,10 @@
 import type { components } from "@erp/shared/api/schema";
 import { formatDateTime, formatTime } from "@erp/shared/format/dates";
 import { counted } from "@erp/shared/domain/plural";
-import { displayHours, workedTime } from "@erp/shared/format/hours";
+import { workedTime } from "@erp/shared/format/hours";
 import { displayInteger } from "@erp/shared/format/quantity";
+import { stageName } from "@erp/shared/navigation/routes";
+import type { TableColumn } from "@erp/shared/ui/DataTable";
 import { sectorName, untimedNote } from "./productivity";
 
 type Schemas = components["schemas"];
@@ -31,8 +33,8 @@ export const peopleCells = (output: Output): string[] => [
   displayInteger(output.lost),
   displayInteger(output.days),
   displayInteger(output.averagePerDay),
-  displayHours(output.producedMinutes),
-  displayHours(output.measuredMinutes),
+  workedTime(output.producedMinutes),
+  workedTime(output.measuredMinutes),
   output.efficiency === null ? NONE : displayInteger(output.efficiency) + "%",
 ];
 
@@ -66,7 +68,15 @@ export const personNotes = ({ untimed, typed, unmeasured }: Output): string[] =>
     unmeasured > 0 && counted(unmeasured, "apontamento sem tempo medido", "apontamentos sem tempo medido"),
   ].filter((note) => note !== false);
 
-export const reportColumns = ["Quando", "Peça", "Etapa", "Concluídas", "Perdidas", "Início", "Tempo medido"];
+export const reportColumns: TableColumn[] = [
+  "Quando",
+  { label: "Peça", text: true },
+  { label: "Etapa", text: true },
+  "Concluídas",
+  "Perdidas",
+  "Início",
+  "Tempo medido",
+];
 
 /** O tempo medido do apontamento e de onde veio ("informado", "corrigido"), ou o traço sem tempo. */
 const measured = ({ workedMinutes, typed, fixed }: PersonReport) =>
@@ -77,7 +87,7 @@ const measured = ({ workedMinutes, typed, fixed }: PersonReport) =>
 export const reportCells = (report: PersonReport, timeZone: string): string[] => [
   formatDateTime(report.occurredAt, timeZone),
   report.piece,
-  report.stage,
+  stageName(report.stage),
   displayInteger(report.good),
   displayInteger(report.lost),
   report.startedAt ? formatTime(report.startedAt, timeZone, true) : NONE,

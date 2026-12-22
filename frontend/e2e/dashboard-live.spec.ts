@@ -57,12 +57,12 @@ test("a reserva e a entrada em outro posto atualizam os materiais no painel aber
     const observing = page.waitForRequest((r) => r.url().includes("/dashboard/changes?after="), { timeout: 15_000 });
     await page.getByRole("button", { name: "Painel do turno", exact: true }).click();
     await observing;
-    // Os 25 usados põem o material na quinzena; o livre muda com a reserva e a entrada feitas no outro posto.
-    const row = page
+    // Os 25 usados põem o material na quinzena, entre os em dia; o livre muda com a reserva e a entrada do outro posto.
+    const materials = page
       .getByRole("region", { name: "Tendência e sugestão da quinzena" })
-      .getByRole("region", { name: "Matéria-prima" })
-      .getByRole("row")
-      .filter({ hasText: name });
+      .getByRole("region", { name: "Matéria-prima" });
+    const row = materials.getByRole("row").filter({ hasText: name });
+    await materials.getByText(/^Ver \d+ em dia$/).click();
     const free = (text: string) => row.getByRole("cell", { name: text, exact: true });
     await expect(free("35,00 PL")).toBeVisible();
     await put(upcoming + "/release");

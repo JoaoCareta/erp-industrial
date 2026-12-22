@@ -210,7 +210,7 @@
   position: relative;
   display: inline-grid;
   gap: 0.3rem;
-  max-width: 100%;
+  max-width: min(20rem, 100%);
 }
 .family-label {
   display: inline-flex;

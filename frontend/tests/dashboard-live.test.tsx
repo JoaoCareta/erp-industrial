@@ -27,12 +27,13 @@ test("o cursor cobre alterações entre consultas, falha temporária e saída do
     return { revision };
   });
   const view = renderHook(() => useDashboardChanges(api as ApiClient, update));
+  // O primeiro cursor só marca o ponto de partida: os blocos acabaram de ler (auditoria de UI, item 29).
   await act(async () => {});
-  expect(update).toHaveBeenCalledTimes(1);
+  expect(update).not.toHaveBeenCalled();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(250);
   });
-  expect(update).toHaveBeenCalledTimes(1);
+  expect(update).not.toHaveBeenCalled();
   fail = true;
   await act(async () => {
     await vi.advanceTimersByTimeAsync(250);
@@ -42,7 +43,7 @@ test("o cursor cobre alterações entre consultas, falha temporária e saída do
   await act(async () => {
     await vi.advanceTimersByTimeAsync(3000);
   });
-  expect(update).toHaveBeenCalledTimes(2);
+  expect(update).toHaveBeenCalledTimes(1);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(250);
   });
@@ -54,7 +55,7 @@ test("o cursor cobre alterações entre consultas, falha temporária e saída do
   await act(async () => {
     checkNotNull(complete, "consulta pendente")({ revision: "late" });
   });
-  expect(update).toHaveBeenCalledTimes(2);
+  expect(update).toHaveBeenCalledTimes(1);
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   act(() => document.dispatchEvent(new Event("visibilitychange")));
   const active = checkNotNull(checkNotNull(api.mock.calls.at(-1), "consulta ativa")[3], "sinal da consulta ativa");
@@ -67,6 +68,18 @@ test("o cursor cobre alterações entre consultas, falha temporária e saída do
 
 const crowded = () => new ApiError(409, "Painel aberto em telas demais; feche uma delas");
 
+test("o cursor que só chega depois de uma falha relê: os blocos já podem estar velhos", async () => {
+  vi.useFakeTimers();
+  const update = vi.fn();
+  const api = vi.fn().mockRejectedValueOnce(Error("Offline")).mockResolvedValue({ revision: "one" });
+  renderHook(() => useDashboardChanges(api as ApiClient, update));
+  await act(async () => {});
+  expect(update).not.toHaveBeenCalled();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3000);
+  });
+  expect(update).toHaveBeenCalledTimes(1);
+});
 test("além do limite de telas, a espera tenta de novo a cada 30 s e avisa até voltar", async () => {
   vi.useFakeTimers();
   let limited = true;

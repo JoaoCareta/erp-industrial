@@ -1,7 +1,9 @@
 import type { components } from "@erp/shared/api/schema";
 import { counted } from "@erp/shared/domain/plural";
 import { formatDate } from "@erp/shared/format/dates";
-import { displayHours } from "@erp/shared/format/hours";
+import { workedTime } from "@erp/shared/format/hours";
+import { stageName } from "@erp/shared/navigation/routes";
+import type { TableColumn } from "@erp/shared/ui/DataTable";
 import type { EntryField, EntryValues } from "@erp/shared/ui/entryValues";
 
 type Schemas = components["schemas"];
@@ -14,7 +16,10 @@ const NAME_MAX = 160;
 const NOTE_MAX = 500;
 const NONE = "—";
 
-export const upkeepColumns = ["Máquina", "Setor", "Preventiva", "Última", "Próxima", "Situação"];
+/** Coluna de texto ou de data, à esquerda. */
+const text = (label: string): TableColumn => ({ label, text: true });
+
+export const upkeepColumns = ["Máquina", ...["Setor", "Preventiva", "Última", "Próxima", "Situação"].map(text)];
 
 /** Uma linha por preventiva, da mais vencida à que vence depois; a máquina sem preventiva fica no fim. */
 export function upkeepRows(machines: Machine[]): { machine: Machine; preventive: Preventive | null }[] {
@@ -39,7 +44,7 @@ export const upkeepCells = (preventive: Preventive | null): string[] =>
     ? ["Nenhuma preventiva cadastrada", NONE, NONE]
     : [preventiveName(preventive), formatDate(preventive.lastDone), formatDate(preventive.next)];
 
-export const machineSector = (machine: Machine) => machine.sector ?? "Sem setor";
+export const machineSector = (machine: Machine) => stageName(machine.sector ?? "Sem setor");
 
 /** A máquina com o setor: dois setores podem ter uma com o mesmo nome. */
 export const machineName = (machine: Machine) => machine.name + " · " + machineSector(machine);
@@ -79,7 +84,7 @@ export const machineFields = (sectors: MachineBoard["sectors"], machine?: Machin
   {
     name: "sectorId",
     label: "Setor",
-    options: sectors.map((s) => ({ value: s.id, label: s.name })),
+    options: sectors.map((s) => ({ value: s.id, label: stageName(s.name) })),
     defaultValue: machine?.sectorId ?? undefined,
   },
 ];
@@ -104,7 +109,14 @@ export const newPreventiveFields = (machines: Machine[]): EntryField[] => [
   ...preventiveFields(),
 ];
 
-export const historyColumns = ["Data", "Máquina", "Serviço", "Tempo parada", "O que foi feito", "Estorno"];
+export const historyColumns = [
+  "Data",
+  text("Máquina"),
+  text("Serviço"),
+  "Tempo parada",
+  text("O que foi feito"),
+  text("Estorno"),
+];
 
 export const serviceName = ({ service }: Maintenance) => (service === null ? REPAIR_LABEL : preventiveLabel(service));
 
@@ -113,7 +125,7 @@ export const historyCells = (entry: Maintenance): string[] => [
   formatDate(entry.day),
   entry.machine,
   serviceName(entry),
-  displayHours(entry.stoppedMinutes),
+  workedTime(entry.stoppedMinutes),
   entry.note,
 ];
 

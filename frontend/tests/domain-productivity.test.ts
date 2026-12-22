@@ -21,6 +21,7 @@ import {
   sectorCells,
   sectorName,
   sectorNotes,
+  withoutSchedule,
   type SectorRow,
 } from "../packages/productivity/src/domain/productivity";
 import { daysBefore, periodProblem } from "../packages/shared/src/format/dates";
@@ -73,10 +74,9 @@ test("o setor mostra as horas e a porcentagem; sem horário, só o que produziu"
 test("cada setor diz o que falta na conta dele", () => {
   expect(sectorNotes(cutting)).toEqual([]);
   expect(sectorNotes({ ...cutting, untimed: 1 })).toEqual(["1 peça sem tempo na ficha: a produtividade real é maior"]);
-  expect(sectorNotes({ ...noSchedule, untimed: 1240 })).toEqual([
-    "Cadastre o horário em Permissões › Equipes",
-    "1.240 peças sem tempo na ficha",
-  ]);
+  // A falta de horário é um aviso só, acima da tabela (auditoria de UI, item 54).
+  expect(sectorNotes({ ...noSchedule, untimed: 1240 })).toEqual(["1.240 peças sem tempo na ficha"]);
+  expect(withoutSchedule([cutting, noSchedule, { ...noSchedule, sectorId: null }])).toBe(1);
   expect(sectorNotes({ ...cutting, availableMinutes: 0, percent: null })).toEqual(["Sem hora disponível no período"]);
   expect(sectorNotes({ ...noSchedule, sectorId: null, sector: null })).toEqual([
     "Etapas sem setor na ficha, ou de setor excluído",
@@ -91,7 +91,7 @@ test("a produção de antes do horário é avisada, porque infla a porcentagem",
     "2 peças sem tempo na ficha",
   ]);
   expect(sectorNotes({ ...cutting, unscheduledDays: 4, producedMinutes: 0, percent: 0 })).toEqual([]);
-  expect(sectorNotes({ ...noSchedule, unscheduledDays: 4 })).toEqual(["Cadastre o horário em Permissões › Equipes"]);
+  expect(sectorNotes({ ...noSchedule, unscheduledDays: 4 })).toEqual([]);
 });
 
 test("o período diz se hoje está nele e quais dias não contaram horas", () => {

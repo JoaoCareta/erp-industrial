@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import { displayRounded } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useNavigate } from "@erp/shared/session/PlantSession";
@@ -17,19 +17,21 @@ import { TrendCell } from "./TrendCell";
 
 type Column = {
   label: string;
-  kind: "name" | "number" | "trend" | "suggestion";
+  kind: "name" | "number" | "trend" | "suggestion" | "gap";
   cell: (item: FortnightItem) => ReactNode;
 };
 
 type Props = {
   area: FortnightArea;
   view: FortnightView;
+  /** As linhas: a área inteira ou, no resumo do Painel, uma parte dela. */
+  items: FortnightItem[];
   /** O painel: só Livre, Tendência e Sugestão, e o nome leva ao extrato ou ao Planejamento. */
   compact?: boolean;
-  /** O item com a explicação aberta, no Planejamento. */
-  open: string | null;
-  toggle: (id: string) => void;
 };
+
+/** O lugar da coluna que a área não tem: a mesma coluna fica no mesmo ponto nas cinco tabelas. */
+const gap = (label: string): Column => ({ label, kind: "gap", cell: () => null });
 
 /** "1 Bandana + 2 Kunai": o que vai em cada kit. */
 const contents = (item: FortnightItem) =>
@@ -46,7 +48,10 @@ function columns(area: FortnightArea, compact: boolean, name: Column["cell"]): C
   const number = (label: string, value: (item: FortnightItem) => string | null): Column => ({
     label,
     kind: "number",
-    cell: (item) => amount(item, value(item) ?? "0"),
+    cell: (item) => {
+      const quantity = value(item) ?? "0";
+      return <span className={quantity.startsWith("-") ? "is-short" : undefined}>{amount(item, quantity)}</span>;
+    },
   });
   const free = number("Livre", (item) => item.free);
   const trend: Column = { label: "Tendência", kind: "trend", cell: (item) => <TrendCell item={item} /> };
@@ -68,9 +73,9 @@ function columns(area: FortnightArea, compact: boolean, name: Column["cell"]): C
     text.sale
       ? number("Previsto p/ 15 dias", (item) => item.forecast)
       : number("Pedido pelas fichas", (item) => item.demand),
-    ...(area === "products" ? [number("Para kits", kitDemand)] : []),
+    area === "products" ? number("Para kits", kitDemand) : gap("Para kits"),
     free,
-    ...(heldLabel ? [number(heldLabel, (item) => item.inProduction)] : []),
+    heldLabel ? number(heldLabel, (item) => item.inProduction) : gap("Em produção"),
     suggestion,
   ];
 }
@@ -95,9 +100,10 @@ function Why({ area, item, view }: Readonly<{ area: FortnightArea; item: Fortnig
 }
 
 /** A tabela de uma área e, no Planejamento, a explicação do item clicado logo abaixo. */
-export function FortnightTable({ area, view, compact = false, open, toggle }: Readonly<Props>) {
+export function FortnightTable({ area, view, items, compact = false }: Readonly<Props>) {
   const navigate = useNavigate();
-  const items = view[area];
+  const [open, setOpen] = useState<string | null>(null);
+  const toggle = (id: string) => setOpen(open === id ? null : id);
   const go = (item: FortnightItem) =>
     navigate(item.unit === null ? { page: "planning" } : routes.stockMaterial(item.id));
   const name = (item: FortnightItem) => (
@@ -114,7 +120,6 @@ export function FortnightTable({ area, view, compact = false, open, toggle }: Re
   );
   const shown = columns(area, compact, name);
   const opened = items.find((item) => item.id === open);
-  if (!items.length) return <p>Sem venda, uso nem pedido nesta quinzena.</p>;
   return (
     <>
       <div className="table-scroll">
@@ -122,8 +127,13 @@ export function FortnightTable({ area, view, compact = false, open, toggle }: Re
           <thead>
             <tr>
               {shown.map((c) => (
-                <th key={c.label} scope="col" className={"fortnight-" + c.kind}>
-                  {c.label}
+                <th
+                  key={c.label}
+                  scope="col"
+                  className={"fortnight-" + c.kind}
+                  aria-hidden={c.kind === "gap" || undefined}
+                >
+                  {c.kind !== "gap" && c.label}
                 </th>
               ))}
             </tr>
@@ -132,7 +142,12 @@ export function FortnightTable({ area, view, compact = false, open, toggle }: Re
             {items.map((item) => (
               <tr key={item.id}>
                 {shown.map((c) => (
-                  <td key={c.label} data-label={c.label} className={"fortnight-" + c.kind}>
+                  <td
+                    key={c.label}
+                    data-label={c.label}
+                    className={"fortnight-" + c.kind}
+                    aria-hidden={c.kind === "gap" || undefined}
+                  >
                     {c.cell(item)}
                   </td>
                 ))}

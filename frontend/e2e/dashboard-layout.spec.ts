@@ -4,8 +4,9 @@ import { loginToFactory } from "./catalog";
 function wordLineCount(label: Locator, word: string) {
   return label.evaluate((element, word) => {
     const text = element.firstChild;
-    if (text === null || text.textContent === null) throw new Error("etiqueta sem texto");
+    if (text === null || text.textContent === null) throw new Error("texto ausente");
     const start = text.textContent.indexOf(word);
+    if (start < 0) throw new Error("palavra ausente: " + word);
     const range = document.createRange();
     range.setStart(text, start);
     range.setEnd(text, start + word.length);
@@ -13,9 +14,16 @@ function wordLineCount(label: Locator, word: string) {
   }, word);
 }
 
-test("o painel alinha as etiquetas por coluna, preserva as palavras e reserva uma linha para terceiros", async ({
-  page,
-}) => {
+/** Os 24 px entre os blocos, com meio pixel de folga para a fração da tela. */
+const BLOCK_GAP = 23.5;
+
+const box = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const { left, right, top, bottom, width } = element.getBoundingClientRect();
+    return { left, right, top, bottom, width };
+  });
+
+test("o painel alinha a capacidade por coluna, preserva as palavras e empilha os blocos curtos", async ({ page }) => {
   let productName = "Vila Natalina 1 - Vermelha (Desmontada)";
   const limitingParts = [
     "Casinha Branca",
@@ -35,7 +43,20 @@ test("o painel alinha as etiquetas por coluna, preserva as palavras e reserva um
     route.fulfill({
       json: {
         asOf: "2026-12-01T12:00:00Z",
-        rows: [{ productId: "vila", productName, version: 1, kits: 0, limitingParts }],
+        rows: [
+          { productId: "vila", productName, version: 2, kits: 3, limitingParts },
+          { productId: "vila", productName, version: 1, kits: 1200, limitingParts: ["Casinha Branca"] },
+          { productId: "trem", productName: "Trem", version: 1, kits: 1, limitingParts: ["Vagão"] },
+          { productId: "barco", productName: "Barco", version: 1, kits: 0, limitingParts: ["Casco"] },
+        ],
+      },
+    }),
+  );
+  await page.route("**/dashboard/current/stock-alerts", (route) =>
+    route.fulfill({
+      json: {
+        asOf: "2026-12-01T12:00:00Z",
+        rows: [{ materialId: "mdf", name: "Placa MDF", unitCode: "PL", free: "-2", orderNumber: 7 }],
       },
     }),
   );
@@ -43,74 +64,82 @@ test("o painel alinha as etiquetas por coluna, preserva as palavras e reserva um
   await page.getByRole("button", { name: "Painel do turno", exact: true }).click();
 
   const capacity = page.getByRole("region", { name: "Capacidade de montagem" });
-  const product = capacity.getByRole("button", { name: productName + " · V1" });
-  const tags = capacity.getByRole("list", { name: "Componentes limitantes" }).getByRole("listitem");
-  const services = page.getByRole("region", { name: "Serviços de terceiros" });
+  const sheet = (name: string) => capacity.getByRole("button", { name, exact: true });
+  const product = sheet(productName + " · V2");
+  const limiting = capacity.getByRole("row").filter({ has: product }).getByRole("cell").nth(2);
   await expect(product).toBeVisible();
-  await expect(tags).toHaveText([...limitingParts.slice(0, -1), "Montagem final"]);
-  const finalAssembly = tags.filter({ hasText: "Montagem final" });
-  await expect(finalAssembly.locator('svg[aria-hidden="true"]')).toBeVisible();
-  for (const [width, expectedColumns] of [[1600, 5], [1024], [460, 2], [320, 1]]) {
+  await expect(limiting).toHaveText([...limitingParts.slice(0, -1), "Montagem final"].join(", "));
+
+  await test.step("o zerado e a versão antiga ficam recolhidos, a um clique", async () => {
+    await expect(sheet("Trem · V1")).toBeVisible();
+    await expect(sheet("Barco · V1")).toHaveCount(0);
+    await expect(sheet(productName + " · V1")).toHaveCount(0);
+    await capacity.getByText("Sem peças para montar · 1 produto", { exact: true }).click();
+    await capacity.getByText("Versões antigas · 1 ficha", { exact: true }).click();
+    await expect(sheet("Barco · V1")).toBeVisible();
+    await expect(sheet(productName + " · V1")).toBeVisible();
+  });
+
+  const negative = page.getByRole("region", { name: "Estoque negativo" });
+  const services = page.getByRole("region", { name: "Serviços de terceiros" });
+  const stages = page.getByRole("region", { name: "Produção por etapa" });
+  for (const width of [1600, 1024, 460, 320]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await wordLineCount(product, "(Desmontada)")).toBe(1);
-    const positions = await tags.evaluateAll((items) =>
-      items.map((item) => {
-        const { x, y } = item.getBoundingClientRect();
-        return { x, y };
-      }),
-    );
-    const columns = positions.filter((position) => position.y === positions[0].y).length;
-    if (expectedColumns) expect(columns).toBe(expectedColumns);
-    for (const [i, position] of positions.entries()) {
-      expect(position.x).toBeCloseTo(positions[i % columns].x, 0);
-      if (i % columns === 0 && i > 0) {
-        expect(position.y).toBeGreaterThan(positions[i - 1].y);
-      } else if (i % columns > 0) {
-        expect(position.y).toBeCloseTo(positions[i - 1].y, 0);
-        expect(position.x).toBeGreaterThan(positions[i - 1].x);
-      }
+    for (const word of ["Dourada", "Moinho", "Montagem"]) expect(await wordLineCount(limiting, word)).toBe(1);
+    if (width >= 1024) {
+      // As três tabelas (à vista e as duas recolhidas) têm as colunas no mesmo ponto.
+      const rows = await capacity
+        .locator("tbody tr")
+        .evaluateAll((trs) => trs.map((tr) => Array.from(tr.children, (cell) => cell.getBoundingClientRect().left)));
+      expect(rows).toHaveLength(4);
+      for (const lefts of rows)
+        lefts.forEach((left, column) => expect(Math.abs(left - rows[0][column])).toBeLessThanOrEqual(0.5));
     }
-    const layout = await services.evaluate((card) => {
-      const grid = card.parentElement;
-      if (grid === null) throw new Error("cartão fora da grade");
-      const previous = Array.from(grid.children).filter((child) => child !== card);
-      const bounds = card.getBoundingClientRect();
-      return {
-        width: bounds.width,
-        available: grid.clientWidth,
-        gap: bounds.top - Math.max(...previous.map((child) => child.getBoundingClientRect().bottom)),
-        pageWidth: document.documentElement.scrollWidth,
-        // A calha da barra de rolagem fica reservada: a página ocupa a largura útil, sem rolagem lateral.
-        viewport: document.documentElement.clientWidth,
-      };
-    });
-    expect(layout.width).toBeCloseTo(layout.available, 0);
-    expect(layout.gap).toBeGreaterThanOrEqual(24);
-    expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewport);
+    const [alert, service, stage, whole] = [
+      await box(negative),
+      await box(services),
+      await box(stages),
+      await box(capacity),
+    ];
+    // Os blocos curtos se empilham, com a mesma borda e a mesma largura; a capacidade usa a linha inteira.
+    expect(service.left).toBeCloseTo(alert.left, 0);
+    expect(service.width).toBeCloseTo(alert.width, 0);
+    expect(service.top - alert.bottom).toBeGreaterThanOrEqual(BLOCK_GAP);
+    expect(whole.left).toBeCloseTo(alert.left, 0);
+    if (width === 1600) {
+      expect(stage.left).toBeGreaterThan(alert.right);
+      expect(stage.top).toBeCloseTo(alert.top, 0);
+      expect(whole.right).toBeCloseTo(stage.right, 0);
+    } else if (width <= 460) {
+      expect(stage.top - service.bottom).toBeGreaterThanOrEqual(BLOCK_GAP);
+      expect(service.width).toBeCloseTo(whole.width, 0);
+    }
+    expect(whole.top - Math.max(service.bottom, stage.bottom)).toBeGreaterThanOrEqual(BLOCK_GAP);
+    const layout = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      // A calha da barra de rolagem fica reservada: a página ocupa a largura útil, sem rolagem lateral.
+      viewport: document.documentElement.clientWidth,
+    }));
+    expect(layout.page).toBeLessThanOrEqual(layout.viewport);
     expect(layout.viewport).toBeLessThanOrEqual(width);
   }
 
-  await test.step("palavras maiores que a tela podem ser lidas ao rolar o nome e a etiqueta", async () => {
+  await test.step("palavras maiores que a tela quebram dentro do cartão e continuam inteiras à vista", async () => {
     productName = "Desmontada".repeat(10);
-    const longPart = "Componente".repeat(12);
-    limitingParts[0] = longPart;
-    await page.getByRole("button", { name: "Atualizar painel" }).click();
-    const longName = capacity.getByRole("button", { name: productName + " · V1" });
-    expect(await wordLineCount(longName, productName)).toBe(1);
-    const longTag = tags.filter({ hasText: longPart });
-    expect(await wordLineCount(longTag, longPart)).toBe(1);
-    const productScroll = await longName.evaluate((button) => {
-      const container = button.parentElement;
-      if (container === null) throw new Error("nome fora do contêiner");
-      container.scrollLeft = container.scrollWidth;
-      return container.scrollLeft;
-    });
-    const tagScroll = await longTag.evaluate((tag) => {
-      tag.scrollLeft = tag.scrollWidth;
-      return tag.scrollLeft;
-    });
-    expect(productScroll).toBeGreaterThan(0);
-    expect(tagScroll).toBeGreaterThan(0);
+    limitingParts[0] = "Componente".repeat(12);
+    await page.getByRole("button", { name: "Atualizar", exact: true }).click();
+    const longName = sheet(productName + " · V2");
+    await expect(longName).toBeVisible();
+    const longPart = capacity.getByRole("row").filter({ has: longName }).getByRole("cell").nth(2);
+    await expect(longPart).toContainText(limitingParts[0]);
+    const card = await box(capacity);
+    for (const text of [longName, longPart]) {
+      const { left, right } = await box(text);
+      expect(left).toBeGreaterThanOrEqual(card.left);
+      expect(right).toBeLessThanOrEqual(card.right);
+      expect(await text.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });

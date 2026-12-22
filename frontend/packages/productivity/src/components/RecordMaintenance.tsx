@@ -9,7 +9,7 @@ type Props = { machines: Machine[]; today: string; changed: () => void };
 export function RecordMaintenance({ machines, today, changed }: Readonly<Props>) {
   const api = useApi();
   return (
-    <details>
+    <details className="action-disclosure productivity-record">
       <summary>Registrar manutenção</summary>
       <p>
         O tempo parada sai das horas do setor. Se a máquina parou por mais de um dia, faça um registro para cada dia.

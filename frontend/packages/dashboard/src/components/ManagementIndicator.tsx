@@ -31,7 +31,12 @@ type PostingsProps = {
 /** Total e lançamentos do indicador, a consulta em andamento ou a falha com nova tentativa. */
 function Postings({ value, sales, open, reload }: Readonly<PostingsProps>) {
   if (value === "error")
-    return <ReadError retry={reload} message="Falha ao atualizar os lançamentos deste indicador." />;
+    return (
+      <ReadError
+        retry={reload}
+        message={`Não foi possível carregar o ${sales ? "valor das vendas expedidas" : "valor liberado a terceiros"}.`}
+      />
+    );
   if (!value) return <p>Consultando valores…</p>;
   return (
     <details>

@@ -48,6 +48,7 @@ function CancelSeparation({ orderId, separation: s, bundle, cancelled, done }: R
   return (
     <>
       <div
+        className="separation-cancel"
         onSubmitCapture={(e) => {
           if (confirmed.current) {
             confirmed.current = false;
@@ -71,6 +72,7 @@ function CancelSeparation({ orderId, separation: s, bundle, cancelled, done }: R
       </div>
       {form && (
         <ConfirmDialog
+          danger
           title="Cancelar separação?"
           confirm="Liberar saldo"
           cancel="Manter separação"
@@ -108,10 +110,12 @@ export function Separations({ order, bundle, simulated, separated, cancelled, do
         />
       )}
       {order.separations.length > 0 && (
-        <ul>
+        <ul className="separations">
           {order.separations.map((s) => (
             <li key={s.id}>
-              Separação de {kits(s.quantity)} · {separationChecks(s)} · {separationState(s)}
+              <span>
+                Separação de {kits(s.quantity)} · {separationChecks(s)} · {separationState(s)}
+              </span>
               {canWrite && !s.cancelled && s.quantity > s.consumed && (
                 <CancelSeparation orderId={orderId} separation={s} bundle={bundle} cancelled={cancelled} done={done} />
               )}

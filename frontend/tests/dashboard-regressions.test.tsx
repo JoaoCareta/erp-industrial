@@ -135,7 +135,7 @@ test("preenchimento automático aplica as duas datas e mantém o período ao atu
   const reads = () => api.mock.calls.filter(([path]) => path === query).length;
   expect(reads()).toBe(1);
   await act(async () => {
-    fireEvent.click(screen.getByText("Atualizar painel"));
+    fireEvent.click(screen.getByText("Atualizar"));
   });
   expect(reads()).toBe(2);
 });
@@ -170,21 +170,21 @@ test("uma atualização do material substitui o vencimento anterior e cancela a 
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1000);
   });
-  expect(alerts.getByRole("button", { name: "Placa" })).toBeTruthy();
+  expect(alerts.getByRole("button", { name: "Placa", hidden: true })).toBeTruthy();
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Atualizar painel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
   });
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1001);
   });
   expect(materials).toHaveBeenCalledTimes(2);
-  expect(alerts.getByRole("button", { name: "Placa" })).toBeTruthy();
+  expect(alerts.getByRole("button", { name: "Placa", hidden: true })).toBeTruthy();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(4000);
   });
   expect(materials).toHaveBeenCalledTimes(3);
-  expect(alerts.queryByRole("button", { name: "Placa" })).toBeNull();
-  expect(alerts.getByRole("button", { name: "Chapa" })).toBeTruthy();
+  expect(alerts.queryByRole("button", { name: "Placa", hidden: true })).toBeNull();
+  expect(alerts.getByRole("button", { name: "Chapa", hidden: true })).toBeTruthy();
   panel.unmount();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(3000);
