@@ -149,8 +149,9 @@ interface Reservations {
     /**
      * O que já cobre o necessário de cada material de cada OS entre [orders], em lotes: o total reservado (inclusive o baixado e
      * o devolvido) mais o que as baixas dela sem devolução tiraram além do livre (o estoque negativo, que não entra na reserva).
+     * Com [initial], sem o poupado pelas peças do estoque e sem a perda do encerramento (a baixa com o id da OS).
      */
-    fun totals(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>>
+    fun totals(plant: PlantId, orders: Collection<UUID>, initial: Boolean = false): Map<UUID, Map<UUID, BigDecimal>>
 
     /** O que resta da reserva de cada material de cada OS entre [orders] (o reservado menos o baixado e o devolvido), em lotes. */
     fun left(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>>

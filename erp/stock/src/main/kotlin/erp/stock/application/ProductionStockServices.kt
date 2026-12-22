@@ -211,8 +211,8 @@ class ReservationService(
         if (spared.signum() > 0) reservations.spare(plant, material, order, spared)
     }
 
-    override fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
-        reservations.totals(plant, orders).mapValues { (_, materials) -> materials.mapValues { (_, total) -> Quantity.of(total) } }
+    override fun reserved(plant: PlantId, orders: Collection<UUID>, initial: Boolean): Map<UUID, Map<UUID, Quantity>> =
+        reservations.totals(plant, orders, initial).mapValues { (_, materials) -> materials.mapValues { (_, total) -> Quantity.of(total) } }
 
     override fun left(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
         reservations.left(plant, orders).mapValues { (_, materials) -> materials.mapValues { (_, left) -> Quantity.of(left) } }

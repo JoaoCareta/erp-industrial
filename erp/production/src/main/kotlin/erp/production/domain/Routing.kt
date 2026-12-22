@@ -122,14 +122,15 @@ object RoutingProgress {
      * O andamento da OS: o saldo de cada etapa e, por material, a reserva inicial, o consumo e a reserva restante, que é a que
      * o Estoque ainda guarda para a OS ([left]): o reservado menos o baixado e o que voltou ao livre (as peças do estoque, a perda
      * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante. Na OS liberada com falta, a
-     * reserva inicial do material que faltou é a que o Estoque cobriu ([covered], `StockReservations.reserved`), no máximo o
-     * necessário, e, enquanto a OS espera, a falta que resta ([ProductionOrder.remaining]) vem no material.
+     * reserva inicial do material que faltou é a que o Estoque reservou ([initial]), no máximo o necessário, e, enquanto a OS
+     * espera, a falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material.
      */
     fun of(
         order: ProductionOrder,
         reports: List<StageReport>,
         left: Map<UUID, Quantity> = emptyMap(),
         covered: Map<UUID, Quantity>? = null,
+        initial: Map<UUID, Quantity>? = covered,
     ): Execution {
         ensureNoConflict(order.releasedAt != null) { "Libere a OS antes de iniciar o roteiro" }
         val pieces = balances(order, reports).mapIndexed { pieceIndex, steps ->
@@ -167,7 +168,7 @@ object RoutingProgress {
         val short = order.shortages.map { it.materialId }.toSet()
         val materials = order.materials.map { material ->
             val id = material.materialId
-            val reserved = covered?.takeIf { id in short }?.let { it[id] ?: Quantity.ZERO }
+            val reserved = initial?.takeIf { id in short }?.let { it[id] ?: Quantity.ZERO }
             MaterialProgress(
                 id,
                 material.name,

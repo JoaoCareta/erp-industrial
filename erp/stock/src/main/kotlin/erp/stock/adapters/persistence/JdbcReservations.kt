@@ -29,6 +29,12 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
+/** O que uma baixa tirou além da reserva e do livre. */
+private const val BEYOND_FREE = "-m.quantity-m.from_reserve-coalesce(m.from_free,0)"
+
+/** O mesmo na conta da reserva inicial, sem a perda do encerramento. */
+private const val BEYOND_FREE_BUT_CLOSURE = "case when m.report_id=m.order_id then -coalesce(m.from_free,0) else $BEYOND_FREE end"
+
 @Repository
 class JdbcReservations(private val db: JdbcTemplate) : Reservations {
     override fun insert(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal) {
@@ -150,14 +156,17 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
         )
     }
 
-    /** A baixa anterior à V14 não guardou a origem: saiu inteira da reserva e não passou do livre (como em [unreturned]). */
-    override fun totals(plant: PlantId, orders: Collection<UUID>) = grouped(
+    /**
+     * A baixa anterior à V14 não guardou a origem: saiu inteira da reserva e não passou do livre (como em [unreturned]). A perda
+     * do encerramento é a baixa com o id da OS: na conta [initial], o livre que ela tomou, que entrou na reserva, sai de novo.
+     */
+    override fun totals(plant: PlantId, orders: Collection<UUID>, initial: Boolean) = grouped(
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(
                 """select order_id,material_id,sum(amount) from (
-                    select order_id,material_id,quantity amount from stock_reservation where plant_id=? and order_id in (${chunk.marks()})
+                    select order_id,material_id,${if (initial) "quantity-spared" else "quantity"} amount from stock_reservation where plant_id=? and order_id in (${chunk.marks()})
                     union all
-                    select m.order_id,m.material_id,-m.quantity-m.from_reserve-coalesce(m.from_free,0) from stock_movement m
+                    select m.order_id,m.material_id,${if (initial) BEYOND_FREE_BUT_CLOSURE else BEYOND_FREE} from stock_movement m
                     where m.plant_id=? and m.order_id in (${chunk.marks()}) and m.kind='consumption' and m.from_reserve is not null
                         and not exists(select 1 from stock_movement x
                             where x.plant_id=m.plant_id and x.material_id=m.material_id and x.source_id=m.request_id)

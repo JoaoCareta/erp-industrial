@@ -208,4 +208,25 @@ class MaterialUseTest {
         val all = listOf(report(0, 0, 100), report(0, 1, 100), report(1, 0, 200))
         assertEquals("100", MaterialUse.automatic(order, all)[carton.materialId]?.stripTrailingZeros()?.toPlainString())
     }
+
+    /**
+     * Auditoria de UI, 22/12: o material que é insumo de uma peça e também item direto do produto sai nas duas contas. Com mais
+     * 0,2 g de cola e 1 placa por kit direto no produto, a etapa leva só a parte da peça, a última etapa leva a direta dos kits
+     * que terminou, e a OS inteira baixa o que reservou (70 g e 110 PL).
+     */
+    @Test fun theMaterialThatIsAnInputAndADirectItemLeavesInBothParts() {
+        val both = order.copy(
+            materials = listOf(carton, painted.copy(required = q("110")), glue.copy(perKit = q("0.7"), required = q("70"))),
+        )
+        fun leaves(reports: List<StageReport>, command: StageCommand) =
+            lines(both, reports, command).associate { it.materialId to it.quantity.toString() }
+        val cut = listOf(report(0, 0, 100), report(1, 0, 200))
+        assertEquals(mapOf(painted.materialId to "4"), leaves(emptyList(), command(0, 0, 100)))
+        assertEquals(
+            mapOf(carton.materialId to "10", painted.materialId to "10", glue.materialId to "7"),
+            leaves(cut, command(0, 1, 10)),
+        )
+        val whole = MaterialUse.automatic(both, cut + report(0, 1, 100)).mapValues { Quantity.of(it.value).toString() }
+        assertEquals(mapOf(carton.materialId to "100", painted.materialId to "110", glue.materialId to "70"), whole)
+    }
 }

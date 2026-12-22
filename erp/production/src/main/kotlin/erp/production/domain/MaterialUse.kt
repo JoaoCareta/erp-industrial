@@ -96,15 +96,17 @@ object MaterialUse {
     private fun List<StageReport>.pieces() = fold(Pieces(0)) { sum, report -> sum + report.pieces() }
 
     /**
-     * Os itens diretos do produto (a caixa), pelo total do lote: o material da OS que não é insumo de peça, menos o que sai nas
-     * etapas (D2). A OS do formato antigo não tem: o item direto dela segue informado (decisão A).
+     * Os itens diretos do produto (a caixa), pelo total do lote: o necessário da OS menos o que sai nas etapas, os insumos das
+     * peças e o material da etapa (D2). O material que é insumo de uma peça e também item direto sai nas duas contas, cada parte
+     * na sua. A OS do formato antigo não tem: o item direto dela segue informado (decisão A).
      */
     private fun ProductionOrder.direct(): Map<UUID, BigDecimal> {
         if (!partSheets()) return emptyMap()
-        val inputs = pieces.flatMap { it.inputs }.map { it.materialId }.toSet()
-        val steps = stepTotals()
-        return materials.filter { it.materialId !in inputs }
-            .associate { it.materialId to (it.required.value - (steps[it.materialId] ?: BigDecimal.ZERO)).max(BigDecimal.ZERO) }
+        val inputs = pieces.flatMap { piece ->
+            piece.inputs.map { it.materialId to it.consumed(Pieces(quantity.toLong() * piece.perKit)) }
+        }
+        val steps = (inputs + stepTotals().toList()).groupBy({ it.first }, { it.second })
+        return materials.associate { it.materialId to steps[it.materialId].orEmpty().fold(it.required.value, BigDecimal::subtract) }
             .filterValues { it.signum() > 0 }
     }
 
