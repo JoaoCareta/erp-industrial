@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Page, Route } from "@erp/shared/navigation/routes";
+import type { EngineeringSheet, Page, Route } from "@erp/shared/navigation/routes";
 
 /**
  * Rotas na query string (`?page=order&orderId=...`). O caminho continua `/`, então recarregar a tela
@@ -13,6 +13,13 @@ function planning(text: Read): Route {
   return productId && Number.isSafeInteger(version) && version > 0
     ? { page: "planning", productId, version }
     : { page: "planning" };
+}
+
+const sheets: readonly EngineeringSheet[] = ["product", "bundle", "subproduct", "part"];
+
+function engineering(text: Read): Route {
+  const sheet = sheets.find((known) => known === text("sheet"));
+  return sheet ? { page: "engineering", sheet, itemId: text("itemId") } : { page: "engineering" };
 }
 
 function newOrder(text: Read): Route {
@@ -39,7 +46,7 @@ const parsers: Record<Page, (text: Read) => Route> = {
   outsourcing: (text) => ({ page: "outsourcing", lotId: text("lotId") }),
   purchases: (text) => ({ page: "purchases", purchaseId: text("purchaseId") }),
   sales: (text) => ({ page: "sales", saleId: text("saleId"), dispatchId: text("dispatchId") }),
-  engineering: () => ({ page: "engineering" }),
+  engineering,
   stock: (text) => ({ page: "stock", materialId: text("materialId") }),
   kanban: (text) => ({ page: "kanban", orderId: text("orderId"), stage: text("stage") }),
   orders: () => ({ page: "orders" }),

@@ -29,6 +29,14 @@
 .stock-history tr:has(:target) {
   background: var(--panel);
 }
+/* No toque, o link para o movimento de origem tem a altura mínima de um alvo. */
+@media (pointer: coarse) {
+  .stock-history small a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .stock-opened > button {
   margin-block-end: 0.75rem;
 }

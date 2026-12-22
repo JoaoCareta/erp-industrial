@@ -26,7 +26,7 @@ import { money, moneyText } from "../packages/shared/src/format/money";
 import { displayQuantity, entryCovering, kits } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
 import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
-import type { Route } from "../packages/shared/src/navigation/routes";
+import { routes, type Route } from "../packages/shared/src/navigation/routes";
 import { checkNotNull } from "./support/checkNotNull";
 import { quiet } from "../packages/shared/src/ui/forms";
 import { keyed } from "../packages/shared/src/ui/keyed";
@@ -196,6 +196,7 @@ describe("rotas na URL", () => {
     { page: "order", orderId: "os/1" },
     { page: "stock", materialId: "mdf" },
     { page: "access", tab: "teams" },
+    routes.engineeringSheet("bundle", "ninja"),
     { page: "newOrder", productId: "pintada", quantity: 4 },
   ];
   test.each(samples)("ida e volta de %o", (route) => {
@@ -205,6 +206,7 @@ describe("rotas na URL", () => {
     expect(fromSearch("?page=planning&productId=vila&version=0")).toEqual({ page: "planning" });
     expect(fromSearch("?page=order")).toEqual({ page: "orders" });
     expect(fromSearch("?page=access&tab=outra")).toEqual({ page: "access" });
+    expect(fromSearch("?page=engineering&sheet=outra&itemId=ninja")).toEqual({ page: "engineering" });
     expect(fromSearch("?page=newOrder&productId=pintada&quantity=0")).toEqual({ page: "newOrder" });
     expect(fromSearch("?page=newOrder&quantity=4")).toEqual({ page: "newOrder" });
     expect(fromSearch("?page=toString")).toEqual({ page: "dashboard" });

@@ -688,12 +688,15 @@ test("salvar o rascunho e publicar a ficha confirmam na tela, e a confirmação 
     fireEvent.click(button("Salvar rascunho"));
   });
   expect(screen.getByText("Rascunho salvo.")).toBeTruthy();
+  // O botão clicado fica desabilitado no envio: o foco vai para a confirmação, e não para o início da página.
+  expect(document.activeElement?.textContent).toBe("Rascunho salvo.");
   change("Quantidade por unidade", "4");
   expect(screen.queryByText("Rascunho salvo.")).toBeNull();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
   expect(screen.getByText("Ficha publicada: V2.")).toBeTruthy();
+  expect(document.activeElement?.textContent).toBe("Ficha publicada: V2.");
   fireEvent.click(button("Editar composição"));
   expect(screen.queryByText("Ficha publicada: V2.")).toBeNull();
 });

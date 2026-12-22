@@ -78,7 +78,7 @@ export function SubproductEditor({ sheet, subproduct, words, all, change, onCata
   const items = all.material.filter((m) => m.id !== subproduct);
   return (
     <>
-      <h3>Composição do subproduto</h3>
+      <h3 tabIndex={-1}>Composição do subproduto</h3>
       <p>Quantidades e minutos por unidade do subproduto.</p>
       <LinesHead
         kind="input"

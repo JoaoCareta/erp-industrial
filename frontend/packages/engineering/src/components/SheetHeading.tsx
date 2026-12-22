@@ -36,7 +36,7 @@ export function SheetHeading({ name, version, item, per, children }: Readonly<Pr
   return (
     <header className="page-actions sheet-heading">
       <div>
-        <h3>
+        <h3 tabIndex={-1}>
           {name} · V{version}
         </h3>
         {item && <TotalCost item={item} per={per} />}

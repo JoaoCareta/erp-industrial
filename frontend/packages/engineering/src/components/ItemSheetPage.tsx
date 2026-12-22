@@ -1,16 +1,16 @@
 import React from "react";
 import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { Item } from "../domain/catalog";
 import type { Filled } from "../domain/filled";
 import { DraftNotice } from "./DraftNotice";
-import { RemovalOutcome } from "./RemovalOutcome";
 import { RemoveVersion } from "./RemoveVersion";
 import { SheetChoice } from "./SheetChoice";
 import { SheetForm } from "./SheetForm";
 import { SheetHeading } from "./SheetHeading";
+import { SheetOutcome } from "./SheetOutcome";
 import type { ItemSheet } from "./useItemSheet";
+import { useRequestedSheet } from "./useRequestedSheet";
 
 type Props<E, S, V extends { version: number; sheet: S }> = {
   label: string;
@@ -20,6 +20,8 @@ type Props<E, S, V extends { version: number; sheet: S }> = {
   /** O nome do cadastro como foi congelado na versão em consulta. */
   name: string;
   owners: Item[];
+  /** O cadastro pedido pelo endereço, que abre com a ficha dele. */
+  requested: string;
   per: React.ComponentProps<typeof UnitCost>["per"];
   state: ItemSheet<E, S, V>;
   /** O que acontece com quem já usa a versão [version] que sai. */
@@ -58,7 +60,7 @@ function ItemPublished<E, S, V extends { version: number; sheet: S }>(props: Rea
   const latest = view?.version === state.latest;
   return (
     <>
-      {state.saved.text && <StatusLine refusal={state.saved.refusal}>{state.saved.text}</StatusLine>}
+      <SheetOutcome outcome={state.saved} />
       {view ? (
         <React.Fragment key={view.version}>
           <SheetHeading name={name} version={view.version} item={latest ? item : undefined} per={per ?? "unidade"}>
@@ -92,7 +94,7 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
           </button>
         ))}
       </div>
-      <RemovalOutcome outcome={state.removed} />
+      <SheetOutcome outcome={state.removed} />
       <ItemPublished {...props} />
       {canEdit && sheet && draft && <DraftNotice savedAt={draft.savedAt} filled={filled(draft.saved)} />}
       {canEdit && sheet && (
@@ -112,9 +114,10 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
 
 /** Ficha de um subproduto ou de uma peça: a escolha do cadastro e a ficha escolhida. */
 export function ItemSheetPage<E, S, V extends { version: number; sheet: S }>(props: Readonly<Props<E, S, V>>) {
-  const { label, create, onNew, owners, state } = props;
+  const { label, create, onNew, owners, requested, state } = props;
+  const section = useRequestedSheet(requested, owners, state);
   return (
-    <section>
+    <section ref={section}>
       <SheetChoice
         label={label}
         create={create}

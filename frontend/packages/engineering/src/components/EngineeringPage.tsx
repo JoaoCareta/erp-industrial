@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { EngineeringSheet } from "@erp/shared/navigation/routes";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { Tabs, type Tab } from "@erp/shared/ui/Tabs";
@@ -27,9 +28,8 @@ const tabs = [
   { id: "bundle", label: "Kit" },
   { id: "subproduct", label: "Subproduto" },
   { id: "part", label: "Peça" },
-] as const satisfies readonly Tab<FormKind>[];
-type SheetOf = (typeof tabs)[number]["id"];
-const createdText: Record<SheetOf, string> = {
+] as const satisfies readonly Tab<EngineeringSheet>[];
+const createdText: Record<EngineeringSheet, string> = {
   product: "Produto cadastrado: ",
   bundle: "Kit cadastrado: ",
   subproduct: "Subproduto cadastrado: ",
@@ -67,14 +67,21 @@ function useCatalog(run: ReturnType<typeof useRun>["run"]) {
   return { api, all, sectorSteps, failed, reload, start };
 }
 
+type Props = {
+  /** A aba e a ficha que abrem com a tela (`?page=engineering&sheet=part&itemId=...`). */
+  sheet?: EngineeringSheet;
+  itemId?: string;
+};
+
 /** Engenharia do produto: a ficha técnica com roteiro do produto, do kit, do subproduto ou da peça, e os cadastros. */
-export function EngineeringPage() {
+export function EngineeringPage({ sheet: asked = "product", itemId }: Readonly<Props>) {
   const { notice, run, notify } = useRun();
   const { api, all, sectorSteps, failed, reload, start } = useCatalog(run);
   const canEdit = usePermission("engineering.edit");
   const [catalog, setCatalog] = useState<{ kind: FormKind; origin: Origin } | null>(null);
-  const [sheetOf, setSheetOf] = useState<SheetOf>("product");
-  const [created, setCreated] = useState("");
+  const [sheetOf, setSheetOf] = useState(asked);
+  // A ficha que a aba abre sozinha: a pedida pelo endereço ou a do item recém-cadastrado. Trocar de aba larga as duas.
+  const [opened, setOpened] = useState<{ requested?: string; created?: string }>({ requested: itemId });
   const [typedSteps, setTypedSteps] = useState<string[]>([]);
   const typed = useMemo(
     () => ({
@@ -85,6 +92,7 @@ export function EngineeringPage() {
     [typedSteps],
   );
   const opener = useRef<Element | null>(null);
+  const confirmation = useRef<HTMLDivElement>(null);
   const loading = notice === LOADING;
   // Fechado o painel, o foco volta ao botão que o abriu, depois que a tela deixa de estar carregando.
   useEffect(() => {
@@ -108,7 +116,9 @@ export function EngineeringPage() {
     const sheet = sheetOfKind(kind);
     if (catalog?.origin !== "new" || !isNew || !sheet) return notify(text);
     setSheetOf(sheet);
-    setCreated(item.id);
+    setOpened({ created: item.id });
+    // A ficha nova troca a aba inteira, com o botão que abriu o painel: o foco vai para a confirmação.
+    opener.current = confirmation.current;
     notify(createdText[sheet] + item.value.code + " · " + item.value.name + ". Monte a ficha abaixo.");
   }
   const open = (origin: Origin) => (kind: FormKind) => {
@@ -117,11 +127,22 @@ export function EngineeringPage() {
     setCatalog({ kind, origin });
   };
   if (failed) return <ReadError retry={start} message="Não foi possível carregar os cadastros e as fichas." />;
-  const sheet = { key: sheetOf + created, all, run, initial: created, onCatalog: open("line"), onNew: open("new") };
+  const { created = "", requested = "" } = opened;
+  const sheet = {
+    key: sheetOf + created,
+    all,
+    run,
+    initial: created,
+    requested,
+    onCatalog: open("line"),
+    onNew: open("new"),
+  };
   return (
     <SectorSteps.Provider value={sectorSteps}>
       <TypedSteps.Provider value={typed}>
-        <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
+        <div ref={confirmation} tabIndex={-1}>
+          <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
+        </div>
         <fieldset className="engineering-workspace" disabled={loading}>
           {catalog && (
             <CatalogPanel
@@ -141,7 +162,7 @@ export function EngineeringPage() {
                 tabs={tabs}
                 current={sheetOf}
                 choose={(next) => {
-                  setCreated("");
+                  setOpened({});
                   setSheetOf(next);
                 }}
                 panel={PANEL}

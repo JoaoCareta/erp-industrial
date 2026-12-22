@@ -11,18 +11,21 @@ import { DiscardDraft } from "./DiscardDraft";
 import { DraftNotice } from "./DraftNotice";
 import { KitPreview } from "./KitPreview";
 import { PublishedSheet } from "./PublishedSheet";
-import { RemovalOutcome } from "./RemovalOutcome";
 import { RemoveVersion } from "./RemoveVersion";
 import { SheetChoice } from "./SheetChoice";
 import { SheetEditor } from "./SheetEditor";
 import { SheetHeading } from "./SheetHeading";
+import { SheetOutcome } from "./SheetOutcome";
 import { useProductSheet } from "./useProductSheet";
+import { useRequestedSheet } from "./useRequestedSheet";
 import type { Run } from "./useRun";
 
 type Props = {
   all: Catalog;
   /** O produto recém-cadastrado, que abre com a primeira ficha em branco. */
   initial: string;
+  /** O produto pedido pelo endereço, que abre com a ficha dele. */
+  requested: string;
   run: Run;
   /** Cadastrar de dentro da composição, sem sair dela. */
   onCatalog: (kind: FormKind) => void;
@@ -144,8 +147,8 @@ function ProductSheet({ state, all, run, onCatalog, bundle }: SheetProps & Reado
           </button>
         ))}
       </div>
-      <RemovalOutcome outcome={state.removed} />
-      {!sheet && state.saved.text && <StatusLine refusal={state.saved.refusal}>{state.saved.text}</StatusLine>}
+      <SheetOutcome outcome={state.removed} />
+      {!sheet && <SheetOutcome outcome={state.saved} />}
       {conversion === "done" && (
         <StatusLine>Rascunhos criados: publique a ficha de cada peça e depois a do produto.</StatusLine>
       )}
@@ -160,14 +163,15 @@ function ProductSheet({ state, all, run, onCatalog, bundle }: SheetProps & Reado
 }
 
 /** Consulta das versões publicadas e edição do rascunho da ficha do produto ou do kit. */
-export function SheetPage({ all, initial, run, onCatalog, onNew, bundle = false }: Readonly<Props>) {
+export function SheetPage({ all, initial, requested, run, onCatalog, onNew, bundle = false }: Readonly<Props>) {
   const state = useProductSheet(initial, run, bundle);
   const kind = bundle ? "bundle" : "product";
   const products = itemsOf(all, kind);
+  const section = useRequestedSheet(requested, products, state);
   // O produto excluído em "Cadastros" com a ficha dele aberta leva a ficha junto.
   const open = products.some((i) => i.id === state.product);
   return (
-    <section>
+    <section ref={section}>
       <SheetChoice
         label={formLabels[kind]}
         create={bundle ? "Novo kit" : "Novo produto"}

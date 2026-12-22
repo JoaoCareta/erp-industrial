@@ -69,7 +69,7 @@ export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
   );
   return (
     <>
-      <h3>Composição da peça</h3>
+      <h3 tabIndex={-1}>Composição da peça</h3>
       <p>Quantidades e minutos por peça.</p>
       <LinesHead kind="input" titles={["Insumo", "Informar por", "Quantidade", "Consumido em"]} />
       {sheet.lines.map((line, index) => (

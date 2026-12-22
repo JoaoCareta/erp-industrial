@@ -103,7 +103,7 @@ const screens: Screens = {
   sales: ({ saleId, dispatchId }, sale) => (
     <SalesPage saleId={saleId} dispatchId={dispatchId} initialDraft={sale.draft} onDraftConsumed={sale.consume} />
   ),
-  engineering: () => <EngineeringPage />,
+  engineering: ({ sheet, itemId }) => <EngineeringPage sheet={sheet} itemId={itemId} />,
   stock: ({ materialId }) => <StockPage materialId={materialId} />,
   kanban: ({ orderId, stage }) => <KanbanBoard orderId={orderId} stage={stage} />,
   orders: () => <OrderList />,

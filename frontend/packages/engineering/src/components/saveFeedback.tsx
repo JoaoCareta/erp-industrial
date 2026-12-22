@@ -1,12 +1,15 @@
 import React, { useState } from "react";
 
+const focus = (line: HTMLElement | null) => line?.focus();
+
 /** Resultado do último envio do cadastro: confirmação (`status`) ou erro do servidor (`alert`). */
 export type Feedback = { role: "status" | "alert"; text: string } | null;
 
+/** Recebe o foco: "Salvar" fica desabilitado durante o envio, e o foco cairia no início da página. */
 export function SaveFeedback({ feedback }: Readonly<{ feedback: Feedback }>) {
   if (!feedback) return null;
   return (
-    <p role={feedback.role} className="catalog-feedback">
+    <p key={feedback.text} ref={focus} tabIndex={-1} role={feedback.role} className="catalog-feedback">
       {feedback.text}
     </p>
   );

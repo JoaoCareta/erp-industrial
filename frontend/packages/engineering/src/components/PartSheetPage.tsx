@@ -29,6 +29,8 @@ type Props = {
   all: Catalog;
   /** A peça recém-cadastrada, que abre com a primeira ficha em branco. */
   initial: string;
+  /** A peça pedida pelo endereço, que abre com a ficha dela. */
+  requested: string;
   run: Run;
   onCatalog: (kind: Kind) => void;
   onNew: (kind: FormKind) => void;
@@ -94,7 +96,7 @@ function StepTimes({ step }: Readonly<{ step: RouteStep }>) {
 }
 
 /** Ficha da peça: matérias-primas e subprodutos por peça, onde cada um é consumido, o roteiro e o custo por peça. */
-export function PartSheetPage({ all, initial, run, onCatalog, onNew }: Readonly<Props>) {
+export function PartSheetPage({ all, initial, requested, run, onCatalog, onNew }: Readonly<Props>) {
   const state = useItemSheet<EditablePart, PublishedPart, PartSnapshot>(run, model, initial);
   return (
     <ItemSheetPage
@@ -103,6 +105,7 @@ export function PartSheetPage({ all, initial, run, onCatalog, onNew }: Readonly<
       onNew={() => onNew("part")}
       name={state.view?.part.value.name ?? ""}
       owners={all.part}
+      requested={requested}
       per="peça"
       state={state}
       removal={(version) =>

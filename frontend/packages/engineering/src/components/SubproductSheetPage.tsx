@@ -26,6 +26,8 @@ type Props = {
   all: Catalog;
   /** O subproduto recém-cadastrado, que abre com a primeira ficha em branco. */
   initial: string;
+  /** O subproduto pedido pelo endereço, que abre com a ficha dele. */
+  requested: string;
   run: Run;
   onCatalog: (kind: Kind) => void;
   onNew: (kind: FormKind) => void;
@@ -90,7 +92,7 @@ function PublishedSubproduct({ view, words }: Readonly<{ view: SubproductSnapsho
 }
 
 /** Ficha do subproduto: os insumos, as etapas que a fábrica faz e o custo por unidade calculado. */
-export function SubproductSheetPage({ all, initial, run, onCatalog, onNew }: Readonly<Props>) {
+export function SubproductSheetPage({ all, initial, requested, run, onCatalog, onNew }: Readonly<Props>) {
   const state = useItemSheet<EditableSubproduct, PublishedSubproduct, SubproductSnapshot>(run, model, initial);
   const unitId = all.material.find((m) => m.id === state.item)?.value.unitId;
   const words = unitWords(all.unit.find((u) => u.id === unitId));
@@ -101,6 +103,7 @@ export function SubproductSheetPage({ all, initial, run, onCatalog, onNew }: Rea
       onNew={() => onNew("subproduct")}
       name={state.view?.subproduct.value.name ?? ""}
       owners={itemsOf(all, "subproduct")}
+      requested={requested}
       per="unidade"
       state={state}
       removal={(version) =>

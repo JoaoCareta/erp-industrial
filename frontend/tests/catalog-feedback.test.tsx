@@ -55,6 +55,7 @@ test("confirma o cadastro novo e a alteração dentro do painel", async () => {
   await submit();
   const panel = document.querySelector(".catalog-panel") as HTMLElement;
   expect(within(panel).getByRole("status").textContent).toBe("Cadastro salvo: KG · Quilo");
+  expect(document.activeElement).toBe(within(panel).getByRole("status"));
   expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("");
   fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
   await submit("Salvar alterações");
@@ -244,6 +245,8 @@ test.each([
   await submit();
   expect(document.querySelector(".catalog-panel")).toBeNull();
   expect(screen.getByText(confirmation + "N-1 · Item novo. Monte a ficha abaixo.")).toBeTruthy();
+  // O botão que abriu o painel saiu com a ficha anterior: o foco vai para a confirmação.
+  expect(document.activeElement?.textContent).toBe(confirmation + "N-1 · Item novo. Monte a ficha abaixo.");
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: tab }).value).toBe("N-1 · Item novo");
 });
 
