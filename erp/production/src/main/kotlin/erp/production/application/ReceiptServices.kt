@@ -14,6 +14,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
+import erp.production.domain.toReceive
 import erp.production.domain.withFinishedLoss
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
@@ -105,7 +106,7 @@ class ReceiptService(
         val produced = RoutingProgress.finished(order, reported)
         if (order.producesIntermediate) return ReceiptTotals(balance, produced, balance.remaining.toLong())
         val separations = assembly.forOrder(plant, order.id)
-        val toReceive = maxOf(0, order.quantity - balance.received)
+        val toReceive = order.toReceive(balance.received)
         val unchecked = ReceiptPolicy.unchecked(order, balance.received, external.returned(plant, order.id), separations, produced)
             .coerceIn(0, toReceive.toLong())
         val checkable = ReceiptPolicy.checkable(toReceive, external.outstandingKits(plant, order.id), unchecked)

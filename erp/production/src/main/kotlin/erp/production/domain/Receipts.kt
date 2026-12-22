@@ -47,6 +47,9 @@ data class KitCheck(val quantity: Int, val lost: Int = 0) {
  */
 fun ProductionOrder.withFinishedLoss(read: () -> Long) = if (finishedLossAllowed) copy(finishedLost = read()) else this
 
+/** Os kits do lote que ainda não foram recebidos, também os perdidos; o excedente conferido não deixa negativo. */
+fun ProductionOrder.toReceive(received: Int): Int = maxOf(0, quantity - received)
+
 /** Conferência física do que a OS produziu: kits acabados ou unidades de intermediário. */
 object ReceiptPolicy {
     /**

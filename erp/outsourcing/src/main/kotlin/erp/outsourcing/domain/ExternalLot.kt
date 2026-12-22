@@ -145,10 +145,13 @@ data class Dispatch(
     fun piece(order: OrderView): OrderPiece? =
         if (unit == ContractUnit.KIT) null else ensureNotNull(order.pieces.getOrNull(pieceIndex)) { "Peça ausente da OS" }
 
-    /** A etapa que o terceiro faz; em kits, nenhuma quando ele faz todas. A etapa fora do roteiro é recusada. */
+    /**
+     * A etapa que o terceiro faz; em kits, nenhuma quando ele faz todas nem na OS de intermediário, que não os produz
+     * ([requireFits]). A etapa fora do roteiro é recusada.
+     */
     fun step(order: OrderView): String? {
         val piece = piece(order)
-        if (piece == null && stepIndex == null) return null
+        if (piece == null && (stepIndex == null || order.output != null)) return null
         return ensureNotNull(order.stepAt(pieceIndex, stepIndex)) {
             "Etapa ausente no roteiro ${if (piece == null) "do produto" else "da peça"}"
         }.name
