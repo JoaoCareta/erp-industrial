@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { openDialog } from "@erp/shared/ui/motion";
-import { blankValue, type Item, type ItemValue } from "../domain/catalog";
+import { blankValue, dimensions, type Item, type ItemValue } from "../domain/catalog";
+import { DimensionSelect } from "./DimensionSelect";
 import { CodeInput, TextInput } from "./TextInput";
 import { SaveFeedback, useSaveFeedback } from "./saveFeedback";
-
-const dimensions = ["contagem", "massa", "comprimento", "área", "volume"];
 
 /**
  * Cadastro rápido de unidade aberto do material. Lista as unidades existentes para evitar duplicar "KG" e "Kg"; a
@@ -42,16 +41,7 @@ export function NewUnitDialog({
         </p>
         <CodeInput value={value.code} feedback={feedback} set={(code) => setValue({ ...value, code })} />
         <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
-        <label>
-          Dimensão{" "}
-          <select value={value.dimension} onChange={(e) => setValue({ ...value, dimension: e.target.value })}>
-            {dimensions.map((d) => (
-              <option key={d} value={d}>
-                {d[0].toUpperCase() + d.slice(1)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <DimensionSelect value={value.dimension} set={(dimension) => setValue({ ...value, dimension })} />
         <button type="submit" disabled={saving} aria-busy={saving}>
           Salvar e usar
         </button>

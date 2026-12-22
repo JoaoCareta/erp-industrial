@@ -331,6 +331,37 @@ test("o + ao lado da unidade cadastra a unidade nova e já a escolhe no material
   expect((screen.getByLabelText("Unidade de referência") as HTMLSelectElement).value).toBe("kg");
 });
 
+/** Achado 5 do manual: a Dimensão tem a mesma lista no cadastro e na janela do botão "+". */
+test("a unidade escolhe a dimensão da mesma lista da janela, e a antiga fora dela continua na edição", async () => {
+  const listed = ["Contagem", "Massa", "Comprimento", "Área", "Volume"];
+  const old = { ...unit, id: "hr", value: { ...unit.value, code: "HR", name: "Hora", dimension: "tempo" } };
+  const typed = { ...unit, id: "kg", value: { ...unit.value, code: "KG", name: "Quilo", dimension: "Massa" } };
+  const base = catalogApi((_, body) => ({ id: "hr", kind: "unit", value: body }));
+  const api = vi.fn((path: string, method?: string, body?: unknown) =>
+    path === "catalog/unit" ? Promise.resolve([unit, old, typed]) : base(path, method, body),
+  );
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
+  type("Tipo", "unit");
+  const dimension = () => screen.getByLabelText<HTMLSelectElement>("Dimensão");
+  const options = () => [...dimension().options].map((option) => option.text);
+  expect(options()).toEqual(["Selecione", ...listed]);
+  expect(dimension().required).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "HR · Hora" }));
+  expect(options()).toEqual(["Selecione", ...listed, "Tempo"]);
+  expect(dimension().value).toBe("tempo");
+  fireEvent.click(screen.getByRole("button", { name: "KG · Quilo" }));
+  expect([dimension().value, ...options()]).toEqual(["massa", "Selecione", ...listed]);
+  type("Tipo", "material");
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar nova unidade" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Nova unidade de referência" }));
+  expect([...dialog.getByLabelText<HTMLSelectElement>("Dimensão").options].map((option) => option.text)).toEqual([
+    "Selecione",
+    ...listed,
+  ]);
+});
+
 /** API do catálogo que registra as exclusões; `refuse` faz o servidor recusar com a mensagem do domínio. */
 function removalApi(refuse?: string) {
   const removed: string[] = [];

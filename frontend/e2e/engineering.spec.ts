@@ -45,7 +45,7 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
     await field("Tipo").selectOption(kind);
     await field("Código").fill(code);
     await field("Descrição").fill(name);
-    if (kind === "unit") await field("Dimensão").fill("contagem");
+    if (kind === "unit") await field("Dimensão").selectOption("contagem");
     if (kind === "material") {
       await field("Família do material").selectOption({ label: "Madeira" });
       await field("Unidade de referência").selectOption({ label: "Placa" });
