@@ -517,6 +517,7 @@ fieldset.order-confirm {
     position: absolute;
     inset: -0.5rem 0;
     background: linear-gradient(105deg, transparent 42%, rgb(255 196 0 / 26%) 50%, transparent 58%) 100% 0 / 300% 100%;
+    mask: linear-gradient(transparent, black 35% 65%, transparent);
     pointer-events: none;
     opacity: 0;
     animation: order-shine 800ms 160ms ease-in-out;

@@ -6,6 +6,23 @@ Núcleo compartilhado por todos os contextos: `erp/app/src/main/kotlin/erp/Appli
 
 A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET /api/ready/detail`; elas servem ao deploy.
 
+## Movimento na interface
+
+Vale para todas as telas; o código mora em `frontend/packages/shared/src/ui` (`motion.ts`, `motion.css`, `LiveValue`, `Loading`, `useRowMotion`), sem biblioteca. Quatro regras: o movimento mostra algo que mudou (nunca enfeita a tela parada); o estado novo já vale antes de a animação começar, e clique, teclado e foco não esperam por ela; no uso diário dura até 300 ms (o encerramento da OS e a junção do kit, uma vez só, até 850 ms); com "reduzir movimento" ligado no aparelho nada se desloca, e fica só o acender da cor. O leitor de tela lê só o valor novo.
+
+| O que se vê | Onde | Prova |
+|---|---|---|
+| O valor que mudou rola do antigo para o novo e acende em amarelo (`LiveValue`) | Kanban, situação do turno, montagem, movimentos e gestão do Painel | `motion.test.tsx › o valor que muda guarda o anterior só para o desenho; o primeiro não anima` |
+| O cartão viaja da etapa apontada até a seguinte (ou **Concluído**) na volta ao quadro; no celular, que mostra uma etapa por vez, só a contagem muda | Kanban | `kanban.test.tsx › de volta ao quadro, as peças apontadas viajam para a etapa seguinte uma vez só, e a contagem mostra a mudança`; `domain-production.test.ts › as peças apontadas vão para a próxima etapa da mesma peça ou, na última, para o Concluído`; `motion.test.tsx › o cartão viaja por uma cópia fora da leitura, que some ao chegar` |
+| O número da OS sai de onde foi clicado e chega ao lugar dele na OS ou na etapa; se a tela demora, aparece no lugar | Ordens de produção, Kanban | `motion.test.tsx › o número sai de onde foi clicado e chega ao lugar dele na tela seguinte, uma vez só`; `motion.test.tsx › a tela que demora a abrir e o movimento reduzido mostram o número no lugar, sem viagem` |
+| O encerramento carimba a situação, uma vez, para quem encerrou | OS | `production.test.tsx › encerramento preserva recebimentos e permite consultar o motivo` |
+| Os produtos se juntam na separação recém-confirmada do kit de produtos | Planejamento | `planning.test.tsx › na separação confirmada do kit de produtos, só a nova junta os produtos` |
+| A linha que entrou acende e as outras abrem espaço; a estornada acende em vermelho. Página, filtro ou busca nova não anima | Tabelas (`DataTable`) | `motion.test.tsx › a linha nova acende e as outras deslizam para abrir espaço`; `motion.test.tsx › só o registro que entrou numa tabela que continua a mesma conta como linha nova`; `motion.test.tsx › com movimento reduzido a linha nova só acende, e a estornada também` |
+| O botão mostra que está gravando e, confirmado, desenha um ✓ sem mudar de largura | Formulários (`EntryForm`) | `entry-form.test.tsx › a nova tentativa apaga a mensagem da anterior enquanto grava: só fica a da última ação` |
+| A espera de uma tabela mostra o contorno dela, e o leitor de tela ouve "Carregando…" (`Loading`) | Listas e tabelas | `motion.test.tsx › a espera da tabela anuncia o texto e esconde o contorno do leitor de tela` |
+| A janela de confirmação cresce a partir do botão que a abriu; o foco inicial não muda | Janelas | `motion.test.tsx › a janela cresce a partir do botão que a abriu e abre parada com movimento reduzido` |
+| A barra amarela do item aberto desliza no menu e nas abas; o navegador sem âncora de CSS a mostra parada em cada item | Menu e abas | `dashboard-layout.spec.ts › a barra do item aberto fica embaixo dele no menu, com e sem movimento` |
+
 ## Rotas
 
 | Rota | Autorização | O que faz e regras | Prova |

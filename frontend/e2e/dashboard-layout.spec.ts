@@ -201,3 +201,25 @@ test("os botões dos movimentos e da Gestão têm a mesma borda e a mesma largur
     }
   }
 });
+
+test("a barra do item aberto fica embaixo dele no menu, com e sem movimento", async ({ page }) => {
+  await loginToFactory(page);
+  const gap = () =>
+    page.evaluate(() => {
+      const nav = document.querySelector(".station-nav");
+      const open = nav?.querySelector("[aria-current]");
+      if (!nav || !open) return Infinity;
+      const bar = getComputedStyle(nav, "::after");
+      const button = open.getBoundingClientRect();
+      const left = nav.getBoundingClientRect().left + parseFloat(bar.left);
+      return Math.abs(left - button.left) + Math.abs(parseFloat(bar.width) - button.width);
+    });
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    for (const name of ["Painel do turno", "Kanban"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      if (reducedMotion === "reduce") expect(await gap()).toBeLessThan(1);
+      else await expect.poll(gap).toBeLessThan(1);
+    }
+  }
+});

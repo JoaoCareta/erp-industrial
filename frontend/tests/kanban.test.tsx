@@ -350,6 +350,37 @@ test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limp
   expect(await screen.findByRole("heading", { name: "Limpeza" })).toBeTruthy();
 });
 
+test("de volta ao quadro, as peças apontadas viajam para a etapa seguinte uma vez só, e a contagem mostra a mudança", async () => {
+  const animate = vi.fn(() => ({ finished: new Promise(() => {}) }));
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 40));
+  Object.assign(Element.prototype, { animate });
+  Object.assign(Range.prototype, { getBoundingClientRect: () => new DOMRect() });
+  let saved = false;
+  portal((path, method) => {
+    saved ||= method === "PUT";
+    if (path === board) return [saved ? afterCut : initial];
+    return saved ? afterCut : initial;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await click("Registrar apontamento");
+  await screen.findByText("Apontamento registrado.");
+  await click("Voltar ao Kanban");
+  await waitFor(() => expect(document.querySelectorAll(".travelling")).toHaveLength(1));
+  expect(document.querySelector<HTMLElement>(".travelling")?.dataset.card).toBe("vila/0/1/step");
+  const left = within(screen.getByRole("button", { name: cut })).getByText("240 disponíveis");
+  expect(left.dataset.before).toBe("300 disponíveis");
+  await click(cut);
+  await click("Voltar ao Kanban");
+  expect(document.querySelectorAll(".travelling")).toHaveLength(1);
+  document.querySelector(".travelling")?.remove();
+  Reflect.deleteProperty(Element.prototype, "animate");
+  Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+  vi.restoreAllMocks();
+});
+
 test("uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave", async () => {
   const attempts: string[] = [];
   const handler: Handler = (path, method, body) => {

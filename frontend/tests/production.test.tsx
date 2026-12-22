@@ -765,6 +765,12 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   expect(screen.queryByRole("button", { name: "Confirmar encerramento" })).toBeNull();
   // Revalidação R2CN01: a OS encerrada tira o "Encerrar OS", e a confirmação fica no lugar.
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+  // O carimbo é de quem encerrou agora: aberta de novo, a OS já encerrada não o repete.
+  expect(document.querySelector("[data-stamped]")).toBeTruthy();
+  await click("Voltar para ordens");
+  await click(/OS-0019/);
+  await screen.findByText("Encerrada", { exact: true, selector: ".order-badge" });
+  expect(document.querySelector("[data-stamped]")).toBeNull();
 });
 
 test("a OS encerrada separa o não produzido do produzido e não recebido (R2-09)", async () => {
@@ -1217,9 +1223,9 @@ test("a perda que deixa o estoque negativo avisa antes de confirmar, sem bloquea
 
 /** ADR 0028: a separação dos produtos é do Planejamento; a OS do kit diz quanto já foi separado e leva até lá. */
 test.each([
-  { name: "falta separar", remaining: 60, text: "Produtos separados: 40 de 100 unidades.", link: true },
-  { name: "tudo separado", remaining: 0, text: "Produtos separados: 40 de 100 unidades.", link: false },
-])("a OS de kit mostra os produtos separados: $name", async ({ remaining, text, link }) => {
+  ["falta separar", 60, true],
+  ["tudo separado", 0, false],
+])("a OS de kit mostra os produtos separados: %s", async (_, remaining, link) => {
   const order = { ...released, pieces: [], bundleLines: [{ productId: "crate", name: "Caixa montada", perBundle: 2 }] };
   const separation = { consumed: 0, cancelled: false, lost: 0 };
   const separations = [
@@ -1241,7 +1247,7 @@ test.each([
   );
   await open();
   await click(/OS-0019/);
-  expect(await screen.findByText(text)).toBeTruthy();
+  expect(await screen.findByText("Produtos separados: 40 de 100 unidades.")).toBeTruthy();
   expect(paths).toEqual(["planning/products/toy/versions/1/orders"]);
   expect(!!screen.queryByRole("button", { name: "Separar no Planejamento" })).toBe(link);
   if (!link) return;

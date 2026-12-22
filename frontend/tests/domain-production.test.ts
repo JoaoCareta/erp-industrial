@@ -26,7 +26,14 @@ import {
   splitReport,
 } from "../packages/production/src/domain/excess";
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
-import { chosenLane, finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
+import {
+  chosenLane,
+  finishedLabel,
+  journey,
+  laneKey,
+  lanesFor,
+  stageLabel,
+} from "../packages/production/src/domain/kanban";
 import {
   clockLine,
   idleStep,
@@ -461,6 +468,21 @@ describe("kanban", () => {
     // O setor que não vê o roteiro do produto recebe o trecho vazio: as peças prontas não viram kits concluídos.
     const sector: Execution = { ...routed, pieces: [piece, { ...kit, steps: [], includesLastStep: false }] };
     expect(lanesFor([sector]).at(-1)?.cards).toEqual([]);
+  });
+  test("as peças apontadas vão para a próxima etapa da mesma peça ou, na última, para o Concluído", () => {
+    const piece = (steps: Execution["pieces"][0]["steps"]) => ({ pieceIndex: 0, name: "A", total: "4", steps });
+    const from = { orderId: execution.orderId, pieceIndex: 0, stepIndex: 0 };
+    const id = execution.orderId;
+    const path = (steps: Execution["pieces"][0]["steps"], stepIndex = 0) =>
+      journey(lanesFor([{ ...execution, pieces: [piece(steps)] }]), { ...from, stepIndex });
+    // O cartão apontado esvaziou e saiu do quadro: a viagem parte da raia dele, na grafia dela.
+    expect(path([step(0, "Corte", "4", "0"), step(1, "Pintura", "0", "4")])).toEqual({
+      card: `${id}/0/0/step`,
+      to: `${id}/0/1/step`,
+      lane: "Corte",
+    });
+    expect(path([step(0, "Corte", "4", "0"), step(1, "Pintura", "2", "2")], 1)?.to).toBe(`${id}/0/1/done`);
+    expect(path([step(0, "Corte", "0", "4"), step(1, "Pintura", "0", "0")])).toBeUndefined();
   });
 
   /**

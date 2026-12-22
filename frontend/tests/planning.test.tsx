@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { PlanningPage } from "../packages/planning/src";
 import { ApiError } from "../packages/shared/src/api/http";
@@ -218,6 +218,31 @@ test("a capacidade do kit de produtos conta os produtos em unidades", async () =
   await field("Unidades para simular", "4");
   submit("Simular separação");
   expect(await screen.findByText("Faltam 3 unidades de Shuriken.")).toBeTruthy();
+});
+
+test("na separação confirmada do kit de produtos, só a nova junta os produtos", async () => {
+  const separation = (id: string) => ({ id, quantity: 2, consumed: 0, cancelled: false, lost: 0 });
+  let confirmed = false;
+  const api = planning((path) => {
+    if (path.includes("/separations/")) confirmed = true;
+    if (path.endsWith("/capacity"))
+      return {
+        kits: 2,
+        bundle: true,
+        parts: [{ partId: "s", name: "Shuriken", perKit: 2, ready: 7, reserved: 0, free: 5, kits: 2 }],
+      };
+    const separations = [separation("velha"), ...(confirmed ? [separation("nova")] : [])];
+    return path.endsWith("/orders") ? [{ orderId: "os", orderNumber: 13, remaining: 8, separations, held: {} }] : [];
+  });
+  renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 1 }} />, { api, actions: ["planning.write"] });
+  await field("OS da montagem", "os");
+  await screen.findByRole("button", { name: "Cancelar separação" });
+  const joining = () => [...document.querySelectorAll<HTMLElement>(".kit-mark")].map((mark) => mark.dataset.joining);
+  expect(joining()).toEqual([undefined]);
+  await field("Unidades para simular", "2");
+  submit("Simular separação");
+  submit("Confirmar separação");
+  await waitFor(() => expect(joining()).toEqual([undefined, "true"]));
 });
 
 test("cancelar a separação do kit de produtos diz que os produtos voltam ao disponível", async () => {
