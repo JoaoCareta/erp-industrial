@@ -130,6 +130,7 @@ test("a versão publicada do kit mostra os produtos e o custo deles, com a ficha
   expect(within(sheet).getByRole("row", { name: "Bandana 1" })).toBeTruthy();
   expect(within(sheet).getByRole("row", { name: "Shuriken 2" })).toBeTruthy();
   expect(within(sheet).getByText("Roteiro do kit · Embalagem")).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Materiais do kit (calculado)" })).toBeTruthy();
   const kit = within(await screen.findByRole("region", { name: "Custo do kit" }));
   expect(kit.getByText("Produtos").nextSibling?.textContent).toBe("Indeterminado");
   expect(kit.getByRole("alert").textContent).toBe("Custo indeterminado: falta a ficha publicada de Shuriken.");

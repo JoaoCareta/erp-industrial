@@ -106,6 +106,10 @@
   flex-basis: 100%;
   margin-block: 0;
 }
+/* No celular a busca do item ocupa a linha toda, para o nome caber. */
+.sheet-line .item-search {
+  flex: 1 1 100%;
+}
 .amount-choice {
   display: grid;
   gap: 0.35rem;
@@ -116,13 +120,16 @@
   gap: 0.5rem;
 }
 .sheet-line-unit {
+  display: flex;
+  align-items: center;
   min-width: 2rem;
-  line-height: var(--control-height);
+  min-height: var(--control-height);
+  line-height: 1.2;
   font-weight: 600;
 }
 @media (min-width: 72rem) {
   .item-line {
-    --line-columns: 9rem minmax(0, 1fr) 10.5rem 3.5rem 6.5rem;
+    --line-columns: 9rem minmax(0, 1fr) 10.5rem 5rem 6.5rem;
   }
   .input-line {
     --line-columns: minmax(0, 1fr) 7.5rem 27rem 10rem 6.5rem;
@@ -462,6 +469,10 @@ fieldset.route-choices label {
 }
 
 /* Prévia de materiais: o arquivo que não dá para ler avisa dentro da caixa, com a cor de erro dos Cadastros. */
+.page-actions > .material-preview {
+  flex-basis: 100%;
+  text-align: start;
+}
 .material-preview [role="alert"] {
   border-inline-start: 3px solid var(--danger);
   padding-inline-start: 0.75rem;

@@ -75,7 +75,7 @@ function PublishedKit({ state, view, convert }: Readonly<{ state: State; view: S
         <StartEditing state={state} convert={convert} />
       </SheetHeading>
       <PublishedSheet view={view} />
-      <KitPreview path={versionPreviewPath(product, view.version)}>
+      <KitPreview path={versionPreviewPath(product, view.version)} bundle={Boolean(view.sheet.bundleLines?.length)}>
         {latest && <UnitCost itemId={product} per="kit" bundle={Boolean(view.sheet.bundleLines?.length)} />}
       </KitPreview>
       <RemoveVersion name={name} version={view.version} remove={() => state.remove(view.version)}>
@@ -107,7 +107,7 @@ function Editing({ state, all, onCatalog, sheet, bundle }: SheetProps & { sheet:
         bundle={bundle}
       />
       {draft && (
-        <KitPreview path={draftPreviewPath(product, draft.id)} revision={draft.revision}>
+        <KitPreview path={draftPreviewPath(product, draft.id)} bundle={bundle} revision={draft.revision}>
           <UnitCost itemId={product} draft={draft.id} revision={draft.revision} per="kit" bundle={bundle} />
         </KitPreview>
       )}
