@@ -101,6 +101,7 @@ export function LotDetail({
               </>
             )}
           </p>
+          {lot.actorName && <p>Enviado por {lot.actorName}</p>}
         </div>
         <strong data-state={lot.state}>{completion(lot)}% concluído</strong>
       </header>

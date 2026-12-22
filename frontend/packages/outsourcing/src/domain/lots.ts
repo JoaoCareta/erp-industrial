@@ -48,6 +48,8 @@ export type Shipment = {
   serviceOnReturned: string | null;
   deliveries: { id: string; date: string; returned: number; lost: number; note: string }[];
   supplements: { id: string; date: string; quantity: number; note: string }[];
+  /** Quem mandou o lote; ausente para quem não vê os nomes nas ordens de produção. */
+  actorName?: string | null;
 };
 
 const unitWords: Record<ContractUnit, readonly [string, string]> = {

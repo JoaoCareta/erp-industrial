@@ -112,6 +112,16 @@ class UnitFieldProjectionTest @Autowired constructor(
         assertTrue(terms()["price"].isNull && terms()["rates"].isNull)
         allow("sales.data.prices")
         assertEquals("183.00", row("sales", sale.toString())["total"].stringValue())
+        // Achado 18 do manual: quem registrou a venda, na lista e na venda aberta, só para quem vê os nomes em Vendas.
+        fun opened() = json.readTree(
+            mvc.get("/api/units/eduk/sales/$sale") { with(user) }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray,
+        )
+        fun sellers() = listOf(row("sales", sale.toString()), opened()).map {
+            it["actorName"].let { name -> if (name.isNull) null else name.stringValue() }
+        }
+        assertEquals(listOf(null, null), sellers())
+        allow("sales.data.people")
+        assertEquals(List(2) { "Operador do teste financeiro" }, sellers())
         assertEquals("119.00", terms()["price"].stringValue())
         assertTrue(terms()["rates"].isNull)
         allow("sales.data.margin")
@@ -225,6 +235,7 @@ class UnitFieldProjectionTest @Autowired constructor(
         assertEquals("5", purchase["quantity"].stringValue())
         assertFalse(purchase.has("amount"))
         assertFalse(purchase.has("unitPrice"))
+        assertTrue(purchase["actorName"].isNull)
         allow("purchases.data.prices")
         val priced = row("purchases", receipt)
         assertEquals(listOf("35.00", "7.00"), listOf("amount", "unitPrice").map { priced[it].stringValue() })
@@ -234,6 +245,10 @@ class UnitFieldProjectionTest @Autowired constructor(
         assertTrue(movement["actorName"].isNull)
         allow("stock.data.people")
         assertEquals("5", read("stock/materials/$material")["physical"].stringValue())
+        // Achado 18 do manual: a compra é a entrada do Estoque, e o nome de quem a registrou segue o campo do Estoque.
+        val clerk = db.one("select name from account where subject='00000000-0000-4000-8000-000000000002'", String::class.java)
+        assertEquals(clerk, read("stock/materials/$material")["movements"][0]["actorName"].stringValue())
+        assertEquals(clerk, row("purchases", receipt)["actorName"].stringValue())
 
         val product = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput("P-$id", "Kit do lote"), null).id
         val part = catalog.save(GroupId(group), Kind.PART, ItemInput("T-$id", "Peça do lote"), null).id
@@ -258,6 +273,11 @@ class UnitFieldProjectionTest @Autowired constructor(
         val hidden = row("outsourcing", lot)
         assertEquals(2, hidden["pending"].intValue())
         assertTrue(hidden["unitPrice"].isNull && hidden["serviceOnReturned"].isNull)
+        // O lote é da OS: o nome de quem o mandou segue o campo das ordens de produção.
+        assertTrue(hidden["actorName"].isNull)
+        allow("orders.open")
+        allow("orders.data.people")
+        assertEquals(listOf(clerk, clerk), listOf(row("outsourcing", lot), read("outsourcing/$lot")).map { it["actorName"].stringValue() })
         allow("outsourcing.data.prices")
         assertTrue(row("outsourcing", lot)["unitPrice"].isNull)
         allow("outsourcing.data.costs")
@@ -265,7 +285,6 @@ class UnitFieldProjectionTest @Autowired constructor(
         db.update("delete from person_rule where plant_id='eduk' and account_id=? and permission_key='outsourcing.data.prices'", id)
         assertTrue(row("outsourcing", lot)["unitPrice"].isNull)
         // Economia da OS: sem o campo de custos das OS, os indicadores vêm sem R$.
-        allow("orders.open")
         val consumption = "production-orders/$order/consumption"
         assertTrue(read(consumption).let { it["saving"].isNull && it["net"].isNull && it["materials"].isEmpty })
         allow("orders.data.costs")

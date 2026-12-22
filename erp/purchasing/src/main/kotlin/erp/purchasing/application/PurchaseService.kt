@@ -57,6 +57,9 @@ interface PurchaseRepository {
     /** Uma página do histórico, na ordem de [ofMaterials], só com as compras que atendem a [query]. */
     fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase>
 
+    /** O nome de quem registrou cada compra dos [ids]; a sem conta conhecida fica fora. */
+    fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String>
+
     fun find(plant: PlantId, id: UUID): Purchase?
 
     /** Compras de um material no período, na mesma ordem de [ofMaterials]; com [supplier], só as do fornecedor que o contém. */
@@ -98,9 +101,13 @@ class PurchaseService(
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) : PurchasePrices {
-    fun history(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase> {
+    /** Com [people], cada compra diz quem a registrou (achado 18 do manual). */
+    fun history(plant: PlantId, query: PurchaseQuery, cursor: String?, people: Boolean): Page<Purchase> {
         BusinessDate.ordered(query.from, query.until)
-        return purchases.page(plant, query, cursor).map { markReversed(plant, it) }
+        return purchases.page(plant, query, cursor).map { page ->
+            val authors = if (people) purchases.authors(plant, page.map { it.id }) else emptyMap()
+            markReversed(plant, page).map { it.copy(actorName = authors[it.id]) }
+        }
     }
 
     /** A marca de estorno consulta só os movimentos das compras em mãos. */

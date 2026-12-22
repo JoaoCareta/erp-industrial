@@ -227,7 +227,8 @@ test("o histórico nomeia o serviço e o estorno diz o que volta", () => {
     reversed: false,
     canReverse: true,
   };
-  expect(historyCells(entry)).toEqual(["10/12/2026", "Laser 1", "Limpeza (preventiva)", "2 h", "Feito"]);
+  expect(historyCells(entry, false)).toEqual(["10/12/2026", "Laser 1", "Limpeza (preventiva)", "2 h", "Feito"]);
+  expect(historyCells({ ...entry, actorName: "Mecânica" }, true).at(-1)).toBe("Mecânica");
   const what = "Laser 1, Limpeza (preventiva), em 10/12/2026: “Feito”.";
   const time = " O tempo parada volta às horas do setor.";
   const renewed = " A preventiva volta à data anterior.";

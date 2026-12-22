@@ -8,8 +8,8 @@ dependencies {
     implementation(project(":erp:engineering-api"))
     implementation(project(":erp:planning-api"))
     implementation(project(":platform:kernel"))
+    implementation(project(":platform:persistence"))
     implementation(project(":platform:web"))
     implementation(project(":platform:access-api"))
-    implementation("org.springframework.boot:spring-boot-starter-jdbc")
     testImplementation("tools.jackson.module:jackson-module-kotlin")
 }

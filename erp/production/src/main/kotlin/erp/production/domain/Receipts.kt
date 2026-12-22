@@ -110,14 +110,7 @@ object ReceiptPolicy {
      * peças soltas, nem a conferência corrigida para menos as devolve (A2-30, R2-07); deles saem os das separações
      * ([SeparatedKits.used]), que levam as peças delas.
      */
-    fun routed(
-        received: Int,
-        returned: Long,
-        separations: List<Separation>,
-        taken: Long,
-        sent: Long,
-        route: Boolean = taken > 0,
-    ): Long {
+    fun routed(received: Int, returned: Long, separations: List<Separation>, taken: Long, sent: Long, route: Boolean = taken > 0): Long {
         val checked = received - returned - separations.sumOf { it.consumed.toLong() - it.lost }
         if (!route) return maxOf(0, checked + sent)
         return maxOf(0, checked, taken + sent - SeparatedKits.used(separations, taken + sent).values.sum())

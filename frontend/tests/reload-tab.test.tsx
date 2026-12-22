@@ -108,7 +108,7 @@ test("formulário enviado ou fechado não conta como alteração pendente", asyn
 test("o cadastro recusado pelo servidor volta a contar como alteração pendente, e o aceito depois dele não", async () => {
   serve();
   let status = 409;
-  const answer = checkNotNull(vi.mocked(fetch).getMockImplementation());
+  const answer = checkNotNull(vi.mocked(fetch).getMockImplementation(), "fetch simulado");
   vi.mocked(fetch).mockImplementation(async (path, init) => {
     if (init?.method === "POST" && status !== 200)
       return new Response(JSON.stringify({ error: "Código já cadastrado" }), { status });

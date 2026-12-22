@@ -15,6 +15,7 @@ import erp.outsourcing.domain.PeriodOf
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.production.api.PartnerStep
+import erp.shared.adapters.persistence.authors
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.FilteredQuery
@@ -144,6 +145,9 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             row.getObject("closure", UUID::class.java),
         )
     }
+
+    override fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String> =
+        db.authors("select id,display_actor from external_shipment_author", plant, ids)
 
     override fun orderOf(plant: PlantId, shipment: UUID): UUID? = db.queryForList(
         "select order_id from external_shipment where plant_id=? and id=?",

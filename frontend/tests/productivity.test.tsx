@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { ProductivityPage } from "../packages/productivity/src";
 import type { Machine, MachineBoard, Maintenance } from "../packages/productivity/src/domain/machines";
@@ -193,6 +193,24 @@ test("o estorno pede confirmação, e a recusa do servidor fica junto do botão"
   expect(document.activeElement?.textContent).toBe("Manutenções do período");
   expect(writes(api).at(-1)).toEqual(["productivity/maintenance/limpeza/reversal", "PUT"]);
   expect(screen.queryByRole("button", { name })).toBeNull();
+});
+
+/** Achado 18 do manual: a manutenção diz quem a registrou; sem ver os nomes, a coluna some. */
+test("o histórico de manutenções diz quem registrou cada uma", async () => {
+  open({
+    history: [
+      { ...cleaned, actorName: "Mecânica" },
+      { ...cleaned, id: "outra", actorName: null },
+    ],
+  });
+  maintenance();
+  expect(await screen.findByRole("columnheader", { name: "Registrada por" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "Mecânica" })).toBeTruthy();
+  cleanup();
+  open();
+  maintenance();
+  expect(await screen.findByRole("columnheader", { name: "O que foi feito" })).toBeTruthy();
+  expect(screen.queryByRole("columnheader", { name: "Registrada por" })).toBeNull();
 });
 
 test("cadastrar a primeira máquina abre o cadastro da preventiva dela", async () => {

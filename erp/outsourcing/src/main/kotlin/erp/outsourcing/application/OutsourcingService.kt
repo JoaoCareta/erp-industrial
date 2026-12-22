@@ -71,6 +71,9 @@ interface ExternalLotRepository {
     /** Totais de todos os lotes por unidade de contrato, para o resumo que a página não cobre. */
     fun summary(plant: PlantId): List<LotSummary>
 
+    /** O nome de quem registrou cada lote dos [ids]; o sem conta conhecida fica fora. */
+    fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String>
+
     fun orderOf(plant: PlantId, shipment: UUID): UUID?
 
     fun pendingKits(plant: PlantId, order: UUID): Long
@@ -144,6 +147,8 @@ data class Shipment(
     val pending: Long,
     val serviceOnReturned: String?,
     val state: LotState,
+    /** Quem mandou o lote, só nas consultas e para quem vê os nomes. */
+    val actorName: String? = null,
 ) {
     companion object {
         fun of(lot: ExternalLot, order: OrderView) = with(lot) {
@@ -191,21 +196,25 @@ class OutsourcingService(
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun list(plant: PlantId, scope: RecordScope, query: LotQuery, cursor: String?): Page<Shipment> {
+    fun list(plant: PlantId, scope: RecordScope, query: LotQuery, cursor: String?, people: Boolean): Page<Shipment> {
         val spellings = query.partner?.let { partners.partners(plant).spellings(it) }
         val page = lots.page(plant, query, spellings, cursor)
         val index = orders.views(plant, page.items.map { it.orderId }.toSet())
-        return page.map { rows -> rows.map { projected(scope, Shipment.of(it, index.getValue(it.orderId))) } }
+        return page.map { rows -> projected(plant, scope, people, rows.map { Shipment.of(it, index.getValue(it.orderId)) }) }
     }
 
     /** Um lote pelo id: um link pode apontar para fora da página consultada. */
-    fun shipment(plant: PlantId, scope: RecordScope, id: UUID): Shipment {
+    fun shipment(plant: PlantId, scope: RecordScope, id: UUID, people: Boolean): Shipment {
         val lot = lots.lots(plant, id).singleOrNull() ?: notFound("Lote não encontrado")
-        return projected(scope, Shipment.of(lot, orders.get(plant, lot.orderId)))
+        return projected(plant, scope, people, listOf(Shipment.of(lot, orders.get(plant, lot.orderId)))).single()
     }
 
-    private fun projected(scope: RecordScope, shipment: Shipment): Shipment =
-        if (scope.showsServicePrices()) shipment else shipment.copy(unitPrice = null, serviceOnReturned = null)
+    /** Pelo [scope], os lotes com ou sem o preço do serviço; com [people], cada um diz quem o mandou (achado 18 do manual). */
+    private fun projected(plant: PlantId, scope: RecordScope, people: Boolean, page: List<Shipment>): List<Shipment> {
+        val authors = if (people) lots.authors(plant, page.map { it.id }) else emptyMap()
+        val priced = if (scope.showsServicePrices()) page else page.map { it.copy(unitPrice = null, serviceOnReturned = null) }
+        return priced.map { it.copy(actorName = authors[it.id]) }
+    }
 
     fun summary(plant: PlantId): List<LotSummary> = lots.summary(plant)
 

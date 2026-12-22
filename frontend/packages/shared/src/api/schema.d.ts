@@ -12093,6 +12093,8 @@ export interface components {
             /** Format: int32 */
             stoppedMinutes: number;
             note: string;
+            /** @description Quem registrou; nulo sem productivity.data.people no setor da linha */
+            actorName?: string | null;
             reversed: boolean;
             /** @description Quem consulta ainda pode estorná-la */
             canReverse: boolean;
@@ -13412,6 +13414,8 @@ export interface components {
             total: string | null;
             /** @enum {string} */
             status?: "confirmed" | "shipped" | "cancelled" | "legacy";
+            /** @description Quem registrou; nulo sem sales.data.people e no registro sem conta */
+            actorName?: string | null;
             /** Format: int32 */
             shipped?: number;
             /** Format: int32 */
@@ -13509,6 +13513,8 @@ export interface components {
             movementId: string;
             /** Format: uuid */
             reversalId: string;
+            /** @description Quem registrou; nulo sem stock.data.people e no registro sem conta */
+            actorName?: string | null;
             reversed: boolean;
         };
         PurchaseInput: {
@@ -13601,6 +13607,8 @@ export interface components {
             serviceOnReturned: string | null;
             /** @enum {string} */
             contractUnit?: "kit" | "piece";
+            /** @description Quem mandou o lote; nulo sem orders.data.people e no registro sem conta */
+            actorName?: string | null;
             /** Format: int64 */
             withPartner?: number;
             /** Format: int32 */

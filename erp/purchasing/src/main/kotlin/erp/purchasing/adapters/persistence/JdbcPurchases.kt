@@ -5,6 +5,7 @@ import erp.purchasing.application.PurchaseRepository
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchaseState
+import erp.shared.adapters.persistence.authors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.IN_CHUNK
@@ -102,6 +103,9 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
                 *chunk.toTypedArray(),
             )
         }
+
+    override fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String> =
+        db.authors("select id,display_actor from material_purchase_author", plant, ids)
 
     override fun find(plant: PlantId, id: UUID): Purchase? =
         db.query("select * from material_purchase where plant_id=? and id=?", purchase, plant.value, id).singleOrNull()

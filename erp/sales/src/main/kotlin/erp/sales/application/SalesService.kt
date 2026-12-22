@@ -53,6 +53,9 @@ interface SaleRepository {
     /** Vendas da mais recente para a mais antiga. Com [search], só as do canal, da data ou dos [products] buscados. */
     fun page(plant: PlantId, search: SaleSearch?, cursor: String?): Page<Sale>
 
+    /** O nome de quem registrou cada venda dos [ids]; a sem conta conhecida fica fora. */
+    fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String>
+
     fun find(plant: PlantId, id: UUID, lock: Boolean = false): Sale?
 
     fun cancelledOn(plant: PlantId, id: UUID): LocalDate?
@@ -106,13 +109,13 @@ class SalesService(
     private val operations: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
-    /** Sem o campo de preços de Vendas, o histórico segue sem os preços. */
+    /** Sem o campo de preços de Vendas, o histórico segue sem os preços; sem o de nomes, sem quem registrou. */
     fun history(group: GroupId, plant: PlantId, scope: RecordScope, text: String?, cursor: String?): Page<Sale> {
         val search = Search.of(text)?.let { needle ->
             val key = Text.key(needle)
             SaleSearch(needle, catalog.products(group).filter { Text.key(it.name).contains(key) }.map { it.id }.toSet())
         }
-        return sales.page(plant, search, cursor).map { page -> page.map { prices(scope, it) } }
+        return sales.page(plant, search, cursor).map { projected(plant, scope, it) }
     }
 
     /**
@@ -142,9 +145,15 @@ class SalesService(
     fun channels(plant: PlantId): List<ActiveSalesChannel> = channels.active(plant)
 
     /** Uma venda, para o detalhe aberto por link mesmo fora da página consultada. */
-    fun sale(plant: PlantId, scope: RecordScope, id: UUID): Sale = prices(scope, sales.find(plant, id) ?: notFound("Venda não encontrada"))
+    fun sale(plant: PlantId, scope: RecordScope, id: UUID): Sale =
+        projected(plant, scope, listOf(sales.find(plant, id) ?: notFound("Venda não encontrada"))).single()
 
-    private fun prices(scope: RecordScope, sale: Sale) = if (scope.shows(Permission.SALES_PRICES)) sale else sale.withoutPrices()
+    /** Pelo [scope], as vendas com ou sem os preços e com ou sem o nome de quem registrou cada uma (achado 18 do manual). */
+    private fun projected(plant: PlantId, scope: RecordScope, page: List<Sale>): List<Sale> {
+        val prices = scope.shows(Permission.SALES_PRICES)
+        val authors = if (scope.shows(Permission.SALES_PEOPLE)) sales.authors(plant, page.map { it.id }) else emptyMap()
+        return page.map { sale -> (if (prices) sale else sale.withoutPrices()).copy(actorName = authors[sale.id]) }
+    }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun products(group: GroupId, plant: PlantId): List<ProductBalance> {

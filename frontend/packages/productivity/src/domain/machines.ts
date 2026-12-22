@@ -109,24 +109,27 @@ export const newPreventiveFields = (machines: Machine[]): EntryField[] => [
   ...preventiveFields(),
 ];
 
-export const historyColumns = [
+/** Com [people], quem registrou cada manutenção; quem não vê os nomes não ganha uma coluna vazia. */
+export const historyColumns = (people: boolean) => [
   "Data",
   text("Máquina"),
   text("Serviço"),
   "Tempo parada",
   text("O que foi feito"),
+  ...(people ? [text("Registrada por")] : []),
   text("Estorno"),
 ];
 
 export const serviceName = ({ service }: Maintenance) => (service === null ? REPAIR_LABEL : preventiveLabel(service));
 
 /** As células de uma manutenção antes do estorno. */
-export const historyCells = (entry: Maintenance): string[] => [
+export const historyCells = (entry: Maintenance, people: boolean): string[] => [
   formatDate(entry.day),
   entry.machine,
   serviceName(entry),
   workedTime(entry.stoppedMinutes),
   entry.note,
+  ...(people ? [entry.actorName ?? NONE] : []),
 ];
 
 /** Qual manutenção é e o que o estorno dela desfaz. */

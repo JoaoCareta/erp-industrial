@@ -33,11 +33,12 @@ type Props = { period: Period; revision: number; changed: () => void };
 
 function Entries({ items, changed }: Readonly<{ items: Maintenance[]; changed: () => void }>) {
   if (items.length === 0) return <p>Nenhuma manutenção registrada no período.</p>;
+  const people = items.some((entry) => entry.actorName);
   const rows = items.map((entry) => ({
     id: entry.id,
-    cells: [...historyCells(entry), <Reversal key="reversal" entry={entry} changed={changed} />],
+    cells: [...historyCells(entry, people), <Reversal key="reversal" entry={entry} changed={changed} />],
   }));
-  return <DataTable columns={historyColumns} rows={rows} />;
+  return <DataTable columns={historyColumns(people)} rows={rows} />;
 }
 
 /** O que foi feito nas máquinas no período da tela, da mais recente para a mais antiga. */

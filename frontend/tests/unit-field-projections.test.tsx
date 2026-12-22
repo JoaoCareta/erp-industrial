@@ -98,7 +98,17 @@ test("remessa sem valores conserva lotes e histórico físico", async () => {
     api: withoutPartners(reading({ [OPEN_LOTS_PATH]: { items: [lot], next: null }, "outsourcing/summary": [] })),
   });
   await screen.findByRole("heading", { name: "Entregas recebidas" });
-  expect(screen.queryByText(/R\$/)).toBeNull();
+  expect(screen.queryByText(/R\$|Enviado por/)).toBeNull();
+});
+
+/** Achado 18 do manual: o lote diz quem o mandou, para quem vê os nomes. */
+test("o lote de terceiro diz quem o mandou", async () => {
+  const sent = { quantity: 20, delivered: 5, pending: 15, withPartner: 15, releasedOn: null };
+  const lot = { ...hiddenLot, ...sent, actorName: "Expedidora" };
+  renderWithPlant(<OutsourcingPage lotId="l" />, {
+    api: withoutPartners(reading({ [OPEN_LOTS_PATH]: { items: [lot], next: null }, "outsourcing/summary": [] })),
+  });
+  expect(await screen.findByText("Enviado por Expedidora")).toBeTruthy();
 });
 
 test("lote liberado mantém a data de liberação com preço oculto", async () => {

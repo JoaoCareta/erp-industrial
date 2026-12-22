@@ -72,8 +72,7 @@ data class Supplement(val id: UUID, val date: LocalDate, val quantity: Int, val 
 data class PieceService(val pieceIndex: Int?, val stepIndex: Int?)
 
 /** A etapa [stepIndex] da peça [pieceIndex], ou do produto em `pieces.size`, quando existe no roteiro congelado na OS. */
-private fun OrderView.stepAt(pieceIndex: Int, stepIndex: Int?) =
-    stepIndex?.let { routeAt(pieces, productSteps, pieceIndex)?.getOrNull(it) }
+private fun OrderView.stepAt(pieceIndex: Int, stepIndex: Int?) = stepIndex?.let { routeAt(pieces, productSteps, pieceIndex)?.getOrNull(it) }
 
 /**
  * Nome do lote: a peça, ou o produto da OS em kits, e a etapa feita pelo terceiro ("Porta · Pintura"); sem etapa (o lote antigo
@@ -144,7 +143,9 @@ data class Dispatch(
     fun step(order: OrderView): String? {
         val piece = piece(order)
         if (piece == null && stepIndex == null) return null
-        return ensureNotNull(order.stepAt(pieceIndex, stepIndex)) { "Etapa ausente no roteiro ${if (piece == null) "do produto" else "da peça"}" }.name
+        return ensureNotNull(order.stepAt(pieceIndex, stepIndex)) {
+            "Etapa ausente no roteiro ${if (piece == null) "do produto" else "da peça"}"
+        }.name
     }
 
     /** Nome gravado no lote ([lotName]). */

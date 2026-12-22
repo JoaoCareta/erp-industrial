@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { SalesPage } from "../packages/sales/src";
 import { renderWithPlant } from "./support/renderWithPlant";
@@ -1192,4 +1192,34 @@ test("só a próxima ação da venda fica em destaque, e as datas dela começam 
   // Tudo expedido: a próxima passa a ser a inspeção.
   expect(button("Registrar inspeção").closest(".sale-later, .sale-danger")).toBeNull();
   expect(button("Reconhecer estorno").closest(".sale-danger")).toBeTruthy();
+});
+
+/** Achado 18 do manual: a venda aberta diz quem a registrou, para quem vê os nomes. */
+test("a venda aberta diz quem a registrou", async () => {
+  const sold = {
+    id: "v",
+    productId: "p",
+    date: "2026-12-11",
+    channel: "Loja própria",
+    quantity: 2,
+    unitPrice: null,
+    total: null,
+    shipped: 0,
+    adjusted: 0,
+    inspected: 0,
+    status: "confirmed",
+  };
+  const show = async (sale: object) => {
+    const api = vi.fn(async (path: string) => {
+      if (path === "sales/products") return [{ productId: "p", name: "Quebra-cabeça", balance: { available: 2 } }];
+      if (path === "sales") return { items: [sale], next: null };
+      return path === "sales/v" ? sale : [];
+    });
+    renderWithPlant(<SalesPage />, { api, actions: seller });
+    fireEvent.click(await screen.findByRole("button", { name: /^Abrir venda/ }));
+    return (await screen.findByRole("region", { name: "Venda selecionada" })).textContent;
+  };
+  expect(await show({ ...sold, actorName: "Vendedora" })).toContain("Registrada por Vendedora");
+  cleanup();
+  expect(await show({ ...sold, actorName: null })).not.toContain("Registrada por");
 });

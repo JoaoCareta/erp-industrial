@@ -6,6 +6,7 @@ import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
+import erp.access.api.RecordScope
 import erp.access.api.auditSegment
 import erp.productivity.api.MaintenanceRecorded
 import erp.productivity.api.MaintenanceReversed
@@ -30,6 +31,9 @@ interface MaintenanceRepository {
 
     /** As do período, da mais recente para a mais antiga; com [sectors], só as feitas quando a máquina era de um deles. */
     fun page(plant: PlantId, range: WorkRange, sectors: Set<String>?, cursor: String?): Page<MaintenanceEntry>
+
+    /** O nome de quem registrou cada manutenção dos [ids]; a sem conta conhecida fica fora. */
+    fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String>
 
     /** O dia da última manutenção não estornada de cada preventiva. */
     fun lastDone(plant: PlantId): Map<UUID, LocalDate>
@@ -58,7 +62,14 @@ class MaintenanceService(
         val open = authorizer.scope(actor, Permission.PRODUCTIVITY_OPEN, plant)
         val maintain = authorizer.availableScope(actor, Permission.PRODUCTIVITY_MAINTAIN, plant)
         return maintenance.page(plant, range, open.sectors.takeUnless { open.unrestricted }, cursor)
-            .map { page -> page.map { row -> row.maintainedIn { maintain.allows(it) } } }
+            .map { page -> named(plant, open, page).map { row -> row.maintainedIn { maintain.allows(it) } } }
+    }
+
+    /** Quem registrou, só no setor em que [open] mostra `productivity.data.people` (achado 18 do manual). */
+    private fun named(plant: PlantId, open: RecordScope, page: List<MaintenanceEntry>): List<MaintenanceEntry> {
+        val shown = page.filter { open.legacy || open.allowsField(Permission.PRODUCTIVITY_PEOPLE, it.sectorId) }.map { it.id }
+        val authors = maintenance.authors(plant, shown)
+        return page.map { it.copy(actorName = authors[it.id]) }
     }
 
     /** O tempo parada sai do setor que a máquina tem agora, e fica nele mesmo que ela mude depois. */

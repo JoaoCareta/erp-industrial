@@ -9184,6 +9184,7 @@
           "service": {"type": ["string", "null"], "description": "Serviço da preventiva; nulo no conserto"},
           "stoppedMinutes": {"type": "integer", "format": "int32"},
           "note": {"type": "string"},
+          "actorName": {"type": "string", "nullable": true, "description": "Quem registrou; nulo sem productivity.data.people no setor da linha"},
           "reversed": {"type": "boolean"},
           "canReverse": {"type": "boolean", "description": "Quem consulta ainda pode estorná-la"}
         },
@@ -12336,6 +12337,7 @@
               "legacy"
             ]
           },
+          "actorName": {"type": "string", "nullable": true, "description": "Quem registrou; nulo sem sales.data.people e no registro sem conta"},
           "shipped": {
             "type": "integer",
             "format": "int32"
@@ -12616,6 +12618,7 @@
             "type": "string",
             "format": "uuid"
           },
+          "actorName": {"type": "string", "nullable": true, "description": "Quem registrou; nulo sem stock.data.people e no registro sem conta"},
           "reversed": {
             "type": "boolean"
           }
@@ -12864,6 +12867,7 @@
               "piece"
             ]
           },
+          "actorName": {"type": "string", "nullable": true, "description": "Quem mandou o lote; nulo sem orders.data.people e no registro sem conta"},
           "withPartner": {
             "type": "integer",
             "format": "int64"

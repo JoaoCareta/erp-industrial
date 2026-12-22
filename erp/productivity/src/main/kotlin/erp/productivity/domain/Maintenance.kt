@@ -56,6 +56,8 @@ data class MaintenanceEntry(
     val note: String,
     val reversed: Boolean,
     val canReverse: Boolean = false,
+    /** Quem registrou, só para quem vê a produtividade por funcionário no setor da linha. */
+    val actorName: String? = null,
 ) {
     /** A linha para quem registra manutenção nos setores de [maintains]: a estornada não se estorna de novo. */
     fun maintainedIn(maintains: (String) -> Boolean) = copy(canReverse = !reversed && maintains(sectorId))
