@@ -40,14 +40,16 @@ export function PeriodEvents({ events }: Readonly<{ events: ShiftEvent[] }>) {
                 <p>Quantidade dos pedidos pela data da venda registrada; a venda cancelada fica de fora.</p>
               )}
               {rows.length ? (
-                <ul>
+                <ul className="shift-postings">
                   {rows.map((e) => (
                     <li key={e.sourceId}>
-                      <time dateTime={e.date}>
-                        {e.date.includes("T") ? formatDateTime(e.date, timeZone) : formatDate(e.date)}
-                      </time>
-                      {" · "}
-                      {e.label} · {eventAmount(e)}
+                      <span>
+                        <time dateTime={e.date}>
+                          {e.date.includes("T") ? formatDateTime(e.date, timeZone) : formatDate(e.date)}
+                        </time>
+                        {" · "}
+                        {e.label} · {eventAmount(e)}
+                      </span>
                       <EventLink event={e} kind={kind} />
                     </li>
                   ))}

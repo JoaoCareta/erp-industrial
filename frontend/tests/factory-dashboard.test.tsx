@@ -330,5 +330,5 @@ test("a capacidade sem nenhum produto pronto diz isso e guarda os zerados num gr
   expect(screen.getByText("Sem peças para montar · 1 produto").closest("details")?.open).toBe(false);
   expect(screen.queryByText(/Versões antigas/)).toBeNull();
   // Uma hora só na tela, ao lado de "Atualizar" (item 22).
-  expect(screen.getAllByText(/^Atualizado às/)).toHaveLength(1);
+  expect(await screen.findAllByText(/^Atualizado às/)).toHaveLength(1);
 });

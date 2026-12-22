@@ -61,6 +61,26 @@
 .shift-dashboard li button {
   margin: 0.2rem 0.45rem;
 }
+/* Colunas fixas: os botões têm a mesma borda e a mesma largura em todas as linhas e grupos, seja qual for o texto. */
+.shift-postings {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+.shift-postings li {
+  display: grid;
+  grid-template-columns: minmax(0, 36rem) 8.5rem;
+  align-items: center;
+  gap: 1rem;
+}
+/* Na Gestão o botão traz o nome do produto ou do terceiro, que pode ser comprido. */
+.shift-block .shift-postings li {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.shift-dashboard .shift-postings button {
+  margin: 0;
+}
 .shift-note {
   margin-top: 0.7rem;
 }

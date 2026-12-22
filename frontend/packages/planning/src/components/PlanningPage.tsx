@@ -79,14 +79,19 @@ function AssemblyCard({ sheet }: Readonly<Props>) {
   );
 }
 
-/** Planejamento: a tendência e a sugestão da quinzena, a capacidade por ficha com o saldo de peças e o simulador de reposição. */
+/**
+ * Planejamento: a tendência e a sugestão da quinzena, a capacidade por ficha com o saldo de peças e o simulador de reposição.
+ * A ficha pedida ([sheet]) vem antes da quinzena, que chega depois e a empurraria para fora da vista.
+ */
 export function PlanningPage({ sheet }: Readonly<Props>) {
   const canStock = useAllowed("stock.unit", "stock.read");
   const { revision } = useLiveRefresh(REFRESH_MS);
+  const assembly = <AssemblyCard sheet={sheet} />;
   return (
     <>
+      {sheet && assembly}
       {canStock && <FortnightAreas path={planningPaths.fortnight} refresh={revision} />}
-      <AssemblyCard sheet={sheet} />
+      {!sheet && assembly}
       {canStock && <ReplenishmentSimulator />}
     </>
   );

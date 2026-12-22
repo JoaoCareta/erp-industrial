@@ -79,6 +79,11 @@ test("painel abre a ficha de montagem, simula um kit e confirma a separação pe
   await button("Painel do turno").click();
   await button(productName + " · V1").click();
   await expect(page.getByLabel("Ficha publicada")).toHaveValue(productId + "|1");
+  // A quinzena chega depois da ficha pedida e não a tira da vista.
+  const title = page.getByRole("heading", { name: "Montagem por ficha" });
+  await expect(page.getByText(/^Atualizado às/)).toBeVisible();
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
   await page.getByLabel("OS da montagem").selectOption(orderId);
   await page.getByLabel("Unidades para simular").fill("1");
   await button("Simular separação").click();

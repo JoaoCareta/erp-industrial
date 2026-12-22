@@ -90,6 +90,27 @@ test("a ficha aberta por um link que não existe mostra o motivo do servidor, e 
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
 });
 
+test("a ficha pedida pelo Painel vem antes da quinzena, com o foco no título, e nada rola quando a quinzena chega", async () => {
+  let arrive: (view: unknown) => void = () => {};
+  const fortnight = new Promise((resolve) => {
+    arrive = resolve;
+  });
+  const read = planning((path) => (path.endsWith("/orders") ? [] : { kits: 5, parts: [] }));
+  const api = vi.fn((path: string) => (path === "planning/fortnight" ? fortnight : read(path)));
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 1 }} />, { api, actions: ["stock.read"] });
+  const title = screen.getByRole("heading", { name: "Montagem por ficha" });
+  await screen.findByText(/Capacidade de montagem: 5/);
+  expect(document.activeElement).toBe(title);
+  expect(scroll.mock.contexts).toEqual([title]);
+  await act(async () => arrive(fortnightView()));
+  const region = await screen.findByRole("region", { name: "Tendência e sugestão da quinzena" });
+  expect(title.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(document.activeElement).toBe(title);
+  expect(scroll).toHaveBeenCalledTimes(1);
+  scroll.mockRestore();
+});
+
 test("o resultado da reposição mostra as quantidades com vírgula e a unidade do material", async () => {
   const api = planning(() => ({ consumed: "0.39", physical: "1.61", available: "1.57", unit: "C-L", reorder: true }));
   renderWithPlant(<PlanningPage />, { api, actions: ["stock.read"] });

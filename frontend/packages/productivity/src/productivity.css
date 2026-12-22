@@ -131,6 +131,10 @@
 .productivity .productivity-machines button {
   margin: 0;
 }
+/* "Editar" vira "Cancelar" na linha aberta: com a mesma largura, o Excluir não sai do lugar. */
+.productivity-machines .row > button {
+  min-width: 7rem;
+}
 .productivity-machines .entry-form {
   margin-block-start: 0.5rem;
 }

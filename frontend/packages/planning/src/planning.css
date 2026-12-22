@@ -132,11 +132,18 @@
   padding: 0;
   list-style: none;
 }
+/* Colunas fixas: os botões começam no mesmo ponto, seja qual for o texto da linha. */
 .separations li {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) 12rem;
   align-items: center;
-  flex-wrap: wrap;
   gap: 0.5rem 1rem;
+}
+.separations .separation-cancel {
+  max-width: 12rem;
+}
+.separations .separation-cancel button[type="submit"] {
+  width: 100%;
 }
 /* O EntryForm não tem a variante de perigo: cancelar uma separação usa o vermelho de excluir e estornar. */
 .separations .separation-cancel button[type="submit"] {
@@ -154,6 +161,9 @@
   }
 }
 @media (max-width: 600px) {
+  .separations li {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .replenishment-form > .entry-field {
     flex-basis: 100%;
   }

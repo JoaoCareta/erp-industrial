@@ -143,3 +143,55 @@ test("o painel alinha a capacidade por coluna, preserva as palavras e empilha os
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });
+
+test("os botões dos movimentos e da Gestão têm a mesma borda e a mesma largura em todas as linhas", async ({
+  page,
+}) => {
+  const labels = ["Tinta", "Estorno · Placa MDF branca de 15 mm · Madeireira do Vale", "Placa MDF · Madeireira"];
+  const event = (kind: string, unit: string) => (label: string, i: number) => ({
+    kind,
+    sourceId: kind + i,
+    recordId: kind + i,
+    orderId: kind === "order" ? kind + i : null,
+    label,
+    date: "2026-12-01",
+    quantity: "1",
+    unit,
+  });
+  const events = [...labels.map(event("order", "OS")), ...labels.map(event("purchase", "R$"))];
+  const posting = (label: string, i: number) => ({
+    id: "p" + i,
+    sourceId: "s" + i,
+    dispatchId: null,
+    kind: i ? "adjustment" : "shipment",
+    date: "2026-12-01",
+    label,
+    quantity: 10 ** i,
+    unitPrice: "40.00",
+    amount: "400.00",
+  });
+  await page.route(/\/dashboard\?/, (route) => route.fulfill({ json: events }));
+  await page.route("**/dashboard/management/**", (route) =>
+    route.fulfill({ json: { total: "1200.00", entries: labels.map(posting) } }),
+  );
+  await loginToFactory(page);
+  await page.getByRole("button", { name: "Painel do turno", exact: true }).click();
+  await page.getByText(/^Ordens criadas · 3/).click();
+  await page.getByText(/^Compras líquidas/).click();
+  const sales = page.getByRole("region", { name: "Valor das vendas expedidas" });
+  await sales.getByText(/^Total líquido/).click();
+  for (const width of [1440, 768, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [buttons, count] of [
+      [page.locator(".shift-events li button"), 6],
+      [sales.locator("li button"), 3],
+    ] as const) {
+      await expect(buttons).toHaveCount(count);
+      const [first, ...others] = await Promise.all((await buttons.all()).map(box));
+      for (const other of others) {
+        expect(other.left).toBeCloseTo(first.left, 0);
+        expect(other.width).toBeCloseTo(first.width, 0);
+      }
+    }
+  }
+});

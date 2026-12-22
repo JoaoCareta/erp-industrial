@@ -966,7 +966,9 @@ test("planejamento exige OS para simular e mostra a quinzena antes da ficha e da
                 parts: [{ partId: "r", name: "Roda", perKit: 2, ready: 12, reserved: 0, free: 12, kits: 5 }],
               },
   );
-  show(<PlanningPage sheet={sheet} />, m.fn, ["planning.write", "stock.read"]);
+  show(<PlanningPage />, m.fn, ["planning.write", "stock.read"]);
+  await screen.findByRole("option", { name: "Kit · V1" });
+  await field("Ficha publicada", "toy|1");
   const simulate = await screen.findByRole("button", { name: "Simular separação" });
   expect(simulate).toHaveProperty("disabled", true);
   expect(screen.getByText("Selecione uma OS para simular a separação.")).toBeTruthy();

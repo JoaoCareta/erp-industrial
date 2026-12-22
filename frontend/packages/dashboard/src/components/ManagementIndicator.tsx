@@ -47,11 +47,13 @@ function Postings({ value, sales, open, reload }: Readonly<PostingsProps>) {
           : "Valor integral na data da entrega que completa o lote."}
       </p>
       {value.entries.length ? (
-        <ul>
+        <ul className="shift-postings">
           {value.entries.map((e) => (
             <li key={e.sourceId + e.dispatchId + e.kind + e.id}>
-              <time dateTime={e.date}>{formatDate(e.date)}</time> · {kinds[e.kind]} · {e.quantity} ×{" "}
-              {money(e.unitPrice)} · <strong>{money(e.amount)}</strong>
+              <span>
+                <time dateTime={e.date}>{formatDate(e.date)}</time> · {kinds[e.kind]} · {e.quantity} ×{" "}
+                {money(e.unitPrice)} · <strong>{money(e.amount)}</strong>
+              </span>
               <button onClick={() => open(e)}>{e.label}</button>
             </li>
           ))}
