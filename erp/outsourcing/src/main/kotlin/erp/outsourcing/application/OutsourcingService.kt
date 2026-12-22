@@ -237,15 +237,14 @@ class OutsourcingService(
 
     /**
      * O que a OS ainda pode mandar: em kits, os a receber menos os que estão com terceiros, sem os que a 1ª etapa do roteiro do
-     * produto já tomou nem os que já foram ([ProductionOrders.sendableKits]); por peça, as que esperam na etapa
+     * produto já tomou nem os que já foram ([ProductionOrders.waitingAt]); por peça, as que esperam na etapa
      * feita pelo terceiro, contadas pela Produção já sem as que estão com eles nela (R1-07).
      */
-    private fun capacity(plant: PlantId, order: OrderView, dispatch: Dispatch): Long = dispatch.stepIndex
-        ?.let { orders.waitingAt(plant, order.id, dispatch.pieceIndex, it) }
-        ?: minOf(
-            kitsRoom(receipts.balance(plant, order).remaining.toLong(), lots.pendingKits(plant, order.id)),
-            orders.sendableKits(plant, order.id),
-        )
+    private fun capacity(plant: PlantId, order: OrderView, dispatch: Dispatch): Long {
+        val waiting = orders.waitingAt(plant, order.id, dispatch.pieceIndex, dispatch.stepIndex)
+        if (dispatch.stepIndex != null) return waiting
+        return minOf(waiting, kitsRoom(receipts.balance(plant, order).remaining.toLong(), lots.pendingKits(plant, order.id)))
+    }
 
     /**
      * As devolvidas de uma etapa contam como concluídas nela (a Produção as lê de [OutsourcedKits], R1-07);
@@ -259,7 +258,7 @@ class OutsourcingService(
         val movement = stocked(group, plant, lot.stocking(delivery), delivery.returned, actor)
         val receipt = received(plant, lot.orderId, lot.kitsIn(delivery), actor, actorName)
         lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, lot.orderId.takeIf { receipt != null }, actor)
-        if (lot.unit == ContractUnit.KIT && delivery.lost > 0) receipts.loseExternal(plant, lot.orderId)
+        receipts.loseExternal(plant, lot.orderId, lot.kitsLostIn(delivery))
         lot.completionOn(delivery)?.let { lots.release(plant, shipment, it, delivery.id) }
         events.publishEvent(LotReturned(plant, shipment, delivery.returned, delivery.lost))
         return Shipment.of(lots.lots(plant, shipment).single(), order)

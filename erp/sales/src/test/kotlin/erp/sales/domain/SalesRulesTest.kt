@@ -74,7 +74,7 @@ class SalesRulesTest {
         val sale = Sale(key, key, day, "Loja", 10, Money.of("12.5".toBigDecimal()), SaleStatus.SHIPPED, 10, 2, 3, "ml", null)
         assertEquals(
             """{"id":"$key","productId":"$key","date":"2026-11-20","channel":"Loja","quantity":10,"unitPrice":"12.50",""" +
-                """"status":"shipped","shipped":10,"adjusted":2,"inspected":3,"channelId":"ml","referencePrice":null,"total":"125.00"}""",
+                """"status":"shipped","shipped":10,"adjusted":2,"inspected":3,"channelId":"ml","referencePrice":null,"actorName":null,"total":"125.00"}""",
             json.writeValueAsString(sale),
         )
         assertEquals(

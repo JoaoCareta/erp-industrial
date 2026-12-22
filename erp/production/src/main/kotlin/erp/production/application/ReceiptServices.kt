@@ -43,11 +43,9 @@ class ReceiptService(
     override fun balance(plant: PlantId, order: OrderView): FinishedBalance = ReceiptPolicy.balance(
         order.quantity,
         receipts.received(plant, order.id),
-        stock(plant, order.productId),
+        finished.free(plant, order.productId),
         0,
     )
-
-    private fun stock(plant: PlantId, product: UUID) = Quantity.of(finished.balance(plant, product).available.toBigDecimal())
 
     /**
      * O saldo da OS de kits, sem os perdidos no roteiro do produto (R2-02), depois dele (A1) nem no terceiro no que falta
@@ -56,7 +54,7 @@ class ReceiptService(
     private fun kits(plant: PlantId, order: ProductionOrder, reported: List<StageReport>) = ReceiptPolicy.balance(
         order.quantity,
         receipts.received(plant, order.id),
-        stock(plant, order.productId),
+        finished.free(plant, order.productId),
         ReceiptPolicy.routeLost(order, reported),
         order.finishedLost + ReceiptPolicy.partnerLost(order),
         order.awayKits,
@@ -77,7 +75,7 @@ class ReceiptService(
             return { ReceiptPolicy.unchecked(entries, it) }
         }
         val received = receipts.received(plant, order.id)
-        val returned = returned(plant, order.id)
+        val returned = external.returned(plant, order.id)
         val separations = assembly.forOrder(plant, order.id)
         val lost = withLoss(plant, order)
         return { ReceiptPolicy.unchecked(lost, received, returned, separations, it) }
@@ -85,9 +83,6 @@ class ReceiptService(
 
     /** A [order] com as unidades perdidas depois do roteiro do produto (A1), lidas só quando ela tem esse roteiro. */
     private fun withLoss(plant: PlantId, order: ProductionOrder) = order.withFinishedLoss { receipts.finishedLost(plant, order.id) }
-
-    /** Os kits que terceiros já devolveram prontos à OS [order]. */
-    private fun returned(plant: PlantId, order: UUID): Long = external.returnedKits(plant, listOf(order)).getOrDefault(order, 0L)
 
     /**
      * A OS com as etapas feitas por terceiros (R1-07), em que as devolvidas na última etapa terminam kits e unidades, e com a
@@ -108,7 +103,7 @@ class ReceiptService(
         val produced = RoutingProgress.finished(order, reported)
         if (order.producesIntermediate) return ReceiptTotals(balance, produced, balance.remaining.toLong())
         val separations = assembly.forOrder(plant, order.id)
-        val unchecked = ReceiptPolicy.unchecked(order, balance.received, returned(plant, order.id), separations, produced)
+        val unchecked = ReceiptPolicy.unchecked(order, balance.received, external.returned(plant, order.id), separations, produced)
         val withPartners = external.outstandingKits(plant, order.id)
         val checkable = ReceiptPolicy.checkable(balance.remaining, withPartners, unchecked)
         val partnerLost = ReceiptPolicy.partnerLost(order)
@@ -120,8 +115,10 @@ class ReceiptService(
         receiveKits(plant, routed(plant, order, lock = true), request, KitCheck(quantity), actor, actorName, external = true)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    override fun loseExternal(plant: PlantId, order: UUID) =
+    override fun loseExternal(plant: PlantId, order: UUID, lost: Int) {
+        if (lost == 0) return
         route.lose(plant, assembly.separated(plant, routed(plant, order, lock = true)), reports.forOrder(plant, order))
+    }
 
     /**
      * A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. Na OS de unidades com
@@ -176,7 +173,7 @@ class ReceiptService(
             ReceiptPolicy.unchecked(
                 order,
                 current.received,
-                returned(plant, order.id),
+                this.external.returned(plant, order.id),
                 assembly.forOrder(plant, order.id),
                 RoutingProgress.finished(order, reported),
             )
@@ -226,6 +223,12 @@ class ReceiptService(
         audit.record(actor, AuditedOperation.ORDER_FINISHED_LOSS, "$plant/${order.id}", why)
     }
 }
+
+/** O disponível do [product] no estoque de acabados. */
+private fun FinishedStock.free(plant: PlantId, product: UUID) = Quantity.of(balance(plant, product).available.toBigDecimal())
+
+/** Os kits que terceiros já devolveram prontos à OS [order]. */
+private fun ExternalKitBacklog.returned(plant: PlantId, order: UUID) = returnedKits(plant, listOf(order)).getOrDefault(order, 0L)
 
 /**
  * O saldo da conferência com o que o roteiro da OS terminou ([produced]): a OS encerrada separa dele o não produzido (R2-09).

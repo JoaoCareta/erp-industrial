@@ -197,6 +197,7 @@ class OutsourcingRulesTest {
         assertNull(kitsLot.stocking(delivery(0, 2)))
         assertEquals(2, kitsLot.kitsIn(delivery(0, 2)))
         assertNull(kitsLot.kitsIn(delivery(0, 0, 1)))
+        assertEquals(listOf(1, 0), listOf(kitsLot, piecesLot).map { it.kitsLostIn(delivery(0, 0, 1)) })
     }
 
     private fun lot(vararg deliveries: Delivery, supplements: List<Supplement> = emptyList(), completion: Boolean = true) = ExternalLot(

@@ -181,10 +181,7 @@ class OrderService(
         }
     }
 
-    override fun sendableKits(plant: PlantId, id: UUID): Long =
-        PartnerWork.sendableKits(external.routed(plant, aggregate(plant, id)), reports.forOrder(plant, id))
-
-    override fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int): Long =
+    override fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int?): Long =
         PartnerWork.waiting(external.routed(plant, aggregate(plant, id)), reports.forOrder(plant, id), pieceIndex, stepIndex)
 
     /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada (A2-26 (2)): vira "Sobra da OS" no estoque. */

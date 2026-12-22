@@ -7,9 +7,9 @@ import java.util.UUID
 
 /**
  * O terceiro faz uma etapa da peça (dia na fábrica, R1-07, decisão de 11/12/2026) ou do produto (achado 9 do manual, 22/12/2026):
- * as mandadas ([ProductionOrder.partnerSteps]) saem do disponível da etapa; as devolvidas contam como concluídas nela, sem operador, sem minutos e sem baixa de material, e
- * seguem para a próxima etapa ou, na última, para os kits da própria OS; as perdidas lá são perda da etapa. A OS nunca passa
- * do lote.
+ * as mandadas ([ProductionOrder.partnerSteps]) saem do disponível da etapa; as devolvidas contam como concluídas nela, sem
+ * operador, sem minutos e sem baixa de material, e seguem para a próxima etapa ou, na última, para os kits da própria OS; as
+ * perdidas lá são perda da etapa. A OS nunca passa do lote.
  */
 object PartnerWork {
     /**
@@ -26,12 +26,14 @@ object PartnerWork {
 
     /**
      * As peças do lote, ou os kits na etapa do produto (índice igual ao número de peças), que esperam na etapa: o que a remessa
-     * por etapa e o complemento ainda podem mandar ao terceiro.
+     * por etapa e o complemento ainda podem mandar ao terceiro. Sem [step], os kits em que ele faz todas ([sendableKits]).
      */
-    fun waiting(order: ProductionOrder, reports: List<StageReport>, piece: Int, step: Int): Long =
-        ensureNotNull(RoutingProgress.balances(order, reports).getOrNull(piece)?.getOrNull(step)) {
+    fun waiting(order: ProductionOrder, reports: List<StageReport>, piece: Int, step: Int?): Long {
+        if (step == null) return sendableKits(order, reports)
+        return ensureNotNull(RoutingProgress.balances(order, reports).getOrNull(piece)?.getOrNull(step)) {
             "Etapa ausente no roteiro da peça"
         }.available
+    }
 
     /**
      * A perda no terceiro da peça [piece] (ou do produto, no índice depois delas), somada das etapas dela: conta como a perda dos
@@ -59,7 +61,7 @@ object PartnerWork {
      * foram a ele ([ProductionOrder.sentKits]).
      */
     fun sendableKits(order: ProductionOrder, reports: List<StageReport>): Long =
-        order.quantity - SeparatedKits.taken(order, reports) - order.sentKits
+        order.quantity - AssemblyQueue.taken(order, reports) - order.sentKits
 
     /** O que terceiros fazem na 1ª etapa do roteiro do produto: os kits mandados a ela saem da fila no envio. */
     fun firstStep(order: ProductionOrder): List<PartnerStep> = order.partnerSteps.filter { inProduct(order, it) && it.stepIndex == 0 }

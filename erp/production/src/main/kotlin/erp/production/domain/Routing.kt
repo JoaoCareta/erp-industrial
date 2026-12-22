@@ -69,8 +69,8 @@ object RoutingProgress {
         // etapa (R1-07).
         val kits = kits(order, pieces)
         val separated = minOf(SeparatedKits.of(order.separations), maxOf(0, order.quantity - kits))
-        val start = kits + separated - SeparatedKits.sent(order, reports, kits, separated)
-        return pieces + listOf(SeparatedKits.waiting(order, reports, separated, route(order.pieces.size, order.productSteps, start)))
+        val start = kits + separated - AssemblyQueue.sent(order, reports, kits, separated)
+        return pieces + listOf(AssemblyQueue.waiting(order, reports, separated, route(order.pieces.size, order.productSteps, start)))
     }
 
     /** Kits que as peças da OS já terminaram ([kits]), pelos apontamentos [reports]. */

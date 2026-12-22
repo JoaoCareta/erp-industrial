@@ -240,6 +240,9 @@ data class ExternalLot(
     /** Kits prontos que esta devolução entrega à OS: só em kits de que o terceiro fez todas as etapas, com kits devolvidos. */
     fun kitsIn(delivery: Delivery): Int? = delivery.returned.takeIf { unit == ContractUnit.KIT && stepIndex == null && it > 0 }
 
+    /** Kits da OS que se perderam no terceiro nesta devolução; na remessa por peça, nenhum. */
+    fun kitsLostIn(delivery: Delivery): Int = if (unit == ContractUnit.KIT) delivery.lost else 0
+
     /** Uma repetição do envio só é aceita com os mesmos dados. */
     fun requireSameAs(dispatch: Dispatch) = ensureNoConflict(
         orderId == dispatch.orderId && pieceIndex == dispatch.pieceIndex && quantity == dispatch.quantity && date == dispatch.date &&
