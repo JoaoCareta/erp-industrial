@@ -6,6 +6,7 @@ import { DataTable } from "../packages/shared/src/ui/DataTable";
 import { EntryForm } from "../packages/shared/src/ui/EntryForm";
 import { RefreshButton } from "../packages/shared/src/ui/RefreshButton";
 import { Tabs } from "../packages/shared/src/ui/Tabs";
+import { useKeptFocus } from "../packages/shared/src/ui/useKeptFocus";
 import { zoneName } from "../packages/shared/src/format/dates";
 import { renderWithPlant } from "./support/renderWithPlant";
 
@@ -122,4 +123,27 @@ test("Atualizar mostra a hora da leitura e o fuso tem nome de gente", () => {
   fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
   expect(refresh).toHaveBeenCalledOnce();
   expect(zoneName("America/Sao_Paulo")).toMatch(/Brasília/);
+});
+
+function Saving({ busy }: Readonly<{ busy: boolean }>) {
+  const button = useKeptFocus(busy);
+  return (
+    <>
+      <button ref={button}>Gravar</button>
+      <input aria-label="Outro" />
+    </>
+  );
+}
+
+test("o foco perdido enquanto grava volta ao botão, e o que a pessoa levou a outro campo fica lá", () => {
+  const view = render(<Saving busy={false} />);
+  // Na abertura ninguém enviou nada: o foco não é roubado.
+  expect(document.activeElement).toBe(document.body);
+  view.rerender(<Saving busy />);
+  view.rerender(<Saving busy={false} />);
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Gravar" }));
+  view.rerender(<Saving busy />);
+  screen.getByLabelText("Outro").focus();
+  view.rerender(<Saving busy={false} />);
+  expect(document.activeElement).toBe(screen.getByLabelText("Outro"));
 });

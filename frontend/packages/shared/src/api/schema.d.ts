@@ -6332,7 +6332,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. Exige orders.open na unidade inteira. */
+        /** Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. No kit de produtos (ADR 0028), antes dos materiais vêm os produtos prontos que o lote leva, diante do disponível de acabados. Exige orders.open na unidade inteira. */
         get: {
             parameters: {
                 query: {
@@ -12505,6 +12505,7 @@ export interface components {
             /** Format: uuid */
             materialId: string;
             name: string;
+            /** @description Código da unidade; vazio no produto do kit de produtos, contado em unidades. */
             unitCode: string;
             /** @description Necessário para a OS, com o insumo que tem rendimento pelo ciclo inteiro. */
             required: string;

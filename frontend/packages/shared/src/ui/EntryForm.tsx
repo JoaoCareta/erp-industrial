@@ -18,6 +18,7 @@ import {
 } from "./entryValues";
 import { formText } from "./forms";
 import { StatusLine } from "./StatusLine";
+import { useKeptFocus } from "./useKeptFocus";
 
 export type { EntryField, EntryRefusal, EntryValues } from "./entryValues";
 
@@ -122,6 +123,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
+  const button = useKeptFocus(busy);
   const [message, setMessage] = useState({ text: "", refusal: false });
   /** As recusas de antes do envio, cada uma sob o seu campo, até o valor servir. */
   const [refusals, setRefusals] = useState<EntryRefusal[]>([]);
@@ -230,7 +232,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
         </fieldset>
       )}
       {hint && <output>{hint}</output>}
-      <button type="submit" disabled={disabled(props, values, command)}>
+      <button ref={button} type="submit" disabled={disabled(props, values, command)}>
         {pending ? "Reenviar " + label.toLowerCase() : label}
       </button>
       {action.visible(message.text) && <StatusLine refusal={message.refusal}>{message.text}</StatusLine>}

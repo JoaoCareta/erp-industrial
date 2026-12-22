@@ -1,3 +1,6 @@
+/** A ficha da Engenharia: a do produto, a do kit, a do subproduto ou a da peça. */
+export type EngineeringSheet = "product" | "bundle" | "subproduct" | "part";
+
 /**
  * Telas endereçáveis por URL. Os contextos navegam por estes objetos tipados, nunca por rótulos
  * em português nem por identificadores compostos em texto.
@@ -12,7 +15,7 @@ export type Route =
   | { page: "outsourcing"; lotId?: string }
   | { page: "purchases"; purchaseId?: string }
   | { page: "sales"; saleId?: string; dispatchId?: string }
-  | { page: "engineering" }
+  | { page: "engineering"; sheet?: EngineeringSheet; itemId?: string }
   | { page: "stock"; materialId?: string }
   | { page: "kanban"; orderId?: string; stage?: string }
   | { page: "orders" }
@@ -25,6 +28,8 @@ export type Navigate = (route: Route) => void;
 export const routes = {
   stockMaterial: (materialId: string): Route => ({ page: "stock", materialId }),
   planningSheet: (productId: string, version: number): Route => ({ page: "planning", productId, version }),
+  /** A Engenharia já na ficha do item; o item que não existe ou não está ativo abre só a aba. */
+  engineeringSheet: (sheet: EngineeringSheet, itemId: string): Route => ({ page: "engineering", sheet, itemId }),
   outsourcingLot: (lotId: string): Route => ({ page: "outsourcing", lotId }),
   purchase: (purchaseId: string): Route => ({ page: "purchases", purchaseId }),
   sale: (saleId: string, dispatchId?: string): Route =>
