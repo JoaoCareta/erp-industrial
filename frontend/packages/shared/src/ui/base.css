@@ -481,31 +481,15 @@ select {
   height: 42px;
   min-height: 0;
 }
-.team-sector {
-  margin-top: 1.4rem;
-}
-.team-sector h2 {
-  margin: 0;
-  font-size: 1.1rem;
-}
 .team-count {
   margin: 1.15rem 0 0.45rem;
   color: var(--muted);
   font-size: 0.9rem;
 }
-.team-roster,
 .route-preview {
   margin: 0;
   list-style: none;
   padding: 0;
-}
-.team-roster li {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.85rem 0;
-  border-top: 1px solid var(--edge);
-  overflow-wrap: anywhere;
 }
 .team-initials {
   display: grid;
@@ -518,25 +502,15 @@ select {
   background: var(--chip);
   font-weight: 650;
 }
-.team-role {
-  display: block;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-.team-query + p:has(> output),
-.team-error {
+.team-query + p:has(> output) {
   margin-top: 1rem;
 }
-.team-error,
 .order-error {
   border-left: 3px solid var(--danger);
   padding-left: 1rem;
 }
-:is(.team-error, .order-error) p {
+.order-error p {
   color: var(--alert);
-}
-.team-error button {
-  margin-top: 0.55rem;
 }
 .catalog-panel form {
   align-items: flex-end;

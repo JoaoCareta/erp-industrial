@@ -307,6 +307,7 @@ fieldset.order-confirm {
 }
 .order-new .order-form {
   align-items: flex-start;
+  margin-block-start: 0;
 }
 /* O aviso único de falta, no alto da OS e na Nova OS. */
 .order-shortage {
