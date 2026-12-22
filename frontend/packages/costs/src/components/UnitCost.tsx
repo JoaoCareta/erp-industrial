@@ -1,12 +1,15 @@
 import React, { useState } from "react";
 import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
+import { stageName } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
+import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { costPaths } from "../api";
 import { missingText, type ItemCost } from "../domain/unitCost";
+import "../costs.css";
 
 /** O que a ficha descreve: uma unidade do subproduto, uma peça ou o kit do produto. */
 type Per = "unidade" | "peça" | "kit";
@@ -26,36 +29,25 @@ const title = (per: Per, bundle?: boolean) => {
 
 function CostLines({ cost, per }: Readonly<{ cost: ItemCost; per: Per }>) {
   return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th>Por {per}</th>
-            <th>Custo unitário</th>
-            <th>Valor</th>
-          </tr>
-        </thead>
-        <tbody>
-          {cost.inputs.map((input) => (
-            <tr key={input.materialId}>
-              <td>{input.name}</td>
-              <td>{quantity(input.quantity, input.unitCode)}</td>
-              <td>{cell(input.unitCost)}</td>
-              <td>{cell(input.amount)}</td>
-            </tr>
-          ))}
-          {cost.stages.map((stage) => (
-            <tr key={stage.name}>
-              <td>{stage.name}</td>
-              <td>{displayQuantity(stage.minutes, "min")}</td>
-              <td>{cell(stage.rate, "/h")}</td>
-              <td>{cell(stage.amount)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label={"Itens do custo por " + per}
+      columns={["Item", "Por " + per, "Custo unitário", "Valor"]}
+      rows={[
+        ...cost.inputs.map((input) => ({
+          id: input.materialId,
+          cells: [input.name, quantity(input.quantity, input.unitCode), cell(input.unitCost), cell(input.amount)],
+        })),
+        ...cost.stages.map((stage) => ({
+          id: "stage|" + stage.name,
+          cells: [
+            stageName(stage.name),
+            displayQuantity(stage.minutes, "min"),
+            cell(stage.rate, "/h"),
+            cell(stage.amount),
+          ],
+        })),
+      ]}
+    />
   );
 }
 
@@ -64,29 +56,23 @@ function CostBody({ value, retry, per }: Readonly<{ value: Read; retry: () => vo
     return <ReadError retry={retry} message={"Não foi possível calcular o custo por " + per + "."} />;
   if (!value?.cost) return <StatusLine>Calculando o custo…</StatusLine>;
   const { cost } = value;
+  const totals: [string, string | null][] = [
+    ["Materiais", cost.materials],
+    ["Mão de obra", cost.labor],
+    ["Total por " + per, cost.total],
+  ];
+  if (cost.products !== "0.00") totals.unshift(["Produtos", cost.products]);
   return (
     <>
       <p>{cost.version === null ? "Custo do rascunho salvo" : "Custo da V" + cost.version}</p>
       <CostLines cost={cost} per={per} />
-      <dl className="order-log">
-        {cost.products !== "0.00" && (
-          <div>
-            <dt>Produtos</dt>
-            <dd>{sum(cost.products)}</dd>
+      <dl className="cost-totals">
+        {totals.map(([label, value]) => (
+          <div className="price-row" key={label}>
+            <dt>{label}</dt>
+            <dd>{sum(value)}</dd>
           </div>
-        )}
-        <div>
-          <dt>Materiais</dt>
-          <dd>{sum(cost.materials)}</dd>
-        </div>
-        <div>
-          <dt>Mão de obra</dt>
-          <dd>{sum(cost.labor)}</dd>
-        </div>
-        <div>
-          <dt>Total por {per}</dt>
-          <dd>{sum(cost.total)}</dd>
-        </div>
+        ))}
       </dl>
       {cost.missing.length > 0 && <p role="alert">{missingText(cost.missing)}</p>}
     </>

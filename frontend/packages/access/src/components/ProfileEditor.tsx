@@ -9,6 +9,7 @@ import {
 } from "../domain/administration";
 import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { formText } from "@erp/shared/ui/forms";
+import { goTo } from "@erp/shared/ui/goTo";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 
 /**
@@ -80,7 +81,9 @@ export function ProfileEditor({
   return (
     <form className="ua-form" onSubmit={submit}>
       <fieldset disabled={busy}>
-        <legend>{profile ? "Editar perfil" : "Criar perfil"}</legend>
+        <legend tabIndex={-1} ref={goTo}>
+          {profile ? "Editar perfil" : "Criar perfil"}
+        </legend>
         <div className="ua-grid">
           <NameField label="Nome do perfil" of={PROFILE} defaultValue={profile?.name} naming={naming} tried={tried} />
           <label>

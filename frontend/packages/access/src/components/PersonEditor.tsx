@@ -3,7 +3,9 @@ import { toggledIds, type Directory, type Person, type PersonInput } from "../do
 import { Credentials } from "./Credentials";
 import { EditorActions, type EditorProps, type FieldRefusal } from "./EditorParts";
 import { Rules } from "./Rules";
+import { counted } from "@erp/shared/domain/plural";
 import { formText } from "@erp/shared/ui/forms";
+import { goTo } from "@erp/shared/ui/goTo";
 
 function TeamChecks({
   directory,
@@ -128,7 +130,9 @@ export function PersonEditor({
   return (
     <form className="ua-form" onSubmit={submit}>
       <fieldset disabled={busy}>
-        <legend>{person ? "Editar usuário" : "Cadastrar usuário"}</legend>
+        <legend tabIndex={-1} ref={goTo}>
+          {person ? "Editar usuário" : "Cadastrar usuário"}
+        </legend>
         <Credentials person={person} refusal={refusal} />
         <section className="ua-block">
           <AccessType administrator={administrator} canDelegate={canDelegate} change={setAdministrator} />
@@ -136,7 +140,13 @@ export function PersonEditor({
           <TeamChecks directory={directory} teamIds={teamIds} change={setTeamIds} />
         </section>
         {!administrator && (
-          <Rules directory={directory} rules={rules} teamIds={teamIds} profileId={profileId} change={setRules} />
+          <details className="ua-block action-disclosure">
+            <summary>
+              Ajustar acessos deste usuário
+              {rules.length > 0 && " · " + counted(rules.length, "ajuste", "ajustes")}
+            </summary>
+            <Rules directory={directory} rules={rules} teamIds={teamIds} profileId={profileId} change={setRules} />
+          </details>
         )}
       </fieldset>
       <EditorActions busy={busy} onCancel={onCancel} label={person ? "Salvar alterações" : "Salvar usuário"} />

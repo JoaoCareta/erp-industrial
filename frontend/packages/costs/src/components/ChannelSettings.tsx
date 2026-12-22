@@ -10,45 +10,27 @@ type RowProps = {
   opened: boolean;
   busy: boolean;
   write: WriteChannel;
-  toggle: (button: HTMLButtonElement) => void;
+  toggle: () => void;
   close: () => void;
   fail: (message: string) => void;
 };
 
 function ChannelRow({ channel: c, prefix, opened, busy, write, toggle, close, fail }: Readonly<RowProps>) {
   const pending = rateKeys.some((key) => c.rates[key] === null);
-  const controls = opened ? prefix + c.id : undefined;
-  const expand = (e: React.MouseEvent<HTMLButtonElement>) => toggle(e.currentTarget);
   return (
     <div>
       <div className="channel-row">
         <div>
           <strong>{c.name}</strong>
-          <small>
-            {pending ? (
-              <button
-                type="button"
-                className="price-link"
-                disabled={busy}
-                aria-label={"Configurar taxas de " + c.name}
-                aria-controls={controls}
-                aria-expanded={opened}
-                onClick={expand}
-              >
-                Taxas a configurar
-              </button>
-            ) : (
-              "Taxas definidas"
-            )}
-          </small>
+          <small data-pending={pending || undefined}>{pending ? "Taxas a configurar" : "Taxas definidas"}</small>
         </div>
         <button
           id={prefix + c.id + "-trigger"}
           type="button"
           disabled={busy}
-          aria-controls={controls}
+          aria-controls={opened ? prefix + c.id : undefined}
           aria-expanded={opened}
-          onClick={expand}
+          onClick={toggle}
           aria-label={"Taxas de " + c.name}
         >
           Taxas
@@ -78,15 +60,15 @@ export function ChannelSettings({ channels, write, busy }: Readonly<Props>) {
   const [error, setError] = useState("");
   const [newId, setNewId] = useState(() => crypto.randomUUID());
   const prefix = useId();
-  const opener = useRef<{ button: HTMLButtonElement | null; fallback: string } | null>(null);
+  const opener = useRef("");
   // Só um fechamento devolve o foco: um efeito atrasado da montagem não pode consumi-lo ao abrir o editor.
   const restore = useRef(false);
   function close() {
     restore.current = true;
     setEdit("");
   }
-  function toggle(id: string, button: HTMLButtonElement) {
-    opener.current = { button, fallback: prefix + id + "-trigger" };
+  function toggle(id: string) {
+    opener.current = prefix + id + "-trigger";
     setError("");
     if (edit === id) return close();
     restore.current = false;
@@ -94,15 +76,13 @@ export function ChannelSettings({ channels, write, busy }: Readonly<Props>) {
   }
   useEffect(() => {
     // Um botão desabilitado não recebe foco: espera a gravação terminar.
-    if (!restore.current || edit || busy || !opener.current) return;
-    const { button, fallback } = opener.current;
-    (button?.isConnected ? button : document.getElementById(fallback))?.focus();
-    opener.current = null;
+    if (!restore.current || edit || busy) return;
+    document.getElementById(opener.current)?.focus();
     restore.current = false;
   }, [edit, busy]);
   async function add(name: string) {
     await write(newId, { name, active: true });
-    opener.current = { button: null, fallback: prefix + newId + "-trigger" };
+    opener.current = prefix + newId + "-trigger";
     setNewId(crypto.randomUUID());
     close();
   }
@@ -119,18 +99,19 @@ export function ChannelSettings({ channels, write, busy }: Readonly<Props>) {
             opened={edit === c.id}
             busy={busy}
             write={write}
-            toggle={(button) => toggle(c.id, button)}
+            toggle={() => toggle(c.id)}
             close={close}
             fail={setError}
           />
         ))}
       </div>
       <button
+        id={prefix + "new-trigger"}
         type="button"
         aria-expanded={edit === "new"}
         aria-controls={edit === "new" ? prefix + "-new" : undefined}
         disabled={busy}
-        onClick={(e) => toggle("new", e.currentTarget)}
+        onClick={() => toggle("new")}
       >
         Adicionar canal
       </button>

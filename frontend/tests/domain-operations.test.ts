@@ -230,6 +230,7 @@ describe("movimentos de peças", () => {
 describe("remessas", () => {
   const lot = (patch: Partial<Shipment>): Shipment => ({
     id: "l",
+    state: "open",
     number: 1,
     lotNumber: 1,
     piece: "Lateral",

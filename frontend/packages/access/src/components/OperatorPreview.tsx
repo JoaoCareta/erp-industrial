@@ -1,59 +1,66 @@
 import React from "react";
 import { stageLabel } from "@erp/shared/navigation/routes";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
+import { goTo } from "@erp/shared/ui/goTo";
+import { ReadError } from "@erp/shared/ui/ReadError";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { administrationPaths } from "../api";
 import type { Person, Preview } from "../domain/administration";
 
+/** As cores das raias seguem o Kanban: a primeira etapa, as seguintes e a Concluído. */
+function laneTone(name: string, index: number) {
+  if (name === "Concluído") return "done";
+  return index === 0 ? "first" : "next";
+}
+
+/** O quadro com o desenho do Kanban de produção, só para olhar: os cartões não abrem. */
 function PreviewLanes({ preview }: Readonly<{ preview: Preview }>) {
   if (!preview.available) return <p>Esta pessoa não tem acesso ao Kanban.</p>;
+  if (!preview.lanes.length) return <p>Nenhum cartão disponível.</p>;
   return (
-    <>
-      <h3>Kanban de produção</h3>
-      {!preview.lanes.length && <p>Nenhum cartão disponível.</p>}
-      <div className="ua-cards">
-        {preview.lanes.map((lane) => (
-          <section className="ua-card" key={JSON.stringify([lane.name, !!lane.product])}>
+    <div className="ua-lanes">
+      {preview.lanes.map((lane, index) => (
+        <section
+          className="ua-lane"
+          data-tone={laneTone(lane.name, index)}
+          key={JSON.stringify([lane.name, !!lane.product])}
+        >
+          <header>
             <h3>{stageLabel(lane.name, lane.product)}</h3>
-            {!lane.cards.length && <p>Nenhum cartão nesta etapa.</p>}
-            {lane.cards.map((card) => (
-              <article className="ua-ticket" key={card.order + "|" + card.label}>
-                <strong>{card.order}</strong>
-                <p>{card.label}</p>
-                <dl>
-                  {card.fields.map((field) => (
-                    <div key={field.label}>
-                      <dt>{field.label}</dt>
-                      <dd>{field.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </article>
-            ))}
-          </section>
-        ))}
-      </div>
-    </>
+            <span>{lane.cards.length}</span>
+          </header>
+          {!lane.cards.length && <p className="ua-lane-empty">Sem peças nesta etapa</p>}
+          {lane.cards.map((card) => (
+            <article className="ua-ticket" key={card.order + "|" + card.label}>
+              <span>{card.order}</span>
+              <strong>{card.label}</strong>
+              {card.fields.map((field) => (
+                <small key={field.label}>
+                  {field.label} · {field.value}
+                </small>
+              ))}
+            </article>
+          ))}
+        </section>
+      ))}
+    </div>
   );
 }
 
 /** The board exactly as the server shows it to the selected person. */
 export function OperatorPreview({ person, back }: Readonly<{ person: Person; back: () => void }>) {
-  const { value, reload } = useRead<Preview>(useApi(), administrationPaths.preview(person.id));
+  const { value, reload, refusal } = useRead<Preview>(useApi(), administrationPaths.preview(person.id));
   return (
     <section className="ua-section" aria-label={"Kanban de " + person.name}>
-      <div className="ua-heading">
-        <h2>Visão de {person.name}</h2>
+      <div className="page-actions">
+        <h2 tabIndex={-1} ref={goTo}>
+          Visão de {person.name}
+        </h2>
         <button onClick={back}>Voltar à ficha</button>
       </div>
       {value === "error" && (
-        <>
-          <p>
-            <output>Prévia indisponível.</output>
-          </p>
-          <button onClick={reload}>Tentar novamente</button>
-        </>
+        <ReadError retry={reload} refusal={refusal} message={`Não foi possível carregar o Kanban de ${person.name}.`} />
       )}
       {value === null && <StatusLine>Consultando o acesso ao Kanban…</StatusLine>}
       {value && value !== "error" && <PreviewLanes preview={value} />}

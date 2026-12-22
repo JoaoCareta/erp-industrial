@@ -1,72 +1,30 @@
-import React, { useEffect } from "react";
-import {
-  profileName,
-  teamNames,
-  type Directory,
-  type Person,
-  type PersonEntry,
-  type Screen,
-} from "../domain/administration";
+import React, { useEffect, useState } from "react";
+import { goTo } from "@erp/shared/ui/goTo";
+import { ReadError } from "@erp/shared/ui/ReadError";
+import { profileName, teamNames, type Directory, type Person, type PersonEntry } from "../domain/administration";
+import { initials } from "../domain/initials";
+import { CreateButton } from "./CreateButton";
+import { DeleteConfirmation } from "./DeleteConfirmation";
+import { EffectiveAccess } from "./EffectiveAccess";
 import type { Administration } from "./useAdministration";
 import { usePeopleSearch } from "./usePeopleSearch";
 
-type Props = { person?: Person; directory: Directory; open: (screen: Screen) => void };
+/** A ficha da pessoa escolhida, que o servidor manda à parte da lista. */
+export type PersonRead = { value?: Person; failed: boolean; retry: () => void };
+type Props = { directory: Directory; admin: Administration };
 
-function AccessIcon({ denied }: Readonly<{ denied: boolean }>) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-      {denied ? (
-        <>
-          <rect x="3.5" y="8.5" width="13" height="9" rx="2" />
-          <path d="M6.5 8.5v-3a3.5 3.5 0 0 1 7 0v3" />
-        </>
-      ) : (
-        <>
-          <circle cx="10" cy="10" r="7.5" />
-          <path d="m6.5 10 2.5 2.5 4.5-5" />
-        </>
-      )}
-    </svg>
-  );
-}
-
-/**
- * O acesso por módulo: o servidor manda uma linha por conjunto de setores onde as ações valem, então a negação num setor
- * aparece como uma ação com menos setores (dia na fábrica, A1-14); as linhas do mesmo módulo ficam sob o nome dele.
- */
-function EffectiveAccess({ person, directory }: Readonly<{ person: Person; directory: Directory }>) {
-  const effective = person.effective;
-  if (!effective) return <p>Resumo de acesso indisponível.</p>;
-  if (!effective.length) return <p>Nenhuma permissão concedida.</p>;
-  return (
-    <dl className="ua-effective">
-      {[...new Set(effective.map((rule) => rule.moduleId))].map((moduleId) => (
-        <div key={moduleId}>
-          <dt>{directory.modules.find((module) => module.id === moduleId)?.name ?? moduleId}</dt>
-          {effective
-            .filter((rule) => rule.moduleId === moduleId)
-            .map((rule) => (
-              <dd key={rule.scope}>
-                <AccessIcon denied={rule.access === "Sem acesso"} />
-                <span>
-                  {rule.access}
-                  {rule.scope && <small>{rule.scope}</small>}
-                </span>
-              </dd>
-            ))}
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function PersonDetails({ person, directory, open }: Readonly<Props & { person: Person }>) {
+function PersonDetails({ person, directory, admin }: Readonly<Props & { person: Person }>) {
   const can = directory.capabilities;
+  const { arrival, busy, open, submit } = admin;
+  const [removing, setRemoving] = useState(false);
   return (
     <section className="ua-card ua-detail">
       <div className="ua-heading">
         <div>
-          <h3>{person.name}</h3>
+          {/* No celular a ficha fica abaixo da lista: a escolha leva até ela. */}
+          <h3 key={arrival.visit} tabIndex={-1} ref={arrival.id === person.id ? goTo : undefined}>
+            {person.name}
+          </h3>
           <small>
             {[person.login, person.administrator ? "Administrador" : (profileName(directory, person) ?? "Sem perfil")]
               .filter(Boolean)
@@ -88,28 +46,37 @@ function PersonDetails({ person, directory, open }: Readonly<Props & { person: P
           <button onClick={() => open("preview")}>Ver Kanban como {person.name}</button>
         )}
         {can.includes("people.delete") && (
-          <button className="ua-danger" onClick={() => open("deletePerson")}>
+          <button className="danger" disabled={busy} onClick={() => setRemoving(true)}>
             Excluir usuário
           </button>
         )}
       </div>
+      {removing && (
+        <DeleteConfirmation
+          name={person.name}
+          kind="people"
+          confirm={() => void submit({ kind: "people", mode: "delete", item: person })}
+          close={() => setRemoving(false)}
+        />
+      )}
     </section>
   );
 }
 
 type ListProps = Props & {
+  person: PersonRead;
   people: PersonEntry[] | "error" | null;
+  retry: () => void;
   /** Busca recusada pelo servidor: o motivo vem no [nav], no lugar de "Nenhuma pessoa encontrada". */
   refused: boolean;
   nav: React.ReactNode;
   search: string;
   setSearch: (search: string) => void;
-  select: (id: string) => void;
 };
 
 /** Lista paginada de pessoas, com busca, ao lado do resumo de acesso calculado pelo servidor para a selecionada. */
-export function PeopleDirectory({ people, refused, nav, search, setSearch, select, ...props }: Readonly<ListProps>) {
-  const { person, directory } = props;
+function PeopleDirectory({ people, retry, refused, nav, search, setSearch, person, ...props }: Readonly<ListProps>) {
+  const { directory, admin } = props;
   return (
     <div className="ua-directory">
       <nav className="ua-card ua-person-list" aria-label="Pessoas">
@@ -122,14 +89,14 @@ export function PeopleDirectory({ people, refused, nav, search, setSearch, selec
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        {people === "error" && <output>Lista de pessoas indisponível.</output>}
+        {people === "error" && <ReadError retry={retry} message="Não foi possível carregar a lista de pessoas." />}
         {people === null && <output>Consultando pessoas…</output>}
         {Array.isArray(people) && !people.length && !refused && <p>Nenhuma pessoa encontrada.</p>}
         {Array.isArray(people) &&
           people.map((p) => (
-            <button key={p.id} aria-pressed={person?.id === p.id} onClick={() => select(p.id)}>
-              <span className="ua-avatar" aria-hidden="true">
-                {p.name.slice(0, 1)}
+            <button key={p.id} aria-pressed={person.value?.id === p.id} onClick={() => admin.select(p.id)}>
+              <span className="team-initials" aria-hidden="true">
+                {initials(p.name)}
               </span>
               <span>
                 {p.name}
@@ -139,7 +106,9 @@ export function PeopleDirectory({ people, refused, nav, search, setSearch, selec
           ))}
         {nav}
       </nav>
-      {person ? <PersonDetails {...props} person={person} /> : <output>Consultando a pessoa…</output>}
+      {person.value && <PersonDetails {...props} person={person.value} />}
+      {person.failed && <ReadError retry={person.retry} message="Não foi possível carregar a ficha da pessoa." />}
+      {!person.value && !person.failed && <output>Consultando a pessoa…</output>}
     </div>
   );
 }
@@ -149,12 +118,7 @@ export function PeopleOverview({
   admin,
   person,
   version,
-}: Readonly<{
-  directory: Directory;
-  admin: Administration;
-  person?: Person;
-  version: number;
-}>) {
+}: Readonly<Props & { person: PersonRead; version: number }>) {
   const { search, setSearch, list } = usePeopleSearch(version);
   const first = Array.isArray(list.items) ? list.items[0]?.id : undefined;
   const { personId, setPerson } = admin;
@@ -165,35 +129,27 @@ export function PeopleOverview({
   }, [personId, first, setPerson]);
   return (
     <>
-      <div className="ua-heading">
-        <div>
-          <h2>Pessoas e acessos</h2>
-          <p>Consulte o que cada pessoa pode ver e fazer.</p>
-        </div>
-        <div className="ua-tools">
-          <button onClick={() => admin.open("history")}>Histórico de acessos</button>
-          <button onClick={() => admin.open("profiles")}>Gerenciar perfis</button>
-          <button onClick={() => admin.open("teams")}>Gerenciar equipes</button>
-          {directory.capabilities.includes("people.write") && (
-            <button className="ua-primary" onClick={() => admin.open("newPerson")}>
-              Cadastrar usuário
-            </button>
-          )}
-        </div>
+      <div className="page-actions">
+        <h2>Pessoas e acessos</h2>
+        {directory.capabilities.includes("people.write") && (
+          <CreateButton admin={admin} screen="newPerson">
+            Cadastrar usuário
+          </CreateButton>
+        )}
       </div>
       {!search && Array.isArray(list.items) && !list.items.length ? (
         <p>Nenhum usuário cadastrado.</p>
       ) : (
         <PeopleDirectory
           people={list.items}
+          retry={list.reload}
           refused={list.refusal !== null}
           nav={list.nav}
           search={search}
           setSearch={setSearch}
           person={person}
           directory={directory}
-          open={admin.open}
-          select={admin.select}
+          admin={admin}
         />
       )}
     </>

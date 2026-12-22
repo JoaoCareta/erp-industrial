@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
+import { goTo } from "@erp/shared/ui/goTo";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, type CostedProduct } from "../api";
 import type { PreparedSale } from "../domain/pricing";
@@ -28,9 +29,15 @@ export function PriceSimulation({
   const api = useApi();
   const products = useRead<CostedProduct[]>(api, costPaths.products);
   const [selection, setSelection] = useState("");
-  // Cada R$/hora salvo, no custo do produto ou na lista de etapas da fábrica: o outro lado relê as taxas.
+  // Cada R$/hora salvo na fábrica: o custo do produto aberto relê as taxas.
   const [ratesSaved, setRatesSaved] = useState(0);
-  const ratesChanged = () => setRatesSaved((n) => n + 1);
+  const factoryRates = useRef<HTMLDetailsElement>(null);
+  const managesRates = canManage && canSimulate;
+  function openRates() {
+    if (!factoryRates.current) return;
+    factoryRates.current.open = true;
+    goTo(factoryRates.current.querySelector("summary"));
+  }
   const product = Array.isArray(products.value) ? products.value.find((p) => keyOf(p) === selection) : undefined;
   return (
     <div className="cost-ficha">
@@ -56,9 +63,9 @@ export function PriceSimulation({
         canSimulate={canSimulate}
         onPrepareSale={onPrepareSale}
         ratesRevision={ratesSaved}
-        onRatesSaved={ratesChanged}
+        openRates={managesRates ? openRates : undefined}
       />
-      {canManage && canSimulate && <PlantStageRates revision={ratesSaved} onSaved={ratesChanged} />}
+      {managesRates && <PlantStageRates disclosure={factoryRates} onSaved={() => setRatesSaved((n) => n + 1)} />}
     </div>
   );
 }

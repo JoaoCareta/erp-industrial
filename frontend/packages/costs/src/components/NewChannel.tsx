@@ -60,11 +60,17 @@ export function NewChannel({ id, channels, busy, add, cancel }: Readonly<Props>)
         value={name}
         disabled={busy}
         aria-invalid={error === NAME_MISSING || error === NAME_TAKEN || long}
+        aria-describedby={message ? id + "-error" : undefined}
         onChange={(e) => {
           setName(e.target.value);
           setError("");
         }}
       />
+      {message && (
+        <p id={id + "-error"} className="field-error" role="alert">
+          {message}
+        </p>
+      )}
       <div className="price-actions">
         <button type="submit" disabled={busy}>
           Adicionar e habilitar
@@ -73,7 +79,6 @@ export function NewChannel({ id, channels, busy, add, cancel }: Readonly<Props>)
           Cancelar
         </button>
       </div>
-      {message && <p role="alert">{message}</p>}
     </form>
   );
 }

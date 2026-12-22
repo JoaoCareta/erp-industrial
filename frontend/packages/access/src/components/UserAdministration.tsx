@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Tabs } from "@erp/shared/ui/Tabs";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePlantSession } from "@erp/shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import { AccessHistory } from "./AccessHistory";
 import type { Directory, Person, Team } from "../domain/administration";
-import { DeleteConfirmation } from "./DeleteConfirmation";
 import { OperatorPreview } from "./OperatorPreview";
-import { PeopleOverview } from "./PeopleDirectory";
+import { PeopleOverview, type PersonRead } from "./PeopleDirectory";
 import { PersonEditor } from "./PersonEditor";
 import { profileScreen, ProfilesOverview } from "./Profiles";
 import { TeamsOverview } from "./TeamDirectory";
@@ -24,7 +25,7 @@ function focusFeedback(notice: HTMLDivElement | null) {
 
 function personScreen({ directory, admin, person }: ScreenProps & { person?: Person }) {
   const { screen, busy, open, submit } = admin;
-  const cancel = () => open("people");
+  const cancel = () => open("people", person?.id ?? "new");
   if (screen === "newPerson")
     return (
       <PersonEditor
@@ -49,23 +50,13 @@ function personScreen({ directory, admin, person }: ScreenProps & { person?: Per
         onSave={(data) => void submit({ kind: "people", mode: "edit", item: person, data })}
       />
     );
-  if (screen === "deletePerson")
-    return (
-      <DeleteConfirmation
-        name={person.name}
-        kind="people"
-        busy={busy}
-        confirm={() => void submit({ kind: "people", mode: "delete", item: person })}
-        cancel={cancel}
-      />
-    );
   if (screen === "preview") return <OperatorPreview person={person} back={cancel} />;
   return null;
 }
 
 function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
   const { screen, busy, open, submit } = admin;
-  const cancel = () => open("teams");
+  const cancel = () => open("teams", team?.id ?? "new");
   const naming = { refused: admin.refusedName === "teams", edited: () => admin.edited("teams") };
   if (screen === "newTeam")
     return (
@@ -91,25 +82,38 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
         onSave={(data) => void submit({ kind: "teams", mode: "edit", item: team, data })}
       />
     );
-  if (screen === "deleteTeam")
-    return (
-      <DeleteConfirmation
-        name={team.name}
-        kind="teams"
-        busy={busy}
-        users={team.memberIds.length}
-        confirm={() => void submit({ kind: "teams", mode: "delete", item: team })}
-        cancel={cancel}
-      />
-    );
   return null;
 }
 
-function overviewScreen({ directory, admin, person, version }: Versioned & { person?: Person }) {
-  if (admin.screen === "history") return <AccessHistory back={() => admin.open("people")} directory={directory} />;
+const tabs = [
+  { id: "people", label: "Pessoas" },
+  { id: "profiles", label: "Perfis" },
+  { id: "teams", label: "Equipes e setores" },
+  { id: "history", label: "Histórico" },
+] as const;
+const PANEL = "ua-panel";
+
+type OverviewProps = Versioned & { person: PersonRead };
+
+function overviewTab({ directory, admin, person, version }: OverviewProps) {
+  if (admin.screen === "history") return <AccessHistory directory={directory} />;
   if (admin.screen === "teams") return <TeamsOverview directory={directory} admin={admin} />;
   if (admin.screen === "profiles") return <ProfilesOverview directory={directory} admin={admin} />;
   return <PeopleOverview directory={directory} admin={admin} person={person} version={version} />;
+}
+
+/** As quatro listas de Permissões, uma por aba; o cadastro aberto e a prévia ocupam a tela inteira. */
+function Overview(props: Readonly<OverviewProps>) {
+  const { admin } = props;
+  const current = tabs.find((tab) => tab.id === admin.screen)?.id ?? "people";
+  return (
+    <>
+      <Tabs label="Permissões" tabs={tabs} current={current} choose={admin.open} panel={PANEL} />
+      <div id={PANEL} className="ua-section" role="tabpanel" aria-labelledby={PANEL + "-tab-" + current}>
+        {overviewTab(props)}
+      </div>
+    </>
+  );
 }
 
 /** Tela da lista que o erro deixa recarregar: equipes, perfis ou pessoas. */
@@ -125,13 +129,15 @@ function AdministrationScreen({ directory, admin, version }: Readonly<Versioned>
   const detail = useRead<Person>(api, admin.personId ? administrationPaths.person(admin.personId) : null, version);
   const read = loaded(detail.value);
   const person = read?.id === admin.personId ? read : undefined;
+  const shown = { value: person, failed: detail.value === "error", retry: detail.reload };
   const team = directory.teams.find((t) => t.id === admin.teamId);
   const profile = directory.profiles.find((p) => p.id === admin.profileId);
   return (
     personScreen({ directory, admin, person }) ??
     teamScreen({ directory, admin, team }) ??
-    profileScreen({ directory, admin, profile }) ??
-    overviewScreen({ directory, admin, person, version })
+    profileScreen({ directory, admin, profile }) ?? (
+      <Overview directory={directory} admin={admin} person={shown} version={version} />
+    )
   );
 }
 
@@ -167,8 +173,7 @@ export function UserAdministration() {
     return (
       <div className="ua-section">
         {feedback}
-        <StatusLine>Administração de usuários indisponível.</StatusLine>
-        <button onClick={reload}>Tentar novamente</button>
+        <ReadError retry={reload} message="Não foi possível carregar os usuários e as equipes." />
       </div>
     );
   if (!value)

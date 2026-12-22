@@ -58,7 +58,10 @@ export type Profile = Named & {
  * Setor da unidade: `productionStep` falso é setor administrativo, fora das etapas do roteiro da Engenharia; `parameters` são
  * os campos que o cartão da etapa do setor mostra na ficha.
  */
-export type DirectorySector = components["schemas"]["DirectorySector"];
+export type DirectorySector = components["schemas"]["DirectorySector"] & {
+  /** O que impede a exclusão; ausente na resposta de um servidor anterior a este campo. */
+  usage?: components["schemas"]["SectorUsage"];
+};
 export type Directory = {
   capabilities: Capability[];
   teams: Team[];
@@ -88,16 +91,13 @@ export type Screen =
   | "people"
   | "newPerson"
   | "editPerson"
-  | "deletePerson"
   | "preview"
   | "teams"
   | "newTeam"
   | "editTeam"
-  | "deleteTeam"
   | "profiles"
   | "newProfile"
   | "editProfile"
-  | "deleteProfile"
   | "history";
 
 export const scopeLabels: Record<ProfileScope, string> = {

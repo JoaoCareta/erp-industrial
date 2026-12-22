@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { parameterKinds, type ParameterKind, type SectorParameter } from "@erp/shared/domain/parameters";
+import { stageName } from "@erp/shared/navigation/routes";
 import type { DirectorySector } from "../domain/administration";
 import { nameProblem } from "./EditorParts";
 import type { Administration } from "./useAdministration";
@@ -42,7 +43,7 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
     void admin.submit({ kind: "sectors", mode: "edit", item: { id: sector.id }, data: { parameters } });
   }
   return (
-    <form className="ua-sector-parameters" aria-label={`Parâmetros de ${sector.name}`} onSubmit={save}>
+    <form className="ua-sector-parameters" aria-label={`Parâmetros de ${stageName(sector.name)}`} onSubmit={save}>
       <div className="ua-parameter-grid">
         {rows.length > 0 && (
           <>

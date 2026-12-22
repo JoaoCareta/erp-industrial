@@ -1,14 +1,15 @@
 import React from "react";
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { OutsourcingPage } from "../packages/outsourcing/src";
 import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
-import { withoutPartners } from "./support/withoutPartners";
+import { OPEN_LOTS_PATH, withoutPartners } from "./support/withoutPartners";
 import { DEFAULT_TIME_ZONE, formatDate, todayIn } from "../packages/shared/src/format/dates";
 
 const lot = {
   id: "lot",
+  state: "partial",
   number: 2,
   lotNumber: 1,
   piece: "Montagem",
@@ -32,7 +33,7 @@ test("a busca recusada mostra o motivo do servidor junto do campo, e Terceiros f
   const api = vi.fn(async (path: string) => {
     if (path === "outsourcing/summary") return [];
     if (path.startsWith("outsourcing?q=")) throw new ApiError(400, "Busque com até 100 caracteres.");
-    return path === "outsourcing" ? { items: [], next: null } : [];
+    return path === OPEN_LOTS_PATH ? { items: [], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
   fireEvent.change(await screen.findByLabelText("Pesquisar OS, peça ou terceiro"), { target: { value: long } });
@@ -40,7 +41,6 @@ test("a busca recusada mostra o motivo do servidor junto do campo, e Terceiros f
   expect(screen.getByLabelText<HTMLInputElement>("Pesquisar OS, peça ou terceiro").value).toBe(long);
   // Dia na fábrica, R1-11: a busca recusada fica marcada, como em Compras.
   expect(screen.getByLabelText("Pesquisar OS, peça ou terceiro").getAttribute("aria-invalid")).toBe("true");
-  expect(screen.getByRole("heading", { name: "Serviços de terceiros" })).toBeTruthy();
   expect(screen.getByText("Nova remessa")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
   // Só o motivo: a busca recusada não rodou, então não diz que nenhum lote foi encontrado.
@@ -82,12 +82,12 @@ test("o lote de 1 kit diz cada número no singular", async () => {
   const api = vi.fn(async (path: string) => {
     if (path === "outsourcing/summary")
       return [{ contractUnit: "kit", lots: 1, planned: 3, delivered: 1, pending: 2, lost: 1 }];
-    return path === "outsourcing" ? { items: [lot], next: null } : [];
+    return path === OPEN_LOTS_PATH ? { items: [lot], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
   expect(await screen.findByText("Registrar retorno ou perda · 1 produto com o terceiro")).toBeTruthy();
   const delivered = screen.getAllByText("Entregue").map((dt) => dt.nextElementSibling?.textContent);
-  expect(delivered).toEqual(["1 produto", "1 produto"]);
+  expect(delivered).toEqual(["1 produto"]);
   expect(screen.getByText("1 produto · 1 perda")).toBeTruthy();
   expect(
     screen
@@ -95,6 +95,10 @@ test("o lote de 1 kit diz cada número no singular", async () => {
       .closest("li")
       ?.querySelector("strong")?.textContent,
   ).toBe("1 produto");
+  // O total de todos os lotes fica na aba Resumo.
+  fireEvent.click(screen.getByRole("tab", { name: "Resumo" }));
+  const total = (await screen.findByRole("heading", { name: "Total de todos os lotes" })).closest("section");
+  expect(total?.textContent).toContain("Lotes por produto1Planejado3 produtosEntregue1 produtoPerdas1 produto");
 });
 
 test("a busca sem resultado diz que nenhum lote foi encontrado, mesmo com um lote aberto", async () => {
@@ -102,7 +106,7 @@ test("a busca sem resultado diz que nenhum lote foi encontrado, mesmo com um lot
     if (path === "outsourcing/summary") return [];
     if (path.startsWith("outsourcing?q=")) return { items: [], next: null };
     if (path === "outsourcing/lot") return lot;
-    return path === "outsourcing" ? { items: [lot], next: null } : [];
+    return path === OPEN_LOTS_PATH ? { items: [lot], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage lotId="lot" />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
   fireEvent.change(await screen.findByLabelText("Pesquisar OS, peça ou terceiro"), { target: { value: "zzz" } });
@@ -115,7 +119,7 @@ test("o retorno antes do envio ou acima do que está com o terceiro é recusado 
   const api = vi.fn(async (path: string, method?: string) => {
     if (method === "PUT") throw new Error("não envia");
     if (path === "outsourcing/summary") return [];
-    return path === "outsourcing" ? { items: [lot], next: null } : [];
+    return path === OPEN_LOTS_PATH ? { items: [lot], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
   const date = await screen.findByLabelText<HTMLInputElement>("Data do retorno");
@@ -142,7 +146,7 @@ test("a data do retorno vazia ou futura diz o porquê e marca o campo, sem a bol
   const api = vi.fn(async (path: string, method?: string) => {
     if (method === "PUT") throw new Error("não envia");
     if (path === "outsourcing/summary") return [];
-    return path === "outsourcing" ? { items: [lot], next: null } : [];
+    return path === OPEN_LOTS_PATH ? { items: [lot], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
   const date = await screen.findByLabelText<HTMLInputElement>("Data do retorno");
@@ -170,7 +174,7 @@ test("o complemento acima das perdas a repor diz o limite e marca o campo, sem a
     if (path === "outsourcing/summary") return [];
     if (path === "outsourcing/orders") return [];
     if (path.startsWith("outsourcing/")) return open;
-    return path === "outsourcing" ? { items: [open], next: null } : [];
+    return path === OPEN_LOTS_PATH ? { items: [open], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage lotId="lot" />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
   const quantity = await screen.findByLabelText("Quantidade de reposição");
@@ -199,7 +203,7 @@ test("cada registro deixa uma confirmação só: a remessa não repete a do form
     if (path === "outsourcing/summary") return [];
     if (path === "outsourcing/orders") return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true }];
     if (path.startsWith("outsourcing/")) return open;
-    return path === "outsourcing" ? { items: [open], next: null } : [];
+    return path === OPEN_LOTS_PATH ? { items: [open], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage lotId="lot" />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
   const fill = (values: Record<string, string>) => {
@@ -254,7 +258,7 @@ const closing = (shown: object, writes = true) => {
     if (path === "outsourcing/summary") return [];
     if (path === "outsourcing/orders") return [];
     if (path.startsWith("outsourcing/")) return shown;
-    return path === "outsourcing" ? { items: [shown], next: null } : [];
+    return path === OPEN_LOTS_PATH ? { items: [shown], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage lotId="lot" />, {
     api: withoutPartners(api),
@@ -290,8 +294,7 @@ test("encerrar com a perda só aparece com a regra valendo e a permissão de esc
   ];
   for (const { shown, writes } of hidden) {
     closing(shown, writes);
-    expect(await screen.findByText("Detalhe do lote")).toBeTruthy();
-    await vi.waitFor(() => expect(screen.getByText("Entregas recebidas")).toBeTruthy());
+    expect(await screen.findByText("Entregas recebidas")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Encerrar com a perda" })).toBeNull();
     cleanup();
   }
@@ -303,7 +306,7 @@ test("encerrar com a perda recusado pelo servidor mostra o motivo, e o lote ence
     if (path === "outsourcing/summary") return [];
     if (path === "outsourcing/orders") return [];
     if (path.startsWith("outsourcing/")) return withLoss;
-    return path === "outsourcing" ? { items: [withLoss], next: null } : [];
+    return path === OPEN_LOTS_PATH ? { items: [withLoss], next: null } : [];
   });
   renderWithPlant(<OutsourcingPage lotId="lot" />, { api: withoutPartners(refused), actions: ["outsourcing.write"] });
   fireEvent.click(await screen.findByRole("button", { name: "Encerrar com a perda" }));
@@ -320,4 +323,110 @@ test("encerrar com a perda recusado pelo servidor mostra o motivo, e o lote ence
   // Sem permissão de valores, o lote diz só que o serviço foi liberado.
   closing({ ...withLoss, pending: 0, releasedOn: "2026-12-12", unitPrice: null, serviceOnReturned: null });
   expect(await screen.findByText("Encerrado com a perda: serviço liberado em 12/12/2026")).toBeTruthy();
+});
+
+/** Auditoria de UI, itens 60 e 61: remessa num botão do alto, e a lista abre com os lotes que têm o que receber. */
+test("a lista diz a situação e o que falta voltar, e o filtro de situação vai ao servidor", async () => {
+  const open = { ...lot, id: "open", lotNumber: 2, state: "open", delivered: 0, pending: 1, quantity: 1 };
+  const closed = { ...lot, id: "closed", lotNumber: 3, state: "closed", delivered: 3, pending: 0, withPartner: 0 };
+  const api = vi.fn(async (path: string) => {
+    if (path === OPEN_LOTS_PATH) return { items: [lot, open], next: null };
+    if (path === "outsourcing?state=closed") return { items: [closed], next: null };
+    return path === "outsourcing" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api) });
+  const list = await screen.findByRole("navigation", { name: "Lotes de terceiros" });
+  const items = () =>
+    within(list)
+      .queryAllByRole("button")
+      .map((b) => Array.from(b.children, (c) => c.textContent));
+  const what = "Montagem · Montadora";
+  expect(items()).toEqual([
+    ["Lote 1", "Parcial", what, "Falta voltar 2 de 3 produtos"],
+    ["Lote 2", "Em aberto", what, "Falta voltar 1 de 1 produto"],
+  ]);
+  // Quem só consulta não vê o botão da remessa.
+  expect(screen.queryByRole("button", { name: "Nova remessa" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Situação"), { target: { value: "closed" } });
+  await waitFor(() => expect(items()).toEqual([["Lote 3", "Encerrado", what]]));
+  expect(screen.getByRole("heading", { name: "Lote 3 · Montagem" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Situação"), { target: { value: "" } });
+  expect(await screen.findByText("Nenhum lote encontrado.")).toBeTruthy();
+});
+
+test("sem lote em aberto, a lista diz isso; o lote que fecha segue aberto na tela com a confirmação", async () => {
+  let state = "partial";
+  const now = () => ({ ...lot, state, ...(state === "closed" && { pending: 0, withPartner: 0, delivered: 3 }) });
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return void (state = "closed");
+    if (path === OPEN_LOTS_PATH) return { items: state === "closed" ? [] : [now()], next: null };
+    return path === "outsourcing/lot" ? now() : [];
+  });
+  renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
+  const values = { "Data do retorno": "2026-12-05", Devolvidas: "1", "Perda confirmada": "0", Observação: "Final" };
+  await screen.findByLabelText("Data do retorno");
+  for (const [label, value] of Object.entries(values))
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Registrar retorno ou perda" }));
+  expect(await screen.findByText("Nenhum lote em aberto.")).toBeTruthy();
+  expect(await screen.findByText("100% concluído")).toBeTruthy();
+  expect(screen.getByText("Retorno do lote 1 registrado.")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Lote 1 · Montagem" }));
+});
+
+test("clicar no lote leva a tela ao detalhe dele, e o lote que não pôde ser lido diz por quê", async () => {
+  const other = { ...lot, id: "other", lotNumber: 2 };
+  const api = vi.fn(async (path: string) => {
+    if (path === "outsourcing/gone") throw new Error("rede");
+    return path === OPEN_LOTS_PATH ? { items: [lot, other], next: null } : [];
+  });
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  const view = renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api) });
+  fireEvent.click(await screen.findByRole("button", { name: /Lote 2/ }));
+  const heading = screen.getByRole("heading", { name: "Lote 2 · Montagem" });
+  expect(document.activeElement).toBe(heading);
+  // O lote já aberto, clicado de novo, volta à vista.
+  fireEvent.click(screen.getByRole("button", { name: /Lote 2/ }));
+  expect(scroll.mock.contexts).toEqual([heading, heading]);
+  scroll.mockRestore();
+  view.unmount();
+  renderWithPlant(<OutsourcingPage lotId="gone" />, { api: withoutPartners(api) });
+  expect(await screen.findByText("Não foi possível carregar o lote.")).toBeTruthy();
+});
+
+test("Nova remessa abre e fecha o formulário no alto sem perder o digitado, e o aviso leva à ficha", async () => {
+  const pieces = [{ name: "Eixo", registered: false, steps: ["Corte"] }];
+  const api = vi.fn(async (path: string) => {
+    if (path === "outsourcing/orders") return [{ id: "os", number: 7, productName: "Kit", pieces, kits: true }];
+    return path === OPEN_LOTS_PATH ? { items: [], next: null } : [];
+  });
+  const view = renderWithPlant(<OutsourcingPage />, {
+    api: withoutPartners(api),
+    actions: ["outsourcing.write", "engineering.read"],
+  });
+  const button = screen.getByRole("button", { name: "Nova remessa" });
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("button", { name: "Registrar remessa" })).toBeNull();
+  fireEvent.click(button);
+  fireEvent.change(await screen.findByLabelText("Quantidade enviada"), { target: { value: "9" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Vincular na ficha" }));
+  expect(view.navigate).toHaveBeenCalledWith({ page: "engineering" });
+  fireEvent.click(button);
+  expect(screen.queryByRole("button", { name: "Registrar remessa" })).toBeNull();
+  fireEvent.click(button);
+  expect(screen.getByLabelText<HTMLInputElement>("Quantidade enviada").value).toBe("9");
+});
+
+test("cada leitura que falha em Terceiros diz a parte e oferece tentar de novo", async () => {
+  const api = vi.fn(async (): Promise<unknown> => {
+    throw new Error("rede");
+  });
+  renderWithPlant(<OutsourcingPage />, { api, actions: ["outsourcing.write"] });
+  fireEvent.click(screen.getByRole("button", { name: "Nova remessa" }));
+  expect(await screen.findByText("Não foi possível carregar as OS para a remessa.")).toBeTruthy();
+  expect(screen.getByText("Não foi possível carregar os lotes.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Resumo" }));
+  expect(await screen.findByText("Não foi possível carregar o total dos lotes.")).toBeTruthy();
+  expect(screen.getByText("Não foi possível carregar o resumo por terceiro.")).toBeTruthy();
+  expect(screen.getByText("Não foi possível carregar a lista de terceiros.")).toBeTruthy();
 });

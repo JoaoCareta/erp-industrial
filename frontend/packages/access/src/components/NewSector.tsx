@@ -10,7 +10,7 @@ const SECTOR = "do setor";
  */
 export function NewSector({ admin }: Readonly<{ admin: Administration }>) {
   const [name, setName] = useState("");
-  const [office, setOffice] = useState(false);
+  const [step, setStep] = useState(true);
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const problem = nameProblem(name, SECTOR, tried);
@@ -23,13 +23,13 @@ export function NewSector({ admin }: Readonly<{ admin: Administration }>) {
     const saved = await admin.submit({
       kind: "sectors",
       mode: "create",
-      data: { name: name.trim(), productionStep: !office },
+      data: { name: name.trim(), productionStep: step },
     });
     setSending(false);
     // A recusa mantém o nome para corrigir ou reenviar com a mesma chave.
     if (!saved) return;
     setName("");
-    setOffice(false);
+    setStep(true);
     setTried(false);
   }
   return (
@@ -50,10 +50,10 @@ export function NewSector({ admin }: Readonly<{ admin: Administration }>) {
         />
       </label>
       <label className="ua-sector-office">
-        <input type="checkbox" checked={office} disabled={admin.busy} onChange={(e) => setOffice(e.target.checked)} />
-        <span>Não é uma etapa da produção</span>
+        <input type="checkbox" checked={step} disabled={admin.busy} onChange={(e) => setStep(e.target.checked)} />
+        <span>É etapa da produção</span>
       </label>
-      <button type="submit" className="ua-primary" disabled={admin.busy} aria-busy={sending || undefined}>
+      <button type="submit" value="save" disabled={admin.busy} aria-busy={sending || undefined}>
         {sending ? "Cadastrando…" : "Cadastrar setor"}
       </button>
       {problem && (

@@ -142,8 +142,17 @@ test("cada compra da lista mostra o preço por unidade ao lado do valor total", 
   });
   renderWithPlant(<PurchasesPage />, { api: fn });
   expect(
-    await screen.findByText("05/12/2026 · Tintas Silva · Placa · 10 PL · R$ 1.171,00 · R$ 117,10 por PL"),
+    await screen.findByRole("row", { name: /05\/12\/2026 Tintas Silva Placa 10 PL R\$\s117,10 R\$\s1\.171,00 Válida/ }),
   ).toBeTruthy();
+  expect(screen.getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
+    "Data",
+    "Fornecedor",
+    "Material",
+    "Quantidade",
+    "Preço por unidade",
+    "Total",
+    "Situação",
+  ]);
 });
 
 test("o resumo de compras espera a digitação do fornecedor, como a lista", async () => {
@@ -286,6 +295,8 @@ test("Alterar preço mostra a recusa do servidor", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Informe o preço por unidade em reais, com até duas casas decimais",
   );
+  // O motivo fica sob o campo e é lido com ele.
+  expect(input("Preço por unidade (R$ por PL)").getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
   fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
   await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Não foi possível salvar o preço."));
 });

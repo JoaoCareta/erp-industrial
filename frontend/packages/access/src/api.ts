@@ -16,8 +16,16 @@ export const administrationPaths = {
     urlPath(administration, "people") + (search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ""),
   person: (id: string) => urlPath(administration, "people", id),
   preview: (person: string) => urlPath(administration, "people", person, "preview"),
-  history: (before?: number) => urlPath(administration, "history") + (before === undefined ? "" : `?before=${before}`),
+  history: (filter: HistoryFilter = {}, before?: number) => {
+    const chosen = Object.entries({ ...filter, before: before?.toString() }).filter((pair): pair is [string, string] =>
+      Boolean(pair[1]),
+    );
+    return urlPath(administration, "history") + (chosen.length ? "?" + new URLSearchParams(chosen).toString() : "");
+  },
 };
+
+/** Quem fez e o período (dias da fábrica, os dois inclusive); o vazio não filtra. */
+export type HistoryFilter = { person?: string; from?: string; until?: string };
 
 /**
  * Creates (POST with the client id), updates (PUT with the revision in the body) or deletes (DELETE with the revision in

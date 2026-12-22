@@ -32,9 +32,10 @@ test("vendas preserva quantidade e expedição quando os preços foram ocultados
     "sales/v": sale,
   });
   renderWithPlant(<SalesPage />, { api });
-  fireEvent.click(await screen.findByRole("button", { name: /Loja · 2 unidades/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /, Loja$/ }));
   expect(await screen.findByRole("heading", { name: "Kit · Venda histórica" })).toBeTruthy();
-  expect(screen.queryByText(/R\$/)).toBeNull();
+  // Sem os valores, as colunas deles não aparecem vazias.
+  expect(screen.queryByText(/R\$|Preço unitário|Total/)).toBeNull();
 });
 
 test("preços liberados aparecem sem taxas, margens, custos ou resultado calculado", async () => {
@@ -58,7 +59,7 @@ test("preços liberados aparecem sem taxas, margens, custos ou resultado calcula
   await screen.findByRole("option", { name: "Kit · V1" });
   fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "p|1" } });
   await screen.findByText("Corte");
-  fireEvent.click(screen.getByRole("button", { name: "Preços por canal" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Preços por canal" }));
   await screen.findByText("R$ 120,00");
   expect(screen.queryByText(/Resultado estimado|Comissão|Calcular custo|Custo direto/)).toBeNull();
 });
@@ -93,7 +94,7 @@ test("margens e comissão autorizadas não exibem preço, custo nem canais inati
   await screen.findByText("Não foi possível carregar o roteiro.");
   fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
   await screen.findByText("Corte");
-  fireEvent.click(screen.getByRole("button", { name: "Preços por canal" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Preços por canal" }));
   await screen.findByText("7,25%");
   expect(screen.getByText("R$ 0,50")).toBeDefined();
   expect(screen.getByText("R$ 0,75")).toBeDefined();

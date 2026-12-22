@@ -1,7 +1,27 @@
-/* Varredura V21: o nome de setor ou de pessoa sem espaço quebra dentro do cartão, em vez de esticar a página no celular. */
-.team-sector h2 {
+/* O campo e o botão ao lado do select ficam da altura dele. */
+.team-query :is(input, button) {
+  height: var(--control-height);
+  min-height: 0;
+  margin: 0;
+}
+.team-query input {
+  width: 100%;
+}
+.team-person {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+/* Varredura V21: o nome de pessoa sem espaço quebra na própria coluna, em vez de esticar a página no celular. */
+.team-person strong {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.team-roster li > div {
-  min-width: 0;
+.team-empty {
+  margin-top: 1rem;
+  color: var(--muted);
+}
+/* A função e o setor cabem em uma linha; quem tem nome longo quebra na coluna da pessoa. */
+.team-roster-table th[data-text] {
+  min-width: 13rem;
 }

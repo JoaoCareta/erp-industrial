@@ -78,7 +78,7 @@ test("registra uma venda e consulta o total no histórico", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
   await waitFor(() => expect(rows).toHaveLength(1));
   expect(rows[0]).toMatchObject({ channel: "Loja", channelId: "store" });
-  expect(await screen.findByText("125,00", { exact: false })).toBeTruthy();
+  expect(await screen.findByRole("row", { name: /27\/11\/2026.* Vila Loja 10 R\$\s12,50 R\$\s125,00/ })).toBeTruthy();
 });
 
 test("leva a negociação a Vendas e reenvia a mesma intenção após perder a resposta e desabilitar o canal", async () => {
@@ -395,7 +395,7 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
     return [];
   });
   renderWithPlant(<SalesPage />, { api, actions: seller });
-  fireEvent.click(await screen.findByRole("button", { name: /· Loja ·/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /, Loja$/ }));
   expect(
     await screen.findByText(/Preço de referência por unidade R\$ 12,00 · Preço final por unidade R\$ 10,00/),
   ).toBeTruthy();
@@ -407,6 +407,17 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
       "formulário",
     ),
   );
+  fireEvent.click(await screen.findByRole("button", { name: "Manter venda" }));
+  expect(api).not.toHaveBeenCalledWith("sales/c/cancellation", "PUT", expect.anything());
+  fireEvent.submit(
+    checkNotNull(
+      screen.getByRole("button", { name: "Confirmar cancelamento", hidden: true }).closest("form"),
+      "formulário",
+    ),
+  );
+  const dialog = within(await screen.findByRole("dialog", { name: "Cancelar venda?", hidden: true }));
+  expect(dialog.getByText("A reserva de 2 unidades volta ao disponível. A venda cancelada não reabre.")).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Cancelar venda", hidden: true }));
   expect(await screen.findByRole("heading", { name: /Cancelada/ })).toBeTruthy();
   // Revalidação R2CN01: o cancelamento tira o formulário e o "Cancelar venda", e a confirmação fica.
   expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
@@ -572,12 +583,21 @@ test("a venda cancelada aparece marcada como cancelada no histórico", async () 
     return path === "sales" ? { items: [valid, cancelled], next: null } : [];
   });
   renderWithPlant(<SalesPage />, { api, actions: seller });
-  const rows = await screen.findAllByRole("button", { name: /Loja própria/ });
-  expect(rows.map((row) => row.textContent?.replaceAll(" ", " "))).toEqual([
-    "11/12/2026 · Quebra-cabeça · Loja própria · 2 × R$ 59,90 = R$ 119,80",
-    "11/12/2026 · Quebra-cabeça · Loja própria · 2 × R$ 59,90 = R$ 119,80 · Cancelada",
-  ]);
-  expect(rows.map((row) => row.classList.contains("sale-cancelled"))).toEqual([false, true]);
+  const rows = within(await screen.findByRole("table", { name: "Histórico de vendas" }))
+    .getAllByRole("row")
+    .slice(1);
+  expect(rows.map((row) => [...row.children].map((cell) => cell.textContent?.replace(/\s/g, " ")))).toEqual(
+    ["Confirmada", "Cancelada"].map((status) => [
+      "11/12/2026",
+      "Quebra-cabeça",
+      "Loja própria",
+      "2",
+      "R$ 59,90",
+      "R$ 119,80",
+      status,
+    ]),
+  );
+  expect(rows.map((row) => row.hasAttribute("data-void"))).toEqual([false, true]);
 });
 
 /** Dia na fábrica, A1-38: o filtro que não acha nada diz isso, em vez de deixar a área vazia. */
@@ -592,44 +612,9 @@ test("o filtro sem resultado diz que nenhuma venda foi encontrada", async () => 
   fireEvent.change(screen.getByLabelText("Filtrar por produto, canal ou data"), { target: { value: "xyz" } });
   expect(await screen.findByText("Nenhuma venda encontrada.")).toBeTruthy();
   expect(screen.queryByText("Nenhuma venda registrada.")).toBeNull();
-});
-
-/** Dia na fábrica, R1-08: como as outras recusas de Vendas, a da correção diz o número, marca o campo e não envia. */
-test("a correção do inventário abaixo do comprometido diz o mínimo e marca o saldo inicial correto", async () => {
-  const balance = {
-    opening: 5,
-    produced: 0,
-    sold: 0,
-    physical: 5,
-    reserved: 3,
-    disputed: 0,
-    available: 2,
-    returned: 0,
-  };
-  const api = vi.fn(async (path: string, method?: string) => {
-    if (method === "PUT") return {};
-    if (path === "sales/products") return [{ productId: "p", name: "Quebra-cabeça Mapa do Brasil", balance }];
-    return path === "sales" ? { items: [], next: null } : [];
-  });
-  renderWithPlant(<SalesPage />, { api, actions: ["sales.read", "admin.open"] });
-  fireEvent.click(await screen.findByText("Corrigir inventário inicial"));
-  const values = { "Produto da correção": "p", "Saldo inicial correto": "2", "Motivo da correção": "Contagem errada" };
-  for (const [label, value] of Object.entries(values))
-    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
-  fireEvent.click(screen.getByRole("button", { name: "Corrigir inventário" }));
-  expect(
-    await screen.findByText("As vendas já comprometem 3 unidades: o saldo inicial correto é de no mínimo 3."),
-  ).toBeTruthy();
-  expect(screen.getByLabelText("Saldo inicial correto").getAttribute("aria-invalid")).toBe("true");
-  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
-  fireEvent.change(screen.getByLabelText("Saldo inicial correto"), { target: { value: "3" } });
-  fireEvent.click(screen.getByRole("button", { name: "Corrigir inventário" }));
-  await waitFor(() =>
-    expect(api).toHaveBeenCalledWith("sales/products/p/opening/correction", "PUT", {
-      quantity: 3,
-      reason: "Contagem errada",
-    }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Limpar filtro" }));
+  expect(await screen.findByText("Nenhuma venda registrada.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Limpar filtro" })).toBeNull();
 });
 
 /** Terceiro dia, Q1-07: o disponível de acabados é relido ao voltar o foco e a cada 30 s, sem recarregar a página. */
@@ -665,9 +650,7 @@ describe("o estoque de acabados aberto na tela", () => {
     ])
       fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
     const shown = () =>
-      within(screen.getByRole("row", { name: /Vila/ }))
-        .getAllByRole("cell")
-        .at(-1)?.textContent;
+      within(screen.getByRole("table", { name: "Estoque de acabados" })).getAllByRole("cell")[1].textContent;
     expect(shown()).toBe("2");
     return { puts, shown, restock: () => (available = 20) };
   }
@@ -706,29 +689,6 @@ describe("o estoque de acabados aberto na tela", () => {
       (tick as () => void)();
     }).finally(() => timers.mockRestore());
   });
-});
-
-/** Terceiro dia, Q1-06: o inventário inicial registrado com 0 também conta como registrado, e a tela diz o porquê. */
-test("o inventário inicial de saldo 0 já registrado é recusado com a frase e o campo marcado", async () => {
-  const api = vi.fn(async (path: string, method?: string) => {
-    if (method === "PUT") throw new ApiError(409, "Inventário inicial já registrado");
-    if (path === "sales/products")
-      return [{ productId: "p", name: "Vila", balance: { opening: 0, opened: true, physical: 0, available: 0 } }];
-    return path === "sales" ? { items: [], next: null } : [];
-  });
-  renderWithPlant(<SalesPage />, { api, actions: shipper });
-  fireEvent.change(await screen.findByLabelText("Produto do inventário", { exact: true }), { target: { value: "p" } });
-  fireEvent.change(screen.getByLabelText("Saldo inicial", { exact: true }), { target: { value: "4" } });
-  fireEvent.submit(
-    checkNotNull(screen.getByRole("button", { name: "Registrar inventário", hidden: true }).closest("form"), "form"),
-  );
-  expect(
-    await screen.findByText(
-      "O inventário inicial deste produto já foi registrado (0 unidades); a correção é com a administração.",
-    ),
-  ).toBeTruthy();
-  expect(screen.getByLabelText("Produto do inventário", { exact: true }).getAttribute("aria-invalid")).toBe("true");
-  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
 });
 
 /** Dia na fábrica, A1-37: cada recusa de Vendas diz o número que falta, marca o campo e não envia; a do servidor tem ponto. */
@@ -783,12 +743,6 @@ test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto"
     "Saldo de acabados insuficiente: disponível 2 unidades.",
   );
   await refused(
-    "Registrar inventário",
-    { "Produto do inventário": "p", "Saldo inicial": "10" },
-    "Produto do inventário",
-    "O inventário inicial deste produto já foi registrado (5 unidades); a correção é com a administração.",
-  );
-  await refused(
     "Reconhecer estorno",
     { "Data do estorno": "2026-12-11", "Unidades estornadas": "1", "Motivo do estorno": "   " },
     "Motivo do estorno",
@@ -827,13 +781,22 @@ test("o estoque de acabados mostra os separados para kit e os usados em kits", a
     return path === "sales" ? { items: [], next: null } : [];
   });
   renderWithPlant(<SalesPage />, { api, actions: seller });
-  const table = await screen.findByRole("table", { name: "Estoque de acabados" });
-  const rows = within(table)
-    .getAllByRole("row")
-    .map((row) => [...row.children].map((cell) => cell.textContent));
-  const column = (name: string) => rows.map((row) => row[rows[0].indexOf(name)]);
-  expect(column("Usados em kits")).toEqual(["Usados em kits", "2", "0"]);
-  expect(column("Separados para kit")).toEqual(["Separados para kit", "20", "0"]);
+  const cells = async (name: string) =>
+    within(await screen.findByRole("table", { name }))
+      .getAllByRole("row")
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+  // O disponível vem logo depois do nome: é o número que a venda procura.
+  expect(await cells("Estoque de acabados")).toEqual([
+    ["Produto", "Disponível", "Reservado à venda", "Separados para kit", "Físico"],
+    ["Shuriken", "8", "0", "20", "28"],
+    ["Kit Casinha", "8", "0", "0", "28"],
+  ]);
+  fireEvent.click(screen.getByText("Ver movimento"));
+  expect(await cells("Movimento de acabados")).toEqual([
+    ["Produto", "Inicial", "Produzido líquido", "Devolvido aproveitável", "Expedido", "Usados em kits"],
+    ["Shuriken", "30", "0", "0", "0", "2"],
+    ["Kit Casinha", "30", "0", "0", "0", "0"],
+  ]);
 });
 
 test("os kits em disputa por recontagem aparecem no estoque de acabados, e a venda recusada cita a disputa", async () => {
@@ -860,8 +823,9 @@ test("os kits em disputa por recontagem aparecem no estoque de acabados, e a ven
   const cells = within(table)
     .getAllByRole("cell")
     .map((c) => c.textContent);
-  expect(cells[headers.indexOf("Em disputa por recontagem") - 1]).toBe("12");
+  expect(cells[headers.indexOf("Em disputa por recontagem")]).toBe("12");
   await screen.findByRole("option", { name: "Loja" });
+  expect(screen.getByLabelText<HTMLInputElement>("Disponível").value).toBe("—");
   for (const [label, value] of Object.entries({
     Produto: "p",
     Canal: "store",
@@ -870,6 +834,8 @@ test("os kits em disputa por recontagem aparecem no estoque de acabados, e a ven
     Data: "2026-11-27",
   }))
     fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  // O disponível do produto escolhido aparece no próprio formulário.
+  expect(screen.getByLabelText<HTMLInputElement>("Disponível").value).toBe("0 unidades");
   fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
   expect(
     await screen.findByText(
@@ -1090,6 +1056,11 @@ test("a inspeção cabe só nos kits estornados, e a lançada errada é estornad
     target: { value: "Os kits não voltaram" },
   });
   fireEvent.submit(form("Estornar inspeção"));
+  const dialog = within(await screen.findByRole("dialog", { name: "Estornar inspeção?", hidden: true }));
+  expect(
+    dialog.getByText("2 unidades aproveitáveis saem do estoque de acabados, e a expedição volta a aceitar inspeção."),
+  ).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Confirmar estorno da inspeção", hidden: true }));
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(
       expect.stringMatching(/^sales\/sale\/dispatches\/ship\/inspections\/wrong\/reversals\/[\w-]+$/),
@@ -1097,4 +1068,63 @@ test("a inspeção cabe só nos kits estornados, e a lançada errada é estornad
       { date: "2026-11-26", reason: "Os kits não voltaram" },
     ),
   );
+});
+
+/** Auditoria de UI, itens 1 e 68: registrar vem primeiro, e clicar numa venda leva a tela até ela. */
+test("clicar na venda leva a tela ao título dela, e clicar de novo volta a ele", async () => {
+  const sale = { id: "v", date: "2026-12-11", productId: "p", channel: "Loja", quantity: 1, shipped: 0 };
+  let failed = false;
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
+    if (path === "sales") return { items: [{ ...sale, status: "confirmed" }], next: null };
+    if (path === "sales/v" && !failed) {
+      failed = true;
+      throw Error("rede");
+    }
+    return path === "sales/v" ? { ...sale, status: "confirmed" } : [];
+  });
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  const open = await screen.findByRole("button", { name: "Abrir venda de 11/12/2026, Vila, Loja" });
+  const register = await screen.findByRole("button", { name: "Registrar venda" });
+  const stock = screen.getByRole("heading", { name: "Estoque de acabados" });
+  expect(register.compareDocumentPosition(stock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(open);
+  expect(await screen.findByText("Não foi possível carregar a venda.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+  const title = () => screen.getByRole("heading", { name: "Vila · Confirmada" });
+  await waitFor(() => expect(document.activeElement).toBe(title()));
+  expect(open.getAttribute("aria-pressed")).toBe("true");
+  expect(scroll).toHaveBeenCalledTimes(1);
+  open.focus();
+  fireEvent.click(open);
+  expect(document.activeElement).toBe(title());
+  expect(scroll).toHaveBeenCalledTimes(2);
+  scroll.mockRestore();
+});
+
+test("a falha diz qual parte de Vendas não carregou, e o registro fica quando só o histórico falha", async () => {
+  const down = new Set(["sales/products", "sales"]);
+  const api = vi.fn(async (path: string) => {
+    if (down.delete(path)) throw Error("rede");
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  expect(await screen.findByText("Não foi possível carregar o estoque de acabados.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+  expect(await screen.findByText("Não foi possível carregar o histórico de vendas.")).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Registrar venda" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+  expect(await screen.findByText("Nenhuma venda registrada.")).toBeTruthy();
+});
+
+test("sem canal habilitado, quem abre Custos vai direto a eles", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
+    return path === "sales" ? { items: [], next: null } : [];
+  });
+  const view = renderWithPlant(<SalesPage />, { api, actions: [...seller, "costs.read"] });
+  fireEvent.click(await screen.findByRole("button", { name: "Abrir Custos e preços" }));
+  expect(view.navigate).toHaveBeenCalledWith({ page: "costs" });
 });

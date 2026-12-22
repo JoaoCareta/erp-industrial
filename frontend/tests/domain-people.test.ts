@@ -53,7 +53,7 @@ const people = [
 test("cada coluna sai com o número no formato da fábrica", () => {
   const cells = peopleCells(output({ days: 1, measuredMinutes: 2025, efficiency: 88 }));
   expect(cells).toEqual(["2.225", "12", "1", "445", "22 h 05", "33 h 45", "88%"]);
-  expect(peopleCells(output())).toEqual(["2.225", "12", "5", "445", "22 h 05", "0 h", "—"]);
+  expect(peopleCells(output())).toEqual(["2.225", "12", "5", "445", "22 h 05", "0 min", "—"]);
   expect(peopleColumns).toEqual([
     "Funcionário",
     "Peças boas",

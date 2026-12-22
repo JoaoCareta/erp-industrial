@@ -1,51 +1,42 @@
-import React, { useState } from "react";
+import React, { useState, type RefObject } from "react";
 import { ApiError, refusalDetail, type ApiClient } from "@erp/shared/api/http";
-import { currency, moneyText, moneyValue, UNIT_PRICE_CENTS } from "@erp/shared/format/money";
+import { moneyText, moneyValue } from "@erp/shared/format/money";
+import { stageName } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
-import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { formText } from "@erp/shared/ui/forms";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, saveStageRates } from "../api";
-import { asUnits } from "../domain/pricing";
+import { asUnits, limitRefusal } from "../domain/pricing";
+import { CostField } from "./CostField";
 
-/** O retorno de Salvar R$/hora: a confirmação, ou a recusa com as etapas a marcar. */
-export type RatesOutcome = { ok: true; text: string } | { ok: false; text: string; stages: string[] } | null;
+type Rates = Record<string, string>;
+/** O retorno de salvar: a confirmação, ou a recusa. [stages]: o motivo de cada etapa, sob o campo dela. */
+type Outcome = { ok: boolean; text?: string; stages: Rates } | null;
 
 const RATES_FALLBACK = "Não foi possível salvar o R$/hora. Confira os valores e tente novamente.";
 
 /**
  * Grava as taxas que mudaram ([changed]) e devolve o que a tela diz. O R$/hora acima do teto do servidor (o do preço
- * unitário) para antes de enviar; a recusa do servidor vem com o motivo dele e marca as etapas enviadas.
+ * unitário) para antes de enviar; a recusa do servidor vem com o motivo dele.
  */
-export async function saveRates(api: ApiClient, changed: Record<string, string>, saved: string): Promise<RatesOutcome> {
-  if (!Object.keys(changed).length) return { ok: true, text: "Nenhum R$/hora alterado." };
-  const over = Object.keys(changed).find((stage) => asUnits(changed[stage]) === null);
-  if (over !== undefined)
-    return {
-      ok: false,
-      stages: [over],
-      text: "Informe o R$/hora de " + over + " de até " + currency(UNIT_PRICE_CENTS) + ".",
-    };
+async function saveRates(api: ApiClient, changed: Rates): Promise<Outcome> {
+  const names = Object.keys(changed);
+  if (!names.length) return { ok: true, text: "Nenhum R$/hora alterado.", stages: {} };
+  const over = names.filter((name) => asUnits(changed[name]) === null);
+  if (over.length) return { ok: false, stages: Object.fromEntries(over.map((name) => [name, limitRefusal(false)])) };
   try {
     await saveStageRates(api, changed);
-    return { ok: true, text: saved };
+    return { ok: true, text: "R$/hora das etapas salvo para a fábrica.", stages: {} };
   } catch (error) {
     const text = error instanceof ApiError ? refusalDetail(error, RATES_FALLBACK) : RATES_FALLBACK;
-    return { ok: false, stages: Object.keys(changed), text };
+    // Com uma etapa só, o motivo é dela; com várias, o servidor não aponta qual.
+    return names.length === 1 ? { ok: false, stages: { [names[0]]: text } } : { ok: false, text, stages: {} };
   }
 }
 
-export const refusedStage = (outcome: RatesOutcome, stage: string) =>
-  outcome?.ok === false && outcome.stages.includes(stage);
-
-export function RatesLine({ outcome }: Readonly<{ outcome: RatesOutcome }>) {
-  if (!outcome) return null;
-  return outcome.ok ? <output>{outcome.text}</output> : <p role="alert">{outcome.text}</p>;
-}
-
 /** As taxas preenchidas (campos `r0`, `r1`…, na ordem de [names]) que mudaram, por etapa, como o servidor as recebe. */
-export function changedRates(form: HTMLFormElement, names: string[], saved: Record<string, string>) {
+function changedRates(form: HTMLFormElement, names: string[], saved: Rates) {
   const data = new FormData(form);
   return Object.fromEntries(
     names
@@ -54,23 +45,27 @@ export function changedRates(form: HTMLFormElement, names: string[], saved: Reco
   );
 }
 
+type Props = {
+  /** O bloco que o custo do produto abre em "Alterar para a fábrica". */
+  disclosure: RefObject<HTMLDetailsElement | null>;
+  onSaved: () => void;
+};
+
 /**
- * O R$/hora de cada etapa das fichas vigentes (kit, peça e subproduto) num lugar só, também a da peça ou do subproduto que
- * nenhum kit usa, cujo custo calculado depende dela. Salva só as etapas preenchidas que mudaram; só para quem configura Custos.
- * Uma nova [revision] (o R$/hora salvo no custo do produto) relê as taxas, e o campo de cada taxa que mudou volta com ela;
- * [onSaved] avisa o custo do produto aberto, que relê as dele.
+ * O único lugar que grava o R$/hora: cada etapa das fichas vigentes (kit, peça e subproduto), também a que nenhum kit usa.
+ * Salva só as etapas preenchidas que mudaram; só para quem configura Custos. [onSaved] avisa o custo do produto aberto.
  */
-export function PlantStageRates({ revision, onSaved }: Readonly<{ revision: number; onSaved?: () => void }>) {
+export function PlantStageRates({ disclosure, onSaved }: Readonly<Props>) {
   const api = useApi();
   const stages = useRead<string[]>(api, costPaths.allStages);
-  const saved = useRead<Record<string, string>>(api, costPaths.stageRates, revision);
-  const [outcome, setOutcome] = useState<RatesOutcome>(null);
+  const saved = useRead<Rates>(api, costPaths.stageRates);
+  const [outcome, setOutcome] = useState<Outcome>(null);
   if (stages.value === "error" || saved.value === "error") {
     const retry = () => {
       stages.reload();
       saved.reload();
     };
-    return <ReadError retry={retry} message="Não foi possível carregar as etapas." />;
+    return <ReadError retry={retry} message="Não foi possível carregar o R$/hora das etapas." />;
   }
   if (!stages.value || !saved.value) return <p>Consultando etapas…</p>;
   const rates = saved.value;
@@ -78,19 +73,20 @@ export function PlantStageRates({ revision, onSaved }: Readonly<{ revision: numb
   async function save(form: HTMLFormElement) {
     const changed = changedRates(form, names, rates);
     setOutcome(null);
-    const outcome = await saveRates(api, changed, "R$/hora das etapas salvo para a fábrica.");
-    setOutcome(outcome);
-    if (outcome?.ok && Object.keys(changed).length) {
+    const next = await saveRates(api, changed);
+    setOutcome(next);
+    if (next?.ok && Object.keys(changed).length) {
       // O salvo vale na hora: um segundo clique antes de uma nova leitura não reenvia o mesmo valor.
       saved.setValue({ ...rates, ...changed });
-      onSaved?.();
+      onSaved();
     }
   }
   return (
-    <details>
+    <details className="action-disclosure" ref={disclosure}>
       <summary>R$/hora das etapas</summary>
       <form
         aria-label="R$/hora das etapas"
+        noValidate
         // Mudar um valor começa outra ação: a recusa e a marca do campo saem.
         onChange={() => setOutcome(null)}
         onSubmit={(e) => {
@@ -98,23 +94,25 @@ export function PlantStageRates({ revision, onSaved }: Readonly<{ revision: numb
           void save(e.currentTarget);
         }}
       >
-        {!names.length && <p>Nenhuma ficha publicada tem etapa.</p>}
+        <p>{names.length ? "Vale para todos os produtos." : "Nenhuma ficha publicada tem etapa."}</p>
         {/* O botão ao lado do último campo, com o topo no topo do campo e não no do rótulo (U1, 11/12/2026). */}
-        <div className="row pricing-fields">
+        <div className="cost-fields">
           {names.map((name, i) => (
-            <label key={name}>
-              {name} (R$/hora)
-              <AmountInput
-                key={rates[name]}
-                name={"r" + i}
-                aria-invalid={refusedStage(outcome, name)}
-                defaultValue={rates[name] ? moneyText(rates[name]) : ""}
-              />
-            </label>
+            <CostField
+              key={name + "|" + rates[name]}
+              label={stageName(name) + " (R$/hora)"}
+              name={"r" + i}
+              error={outcome?.stages[name]}
+              defaultValue={rates[name] ? moneyText(rates[name]) : ""}
+            />
           ))}
-          <button type="submit">Salvar R$/hora das etapas</button>
+          <div>
+            <button type="submit" value="save">
+              Salvar R$/hora das etapas
+            </button>
+          </div>
         </div>
-        <RatesLine outcome={outcome} />
+        {outcome?.text && (outcome.ok ? <output>{outcome.text}</output> : <p role="alert">{outcome.text}</p>)}
       </form>
     </details>
   );
