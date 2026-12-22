@@ -144,8 +144,8 @@
   font-weight: 700;
 }
 .ua-section button.ua-danger {
-  color: #ffb7af;
-  border-color: #965f65;
+  color: var(--danger);
+  border-color: var(--danger-edge);
 }
 .ua-form {
   max-width: 65rem;
@@ -249,11 +249,11 @@
   scroll-margin-block: 5rem;
 }
 .ua-feedback[role="alert"] {
-  border-color: #ffb7af;
+  border-color: var(--danger);
 }
 .ua-field-error {
   display: block;
-  color: #ffb7af;
+  color: var(--danger);
   font-size: 0.9rem;
 }
 /* O campo de número já disse a faixa: a recusa ao salvar seria a mesma frase de novo. */
@@ -408,5 +408,5 @@
   vertical-align: top;
 }
 .ua-history tr.ua-denied td {
-  color: #ffb7af;
+  color: var(--danger);
 }

@@ -233,6 +233,6 @@
 .cost-columns [role="alert"],
 .price-editor [role="alert"] {
   padding-inline-start: 0.9rem;
-  border-inline-start: 3px solid #ffb7af;
-  color: #ffc2b7;
+  border-inline-start: 3px solid var(--danger);
+  color: var(--alert);
 }

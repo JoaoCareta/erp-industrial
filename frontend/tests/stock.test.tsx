@@ -646,7 +646,6 @@ test("erro de consulta permite nova tentativa e trata lista vazia ou material in
       return ++catalogReads === 1 ? new Response("", { status: 500 }) : [{ ...material, canReceive: false }];
     return ++balanceReads === 1 ? new Response("", { status: 500 }) : balance;
   });
-  fireEvent.click(await screen.findByRole("button", { name: "Estoque" }));
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   await screen.findByRole("option", { name: "MDF · Placa MDF" });
   enter("Material", material.id);

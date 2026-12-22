@@ -251,10 +251,10 @@
   color: var(--muted);
 }
 .trend-up {
-  color: #93e4c1;
+  color: var(--success);
 }
 .trend-down {
-  color: #ffc2b7;
+  color: var(--alert);
 }
 .trend-flat {
   color: var(--muted);
@@ -265,7 +265,7 @@
   min-width: 10rem;
   padding: 0.2rem 0.75rem;
   border-radius: 1rem;
-  background: #1b384c;
+  background: var(--chip);
   font-weight: 600;
   text-align: center;
   white-space: nowrap;

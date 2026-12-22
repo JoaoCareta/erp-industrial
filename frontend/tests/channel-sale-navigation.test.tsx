@@ -60,12 +60,12 @@ async function openCosts(actions: string[]) {
 
 test("leva a negociação a Vendas uma vez e mantém a edição sujeita à concessão da unidade", async () => {
   await openCosts(["costs.write", "sales.read", "sales.write"]);
-  expect(screen.getByText("Editor habilitado")).toBeTruthy();
+  expect(await screen.findByText("Editor habilitado")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Preparar negociação" }));
-  expect(screen.getByText(JSON.stringify(offer))).toBeTruthy();
+  expect(await screen.findByText(JSON.stringify(offer))).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Equipe" }));
   fireEvent.click(screen.getByRole("button", { name: "Vendas" }));
-  expect(screen.getByText("Venda em branco")).toBeTruthy();
+  expect(await screen.findByText("Venda em branco")).toBeTruthy();
 });
 
 test("consulta de custos ou de vendas sozinha não libera gravações", async () => {

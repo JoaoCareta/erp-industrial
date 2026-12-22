@@ -40,9 +40,11 @@ test("a resposta negada da fábrica anterior preserva o painel e os valores da f
   vi.stubGlobal("fetch", fetch);
   render(<AppShell token={async () => "regional"} logout={() => {}} />);
 
+  const unitNames: Record<string, string> = { "1": "Birigui", "2": "Araçatuba" };
   async function showDashboard(unit: string) {
-    fireEvent.change(await screen.findByLabelText("Trocar unidade"), { target: { value: unit } });
-    fireEvent.click(await screen.findByRole("button", { name: "Painel do turno" }));
+    const first = screen.queryByLabelText("Trocar unidade") === null;
+    if (first) fireEvent.click(await screen.findByRole("button", { name: unitNames[unit] }));
+    else fireEvent.change(screen.getByLabelText("Trocar unidade"), { target: { value: unit } });
   }
   await showDashboard("1");
   await waitFor(() =>

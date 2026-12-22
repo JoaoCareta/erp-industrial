@@ -407,8 +407,8 @@ describe("kanban", () => {
     expect(laneKey({ name: "corte", cards: [], finished: false })).toBe("corte");
     expect(laneKey({ name: "#corte", cards: [], finished: false })).toBe("##corte");
     expect(laneKey({ name: "corte", cards: [], finished: false, product: true })).toBe("#product:corte");
-    expect(stageLabel("corte", true)).toBe("corte (produto)");
-    expect(stageLabel("corte")).toBe("corte");
+    expect(stageLabel("corte", true)).toBe("Corte (produto)");
+    expect(stageLabel("corte")).toBe("Corte");
   });
 
   test("raias do produto vêm depois das peças mesmo com o mesmo nome", () => {

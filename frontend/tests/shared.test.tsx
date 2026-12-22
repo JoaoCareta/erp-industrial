@@ -205,8 +205,8 @@ describe("rotas na URL", () => {
     expect(fromSearch("?page=order")).toEqual({ page: "orders" });
     expect(fromSearch("?page=newOrder&productId=pintada&quantity=0")).toEqual({ page: "newOrder" });
     expect(fromSearch("?page=newOrder&quantity=4")).toEqual({ page: "newOrder" });
-    expect(fromSearch("?page=toString")).toEqual({ page: "team" });
-    expect(fromSearch("")).toEqual({ page: "team" });
+    expect(fromSearch("?page=toString")).toEqual({ page: "dashboard" });
+    expect(fromSearch("")).toEqual({ page: "dashboard" });
   });
 });
 
@@ -347,7 +347,7 @@ describe("formatos e chaves", () => {
 test("o campo recusado tem a borda de erro do base.css, sem regra repetida nos contextos", () => {
   const css = (file: string) => readFileSync(resolve(__dirname, "../packages", file), "utf8").replace(/\s+/g, " ");
   expect(css("shared/src/ui/base.css")).toContain(
-    ':is(input, select, textarea)[aria-invalid="true"] { border-color: #ffb7af; }',
+    ':is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }',
   );
   expect(css("shared/src/ui/base.css")).toContain(".field-refusal {");
   for (const file of ["costs/src/costs.css", "engineering/src/engineering.css"]) {

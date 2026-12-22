@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import Keycloak from "keycloak-js";
 import { AppShell } from "./AppShell";
+import { EntryStopped } from "./EntryStopped";
 import { loadTenant, type Tenant } from "@erp/shared/api/http";
 import { forgetAllCommands } from "@erp/shared/commands/useIdempotentCommand";
 
@@ -15,7 +16,9 @@ const element = document.getElementById("root");
 if (!element) throw new Error("Elemento #root ausente");
 const root = createRoot(element);
 const origin = window.location.origin;
-const unavailable = () => root.render(<p role="alert">Login indisponível. Recarregue para tentar novamente.</p>);
+/** A queda antes do login, na mesma moldura da estação, com a saída à mão. */
+const stopped = (title: string) => root.render(<EntryStopped title={title} retry={() => window.location.reload()} />);
+const unavailable = () => stopped("Login indisponível");
 
 /** O login fica no endereço de cada cliente, no realm que a API informa para ele. */
 function start(tenant: Tenant) {
@@ -36,7 +39,7 @@ function start(tenant: Tenant) {
         forgetAllCommands();
         void identity.logout({ redirectUri: origin });
       };
-      root.render(<AppShell token={token} logout={logout} />);
+      root.render(<AppShell token={token} logout={logout} user={identity.tokenParsed?.preferred_username} />);
     })
     .catch(unavailable);
 }
@@ -44,7 +47,7 @@ function start(tenant: Tenant) {
 try {
   const tenant = await loadTenant();
   if (tenant) start(tenant);
-  else root.render(<p role="alert">Empresa não encontrada.</p>);
+  else stopped("Empresa não encontrada");
 } catch {
   unavailable();
 }

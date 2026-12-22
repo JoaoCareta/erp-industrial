@@ -224,7 +224,7 @@
   justify-self: start;
 }
 .work-detail [role="alert"] {
-  color: #ffc5b9;
+  color: var(--alert);
 }
 /* Início e fim da tarefa: o cartão diz desde quando a etapa está em andamento, com um ponto verde, e quem iniciou embaixo. */
 .card-running {
@@ -232,7 +232,7 @@
   grid-template-columns: auto 1fr;
   align-items: center;
   column-gap: 0.45rem;
-  color: #93e4c1;
+  color: var(--success);
   font-size: 0.84rem;
 }
 .card-running::before {
@@ -241,7 +241,7 @@
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: #93e4c1;
+  background: var(--success);
 }
 .card-running small {
   grid-column: 2;
@@ -266,10 +266,10 @@
   font-size: 0.9rem;
 }
 .task-clock[data-running] {
-  border-color: #2f6b55;
+  border-color: var(--success-edge);
 }
 .task-clock[data-running] .order-label {
-  color: #93e4c1;
+  color: var(--success);
 }
 .task-clock div {
   display: grid;
@@ -340,7 +340,7 @@
   grid-column: 1/-1;
   justify-self: start;
   margin: 0.3rem 0;
-  color: #93e4c1;
+  color: var(--success);
   font-size: 0.85rem;
 }
 @media (max-width: 40rem) {

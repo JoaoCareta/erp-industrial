@@ -157,9 +157,11 @@ test("trocar a fábrica ou revogar Gestão em sessão aberta retira os valores e
   });
   vi.stubGlobal("fetch", fetch);
   render(<Workspace token={token} logout={() => {}} />);
+  const unitNames: Record<string, string> = { a: "Birigui", b: "Araçatuba" };
   async function choose(unit: string) {
-    fireEvent.change(await screen.findByLabelText("Trocar unidade"), { target: { value: unit } });
-    fireEvent.click(await screen.findByRole("button", { name: "Painel do turno" }));
+    const first = screen.queryByLabelText("Trocar unidade") === null;
+    if (first) fireEvent.click(await screen.findByRole("button", { name: unitNames[unit] }));
+    else fireEvent.change(screen.getByLabelText("Trocar unidade"), { target: { value: unit } });
     await screen.findByText("0 etapas com ordens liberadas.");
   }
   await choose("a");

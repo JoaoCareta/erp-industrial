@@ -36,7 +36,10 @@ export const routes = {
 };
 
 /** `Embalagem (produto)`: a etapa do roteiro do produto, distinta da etapa de peça com o mesmo nome. */
-export const stageLabel = (name: string, product?: boolean) => (product ? name + " (produto)" : name);
+export const stageLabel = (name: string, product?: boolean) => stageName(product ? name + " (produto)" : name);
+
+/** O nome do setor ou da etapa como título, igual em toda tela: "corte" cadastrado em minúscula aparece "Corte". */
+export const stageName = (name: string) => name.charAt(0).toLocaleUpperCase("pt-BR") + name.slice(1);
 
 /**
  * Os nomes livres do roteiro podem começar com `#`, inclusive uma etapa chamada `#finished`: o nome escapado começa com

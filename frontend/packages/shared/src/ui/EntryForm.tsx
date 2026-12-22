@@ -5,9 +5,9 @@ import { useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { usePlantSession } from "../session/PlantSession";
 import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
+import { entryRefusals, focusRefused } from "./entryRefusals";
 import {
   convertEntry,
-  boundsRefusal,
   decimalRefusal,
   sentence,
   textRefusal,
@@ -45,15 +45,6 @@ function parser(fields: Fields) {
       ? (raw as Intent)
       : null;
 }
-
-const attr = (control: Element, name: string) => control.getAttribute(name) ?? undefined;
-
-/** O primeiro campo que o navegador barra; lê `validity`, porque `:invalid` e `checkValidity` disparam outro `invalid`. */
-const firstInvalid = (form: HTMLFormElement) =>
-  Array.from(form.elements).find(
-    (el): el is HTMLInputElement | HTMLSelectElement =>
-      (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) && !el.validity.valid,
-  );
 
 function read(form: HTMLFormElement, fields: EntryField[]): Raw {
   const data = new FormData(form);
@@ -132,12 +123,9 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
   const [message, setMessage] = useState({ text: "", refusal: false });
-  /** O campo decimal recusado antes de enviar, marcado até a próxima mudança. */
-  const [invalid, setInvalid] = useState("");
-  const refuse = ({ name, text }: { name: string; text: string }) => {
-    setInvalid(name);
-    announce(text, true);
-  };
+  /** As recusas de antes do envio, cada uma sob o seu campo, até o valor servir. */
+  const [refusals, setRefusals] = useState<EntryRefusal[]>([]);
+  const refusalOf = (name: string) => refusals.find((r) => r.name === name)?.text;
   const report = useAreaReport();
   const action = useLastAction();
   /** A mensagem também vai para a área em volta, que a mantém quando a última ação tira o formulário da tela. */
@@ -152,6 +140,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const shownFields = fieldsShown(fields, pending, values);
   function confirmed(form: HTMLFormElement, intent: Intent) {
     form.reset();
+    setRefusals([]);
     setValues({});
     if (props.draftKey !== undefined && intent.draftKey === props.draftKey) props.onDraftConfirmed?.();
     done();
@@ -162,28 +151,31 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     decimalRefusal(fieldsAt(fields, base), base) ?? textRefusal(fieldsAt(fields, base), base) ?? props.check?.(base);
   /**
    * O navegador barra o envio (campo vazio, `min`, `max`, formato) antes do `onSubmit`, só com a bolha do primeiro campo
-   * inválido. Quando a tela sabe a recusa desse campo (a data antes da venda, os kits acima do que cabe, a data vazia),
-   * ela sai no lugar da bolha, com o porquê, o campo marcado e o foco nele (Terceiro dia, T1-11 e Q1-08).
+   * inválido. No lugar dela, cada campo recusado mostra o porquê, todos de uma vez, e o foco vai ao primeiro (Terceiro
+   * dia, T1-11 e Q1-08; auditoria de UI, item 8).
    */
   const explain = (e: React.FormEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { form } = e.currentTarget;
-    const lead = form && firstInvalid(form);
-    const field = shownFields.find((f) => f.name === lead?.name);
-    if (!form || !lead || !field) return;
-    const own = screenRefusal(read(form, shownFields));
-    const refusal =
-      own?.name === field.name ? own : boundsRefusal(field, lead.validity, attr(lead, "min"), attr(lead, "max"));
-    if (!refusal) return;
+    const { form, name } = e.currentTarget;
+    if (!form) return;
+    const found = entryRefusals(form, shownFields, read(form, shownFields), props.check);
+    if (!found.some((r) => r.name === name)) return;
     e.preventDefault();
-    refuse(refusal);
-    lead.focus();
+    inform("");
+    setRefusals(found);
+    focusRefused(form, found);
   };
   async function send(form: HTMLFormElement) {
     const intent = pending ?? createIntent(props, read(form, shownFields));
     if (intent === null) return inform("");
     const base = intent.payload ?? intent.values;
     const refusal = screenRefusal(base);
-    if (refusal) return refuse(refusal);
+    if (refusal) {
+      const found = entryRefusals(form, shownFields, base, props.check);
+      // O campo que saiu da tela (um envio guardado) não tem onde mostrar o motivo: ele fica no pé do formulário.
+      if (!found.length) return announce(refusal.text, true);
+      setRefusals(found);
+      return focusRefused(form, found);
+    }
     // Sem recusa, todo decimal converte: o `null` de convertEntry seria a mesma recusa.
     const converted = convertEntry(fieldsAt(fields, base), base);
     if (converted === null) return;
@@ -201,8 +193,12 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
       className={formClass(shownFields)}
       onChange={(e) => {
         clearDependents(e.currentTarget, shownFields, e.target);
-        setValues(read(e.currentTarget, shownFields));
-        setInvalid("");
+        const next = read(e.currentTarget, shownFields);
+        setValues(next);
+        if (refusals.length) {
+          const left = entryRefusals(e.currentTarget, shownFields, next, props.check);
+          setRefusals(left.filter((r) => refusalOf(r.name) !== undefined));
+        }
         // Só a mensagem da última ação: mudar um campo começa outra, e a recusa anterior não fica ao lado da prévia nova.
         inform("");
       }}
@@ -220,7 +216,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
                 field={f}
                 stored={pending?.values[f.name]}
                 storedLabel={pending?.payload?.[f.name]}
-                invalid={invalid === f.name}
+                refusal={refusalOf(f.name)}
                 onInvalid={explain}
               />
               {shown?.after === f.name && (

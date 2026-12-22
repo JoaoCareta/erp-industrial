@@ -22,11 +22,11 @@
 .order-action {
   background: var(--accent);
   border-color: var(--accent);
-  color: #171c21;
+  color: var(--on-accent);
 }
 .order-action:hover:enabled {
-  background: #ffda4d;
-  border-color: #ffda4d;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .order-back {
   display: inline-flex;
@@ -64,8 +64,8 @@
   gap: 0.45rem;
   padding: 0.3rem 0.65rem;
   border-radius: 0.25rem;
-  color: #ffdb63;
-  background: #413820;
+  color: var(--warning);
+  background: var(--warning-panel);
   font-size: 0.82rem;
   font-weight: 650;
 }
@@ -75,8 +75,8 @@
   border-radius: 50%;
 }
 .order-badge[data-status="released"] {
-  background: #183e33;
-  color: #93e4c1;
+  background: var(--success-panel);
+  color: var(--success);
 }
 .order-empty,
 .order-list,
@@ -316,13 +316,13 @@ fieldset.order-confirm {
 .order-detail [role="alert"],
 .order-new [role="alert"] {
   margin-block: 1rem;
-  color: #ffc5b9;
+  color: var(--alert);
 }
 .order-shortage {
   margin-block: 1rem;
-  border-left: 3px solid #ffc5b9;
+  border-left: 3px solid var(--alert);
   padding-left: 0.75rem;
-  color: #ffc5b9;
+  color: var(--alert);
 }
 @media (max-width: 48rem) {
   .order-columns,
@@ -395,17 +395,17 @@ fieldset.order-confirm {
   border: 0;
   border-radius: 1rem;
   overflow: hidden;
-  accent-color: #84d9ae;
+  accent-color: var(--success-fill);
   background: var(--edge);
 }
 .finished-kits progress::-webkit-progress-bar {
   background: var(--edge);
 }
 .finished-kits progress::-webkit-progress-value {
-  background: #84d9ae;
+  background: var(--success-fill);
 }
 .finished-kits progress::-moz-progress-bar {
-  background: #84d9ae;
+  background: var(--success-fill);
 }
 .finished-kits p:has(> output) {
   color: var(--text);
@@ -527,7 +527,7 @@ fieldset.order-confirm {
   margin: 0 0 1rem;
 }
 .consumption-badge [data-tone="excess"] {
-  color: #ffb7af;
+  color: var(--danger);
 }
 .consumption-step td:first-child {
   padding-left: 1.5rem;

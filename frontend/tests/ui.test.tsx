@@ -9,7 +9,6 @@ import { checkNotNull } from "./support/checkNotNull";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  vi.resetModules();
 });
 const button = (name: string) => screen.getByRole("button", { name });
 const click = async (name: string) => {
@@ -51,10 +50,19 @@ test("estação de turno identifica o portal e o módulo em uso", async () => {
   expect(banner.getByText("ERP Fábrica")).toBeTruthy();
   expect(banner.getByText("Estação de turno")).toBeTruthy();
   const menu = within(await screen.findByRole("navigation", { name: "Menu principal" }));
-  expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
-  await click("Engenharia");
+  // Sem página no endereço, abre a primeira tela liberada, e não a Equipe; nada diz que faltou acesso.
   expect(menu.getByRole("button", { name: "Engenharia", current: "page" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Engenharia", level: 1 })).toBeTruthy();
+  expect(screen.queryByText(/Você não tem acesso/)).toBeNull();
+  expect(document.title).toBe("Engenharia · ERP Fábrica");
+  expect(screen.getByRole("button", { name: "Menu · Engenharia", expanded: false })).toBeTruthy();
+  await click("Menu · Engenharia");
+  await click("Equipe");
+  expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Menu · Equipe", expanded: false })).toBeTruthy();
+  expect(document.title).toBe("Equipe · ERP Fábrica");
+  fireEvent.click(screen.getByRole("link", { name: "Pular para o conteúdo" }));
+  expect(document.activeElement).toBe(screen.getByRole("main"));
 });
 /** Dia na fábrica A1-16: a tela proibida aberta pelo endereço troca o endereço pelo da tela aberta, sem entrada nova. */
 test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que abriu", async () => {
@@ -63,11 +71,13 @@ test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que a
   useFetch(() => []);
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
   const menu = within(await screen.findByRole("navigation", { name: "Menu principal" }));
-  expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
-  await waitFor(() => expect(window.location.search).toBe("?page=team"));
+  expect(await menu.findByRole("button", { name: "Engenharia", current: "page" })).toBeTruthy();
+  await waitFor(() => expect(window.location.search).toBe("?page=engineering"));
   expect(window.history).toHaveLength(entries);
-  await click("Engenharia");
-  expect(window.location.search).toBe("?page=engineering");
+  expect(screen.getByText("Você não tem acesso a Vendas. Peça ao administrador.")).toBeTruthy();
+  await click("Equipe");
+  expect(screen.queryByText(/Você não tem acesso/)).toBeNull();
+  expect(window.location.search).toBe("?page=team");
   expect(window.history).toHaveLength(entries + 1);
 });
 test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
@@ -77,6 +87,7 @@ test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   const pendingTeam = new Promise<unknown[]>((resolve) => {
     finish = resolve;
   });
+  window.history.replaceState(null, "", "/?page=team");
   useFetch(() => pendingTeam);
   render(<Workspace token={token} logout={logout} />);
   await screen.findByText("Carregando equipe…");
@@ -136,10 +147,10 @@ test("seleção de unidade, setores e revogação", async () => {
     ),
   );
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
-  await screen.findByLabelText("Trocar unidade");
+  // A primeira escolha é um botão por unidade.
+  fireEvent.click(await screen.findByRole("button", { name: u.name }));
   const groupAtSignOut = () =>
     within(checkNotNull(button("Sair").parentElement, "grupo do botão Sair")).getByRole("definition").textContent;
-  field("Trocar unidade", u.id);
   expect(groupAtSignOut()).toBe(u.groupName);
   field("Trocar unidade", otherUnit.id);
   expect(groupAtSignOut()).toBe(otherUnit.groupName);
@@ -155,6 +166,7 @@ test("seleção de unidade, setores e revogação", async () => {
     window.dispatchEvent(new Event("focus"));
   });
   await screen.findByText("Nenhuma unidade liberada");
+  expect(screen.getByRole("button", { name: "Entrar com outra conta" })).toBeTruthy();
   expect(screen.queryByText("Ana")).toBeNull();
 });
 test("entrada indisponível e conta suspensa", async () => {
@@ -226,8 +238,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
     return { id: "draft", revision: 1 };
   });
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
-  await screen.findByRole("button", { name: "Engenharia" });
-  await click("Engenharia");
+  await screen.findByRole("button", { name: "Novo" });
   await click("Novo");
   field("Tipo", "category");
   await click("category · category");
@@ -337,6 +348,8 @@ test("inicialização OIDC, renovação e saída", async () => {
   }));
   document.body.innerHTML = '<div id="root"></div>';
   useFetch(() => []);
+  window.history.replaceState(null, "", "/?page=team");
+  vi.resetModules();
   await act(async () => {
     await import("../packages/app/src/main");
   });
@@ -354,6 +367,7 @@ test("login indisponível", async () => {
     },
   }));
   document.body.innerHTML = '<div id="root"></div>';
+  vi.resetModules();
   await act(async () => {
     await import("../packages/app/src/main");
   });
@@ -364,15 +378,15 @@ test("o item Equipe só aparece para quem tem algum setor para consultar", () =>
     visibleMenu({ ...plant, sectors, managed, actions: ["engineering.read", "team.open"] }).map((e) => e.page);
   expect(pages([])).toEqual(["engineering"]);
   expect(pages([], true)).toEqual([]);
-  expect(pages(plant.sectors)).toEqual(["team", "engineering"]);
+  expect(pages(plant.sectors)).toEqual(["engineering", "team"]);
   expect(pages(plant.sectors, true)).toEqual(["team"]);
 });
 test("Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada", () => {
   const pages = (actions: Parameters<typeof visibleMenu>[0]["actions"], managed = false) =>
     visibleMenu({ ...plant, sectors: [], managed, actions }).map((e) => e.page);
-  expect(pages(["stock.read", "production.read"])).toEqual(["stock", "kanban", "orders"]);
+  expect(pages(["stock.read", "production.read"])).toEqual(["kanban", "orders", "stock"]);
   expect(pages(["stock.unit", "orders.open"])).toEqual([]);
-  expect(pages(["stock.unit", "orders.open"], true)).toEqual(["stock", "orders"]);
+  expect(pages(["stock.unit", "orders.open"], true)).toEqual(["orders", "stock"]);
   expect(pages(["stock.read", "stock.open", "production.read"], true)).toEqual([]);
 });
 /** Varredura V07: a tela de nova OS, mesmo aberta pelo endereço, exige criar OS, como o botão "Nova OS". */

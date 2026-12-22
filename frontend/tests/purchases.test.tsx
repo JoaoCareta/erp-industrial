@@ -184,8 +184,9 @@ test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo mar
     await field("Valor total (R$)", zero);
     fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
     const refusal = await screen.findByText("Valor total (R$): informe um valor a partir de 0,01.");
-    // A recusa tem o visual de erro das outras telas; a confirmação, não.
-    expect(refusal.closest("p")?.className).toBe("field-refusal");
+    // A recusa fica logo abaixo do campo e é lida com ele.
+    expect(refusal.className).toBe("field-error");
+    expect(amount().getAttribute("aria-describedby")).toBe(refusal.id);
     expect(amount().getAttribute("aria-invalid")).toBe("true");
   }
   // A quantidade zero é recusada pelo nome dela, e só ela fica marcada.

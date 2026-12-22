@@ -17,7 +17,7 @@
   scroll-margin-top: 1rem;
 }
 .productivity-list .late {
-  color: #ffb7af;
+  color: var(--danger);
 }
 /* O botão da linha é um link na altura do texto. */
 .productivity .shift-table button {

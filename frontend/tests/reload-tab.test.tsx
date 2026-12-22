@@ -34,8 +34,7 @@ const click = async (name: string) => {
 
 async function openEngineering() {
   render(<AppShell token={async () => "jwt"} logout={() => {}} />);
-  await screen.findByRole("button", { name: "Engenharia" });
-  await click("Engenharia");
+  await screen.findByRole("button", { name: "Novo" });
 }
 
 test("clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado", async () => {

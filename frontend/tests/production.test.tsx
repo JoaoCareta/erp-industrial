@@ -725,6 +725,7 @@ test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async
       if (path === base) return page([released]);
       if (path === base + "/" + released.id) return released;
       if (init.method === "PUT") return new Response("", { status: 409 });
+      if (!path.endsWith("/finished-receipts")) return [];
       if (++reads === 1) return new Response("", { status: 500 });
       return { received: 0, remaining: 100, stock: 0 };
     },

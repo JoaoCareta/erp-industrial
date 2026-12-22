@@ -7,6 +7,12 @@ const DAY_MS = 86_400_000;
 /** Fuso usado quando a unidade não informa o seu. */
 export const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
 
+/** O fuso como se fala: "Horário de Brasília", e não "America/Sao_Paulo". */
+export function zoneName(timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("pt-BR", { timeZone, timeZoneName: "longGeneric" }).formatToParts(new Date());
+  return parts.find((part) => part.type === "timeZoneName")?.value ?? timeZone;
+}
+
 /** Data e hora curtas no calendário da fábrica: `27/11/2026, 09:30`. */
 export function formatDateTime(instant: string, timeZone: string, seconds = false): string {
   return new Intl.DateTimeFormat("pt-BR", {

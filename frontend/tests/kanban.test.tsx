@@ -515,7 +515,6 @@ test("a etapa do produto pede e mostra kits, não peças", async () => {
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {
   let reads = 0;
   portal(() => (++reads === 1 ? new Response("", { status: 503 }) : []));
-  await click("Kanban");
   await click("Tentar novamente");
   await screen.findByText("Nenhuma OS liberada nesta unidade.");
   await click("Atualizar quadro");
