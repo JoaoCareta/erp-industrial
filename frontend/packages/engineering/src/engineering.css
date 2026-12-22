@@ -10,6 +10,65 @@
   color: var(--alert);
 }
 
+/*
+ * O cadastro em cima e a ficha embaixo ficam direto no fundo da tela: só o painel de cadastros é um cartão, e o formulário
+ * dele não ganha outra moldura.
+ */
+.engineering-workspace :is(section, fieldset) {
+  --surface: var(--canvas);
+}
+.engineering-workspace :is([role="tabpanel"], [role="tabpanel"] > section) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+[role="tabpanel"] > section > button {
+  justify-self: start;
+}
+.engineering-workspace .page-actions,
+.catalog-panel form {
+  margin-block-end: 1.25rem;
+}
+.sheet-choice > div {
+  width: min(28rem, 100%);
+}
+.sheet-choice .item-search {
+  display: grid;
+  margin: 0;
+}
+.sheet-heading {
+  margin-block-start: 0.5rem;
+}
+.published-sheet {
+  --surface: var(--panel-inset);
+  display: grid;
+  gap: 0.9rem;
+}
+.sheet-editor fieldset,
+.catalog-panel,
+.catalog-panel form {
+  background: transparent;
+}
+.catalog-panel form {
+  align-items: flex-start;
+  padding: 0;
+  border: 0;
+}
+.catalog-panel form > :is(label:has(> input[type="checkbox"]), .catalog-actions) {
+  flex-basis: 100%;
+}
+.catalog-panel .field-error,
+.sheet-line .field-error {
+  margin: 0.4rem 0 0;
+}
+/* O "+" fica na altura do campo, abaixo do rótulo, mesmo com o aviso embaixo da lista de unidades. */
+.catalog-panel .unit-field {
+  align-items: flex-start;
+}
+.catalog-panel .new-unit-button {
+  margin-block-start: 1.65rem;
+}
+
 /* A ficha aberta veio de um rascunho salvo: de quando ele é e o que já veio preenchido. */
 .draft-notice {
   margin-block: 1rem;
@@ -21,30 +80,132 @@
 }
 
 /*
- * Na linha da composição, a busca de material (alinhada pelo topo, sem margem) define o topo da linha. Os rótulos
- * têm 0,35rem de margem e o campo começa 1,65rem abaixo do topo do rótulo: com 2rem, a unidade e o botão de remover
- * ficam na altura exata dos campos, mesmo com o link de cadastro embaixo da busca.
+ * Uma linha por item da composição: no computador os títulos ficam só no alto (.sheet-lines-head) e as colunas têm largura
+ * fixa, para os campos e o "Remover" caírem no mesmo lugar em todas; na tela estreita cada campo mostra o próprio rótulo.
  */
-.sheet-line-unit,
-.sheet-line-remove {
-  vertical-align: top;
-  margin-top: 2rem;
+.sheet-lines-head {
+  display: none;
+}
+.sheet-editor fieldset.sheet-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 0.75rem;
+  margin: 0;
+  padding-block: 0.75rem;
+  border-block-end: 1px solid var(--edge);
+}
+.sheet-line :is(label, .item-search, .field-error) {
+  margin: 0;
+}
+/* Na ponta da linha em todas as linhas, com ou sem unidade ao lado do campo. */
+.sheet-line > .sheet-line-remove {
+  margin-inline-start: auto;
+}
+.sheet-line > :is(p, .route-editor) {
+  flex-basis: 100%;
+  margin-block: 0;
+}
+.amount-choice {
+  display: grid;
+  gap: 0.35rem;
+}
+.line-quantity {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
 }
 .sheet-line-unit {
-  display: inline-block;
   min-width: 2rem;
-  margin-right: 0.75rem;
-  line-height: 2.65rem;
+  line-height: var(--control-height);
   font-weight: 600;
 }
-
-/*
- * Família do material: o rótulo e o ⓘ ficam acima do select, como nos outros campos. O exemplo fica embaixo, fora do
- * fluxo, para o select continuar alinhado pela base com os vizinhos; a folga entre as linhas abre espaço para ele.
- */
-.catalog-panel form:has(.family-field) {
-  row-gap: 1.6rem;
+@media (min-width: 72rem) {
+  .item-line {
+    --line-columns: 9rem minmax(0, 1fr) 10.5rem 3.5rem 6.5rem;
+  }
+  .input-line {
+    --line-columns: minmax(0, 1fr) 7.5rem 27rem 10rem 6.5rem;
+  }
+  .sheet-lines-head,
+  .sheet-editor fieldset.sheet-line {
+    display: grid;
+    grid-template-columns: var(--line-columns);
+    align-items: start;
+    gap: 0.35rem 0.75rem;
+  }
+  .sheet-lines-head {
+    padding-block-end: 0.35rem;
+    border-block-end: 1px solid var(--edge);
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .sheet-editor fieldset.sheet-line {
+    padding-block: 0.45rem;
+  }
+  /* O nome da linha e o dos campos continuam no leitor de tela; à vista ficam os títulos das colunas. */
+  .sheet-line > legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sheet-line > :is(label, .entry-field, .line-quantity) label:not(.cycle-fields label),
+  .sheet-line > label {
+    gap: 0;
+    font-size: 0;
+  }
+  .sheet-line :is(.entry-field, .item-search, .item-search label, select),
+  .item-line input {
+    width: 100%;
+  }
+  .sheet-line .line-quantity .entry-field {
+    width: 9rem;
+  }
+  .sheet-line .line-quantity {
+    align-items: flex-start;
+  }
+  /* O cadastro do item que falta fica ao lado da busca, e a linha tem a altura de um campo. */
+  .item-line .item-search {
+    grid-template-columns: minmax(0, 1fr) 11.25rem;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+  /* O rendimento inteiro numa linha: "1 PL rende 49 peças, sai de 2 em 2 PL"; a conta vai para a de baixo. */
+  .sheet-line .cycle-fields {
+    gap: 0 0.45rem;
+    align-items: center;
+  }
+  .sheet-line .cycle-fields label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .sheet-line .cycle-fields label input[inputmode] {
+    width: 4.25rem;
+    padding-inline: 0.5rem;
+  }
+  .sheet-line .cycle-fields > strong {
+    flex-basis: 100%;
+    line-height: 1.6;
+  }
+  .sheet-line > .sheet-line-unit {
+    grid-column: 4;
+  }
+  .sheet-line > .sheet-line-remove {
+    grid-column: 5;
+    grid-row: 1;
+  }
+  .sheet-line > :is(p, .route-editor) {
+    grid-column: 1 / -1;
+  }
+  .sheet-line .search-results {
+    inset-block-start: calc(var(--control-height) + 0.2rem);
+  }
 }
+
+/* Família do material: o rótulo e o ⓘ ficam acima do select, como nos outros campos, e o exemplo, embaixo. */
 .family-field {
   position: relative;
   display: inline-grid;
@@ -60,18 +221,15 @@
   margin: 0;
 }
 .family-field small {
-  position: absolute;
-  top: calc(100% + 0.2rem);
-  left: 0.5rem;
   color: var(--muted);
-  font-size: 0.8rem;
-  white-space: nowrap;
+  font-size: 0.8125rem;
 }
 /* O balão se ancora no campo inteiro, e não no ⓘ, para caber na tela estreita. */
 .info-tip {
   display: inline-flex;
 }
 .info-tip button {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 1.15rem;
@@ -82,10 +240,16 @@
   border-radius: 50%;
   color: var(--muted);
   background: transparent;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1;
   cursor: help;
+}
+/* O ⓘ é pequeno à vista; a área de toque passa dele. */
+.info-tip button::after {
+  content: "";
+  position: absolute;
+  inset: -0.8rem;
 }
 .info-tip [role="tooltip"] {
   position: absolute;
@@ -107,12 +271,12 @@
   visibility: visible;
 }
 /* Os roteiros da mesma peça lado a lado na conversão para as fichas das peças (composição, 4.7). */
-.route-choices {
+fieldset.route-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 0.6rem;
 }
-.route-choices label {
+fieldset.route-choices label {
   display: block;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -126,6 +290,9 @@
  * bloco próprio. O que a etapa grava e o setor não tem fica em "Fora do setor".
  */
 .route-preview fieldset.route-step {
+  margin: 0;
+  padding-block: 1.25rem;
+  border-block-start: 1px solid var(--edge);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -138,6 +305,10 @@
 .route-step > legend button {
   overflow-wrap: anywhere;
   text-align: left;
+}
+.route-choices label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .route-editor > .row {
   margin-block: 0.5rem 0.75rem;
@@ -163,9 +334,12 @@
 }
 .route-step details {
   margin: 0;
-  padding: 0.85rem 1rem;
+  padding: 0.35rem 1rem 0.85rem;
   border: 1px solid var(--edge);
   border-radius: 0.3rem;
+}
+.route-step details > summary {
+  padding-block: 0.5rem;
 }
 .route-step details > * + * {
   margin-top: 0.75rem;
@@ -250,10 +424,6 @@
   align-items: center;
   gap: 0.75rem;
 }
-.step-outside li button {
-  min-height: 2.1rem;
-  padding-block: 0.2rem;
-}
 .step-outside p {
   font-size: 0.85rem;
 }
@@ -273,9 +443,6 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.35rem 0.6rem;
-}
-fieldset > .cycle-fields {
-  margin-block: 0.35rem 0.65rem;
 }
 .cycle-fields label {
   margin: 0;
@@ -299,10 +466,4 @@ fieldset > .cycle-fields {
   border-inline-start: 3px solid var(--danger);
   padding-inline-start: 0.75rem;
   color: var(--alert);
-}
-
-/* Itens cadastrados: o item fora de uso fica apagado ao lado dos ativos. */
-.catalog-inactive {
-  opacity: 0.6;
-  font-style: italic;
 }

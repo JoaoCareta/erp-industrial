@@ -3,8 +3,10 @@ import type { components } from "@erp/shared/api/schema";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
+import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { stageName } from "@erp/shared/navigation/routes";
 
 type Preview = components["schemas"]["KitPreview"];
 
@@ -13,38 +15,15 @@ const list = new Intl.ListFormat("pt-BR");
 // A conta guarda os minutos com a precisão cheia; só a tela arredonda (ADR 0008).
 const minutes = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
-function Table({ head, rows }: Readonly<{ head: [string, string]; rows: [string, string][] }>) {
-  return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>{head[0]}</th>
-            <th>{head[1]}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([name, value]) => (
-            <tr key={name}>
-              <td>{name}</td>
-              <td>{value}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 function Calculated({ preview }: Readonly<{ preview: Preview }>) {
-  const materials = preview.materials.map((m): [string, string] => [
-    m.code + " · " + m.name,
-    displayQuantity(m.perKit, m.unitCode),
-  ]);
-  const stages = Object.entries(preview.stageMinutes).map(([step, time]): [string, string] => [
-    step,
-    minutes.format(Number(time)) + " min",
-  ]);
+  const materials = preview.materials.map((m) => ({
+    id: m.code,
+    cells: [m.code + " · " + m.name, displayQuantity(m.perKit, m.unitCode)],
+  }));
+  const stages = Object.entries(preview.stageMinutes).map(([step, time]) => ({
+    id: step,
+    cells: [stageName(step), minutes.format(Number(time)) + " min"],
+  }));
   return (
     <>
       <section className="unit-cost" aria-label="Materiais do produto (calculado)">
@@ -52,11 +31,11 @@ function Calculated({ preview }: Readonly<{ preview: Preview }>) {
         {preview.pending.length > 0 && (
           <p>Fora da conta até publicar a ficha da peça: {list.format(preview.pending)}.</p>
         )}
-        <Table head={["Material", "Por unidade"]} rows={materials} />
+        <DataTable columns={["Material", "Por unidade"]} rows={materials} />
       </section>
       <section className="unit-cost" aria-label="Minutos por etapa (calculado)">
         <h4>Minutos por etapa (calculado)</h4>
-        <Table head={["Etapa", "Minutos por unidade"]} rows={stages} />
+        <DataTable columns={["Etapa", "Minutos por unidade"]} rows={stages} />
       </section>
     </>
   );

@@ -26,17 +26,21 @@ type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean; 
 /**
  * Estado da ficha de um subproduto ou de uma peça, como o da ficha do produto: versões publicadas, versão em consulta ([V])
  * e rascunho em edição. O rascunho gravado no servidor volta ao escolher o cadastro e só é retomado sobre a versão que o
- * originou.
+ * originou. [initial]: o cadastro recém-criado, que abre com a primeira ficha em branco.
  */
-export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run: Run, model: SheetModel<E, S>) {
+export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
+  run: Run,
+  model: SheetModel<E, S>,
+  initial = "",
+) {
   const api = useApi();
   const sheets = itemSheetApi(api, model.owner);
   const canEdit = usePermission("engineering.edit");
   const sectors = useContext(SectorSteps);
-  const [item, setItem] = useState("");
-  const [sheet, setSheet] = useState<E | null>(null);
+  const [item, setItem] = useState(initial);
+  const [sheet, setSheet] = useState<E | null>(() => (initial ? model.first() : null));
   const [draft, setDraft] = useState<Draft<E> | null>(null);
-  const [versions, setVersions] = useState<number[] | null>(null);
+  const [versions, setVersions] = useState<number[] | null>(() => (initial ? [] : null));
   const [view, setView] = useState<V | null>(null);
   // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
   const [saved, setSaved] = useState<Outcome>(NO_OUTCOME);

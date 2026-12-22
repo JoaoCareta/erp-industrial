@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { toJson } from "../packages/shared/src/api/http";
 import type { Action } from "../packages/shared/src/session/PlantSession";
+import { pickSheet } from "./support/pickSheet";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const item = (id: string, code: string, name: string, more: object = {}) => ({
@@ -93,10 +94,7 @@ async function openVillage(
     return path === "products/vila/draft" ? { draft } : (reads[path] ?? []);
   });
   renderWithPlant(<EngineeringPage />, { actions, api });
-  await screen.findByRole("option", { name: "Vila" });
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText("Produto pai", { exact: true }), { target: { value: "vila" } });
-  });
+  await pickSheet("Produto", "VN2 · Vila");
   return write;
 }
 

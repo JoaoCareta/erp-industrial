@@ -1,4 +1,5 @@
 import type { components } from "@erp/shared/api/schema";
+import { stageName } from "@erp/shared/navigation/routes";
 import { editPart, toPartSheet, withPartRoute, type EditablePart } from "./part";
 import { minutesText } from "./cycle";
 import { normalizeSteps, stepMinutes, type RouteSector } from "./sheet";
@@ -47,7 +48,8 @@ export const routeText = (sheet: ProposedSheet): string =>
   normalizeSteps(sheet.steps, sheet.stageMinutes, [])
     .map((step) => {
       const perPiece = stepMinutes(step);
-      return perPiece ? step.name + " " + minutesText(perPiece) : step.name;
+      const name = stageName(step.name);
+      return perPiece ? name + " " + minutesText(perPiece) : name;
     })
     .join(" → ");
 

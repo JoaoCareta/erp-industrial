@@ -1,3 +1,4 @@
+import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Item } from "./catalog";
 import type { EditablePart } from "./part";
 import { isBundled, isPiece, type EditableSheet, type RouteStep } from "./sheet";
@@ -8,7 +9,7 @@ export type Filled = { label: string; names: string }[];
 
 const names = (items: Item[], ids: string[]) =>
   ids.flatMap((id) => items.find((i) => i.id === id)?.value.name ?? []).join(", ");
-const route = (steps: RouteStep[]) => steps.map((step) => step.name).join(", ");
+const route = (steps: RouteStep[]) => steps.map((step) => stageName(step.name)).join(", ");
 const blocks = (filled: Record<string, string>): Filled =>
   Object.entries(filled).flatMap(([label, text]) => (text ? { label, names: text } : []));
 

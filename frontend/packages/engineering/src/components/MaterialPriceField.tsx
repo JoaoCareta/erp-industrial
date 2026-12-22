@@ -6,6 +6,7 @@ import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { itemVersionsPath, materialPricePath, saveMaterialPrice } from "../api";
 import type { FormKind, Item } from "../domain/catalog";
+import { Refusable } from "./Refusable";
 
 /**
  * Preço por unidade da matéria-prima no cadastro, opcional e só para quem registra compras na fábrica inteira e vê os
@@ -50,10 +51,12 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
   const field =
     notice ||
     (shown && (
-      <label>
-        Preço por unidade (R$ por {unitCode ?? "unidade"})
-        <AmountInput value={price} onValue={typed} aria-invalid={refused} />
-      </label>
+      <Refusable missing="">
+        <label>
+          Preço por unidade (R$ por {unitCode ?? "unidade"})
+          <AmountInput value={price} onValue={typed} aria-invalid={refused} />
+        </label>
+      </Refusable>
     ));
   /**
    * Devolve o que acrescentar ao aviso do cadastro: nada sem preço, ou se o preço passou a valer ou se a compra continua

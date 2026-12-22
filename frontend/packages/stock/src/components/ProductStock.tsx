@@ -1,34 +1,37 @@
 import React from "react";
-import { displayQuantity as display } from "@erp/shared/format/quantity";
+import { kits } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { stockPaths } from "../api";
-import { STOCK_READ_ERROR, type ProductBalance, type StockItem } from "../domain/movements";
-import { RelatedItems, StockSummary } from "./StockSummary";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { stockPaths, type StockProduct } from "../api";
+import { productCells } from "../domain/balances";
+import { STOCK_READ_ERROR, type ProductBalance } from "../domain/movements";
+import { ProductOpening } from "./ProductOpening";
+import { RelatedItems, StockSummary } from "./StockSummary";
+import { useOpenedHeading } from "./useOpenedHeading";
 
-const kits = (amount: number) => display(String(amount), amount === 1 ? "unidade" : "unidades");
-
-/** Saldo do produto acabado em unidades; produtos não recebem lançamentos nesta tela. */
-export function ProductStock({ item }: Readonly<{ item: StockItem }>) {
+/** Saldo do produto acabado em unidades; o único lançamento desta tela é o inventário inicial. */
+export function ProductStock({ item, changed }: Readonly<{ item: StockProduct; changed: () => void }>) {
   const stock = useRead<ProductBalance>(useApi(), stockPaths.product(item.id));
+  const heading = useOpenedHeading();
   if (!stock.value) return <StatusLine>Consultando saldo…</StatusLine>;
   if (stock.value === "error") return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
-  const { physical, reserved, available, disputed, bundleSeparated = 0, bundleUsed = 0, subproducts } = stock.value;
+  const { disputed, bundleSeparated = 0, bundleUsed = 0, subproducts } = stock.value;
   return (
     <div className="stock-detail">
-      <StockSummary
-        item={item}
-        category="product"
-        physical={kits(physical)}
-        reserved={kits(reserved)}
-        available={kits(available)}
-      />
+      <StockSummary item={item} heading={heading} balances={productCells({ ...stock.value, opened: item.opened })} />
       {disputed > 0 && <p>{kits(disputed)} em disputa por recontagem.</p>}
       {bundleSeparated > 0 && <p>Separados para kit: {kits(bundleSeparated)}.</p>}
       {bundleUsed > 0 && <p>Usados em kits: {kits(bundleUsed)}.</p>}
       <RelatedItems category="product" items={subproducts} />
+      <ProductOpening
+        product={item}
+        changed={() => {
+          stock.refresh();
+          changed();
+        }}
+      />
     </div>
   );
 }

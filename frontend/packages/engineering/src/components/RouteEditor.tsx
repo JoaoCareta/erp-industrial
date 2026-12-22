@@ -1,4 +1,5 @@
 import React, { useContext, useMemo, useRef, useState, type ButtonHTMLAttributes } from "react";
+import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Kind } from "../domain/catalog";
 import type { Per } from "../domain/cycle";
 import { cleanText, normalizeSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
@@ -146,7 +147,7 @@ export function RouteEditor({
                 checked={has(choice)}
                 onChange={(event) => (event.target.checked ? add(choice) : uncheck(choice))}
               />
-              {choice}
+              {stageName(choice)}
             </label>
           ))}
         </div>

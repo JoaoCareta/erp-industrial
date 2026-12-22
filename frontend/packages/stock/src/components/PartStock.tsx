@@ -2,63 +2,42 @@ import React, { useState } from "react";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { formatDateTime } from "@erp/shared/format/dates";
+import { displayInteger } from "@erp/shared/format/quantity";
 import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
-import { EntryArea } from "@erp/shared/ui/EntryArea";
-import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import { movePart, stockPaths, type PartDetail, type PartEntry } from "../api";
-import { negativePartsWarning } from "@erp/shared/domain/partBalance";
+import { stockPaths, type PartDetail, type PartEntry } from "../api";
+import { partCells, pieces } from "../domain/balances";
 import { relationLabels } from "../domain/categories";
 import { STOCK_READ_ERROR } from "../domain/movements";
 import { canMovePart, canReverse, moveTitle } from "../domain/partMovements";
 import { offeredText } from "../domain/partStages";
 import { PartMovementForm } from "./PartMovementForm";
+import { ReversePart } from "./ReversePart";
+import { StockSummary } from "./StockSummary";
+import { useOpenedHeading } from "./useOpenedHeading";
 
-function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: PartEntry; done: () => void }>) {
-  const api = useApi();
-  return (
-    <EntryForm
-      command={"stock.parts.reverse:" + entry.id}
-      label="Confirmar estorno"
-      fields={[{ name: "reason", label: "Motivo do estorno", maxLength: 500 }]}
-      submit={(key, v) =>
-        movePart(api, partId, key, {
-          kind: "reversal",
-          quantity: entry.quantity,
-          reason: String(v.reason),
-          origin: entry.id,
-          stage: entry.stage ?? null,
-        })
-      }
-      done={done}
-    />
-  );
-}
-
-function Totals({ part }: Readonly<{ part: PartDetail }>) {
+/** Por que parte das livres não vai para as OS, o saldo de cada etapa e os produtos que usam a peça. */
+function PartPlaces({ part }: Readonly<{ part: PartDetail }>) {
   const [title, emptyMessage] = relationLabels.part;
-  const warning = negativePartsWarning([part]);
   const offered = offeredText(part.free, part.offered);
   return (
     <>
-      {warning && (
-        <p className="field-refusal" role="alert">
-          {warning}
-        </p>
-      )}
-      <p>
-        Produzidas nas OS {part.produced} · Inventário e ajustes {part.adjusted} · Usadas na montagem {part.assembled}
-      </p>
-      <p>
-        Em estoque {part.physical} · Reservadas {part.reserved} · Livres {part.free}
-      </p>
       {offered && <p>{offered}</p>}
-      {part.stages.map((row) => (
-        <p key={row.stage}>
-          {row.stage}: Em estoque {row.physical} · Reservadas {row.reserved} · Livres {row.free}
-        </p>
-      ))}
+      {part.stages.length > 0 && (
+        <section>
+          <h3>Paradas em cada etapa</h3>
+          <DataTable
+            label="Paradas em cada etapa"
+            columns={["Etapa", ...partCells(part).map((cell) => cell.label)]}
+            rows={part.stages.map((row) => ({
+              id: row.stage,
+              cells: [row.stage, ...partCells(row).map((cell) => cell.text)],
+            }))}
+          />
+        </section>
+      )}
       <section className="stock-relations" aria-labelledby="stock-part-uses">
         <h3 id="stock-part-uses">{title}</h3>
         {part.usedIn.length ? (
@@ -77,11 +56,52 @@ function Totals({ part }: Readonly<{ part: PartDetail }>) {
   );
 }
 
-/** Origem do saldo, onde a peça é usada e o histórico paginado; lança e estorna quem lança no estoque ou é administrador. */
+/** O histórico em colunas; [reverse] desenha o Estornar do lançamento que o servidor diz que cabe estornar. */
+function PartHistory({
+  items,
+  reverse,
+}: Readonly<{ items: PartEntry[]; reverse?: (entry: PartEntry) => React.ReactNode }>) {
+  const timeZone = useTimeZone();
+  if (!items.length) return <p>Sem movimentos para esta peça.</p>;
+  const acts = !!reverse && items.some(canReverse);
+  return (
+    <DataTable
+      label="Histórico da peça"
+      columns={[
+        "Data e hora",
+        { label: "Movimento", text: true },
+        "Quantidade",
+        { label: "Motivo", text: true },
+        { label: "Quem", text: true },
+        ...(acts ? [{ label: "Ação", text: true } as const] : []),
+      ]}
+      rows={items.map((entry) => ({
+        id: entry.id,
+        cells: [
+          entry.createdAt ? (
+            <time key="when" dateTime={entry.createdAt}>
+              {formatDateTime(entry.createdAt, timeZone)}
+            </time>
+          ) : (
+            "—"
+          ),
+          moveTitle(entry) + (entry.stage ? " · " + entry.stage : ""),
+          displayInteger(entry.quantity),
+          entry.reason,
+          entry.actorName ?? "—",
+          ...(acts ? [canReverse(entry) ? reverse(entry) : null] : []),
+        ],
+      }))}
+    />
+  );
+}
+
+/** Saldo, onde a peça é usada e o histórico paginado; lança e estorna quem lança no estoque ou é administrador. */
 export function PartStock({ partId, changed }: Readonly<{ partId: string; changed: () => void }>) {
   const canMove = canMovePart(usePlantSession().plant);
-  const timeZone = useTimeZone();
+  const heading = useOpenedHeading();
   const [cursors, setCursors] = useState<string[]>([]);
+  const [notice, setNotice] = useState({ text: "", refusal: false });
   const read = useRead<PartDetail>(useApi(), withCursor(stockPaths.part(partId), cursors.at(-1)));
   if (!read.value) return <StatusLine>Consultando saldo…</StatusLine>;
   if (read.value === "error") return <ReadError retry={read.reload} message={STOCK_READ_ERROR} />;
@@ -91,35 +111,31 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
     read.refresh();
     changed();
   };
+  const say = (text: string, refusal = false) => setNotice({ text, refusal });
   return (
     <div className="stock-detail">
-      <h2>{part.name}</h2>
-      <Totals part={part} />
-      <h3>Histórico</h3>
-      <ul>
-        {part.history.items.map((entry) => (
-          <li key={entry.id}>
-            {entry.createdAt && (
-              <>
-                <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt, timeZone)}</time> ·{" "}
-              </>
-            )}
-            {entry.actorName && entry.actorName + " · "}
-            {moveTitle(entry)} · {entry.stage && entry.stage + " · "}
-            {entry.quantity} · {entry.reason}
-            {canMove && (
-              <EntryArea open={canReverse(entry)}>
-                <details>
-                  <summary>Estornar movimento</summary>
-                  <ReverseForm partId={partId} entry={entry} done={done} />
-                </details>
-              </EntryArea>
-            )}
-          </li>
-        ))}
-      </ul>
-      <PageNav cursors={cursors} next={part.history.next} go={setCursors} />
+      <StockSummary
+        item={{ id: partId, code: part.code, name: part.name }}
+        heading={heading}
+        photo={false}
+        balances={partCells(part)}
+        origin={[
+          { label: "Produzidas nas OS", text: pieces(part.produced) },
+          { label: "Inventário e ajustes", text: pieces(part.adjusted) },
+          { label: "Usadas na montagem", text: pieces(part.assembled) },
+        ]}
+      />
+      <PartPlaces part={part} />
       {canMove && <PartMovementForm partId={partId} part={part} done={done} />}
+      <section className="stock-history">
+        <h2>Histórico</h2>
+        <StatusLine refusal={notice.refusal}>{notice.text}</StatusLine>
+        <PartHistory
+          items={part.history.items}
+          reverse={canMove ? (entry) => <ReversePart partId={partId} entry={entry} done={done} say={say} /> : undefined}
+        />
+        <PageNav cursors={cursors} next={part.history.next} go={setCursors} />
+      </section>
     </div>
   );
 }

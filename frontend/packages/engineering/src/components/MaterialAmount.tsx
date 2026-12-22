@@ -1,13 +1,11 @@
 import React from "react";
-import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import { pluralOf } from "@erp/shared/domain/plural";
-import { moneyText } from "@erp/shared/format/money";
-import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import { eachText, type Words } from "../domain/cycle";
 import { PER_CYCLE_MAX } from "../domain/sheet";
 import type { SubproductLine } from "../domain/subproduct";
-import { AmountChoice } from "./InputAmount";
+import { AmountChoice, QuantityField } from "./InputAmount";
+import { Refusable } from "./Refusable";
 
 type Props = {
   line: SubproductLine;
@@ -27,31 +25,27 @@ export function MaterialAmount({ line, unit, words, replace }: Readonly<Props>) 
     <>
       <AmountChoice yields={yields} choose={(next) => replace({ ...line, yields: next, unitsYielded: undefined })} />
       {yields ? (
-        <div className="cycle-fields">
-          <IntegerInput
-            label={`1 ${unit ?? "unidade"} rende`}
-            required
-            min={1}
-            max={PER_CYCLE_MAX}
-            value={unitsYielded}
-            onInteger={(units) => replace({ ...line, unitsYielded: units })}
-          />
-          <span>{pluralOf(unitsYielded ?? 0, ...words)}</span>
-          {unitsYielded && <strong>= {eachText(1 / unitsYielded, unit ?? "unidade", words[0])}</strong>}
-        </div>
-      ) : (
-        <>
-          <label>
-            Quantidade por unidade{" "}
-            <AmountInput
+        <Refusable missing="Informe o rendimento.">
+          <div className="cycle-fields">
+            <IntegerInput
+              label={`1 ${unit ?? "unidade"} rende`}
               required
-              places={SHEET_QUANTITY_DIGITS}
-              value={moneyText(line.perUnit, SHEET_QUANTITY_DIGITS)}
-              onValue={(perUnit) => replace({ ...line, perUnit })}
+              min={1}
+              max={PER_CYCLE_MAX}
+              value={unitsYielded}
+              onInteger={(units) => replace({ ...line, unitsYielded: units })}
             />
-          </label>
-          <span className="sheet-line-unit">{unit}</span>
-        </>
+            <span>{pluralOf(unitsYielded ?? 0, ...words)}</span>
+            {unitsYielded && <strong>= {eachText(1 / unitsYielded, unit ?? "unidade", words[0])}</strong>}
+          </div>
+        </Refusable>
+      ) : (
+        <QuantityField
+          label="Quantidade por unidade"
+          value={line.perUnit}
+          unit={unit}
+          change={(perUnit) => replace({ ...line, perUnit })}
+        />
       )}
     </>
   );

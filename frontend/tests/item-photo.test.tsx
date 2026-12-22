@@ -21,8 +21,9 @@ async function openEditor() {
     return (path === "catalog/product" ? [product] : []) as T;
   };
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
-  await within(screen.getByLabelText("Produto pai")).findByRole("option", { name: "Kit" });
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Cadastros" }).matches(":disabled")).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
+  fireEvent.change(screen.getByLabelText("Tipo"), { target: { value: "product" } });
   return save;
 }
 
@@ -39,7 +40,12 @@ test("mostra a foto, preserva ao salvar dados e remove somente por ação explí
   expect(save.mock.lastCall?.[1]).not.toHaveProperty("photo");
   select();
   await screen.findByRole("img", { name: "Foto do item" });
-  fireEvent.click(screen.getByRole("button", { name: "Remover foto" }));
+  const remove = () => fireEvent.click(screen.getByRole("button", { name: "Remover foto" }));
+  remove();
+  fireEvent.click(screen.getByRole("button", { name: "Manter foto" }));
+  expect(screen.getByRole("img", { name: "Foto do item" })).toBeTruthy();
+  remove();
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Remover foto?" })).getByText("Remover"));
   expect(screen.queryByRole("img", { name: "Foto do item" })).toBeNull();
   await submit();
   expect(save.mock.lastCall?.[1]).toMatchObject({ photo: { dataUrl: null } });
@@ -55,7 +61,7 @@ test("valida formato e tamanho e envia a nova foto junto com o cadastro", async 
   fireEvent.click(screen.getByRole("button", { name: "Descartar arquivo" }));
   expect(screen.queryByRole("alert")).toBeNull();
   upload(new File([new Uint8Array(524289)], "placa.png", { type: "image/png" }));
-  expect(screen.getByRole("alert").textContent).toContain("512");
+  expect(screen.getByRole("alert").textContent).toContain("A foto deve ter até 500 KB.");
   upload(new File(["image"], "placa.png", { type: "image/png" }));
   await screen.findByRole("img", { name: "Foto do item" });
   await act(async () => {
@@ -99,8 +105,9 @@ test("a foto salva que não carrega oferece Tentar novamente e aparece na nova c
     return (path === "catalog/product" ? [product] : []) as T;
   };
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
-  await within(screen.getByLabelText("Produto pai")).findByRole("option", { name: "Kit" });
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Cadastros" }).matches(":disabled")).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
+  fireEvent.change(screen.getByLabelText("Tipo"), { target: { value: "product" } });
   fireEvent.click(screen.getByRole("button", { name: "KIT · Kit" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Não foi possível consultar a foto.");
   expect(screen.queryByRole("img", { name: "Foto do item" })).toBeNull();

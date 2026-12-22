@@ -9,6 +9,7 @@ import {
 } from "@erp/shared/domain/decimal";
 import { minutesEach } from "@erp/shared/domain/parameters";
 import { displayInteger } from "@erp/shared/format/quantity";
+import { stageName } from "@erp/shared/navigation/routes";
 import type { Item } from "./catalog";
 import { requireTypedRoute, typedSteps } from "./typedRoute";
 
@@ -213,7 +214,7 @@ export function toSheet(editor: EditableSheet): SheetRequest {
 export function requireSectors(editor: EditableSheet) {
   const steps = editor.lines.flatMap(({ item }) => (isPiece(item) ? item.steps : []));
   const missing = [...steps, ...editor.productSteps].find((step) => !step.sectorId);
-  if (missing) throw new Error("Escolha o setor da etapa " + missing.name + ".");
+  if (missing) throw new Error("Escolha o setor da etapa " + stageName(missing.name) + ".");
 }
 
 /**

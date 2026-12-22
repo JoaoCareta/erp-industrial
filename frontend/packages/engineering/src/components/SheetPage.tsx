@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import { itemsOf, type Catalog, type FormKind, type Item } from "../domain/catalog";
+import { formLabels, itemsOf, type Catalog, type FormKind } from "../domain/catalog";
 import { filledProduct } from "../domain/filled";
 import type { EditableSheet, Snapshot } from "../domain/sheet";
 import { draftPreviewPath, versionPreviewPath } from "../api";
@@ -13,28 +13,24 @@ import { KitPreview } from "./KitPreview";
 import { PublishedSheet } from "./PublishedSheet";
 import { RemovalOutcome } from "./RemovalOutcome";
 import { RemoveVersion } from "./RemoveVersion";
+import { SheetChoice } from "./SheetChoice";
 import { SheetEditor } from "./SheetEditor";
+import { SheetHeading } from "./SheetHeading";
 import { useProductSheet } from "./useProductSheet";
 import type { Run } from "./useRun";
 
 type Props = {
   all: Catalog;
-  initialProduct: string;
-  catalog: React.ReactNode;
+  /** O produto recém-cadastrado, que abre com a primeira ficha em branco. */
+  initial: string;
   run: Run;
+  /** Cadastrar de dentro da composição, sem sair dela. */
   onCatalog: (kind: FormKind) => void;
+  /** Cadastrar o próximo produto ou kit desta tela. */
+  onNew: (kind: FormKind) => void;
   /** A ficha do kit de produtos (ADR 0028): só os kits na escolha, e só produtos que não são kit na ficha do produto. */
   bundle?: boolean;
 };
-
-const activeOptions = (items: Item[]) =>
-  items
-    .filter((i) => i.value.active)
-    .map((i) => (
-      <option key={i.id} value={i.id}>
-        {i.value.name}
-      </option>
-    ));
 
 type SheetProps = Readonly<Pick<Props, "all" | "onCatalog" | "bundle"> & { state: ReturnType<typeof useProductSheet> }>;
 type State = SheetProps["state"];
@@ -45,44 +41,47 @@ const convertible = ({ view, versions, resumable }: State) =>
   view?.version === Math.max(...(versions ?? [])) &&
   view.sheet.pieces.some((piece) => piece.steps.length > 0);
 
-/** Os botões de começar: editar ou retomar o rascunho, excluí-lo, converter o formato antigo e excluir a versão em consulta. */
+/** Os botões de começar: editar ou retomar o rascunho, excluí-lo e converter o formato antigo. */
 function StartEditing({ state, convert }: Readonly<{ state: State; convert: () => void }>) {
-  const { view } = state;
-  if (!state.canStartEditing) return null;
+  const canEdit = usePermission("engineering.edit");
+  if (!canEdit || !state.canStartEditing) return null;
   return (
     <div className="row">
       <button type="button" onClick={state.edit}>
         {state.editLabel}
       </button>
-      {state.resumable && <DiscardDraft discard={state.discard} />}
       {convertible(state) && (
         <button type="button" onClick={convert}>
           Converter para fichas de peça
         </button>
       )}
-      {view && (
-        <RemoveVersion name={view.product.value.name} version={view.version} remove={() => state.remove(view.version)}>
-          Ela sai da Engenharia, da Nova OS e de Custos, e não volta. As OS já criadas com a V{view.version} continuam
-          abrindo normalmente.
-        </RemoveVersion>
-      )}
+      {state.resumable && <DiscardDraft discard={state.discard} />}
     </div>
   );
 }
 
 /**
- * A versão consultada, com o calculado do produto que vem das fichas das peças congeladas nela; a mais recente mostra
- * também o custo do produto, como a peça e o subproduto publicados.
+ * A versão consultada: o cabeçalho com o custo e os botões de editar, a composição e o calculado do produto que vem das
+ * fichas das peças congeladas nela; a mais recente mostra também o custo do produto, como a peça e o subproduto publicados. A
+ * exclusão da versão fica no fim, longe do editar.
  */
-function PublishedKit({ product, view, latest }: Readonly<{ product: string; view: Snapshot; latest: number }>) {
+function PublishedKit({ state, view, convert }: Readonly<{ state: State; view: Snapshot; convert: () => void }>) {
+  const { product, versions } = state;
+  const latest = view.version === Math.max(...(versions ?? []));
+  const { name } = view.product.value;
   return (
     <React.Fragment key={view.version}>
+      <SheetHeading name={name} version={view.version} item={latest ? product : undefined} per="unidade">
+        <StartEditing state={state} convert={convert} />
+      </SheetHeading>
       <PublishedSheet view={view} />
       <KitPreview path={versionPreviewPath(product, view.version)}>
-        {view.version === latest && (
-          <UnitCost itemId={product} per="kit" bundle={Boolean(view.sheet.bundleLines?.length)} />
-        )}
+        {latest && <UnitCost itemId={product} per="kit" bundle={Boolean(view.sheet.bundleLines?.length)} />}
       </KitPreview>
+      <RemoveVersion name={name} version={view.version} remove={() => state.remove(view.version)}>
+        Ela sai da Engenharia, da Nova OS e de Custos, e não volta. As OS já criadas com a V{view.version} continuam
+        abrindo normalmente.
+      </RemoveVersion>
     </React.Fragment>
   );
 }
@@ -147,43 +146,36 @@ function ProductSheet({ state, all, run, onCatalog, bundle }: SheetProps & Reado
       </div>
       <RemovalOutcome outcome={state.removed} />
       {!sheet && state.saved.text && <StatusLine refusal={state.saved.refusal}>{state.saved.text}</StatusLine>}
-      {view && !sheet && <PublishedKit product={state.product} view={view} latest={Math.max(...(versions ?? []))} />}
-      {canEdit && <StartEditing state={state} convert={() => setConversion("open")} />}
       {conversion === "done" && (
         <StatusLine>Rascunhos criados: publique a ficha de cada peça e depois a do produto.</StatusLine>
+      )}
+      {view && !sheet ? (
+        <PublishedKit state={state} view={view} convert={() => setConversion("open")} />
+      ) : (
+        <StartEditing state={state} convert={() => setConversion("open")} />
       )}
       {canEdit && sheet && <Editing state={state} all={all} onCatalog={onCatalog} sheet={sheet} bundle={bundle} />}
     </>
   );
 }
 
-/** Consulta das versões publicadas e edição do rascunho da ficha do produto. */
-export function SheetPage({ all, initialProduct, catalog, run, onCatalog, bundle = false }: Readonly<Props>) {
-  const canEdit = usePermission("engineering.edit");
-  const state = useProductSheet(initialProduct, run, bundle);
+/** Consulta das versões publicadas e edição do rascunho da ficha do produto ou do kit. */
+export function SheetPage({ all, initial, run, onCatalog, onNew, bundle = false }: Readonly<Props>) {
+  const state = useProductSheet(initial, run, bundle);
   const kind = bundle ? "bundle" : "product";
   const products = itemsOf(all, kind);
   // O produto excluído em "Cadastros" com a ficha dele aberta leva a ficha junto.
   const open = products.some((i) => i.id === state.product);
   return (
     <section>
-      <h2>{bundle ? "Ficha do kit e roteiro" : "Ficha do produto e roteiro"}</h2>
-      <p>
-        {bundle
-          ? "Selecione um kit para consultar seus produtos, materiais e etapas."
-          : "Selecione um produto para consultar suas peças, materiais e etapas de fabricação."}
-      </p>
-      <div className="sheet-toolbar">
-        <label>
-          {bundle ? "Kit" : "Produto pai"}{" "}
-          <select value={state.product} onChange={(e) => state.choose(e.target.value)}>
-            <option value="">Selecione</option>
-            {activeOptions(products)}
-          </select>
-        </label>
-        {canEdit && <button onClick={() => onCatalog(kind)}>Novo</button>}
-      </div>
-      {catalog}
+      <SheetChoice
+        label={formLabels[kind]}
+        create={bundle ? "Novo kit" : "Novo produto"}
+        onNew={() => onNew(kind)}
+        items={products}
+        value={state.product}
+        choose={state.choose}
+      />
       {open && (
         <ProductSheet key={state.product} state={state} all={all} run={run} onCatalog={onCatalog} bundle={bundle} />
       )}

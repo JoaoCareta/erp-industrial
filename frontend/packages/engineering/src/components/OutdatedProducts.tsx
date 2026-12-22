@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { DataTable } from "@erp/shared/ui/DataTable";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
@@ -27,20 +28,30 @@ export function OutdatedProducts({ part, run }: Readonly<{ part: string; run: Ru
     <section className="outdated-products" aria-labelledby="outdated-products-title">
       <h3 id="outdated-products-title">Produtos desatualizados</h3>
       <p>A nova versão de cada produto usa a ficha publicada desta peça; as versões já publicadas não mudam.</p>
-      <ul>
-        {products.map((product) => (
-          <li key={product.productId}>
-            <span>
-              {product.name} · V{product.version} usa a ficha V{product.partVersion} desta peça
-            </span>{" "}
-            {canPublish && (
-              <button type="button" onClick={() => republish(product)}>
-                Publicar nova versão
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <DataTable
+        label="Produtos desatualizados"
+        columns={[
+          "Produto",
+          "Última versão",
+          "Ficha da peça usada",
+          ...(canPublish ? [{ label: "Ação", text: true } as const] : []),
+        ]}
+        rows={products.map((product) => ({
+          id: product.productId,
+          cells: [
+            product.name,
+            "V" + product.version,
+            "V" + product.partVersion,
+            ...(canPublish
+              ? [
+                  <button key="publish" type="button" className="plain" onClick={() => republish(product)}>
+                    Publicar nova versão
+                  </button>,
+                ]
+              : []),
+          ],
+        }))}
+      />
       {done && <StatusLine>{done}</StatusLine>}
     </section>
   );

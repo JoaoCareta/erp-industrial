@@ -1,8 +1,9 @@
 import React from "react";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { toJson } from "../packages/shared/src/api/http";
+import { pickSheet } from "./support/pickSheet";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 
@@ -40,10 +41,7 @@ async function openProduct(draft: unknown, actions: Action[] = ["engineering.edi
     return path === "products/kit/draft" ? { draft: open, savedAt: open && SAVED_AT } : (reads[path] ?? []);
   });
   renderWithPlant(<EngineeringPage />, { actions, api });
-  await within(screen.getByLabelText("Produto pai")).findByRole("option", { name: "Kit" });
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText("Produto pai", { exact: true }), { target: { value: "kit" } });
-  });
+  await pickSheet("Produto", "KIT · Kit");
   return { write, api };
 }
 

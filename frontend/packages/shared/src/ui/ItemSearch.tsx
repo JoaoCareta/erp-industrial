@@ -23,7 +23,7 @@ export function ItemSearch({
   items: SearchItem[];
   id: string;
   choose: (id: string) => void;
-  create: { label: string; open: () => void };
+  create?: { label: string; open: () => void };
   optional?: boolean;
 }>) {
   const selected = items.find((item) => item.id === id);
@@ -83,9 +83,11 @@ export function ItemSearch({
           {!hits.length && <span>Nenhum item encontrado</span>}
         </div>
       )}
-      <button type="button" className="text-action" onClick={create.open}>
-        {create.label}
-      </button>
+      {create && (
+        <button type="button" className="text-action" onClick={create.open}>
+          {create.label}
+        </button>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import type { SectorParameter } from "@erp/shared/domain/parameters";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import { keyed } from "@erp/shared/ui/keyed";
+import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Kind } from "../domain/catalog";
 import { perOne } from "../domain/cycle";
 import { fieldValue, withField, type FieldValue } from "../domain/sectorFields";
@@ -95,15 +96,15 @@ function MaterialInputs({ step, fields }: Readonly<{ step: RouteStep; fields: Se
         <ul>
           {keyed(consumed, (input) => input).map(({ key, item }) => (
             <li key={key}>
-              {item} <small>· consumido em {step.name}</small>
+              {item} <small>· consumido em {stageName(step.name)}</small>
             </li>
           ))}
         </ul>
       ) : (
-        <p>Nenhum insumo consumido em {step.name}.</p>
+        <p>Nenhum insumo consumido em {stageName(step.name)}.</p>
       )}
       <button type="button" onClick={() => inputs.add(step.name)}>
-        <span aria-hidden="true">+ </span>Adicionar insumo em {step.name}
+        <span aria-hidden="true">+ </span>Adicionar insumo em {stageName(step.name)}
       </button>
     </div>
   );
@@ -164,11 +165,11 @@ export function SectorFields({ sector, ...group }: Readonly<Props>) {
   const fields = sector.parameters;
   return (
     <details open onInvalidCapture={reopen}>
-      <summary>Parâmetros de {sector.name}</summary>
+      <summary>Parâmetros de {stageName(sector.name)}</summary>
       <SimpleFields {...group} fields={fields.filter((field) => field.kind !== "material")} />
       <MaterialFields {...group} fields={fields.filter((field) => field.kind === "material")} />
       {!fields.length && (
-        <p>O setor {sector.name} não tem parâmetros. Cadastre em Permissões › Gerenciar equipes › Setores.</p>
+        <p>O setor {stageName(sector.name)} não tem parâmetros. Cadastre em Permissões › Equipes e setores.</p>
       )}
     </details>
   );

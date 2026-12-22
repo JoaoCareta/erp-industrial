@@ -5,6 +5,7 @@ import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { StockPage } from "../packages/stock/src";
 import { registeredTab } from "../packages/stock/src/components/StockPage";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { ApiError } from "../packages/shared/src/api/http";
 import { checkNotNull } from "./support/checkNotNull";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 
@@ -17,6 +18,10 @@ const material = {
   canReceive: true,
   category: "raw",
   usedIn: [],
+  physical: "100",
+  reserved: "0",
+  available: "100",
+  opened: true,
 };
 const empty = {
   physical: "0",
@@ -56,9 +61,13 @@ function click(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
+/** Abre o item pela tabela de saldos. */
+const see = async (name: string) => fireEvent.click(await screen.findByRole("button", { name: "Ver " + name }));
+
+const counted = { opening: 18, physical: 18, reserved: 1, disputed: 2, available: 15, opened: true };
 const parents = [
-  { id: "quadro", code: "PA-021", name: "Quadro de rotina" },
-  { id: "prancha", code: "PA-037", name: "Prancha do alfabeto" },
+  { id: "quadro", code: "PA-021", name: "Quadro de rotina", ...counted },
+  { id: "prancha", code: "PA-037", name: "Prancha do alfabeto", ...counted },
 ];
 const chalet = { id: "chale", code: "PC-001", name: "Chalé A Branca", kind: "part" };
 const painted = {
@@ -67,7 +76,7 @@ const painted = {
   code: "SP-014",
   name: "Placa 2,5 mm branca UF",
   category: "subproduct",
-  usedIn: [chalet, ...parents.map((p) => ({ ...p, kind: "product" }))],
+  usedIn: [chalet, ...parents.map(({ id, code, name }) => ({ id, code, name, kind: "product" }))],
 };
 const photo = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -87,8 +96,9 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele �
   renderWithPlant(<StockPage materialId="branca" />, { api, actions: ["stock.read", "stock.write"] });
   await screen.findByRole("heading", { name: painted.name });
   const subTab = screen.getByRole("tab", { name: "Subprodutos", selected: true });
-  expect((screen.getByLabelText("Subproduto") as HTMLSelectElement).value).toBe("branca");
-  expect(screen.queryByRole("option", { name: /Placa MDF/ })).toBeNull();
+  // O item aberto fica no lugar da tabela, com o foco no nome dele.
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: painted.name }));
+  expect(screen.queryByRole("table", { name: "Saldos" })).toBeNull();
   expect((await screen.findByRole("img", { name: "Foto de " + painted.name })).getAttribute("src")).toBe(photo);
   const usage = screen.getByRole("region", { name: "Usado em" });
   expect(
@@ -97,24 +107,20 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele �
       .map((li) => li.textContent),
   ).toEqual(["Peça · PC-001 · Chalé A Branca", ...parents.map((p) => "Produto · " + p.code + " · " + p.name)]);
   expect(screen.getAllByText("36 PL")).toHaveLength(1);
-  expect(screen.queryByRole("option", { name: /Quadro/ })).toBeNull();
   fireEvent.keyDown(subTab, { key: "ArrowRight" });
   expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Produtos", selected: true }));
-  await screen.findByRole("option", { name: /Quadro de rotina/ });
-  enter("Produto", "quadro");
-  await screen.findByText("18 unidades");
-  expect(screen.getByText("1 unidade")).toBeTruthy();
-  expect(screen.getByText("15 unidades")).toBeTruthy();
-  expect(screen.getByText(/2 unidades em disputa/)).toBeTruthy();
+  await see("Quadro de rotina");
+  await screen.findByText(/2 unidades em disputa/);
+  expect(balances()).toEqual(["Físico 18 unidades", "Reservado 1 unidade", "Disponível 15 unidades"]);
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.queryByText("Registrar entrada")).toBeNull();
   expect(screen.queryByRole("region", { name: "Usado em" })).toBeNull();
   const inputs = screen.getByRole("region", { name: "Subprodutos utilizados" });
   expect(within(inputs).getByRole("listitem").textContent).toBe(painted.code + " · " + painted.name);
-  fireEvent.keyDown(checkNotNull(document.activeElement, "campo em foco"), { key: "Home" });
-  await screen.findByRole("option", { name: /Placa MDF/ });
-  expect(screen.queryByRole("option", { name: /branca UF/ })).toBeNull();
-  enter("Material", "mdf");
+  fireEvent.keyDown(screen.getByRole("tab", { name: "Produtos" }), { key: "Home" });
+  const list = await screen.findByRole("table", { name: "Saldos" });
+  expect(within(list).queryByText(/branca UF/)).toBeNull();
+  await see("Placa MDF");
   const outputs = await screen.findByRole("region", { name: "Usado em" });
   expect(within(outputs).getByRole("listitem").textContent).toBe("Subproduto · " + painted.code + " · " + painted.name);
 });
@@ -138,8 +144,7 @@ test("o produto do kit mostra os separados para kit e os usados em kits", async 
   });
   renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
   fireEvent.click(screen.getByRole("tab", { name: "Produtos" }));
-  await screen.findByRole("option", { name: /Quadro de rotina/ });
-  enter("Produto", "quadro");
+  await see("Quadro de rotina");
   expect(await screen.findByText("Separados para kit: 20 unidades.")).toBeTruthy();
   expect(screen.getByText("Usados em kits: 1 unidade.")).toBeTruthy();
 });
@@ -176,14 +181,14 @@ test("as quatro abas funcionam mesmo quando uma categoria está vazia ou indispo
 });
 
 test("permite reler separadamente o saldo do produto e sua foto", async () => {
-  let balances = 0;
+  let balanceReads = 0;
   let photos = 0;
   const api = vi.fn(async (path: string) => {
     if (path === "stock/materials") return [];
     if (path === "stock/parts") return [];
     if (path === "stock/products") return parents;
     if (path === "stock/products/quadro") {
-      if (++balances === 1) throw Error("Saldo indisponível");
+      if (++balanceReads === 1) throw Error("Saldo indisponível");
       return { physical: 4, reserved: 0, available: 4, disputed: 0, subproducts: [] };
     }
     if (++photos === 1) throw Error("Foto indisponível");
@@ -196,15 +201,14 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
   const products = screen.getByRole("tab", { name: "Produtos", selected: true });
   fireEvent.keyDown(products, { key: "Tab" });
   fireEvent.click(products);
-  await screen.findByRole("option", { name: /Quadro de rotina/ });
-  enter("Produto", "quadro");
+  await see("Quadro de rotina");
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   fireEvent.click(await screen.findByRole("button", { name: "Recarregar foto" }));
   await screen.findByRole("img", { name: "Foto de Quadro de rotina" });
-  expect(screen.getAllByText("4 unidades")).toHaveLength(2);
+  expect(balances()).toEqual(["Físico 4 unidades", "Reservado 0 unidades", "Disponível 4 unidades"]);
   expect(screen.queryByText(/em disputa/)).toBeNull();
   expect(screen.getByText("Nenhum subproduto vinculado a este produto nas fichas vigentes.")).toBeTruthy();
-  expect(balances).toBe(2);
+  expect(balanceReads).toBe(2);
   expect(photos).toBe(2);
 });
 
@@ -363,9 +367,10 @@ test("encerramento identifica a OS e a quantidade liberada no extrato", async ()
         },
   );
   await openStock();
-  expect(await screen.findByText("OS-0012 · 18 PL liberadas")).toBeTruthy();
-  expect(screen.getByText("OS · 2 PL liberadas")).toBeTruthy();
-  expect(screen.getByText("OS-0013 · 1 PL liberada")).toBeTruthy();
+  const releases = within(await screen.findByRole("table", { name: "Reservas liberadas" }));
+  expect(releases.getByRole("row", { name: "OS-0012 18 PL" })).toBeTruthy();
+  expect(releases.getByRole("row", { name: "OS 2 PL" })).toBeTruthy();
+  expect(releases.getByRole("row", { name: "OS-0013 1 PL" })).toBeTruthy();
   // A OS aberta que recebeu peças do estoque também libera material: o título não promete só o encerramento.
   expect(screen.getByRole("heading", { name: "Reservas liberadas" })).toBeTruthy();
   expect(screen.getByText(/sobra devolvida no encerramento/).textContent).toMatch(
@@ -439,7 +444,10 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
   click("Registrar entrada");
   const entry = checkNotNull((await screen.findByRole("cell", { name: "Entrada" })).closest("tr"), "linha da entrada");
   fireEvent.click(within(entry).getByRole("button", { name: "Estornar" }));
-  click("Cancelar");
+  expect(screen.getByRole("dialog", { name: "Estornar 0,12 PL?" }).textContent).toContain(
+    "Esta quantidade sai do saldo físico e do disponível.",
+  );
+  click("Manter lançamento");
   fireEvent.click(within(entry).getByRole("button", { name: "Estornar" }));
   click("Confirmar estorno");
   expect(await screen.findByText("-0,12 PL")).toBeTruthy();
@@ -525,9 +533,9 @@ test("conflito descarta a tentativa recusada e consulta o saldo atualizado", asy
   click("Registrar inventário");
   await screen.findByText(/estoque mudou/);
   // A mensagem aparece antes de a releitura do saldo terminar: espera a releitura. A tela pode reler mais de uma vez (o
-  // "100 PL" nas três linhas já prova que releu), então a conta não é exata.
+  // "100 PL" nos saldos já prova que releu), então a conta não é exata.
   await waitFor(() => expect(reads).toBeGreaterThanOrEqual(2));
-  await waitFor(() => expect(screen.getAllByText("100 PL")).toHaveLength(3));
+  await waitFor(() => expect(balances()).toEqual(["Físico 100 PL", "Reservado 0 PL", "Disponível 100 PL"]));
 });
 
 test("o estorno recusado pela reserva mostra a frase do servidor, com ponto, sem outra frase colada", async () => {
@@ -563,7 +571,8 @@ test("consulta sem concessão de escrita preserva casas decimais e ignora leitur
     ["stock.read"],
   );
   await openStock();
-  enter("Material", "outro");
+  click("Voltar à lista");
+  await see("Outro");
   await screen.findByText("999.999.999.999,999999 PL");
   await act(async () => release(empty));
   expect(screen.getByText("999.999.999.999,999999 PL")).toBeTruthy();
@@ -621,9 +630,11 @@ test("uma resposta antiga de abertura preserva o reenvio pendente de uma entrada
     fireEvent.submit(form);
   });
   expect(openingCalls).toBe(1);
-  enter("Material", "outro");
+  click("Voltar à lista");
+  await see("Outro");
   await waitFor(() => expect(readOtherMaterial).toHaveBeenCalledOnce());
-  enter("Material", material.id);
+  click("Voltar à lista");
+  await see(material.name);
   await screen.findByLabelText("Quantidade de entrada");
   await act(async () => failRead());
   enter("Quantidade de entrada", "12");
@@ -647,8 +658,7 @@ test("erro de consulta permite nova tentativa e trata lista vazia ou material in
     return ++balanceReads === 1 ? new Response("", { status: 500 }) : balance;
   });
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
-  await screen.findByRole("option", { name: "MDF · Placa MDF" });
-  enter("Material", material.id);
+  await see(material.name);
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   await screen.findByText("Novas entradas indisponíveis para este material.");
   expect(screen.getByRole("button", { name: "Estornar" })).toBeTruthy();
@@ -681,8 +691,7 @@ function portal(handler: (path: string, init: RequestInit) => unknown, actions =
 
 async function openStock() {
   fireEvent.click(await screen.findByRole("button", { name: "Estoque" }));
-  await screen.findByRole("option", { name: "MDF · Placa MDF" });
-  fireEvent.change(screen.getByLabelText("Material"), { target: { value: material.id } });
+  await see(material.name);
 }
 
 test("UI-EST abrir 100 placas atualiza os saldos e o extrato do material", async () => {
@@ -702,8 +711,7 @@ test("UI-EST abrir 100 placas atualiza os saldos e o extrato do material", async
   const ledger = await screen.findByRole("table", { name: "Extrato de movimentos" });
   expect(within(ledger).getAllByRole("row")).toHaveLength(2);
   expect(within(ledger).getByText("100 PL")).toBeTruthy();
-  expect(screen.getAllByText("100 PL")).toHaveLength(3);
-  expect(screen.getByText("0 PL")).toBeTruthy();
+  expect(balances()).toEqual(["Físico 100 PL", "Reservado 0 PL", "Disponível 100 PL"]);
   expect(screen.queryByRole("button", { name: "Registrar inventário" })).toBeNull();
   expect(put).toHaveBeenCalledTimes(1);
 });
@@ -760,8 +768,8 @@ test("o item recém-cadastrado abre na aba da sua categoria", () => {
 });
 
 /** Cada saldo do card como `rótulo valor`, na ordem da tela. */
-const balances = () =>
-  [...screen.getByLabelText("Saldos do item").querySelectorAll("dt")].map(
+const balances = (list = "Saldos do item") =>
+  [...screen.getByLabelText(list).querySelectorAll("dt")].map(
     (term) => term.textContent + " " + term.nextElementSibling?.textContent,
   );
 
@@ -783,7 +791,7 @@ test("o preço em uso de Compras aparece só para leitura a quem vê os custos d
   shown = { ...balance, showsCosts: true, priceInUse: null, stockValue: null };
   view = open();
   await screen.findByText("Preço em uso: sem preço. O preço muda em Compras.");
-  expect(balances().slice(3)).toEqual(["Preço por PL —", "Preço total —"]);
+  expect(balances().slice(3)).toEqual(["Preço por PL —", "Valor em estoque —"]);
   view.unmount();
   shown = {
     ...balance,
@@ -793,7 +801,7 @@ test("o preço em uso de Compras aparece só para leitura a quem vê os custos d
   };
   open();
   await screen.findByText("Preço em uso: R$ 35,90 por PL · digitado em 07/12/2026. O preço muda em Compras.");
-  expect(balances().slice(3)).toEqual(["Preço por PL R$\u00a035,90", "Preço total R$\u00a03.590,00"]);
+  expect(balances().slice(3)).toEqual(["Preço por PL R$\u00a035,90", "Valor em estoque R$\u00a03.590,00"]);
   expect(screen.queryByLabelText(/Preço por unidade|Custo unitário/)).toBeNull();
   expect(screen.queryByRole("button", { name: /Salvar (custo|preço)/ })).toBeNull();
 });
@@ -878,11 +886,20 @@ async function openChale(api: ReturnType<typeof partsApi>, actions: Action[]) {
   renderWithPlant(<StockPage />, { api, actions });
   fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
-  await screen.findByText(/Produzidas nas OS 300/);
+  await screen.findByText("300 peças");
 }
 
+/** Estorna o lançamento da [line] do histórico, com o motivo na janela. */
+async function reverse(line: HTMLElement, reason: string) {
+  fireEvent.click(within(line).getByRole("button", { name: "Estornar" }));
+  enter("Motivo do estorno", reason);
+  await act(async () => click("Confirmar estorno"));
+}
+const move = (name: RegExp) =>
+  within(screen.getByRole("table", { name: "Histórico da peça" })).getByRole("row", { name });
+
 const cellsOf = (label: string) =>
-  within(checkNotNull(screen.getByRole("cell", { name: label }).closest("tr"), "linha de " + label))
+  within(checkNotNull(screen.getByRole("button", { name: "Ver " + label }).closest("tr"), "linha de " + label))
     .getAllByRole("cell")
     .map((cell) => cell.textContent);
 
@@ -922,27 +939,29 @@ const optionsOf = (label: string) =>
 test("aba Peças filtra pelo produto e mostra em estoque, reservadas e livres", async () => {
   renderWithPlant(<StockPage />, { api: partsApi(), actions: ["stock.read"] });
   fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
-  const row = (await screen.findByRole("row", { name: /Chalé A Branca/ })) as HTMLElement;
-  expect(
-    within(row)
-      .getAllByRole("cell")
-      .map((cell) => cell.textContent),
-  ).toEqual(["Chalé A Branca", "120", "20", "100", "Ver"]);
-  expect(screen.getByRole("columnheader", { name: "Ações" })).toBeTruthy();
+  await screen.findByRole("row", { name: /Chalé A Branca/ });
+  expect(cellsOf("Chalé A Branca")).toEqual(["P-1Chalé A Branca", "120 peças", "20 peças", "100 peças"]);
   expect(screen.getByRole("row", { name: /Roda/ })).toBeTruthy();
   enter("Produto", "vila2");
   expect(screen.getByRole("row", { name: /Casinha Branca/ })).toBeTruthy();
   expect(screen.queryByRole("row", { name: /Roda/ })).toBeNull();
   click("Ver Chalé A Branca");
-  await screen.findByText(/Produzidas nas OS 300 · Inventário e ajustes 20 · Usadas na montagem 200/);
-  expect(screen.getByRole("row", { name: /Chalé A Branca/ }).getAttribute("aria-current")).toBe("true");
-  expect(screen.getByRole("row", { name: /Casinha Branca/ }).getAttribute("aria-current")).toBeNull();
-  expect(screen.getByText(/Em estoque 120 · Reservadas 20 · Livres 100/)).toBeTruthy();
+  await screen.findByText("300 peças");
+  expect(balances("Origem do saldo")).toEqual([
+    "Produzidas nas OS 300 peças",
+    "Inventário e ajustes 20 peças",
+    "Usadas na montagem 200 peças",
+  ]);
+  expect(balances()).toEqual(["Em estoque 120 peças", "Reservadas 20 peças", "Livres 100 peças"]);
   expect(screen.getByRole("heading", { name: "Usada em" })).toBeTruthy();
   expect(screen.getByText("Vila Natalina 1 (2 por unidade)")).toBeTruthy();
-  expect(screen.getByText(/Inventário inicial · 20 · Contagem de 05\/12/)).toBeTruthy();
+  expect(move(/Inventário inicial 20 Contagem de 05\/12/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
-  expect(screen.queryByText("Estornar movimento")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
+  // Na volta, o filtro continua e o foco está na peça que estava aberta.
+  click("Voltar à lista");
+  expect(screen.queryByRole("row", { name: /Roda/ })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ver Chalé A Branca" }));
 });
 
 test("a peça com saldo negativo traz o aviso na lista e no detalhe", async () => {
@@ -953,8 +972,8 @@ test("a peça com saldo negativo traz o aviso na lista e no detalhe", async () =
   const warning = "Saldo negativo em Chalé A Branca. Confira as conferências, as separações e as perdas.";
   expect((await screen.findByRole("alert")).textContent).toBe(warning);
   click("Ver Chalé A Branca");
-  await screen.findByText(/Produzidas nas OS 300/);
-  expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([warning, warning]);
+  await screen.findByText("300 peças");
+  expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["Estoque negativo"]);
 });
 
 test("as livres concluídas no lote de uma OS aberta dizem que entram na oferta quando ela for encerrada", async () => {
@@ -976,11 +995,8 @@ test("administrador e responsável do estoque lançam peças; quem só consulta 
   enter("Quantidade de peças", "20");
   enter("Motivo", "Contagem");
   await act(async () => click("Lançar movimento"));
-  expect(screen.getAllByText("Estornar movimento")).toHaveLength(2);
-  const line = within(screen.getByText(/Quebra no corte/).closest("li") as HTMLElement);
-  line.getByText("Estornar movimento").click();
-  fireEvent.change(line.getByLabelText("Motivo do estorno"), { target: { value: "Contagem errada" } });
-  await act(async () => fireEvent.click(line.getByRole("button", { name: "Confirmar estorno" })));
+  expect(screen.getAllByRole("button", { name: "Estornar" })).toHaveLength(2);
+  await reverse(move(/Quebra no corte/), "Contagem errada");
   expect(sent.map((s) => s.path.replace(/[0-9a-f-]{36}$/, "uuid"))).toEqual([
     "stock/parts/chale/movements/uuid",
     "stock/parts/chale/movements/uuid",
@@ -992,26 +1008,19 @@ test("administrador e responsável do estoque lançam peças; quem só consulta 
   cleanup();
   await openChale(partsApi(), ["stock.read", "stock.write"]);
   expect(screen.getByRole("button", { name: "Lançar movimento" })).toBeTruthy();
-  expect(screen.getAllByText("Estornar movimento")).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Estornar" })).toHaveLength(2);
   cleanup();
   await openChale(partsApi(), ["stock.read"]);
   expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
-  expect(screen.queryByText("Estornar movimento")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Confirmar estorno" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
 });
 
 test("responsável do estoque sem administração lança e estorna peças", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
-  expect(screen.getByText(/Excedente da OS-0019 · Corte · 3 · Excedente do apontamento/)).toBeTruthy();
-  const excess = within(screen.getByText(/Excedente da OS-0019/).closest("li") as HTMLElement);
-  expect(excess.queryByText("Estornar movimento")).toBeNull();
-  const line = within(
-    screen.getByText(/Inventário inicial · Corte · 10 · Contagem do corte/).closest("li") as HTMLElement,
-  );
-  line.getByText("Estornar movimento").click();
-  fireEvent.change(line.getByLabelText("Motivo do estorno"), { target: { value: "Contagem dobrada" } });
-  await act(async () => fireEvent.click(line.getByRole("button", { name: "Confirmar estorno" })));
+  const excess = move(/Excedente da OS-0019 · Corte 3 Excedente do apontamento/);
+  expect(within(excess).queryByRole("button")).toBeNull();
+  await reverse(move(/Inventário inicial · Corte 10 Contagem do corte/), "Contagem dobrada");
   expect(sent.map((s) => s.body)).toEqual([
     { kind: "reversal", quantity: 10, reason: "Contagem dobrada", origin: corteOpening.id, stage: "Corte" },
   ]);
@@ -1021,23 +1030,36 @@ test("quem só consulta o estoque não vê o formulário de peças", async () =>
   await openChale(partsApi([], costedRows, stagedDetail), ["stock.read"]);
   expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
   expect(screen.queryByLabelText("Etapa")).toBeNull();
-  expect(screen.queryByText("Estornar movimento")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
 });
 
 test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
   renderWithPlant(<StockPage />, { api: partsApi([], costedRows, stagedDetail), actions: ["stock.read"] });
   fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
-  await screen.findByRole("cell", { name: "Chalé A Branca · Corte" });
+  await screen.findByRole("button", { name: "Ver Chalé A Branca · Corte" });
   expect(screen.getByRole("columnheader", { name: "Custo médio" })).toBeTruthy();
-  expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "R$\u00a04,00", "Ver"]);
-  expect(cellsOf("Chalé A Branca · Corte")).toEqual(["Chalé A Branca · Corte", "10", "0", "10", "R$\u00a02,50", "Ver"]);
-  expect(cellsOf("Casinha Branca")).toEqual(["Casinha Branca", "250", "40", "210", "sem custo", "Ver"]);
+  expect(cellsOf("Chalé A Branca")).toEqual([
+    "P-1Chalé A Branca",
+    "120 peças",
+    "20 peças",
+    "100 peças",
+    "R$\u00a04,00",
+  ]);
+  expect(cellsOf("Chalé A Branca · Corte")).toEqual([
+    "Chalé A Branca · Corte",
+    "10 peças",
+    "0 peças",
+    "10 peças",
+    "R$\u00a02,50",
+  ]);
+  expect(cellsOf("Casinha Branca")).toEqual(["P-2Casinha Branca", "250 peças", "40 peças", "210 peças", "sem custo"]);
   enter("Produto", "carro");
-  expect(screen.queryByRole("cell", { name: "Chalé A Branca · Corte" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Ver Chalé A Branca · Corte" })).toBeNull();
   enter("Produto", "");
   // A2-28: a sub-linha da etapa também tem "Ver", que abre o detalhe da peça com o saldo de cada etapa.
   click("Ver Chalé A Branca · Corte");
-  expect(await screen.findByText(/Corte: Em estoque 10 · Reservadas 0 · Livres 10/)).toBeTruthy();
+  const stages = within(await screen.findByRole("table", { name: "Paradas em cada etapa" }));
+  expect(stages.getByRole("row", { name: "Corte 10 peças 0 peças 10 peças" })).toBeTruthy();
 });
 
 test("inventário inicial por etapa envia etapa e custo", async () => {
@@ -1061,10 +1083,11 @@ test("inventário inicial por etapa envia etapa e custo", async () => {
 
 test("quem não vê custos não vê a coluna Custo médio nem o campo de custo", async () => {
   await openChale(partsApi([], partRows, { ...chaleDetail, stageNames: ["Corte"] }), ["stock.read", "stock.write"]);
-  expect(screen.queryByRole("columnheader", { name: "Custo médio" })).toBeNull();
-  expect(cellsOf("Chalé A Branca")).toEqual(["Chalé A Branca", "120", "20", "100", "Ver"]);
   enter("Operação", "opening");
   expect(screen.queryByLabelText("Custo unitário (R$)")).toBeNull();
+  click("Voltar à lista");
+  expect(screen.queryByRole("columnheader", { name: "Custo médio" })).toBeNull();
+  expect(cellsOf("Chalé A Branca")).toEqual(["P-1Chalé A Branca", "120 peças", "20 peças", "100 peças"]);
 });
 
 test("custo com três casas tem a 3ª cortada enquanto se digita", async () => {
@@ -1122,9 +1145,10 @@ test("histórico da peça diz quando, quem e o que o estorno desfez", async () =
   renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
   fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
-  const line = await screen.findByText(/Lançado a mais/);
-  expect(line.textContent).toMatch(/^11\/12\/2026,? 10:30 · Ana · Estorno de ajuste para mais · 3 · Lançado a mais$/);
-  expect(screen.getByText(/Quebra no corte/).textContent).toBe("Perda confirmada · 5 · Quebra no corte");
+  expect(
+    await screen.findByRole("row", { name: /^11\/12\/2026,? 10:30 Estorno de ajuste para mais 3 Lançado a mais Ana$/ }),
+  ).toBeTruthy();
+  expect(move(/^— Perda confirmada 5 Quebra no corte —$/)).toBeTruthy();
 });
 
 test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {
@@ -1143,12 +1167,12 @@ test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
-  expect(await screen.findByText(/Produzidas nas OS 300/)).toBeTruthy();
+  expect(await screen.findByText("300 peças")).toBeTruthy();
   expect([lists, details]).toEqual([2, 2]);
 });
 
-/** Revalidação R2CN01: o movimento estornado perde o "Estornar movimento", e a confirmação fica na linha. */
-test("o estorno de peças confirma depois que o formulário sai da linha", async () => {
+/** Revalidação R2CN01: o movimento estornado perde o "Estornar", e a confirmação fica no alto do histórico. */
+test("o estorno de peças pede o motivo e confirma depois que o botão sai da linha", async () => {
   let loss = chaleLoss;
   const api = vi.fn(async (path: string, method?: string) => {
     if (method === "PUT") loss = { ...chaleLoss, reversed: true, reversible: false };
@@ -1156,23 +1180,175 @@ test("o estorno de peças confirma depois que o formulário sai da linha", async
     if (path === "stock/parts") return partRows;
     return { ...chaleDetail, history: { items: [chaleEntry, loss], next: null } };
   });
-  renderWithPlant(<StockPage />, { api, actions: ["stock.read", "stock.write"] });
-  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
-  const line = within(checkNotNull((await screen.findByText(/Quebra no corte/)).closest("li"), "linha da perda"));
-  line.getByText("Estornar movimento").click();
-  fireEvent.change(line.getByLabelText("Motivo do estorno"), { target: { value: "Contagem errada" } });
-  await act(async () => fireEvent.click(line.getByRole("button", { name: "Confirmar estorno" })));
-  await waitFor(() => expect(line.queryByText("Estornar movimento")).toBeNull());
-  expect(line.getByText("Registro confirmado.")).toBeTruthy();
+  await openChale(api as ReturnType<typeof partsApi>, ["stock.read", "stock.write"]);
+  fireEvent.click(within(move(/Quebra no corte/)).getByRole("button", { name: "Estornar" }));
+  const dialog = screen.getByRole("dialog", { name: "Estornar 5 peças?" });
+  expect(dialog.textContent).toContain(
+    "Perda confirmada · Quebra no corte. O saldo da peça volta ao que era antes deste lançamento.",
+  );
+  // Sem o motivo nada é enviado, e a janela diz o que falta.
+  click("Confirmar estorno");
+  expect(screen.getByText("Informe o motivo, com até 500 caracteres.")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Motivo do estorno/));
+  expect(api.mock.calls.filter(([, method]) => method === "PUT")).toHaveLength(0);
+  fireEvent.change(screen.getByLabelText(/^Motivo do estorno/), { target: { value: "Contagem errada" } });
+  expect(screen.queryByText("Informe o motivo, com até 500 caracteres.")).toBeNull();
+  await act(async () => click("Confirmar estorno"));
+  await waitFor(() => expect(within(move(/Quebra no corte/)).queryByRole("button")).toBeNull());
+  expect(screen.getByText("Estorno registrado.")).toBeTruthy();
 });
 
-/** Revalidação R3C: o ajuste já dado a uma OS não se estorna, e a linha não oferece o "Estornar movimento". */
-test("o lançamento de peças que o servidor diz não se estornar fica sem Estornar movimento", async () => {
+test("o estorno de peças recusado diz o porquê, e a resposta perdida reenvia o mesmo pedido", async () => {
+  const keys: string[] = [];
+  const answers = [new Error("rede"), new ApiError(409, "As peças já foram separadas para a OS-0012")];
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") {
+      keys.push(path);
+      throw checkNotNull(answers.shift(), "resposta");
+    }
+    if (path === "stock/materials") return [];
+    return path === "stock/parts" ? partRows : chaleDetail;
+  });
+  await openChale(api as ReturnType<typeof partsApi>, ["stock.read", "stock.write"]);
+  await reverse(move(/Quebra no corte/), "Contagem errada");
+  expect(screen.getByText("Resultado pendente. Reenvie o estorno para consultar o mesmo pedido.")).toBeTruthy();
+  await act(async () => click("Reenviar"));
+  expect(screen.getByText("Estorno recusado. As peças já foram separadas para a OS-0012.")).toBeTruthy();
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  expect(screen.queryByRole("button", { name: "Reenviar" })).toBeNull();
+});
+
+/** Revalidação R3C: o ajuste já dado a uma OS não se estorna, e a linha não oferece o "Estornar". */
+test("o lançamento de peças que o servidor diz não se estornar fica sem Estornar", async () => {
   const given = { ...chaleEntry, id: "7a1d1f0e-0000-4000-8000-000000000005", kind: "gain", reason: "Ajuste dado" };
   const detail = { ...chaleDetail, history: { items: [chaleEntry, { ...given, reversible: false }], next: null } };
   await openChale(partsApi([], partRows, detail), ["stock.read", "stock.write"]);
-  const line = within(checkNotNull(screen.getByText(/Ajuste dado/).closest("li"), "linha do ajuste"));
-  expect(line.queryByText("Estornar movimento")).toBeNull();
-  expect(screen.getAllByText("Estornar movimento")).toHaveLength(1);
+  expect(within(move(/Ajuste dado/)).queryByRole("button")).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Estornar" })).toHaveLength(1);
+});
+
+/** Item 76: a tabela geral responde "quanto tem?" sem abrir item por item. */
+test("a tabela de matéria-prima mostra o saldo de todos com a unidade, o negativo antes, e busca por código ou nome", async () => {
+  const none = { physical: "0", reserved: "0", available: "0" };
+  const items = [
+    { ...material, reserved: "18.5", available: "81.5" },
+    { ...material, id: "cola", code: "CO-1", name: "Cola branca", unitCode: "KG", ...none, opened: false },
+    { ...material, id: "zero", code: "ZE-1", name: "Tinta contada", unitCode: "GL", ...none },
+    {
+      ...material,
+      id: "fita",
+      code: "FI-1",
+      name: "Fita",
+      unitCode: "RL",
+      physical: "2",
+      available: "-1",
+      reserved: "3",
+    },
+  ];
+  const api = vi.fn(async (path: string) => (path === "stock/materials" ? items : []));
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  const table = within(await screen.findByRole("table", { name: "Saldos" }));
+  expect(table.getAllByRole("columnheader").map((head) => head.textContent)).toEqual([
+    "Material",
+    "Físico",
+    "Reservado",
+    "Disponível",
+  ]);
+  expect(table.getAllByRole("button").map((button) => button.textContent)).toEqual([
+    "Fita",
+    "Placa MDF",
+    "Cola branca",
+    "Tinta contada",
+  ]);
+  expect(cellsOf("Placa MDF")).toEqual(["MDFPlaca MDF", "100 PL", "18,5 PL", "81,5 PL"]);
+  // Sem inventário inicial não é zero; o zero contado continua zero.
+  expect(cellsOf("Cola branca")).toEqual(["CO-1Cola branca", "Sem inventário inicial", "—", "—"]);
+  expect(cellsOf("Tinta contada")).toEqual(["ZE-1Tinta contada", "0 GL", "0 GL", "0 GL"]);
+  expect(screen.getByRole("cell", { name: "-1 RL" }).className).toBe("is-short");
+  enter("Buscar por código ou nome", " co-1 ");
+  expect(table.getAllByRole("button").map((button) => button.textContent)).toEqual(["Cola branca"]);
+  enter("Buscar por código ou nome", "nada disso");
+  expect(screen.getByText("Nenhum material com esse código ou nome.")).toBeTruthy();
+});
+
+test("o item do endereço que não está na lista deixa a tabela à vista", async () => {
+  const api = vi.fn(async (path: string) => (path === "stock/materials" ? [material] : []));
+  renderWithPlant(<StockPage materialId="sumiu" />, { api, actions: ["stock.read"] });
+  expect(await screen.findByRole("table", { name: "Saldos" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Voltar à lista" })).toBeNull();
+});
+
+test("a falha da lista com um item no endereço oferece Tentar novamente e depois abre o item", async () => {
+  let reads = 0;
+  const api = vi.fn(async (path: string) => {
+    if (path !== "stock/materials") return path.endsWith("/photo") ? { dataUrl: null } : balance;
+    if (++reads === 1) throw Error("rede");
+    return [material];
+  });
+  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read"] });
+  fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+  expect(await screen.findByRole("heading", { name: "Placa MDF" })).toBeTruthy();
+});
+
+/** Item 69: o inventário inicial do produto acabado saiu de Vendas e é lançado aqui. */
+function productsApi(first: object, sent: { path: string; body: unknown }[]) {
+  let product = { ...parents[0], opening: 0, physical: 0, reserved: 0, disputed: 0, available: 0, ...first };
+  return vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") {
+      sent.push({ path: path.replace(/[0-9a-f-]{36}$/, "uuid"), body });
+      const { quantity } = body as { quantity: number };
+      const free = quantity - product.reserved;
+      product = { ...product, opening: quantity, physical: quantity, available: free, opened: true };
+      return undefined;
+    }
+    if (path === "stock/products") return [product];
+    if (path === "stock/products/quadro") return { ...product, subproducts: [] };
+    return path.endsWith("/photo") ? { dataUrl: null } : [];
+  });
+}
+async function openProduct(first: object, actions: Action[]) {
+  const sent: { path: string; body: unknown }[] = [];
+  renderWithPlant(<StockPage />, { api: productsApi(first, sent), actions });
+  fireEvent.click(screen.getByRole("tab", { name: "Produtos" }));
+  await see("Quadro de rotina");
+  await screen.findByRole("heading", { name: "Quadro de rotina" });
+  return sent;
+}
+
+test("o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo muda na tela", async () => {
+  const sent = await openProduct({ opened: false }, ["stock.read", "stock.write"]);
+  expect(balances()).toEqual(["Físico Sem inventário inicial", "Reservado —", "Disponível —"]);
+  enter("Saldo inicial (unidades)", "40");
+  await act(async () => click("Registrar inventário inicial"));
+  expect(sent).toEqual([{ path: "sales/products/quadro/opening/uuid", body: { quantity: 40 } }]);
+  await waitFor(() =>
+    expect(balances()).toEqual(["Físico 40 unidades", "Reservado 0 unidades", "Disponível 40 unidades"]),
+  );
+  expect(screen.queryByLabelText("Saldo inicial (unidades)")).toBeNull();
+  expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
+});
+
+test("o administrador corrige o inventário inicial do produto, com motivo e sem ficar abaixo do já vendido", async () => {
+  const sold = { opened: true, opening: 20, physical: 20, reserved: 12, available: 8 };
+  const sent = await openProduct(sold, ["stock.read", "admin.open"]);
+  fireEvent.click(screen.getByText("Corrigir inventário inicial"));
+  enter("Saldo inicial correto (unidades)", "10");
+  enter("Motivo da correção", "Contagem errada");
+  await act(async () => click("Corrigir inventário"));
+  expect(
+    screen.getByText(/As vendas já comprometem 12 unidades: o saldo inicial correto é de no mínimo 12\./),
+  ).toBeTruthy();
+  expect(sent).toEqual([]);
+  enter("Saldo inicial correto (unidades)", "15");
+  await act(async () => click("Corrigir inventário"));
+  expect(sent).toEqual([
+    { path: "sales/products/quadro/opening/correction", body: { quantity: 15, reason: "Contagem errada" } },
+  ]);
+});
+
+test("quem só consulta o estoque não lança nem corrige o inventário inicial do produto", async () => {
+  await openProduct({ opened: false }, ["stock.read"]);
+  expect(screen.queryByRole("button", { name: "Registrar inventário inicial" })).toBeNull();
+  expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
 });

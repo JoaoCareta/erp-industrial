@@ -1,5 +1,6 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
+import type { EntryValues } from "@erp/shared/ui/entryValues";
 import type { Balance, StockIntent } from "./domain/movements";
 
 export const stockPaths = {
@@ -24,6 +25,7 @@ export function sendStockIntent(api: ApiClient, materialId: string, unitId: stri
   );
 }
 
+export type StockProduct = components["schemas"]["InventoryListedProduct"];
 export type PartStockRow = components["schemas"]["PartStockRow"];
 export type PartDetail = components["schemas"]["PartDetail"];
 export type PartEntry = components["schemas"]["PartEntry"];
@@ -32,3 +34,11 @@ export type PartMoveBody = components["schemas"]["PartMoveInput"];
 /** PUT idempotente pela chave do pedido; devolve o saldo e o histórico atualizados da peça. */
 export const movePart = (api: ApiClient, partId: string, key: string, body: PartMoveBody) =>
   api<PartDetail>(urlPath("stock", "parts", partId, "movements", key), "PUT", body);
+
+/** O inventário inicial do produto acabado, uma vez por produto; a rota é de Vendas, dona do saldo de acabados. */
+export const registerOpening = (api: ApiClient, productId: string, id: string, quantity: unknown) =>
+  api(urlPath("sales", "products", productId, "opening", id), "PUT", { quantity });
+
+/** Só administrador: troca o inventário inicial já lançado, com motivo. */
+export const correctOpening = (api: ApiClient, productId: string, body: EntryValues) =>
+  api(urlPath("sales", "products", productId, "opening", "correction"), "PUT", body);

@@ -56,11 +56,11 @@ export function saveDraft(api: ApiClient, product: string, draft: DraftRef | nul
     : api<DraftRef>(urlPath("products", product, "drafts"), "POST", sheet);
 }
 
-/** O calculado do produto do rascunho salvo: materiais e minutos por etapa (composição, 4.8). */
 /** O calculado do produto da versão publicada, o mesmo que o rascunho mostrava, das fichas das peças congeladas. */
 export const versionPreviewPath = (product: string, version: number) =>
   urlPath("products", product, "versions", version, "preview");
 
+/** O calculado do produto do rascunho salvo: materiais e minutos por etapa (composição, 4.8). */
 export const draftPreviewPath = (product: string, draft: string) =>
   urlPath("products", product, "drafts", draft, "preview");
 
@@ -93,6 +93,9 @@ export const conversionPath = (product: string) => urlPath("products", product, 
 /** Cria o rascunho da ficha de cada peça e o do produto; nada é publicado. */
 export const convertProduct = (api: ApiClient, product: string, request: ReturnType<typeof conversionRequest>) =>
   api<{ productDraft: string; partDrafts: Record<string, string> }>(conversionPath(product), "POST", request);
+
+/** O custo calculado da última versão publicada do item, pela média ponderada. */
+export const itemCostPath = (item: string) => urlPath("costs", "items", item) + "?method=average";
 
 /** Cadastro com ficha própria que não é produto: o subproduto e a peça, com as mesmas rotas de rascunho e versões. */
 export type SheetOwner = "subproducts" | "parts";

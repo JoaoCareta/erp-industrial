@@ -1,8 +1,9 @@
 import React from "react";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { toJson } from "../packages/shared/src/api/http";
+import { pickSheet } from "./support/pickSheet";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
 
@@ -26,7 +27,7 @@ const routed = [
 ];
 const button = (name: string) => screen.getByRole("button", { name });
 const change = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.change(screen.getByLabelText(label, { exact: true, selector: "input, select" }), { target: { value } });
 
 /** Abre o Kit em edição; [pieces] são as peças da V1 publicada, e [reads] completa as leituras do servidor. */
 async function openProduct(published = true, pieces: object[] = [], more: Record<string, unknown> = {}) {
@@ -68,10 +69,7 @@ async function openProduct(published = true, pieces: object[] = [], more: Record
       return (read ?? []) as T;
     },
   });
-  await within(screen.getByLabelText("Produto pai")).findByRole("option", { name: "Kit" });
-  await act(async () => {
-    change("Produto pai", "kit");
-  });
+  await pickSheet("Produto", "KIT · Kit");
   if (published) fireEvent.click(button("Editar composição"));
   return write;
 }
@@ -88,7 +86,8 @@ test("adiciona o item ao fim da composição mista e permite trocar seu tipo no 
   expect(types().map((select) => select.value)).toEqual(["material", "material", "part"]);
   expect(screen.queryByDisplayValue("busca de peça")).toBeNull();
   fireEvent.change(types()[1], { target: { value: "part" } });
-  fireEvent.click(within(screen.getByRole("group", { name: "Peça 1" })).getByText("Remover peça"));
+  // A linha sem item escolhido sai direto, sem perguntar.
+  fireEvent.click(within(screen.getByRole("group", { name: "Peça 1" })).getByRole("button", { name: "Remover peça" }));
   expect(types().map((select) => select.value)).toEqual(["material", "part"]);
   expect(screen.getByDisplayValue("MDF · Madeira")).toBeTruthy();
   expect(write).not.toHaveBeenCalled();
@@ -116,7 +115,7 @@ test("a composição não tem destino da produção: a ficha antiga com destino 
 
 test("classifica um material já cadastrado como subproduto", async () => {
   const write = await openProduct();
-  fireEvent.click(button("Novo"));
+  fireEvent.click(button("Novo produto"));
   change("Tipo", "material");
   fireEvent.click(button("MDF · Madeira"));
   change("Tipo", "subproduct");
@@ -133,12 +132,12 @@ test("classifica um material já cadastrado como subproduto", async () => {
 test("cancelar Novo fecha o cadastro e mantém as alterações da composição", async () => {
   const write = await openProduct();
   change("Quantidade por unidade", "8");
-  fireEvent.click(button("Novo"));
+  fireEvent.click(button("Novo produto"));
   change("Código", "ACIDENTAL");
   fireEvent.click(button("Cancelar cadastro"));
   expect(screen.queryByRole("heading", { name: "Cadastros" })).toBeNull();
   expect(screen.getByDisplayValue("8")).toBeTruthy();
-  fireEvent.click(button("Novo"));
+  fireEvent.click(button("Novo produto"));
   expect(screen.getByLabelText<HTMLInputElement>("Código").value).toBe("");
   expect(write).not.toHaveBeenCalled();
 });
@@ -147,7 +146,7 @@ test("cancelar a composição volta à publicação e preserva somente o rascunh
   const write = await openProduct();
   change("Quantidade por unidade", "8");
   fireEvent.click(button("Cancelar edição"));
-  expect(screen.getByText("Madeira · 2 PL")).toBeTruthy();
+  expect(screen.getByRole("row", { name: "Madeira 2 PL" })).toBeTruthy();
   expect(write).not.toHaveBeenCalled();
   fireEvent.click(button("Editar composição"));
   expect(screen.getByDisplayValue("2")).toBeTruthy();
@@ -162,7 +161,7 @@ test("cancelar a composição volta à publicação e preserva somente o rascunh
   });
   fireEvent.click(button("Adicionar item"));
   fireEvent.click(button("Cancelar edição"));
-  expect(screen.getByText("Madeira · 2 PL")).toBeTruthy();
+  expect(screen.getByRole("row", { name: "Madeira 2 PL" })).toBeTruthy();
   fireEvent.click(button("Retomar rascunho"));
   expect(screen.getByDisplayValue("3")).toBeTruthy();
   expect(screen.queryByLabelText("Peça do produto")).toBeNull();
@@ -177,7 +176,7 @@ test("cancelar a primeira composição permite recomeçar no mesmo produto", asy
   change("Quantidade por unidade", "8");
   fireEvent.click(button("Cancelar edição"));
   expect(screen.queryByLabelText("Peça do produto")).toBeNull();
-  expect(screen.getByLabelText<HTMLSelectElement>("Produto pai").value).toBe("kit");
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Produto" }).value).toBe("KIT · Kit");
   fireEvent.click(button("Criar composição"));
   expect(screen.getByLabelText<HTMLInputElement>("Quantidade por unidade").value).toBe("1");
   expect(write).not.toHaveBeenCalled();
@@ -221,16 +220,16 @@ test("o roteiro da linha antiga oferece os setores-etapa e as digitadas; Excluir
   fireEvent.keyDown(newStep(), { key: "Enter" });
   fireEvent.change(newStep(), { target: { value: "   " } });
   fireEvent.click(piece().getByRole("button", { name: "Incluir etapa" }));
-  expect(stepNames()).toEqual(["corte", "Estampa", "Serigrafia manual"]);
+  expect(stepNames()).toEqual(["Corte", "Estampa", "Serigrafia manual"]);
   expect(card("Estampa").getByLabelText<HTMLSelectElement>("Setor").value).toBe("estampa");
   expect(card("Serigrafia manual").getByLabelText<HTMLSelectElement>("Setor").value).toBe("");
   fireEvent.click(card("Serigrafia manual").getByRole("button", { name: "Excluir etapa" }));
-  expect(stepNames()).toEqual(["corte", "Estampa"]);
+  expect(stepNames()).toEqual(["Corte", "Estampa"]);
   expect(screen.queryByText("Serigrafia manual")).toBeNull();
   fireEvent.click(piece().getByRole("checkbox", { name: "Pintura" }));
-  expect(stepNames()).toEqual(["corte", "Pintura", "Estampa"]);
+  expect(stepNames()).toEqual(["Corte", "Pintura", "Estampa"]);
   fireEvent.click(piece().getByRole("checkbox", { name: "Estampa" }));
-  expect(stepNames()).toEqual(["corte", "Pintura"]);
+  expect(stepNames()).toEqual(["Corte", "Pintura"]);
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -253,7 +252,12 @@ test("a peça nova leva só a peça e a quantidade por kit; a linha antiga sem e
   fireEvent.change(added.getByLabelText("Quantidade por unidade"), { target: { value: "3" } });
   const old = within(screen.getByRole("group", { name: "Peça 1" }));
   expect(old.getByLabelText("Nova etapa")).toBeTruthy();
-  fireEvent.click(card("corte").getByRole("button", { name: "Excluir etapa" }));
+  fireEvent.click(card("Corte").getByRole("button", { name: "Excluir etapa" }));
+  // A etapa antiga leva o tempo de corte: a janela pergunta antes.
+  fireEvent.click(button("Manter etapa"));
+  expect(old.getByLabelText("Nova etapa")).toBeTruthy();
+  fireEvent.click(card("Corte").getByRole("button", { name: "Excluir etapa" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Excluir/ }));
   expect(old.queryByLabelText("Nova etapa")).toBeNull();
   const direct = within(screen.getByRole("group", { name: "Item direto 1" }));
   expect(direct.getByLabelText<HTMLInputElement>("Item direto").value).toBe("MDF · Madeira");
@@ -355,12 +359,12 @@ test("os cartões do roteiro, empilhados, sobem e descem pelas setas ↑ e ↓, 
   const paint = button("Pintura");
   expect(paint.title).toBe("Arraste ou use as setas ↑ e ↓ do teclado para mudar a ordem");
   fireEvent.keyDown(paint, { key: "ArrowUp" });
-  expect(stepNames()).toEqual(["Pintura", "corte"]);
+  expect(stepNames()).toEqual(["Pintura", "Corte"]);
   fireEvent.keyDown(paint, { key: "ArrowDown" });
-  expect(stepNames()).toEqual(["corte", "Pintura"]);
+  expect(stepNames()).toEqual(["Corte", "Pintura"]);
   fireEvent.keyDown(paint, { key: "ArrowDown" });
   fireEvent.keyDown(paint, { key: "Enter" });
-  expect(stepNames()).toEqual(["corte", "Pintura"]);
+  expect(stepNames()).toEqual(["Corte", "Pintura"]);
 });
 
 test("a linha antiga reordena o roteiro arrastando e pelo teclado e grava o corte como tempo da etapa", async () => {
@@ -370,16 +374,16 @@ test("a linha antiga reordena o roteiro arrastando e pelo teclado e grava o cort
   toggle("Estampa");
   toggle("Estampa");
   const paint = button("Pintura"),
-    cut = button("corte");
+    cut = button("Corte");
   fireEvent.dragStart(paint, { dataTransfer: { setData: vi.fn() } });
   fireEvent.dragOver(cut);
   fireEvent.drop(cut);
   fireEvent.dragEnd(paint);
-  expect(stepNames()).toEqual(["Pintura", "corte"]);
+  expect(stepNames()).toEqual(["Pintura", "Corte"]);
   fireEvent.keyDown(paint, { key: "ArrowRight" });
   fireEvent.keyDown(cut, { key: "ArrowLeft" });
-  expect(stepNames()).toEqual(["corte", "Pintura"]);
-  expect(card("corte").getByText("Tempo de corte · Tempo · 3 min a cada 4 unidades")).toBeTruthy();
+  expect(stepNames()).toEqual(["Corte", "Pintura"]);
+  expect(card("Corte").getByText("Tempo de corte · Tempo · 3 min a cada 4 unidades")).toBeTruthy();
   expect(
     piece().getByText(
       "Ao mudar a quantidade por unidade, o tempo “a cada” se refaz; os outros tempos são por unidade: confira-os.",
@@ -406,7 +410,7 @@ test("mudar a quantidade por kit da linha antiga refaz o ciclo com as mesmas pe�
   await openProduct(true, routed.slice(0, 1));
   const cycleAt = (quantity: string) => {
     fireEvent.change(piece().getByLabelText("Quantidade por unidade"), { target: { value: quantity } });
-    return card("corte").getByText(/^Tempo de corte · Tempo/).textContent;
+    return card("Corte").getByText(/^Tempo de corte · Tempo/).textContent;
   };
   expect(cycleAt("")).toBe("Tempo de corte · Tempo · 3 min a cada 4 unidades");
   expect(cycleAt("4")).toBe("Tempo de corte · Tempo · 3 min a cada 2 unidades");
@@ -425,20 +429,23 @@ test("mudar a quantidade por kit da linha antiga refaz o ciclo com as mesmas pe�
  */
 test("a etapa sem setor pede setor e a ficha só publica com setor", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
-  expect(card("corte").getByRole("option", { name: "Escolha o setor" })).toBeTruthy();
-  const sector = () => card("corte").getByLabelText("Setor");
+  expect(card("Corte").getByRole("option", { name: "Escolha o setor" })).toBeTruthy();
+  const sector = () => card("Corte").getByLabelText("Setor");
   expect(sector().getAttribute("aria-invalid")).toBe("false");
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
   // Terceiro dia, T2-01: o pedido termina com ponto final, como toda recusa.
-  expect(card("corte").getByRole("alert").textContent).toBe("Escolha o setor da etapa corte.");
-  expect(screen.getAllByText("Escolha o setor da etapa corte.")).toHaveLength(1);
+  expect(card("Corte").getByRole("alert").textContent).toBe("Escolha o setor da etapa Corte.");
+  expect(screen.getAllByText("Escolha o setor da etapa Corte.")).toHaveLength(1);
   expect(sector().getAttribute("aria-invalid")).toBe("true");
   expect(document.activeElement).toBe(sector());
   expect(write).not.toHaveBeenCalled();
-  fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value: "estampa" } });
-  expect(card("corte").queryByRole("alert")).toBeNull();
+  fireEvent.change(card("Corte").getByLabelText("Setor"), { target: { value: "estampa" } });
+  expect(card("Corte").queryByRole("alert")).toBeNull();
+  expect(
+    card("Corte").getByText("O setor Estampa não tem parâmetros. Cadastre em Permissões › Equipes e setores."),
+  ).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
@@ -453,7 +460,7 @@ test("a etapa sem setor pede setor e a ficha só publica com setor", async () =>
 /** Dia na fábrica, R2-01: a recusa do servidor ao publicar fica ao lado dos botões, com o visual de erro, e não no topo. */
 test("a recusa ao publicar a ficha aparece ao lado dos botões", async () => {
   const write = await openProduct(true, routed.slice(0, 1));
-  fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value: "estampa" } });
+  fireEvent.change(card("Corte").getByLabelText("Setor"), { target: { value: "estampa" } });
   const message = "Publique a ficha da peça Telhado antes de publicar o produto";
   write.mockImplementation((path: string) => (path.endsWith("/publication") ? new Error(message) : undefined));
   await act(async () => {
@@ -536,7 +543,7 @@ test("o corte antigo entra nos campos que o setor tem e o parâmetro que ele nã
     [{ ...routed[0], steps: ["corte", { name: "Chapa", sectorId: "laser", parameters: old }] }],
     { "route-steps": sectors },
   );
-  expect(card("corte").getByText("Escolha o setor para ver os parâmetros da etapa.")).toBeTruthy();
+  expect(card("Corte").getByText("Escolha o setor para ver os parâmetros da etapa.")).toBeTruthy();
   const plate = () => card("Chapa");
   expect(plate().getByText("Parâmetros de Laser")).toBeTruthy();
   for (const text of [
@@ -549,13 +556,16 @@ test("o corte antigo entra nos campos que o setor tem e o parâmetro que ele nã
   ])
     expect(plate().getByText(text)).toBeTruthy();
   expect(plate().getByText(/O setor Laser não tem estes parâmetros/)).toBeTruthy();
-  for (const { name } of old) fireEvent.click(plate().getByRole("button", { name: "Remover " + name }));
+  for (const { name } of old) {
+    fireEvent.click(plate().getByRole("button", { name: "Remover " + name }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Remover " + name + "?" })).getByText("Remover"));
+  }
   expect(plate().queryByText("Fora do setor")).toBeNull();
-  const sector = (value: string) => fireEvent.change(card("corte").getByLabelText("Setor"), { target: { value } });
+  const sector = (value: string) => fireEvent.change(card("Corte").getByLabelText("Setor"), { target: { value } });
   sector("laser");
-  expect(card("corte").getByLabelText<HTMLInputElement>("Tempo de corte (min)").value).toBe("3");
-  expect(card("corte").getByLabelText<HTMLInputElement>("Tempo de corte a cada (unidades)").value).toBe("4");
-  expect(card("corte").queryByText("Fora do setor")).toBeNull();
+  expect(card("Corte").getByLabelText<HTMLInputElement>("Tempo de corte (min)").value).toBe("3");
+  expect(card("Corte").getByLabelText<HTMLInputElement>("Tempo de corte a cada (unidades)").value).toBe("4");
+  expect(card("Corte").queryByText("Fora do setor")).toBeNull();
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -718,4 +728,92 @@ test("o calculado do produto que não chega avisa que não foi possível calcula
   await openProduct(true, [], { "products/kit/versions/1/preview": new Error("sem resposta") });
   fireEvent.click(button("Cancelar edição"));
   expect(await screen.findByText("Não foi possível calcular o produto.")).toBeTruthy();
+});
+
+/** Auditoria de UI, itens 6 e 75: remover a linha preenchida pergunta antes e diz o efeito. */
+test("a linha preenchida só sai da composição depois de confirmar", async () => {
+  await openProduct();
+  const direct = () => screen.queryByRole("group", { name: "Item direto 1" });
+  fireEvent.click(button("Remover item direto"));
+  const dialog = screen.getByRole("dialog", { name: "Remover item direto?" });
+  expect(dialog.textContent).toContain(
+    "Item direto 1 sai desta ficha em edição, com a quantidade e as etapas informadas nela. A versão publicada não muda.",
+  );
+  fireEvent.click(button("Manter item direto"));
+  expect(direct()).toBeTruthy();
+  fireEvent.click(button("Remover item direto"));
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("Remover"));
+  expect(direct()).toBeNull();
+});
+
+test("cadastrar a peça que falta fecha o painel na composição, que continua como estava", async () => {
+  const write = await openProduct();
+  change("Quantidade por unidade", "8");
+  fireEvent.click(button("Adicionar item"));
+  write.mockReturnValue(undefined);
+  fireEvent.click(button("Cadastrar peça"));
+  expect(screen.queryByRole("tab", { name: "Produto" })).toBeNull();
+  change("Código", "PORTA");
+  change("Descrição", "Porta");
+  await act(async () => {
+    fireEvent.click(button("Salvar cadastro"));
+  });
+  expect(write).toHaveBeenCalledExactlyOnceWith("catalog/part", "POST", expect.objectContaining({ code: "PORTA" }));
+  expect(screen.getByText("Cadastro salvo: PORTA · Porta")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Cadastros" })).toBeNull();
+  expect(screen.getByDisplayValue("8")).toBeTruthy();
+  expect(screen.getByLabelText("Peça do produto")).toBeTruthy();
+});
+
+test.each([
+  ["12.50", /Custo total por unidade: R\$\s12,50/],
+  [null, /Custo total por unidade: Indeterminado/],
+])("o alto da ficha publicada traz o nome, a versão e o custo total (%s)", async (total, text) => {
+  const cost = { version: 1, inputs: [], stages: [], products: "0.00", materials: "0.00", labor: "0.00", missing: [] };
+  await openProduct(true, [], { "costs/items/kit?method=average": { cost: { ...cost, total } } });
+  fireEvent.click(button("Cancelar edição"));
+  const heading = screen.getByRole("heading", { name: "Kit · V1" });
+  await waitFor(() => expect(heading.parentElement?.textContent).toMatch(text));
+  expect(within(checkNotNull(heading.closest("header"), "alto da ficha")).getByRole("button").textContent).toBe(
+    "Editar composição",
+  );
+});
+
+test("as fichas são abas: trocar de aba abre a escolha do outro tipo, e as setas andam entre elas", async () => {
+  await openProduct();
+  const tab = (name: string) => screen.getByRole("tab", { name });
+  expect(tab("Produto").getAttribute("aria-selected")).toBe("true");
+  tab("Produto").focus();
+  fireEvent.keyDown(tab("Produto"), { key: "ArrowRight" });
+  expect(document.activeElement).toBe(tab("Kit"));
+  expect(screen.getByRole("tabpanel", { name: "Kit" })).toBeTruthy();
+  fireEvent.click(tab("Peça"));
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Peça" }).value).toBe("");
+  expect(screen.queryByRole("textbox", { name: "Produto" })).toBeNull();
+  fireEvent.click(tab("Produto"));
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Produto" }).value).toBe("");
+});
+
+test("a escolha da ficha busca por código ou nome, e apagar o texto não fecha a ficha em edição", async () => {
+  await openProduct();
+  const search = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Produto" });
+  for (const text of ["KIT", "kit", "it · K"]) {
+    fireEvent.change(search(), { target: { value: text } });
+    expect(button("KIT · Kit")).toBeTruthy();
+  }
+  fireEvent.change(search(), { target: { value: "carrinho" } });
+  expect(screen.getByText("Nenhum item encontrado")).toBeTruthy();
+  fireEvent.change(search(), { target: { value: "" } });
+  expect(button("Salvar rascunho")).toBeTruthy();
+  // O foco dentro da busca não desfaz o que se digita; fora dela, volta o item da ficha aberta.
+  fireEvent.blur(search(), { relatedTarget: button("KIT · Kit") });
+  expect(search().value).toBe("");
+  fireEvent.blur(search());
+  expect(search().value).toBe("KIT · Kit");
+});
+
+test("quem só consulta escolhe a ficha e não vê o botão de cadastrar outro", async () => {
+  renderWithPlant(<EngineeringPage />, { api: async <T,>() => [] as T });
+  expect(await screen.findByRole("textbox", { name: "Produto" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Novo produto" })).toBeNull();
 });

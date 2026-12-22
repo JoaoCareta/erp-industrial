@@ -2,18 +2,21 @@ import React, { useState } from "react";
 import { orderNumber } from "@erp/production";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
-import { pluralOf } from "@erp/shared/domain/plural";
 import { isCalculated, priceInUseText } from "@erp/shared/domain/priceInUse";
 import { money } from "@erp/shared/format/money";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
+import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { stockPaths } from "../api";
+import { balanceCells, type BalanceCell } from "../domain/balances";
 import { originLabels as labelsOf, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
 import { MaterialLedger } from "./MaterialLedger";
 import { StockEntry } from "./StockEntry";
 import { RelatedItems, StockSummary } from "./StockSummary";
+import { useOpenedHeading } from "./useOpenedHeading";
 import { useStockCommand } from "./useStockCommand";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
@@ -27,14 +30,14 @@ function Releases({ balance }: Readonly<{ balance: Balance }>) {
         Material que voltou ao livre: a sobra devolvida no encerramento e o que as peças do estoque poupam da reserva da
         OS.
       </p>
-      <ul>
-        {balance.releases.map((r) => (
-          <li key={r.orderId}>
-            {r.number == null ? "OS" : orderNumber(r.number)} · {display(r.quantity, balance.unitCode)}{" "}
-            {pluralOf(Number(r.quantity), "liberada", "liberadas")}
-          </li>
-        ))}
-      </ul>
+      <DataTable
+        label="Reservas liberadas"
+        columns={["OS", "Quantidade liberada"]}
+        rows={balance.releases.map((r) => ({
+          id: r.orderId,
+          cells: [r.number == null ? "OS" : orderNumber(r.number), display(r.quantity, balance.unitCode)],
+        }))}
+      />
     </section>
   );
 }
@@ -58,24 +61,47 @@ function PriceInUseLine({ balance }: Readonly<{ balance: Balance }>) {
   );
 }
 
-/** O preço por unidade e o preço total do card: só com os custos e fora do subproduto de custo calculado; "—" sem preço. */
-function summaryPrices(balance: Balance) {
-  if (!balance.showsCosts || isCalculated(balance.priceInUse)) return null;
-  const shown = (value?: string | null) => (value ? money(value) : "—");
-  return { unitCode: balance.unitCode, unit: shown(balance.priceInUse?.unitPrice), total: shown(balance.stockValue) };
+/** Os saldos do cartão; o preço por unidade e o valor do físico, só com os custos e fora do subproduto de custo calculado. */
+function summaryCells(balance: Balance): BalanceCell[] {
+  // Aqui o extrato já conta a história: o saldo zero aparece como zero, mesmo sem inventário inicial.
+  const cells = balanceCells({ ...balance, opened: true }, (amount) => display(amount, balance.unitCode));
+  if (!balance.showsCosts || isCalculated(balance.priceInUse)) return cells;
+  const shown = (label: string, value?: string | null) => ({
+    label,
+    text: value ? money(value) : "—",
+    short: value?.startsWith("-"),
+  });
+  return [
+    ...cells,
+    shown("Preço por " + balance.unitCode, balance.priceInUse?.unitPrice),
+    shown("Valor em estoque", balance.stockValue),
+  ];
 }
 
-export function MaterialStock({ material }: Readonly<{ material: StockMaterial }>) {
+type Props = { material: StockMaterial; changed: () => void };
+
+export function MaterialStock({ material, changed }: Readonly<Props>) {
   const api = useApi();
   const canWrite = useAllowed("stock.write.unit", "stock.write");
   const timeZone = useTimeZone();
+  const heading = useOpenedHeading();
   // Pilha de cursores do extrato: vazia na página mais recente.
   const [cursors, setCursors] = useState<string[]>([]);
   const after = cursors.at(-1);
   const stock = useRead<Balance>(api, withCursor(stockPaths.material(material.id), after));
   const balance = stock.value && stock.value !== "error" ? stock.value : null;
   // Um lançamento devolve a página mais recente: quem estava numa página antiga volta para ela.
-  const current = { setValue: (b: Balance) => (after ? setCursors([]) : stock.setValue(b)), refresh: stock.refresh };
+  const current = {
+    setValue: (b: Balance) => {
+      changed();
+      if (after) setCursors([]);
+      else stock.setValue(b);
+    },
+    refresh: () => {
+      changed();
+      stock.refresh();
+    },
+  };
   const { open, pending, busy, notice, source, confirm, send, clear } = useStockCommand(
     material.id,
     material.unitId,
@@ -88,31 +114,20 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
   const originLabels = labelsOf(balance.movements, formatDate);
   return (
     <div className="stock-detail">
-      <StockSummary
-        item={material}
-        category={material.category}
-        physical={display(balance.physical, balance.unitCode)}
-        reserved={display(balance.reserved, balance.unitCode)}
-        available={display(balance.available, balance.unitCode)}
-        negative={balance.available.startsWith("-")}
-        prices={summaryPrices(balance)}
-      />
+      <StockSummary item={material} heading={heading} balances={summaryCells(balance)} />
       <RelatedItems category={material.category} items={material.usedIn} />
       <PriceInUseLine balance={balance} />
       {notice && <StatusLine>{notice}</StatusLine>}
       {canWrite && (
-        <section key={open?.requestId ?? source?.requestId ?? "entry"} aria-label="Lançamentos de estoque">
+        <section key={open?.requestId ?? "entry"} aria-label="Lançamentos de estoque">
           <StockEntry
             pending={open}
-            source={source}
             busy={busy}
             canReceive={material.canReceive}
             movementCount={balance.movementCount}
             unitCode={balance.unitCode}
             originLabels={originLabels}
-            formatDate={formatDate}
             send={(operation) => void send(operation)}
-            cancel={() => confirm(null)}
             refused={clear}
           />
         </section>
@@ -126,6 +141,18 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
         reverse={canWrite ? { disabled: !!pending, choose: confirm } : undefined}
       />
       <PageNav cursors={cursors} next={balance.next} go={setCursors} />
+      {source && (
+        <ConfirmDialog
+          danger
+          title={"Estornar " + display(source.quantity, balance.unitCode) + "?"}
+          confirm="Confirmar estorno"
+          cancel="Manter lançamento"
+          onConfirm={() => void send({ kind: "reversal", sourceId: source.requestId })}
+          close={() => confirm(null)}
+        >
+          {originLabels.get(source.requestId)}. Esta quantidade sai do saldo físico e do disponível.
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

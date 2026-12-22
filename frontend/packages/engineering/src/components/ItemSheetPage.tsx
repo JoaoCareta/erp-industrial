@@ -7,17 +7,21 @@ import type { Filled } from "../domain/filled";
 import { DraftNotice } from "./DraftNotice";
 import { RemovalOutcome } from "./RemovalOutcome";
 import { RemoveVersion } from "./RemoveVersion";
+import { SheetChoice } from "./SheetChoice";
 import { SheetForm } from "./SheetForm";
+import { SheetHeading } from "./SheetHeading";
 import type { ItemSheet } from "./useItemSheet";
 
 type Props<E, S, V extends { version: number; sheet: S }> = {
-  title: string;
-  intro: string;
   label: string;
+  /** O botão que cadastra outro: "Nova peça". */
+  create: string;
+  onNew: () => void;
+  /** O nome do cadastro como foi congelado na versão em consulta. */
+  name: string;
   owners: Item[];
   per: React.ComponentProps<typeof UnitCost>["per"];
   state: ItemSheet<E, S, V>;
-  catalog: React.ReactNode;
   /** O que acontece com quem já usa a versão [version] que sai. */
   removal: (version: number) => string;
   /** A versão consultada ([ItemSheet.view]), mostrada enquanto nenhuma ficha está em edição. */
@@ -29,54 +33,53 @@ type Props<E, S, V extends { version: number; sheet: S }> = {
 };
 type Body<E, S, V extends { version: number; sheet: S }> = Pick<
   Props<E, S, V>,
-  "owners" | "per" | "state" | "published" | "filled" | "fields" | "removal"
+  "name" | "per" | "state" | "published" | "filled" | "fields" | "removal"
 >;
 
-/** Fora da edição: a confirmação da publicação e a versão consultada; a mais recente mostra o custo. */
-function ItemPublished<E, S, V extends { version: number; sheet: S }>(
-  props: Readonly<Pick<Body<E, S, V>, "per" | "state" | "published">>,
-) {
-  const { per, state, published } = props;
+/** O botão de editar a composição ou retomar o rascunho. */
+function EditButton<E, S, V extends { version: number; sheet: S }>({ state }: Readonly<Pick<Body<E, S, V>, "state">>) {
+  const canEdit = usePermission("engineering.edit");
+  if (!canEdit || !state.canStartEditing) return null;
+  return (
+    <button type="button" onClick={state.edit}>
+      {state.editLabel}
+    </button>
+  );
+}
+
+/**
+ * Fora da edição: a confirmação da publicação e a versão consultada, com o editar no alto e o excluir no fim; a mais recente
+ * mostra o custo.
+ */
+function ItemPublished<E, S, V extends { version: number; sheet: S }>(props: Readonly<Body<E, S, V>>) {
+  const { name, per, state, published, removal } = props;
   const { item, sheet, view } = state;
   if (sheet) return null;
+  const latest = view?.version === state.latest;
   return (
     <>
       {state.saved.text && <StatusLine refusal={state.saved.refusal}>{state.saved.text}</StatusLine>}
-      {view && (
+      {view ? (
         <React.Fragment key={view.version}>
+          <SheetHeading name={name} version={view.version} item={latest ? item : undefined} per={per ?? "unidade"}>
+            <EditButton state={state} />
+          </SheetHeading>
           {published}
-          {view.version === state.latest && <UnitCost itemId={item} per={per} />}
+          {latest && <UnitCost itemId={item} per={per} />}
+          <RemoveVersion name={name} version={view.version} remove={() => state.remove(view.version)}>
+            {removal(view.version)}
+          </RemoveVersion>
         </React.Fragment>
+      ) : (
+        <EditButton state={state} />
       )}
     </>
   );
 }
 
-/** Os botões da versão em consulta: editar ou retomar o rascunho e excluir a versão. */
-function ItemActions<E, S, V extends { version: number; sheet: S }>(
-  props: Readonly<Pick<Body<E, S, V>, "owners" | "state" | "removal">>,
-) {
-  const { owners, state, removal } = props;
-  const { view } = state;
-  const owner = owners.find((i) => i.id === state.item);
-  if (!state.canStartEditing) return null;
-  return (
-    <div className="row">
-      <button type="button" onClick={state.edit}>
-        {state.editLabel}
-      </button>
-      {owner && view && (
-        <RemoveVersion name={owner.value.name} version={view.version} remove={() => state.remove(view.version)}>
-          {removal(view.version)}
-        </RemoveVersion>
-      )}
-    </div>
-  );
-}
-
 /** Versões, consulta, custo calculado e edição da ficha do cadastro escolhido. */
 function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Readonly<Body<E, S, V>>) {
-  const { per, state, published, filled, fields } = props;
+  const { per, state, filled, fields } = props;
   const canEdit = usePermission("engineering.edit");
   const canPublish = usePermission("engineering.publish");
   const { item, sheet, view, draft } = state;
@@ -90,8 +93,7 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
         ))}
       </div>
       <RemovalOutcome outcome={state.removed} />
-      <ItemPublished per={per} state={state} published={published} />
-      {canEdit && <ItemActions {...props} />}
+      <ItemPublished {...props} />
       {canEdit && sheet && draft && <DraftNotice savedAt={draft.savedAt} filled={filled(draft.saved)} />}
       {canEdit && sheet && (
         <SheetForm
@@ -108,29 +110,19 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
   );
 }
 
-/** Ficha de um subproduto ou de uma peça: a escolha do cadastro, o painel de cadastros e a ficha escolhida. */
+/** Ficha de um subproduto ou de uma peça: a escolha do cadastro e a ficha escolhida. */
 export function ItemSheetPage<E, S, V extends { version: number; sheet: S }>(props: Readonly<Props<E, S, V>>) {
-  const { title, intro, label, owners, catalog, state } = props;
+  const { label, create, onNew, owners, state } = props;
   return (
     <section>
-      <h2>{title}</h2>
-      <p>{intro}</p>
-      <div className="sheet-toolbar">
-        <label>
-          {label}{" "}
-          <select value={state.item} onChange={(e) => state.choose(e.target.value)}>
-            <option value="">Selecione</option>
-            {owners
-              .filter((i) => i.value.active)
-              .map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.value.name}
-                </option>
-              ))}
-          </select>
-        </label>
-      </div>
-      {catalog}
+      <SheetChoice
+        label={label}
+        create={create}
+        onNew={onNew}
+        items={owners}
+        value={state.item}
+        choose={state.choose}
+      />
       {owners.some((i) => i.id === state.item) && <ItemSheetBody {...props} />}
     </section>
   );

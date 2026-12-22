@@ -1,25 +1,15 @@
-import React, { useState } from "react";
-import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
+import React from "react";
+import { RemoveButton } from "./RemoveButton";
 
 /** Exclui o rascunho em aberto da ficha, depois de confirmar. A versão publicada não muda. */
-export function DiscardDraft({ discard }: Readonly<{ discard: () => void }>) {
-  const [confirming, setConfirming] = useState(false);
-  return (
-    <>
-      <button type="button" onClick={() => setConfirming(true)}>
-        Excluir rascunho
-      </button>
-      {confirming && (
-        <ConfirmDialog
-          title="Excluir rascunho?"
-          confirm="Excluir"
-          cancel="Manter rascunho"
-          onConfirm={discard}
-          close={() => setConfirming(false)}
-        >
-          O rascunho salvo desta ficha será excluído de vez. As versões publicadas não mudam.
-        </ConfirmDialog>
-      )}
-    </>
-  );
-}
+export const DiscardDraft = ({ discard }: Readonly<{ discard: () => void }>) => (
+  <RemoveButton
+    label="Excluir rascunho"
+    title="Excluir rascunho?"
+    confirm="Excluir"
+    cancel="Manter rascunho"
+    remove={discard}
+  >
+    O rascunho salvo desta ficha será excluído de vez. As versões publicadas não mudam.
+  </RemoveButton>
+);
