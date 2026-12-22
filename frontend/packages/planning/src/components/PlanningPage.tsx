@@ -9,7 +9,7 @@ import type { Capacity, PublishedSheet } from "../domain/assembly";
 import { AssemblySeparation } from "./AssemblySeparation";
 import { ReplenishmentSimulator } from "./ReplenishmentSimulator";
 import { FortnightAreas } from "./FortnightAreas";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 
 type Props = { sheet?: { productId: string; version: number } };
 
@@ -65,7 +65,7 @@ function AssemblyCard({ sheet }: Readonly<Props>) {
           refusal={capacity.refusal}
         />
       )}
-      {selection && !capacity.value && <StatusLine>Consultando componentes da ficha…</StatusLine>}
+      {selection && !capacity.value && <Loading>Consultando componentes da ficha…</Loading>}
       {selection && available && (
         <AssemblySeparation
           key={selection}

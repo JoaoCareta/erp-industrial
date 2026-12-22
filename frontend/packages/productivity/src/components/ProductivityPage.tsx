@@ -6,6 +6,7 @@ import { LastAction } from "@erp/shared/ui/EntryArea";
 import { PeriodFields } from "@erp/shared/ui/PeriodFields";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { Tabs, type Tab } from "@erp/shared/ui/Tabs";
+import { Loading } from "@erp/shared/ui/Loading";
 import { productivityPaths } from "../api";
 import type { MachineBoard } from "../domain/machines";
 import { openingPeriod, type Period, type Report } from "../domain/productivity";
@@ -28,7 +29,7 @@ type ResultProps = { period: Period; report: Report | "error" | null; reload: ()
 function SectorResult({ period, report, reload }: Readonly<ResultProps>) {
   if (report === "error")
     return <ReadError retry={reload} message="Não foi possível carregar a produtividade do período." />;
-  if (!report) return <p>Consultando produtividade…</p>;
+  if (!report) return <Loading>Consultando produtividade…</Loading>;
   return <SectorTable period={period} report={report} />;
 }
 

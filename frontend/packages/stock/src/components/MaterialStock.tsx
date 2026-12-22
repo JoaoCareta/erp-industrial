@@ -19,6 +19,7 @@ import { RelatedItems, StockSummary } from "./StockSummary";
 import { useOpenedHeading } from "./useOpenedHeading";
 import { useStockCommand } from "./useStockCommand";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 
 /** O que cada OS devolveu da reserva ao livre: no encerramento ou ao receber peças do estoque, ainda aberta. */
 function Releases({ balance }: Readonly<{ balance: Balance }>) {
@@ -108,7 +109,7 @@ export function MaterialStock({ material, changed }: Readonly<Props>) {
     balance,
     current,
   );
-  if (!stock.value) return <StatusLine>Consultando saldo…</StatusLine>;
+  if (!stock.value) return <Loading>Consultando saldo…</Loading>;
   if (!balance) return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
   const formatDate = (instant: string) => formatDateTime(instant, timeZone);
   const originLabels = labelsOf(balance.movements, formatDate);

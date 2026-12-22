@@ -103,7 +103,7 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
         >
           <span aria-hidden="true">+ </span>Incluir parâmetro
         </button>
-        <button type="submit" className="ua-primary" disabled={admin.busy}>
+        <button type="submit" className="ua-primary" disabled={admin.busy} aria-busy={admin.busy}>
           Salvar parâmetros
         </button>
       </div>

@@ -8,6 +8,7 @@ import { useApi, useAllowed, useNavigate, useTimeZone } from "@erp/shared/sessio
 import { LastAction } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { Loading } from "@erp/shared/ui/Loading";
 import {
   purchasePaths,
   registerPurchase,
@@ -139,7 +140,7 @@ export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchase
   };
   if (materials.value === "error")
     return <ReadError message="Não foi possível carregar as matérias-primas." retry={materials.reload} />;
-  if (!materials.value || !history.items) return <p>Consultando compras…</p>;
+  if (!materials.value || !history.items) return <Loading>Consultando compras…</Loading>;
   const all = materials.value;
   const searched = Object.values({ ...filter, supplier }).some(Boolean);
   const unit = unitOf(all, filter.material);

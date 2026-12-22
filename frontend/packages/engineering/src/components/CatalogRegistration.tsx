@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { Loading } from "@erp/shared/ui/Loading";
 import { loadCatalog, removeItem, saveItem } from "../api";
 import type { Catalog, FormKind, Item, ItemValue, Kind, PhotoChange } from "../domain/catalog";
 import { CatalogPanel } from "./CatalogPanel";
@@ -29,7 +30,7 @@ export function CatalogRegistration({ initialKind, onSaved, onChanged, close }: 
       current = false;
     };
   }, [api, attempt]);
-  if (all === null) return <output>Carregando cadastros…</output>;
+  if (all === null) return <Loading>Carregando cadastros…</Loading>;
   if (all === "error")
     return <ReadError retry={() => setAttempt((n) => n + 1)} message="Não foi possível carregar os cadastros." />;
   // A lista de itens do painel é atualizada sem derrubar a mensagem de confirmação.

@@ -14,13 +14,14 @@ import {
   useTimeZone,
 } from "@erp/shared/session/PlantSession";
 import { DataTable, type TableColumn } from "@erp/shared/ui/DataTable";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
+import { depart } from "@erp/shared/ui/motion";
 import { Tabs, type Tab } from "@erp/shared/ui/Tabs";
 import { productionPaths } from "../api";
 import type { Correction } from "../domain/corrections";
 import { orderNumber } from "../domain/execution";
 import { keepListView, openingListView, type ListView } from "../domain/listView";
-import { lotUnit, type Order, type OrderStatus } from "../domain/order";
+import { lotUnit, progressText, type Order, type OrderStatus } from "../domain/order";
 import { ProductionError } from "./common";
 
 const tabs: Tab<OrderStatus>[] = [
@@ -76,10 +77,6 @@ function OpenCorrections() {
   );
 }
 
-/** Conferido de total; a OS na visão do setor não traz o conferido, e a coluna sai quando nenhuma traz a OS inteira. */
-const progressText = ({ checked, quantity }: Order) =>
-  checked === undefined ? "—" : integerFormat.format(checked) + " de " + integerFormat.format(quantity);
-
 function Orders({ orders }: Readonly<{ orders: Order[] }>) {
   const navigate = useNavigate();
   const timeZone = useTimeZone();
@@ -103,7 +100,10 @@ function Orders({ orders }: Readonly<{ orders: Order[] }>) {
         button.focus();
       }}
       aria-label={orderNumber(order.number) + " · " + order.productName}
-      onClick={() => navigate(routes.order(order.id))}
+      onClick={(e) => {
+        depart(order.id, e.currentTarget);
+        navigate(routes.order(order.id));
+      }}
     >
       {orderNumber(order.number)}
     </button>
@@ -130,7 +130,7 @@ function Orders({ orders }: Readonly<{ orders: Order[] }>) {
 function OrderPage({ status, search, clear }: Readonly<ListView & { clear: () => void }>) {
   const { items, nav, reload } = usePagedRead<Order>(useApi(), productionPaths.list(status, search));
   if (items === "error") return <ProductionError retry={reload} part="as ordens" />;
-  if (items === null) return <StatusLine>Carregando ordens…</StatusLine>;
+  if (items === null) return <Loading>Carregando ordens…</Loading>;
   if (items.length === 0)
     return (
       <div className="order-empty">

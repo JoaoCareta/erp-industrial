@@ -4,6 +4,7 @@ import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { goTo } from "@erp/shared/ui/goTo";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { Loading } from "@erp/shared/ui/Loading";
 import { productivityPaths } from "../api";
 import { reportCells, reportColumns, type PersonReport, type PersonRow } from "../domain/people";
 import type { Period } from "../domain/productivity";
@@ -14,7 +15,7 @@ function Entries({ items, reload }: Readonly<EntriesProps>) {
   const timeZone = useTimeZone();
   if (items === "error")
     return <ReadError retry={reload} message="Não foi possível carregar os apontamentos da pessoa." />;
-  if (!items) return <p>Consultando apontamentos…</p>;
+  if (!items) return <Loading>Consultando apontamentos…</Loading>;
   if (items.length === 0) return <p>Nenhum apontamento no período.</p>;
   const rows = items.map((report) => ({ id: report.id, cells: reportCells(report, timeZone) }));
   return <DataTable columns={reportColumns} rows={rows} />;

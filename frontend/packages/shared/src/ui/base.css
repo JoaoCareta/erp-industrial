@@ -30,6 +30,10 @@
   --warning: #ffdb63;
   --warning-panel: #413820;
   --chip: #1b384c;
+  /* Três níveis de profundidade: a raia e o bloco, o cartão, e o que flutua (janela, lista de busca); o fio de luz vem de cima. */
+  --rise-1: inset 0 1px rgb(237 244 250 / 5%);
+  --rise-2: inset 0 1px rgb(237 244 250 / 8%), 0 0.4rem 1rem -0.55rem rgb(0 0 0 / 55%);
+  --rise-3: inset 0 1px rgb(237 244 250 / 14%), 0 1.6rem 3.5rem -0.75rem rgb(0 0 0 / 80%);
   --hover: #1c3c55;
   /* Os seis tamanhos de letra do ERP: nota, apoio, texto, destaque, seção e título da tela. */
   --text-xs: 0.8125rem;
@@ -284,6 +288,7 @@ fieldset,
   border: 1px solid var(--edge);
   border-radius: 0.4rem;
   background: var(--panel);
+  box-shadow: var(--rise-2);
   --surface: var(--panel);
 }
 /* Um cartão só no primeiro nível: dentro dele, seção e grupo de campos se separam por título e espaço. */
@@ -293,6 +298,7 @@ fieldset,
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
 }
 /* O legend flutua para dentro do cartão, alinhado aos campos, em vez de cortar a borda do fieldset. */
 legend {
@@ -311,6 +317,7 @@ legend + * {
   padding: 0;
   border: 0;
   background: transparent;
+  box-shadow: none;
 }
 .entry-form > p:has(> output) {
   margin: 0.75rem 0 0;
@@ -589,13 +596,15 @@ select {
   border: 1px solid var(--control-edge);
   border-radius: 0.4rem;
   background: var(--panel);
+  box-shadow: var(--rise-3);
 }
 .unit-dialog label {
   margin: 0;
 }
 .unit-dialog::backdrop,
 .confirm-dialog::backdrop {
-  background: rgb(11 25 39 / 80%);
+  background: rgb(11 25 39 / 72%);
+  backdrop-filter: blur(5px);
 }
 .unit-dialog :is(h3, .unit-dialog-existing) {
   flex-basis: 100%;
@@ -706,6 +715,7 @@ select {
   padding: 0.4rem;
   border: 1px solid var(--control-edge);
   background: var(--field);
+  box-shadow: var(--rise-3);
 }
 .search-results button {
   width: 100%;

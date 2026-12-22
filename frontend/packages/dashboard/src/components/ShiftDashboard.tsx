@@ -7,6 +7,7 @@ import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantS
 import { PeriodFields } from "@erp/shared/ui/PeriodFields";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { RefreshButton } from "@erp/shared/ui/RefreshButton";
+import { Loading } from "@erp/shared/ui/Loading";
 import { dashboardAccess } from "../domain/access";
 import type { ShiftEvent } from "../domain/indicators";
 import { useDashboardChanges } from "../hooks/useDashboardChanges";
@@ -21,7 +22,7 @@ import "../dashboard.css";
 /** Movimentos do período, a consulta em andamento ou a falha com nova tentativa. */
 function PeriodResult({ value, reload }: Readonly<{ value: ShiftEvent[] | "error" | null; reload: () => void }>) {
   if (value === "error") return <ReadError retry={reload} message="Falha ao atualizar os movimentos do período." />;
-  if (!value) return <p>Consultando indicadores…</p>;
+  if (!value) return <Loading>Consultando indicadores…</Loading>;
   return <PeriodEvents events={value} />;
 }
 

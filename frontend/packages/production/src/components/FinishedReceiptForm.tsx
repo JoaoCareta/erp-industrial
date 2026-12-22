@@ -131,7 +131,7 @@ export function FinishedReceiptForm(props: Readonly<Props>) {
     >
       <Fields props={props} why={why ?? undefined} />
       <div className="row">
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={busy} aria-busy={busy}>
           {batch ? "Reenviar conferência" : "Confirmar entrada"}
         </button>
         {!batch && (

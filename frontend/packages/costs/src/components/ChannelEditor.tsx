@@ -103,7 +103,7 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
       <p className="price-note">{notes[setting] ?? rateNote}</p>
       {error && <p role="alert">{error}</p>}
       <div className="price-actions">
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={busy} aria-busy={busy}>
           Salvar
         </button>
         <button type="button" disabled={busy} onClick={close}>

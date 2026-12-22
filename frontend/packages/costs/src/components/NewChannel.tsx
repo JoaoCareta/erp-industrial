@@ -76,7 +76,7 @@ export function NewChannel({ id, channels, busy, add, cancel }: Readonly<Props>)
         </p>
       )}
       <div className="price-actions">
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={busy} aria-busy={busy}>
           Adicionar e habilitar
         </button>
         <button type="button" disabled={busy} onClick={cancel}>

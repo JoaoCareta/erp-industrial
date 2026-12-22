@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { openDialog } from "@erp/shared/ui/motion";
 import { blankValue, type Item, type ItemValue } from "../domain/catalog";
 import { CodeInput, TextInput } from "./TextInput";
 import { SaveFeedback, useSaveFeedback } from "./saveFeedback";
@@ -23,10 +24,7 @@ export function NewUnitDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState<ItemValue>({ ...blankValue(), dimension: dimensions[0] });
   const { feedback, saving, send, clear } = useSaveFeedback();
-  // O modo estrito roda o efeito duas vezes; abrir uma janela já aberta é erro.
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
+  useEffect(() => openDialog(ref.current), []);
   return (
     <dialog ref={ref} className="unit-dialog" aria-labelledby="unit-dialog-title" onClose={close}>
       <form
@@ -54,7 +52,7 @@ export function NewUnitDialog({
             ))}
           </select>
         </label>
-        <button type="submit" disabled={saving}>
+        <button type="submit" disabled={saving} aria-busy={saving}>
           Salvar e usar
         </button>
         <button type="button" onClick={() => ref.current?.close()}>

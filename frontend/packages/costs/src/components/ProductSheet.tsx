@@ -1,6 +1,7 @@
 import React, { useState, type ReactNode } from "react";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { Tabs } from "@erp/shared/ui/Tabs";
+import { Loading } from "@erp/shared/ui/Loading";
 import type { CostedProduct } from "../api";
 import type { Channel, PreparedSale } from "../domain/pricing";
 import { BasePrice } from "./BasePrice";
@@ -31,7 +32,7 @@ function ChannelsLoaded({
   const { read, list } = channels;
   if (read.value === "error")
     return <ReadError retry={read.reload} message="Não foi possível carregar os canais de venda." />;
-  if (!list) return <p>Consultando canais…</p>;
+  if (!list) return <Loading>Consultando canais…</Loading>;
   return channels.partial ? <VisibleChannels channels={list} /> : children(list);
 }
 

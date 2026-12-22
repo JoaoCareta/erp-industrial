@@ -3,7 +3,7 @@ import { useRead, useSnapshotExpiry } from "@erp/shared/reads/useRead";
 import { useApi, useNavigate } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { RefreshButton } from "@erp/shared/ui/RefreshButton";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 import {
   AREAS,
   AREA_ORDER,
@@ -87,7 +87,7 @@ export function FortnightAreas({ path, refresh, compact = false }: Readonly<Prop
           refusal={result.refusal}
         />
       )}
-      {result.value === null && <StatusLine>Consultando a quinzena…</StatusLine>}
+      {result.value === null && <Loading>Consultando a quinzena…</Loading>}
       {view && (
         <>
           <p className="fortnight-period">

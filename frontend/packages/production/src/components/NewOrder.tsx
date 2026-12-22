@@ -49,7 +49,13 @@ export function NewOrder({ start }: Readonly<{ start?: OrderStart }>) {
             Ficha técnica V{pending.data.version} · {integerFormat.format(pending.data.quantity)}{" "}
             {pending.unit ?? lotUnit({ quantity: pending.data.quantity })}
           </p>
-          <button className="order-action" type="button" disabled={busy} onClick={() => void send(pending)}>
+          <button
+            className="order-action"
+            type="button"
+            disabled={busy}
+            aria-busy={busy}
+            onClick={() => void send(pending)}
+          >
             {busy ? "Criando OS…" : "Reenviar criação"}
           </button>
         </section>

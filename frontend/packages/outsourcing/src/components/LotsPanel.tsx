@@ -1,5 +1,6 @@
 import React from "react";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { Loading } from "@erp/shared/ui/Loading";
 import { OPEN_LOTS, pendingText, stateLabels, type LotFilter, type LotState, type Shipment } from "../domain/lots";
 import { LotDetail } from "./LotDetail";
 import type { useLots } from "./useLots";
@@ -33,7 +34,7 @@ export function LotsPanel({ lots, refresh }: Readonly<Props>) {
   const { shipments, rows, filter, setFilter, lot, missing } = lots;
   if (shipments.items === "error")
     return <ReadError message="Não foi possível carregar os lotes." retry={shipments.reload} />;
-  if (!shipments.items) return <p>Consultando remessas…</p>;
+  if (!shipments.items) return <Loading>Consultando remessas…</Loading>;
   return (
     <>
       <div className="row pricing-fields">

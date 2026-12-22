@@ -3,6 +3,7 @@ import { counted } from "@erp/shared/domain/plural";
 import { kits } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useNavigate } from "@erp/shared/session/PlantSession";
+import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { capacityGroups, limitingText, type AssemblyCapacity } from "../domain/capacity";
 
@@ -17,7 +18,7 @@ function CapacityTable({ rows }: Readonly<{ rows: AssemblyCapacity[] }>) {
           <button key="sheet" onClick={() => navigate(routes.planningSheet(row.productId, row.version))}>
             {row.productName} · V{row.version}
           </button>,
-          kits(row.kits),
+          <LiveValue key="kits">{kits(row.kits)}</LiveValue>,
           limitingText(row.limitingParts),
         ],
       }))}

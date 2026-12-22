@@ -22,6 +22,7 @@ import {
   type StatementFilter,
 } from "../domain/statement";
 import { goTo } from "@erp/shared/ui/goTo";
+import { Loading } from "@erp/shared/ui/Loading";
 import { StatementFilters } from "./StatementFilters";
 import { StatementTable } from "./StatementTable";
 
@@ -60,7 +61,7 @@ function PartnerLots({ filter, totals, revision, open, turned }: Readonly<LotsPr
   const lots = usePagedRead<Shipment>(useApi(), outsourcingPaths.partnerLots(filter), revision, { ...byDate, turned });
   if (lots.items === "error")
     return <ReadError message={"Não foi possível carregar os lotes de " + filter.partner + "."} retry={lots.reload} />;
-  if (!lots.items) return <p>Consultando lotes…</p>;
+  if (!lots.items) return <Loading>Consultando lotes…</Loading>;
   const shown = shownLots(totals);
   return (
     <>
@@ -93,7 +94,7 @@ function Result({ filter, revision, open, choose }: Readonly<ResultProps>) {
   const { value, refusal, reload } = useRead<Statement>(useApi(), outsourcingPaths.statement(filter), revision);
   if (value === "error")
     return <ReadError message="Não foi possível carregar o resumo por terceiro." refusal={refusal} retry={reload} />;
-  if (!value) return <p>Consultando resumo…</p>;
+  if (!value) return <Loading>Consultando resumo…</Loading>;
   const empty = <p>{emptyText(filter.by)}</p>;
   if (filter.partner === "")
     return value.partners.length > 0 ? <AllPartners statement={value} choose={choose} /> : empty;

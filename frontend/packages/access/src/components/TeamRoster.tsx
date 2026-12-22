@@ -8,6 +8,7 @@ import { useNavigate, usePermission, usePlantSession, type Sector } from "@erp/s
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 import { accessPaths, type TeamMember } from "../api";
 import { initials } from "../domain/initials";
 import "../team.css";
@@ -74,7 +75,7 @@ export function TeamRoster() {
         </label>
         <ManageTeams />
       </div>
-      {value === null && <StatusLine>Carregando equipe…</StatusLine>}
+      {value === null && <Loading>Carregando equipe…</Loading>}
       {failed.length > 0 && <ReadError retry={reload} message={`Não foi possível carregar a equipe${which}.`} />}
       {teams.length > failed.length && <Members teams={teams} search={search} />}
     </>

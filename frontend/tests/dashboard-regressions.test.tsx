@@ -9,6 +9,11 @@ import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
 
+/** O texto inteiro do elemento: o valor que muda ao vivo fica num elemento dentro dele. */
+const plain = (element: Element) => (element.textContent ?? "").replace(/\s+/g, " ");
+const whole = (text: string) => (_: string, element: Element | null) =>
+  !!element && plain(element) === text && [...element.children].every((child) => plain(child) !== text);
+
 function deferred<T>() {
   let resolve!: (result: T) => void;
   const promise = new Promise<T>((done) => {
@@ -51,14 +56,14 @@ test("a resposta negada da fábrica anterior preserva o painel e os valores da f
     expect(fetch.mock.calls.some(([url]) => url.includes("/units/1/dashboard/management/sales?"))).toBe(true),
   );
   await showDashboard("2");
-  await screen.findByText("Total líquido · R$ 125,00");
+  await screen.findByText(whole("Total líquido · R$ 125,00"));
 
   await act(async () => {
     revoked.resolve(new Response(null, { status: 403 }));
   });
   expect(screen.getByRole("heading", { name: "Painel do turno" })).toBeTruthy();
   expect((screen.getByLabelText("Trocar unidade") as HTMLSelectElement).value).toBe("2");
-  expect(screen.getByText("Total líquido · R$ 125,00")).toBeTruthy();
+  expect(screen.getByText(whole("Total líquido · R$ 125,00"))).toBeTruthy();
 });
 
 test("o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior", async () => {
@@ -105,13 +110,13 @@ test("o painel usa o dia da fábrica e descarta valores e movimentos de um perí
   await act(async () => {
     fireEvent.change(start, { target: { value: "2026-11-27" } });
   });
-  expect(screen.getByText("Total líquido · R$ 320,00")).toBeTruthy();
+  expect(screen.getByText(whole("Total líquido · R$ 320,00"))).toBeTruthy();
   await act(async () => {
     oldMovements.resolve([movement("venda-antiga", "2")]);
     oldSales.resolve({ total: "80", entries: [] });
   });
-  expect(screen.getByText("Total líquido · R$ 320,00")).toBeTruthy();
-  fireEvent.click(screen.getByText("Produtos vendidos · 8 · data da venda"));
+  expect(screen.getByText(whole("Total líquido · R$ 320,00"))).toBeTruthy();
+  fireEvent.click(screen.getByText(whole("Produtos vendidos · 8 · data da venda")));
   fireEvent.click(screen.getByRole("button", { name: "Abrir venda" }));
   expect(open).toHaveBeenCalledWith({ page: "sales", saleId: "venda-do-período" });
 });
@@ -209,7 +214,7 @@ test("o grupo Kits vendidos diz que a venda cancelada fica de fora", () => {
     api: vi.fn(),
     actions: ["sales.read"],
   });
-  fireEvent.click(screen.getByText("Produtos vendidos · 2 · data da venda"));
+  fireEvent.click(screen.getByText(whole("Produtos vendidos · 2 · data da venda")));
   expect(
     screen.getByText("Quantidade dos pedidos pela data da venda registrada; a venda cancelada fica de fora."),
   ).toBeTruthy();

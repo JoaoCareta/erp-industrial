@@ -4,6 +4,7 @@ import { money } from "@erp/shared/format/money";
 import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useNavigate } from "@erp/shared/session/PlantSession";
+import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { ReadError } from "@erp/shared/ui/ReadError";
 
 type Posting = {
@@ -40,7 +41,9 @@ function Postings({ value, sales, open, reload }: Readonly<PostingsProps>) {
   if (!value) return <p>Consultando valores…</p>;
   return (
     <details>
-      <summary>Total líquido · {money(value.total)}</summary>
+      <summary>
+        Total líquido · <LiveValue>{money(value.total)}</LiveValue>
+      </summary>
       <p>
         {sales
           ? "Expedições pela data de saída e estornos pela data de reconhecimento."

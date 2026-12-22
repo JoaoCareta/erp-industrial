@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
+import { LiveMemory } from "@erp/shared/ui/LiveValue";
 import { useAllowed, useCommandKey, usePermission } from "@erp/shared/session/PlantSession";
 import { parseReport, type ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
@@ -23,7 +24,12 @@ export function KanbanBoard({ orderId = "", stage = "" }: Readonly<{ orderId?: s
   const [lane, setLane] = useState(stage);
   /** O cartão de onde a pessoa voltou: o quadro devolve o foco a ele. */
   const [left, setLeft] = useState<WorkTarget | null>(null);
+  /** A etapa apontada: ao voltar ao quadro, as peças viajam dela para a seguinte. */
+  const [reported, setReported] = useState<WorkTarget | null>(null);
+  /** As contagens da última vez no quadro, que se desmonta enquanto a etapa está aberta. */
+  const [counts] = useState(() => new Map<string, string>());
   const { pending } = command;
+  const landed = useCallback(() => setReported(null), []);
   function resume() {
     if (pending)
       setTarget({ orderId: pending.orderId, pieceIndex: pending.data.pieceIndex, stepIndex: pending.data.stepIndex });
@@ -40,15 +46,18 @@ export function KanbanBoard({ orderId = "", stage = "" }: Readonly<{ orderId?: s
         }}
         command={command}
         resume={resume}
+        reported={setReported}
       />
     );
   return (
-    <>
+    <LiveMemory.Provider value={counts}>
       <Board
         select={setTarget}
         orderId={order}
         stage={lane}
         left={left}
+        reported={reported}
+        landed={landed}
         filterStage={(name) => {
           setLeft(null);
           setLane(name);
@@ -61,6 +70,6 @@ export function KanbanBoard({ orderId = "", stage = "" }: Readonly<{ orderId?: s
         resume={canReport && pending ? resume : undefined}
       />
       {canAudit && <ReportHistory />}
-    </>
+    </LiveMemory.Provider>
   );
 }

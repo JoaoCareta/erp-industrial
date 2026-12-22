@@ -3,6 +3,7 @@ import { orderNumber } from "@erp/production";
 import { displayInteger, displayQuantity } from "@erp/shared/format/quantity";
 import { routes, stageFilter, stageLabel } from "@erp/shared/navigation/routes";
 import { useNavigate, usePlantSession } from "@erp/shared/session/PlantSession";
+import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { dashboardAccess } from "../domain/access";
 import { plural } from "../domain/indicators";
@@ -28,7 +29,7 @@ function StockAlerts({ rows }: Readonly<{ rows: StockAlert[] }>) {
             {a.name}
           </button>,
           a.orderNumber === null ? "—" : orderNumber(a.orderNumber),
-          displayQuantity(a.free.replace(/^-/, ""), a.unitCode),
+          <LiveValue key="short">{displayQuantity(a.free.replace(/^-/, ""), a.unitCode)}</LiveValue>,
         ],
       }))}
     />
@@ -37,10 +38,10 @@ function StockAlerts({ rows }: Readonly<{ rows: StockAlert[] }>) {
 
 /** O saldo negativo da etapa tem cor de falta e diz por quê; o nome da etapa abre os cartões dela no Kanban. */
 function StageQuantity({ quantity }: Readonly<{ quantity: string }>) {
-  if (!quantity.startsWith("-")) return displayInteger(quantity);
+  if (!quantity.startsWith("-")) return <LiveValue>{displayInteger(quantity)}</LiveValue>;
   return (
     <span className="is-short">
-      {displayInteger(quantity)}
+      <LiveValue>{displayInteger(quantity)}</LiveValue>
       <small>apontado além do disponível</small>
     </span>
   );
@@ -57,7 +58,7 @@ function Stages({ rows }: Readonly<{ rows: Stage[] }>) {
           <button key="stage" onClick={() => navigate(routes.kanban({ stage: stageFilter(s.stage, s.product) }))}>
             {s.stage === null ? "Concluídas" : stageLabel(s.stage, s.product)}
           </button>,
-          s.cardCount,
+          <LiveValue key="cards">{String(s.cardCount)}</LiveValue>,
           <StageQuantity key="quantity" quantity={s.quantity} />,
         ],
       }))}
@@ -88,8 +89,8 @@ function Services({ rows }: Readonly<{ rows: Service[] }>) {
               ))}
             </ul>
           </details>,
-          r.openLots,
-          plural(r.pending, r.unit),
+          <LiveValue key="lots">{String(r.openLots)}</LiveValue>,
+          <LiveValue key="pending">{plural(r.pending, r.unit)}</LiveValue>,
         ],
       }))}
     />

@@ -612,7 +612,7 @@ test("painel filtra datas, abre origem e só exibe áreas autorizadas", async ()
         ],
   );
   const { navigate: open } = show(<ShiftDashboard />, m.fn, ["production.read", "planning.read"]);
-  await screen.findByText(/Produtos conferidos líquidos · 30/);
+  await screen.findByText("Produtos conferidos líquidos ·", { exact: false, selector: "summary" });
   fireEvent.click(screen.getByRole("button", { name: "Abrir OS", hidden: true }));
   expect(open).toHaveBeenCalledWith({ page: "order", orderId: "os" });
   fireEvent.click(await screen.findByRole("button", { name: "Kit · V1" }));
@@ -624,7 +624,7 @@ test("painel filtra datas, abre origem e só exibe áreas autorizadas", async ()
   await screen.findByText("O período máximo é de 1 ano.");
   await field("Início do período", "2026-01-01");
   await field("Fim do período", "2026-11-27");
-  await screen.findByText(/Produtos conferidos líquidos · 30/);
+  await screen.findByText("Produtos conferidos líquidos ·", { exact: false, selector: "summary" });
 });
 test("correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa", async () => {
   const m = mock((p) =>

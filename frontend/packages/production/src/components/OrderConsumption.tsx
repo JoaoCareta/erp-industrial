@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { money } from "@erp/shared/format/money";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { stageName } from "@erp/shared/navigation/routes";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 import { aligned } from "../domain/aligned";
 import { quantityDifference, type ConsumptionSummary, type MaterialUsage, type StepUsage } from "../domain/order";
 import { ProductionError } from "./common";
@@ -61,7 +61,7 @@ export function OrderConsumption({
   retry,
 }: Readonly<{ summary: ConsumptionSummary | "error" | null; retry: () => void }>) {
   if (summary === "error") return <ProductionError retry={retry} part="o consumo da OS" />;
-  if (!summary) return <StatusLine>Consultando consumo…</StatusLine>;
+  if (!summary) return <Loading>Consultando consumo…</Loading>;
   const costs = summary.net !== null;
   const parts = summary.stockParts;
   return (

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 import { Tabs } from "@erp/shared/ui/Tabs";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePlantSession } from "@erp/shared/session/PlantSession";
@@ -181,7 +181,7 @@ export function UserAdministration({ tab }: Readonly<{ tab?: "teams" }>) {
     return (
       <div className="ua-section">
         {feedback}
-        <StatusLine>Consultando usuários e equipes…</StatusLine>
+        <Loading>Consultando usuários e equipes…</Loading>
       </div>
     );
   return (

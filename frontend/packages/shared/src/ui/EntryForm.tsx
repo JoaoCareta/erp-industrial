@@ -128,19 +128,19 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
   const button = useKeptFocus(busy);
-  const [message, setMessage] = useState({ text: "", refusal: false });
+  const [message, setMessage] = useState<{ text: string; tone?: "refused" | "confirmed" }>({ text: "" });
   /** As recusas de antes do envio, cada uma sob o seu campo, até o valor servir. */
   const [refusals, setRefusals] = useState<EntryRefusal[]>([]);
   const refusalOf = (name: string) => refusals.find((r) => r.name === name)?.text;
   const report = useAreaReport();
   const action = useLastAction();
   /** A mensagem também vai para a área em volta, que a mantém quando a última ação tira o formulário da tela. */
-  const announce = (text: string, refusal: boolean) => {
-    setMessage({ text, refusal });
+  const announce = (text: string, tone?: "refused" | "confirmed") => {
+    setMessage({ text, tone });
     report(text);
     action.claim(text);
   };
-  const inform = (text: string) => announce(text, false);
+  const inform = (text: string) => announce(text);
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
   const hint = preview?.(values, pending?.payload ?? pending?.values);
   const shownFields = fieldsShown(fields, pending, values);
@@ -150,7 +150,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     setValues({});
     if (props.draftKey !== undefined && intent.draftKey === props.draftKey) props.onDraftConfirmed?.();
     done();
-    inform(props.confirmation ?? "Registro confirmado.");
+    announce(props.confirmation ?? "Registro confirmado.", "confirmed");
   }
   /** A recusa que a tela dá antes de enviar: o decimal, o texto e a conferência do formulário ([Props.check]). */
   const screenRefusal = (base: Raw) =>
@@ -178,7 +178,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     if (refusal) {
       const found = entryRefusals(form, shownFields, base, props.check);
       // O campo que saiu da tela (um envio guardado) não tem onde mostrar o motivo: ele fica no pé do formulário.
-      if (!found.length) return announce(refusal.text, true);
+      if (!found.length) return announce(refusal.text, "refused");
       setRefusals(found);
       return focusRefused(form, found);
     }
@@ -190,7 +190,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
     if (outcome.status === "confirmed") confirmed(form, intent);
     else if (outcome.status === "refused") {
-      announce(refused + sentence(refusalDetail(outcome.error, refusedHint)), true);
+      announce(refused + sentence(refusalDetail(outcome.error, refusedHint)), "refused");
       done();
     } else if (outcome.status === "unconfirmed") inform("Resultado pendente. Reenvie para consultar a mesma operação.");
   }
@@ -236,10 +236,16 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
         </fieldset>
       )}
       {hint && <output>{hint}</output>}
-      <button ref={button} type="submit" disabled={disabled(props, values, command)}>
+      <button
+        ref={button}
+        type="submit"
+        disabled={disabled(props, values, command)}
+        aria-busy={busy}
+        data-done={message.tone === "confirmed"}
+      >
         {buttonText(label, command)}
       </button>
-      {action.visible(message.text) && <StatusLine refusal={message.refusal}>{message.text}</StatusLine>}
+      {action.visible(message.text) && <StatusLine refusal={message.tone === "refused"}>{message.text}</StatusLine>}
     </form>
   );
 }

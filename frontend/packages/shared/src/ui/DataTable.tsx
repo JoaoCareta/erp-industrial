@@ -1,4 +1,5 @@
 import React, { type ReactNode } from "react";
+import { useRowMotion } from "./useRowMotion";
 
 /** [voided]: o registro estornado ou cancelado, em cinza e riscado. */
 export type TableRow = { id: string; cells: ReactNode[]; voided?: boolean };
@@ -14,6 +15,7 @@ export function DataTable({
   rows,
   label,
 }: Readonly<{ columns: readonly TableColumn[]; rows: TableRow[]; label?: string }>) {
+  const body = useRowMotion(rows);
   return (
     <div className="shift-table-scroll">
       <table className="shift-table" aria-label={label}>
@@ -26,7 +28,7 @@ export function DataTable({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={body}>
           {rows.map((row) => (
             <tr key={row.id} data-void={row.voided || undefined}>
               {row.cells.map((cell, i) => (

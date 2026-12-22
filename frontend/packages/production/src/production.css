@@ -87,6 +87,7 @@
   border: 1px solid var(--edge);
   border-radius: 0.4rem;
   background: var(--panel);
+  box-shadow: var(--rise-2);
 }
 .order-empty,
 .order-lot {
@@ -503,6 +504,59 @@ fieldset.order-confirm {
   .finished-kits progress::-webkit-progress-value {
     transition: width 240ms var(--motion-enter);
   }
+
+  /*
+   * O encerramento, uma vez só: a barra do conferido enche até o valor dela, um brilho cruza o alto da OS e o selo entra como
+   * carimbo.
+   */
+  .order-summary[data-stamped] {
+    position: relative;
+  }
+  .order-summary[data-stamped]::after {
+    content: "";
+    position: absolute;
+    inset: -0.5rem 0;
+    background: linear-gradient(105deg, transparent 42%, rgb(255 196 0 / 26%) 50%, transparent 58%) 100% 0 / 300% 100%;
+    pointer-events: none;
+    opacity: 0;
+    animation: order-shine 800ms 160ms ease-in-out;
+  }
+  .order-summary[data-stamped] .order-badge {
+    animation: order-stamp 460ms var(--motion-enter);
+  }
+  .order-detail:has(.order-summary[data-stamped]) .finished-kits progress {
+    animation: order-fill 700ms var(--motion-enter);
+  }
+  @keyframes order-shine {
+    from {
+      opacity: 1;
+      background-position: 100% 0;
+    }
+    to {
+      opacity: 1;
+      background-position: 0 0;
+    }
+  }
+  @keyframes order-stamp {
+    from {
+      opacity: 0;
+      scale: 1.9;
+      rotate: -9deg;
+    }
+    55% {
+      opacity: 1;
+      scale: 0.95;
+      rotate: -3deg;
+    }
+  }
+  @keyframes order-fill {
+    from {
+      clip-path: inset(0 100% 0 0 round 1rem);
+    }
+    to {
+      clip-path: inset(0 round 1rem);
+    }
+  }
 }
 
 .print-materials,
@@ -523,6 +577,7 @@ fieldset.order-confirm {
     --edge: #777;
     --text: #111;
     --muted: #333;
+    --rise-2: none;
     --link: #111;
   }
   .order-detail .no-print,

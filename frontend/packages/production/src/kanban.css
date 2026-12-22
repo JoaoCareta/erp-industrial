@@ -54,6 +54,7 @@
   border: 1px solid var(--edge);
   border-top: 0.2rem solid var(--lane-color);
   border-radius: 0.25rem;
+  box-shadow: var(--rise-1);
 }
 .kanban-lane[data-tone="done"] {
   --lane-color: var(--success-fill);
@@ -91,6 +92,7 @@
   color: var(--text);
   border-color: var(--edge);
   background: var(--panel);
+  box-shadow: var(--rise-2);
   text-align: start;
 }
 .work-card + .work-card {

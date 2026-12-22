@@ -280,3 +280,7 @@ export function closureLeftover(leftover: string, loss: string): string {
   const rest = quantityDifference(leftover, typed);
   return rest.startsWith("-") ? "0" : rest;
 }
+
+/** Conferido de total; a OS na visão do setor não traz o conferido, e a coluna sai quando nenhuma traz a OS inteira. */
+export const progressText = ({ checked, quantity }: Order) =>
+  checked === undefined ? "—" : integerFormat.format(checked) + " de " + integerFormat.format(quantity);

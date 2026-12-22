@@ -4,6 +4,7 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { LastAction } from "@erp/shared/ui/EntryArea";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { Loading } from "@erp/shared/ui/Loading";
 import { salesPaths, type Sale } from "../api";
 import { FinishedStock } from "./FinishedStock";
 import { RegisterSale, type DraftProps } from "./RegisterSale";
@@ -33,7 +34,7 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
   };
   if (products.value === "error")
     return <ReadError message="Não foi possível carregar o estoque de acabados." retry={products.reload} />;
-  if (!products.value || !sales.items) return <p>Consultando vendas…</p>;
+  if (!products.value || !sales.items) return <Loading>Consultando vendas…</Loading>;
   const names = new Map(products.value.map((p) => [p.productId, p.name]));
   // As ações de Vendas são da mesma tela: só a confirmação da última fica, como em Terceiros (Dia na fábrica, R1-09).
   return (

@@ -1,5 +1,6 @@
 import React, { type ReactNode, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { openDialog } from "./motion";
 
 type Props = {
   title: string;
@@ -21,9 +22,8 @@ export function ConfirmDialog({ title, children, confirm, cancel, danger = false
   const ref = useRef<HTMLDialogElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  // O modo estrito roda o efeito duas vezes; abrir uma janela já aberta é erro.
   useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
+    openDialog(ref.current);
     if (danger) keep.current?.focus();
   }, [danger]);
   return createPortal(

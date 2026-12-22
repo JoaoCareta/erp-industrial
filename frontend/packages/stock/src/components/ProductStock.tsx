@@ -3,7 +3,7 @@ import { kits } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 import { stockPaths, type StockProduct } from "../api";
 import { productCells } from "../domain/balances";
 import { STOCK_READ_ERROR, type ProductBalance } from "../domain/movements";
@@ -15,7 +15,7 @@ import { useOpenedHeading } from "./useOpenedHeading";
 export function ProductStock({ item, changed }: Readonly<{ item: StockProduct; changed: () => void }>) {
   const stock = useRead<ProductBalance>(useApi(), stockPaths.product(item.id));
   const heading = useOpenedHeading();
-  if (!stock.value) return <StatusLine>Consultando saldo…</StatusLine>;
+  if (!stock.value) return <Loading>Consultando saldo…</Loading>;
   if (stock.value === "error") return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
   const { disputed, bundleSeparated = 0, bundleUsed = 0, subproducts } = stock.value;
   return (

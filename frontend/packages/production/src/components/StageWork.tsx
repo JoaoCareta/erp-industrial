@@ -18,7 +18,15 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { StepTotals } from "./StepTotals";
 import { WorkHeader } from "./WorkHeader";
 
-type Props = { target: WorkTarget; canReport: boolean; back: () => void; command: ReportCommand; resume: () => void };
+type Props = {
+  target: WorkTarget;
+  canReport: boolean;
+  back: () => void;
+  command: ReportCommand;
+  resume: () => void;
+  /** O apontamento confirmado, para o quadro mostrar para onde as peças foram. */
+  reported: (target: WorkTarget) => void;
+};
 
 type Feedback = { notice: string; error: string };
 type StepProps = Omit<Props, "back"> & {
@@ -52,6 +60,7 @@ function StepSection({
   reload,
   feedback,
   setFeedback,
+  reported,
 }: StepProps) {
   const api = useApi();
   const { notice, error } = feedback;
@@ -60,6 +69,7 @@ function StepSection({
     const outcome = await command.submit(intent, (i) => reportStage(api, i));
     if (outcome.status === "confirmed") {
       update(outcome.result);
+      reported(target);
       setFeedback({ ...quiet, notice: reportedNotice(outcome.result, intent.requestId) });
     } else if (outcome.status === "refused") {
       reload();

@@ -139,6 +139,7 @@ function ReleaseConfirm({
           className="order-action"
           ref={focusOnMount}
           disabled={busy}
+          aria-busy={busy}
           onClick={(e) => {
             // O segundo clique de um clique duplo não vale como a confirmação, que aparece no mesmo lugar.
             if (e.detail > 1) return;

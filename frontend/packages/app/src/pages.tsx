@@ -3,7 +3,7 @@ import type { PreparedSale } from "@erp/costs";
 import type { Page, Route } from "@erp/shared/navigation/routes";
 import { allows, usePlantSession } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 
 /** O módulo não baixou: sem rede ou uma versão nova no ar com a aba antiga aberta. Recarregar resolve os dois. */
 const NotLoaded = () => (
@@ -115,5 +115,5 @@ const screens: Screens = {
 
 export function PageContent({ route, sale }: Readonly<{ route: Route; sale: SaleDraft }>) {
   const render = screens[route.page] as (route: Route, sale: SaleDraft) => ReactNode;
-  return <Suspense fallback={<StatusLine>Abrindo a tela…</StatusLine>}>{render(route, sale)}</Suspense>;
+  return <Suspense fallback={<Loading>Abrindo a tela…</Loading>}>{render(route, sale)}</Suspense>;
 }

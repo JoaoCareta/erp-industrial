@@ -63,6 +63,34 @@ export function lanesFor(orders: Execution[]): Lane[] {
   return [...lanes.filter((lane) => !lane.product), ...lanes.filter((lane) => lane.product), finished];
 }
 
+/** A identidade do cartão no quadro: a peça da OS numa etapa, ou no Concluído. */
+export const cardKey = ({ orderId, pieceIndex, stepIndex, finished }: WorkTarget) =>
+  [orderId, pieceIndex, stepIndex, finished ? "done" : "step"].join("/");
+
+export const targetOf = ({ order, piece, step, finished }: Card): WorkTarget => ({
+  orderId: order.orderId,
+  pieceIndex: piece.pieceIndex,
+  stepIndex: step.stepIndex,
+  finished,
+});
+
+/**
+ * O caminho das peças apontadas em [from]: até o cartão da próxima etapa da mesma peça ou, na última, o do Concluído. O
+ * cartão apontado some quando esvazia; a raia dele fica.
+ */
+export function journey(lanes: Lane[], from: WorkTarget): { card: string; to: string; lane: string } | undefined {
+  const next = lanes
+    .flatMap((lane) => lane.cards)
+    .filter(({ order, piece }) => order.orderId === from.orderId && piece.pieceIndex === from.pieceIndex)
+    .filter(({ step, finished }) => finished || step.stepIndex > from.stepIndex)
+    .sort((a, b) => Number(a.finished) - Number(b.finished) || a.step.stepIndex - b.step.stepIndex)
+    .at(0);
+  const left = next?.piece.steps.find((step) => step.stepIndex === from.stepIndex);
+  if (!next || !left) return undefined;
+  const lane = chosenLane(lanes, stageFilter(left.name, next.piece.product));
+  return { card: cardKey(from), to: cardKey(targetOf(next)), lane };
+}
+
 export const laneKey = (lane: Lane) => stageFilter(lane.finished ? null : lane.name, lane.product);
 
 /** A chave da raia que o filtro [stage] pede, em qualquer das grafias da etapa; sem raia dela, o próprio filtro. */

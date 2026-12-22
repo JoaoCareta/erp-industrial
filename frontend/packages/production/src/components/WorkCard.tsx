@@ -1,9 +1,11 @@
 import React from "react";
 import { useTimeZone } from "@erp/shared/session/PlantSession";
+import { LiveValue } from "@erp/shared/ui/LiveValue";
+import { depart } from "@erp/shared/ui/motion";
 import { focusOnMount } from "@erp/shared/ui/forms";
 import { cardCount, fromStockNote, overReported, overReportedNote, partnerNote } from "../domain/excess";
 import { orderNumber, stepPercent } from "../domain/execution";
-import { finishedLabel, stageLabel, type Card, type WorkTarget } from "../domain/kanban";
+import { cardKey, finishedLabel, stageLabel, targetOf, type Card, type WorkTarget } from "../domain/kanban";
 import { runningCard } from "../domain/starts";
 
 export const isCard = (target: WorkTarget | null, { order, piece, step, finished }: Card) =>
@@ -32,7 +34,7 @@ function Counts({ card }: Readonly<{ card: Card }>) {
   return (
     <>
       <span className={short ? "card-quantity is-short" : "card-quantity"}>
-        {cardCount(card)}
+        <LiveValue id={"card/" + cardKey(targetOf(card))}>{cardCount(card)}</LiveValue>
         {short && <small>{overReportedNote}</small>}
       </span>
       {notes.map((note) => (
@@ -52,15 +54,18 @@ export function WorkCard({
 }: Readonly<{ card: Card; select: (target: WorkTarget) => void; returned: boolean }>) {
   const { order, piece, step, finished } = card;
   const lane = finished ? finishedLabel : stageLabel(step.name, piece.product);
+  const target = targetOf(card);
   const percent = stepPercent(step.completed, piece.total);
   return (
     <button
       type="button"
       className="work-card"
       ref={returned ? focusOnMount : undefined}
-      onClick={() =>
-        select({ orderId: order.orderId, pieceIndex: piece.pieceIndex, stepIndex: step.stepIndex, finished })
-      }
+      data-card={cardKey(target)}
+      onClick={(e) => {
+        depart(order.orderId, e.currentTarget.firstElementChild);
+        select(target);
+      }}
       aria-label={[orderNumber(order.number), piece.name, lane].join(" · ")}
     >
       <span className="order-number">{orderNumber(order.number)}</span>

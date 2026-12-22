@@ -43,7 +43,7 @@ export function ReportArea({ work, target, step, command, send, resume, started 
       <div className="work-pending">
         <strong>{reportCounts(work, pending.data)}</strong>
         {used && <span>{used}</span>}
-        <button className="order-action" disabled={busy} onClick={() => send(pending)}>
+        <button className="order-action" disabled={busy} aria-busy={busy} onClick={() => send(pending)}>
           {busy ? "Enviando…" : "Reenviar apontamento"}
         </button>
       </div>

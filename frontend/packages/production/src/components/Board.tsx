@@ -1,13 +1,15 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
-import { chosenLane, laneKey, lanesFor, stageLabel, type Lane, type WorkTarget } from "../domain/kanban";
+import { chosenLane, laneKey, lanesFor, journey, stageLabel, type Lane, type WorkTarget } from "../domain/kanban";
 import { ProductionError } from "./common";
 import { isCard, WorkCard } from "./WorkCard";
 import { RefreshButton } from "@erp/shared/ui/RefreshButton";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { LiveValue } from "@erp/shared/ui/LiveValue";
+import { Loading } from "@erp/shared/ui/Loading";
+import { travel } from "@erp/shared/ui/motion";
 
 type Props = {
   select: (target: WorkTarget) => void;
@@ -18,7 +20,28 @@ type Props = {
   resume?: () => void;
   /** O cartão de onde a pessoa voltou recebe o foco. */
   left: WorkTarget | null;
+  /** A etapa recém-apontada, até as peças dela chegarem à seguinte ([landed]). */
+  reported: WorkTarget | null;
+  landed: () => void;
 };
+
+/** O cartão da etapa seguinte sai do cartão apontado ou, se ele esvaziou, do alto da raia dele. */
+function useTravel(lanes: Lane[], reported: WorkTarget | null, landed: () => void) {
+  const board = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (!reported || !board.current) return;
+    const find = (name: "card" | "lane", key: string) =>
+      [...(board.current?.querySelectorAll<HTMLElement>(`[data-${name}]`) ?? [])].find(
+        (el) => el.dataset[name] === key,
+      );
+    const path = journey(lanes, reported);
+    const card = path && find("card", path.to);
+    const from = path && (find("card", path.card) ?? find("lane", path.lane));
+    if (card && from) travel(card, from.getBoundingClientRect());
+    landed();
+  }, [lanes, reported, landed]);
+  return board;
+}
 
 function Lanes({
   lanes,
@@ -26,9 +49,12 @@ function Lanes({
   phone,
   select,
   left,
-}: Readonly<Pick<Props, "stage" | "select" | "left"> & { lanes: Lane[]; phone: string }>) {
+  reported,
+  landed,
+}: Readonly<Pick<Props, "stage" | "select" | "left" | "reported" | "landed"> & { lanes: Lane[]; phone: string }>) {
+  const board = useTravel(lanes, reported, landed);
   return (
-    <fieldset className="kanban-lanes" aria-label="Etapas do roteiro">
+    <fieldset ref={board} className="kanban-lanes" aria-label="Etapas do roteiro">
       {lanes
         .filter((lane) => !stage || laneKey(lane) === stage)
         .map((lane) => (
@@ -36,13 +62,16 @@ function Lanes({
             key={laneKey(lane)}
             aria-label={stageLabel(lane.name, lane.product)}
             className="kanban-lane"
+            data-lane={laneKey(lane)}
             data-tone={lane.finished ? "done" : undefined}
             data-empty={!lane.cards.length || undefined}
             data-phone={laneKey(lane) === phone || undefined}
           >
             <header>
               <h2>{stageLabel(lane.name, lane.product)}</h2>
-              <span aria-label={lane.cards.length + " cartões"}>{lane.cards.length}</span>
+              <span aria-label={lane.cards.length + " cartões"}>
+                <LiveValue id={"lane/" + laneKey(lane)}>{String(lane.cards.length)}</LiveValue>
+              </span>
             </header>
             {lane.cards.map((card) => (
               <WorkCard
@@ -119,7 +148,7 @@ function BoardContent(
   props: Readonly<Props & { orders: Execution[] | "error" | null; lanes: Lane[]; reload: () => void }>,
 ) {
   const { orders, lanes, reload } = props;
-  if (orders === null) return <StatusLine>Carregando quadro…</StatusLine>;
+  if (orders === null) return <Loading>Carregando quadro…</Loading>;
   if (orders === "error") return <ProductionError retry={reload} part="o quadro de produção" />;
   if (!orders.length) return <p className="order-empty">Nenhuma OS liberada nesta unidade.</p>;
   const stage = chosenLane(lanes, props.stage);
@@ -127,7 +156,7 @@ function BoardContent(
   return (
     <>
       <Filters {...props} orders={orders} stage={stage} phone={phone} />
-      <Lanes lanes={lanes} stage={stage} phone={phone} select={props.select} left={props.left} />
+      <Lanes {...props} stage={stage} phone={phone} />
     </>
   );
 }

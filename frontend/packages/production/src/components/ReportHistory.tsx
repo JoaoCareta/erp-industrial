@@ -11,7 +11,7 @@ import { orderNumber } from "../domain/execution";
 import { workedColumn } from "../domain/starts";
 import { ProductionError } from "./common";
 import { WorkedCorrection } from "./WorkedCorrection";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 
 type Entry = components["schemas"]["StageReportEntry"];
 
@@ -33,7 +33,7 @@ function HistoryBody({
   refresh,
 }: Readonly<{ entries: Entry[] | "error" | null; reload: () => void; refresh: () => void }>) {
   const timeZone = useTimeZone();
-  if (entries === null) return <StatusLine>Consultando apontamentos…</StatusLine>;
+  if (entries === null) return <Loading>Consultando apontamentos…</Loading>;
   if (entries === "error") return <ProductionError retry={reload} part="os apontamentos" />;
   if (!entries.length) return <p>Nenhum apontamento registrado.</p>;
   return (

@@ -114,3 +114,219 @@
     }
   }
 }
+
+/*
+ * A barra do item aberto, no menu e nas abas, desliza até o próximo: é uma só, ancorada no item da vez. Sem a âncora, cada item
+ * desenha a sua, como no base.css.
+ */
+@supports (anchor-scope: --open-item) {
+  .station-nav,
+  .tabs {
+    position: relative;
+    anchor-scope: --open-item;
+  }
+  .station-nav button[aria-current],
+  .tabs [aria-selected="true"] {
+    anchor-name: --open-item;
+    box-shadow: none;
+  }
+  .station-nav button[aria-current]::after {
+    content: none;
+  }
+  .station-nav:has([aria-current])::after,
+  .tabs::after {
+    content: "";
+    position: absolute;
+    position-anchor: --open-item;
+    top: calc(anchor(bottom) - 3px);
+    left: anchor(left);
+    width: anchor-size(width);
+    height: 3px;
+    background: var(--accent);
+    pointer-events: none;
+  }
+}
+
+/* O valor que mudou acende; com movimento, o antigo sobe e sai enquanto o novo entra por baixo. */
+.live-value[data-before] {
+  position: relative;
+  display: inline-block;
+  animation: live-glow 1100ms ease-out;
+}
+@keyframes live-glow {
+  from {
+    color: var(--accent);
+  }
+}
+
+/* A linha estornada: o risco e o cinza entram aos poucos. */
+.shift-table td {
+  transition:
+    color 300ms ease-out,
+    text-decoration-color 300ms ease-out;
+}
+
+/* Gravando: uma linha corre no pé do botão; as respostas rápidas nem a mostram. */
+button[aria-busy="true"],
+button[data-done="true"] {
+  position: relative;
+  overflow: clip;
+}
+button[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: currentcolor;
+  animation: appear 200ms 150ms both;
+}
+
+/* A espera de uma tabela: o contorno das linhas, depois de um instante; o texto é só do leitor de tela. */
+.loading {
+  position: relative;
+}
+.loading > p {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.loading-rows {
+  display: grid;
+  gap: 1px;
+  animation: appear 200ms 150ms both;
+}
+.loading-rows span {
+  height: 2.9rem;
+  border-bottom: 1px solid var(--edge);
+  background:
+    linear-gradient(var(--edge) 0 0) 0.6rem 50% / 38% 0.7rem no-repeat,
+    linear-gradient(var(--edge) 0 0) calc(100% - 0.6rem) 50% / 16% 0.7rem no-repeat;
+}
+.loading-rows span:nth-child(even) {
+  background-size:
+    27% 0.7rem,
+    11% 0.7rem;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A cópia do cartão em viagem no quadro ([travel]). */
+.travelling {
+  position: fixed;
+  z-index: 4;
+  margin: 0;
+  box-shadow: var(--rise-3);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .station-nav::after,
+  .tabs::after {
+    transition:
+      left 260ms var(--motion-enter),
+      top 260ms var(--motion-enter),
+      width 260ms var(--motion-enter);
+  }
+
+  .live-value[data-before] {
+    animation:
+      live-in 280ms var(--motion-enter),
+      live-glow 1100ms ease-out;
+  }
+  /* O texto alternativo vazio deixa o valor antigo fora do leitor de tela. */
+  .live-value[data-before]::before {
+    content: attr(data-before) / "";
+    position: absolute;
+    inset: auto 0 100% auto;
+    white-space: nowrap;
+    pointer-events: none;
+    color: var(--muted);
+    opacity: 0;
+    animation: live-out 280ms var(--motion-enter);
+  }
+  @keyframes live-in {
+    from {
+      translate: 0 100%;
+    }
+  }
+  @keyframes live-out {
+    from {
+      opacity: 1;
+    }
+  }
+
+  button[aria-busy="true"]::after {
+    animation:
+      appear 200ms 150ms both,
+      saving-run 1100ms 150ms ease-in-out infinite;
+  }
+  @keyframes saving-run {
+    from {
+      transform: scaleX(0.35) translateX(-300%);
+    }
+    to {
+      transform: scaleX(0.35) translateX(300%);
+    }
+  }
+
+  .loading-rows span {
+    animation: loading-pulse 1400ms ease-in-out infinite alternate;
+  }
+  .loading-rows span:nth-child(even) {
+    animation-delay: 200ms;
+  }
+  @keyframes loading-pulse {
+    from {
+      opacity: 0.45;
+    }
+  }
+
+  /* Gravado: o rótulo dá lugar ao ✓, que se desenha, e volta. A largura do botão não muda. */
+  button[data-done="true"] {
+    animation: done-label 1000ms ease-out;
+  }
+  button[data-done="true"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 1.3em;
+    height: 1.3em;
+    background: currentcolor;
+    clip-path: polygon(9% 52%, 20% 41%, 40% 61%, 80% 19%, 91% 30%, 40% 83%);
+    opacity: 0;
+    animation: done-check 1000ms ease-out;
+  }
+  @keyframes done-label {
+    0%,
+    75% {
+      -webkit-text-fill-color: transparent;
+    }
+  }
+  @keyframes done-check {
+    0% {
+      opacity: 1;
+      mask: linear-gradient(to right, black 50%, transparent 50%) 100% 0 / 200% 100%;
+    }
+    28% {
+      opacity: 1;
+      mask: linear-gradient(to right, black 50%, transparent 50%) 0 0 / 200% 100%;
+    }
+    75% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  :is(.unit-dialog, .confirm-dialog)::backdrop {
+    animation: appear 200ms ease-out;
+  }
+}

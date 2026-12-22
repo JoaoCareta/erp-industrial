@@ -5,6 +5,7 @@ import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantS
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { PeriodFields } from "@erp/shared/ui/PeriodFields";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { Loading } from "@erp/shared/ui/Loading";
 import { administrationPaths, type AuditPage, type HistoryFilter } from "../api";
 import type { Directory } from "../domain/administration";
 import { historyLabel, historyReason, historyResult, historyTarget, type HistoryNames } from "../domain/history";
@@ -80,7 +81,7 @@ function HistoryPages({ filter, directory }: Readonly<{ filter: HistoryFilter; d
   const zone = useTimeZone();
   const [cursors, setCursors] = useState<number[]>([]);
   const { value, reload, refusal } = useRead<AuditPage>(useApi(), administrationPaths.history(filter, cursors.at(-1)));
-  if (value === null) return <output>Consultando o histórico…</output>;
+  if (value === null) return <Loading>Consultando o histórico…</Loading>;
   if (value === "error")
     return <ReadError retry={reload} refusal={refusal} message="Não foi possível carregar o histórico de acessos." />;
   const { entries, names, next } = value;

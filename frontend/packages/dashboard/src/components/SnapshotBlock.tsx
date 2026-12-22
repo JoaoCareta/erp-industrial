@@ -2,7 +2,7 @@ import React, { useEffect, type ReactNode } from "react";
 import { loaded, useRead, useSnapshotExpiry } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 
 type Snapshot<T> = { asOf: string; expiresAt?: string | null; rows: T[] };
 type Props<T> = {
@@ -34,7 +34,7 @@ export function SnapshotBlock<T>({ quiet, children, ...props }: Readonly<Props<T
     <section className={"shift-block shift-" + source} aria-label={title}>
       <h3>{title}</h3>
       {snapshot && (snapshot.rows.length ? children(snapshot.rows) : <p>{empty}</p>)}
-      {result.value === null && <StatusLine>Consultando…</StatusLine>}
+      {result.value === null && <Loading>Consultando…</Loading>}
       {failed && (
         <ReadError retry={result.reload} message={"Falha ao atualizar " + title.toLocaleLowerCase("pt-BR") + "."} />
       )}

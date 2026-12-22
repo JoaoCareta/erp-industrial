@@ -1,14 +1,23 @@
-import React from "react";
+import React, { useState } from "react";
 import { integerFormat } from "@erp/shared/format/quantity";
+import { arrive } from "@erp/shared/ui/motion";
 import { goTo } from "@erp/shared/ui/goTo";
 import { orderNumber } from "../domain/execution";
 import { lotUnit, statusLabels, type Order } from "../domain/order";
 import { BackToOrders } from "./common";
 
+/** A OS encerrada agora, nesta tela, recebe o carimbo; a que já abre encerrada, não. */
+function useStamp(status: Order["status"]) {
+  const [seen, setSeen] = useState({ status, stamped: false });
+  if (seen.status !== status) setSeen({ status, stamped: status === "closed" });
+  return seen.stamped;
+}
+
 /** O produto, a situação e o lote da OS; ao abrir, o foco vai ao título. */
 export function OrderSummary({ order }: Readonly<{ order: Order }>) {
+  const stamped = useStamp(order.status);
   return (
-    <div className="order-summary">
+    <div className="order-summary" data-stamped={stamped || undefined}>
       <div>
         <div className="order-heading">
           <h1 ref={goTo} tabIndex={-1}>
@@ -19,7 +28,9 @@ export function OrderSummary({ order }: Readonly<{ order: Order }>) {
           </span>
         </div>
         <div className="order-subtitle">
-          <strong className="order-number">{orderNumber(order.number)}</strong>
+          <strong className="order-number" ref={(number) => arrive(order.id, number)}>
+            {orderNumber(order.number)}
+          </strong>
           <span>{order.productCode}</span>
           <span>Ficha técnica V{order.version}</span>
         </div>

@@ -89,11 +89,31 @@ function CancelSeparation({ orderId, separation: s, bundle, cancelled, done }: R
   );
 }
 
+/** As separações que entraram desde a última leitura da mesma OS: os produtos delas se juntam no kit. */
+function useJoined({ orderId, separations }: AssemblyOrder): readonly string[] {
+  const ids = separations.map((s) => s.id);
+  const [seen, setSeen] = useState({ orderId, ids, joined: [] as string[] });
+  if (seen.orderId !== orderId || seen.ids.join() !== ids.join())
+    setSeen({ orderId, ids, joined: seen.orderId === orderId ? ids.filter((id) => !seen.ids.includes(id)) : [] });
+  return seen.joined;
+}
+
+/** Quatro produtos encaixados num kit; é só desenho, e o texto da separação já diz tudo. */
+const KitMark = ({ joining }: Readonly<{ joining: boolean }>) => (
+  <span className="kit-mark" aria-hidden="true" data-joining={joining || undefined}>
+    <i />
+    <i />
+    <i />
+    <i />
+  </span>
+);
+
 /** Confirmação da separação simulada e cancelamento do saldo ainda não conferido. */
 export function Separations({ order, bundle, simulated, separated, cancelled, done }: Readonly<Props>) {
   const api = useApi();
   const canWrite = usePermission("planning.write");
   const orderId = order.orderId;
+  const joined = useJoined(order);
   return (
     <>
       {canWrite && simulated > 0 && simulated <= order.remaining && (
@@ -113,8 +133,11 @@ export function Separations({ order, bundle, simulated, separated, cancelled, do
         <ul className="separations">
           {order.separations.map((s) => (
             <li key={s.id}>
-              <span>
-                Separação de {kits(s.quantity)} · {separationChecks(s)} · {separationState(s)}
+              <span className={bundle ? "kit-separation" : undefined}>
+                {bundle && <KitMark joining={joined.includes(s.id)} />}
+                <span>
+                  Separação de {kits(s.quantity)} · {separationChecks(s)} · {separationState(s)}
+                </span>
               </span>
               {canWrite && !s.cancelled && s.quantity > s.consumed && (
                 <CancelSeparation orderId={orderId} separation={s} bundle={bundle} cancelled={cancelled} done={done} />

@@ -7,6 +7,7 @@ import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantS
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 import { stockPaths, type PartDetail, type PartEntry } from "../api";
 import { partCells, pieces } from "../domain/balances";
 import { relationLabels } from "../domain/categories";
@@ -103,7 +104,7 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
   const [cursors, setCursors] = useState<string[]>([]);
   const [notice, setNotice] = useState({ text: "", refusal: false });
   const read = useRead<PartDetail>(useApi(), withCursor(stockPaths.part(partId), cursors.at(-1)));
-  if (!read.value) return <StatusLine>Consultando saldo…</StatusLine>;
+  if (!read.value) return <Loading>Consultando saldo…</Loading>;
   if (read.value === "error") return <ReadError retry={read.reload} message={STOCK_READ_ERROR} />;
   const part = read.value;
   const done = () => {

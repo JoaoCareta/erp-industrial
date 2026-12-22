@@ -472,3 +472,52 @@
     min-height: 44px;
   }
 }
+/* A marca da separação do kit de produtos: quatro produtos encaixados; na recém-confirmada, eles chegam e se juntam. */
+.kit-separation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+.kit-mark {
+  display: grid;
+  grid-template-columns: repeat(2, 0.55rem);
+  gap: 2px;
+}
+.kit-mark i {
+  height: 0.55rem;
+  border-radius: 0.12rem;
+  background: var(--link);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kit-mark[data-joining] i {
+    animation: kit-join 620ms var(--motion-enter) both;
+  }
+  .kit-mark i:nth-child(1) {
+    --from: -1.6rem -1.1rem;
+  }
+  .kit-mark i:nth-child(2) {
+    --from: 1.9rem -1.1rem;
+    animation-delay: 70ms;
+  }
+  .kit-mark i:nth-child(3) {
+    --from: -1.6rem 1.1rem;
+    animation-delay: 140ms;
+  }
+  .kit-mark i:nth-child(4) {
+    --from: 1.9rem 1.1rem;
+    animation-delay: 210ms;
+  }
+  @keyframes kit-join {
+    from {
+      translate: var(--from);
+      opacity: 0;
+      background: var(--accent);
+    }
+    60% {
+      translate: 0 0;
+      opacity: 1;
+      background: var(--accent);
+    }
+  }
+}

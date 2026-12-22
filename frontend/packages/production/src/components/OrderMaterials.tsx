@@ -1,6 +1,6 @@
 import React from "react";
 import { displayQuantity } from "@erp/shared/format/quantity";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 import { aligned, some } from "../domain/aligned";
 import type { Execution } from "../domain/execution";
 import {
@@ -63,7 +63,7 @@ function Planned({ order, rows }: Readonly<{ order: Order; rows: Availability }>
 function Reserved({ order, progress, summary }: Readonly<{ order: Order; progress: Progress; summary: Summary }>) {
   if (progress.value === "error")
     return <ProductionError retry={progress.reload} part="as reservas e o consumo dos materiais" />;
-  if (!progress.value) return <StatusLine>Consultando reservas…</StatusLine>;
+  if (!progress.value) return <Loading>Consultando reservas…</Loading>;
   const ended = order.status === "closed" && summary && summary !== "error" ? summary : null;
   const lines = progress.value.materials.map((material) => {
     const line = order.materials.find((planned) => planned.materialId === material.materialId);
