@@ -57,6 +57,7 @@ Vale para todas as telas; o código mora em `frontend/packages/shared/src/ui` (`
 | `DomainError.Forbidden` vira 403 **sem corpo**: a negativa não revela se a unidade, o recurso ou a ação existem. | 403 vazio | `JourneyTest#sectorAndSuspension()` |
 | `IllegalArgumentException`, `HttpMessageNotReadableException` e `MethodArgumentTypeMismatchException` viram 400 com a mensagem fixa, sem o texto da biblioteca (auditoria 2.16 e 3.7). | 400 "Dados inválidos." | `WebErrorsTest#malformedInputGetsAFixedMessage()` |
 | `server.error.include-message=never`: erros não tratados não expõem a mensagem. | 500 sem mensagem | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
+| Na tela, a leitura (`GET`) espera a resposta por até 30 s, mais do que os 25 s da espera longa do painel: passou disso, ela falha e a tela oferece "Tentar novamente" (achado 6 do manual). A gravação não tem limite, porque sem a resposta não se saberia se ela valeu. | "O servidor demorou a responder. Tente novamente." | `shared.test.tsx › a leitura sem resposta falha no limite; a gravação e a leitura que a tela largou, não` |
 
 ### Entradas e valores do kernel (`shared/kernel`)
 
