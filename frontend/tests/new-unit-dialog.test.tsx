@@ -1,7 +1,7 @@
 import React, { StrictMode } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { NewUnitDialog } from "../packages/engineering/src/components/CatalogFields";
+import { NewUnitDialog } from "../packages/engineering/src/components/NewUnitDialog";
 import { FamilySelect } from "../packages/engineering/src/components/FamilySelect";
 import { blankValue } from "../packages/engineering/src/domain/catalog";
 

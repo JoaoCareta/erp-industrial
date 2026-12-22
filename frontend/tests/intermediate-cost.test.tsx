@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { IntermediateCost } from "../packages/costs/src";
 import type { Action } from "../packages/shared/src/session/PlantSession";
@@ -91,7 +91,12 @@ test("o consumo vinculado mostra a OS pelo número, nunca pelo identificador int
   };
   show(["orders.close"], { ...valuation, consumptions: [use] });
   fireEvent.click(await screen.findByText("Custos dos consumos vinculados"));
-  expect(screen.getByText("OS-0001 · 2 PL · R$ 50,00 · Ajuste R$ 10,00")).toBeTruthy();
+  const consumptions = screen.getByRole("table", { name: "Custos dos consumos vinculados" });
+  expect(
+    within(consumptions)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual(["OS-0001", "2 PL", "R$\u00a050,00", "R$\u00a010,00"]);
   expect(document.body.textContent).not.toContain("a8608dad");
 });
 

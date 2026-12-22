@@ -50,7 +50,8 @@ test("98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a 
   await button("Ordens de produção").click();
   await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
   const materials = page.getByRole("region", { name: "Materiais da ordem" });
-  await expect(materials.getByText("Baixa automática", { exact: true }).first()).toBeVisible();
+  await materials.getByRole("button", { name: "Ver conta de Placa MDF 2,5mm UF Branca", exact: true }).click();
+  await expect(materials.getByText("Baixa automática", { exact: true })).toBeVisible();
   await expect(materials.getByText("-0,5 PL", { exact: true })).toBeVisible();
 
   // Correção 1 da Fase 7: a caixa sai sozinha. Na Vila por peça ela é insumo da montagem final, no Checklist: 10 conferidos, 10 CX.

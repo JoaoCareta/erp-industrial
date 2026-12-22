@@ -3,35 +3,21 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
-.shift-dashboard > h2 {
+.shift-dashboard > :is(h2, .fortnight) {
   margin-block-start: calc(var(--section-gap) - 1rem);
 }
-.shift-title,
 .shift-dates {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-}
-.shift-title {
-  justify-content: space-between;
-}
-.shift-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-}
-.shift-dates {
   align-items: end;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
 }
 .shift-dates label {
   margin: 0;
 }
 .shift-dates span,
-.shift-note,
-.shift-stamp {
-  font-size: 0.85rem;
+.shift-note {
+  font-size: var(--text-s);
   color: var(--muted);
 }
 .shift-grid {
@@ -45,154 +31,55 @@
   margin: 0;
   min-width: 0;
 }
-.shift-stages {
-  flex-basis: 19rem;
+/* Os blocos curtos se empilham ao lado das etapas; a capacidade, embaixo, usa a largura inteira. */
+.shift-stack {
+  flex: 1 1 28rem;
+  display: grid;
+  gap: var(--section-gap);
+  min-width: 0;
+}
+.shift-stack:empty {
+  display: none;
 }
 .shift-assembly {
-  flex: 1.5 1 34rem;
-}
-.shift-outsourcing {
   flex-basis: 100%;
+}
+.shift-block small {
+  display: block;
 }
 .shift-block h3 {
   margin-bottom: 0.6rem;
-}
-.shift-table-scroll {
-  overflow-x: auto;
-}
-.shift-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-.shift-table td,
-.shift-table th {
-  text-align: right;
-  padding: 0.5rem 0.3rem;
-  border-bottom: 1px solid var(--edge);
-}
-.shift-table th {
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.shift-table td:first-child,
-.shift-table th:first-child {
-  text-align: left;
 }
 .shift-events,
 .shift-block > details {
   overflow-wrap: anywhere;
 }
+.shift-block > .shift-table-scroll + details,
+.shift-block > details + details {
+  margin-block-start: 0.6rem;
+}
 .shift-dashboard li button {
   margin: 0.2rem 0.45rem;
 }
-.shift-table small {
-  display: block;
-}
-.shift-table button,
-.assembly-product-name button {
-  background: transparent;
-  color: var(--link);
-  text-align: left;
-  min-height: 2.5rem;
-  border: 0;
-  text-decoration: underline;
-  padding: 0.15rem 0;
-}
-/* Cada produto é um fieldset sem o cartão padrão. */
-.assembly-entry {
-  margin: 0.75rem 0 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.assembly-entry + .assembly-entry {
-  margin-block-start: var(--section-gap);
-}
-.assembly-product {
-  display: flex;
-  align-items: baseline;
-  gap: 0.85rem;
-  padding-block-end: 0.6rem;
-  border-bottom: 1px solid var(--edge);
-}
-/* Nome e etiqueta já rolam na própria caixa: a palavra maior que a tela fica inteira (não herda a quebra da raiz). */
-.assembly-product-name {
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-wrap: normal;
-}
-.assembly-product-name button:focus-visible {
-  outline-offset: -3px;
-}
-.assembly-kits,
-.assembly-entry h4 span {
-  color: var(--muted);
-}
-.assembly-kits {
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-.assembly-entry h4 {
-  margin: 1rem 0 0.7rem;
-  font-size: 1rem;
-  font-weight: 600;
-}
-.assembly-entry h4 span {
-  font-weight: 400;
-}
-.assembly-tags {
+/* Colunas fixas: os botões têm a mesma borda e a mesma largura em todas as linhas e grupos, seja qual for o texto. */
+.shift-postings {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: 0.6rem;
-  place-items: start;
-  list-style: none;
-  margin: 0;
+  gap: 0.4rem;
   padding: 0;
+  list-style: none;
 }
-.assembly-tags li {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-wrap: normal;
-  padding: 0.3rem 0.75rem;
-  border-radius: 1rem;
-  background: #1b384c;
-  font-size: 0.875rem;
+.shift-postings li {
+  display: grid;
+  grid-template-columns: minmax(0, 36rem) 8.5rem;
+  align-items: center;
+  gap: 1rem;
 }
-.assembly-tags [data-color],
-.assembly-tags .assembly-final {
-  position: relative;
-  padding-inline-start: 1.65rem;
+/* Na Gestão o botão traz o nome do produto ou do terceiro, que pode ser comprido. */
+.shift-block .shift-postings li {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
-.assembly-tags [data-color]::before {
-  content: "";
-  position: absolute;
-  inset-block-start: 0.75rem;
-  inset-inline-start: 0.7rem;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--part-color);
-}
-.assembly-tags [data-color="white"] {
-  --part-color: #f0f0e8;
-}
-.assembly-tags [data-color="gold"] {
-  --part-color: #d5ad61;
-}
-.assembly-tags [data-color="green"] {
-  --part-color: #78b38b;
-}
-.assembly-final svg {
-  position: absolute;
-  inset-block-start: 0.575rem;
-  inset-inline-start: 0.525rem;
-  width: 0.85rem;
-  height: 0.85rem;
-  color: var(--muted);
+.shift-dashboard .shift-postings button {
+  margin: 0;
 }
 .shift-note {
   margin-top: 0.7rem;
@@ -202,40 +89,24 @@
   padding: 0.8rem 1rem;
   border-bottom: 1px solid var(--edge);
 }
+/* As tabelas da capacidade, à vista e recolhidas, têm as colunas no mesmo ponto. */
+@media (min-width: 34.01rem) {
+  .shift-assembly .shift-table {
+    table-layout: fixed;
+  }
+  .shift-assembly .shift-table th:nth-child(2) {
+    width: 9rem;
+  }
+}
 @media (max-width: 34rem) {
-  .shift-table thead {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
-  .shift-table,
-  .shift-table tbody,
-  .shift-table tr {
-    display: block;
-  }
-  .shift-table tr {
-    padding: 0.6rem 0;
-    border-top: 1px solid var(--edge);
-  }
-  .shift-table td {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 0.75rem;
-    border: 0;
-    padding: 0.2rem 0;
-  }
-  .shift-table td::before {
-    content: attr(data-label);
-    color: var(--muted);
-    text-align: left;
-    flex-shrink: 0;
-    max-width: 55%;
-  }
   .shift-dates label {
     flex: 1 1 9rem;
+  }
+  /* A lista de componentes que desce de linha continua à direita, como os outros valores do cartão. */
+  .shift-assembly .shift-table td {
+    justify-content: flex-end;
+  }
+  .shift-assembly .shift-table td::before {
+    margin-inline-end: auto;
   }
 }

@@ -1,8 +1,9 @@
 import type { components } from "@erp/shared/api/schema";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 import { formatDate } from "@erp/shared/format/dates";
-import { displayHours } from "@erp/shared/format/hours";
+import { workedTime } from "@erp/shared/format/hours";
 import { displayInteger } from "@erp/shared/format/quantity";
+import { stageName } from "@erp/shared/navigation/routes";
 
 type Schemas = components["schemas"];
 export type Report = Schemas["ProductivityReport"];
@@ -30,9 +31,9 @@ export const sectorColumns = [
   "Produtividade",
 ];
 
-const hours = (minutes: number | null) => (minutes === null ? NONE : displayHours(minutes));
+const hours = (minutes: number | null) => (minutes === null ? NONE : workedTime(minutes));
 
-export const sectorName = (row: Pick<SectorRow, "sectorId" | "sector">) => row.sector ?? "Sem setor";
+export const sectorName = (row: Pick<SectorRow, "sectorId" | "sector">) => stageName(row.sector ?? "Sem setor");
 
 export const untimedNote = (pieces: number) =>
   displayInteger(pieces) + pluralOf(pieces, " peça", " peças") + " sem tempo na ficha";
@@ -44,15 +45,19 @@ export const sectorCells = (row: SectorRow): string[] => [
   hours(row.teamMinutes),
   hours(row.teamMinutes === null ? null : row.stoppedMinutes),
   hours(row.availableMinutes),
-  displayHours(row.producedMinutes),
+  workedTime(row.producedMinutes),
   row.percent === null ? NONE : displayInteger(row.percent) + "%",
 ];
 
 const texts = (notes: (string | false)[]) => notes.filter((note) => note !== false);
 
+/** Os setores que ainda não têm horário: a tela avisa uma vez só, acima da tabela. */
+export const withoutSchedule = (rows: SectorRow[]) =>
+  rows.filter((row) => row.sectorId !== null && row.teamMinutes === null).length;
+
 function scheduleNote(row: SectorRow): string | false {
   if (row.sectorId === null) return "Etapas sem setor na ficha, ou de setor excluído";
-  if (row.teamMinutes === null) return "Cadastre o horário em Permissões › Equipes";
+  if (row.teamMinutes === null) return false;
   return row.availableMinutes === 0 && "Sem hora disponível no período";
 }
 

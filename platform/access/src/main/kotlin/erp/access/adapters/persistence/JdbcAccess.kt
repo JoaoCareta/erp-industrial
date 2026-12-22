@@ -6,11 +6,13 @@ import erp.access.application.PlantLockRepository
 import erp.access.domain.AUDIT_DENIED
 import erp.access.domain.AuditAction
 import erp.access.domain.AuditEntry
+import erp.access.domain.AuditFilter
 import erp.access.domain.DEFAULT_TIME_ZONE
 import erp.access.domain.OPERATIONS_ADMINISTRATION
 import erp.access.domain.PlantUnit
 import erp.access.domain.TeamMember
 import erp.shared.kernel.Actor
+import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Limits
@@ -20,6 +22,7 @@ import erp.shared.web.ClientAddress
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import java.sql.ResultSet
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -29,6 +32,14 @@ private val LINE_BREAK = Regex("[\r\n]")
 
 /** Negativas repetidas da mesma pessoa, ação e alvo dentro desta janela somam numa linha só da auditoria. */
 private val DENIAL_WINDOW: Duration = Duration.ofMinutes(1)
+
+private const val HISTORY = """select id,occurred_at,actor_name,action,target,result,reason,ip,occurrences,last_at,
+    exists(select 1 from account a where a.issuer=access_audit.issuer and a.subject=access_audit.actor
+    and a.removed_at is not null) as actor_removed
+    from access_audit where (plant_id=? or (plant_id is null and group_id=?)) and id<?"""
+
+/** Quem fez a linha é a conta do grupo; a linha guarda a identidade dela no token, não o id. */
+private const val DONE_BY = "(issuer,actor)=(select a.issuer,a.subject from account a where a.id=? and a.group_id=?)"
 
 @Repository
 class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
@@ -80,30 +91,26 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
         if (!counted) record(actor, action, target, AUDIT_DENIED, reason)
     }
 
-    override fun history(group: GroupId, plant: PlantId, before: Long?, limit: Int): List<AuditEntry> = db.query(
-        """select id,occurred_at,actor_name,action,target,result,reason,ip,occurrences,last_at,
-        exists(select 1 from account a where a.issuer=access_audit.issuer and a.subject=access_audit.actor
-        and a.removed_at is not null) as actor_removed
-        from access_audit where (plant_id=? or (plant_id is null and group_id=?)) and id<?
-        order by id desc limit ?""",
-        { row, _ ->
-            AuditEntry(
-                row.getLong("id"),
-                row.getObject("occurred_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC),
-                row.getString("actor_name")?.let { Shown.Account(it, row.getBoolean("actor_removed")) },
-                row.getString("action"),
-                row.getString("target"),
-                row.getString("result"),
-                row.getString("reason"),
-                row.getString("ip"),
-                row.getInt("occurrences"),
-                row.getObject("last_at", LocalDateTime::class.java)?.toInstant(ZoneOffset.UTC),
-            )
-        },
-        plant.value,
-        group.value,
-        before ?: Long.MAX_VALUE,
-        limit,
+    override fun history(group: GroupId, plant: PlantId, filter: AuditFilter, before: Long?, limit: Int): List<AuditEntry> {
+        val (sql, args) = FilteredQuery(HISTORY, plant.value, group.value, before ?: Long.MAX_VALUE)
+            .andAll(DONE_BY, filter.person?.let { listOf(it, group.value) })
+            .and("occurred_at>=?", filter.start?.atOffset(ZoneOffset.UTC)?.toLocalDateTime())
+            .and("occurred_at<?", filter.end?.atOffset(ZoneOffset.UTC)?.toLocalDateTime())
+            .page("id desc", limit)
+        return db.query(sql, { row, _ -> entry(row) }, *args)
+    }
+
+    private fun entry(row: ResultSet) = AuditEntry(
+        row.getLong("id"),
+        row.getObject("occurred_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC),
+        row.getString("actor_name")?.let { Shown.Account(it, row.getBoolean("actor_removed")) },
+        row.getString("action"),
+        row.getString("target"),
+        row.getString("result"),
+        row.getString("reason"),
+        row.getString("ip"),
+        row.getInt("occurrences"),
+        row.getObject("last_at", LocalDateTime::class.java)?.toInstant(ZoneOffset.UTC),
     )
 
     override fun removedNames(plant: PlantId, ids: Set<UUID>, sectors: Set<String>): Map<String, String> {

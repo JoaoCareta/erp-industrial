@@ -3,6 +3,7 @@ import { orderNumber } from "@erp/shared/format/order";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useAllowed, useNavigate } from "@erp/shared/session/PlantSession";
+import { DataTable } from "@erp/shared/ui/DataTable";
 import { canReverse, movementTitles, purchaseLabel, type Movement } from "../domain/movements";
 
 type Props = {
@@ -22,54 +23,56 @@ export function MaterialLedger({ movements, unitCode, originLabels, formatDate, 
   const navigate = useNavigate();
   const opensPurchases = useAllowed("purchases.unit", "purchases.read");
   if (!movements.length) return <p>Sem movimentos para este material.</p>;
+  const action = (m: Movement) => {
+    if (reverse && canReverse(m))
+      return (
+        <button type="button" className="danger" disabled={reverse.disabled} onClick={() => reverse.choose(m)}>
+          Estornar
+        </button>
+      );
+    // A entrada da compra se estorna em Compras: no lugar do Estornar, o caminho até a compra.
+    const { purchase } = m;
+    if (!reverse || !purchase || !opensPurchases) return null;
+    return (
+      <button type="button" className="plain" onClick={() => navigate(routes.purchase(purchase.id))}>
+        Abrir compra
+      </button>
+    );
+  };
+  // Sem nenhuma ação na página, a coluna não aparece.
+  const acts = movements.some((m) => action(m) !== null);
   return (
-    <div className="stock-ledger">
-      <table>
-        <caption>Extrato de movimentos</caption>
-        <thead>
-          <tr>
-            <th>Data e hora</th>
-            <th>Movimento</th>
-            <th>Quantidade</th>
-            {reverse && <th>Ação</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {movements.map((m) => (
-            <tr key={m.requestId} id={"movement-" + m.requestId}>
-              <td>
-                <time dateTime={m.occurredAt}>{formatDate(m.occurredAt)}</time>
-              </td>
-              <td>
-                {m.purchase ? purchaseLabel(m.purchase) : movementTitles[m.kind]}
-                {m.orderNumber != null && <> · {orderNumber(m.orderNumber)}</>}
-                {m.kind === "internal" && m.actorName && <> · {m.actorName}</>}
-                {m.sourceId && (
-                  <small>
-                    <a href={"#movement-" + m.sourceId}>Origem: {originLabels.get(m.sourceId)}</a>
-                  </small>
-                )}
-              </td>
-              <td>{display(m.quantity, unitCode)}</td>
-              {reverse && (
-                <td>
-                  {canReverse(m) && (
-                    <button type="button" disabled={reverse.disabled} onClick={() => reverse.choose(m)}>
-                      Estornar
-                    </button>
-                  )}
-                  {/* A entrada da compra se estorna em Compras: no lugar do Estornar, o caminho até a compra. */}
-                  {m.purchase && opensPurchases && (
-                    <button type="button" onClick={() => m.purchase && navigate(routes.purchase(m.purchase.id))}>
-                      Abrir compra
-                    </button>
-                  )}
-                </td>
+    <section className="stock-history">
+      <h2>Extrato de movimentos</h2>
+      <DataTable
+        label="Extrato de movimentos"
+        columns={[
+          "Data e hora",
+          { label: "Movimento", text: true },
+          "Quantidade",
+          ...(acts ? [{ label: "Ação", text: true } as const] : []),
+        ]}
+        rows={movements.map((m) => ({
+          id: m.requestId,
+          cells: [
+            <time key="when" id={"movement-" + m.requestId} dateTime={m.occurredAt}>
+              {formatDate(m.occurredAt)}
+            </time>,
+            <span key="what">
+              {m.purchase ? purchaseLabel(m.purchase) : movementTitles[m.kind]}
+              {m.orderNumber != null && <> · {orderNumber(m.orderNumber)}</>}
+              {m.kind === "internal" && m.actorName && <> · {m.actorName}</>}
+              {m.sourceId && (
+                <small>
+                  <a href={"#movement-" + m.sourceId}>Origem: {originLabels.get(m.sourceId)}</a>
+                </small>
               )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+            </span>,
+            display(m.quantity, unitCode),
+            ...(acts ? [action(m)] : []),
+          ],
+        }))}
+      />
+    </section>
   );
 }

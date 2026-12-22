@@ -10,6 +10,11 @@ export type StockMaterial = StockItem & {
   unitId: string;
   unitCode: string;
   canReceive: boolean;
+  /** Falso: nunca teve lançamento nesta fábrica, e o zero não é um saldo contado. */
+  opened: boolean;
+  physical: string;
+  reserved: string;
+  available: string;
   category: "raw" | "subproduct";
   /** Subprodutos, peças e produtos cuja ficha vigente usa o material. */
   usedIn: UsedIn[];

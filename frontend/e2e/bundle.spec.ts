@@ -5,7 +5,10 @@ import {
   countingUnit,
   finishRouting,
   loginToFactory,
+  openBalance,
+  openSheet,
   publishSheet,
+  sheetLine,
   stepSectors,
   stepTime,
 } from "./catalog";
@@ -69,8 +72,7 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
     await button(code + "-" + suffix + " · " + name + " " + suffix).click();
   };
   await button("Engenharia").click();
-  await select("Ficha de").selectOption("bundle");
-  await select("Kit").selectOption(ninja);
+  await openSheet(page, "Kit", "KN-" + suffix, "Kit Ninja " + suffix);
   await choose("Produto do kit", 0, "BAN", "Bandana");
   await button("Adicionar item").click();
   await choose("Produto do kit", 1, "SHU", "Shuriken");
@@ -82,10 +84,9 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
   await button("Incluir etapa").click();
   await stepTime(page, step, "2");
   await button("Publicar ficha").click();
-  const sheet = page.getByRole("article");
-  await expect(sheet.getByRole("heading", { name: "Kit Ninja " + suffix + " · V1" })).toBeVisible();
-  await expect(sheet.getByText("Shuriken " + suffix + " · 2 por unidade", { exact: true })).toBeVisible();
-  await expect(sheet.getByText("Roteiro do kit · " + step, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kit Ninja " + suffix + " · V1" })).toBeVisible();
+  await expect(sheetLine(page, "Shuriken " + suffix)).toHaveText(["Shuriken " + suffix, "2"]);
+  await expect(page.getByRole("article").getByText("Roteiro do kit · " + step, { exact: true })).toBeVisible();
 
   const orderId = randomUUID();
   const order = "/production-orders/" + orderId;
@@ -105,10 +106,12 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
   await put(order + "/finished-receipts/" + randomUUID(), { quantity: 2 });
   await button("Estoque").click();
   await page.getByRole("tab", { name: "Produtos", exact: true }).click();
-  await select("Produto").selectOption(shuriken);
+  await openBalance(page, shuriken);
   await expect(page.getByText("Usados em kits: 4 unidades.", { exact: true })).toBeVisible();
-  await select("Produto").selectOption(ninja);
-  await expect(page.getByText("2 unidades").first()).toBeVisible();
+  await button("Voltar à lista").click();
+  await openBalance(page, ninja);
+  const physical = page.getByLabel("Saldos do item", { exact: true }).getByText("Físico", { exact: true });
+  await expect(physical.locator("xpath=following-sibling::dd")).toHaveText("2 unidades");
 });
 
 /**
@@ -153,9 +156,11 @@ test("a perda depois do roteiro devolve os produtos do kit e deixa a OS encerrar
   await field("Unidades conferidas").fill("0");
   await field("Unidades perdidas").fill("1");
   await button("Confirmar entrada").click();
-  await expect(receipts.getByRole("status")).toHaveText(
-    "Perda apontada de 1 unidade. Os produtos dela voltaram ao estoque de acabados.",
-  );
+  await expect(
+    receipts.getByText("Perda apontada de 1 unidade. Os produtos dela voltaram ao estoque de acabados.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   const row = (label: string) => receipts.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
   await expect(row("Por conferir")).toHaveText("0");
   await expect(row("Perdidas depois do roteiro")).toHaveText("1");

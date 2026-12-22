@@ -157,6 +157,19 @@ class MaterialLedger(
     }
 }
 
+/**
+ * O [physical] e o [reserved] de um material na fábrica, para a lista do estoque. Sem [opened], nada foi lançado dele nela (nem
+ * inventário inicial, nem entrada): o zero não é saldo contado.
+ */
+data class MaterialTotals(val physical: Quantity, val reserved: Quantity, val opened: Boolean) {
+    val available: Quantity get() = MaterialLedger.available(physical, reserved)
+
+    companion object {
+        /** O material do cadastro que a fábrica nunca movimentou. */
+        val UNMOVED = MaterialTotals(Quantity.ZERO, Quantity.ZERO, opened = false)
+    }
+}
+
 /** Só entradas são estornáveis; consumo, reserva e o próprio estorno não. */
 private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
 

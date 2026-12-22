@@ -46,7 +46,7 @@ export function PeopleSection({ people, period, revision }: Readonly<Props>) {
   }));
   return (
     <>
-      <h2>Produtividade por funcionário</h2>
+      <h2>Por funcionário</h2>
       {rows.length > 0 ? (
         <>
           <div className="shift-dates">
@@ -63,11 +63,10 @@ export function PeopleSection({ people, period, revision }: Readonly<Props>) {
             </label>
           </div>
           <DataTable columns={peopleColumns} rows={rows} />
-          <p>
+          <p className="shift-note">
             <b>Tempo medido</b>: do Iniciar ao apontamento, só no horário da equipe (sem noite e sem almoço).{" "}
             <b>Eficiência</b>: tempo da ficha ÷ tempo medido, só nos apontamentos com tempo medido.
           </p>
-          <p>Clique no nome para ver os apontamentos da pessoa.</p>
           {person && (
             <PersonReports
               key={person.id}

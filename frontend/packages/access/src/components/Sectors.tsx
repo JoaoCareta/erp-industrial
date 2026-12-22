@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { counted } from "@erp/shared/domain/plural";
+import { stageName } from "@erp/shared/navigation/routes";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import type { Directory, DirectorySector } from "../domain/administration";
 import { NewSector } from "./NewSector";
@@ -11,7 +12,7 @@ type Asking = { sector: DirectorySector; remove: boolean };
 
 /** O que a confirmação diz: a exclusão, ou o efeito da marca no roteiro da Engenharia, nos dois sentidos. */
 function question({ sector, remove }: Asking) {
-  const { name } = sector;
+  const name = stageName(sector.name);
   if (remove)
     return {
       title: `Excluir o setor ${name}?`,
@@ -47,10 +48,28 @@ function SectorConfirmation({
       ? admin.submit({ kind: "sectors", mode: "delete", item })
       : admin.submit({ kind: "sectors", mode: "edit", item, data: { productionStep: !asking.sector.productionStep } });
   return (
-    <ConfirmDialog title={title} confirm={confirm} cancel={cancel} onConfirm={() => void command()} close={close}>
+    <ConfirmDialog
+      danger={asking.remove}
+      title={title}
+      confirm={confirm}
+      cancel={cancel}
+      onConfirm={() => void command()}
+      close={close}
+    >
       {text}
     </ConfirmDialog>
   );
+}
+
+/** Por que o setor não pode ser excluído, ou vazio quando nada o usa. */
+function inUse({ id, usage }: DirectorySector, directory: Directory) {
+  const teams = usage?.teams ?? directory.teams.filter((team) => team.sectorId === id).length;
+  const uses = [
+    teams > 0 && counted(teams, "equipe", "equipes"),
+    !!usage?.people && counted(usage.people, "acesso ajustado", "acessos ajustados"),
+    !!usage?.links && counted(usage.links, "vínculo antigo", "vínculos antigos"),
+  ].filter(Boolean);
+  return uses.length ? "Em uso em " + uses.join(", ") : "";
 }
 
 /**
@@ -61,35 +80,32 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
   const [opened, setOpened] = useState("");
   const [asking, setAsking] = useState<Asking | null>(null);
   const writable = directory.capabilities.includes("sectors.write");
-  const teams = (sector: string) => directory.teams.filter((t) => t.sectorId === sector).length;
   return (
     <section className="ua-block">
       <h3>Setores</h3>
       <p className="ua-hint">
         Use o mesmo nome da etapa no roteiro (por exemplo, Pintura). Assim quem trabalha no setor vê e aponta essa
         etapa. Os parâmetros cadastrados no setor aparecem no cartão da etapa, na ficha da Engenharia. Setor
-        administrativo fica marcado como &quot;Não é uma etapa da produção&quot; e não aparece no roteiro.
+        administrativo fica desmarcado em &quot;É etapa da produção&quot; e não aparece no roteiro.
       </p>
       <ul className="ua-sectors">
         {directory.sectors.map((s) => (
           <li key={s.id}>
-            <span>
-              {s.name} · {counted(teams(s.id), "equipe", "equipes")}
-            </span>
+            <span>{stageName(s.name)}</span>
             <label className="ua-sector-office">
               <input
                 type="checkbox"
-                aria-label={`${s.name} não é uma etapa da produção`}
-                checked={!s.productionStep}
+                aria-label={`${stageName(s.name)} é etapa da produção`}
+                checked={s.productionStep}
                 disabled={!writable || admin.busy}
                 onChange={() => setAsking({ sector: s, remove: false })}
               />
-              <span aria-hidden="true">Não é uma etapa da produção</span>
+              <span aria-hidden="true">É etapa da produção</span>
             </label>
             {writable && s.productionStep ? (
               <button
                 type="button"
-                aria-label={`Parâmetros de ${s.name}`}
+                aria-label={`Parâmetros de ${stageName(s.name)}`}
                 aria-expanded={opened === s.id}
                 onClick={() => setOpened(opened === s.id ? "" : s.id)}
               >
@@ -98,18 +114,18 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
             ) : (
               <span />
             )}
-            {writable && !teams(s.id) ? (
+            {writable && !inUse(s, directory) ? (
               <button
                 type="button"
-                className="ua-danger"
+                className="danger"
                 disabled={admin.busy}
-                aria-label={`Excluir setor ${s.name}`}
+                aria-label={`Excluir setor ${stageName(s.name)}`}
                 onClick={() => setAsking({ sector: s, remove: true })}
               >
                 Excluir
               </button>
             ) : (
-              <span />
+              <small>{inUse(s, directory)}</small>
             )}
             {opened === s.id && s.productionStep && (
               <SectorParameters key={JSON.stringify(s.parameters)} sector={s} admin={admin} />

@@ -23,7 +23,7 @@ export function StatementFilters({ filter, names, partner, set }: Readonly<Filte
     </label>
   );
   return (
-    <div className="shift-dates">
+    <div className="row pricing-fields">
       <label>
         Terceiro{" "}
         <select ref={partner} value={filter.partner} onChange={(e) => set({ ...filter, partner: e.target.value })}>

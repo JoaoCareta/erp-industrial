@@ -6,24 +6,35 @@ import type { Action, Plant } from "@erp/shared/session/PlantSession";
  * administração de usuários, a ação do perfil (`managed`). `sectors`: só aparece com algum setor para consultar.
  * A ordem é a do menu.
  */
-type Entry = { page: Page; label: string; action?: Action; managed?: Action; sectors?: true };
+type Entry = { page: Page; label: string; group: Group; action?: Action; managed?: Action; sectors?: true };
 
-export const menu: Entry[] = [
-  { page: "team", label: "Equipe", managed: "team.open", sectors: true },
-  { page: "access", label: "Permissões", action: "access.operations", managed: "access.operations" },
+/** Os grupos do menu, na ordem de uso: a produção primeiro. */
+export const menuGroups = ["Produção", "Comercial", "Cadastro e gestão"] as const;
+type Group = (typeof menuGroups)[number];
+
+const production: Omit<Entry, "group">[] = [
   { page: "dashboard", label: "Painel do turno", action: "dashboard.read", managed: "dashboard.read" },
-  // A conta antiga não tem concessão de Produtividade: nela, só o administrador a alcança.
-  { page: "productivity", label: "Produtividade", action: "access.operations", managed: "productivity.open" },
-  { page: "costs", label: "Custos e preços", action: "costs.read", managed: "costs.unit" },
-  { page: "planning", label: "Planejamento", action: "planning.read", managed: "planning.unit" },
-  { page: "outsourcing", label: "Terceiros", action: "outsourcing.read", managed: "outsourcing.unit" },
-  { page: "purchases", label: "Compras", action: "purchases.read", managed: "purchases.unit" },
-  { page: "sales", label: "Vendas", action: "sales.read", managed: "sales.unit" },
-  { page: "engineering", label: "Engenharia", action: "engineering.read", managed: "engineering.unit" },
-  { page: "stock", label: "Estoque", action: "stock.read", managed: "stock.unit" },
   { page: "kanban", label: "Kanban", action: "production.read", managed: "board.open" },
   { page: "orders", label: "Ordens de produção", action: "production.read", managed: "orders.open" },
+  { page: "stock", label: "Estoque", action: "stock.read", managed: "stock.unit" },
+  { page: "planning", label: "Planejamento", action: "planning.read", managed: "planning.unit" },
 ];
+const commercial: Omit<Entry, "group">[] = [
+  { page: "purchases", label: "Compras", action: "purchases.read", managed: "purchases.unit" },
+  { page: "sales", label: "Vendas", action: "sales.read", managed: "sales.unit" },
+  { page: "outsourcing", label: "Terceiros", action: "outsourcing.read", managed: "outsourcing.unit" },
+  { page: "costs", label: "Custos e preços", action: "costs.read", managed: "costs.unit" },
+];
+const management: Omit<Entry, "group">[] = [
+  { page: "engineering", label: "Engenharia", action: "engineering.read", managed: "engineering.unit" },
+  // A conta antiga não tem concessão de Produtividade: nela, só o administrador a alcança.
+  { page: "productivity", label: "Produtividade", action: "access.operations", managed: "productivity.open" },
+  { page: "team", label: "Equipe", managed: "team.open", sectors: true },
+  { page: "access", label: "Permissões", action: "access.operations", managed: "access.operations" },
+];
+
+const grouped = [production, commercial, management];
+export const menu: Entry[] = menuGroups.flatMap((group, at) => grouped[at].map((entry) => ({ ...entry, group })));
 
 /** As telas de uma OS pertencem ao item "Ordens de produção". */
 export function menuPage(route: Route): Page {
@@ -51,3 +62,7 @@ export function allowedRoute(route: Route, plant: Plant): Route | null {
   if (creates && entries.some((entry) => entry.page === menuPage(route))) return route;
   return entries.length ? ({ page: entries[0].page } as Route) : null;
 }
+
+/** O nome da tela pedida, para dizer a que a pessoa não tem acesso. */
+export const pageLabel = (route: Route): string =>
+  route.page === "newOrder" ? "Nova OS" : (menu.find((entry) => entry.page === menuPage(route))?.label ?? "esta tela");

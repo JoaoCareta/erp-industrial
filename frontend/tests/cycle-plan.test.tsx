@@ -66,8 +66,9 @@ it("recalcula ciclos inteiros por peça nos limites do ciclo", () => {
   fireEvent.click(planner.getByText("Planejamento por ciclo"));
   const lot = planner.getByLabelText("Quantidade de unidades");
   const load = (name: string) =>
-    within(planner.getByRole("row", { name: new RegExp("^" + name + " ?·") }))
+    within(planner.getByRole("row", { name: new RegExp("^" + name + " Tempo de corte ") }))
       .getAllByRole("cell")
+      .slice(1)
       .map((cell) => cell.textContent);
 
   // Three kits fill the first cut exactly. The last cut of each piece runs for its full duration.
@@ -103,13 +104,14 @@ it("a versão antiga mostra o corte da linha e o da ficha congelada pelos campos
   } as unknown as Snapshot;
   const { container } = render(<PublishedSheet view={currentProduct(view)} />);
   const page = within(container);
-  expect(page.getByText("Chalé A Branca · 1 por unidade · Corte Laser → Limpeza · ficha da peça V2")).toBeTruthy();
-  expect(page.getByText("Casinha Branca · 2 por unidade · Corte Laser")).toBeTruthy();
+  expect(page.getByRole("row", { name: "Chalé A Branca 1 Corte Laser → Limpeza V2" })).toBeTruthy();
+  expect(page.getByRole("row", { name: "Casinha Branca 2 Corte Laser —" })).toBeTruthy();
   fireEvent.click(page.getByText("Planejamento por ciclo"));
   fireEvent.change(page.getByLabelText("Quantidade de unidades"), { target: { value: "150" } });
   const load = (name: string) =>
-    within(page.getByRole("row", { name: new RegExp("^" + name + " ?· Tempo de corte ") }))
+    within(page.getByRole("row", { name: new RegExp("^" + name + " Tempo de corte ") }))
       .getAllByRole("cell")
+      .slice(1)
       .map((cell) => cell.textContent);
   expect(load("Chalé A Branca")).toEqual(["66", "60", "150", "3", "0,9091", "180"]);
   expect(load("Casinha Branca")).toEqual(["98", "57", "300", "4", "1,1633", "228"]);
@@ -174,11 +176,11 @@ it("a ficha só com campos do setor mostra uma tabela e um total por etapa, do p
     return Array.from(row.cells, (cell) => cell.textContent);
   };
   // A linha da peça conta kits: 57 min a cada 49 kits de 2 peças são 98 peças por ciclo.
-  expect(load("Corte")).toEqual(["Casinha · Tempo de corte", "98", "57", "300", "4", "1,1633", "228"]);
-  expect(load("Pintura")).toEqual(["Casinha · Secagem", "200", "30", "300", "2", "0,3", "60"]);
+  expect(load("Corte")).toEqual(["Casinha Tempo de corte", "98", "57", "300", "4", "1,1633", "228"]);
+  expect(load("Pintura")).toEqual(["Casinha Secagem", "200", "30", "300", "2", "0,3", "60"]);
   // A etapa do produto conta kits; a "Corte da caixa", sem tempo, fica de fora.
-  expect(load("Embalagem")).toEqual(["Vila · Selagem", "40", "5", "150", "4", "0,125", "20"]);
-  expect(page.getAllByRole("table")).toHaveLength(3);
+  expect(load("Embalagem")).toEqual(["Vila Selagem", "40", "5", "150", "4", "0,125", "20"]);
+  expect(page.getAllByRole("table", { name: /carga por ciclo/ })).toHaveLength(3);
   expect(page.getAllByRole("status").map((status) => status.textContent)).toEqual([
     "228 min · 3 h 48 min",
     "60 min · 1 h 0 min",

@@ -58,9 +58,9 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         // uma linha nova. Negada antes das linhas do teste, ela fica abaixo delas no histórico nos dois casos.
         mvc.get("$path/history") { with(principal(leader)) }.andExpect { status { isForbidden() } }
         val mark = UUID.randomUUID().toString()
-        fun audit(group: String, plant: String?, target: String) = db.update(
-            """insert into access_audit(actor,issuer,actor_name,group_id,plant_id,action,target,result,reason,ip,correlation)
-            values(?,?,'Administrador',?,?,'test.history',?,'allowed',?,'203.0.113.7',?)""",
+        fun audit(group: String, plant: String?, target: String, at: String? = null) = db.update(
+            """insert into access_audit(actor,issuer,actor_name,group_id,plant_id,action,target,result,reason,ip,correlation,occurred_at)
+            values(?,?,'Administrador',?,?,'test.history',?,'allowed',?,'203.0.113.7',?,coalesce(?,utc_timestamp(6)))""",
             admin,
             issuer,
             group,
@@ -68,6 +68,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             target,
             mark,
             UUID.randomUUID(),
+            at,
         )
         repeat(51) { audit("mundo-eduk", "eduk", "eduk/$mark/$it") }
         audit("mundo-eduk", null, "login-$mark")
@@ -96,6 +97,27 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.entries[0].target") { value("eduk/$mark/1") }
             jsonPath("$.entries[1].target") { value("eduk/$mark/0") }
         }
+        // Auditoria de UI: por quem fez e por dias da fábrica, com o mesmo cursor; a pessoa de outro grupo não traz nada.
+        fun ids(subject: String) = db.queryForObject("select id from account where subject=?", UUID::class.java, subject)
+        fun targets(query: String): List<String> {
+            val page = mvc.get("$path/history?$query") { with(principal(admin)) }.andExpect { status { isOk() } }.andReturn()
+            return com.jayway.jsonpath.JsonPath.read(page.response.contentAsString, "$.entries[*].target")
+        }
+        val mine = "person=${ids(admin)}"
+        assertEquals("eduk/$cited", targets(mine).first())
+        audit("mundo-eduk", "eduk", "eduk/$mark/9 de janeiro", "2026-01-10 02:59:59")
+        audit("mundo-eduk", "eduk", "eduk/$mark/10 de janeiro", "2026-01-10 03:00:00")
+        assertEquals(listOf("eduk/$mark/1", "eduk/$mark/0"), targets("$mine&before=$next").take(2))
+        assertTrue(targets("person=${ids(leader)}").none { mark in it })
+        assertTrue(targets("person=${UUID.randomUUID()}").isEmpty())
+        assertEquals(listOf("eduk/$mark/9 de janeiro"), targets("$mine&from=2026-01-09&until=2026-01-09"))
+        assertEquals(listOf("eduk/$mark/10 de janeiro"), targets("from=2026-01-10&until=2026-01-10"))
+        assertEquals(listOf("eduk/$mark/10 de janeiro", "eduk/$mark/9 de janeiro"), targets("until=2026-01-10&from=0002-01-01"))
+        assertTrue(targets("from=9999-12-31").isEmpty())
+        for (refused in listOf("from=2026-01-10&until=2026-01-09", "from=ontem", "person=maria")) {
+            mvc.get("$path/history?$refused") { with(principal(admin)) }.andExpect { status { isBadRequest() } }
+        }
+        mvc.get("$path/history?$mine") { with(principal(leader)) }.andExpect { status { isForbidden() } }
     }
 
     @Test fun managementRequiresAnAdministratorInTheSelectedPlant() {
@@ -317,8 +339,26 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"name":"Acabamento","sectorId":"acabamento-fino","rights":[],"memberIds":[]}"""
         }.andExpect { status { is2xxSuccessful() } }
+        // Auditoria de UI: o diretório diz em que cada setor está em uso, antes de alguém tentar excluir.
+        db.update("insert into user_policy(plant_id,account_id) select 'eduk',id from account where subject=?", leader)
+        db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) select 'eduk',id,?,?,'allow' from account where subject=?",
+            "kanban.open",
+            "acabamento-fino",
+            leader,
+        )
+        fun usage(teams: Int, people: Int) = mvc.get(path) { with(principal(admin)) }.andExpect {
+            val used = "$.sectors[?(@.id=='acabamento-fino')].usage"
+            jsonPath("$used.teams") { value(teams) }
+            jsonPath("$used.people") { value(people) }
+            jsonPath("$used.links") { value(0) }
+            jsonPath("$used.inUse") { value(teams + people > 0) }
+        }
+        usage(teams = 1, people = 1)
         mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isConflict() } }
+        db.update("delete from person_rule where plant_id='eduk' and sector_id='acabamento-fino'")
         db.update("delete from access_team where plant_id='eduk' and sector_id='acabamento-fino'")
+        usage(teams = 0, people = 0)
         mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNoContent() } }
         mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNotFound() } }
         // Revalidação da V12: o setor excluído aparece no histórico pelo nome com que foi criado, não pelo código.

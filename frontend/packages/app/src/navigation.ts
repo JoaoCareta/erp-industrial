@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Page, Route } from "@erp/shared/navigation/routes";
+import type { EngineeringSheet, Page, Route } from "@erp/shared/navigation/routes";
 
 /**
  * Rotas na query string (`?page=order&orderId=...`). O caminho continua `/`, então recarregar a tela
@@ -13,6 +13,13 @@ function planning(text: Read): Route {
   return productId && Number.isSafeInteger(version) && version > 0
     ? { page: "planning", productId, version }
     : { page: "planning" };
+}
+
+const sheets: readonly EngineeringSheet[] = ["product", "bundle", "subproduct", "part"];
+
+function engineering(text: Read): Route {
+  const sheet = sheets.find((known) => known === text("sheet"));
+  return sheet ? { page: "engineering", sheet, itemId: text("itemId") } : { page: "engineering" };
 }
 
 function newOrder(text: Read): Route {
@@ -31,7 +38,7 @@ function order(text: Read): Route {
 /** Cada página lê só os seus parâmetros; os demais são ignorados. */
 const parsers: Record<Page, (text: Read) => Route> = {
   team: () => ({ page: "team" }),
-  access: () => ({ page: "access" }),
+  access: (text) => (text("tab") === "teams" ? { page: "access", tab: "teams" } : { page: "access" }),
   dashboard: () => ({ page: "dashboard" }),
   productivity: () => ({ page: "productivity" }),
   costs: () => ({ page: "costs" }),
@@ -39,7 +46,7 @@ const parsers: Record<Page, (text: Read) => Route> = {
   outsourcing: (text) => ({ page: "outsourcing", lotId: text("lotId") }),
   purchases: (text) => ({ page: "purchases", purchaseId: text("purchaseId") }),
   sales: (text) => ({ page: "sales", saleId: text("saleId"), dispatchId: text("dispatchId") }),
-  engineering: () => ({ page: "engineering" }),
+  engineering,
   stock: (text) => ({ page: "stock", materialId: text("materialId") }),
   kanban: (text) => ({ page: "kanban", orderId: text("orderId"), stage: text("stage") }),
   orders: () => ({ page: "orders" }),
@@ -55,35 +62,46 @@ export function toSearch(route: Route): string {
   return "?" + params.toString();
 }
 
-/** Lê a rota da URL. Uma página desconhecida volta à Equipe. */
+/** Lê a rota da URL. Sem página, ou com uma desconhecida, abre o Painel do turno (ou a primeira tela liberada). */
 export function fromSearch(search: string): Route {
   const params = new URLSearchParams(search);
   const page = params.get("page") ?? "";
-  const parse = Object.hasOwn(parsers, page) ? parsers[page as Page] : parsers.team;
+  const parse = Object.hasOwn(parsers, page) ? parsers[page as Page] : parsers.dashboard;
   return parse((key) => params.get(key) || undefined);
 }
 
+/** A tela aberta, a anterior e, quando o endereço pediu uma tela proibida, a que foi negada. */
+type Visit = { route: Route; previous?: Route; denied?: Route };
+
 /** Estado da rota sincronizado com o histórico do navegador, inclusive o botão Voltar. */
 export function useRoute() {
-  const [route, setRoute] = useState<Route>(() => fromSearch(window.location.search));
+  const [{ route, previous, denied }, setVisit] = useState<Visit>(() => ({
+    route: fromSearch(window.location.search),
+  }));
+  const setRoute = useCallback((next: Route) => setVisit((now) => ({ route: next, previous: now.route })), []);
   useEffect(() => {
     const restore = () => setRoute(fromSearch(window.location.search));
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, []);
-  const navigate = useCallback((next: Route) => {
-    const search = toSearch(next);
-    if (search !== window.location.search) window.history.pushState(null, "", search);
-    setRoute(next);
-  }, []);
+  }, [setRoute]);
+  const navigate = useCallback(
+    (next: Route) => {
+      const search = toSearch(next);
+      if (search !== window.location.search) window.history.pushState(null, "", search);
+      setRoute(next);
+    },
+    [setRoute],
+  );
   /**
    * A tela que a estação abriu no lugar da pedida ([from], proibida): o endereço passa a ser o dela, sem entrada nova no
    * histórico. Se o endereço já pede outra tela (um clique no menu chegou antes do efeito que redireciona), nada muda.
    */
   const replace = useCallback((from: Route, next: Route) => {
     if (toSearch(fromSearch(window.location.search)) !== toSearch(from)) return;
+    // Só a tela pedida pelo endereço merece o aviso; a entrada sem página abre a primeira liberada, sem dizer nada.
+    const asked = new URLSearchParams(window.location.search).has("page");
     window.history.replaceState(null, "", toSearch(next));
-    setRoute(next);
+    setVisit({ route: next, denied: asked ? from : undefined });
   }, []);
-  return { route, navigate, replace };
+  return { route, previous, denied, navigate, replace };
 }

@@ -16,39 +16,6 @@
       "Vendas"
     ],
     "pages": {
-      "team": {
-        "headings": [
-          "Equipe",
-          "Equipe de …"
-        ],
-        "buttons": [],
-        "columns": [],
-        "fields": [
-          "Setor"
-        ]
-      },
-      "access": {
-        "headings": [
-          "Acesso efetivo",
-          "Equipes",
-          "Permissões",
-          "Pessoas",
-          "Pessoas e acessos"
-        ],
-        "buttons": [
-          "Cadastrar usuário",
-          "Editar usuário",
-          "Excluir usuário",
-          "Gerenciar equipes",
-          "Gerenciar perfis",
-          "Histórico de acessos",
-          "Ver Kanban como …"
-        ],
-        "columns": [],
-        "fields": [
-          "Buscar pessoa"
-        ]
-      },
       "dashboard": {
         "headings": [
           "Capacidade de montagem",
@@ -68,7 +35,8 @@
           "Valor liberado a terceiros"
         ],
         "buttons": [
-          "Atualizar painel"
+          "Abrir o Planejamento",
+          "Atualizar"
         ],
         "columns": [],
         "fields": [
@@ -76,137 +44,29 @@
           "Início do período"
         ]
       },
-      "productivity": {
+      "kanban": {
         "headings": [
-          "Manutenção das máquinas",
-          "Manutenções do período",
-          "Produtividade",
-          "Produtividade por funcionário",
-          "Produtividade por setor"
-        ],
-        "buttons": [],
-        "columns": [],
-        "fields": [
-          "Fim do período",
-          "Início do período"
-        ]
-      },
-      "costs": {
-        "headings": [
-          "Custos e preços"
+          "Kanban de …"
         ],
         "buttons": [
-          "Configurar canais"
+          "Atualizar"
         ],
         "columns": [],
-        "fields": [
-          "Produto e versão"
-        ]
+        "fields": []
       },
-      "planning": {
+      "orders": {
         "headings": [
-          "Kit",
-          "Matéria-prima",
-          "Peça",
-          "Planejamento",
-          "Produto",
-          "Reposição de matéria-prima",
-          "Subproduto",
-          "Tendência e sugestão da quinzena"
+          "Ordens de produção"
         ],
         "buttons": [
-          "Atualizar análise",
-          "Simular reposição"
+          "Abertas",
+          "Encerradas",
+          "Nova OS",
+          "Rascunhos"
         ],
         "columns": [],
         "fields": [
-          "Até",
-          "De",
-          "Ficha publicada",
-          "Limite na unidade do material",
-          "Material",
-          "Saldo de referência"
-        ]
-      },
-      "outsourcing": {
-        "headings": [
-          "Detalhe do lote",
-          "Resumo por terceiro",
-          "Serviços de terceiros",
-          "Terceiros"
-        ],
-        "buttons": [],
-        "columns": [],
-        "fields": [
-          "Até",
-          "De",
-          "Período de",
-          "Pesquisar OS, peça ou terceiro",
-          "Terceiro"
-        ]
-      },
-      "purchases": {
-        "headings": [
-          "Compras",
-          "Histórico de compras"
-        ],
-        "buttons": [
-          "Registrar compra"
-        ],
-        "columns": [],
-        "fields": [
-          "Data da compra",
-          "Data final",
-          "Data inicial",
-          "Fornecedor",
-          "Matéria-prima",
-          "Material",
-          "Pesquisar fornecedor",
-          "Quantidade comprada",
-          "Valor total (R$)"
-        ]
-      },
-      "sales": {
-        "headings": [
-          "Histórico de vendas",
-          "Vendas"
-        ],
-        "buttons": [
-          "Registrar venda"
-        ],
-        "columns": [
-          "Devolvido aproveitável",
-          "Disponível",
-          "Em disputa por recontagem",
-          "Expedido",
-          "Físico",
-          "Inicial",
-          "Produto",
-          "Produzido líquido",
-          "Reservado à venda"
-        ],
-        "fields": [
-          "Canal",
-          "Data",
-          "Filtrar por produto, canal ou data",
-          "Preço unitário (R$)",
-          "Produto",
-          "Quantidade"
-        ]
-      },
-      "engineering": {
-        "headings": [
-          "Engenharia",
-          "Ficha do produto e roteiro"
-        ],
-        "buttons": [
-          "Cadastros",
-          "Novo"
-        ],
-        "columns": [],
-        "fields": [
-          "Ficha de",
-          "Produto pai"
+          "Buscar por OS ou produto"
         ]
       },
       "stock": {
@@ -237,25 +97,174 @@
         "columns": [],
         "fields": []
       },
-      "kanban": {
+      "planning": {
         "headings": [
-          "Kanban de …"
+          "Kit",
+          "Matéria-prima",
+          "Montagem por ficha",
+          "Peça",
+          "Planejamento",
+          "Produto",
+          "Reposição de matéria-prima",
+          "Subproduto",
+          "Tendência e sugestão da quinzena"
         ],
         "buttons": [
-          "Atualizar quadro"
+          "Atualizar",
+          "Simular reposição"
         ],
         "columns": [],
-        "fields": []
+        "fields": [
+          "Até",
+          "De",
+          "Ficha publicada",
+          "Limite na unidade do material",
+          "Material",
+          "Saldo de referência"
+        ]
       },
-      "orders": {
+      "purchases": {
         "headings": [
-          "Ordens de produção"
+          "Compras",
+          "Histórico de compras"
         ],
         "buttons": [
-          "Nova OS"
+          "Registrar compra"
         ],
         "columns": [],
-        "fields": []
+        "fields": [
+          "Data da compra",
+          "Data final",
+          "Data inicial",
+          "Fornecedor",
+          "Matéria-prima",
+          "Material",
+          "Pesquisar fornecedor",
+          "Quantidade comprada",
+          "Situação",
+          "Valor total (R$)"
+        ]
+      },
+      "sales": {
+        "headings": [
+          "Histórico de vendas",
+          "Vendas"
+        ],
+        "buttons": [
+          "Abrir Custos e preços",
+          "Registrar venda"
+        ],
+        "columns": [],
+        "fields": [
+          "Canal",
+          "Data",
+          "Disponível",
+          "Filtrar por produto, canal ou data",
+          "Preço unitário (R$)",
+          "Produto",
+          "Quantidade"
+        ]
+      },
+      "outsourcing": {
+        "headings": [
+          "Terceiros"
+        ],
+        "buttons": [
+          "Lotes",
+          "Nova remessa",
+          "Resumo"
+        ],
+        "columns": [],
+        "fields": [
+          "Pesquisar OS, peça ou terceiro",
+          "Situação"
+        ]
+      },
+      "costs": {
+        "headings": [
+          "Custos e preços"
+        ],
+        "buttons": [
+          "Configurar canais"
+        ],
+        "columns": [],
+        "fields": [
+          "Produto e versão"
+        ]
+      },
+      "engineering": {
+        "headings": [
+          "Engenharia"
+        ],
+        "buttons": [
+          "Cadastros",
+          "Kit",
+          "Novo produto",
+          "Peça",
+          "Prévia de materiais",
+          "Produto",
+          "Subproduto"
+        ],
+        "columns": [],
+        "fields": [
+          "Produto"
+        ]
+      },
+      "productivity": {
+        "headings": [
+          "Por funcionário",
+          "Por setor",
+          "Produtividade"
+        ],
+        "buttons": [
+          "Manutenção das máquinas",
+          "Produtividade"
+        ],
+        "columns": [],
+        "fields": [
+          "Fim do período",
+          "Início do período"
+        ]
+      },
+      "team": {
+        "headings": [
+          "Equipe"
+        ],
+        "buttons": [
+          "Gerenciar equipes"
+        ],
+        "columns": [
+          "Função",
+          "Pessoa",
+          "Setor"
+        ],
+        "fields": [
+          "Pessoa",
+          "Setor"
+        ]
+      },
+      "access": {
+        "headings": [
+          "Acesso efetivo",
+          "Equipes",
+          "Permissões",
+          "Pessoas",
+          "Pessoas e acessos"
+        ],
+        "buttons": [
+          "Cadastrar usuário",
+          "Editar usuário",
+          "Equipes e setores",
+          "Excluir usuário",
+          "Histórico",
+          "Perfis",
+          "Pessoas",
+          "Ver Kanban como …"
+        ],
+        "columns": [],
+        "fields": [
+          "Buscar pessoa"
+        ]
       }
     }
   },
@@ -266,7 +275,9 @@
         "headings": [
           "Nenhuma unidade liberada"
         ],
-        "buttons": [],
+        "buttons": [
+          "Entrar com outra conta"
+        ],
         "columns": [],
         "fields": []
       }
@@ -279,12 +290,17 @@
     "pages": {
       "team": {
         "headings": [
-          "Equipe",
-          "Equipe de …"
+          "Equipe"
         ],
         "buttons": [],
-        "columns": [],
-        "fields": []
+        "columns": [
+          "Função",
+          "Pessoa",
+          "Setor"
+        ],
+        "fields": [
+          "Pessoa"
+        ]
       }
     }
   },
@@ -295,11 +311,12 @@
         "headings": [
           "Escolha uma unidade"
         ],
-        "buttons": [],
+        "buttons": [
+          "Araçatuba",
+          "Birigui"
+        ],
         "columns": [],
-        "fields": [
-          "Trocar unidade"
-        ]
+        "fields": []
       }
     }
   },
@@ -312,15 +329,6 @@
       "Vendas"
     ],
     "pages": {
-      "team": {
-        "headings": [
-          "Equipe",
-          "Equipe de …"
-        ],
-        "buttons": [],
-        "columns": [],
-        "fields": []
-      },
       "dashboard": {
         "headings": [
           "Gestão",
@@ -332,29 +340,12 @@
           "Valor liberado a terceiros"
         ],
         "buttons": [
-          "Atualizar painel"
+          "Atualizar"
         ],
         "columns": [],
         "fields": [
           "Fim do período",
           "Início do período"
-        ]
-      },
-      "outsourcing": {
-        "headings": [
-          "Detalhe do lote",
-          "Resumo por terceiro",
-          "Serviços de terceiros",
-          "Terceiros"
-        ],
-        "buttons": [],
-        "columns": [],
-        "fields": [
-          "Até",
-          "De",
-          "Período de",
-          "Pesquisar OS, peça ou terceiro",
-          "Terceiro"
         ]
       },
       "sales": {
@@ -363,31 +354,53 @@
           "Vendas"
         ],
         "buttons": [],
-        "columns": [
-          "Devolvido aproveitável",
-          "Disponível",
-          "Em disputa por recontagem",
-          "Expedido",
-          "Físico",
-          "Inicial",
-          "Produto",
-          "Produzido líquido",
-          "Reservado à venda"
-        ],
+        "columns": [],
         "fields": [
           "Filtrar por produto, canal ou data"
         ]
       },
-      "engineering": {
+      "outsourcing": {
         "headings": [
-          "Engenharia",
-          "Ficha do produto e roteiro"
+          "Terceiros"
         ],
-        "buttons": [],
+        "buttons": [
+          "Lotes",
+          "Resumo"
+        ],
         "columns": [],
         "fields": [
-          "Ficha de",
-          "Produto pai"
+          "Pesquisar OS, peça ou terceiro",
+          "Situação"
+        ]
+      },
+      "engineering": {
+        "headings": [
+          "Engenharia"
+        ],
+        "buttons": [
+          "Kit",
+          "Peça",
+          "Prévia de materiais",
+          "Produto",
+          "Subproduto"
+        ],
+        "columns": [],
+        "fields": [
+          "Produto"
+        ]
+      },
+      "team": {
+        "headings": [
+          "Equipe"
+        ],
+        "buttons": [],
+        "columns": [
+          "Função",
+          "Pessoa",
+          "Setor"
+        ],
+        "fields": [
+          "Pessoa"
         ]
       }
     }

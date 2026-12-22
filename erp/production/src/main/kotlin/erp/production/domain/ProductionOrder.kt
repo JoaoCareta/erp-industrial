@@ -38,7 +38,7 @@ data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount:
 /**
  * Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). Na prévia da
  * liberação, [spared] é o que as peças livres do estoque que a OS receberia poupam: a falta é o necessário menos o poupado e
- * o disponível.
+ * o disponível. O produto do kit de produtos (ADR 0028) entra na mesma conta, com o [unitCode] vazio: conta-se em unidades.
  */
 data class MaterialAvailability(
     val materialId: UUID,
@@ -77,9 +77,13 @@ data class MaterialNeed(
         fun availability(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialAvailability> =
             materials.map { material ->
                 val free = available[material.materialId] ?: Quantity.ZERO
-                val missing = (material.required - maxOf(free, Quantity.ZERO)).takeIf { it > Quantity.ZERO } ?: Quantity.ZERO
+                val missing = uncovered(material.required, free)
                 MaterialAvailability(material.materialId, material.name, material.unitCode, material.required, free, missing)
             }
+
+        /** O que o disponível [free] não cobre do [required]. */
+        internal fun uncovered(required: Quantity, free: Quantity): Quantity =
+            (required - maxOf(free, Quantity.ZERO)).takeIf { it > Quantity.ZERO } ?: Quantity.ZERO
 
         /** Só os materiais que [available] não cobre, com o que falta de cada um. */
         fun shortage(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialShortage> =

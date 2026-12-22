@@ -92,7 +92,7 @@ const from = (days: number) =>
 test("quem não vê nomes não vê título, filtro nem botão", async () => {
   open({ people: null });
   await settled();
-  expect(screen.queryByText("Produtividade por funcionário")).toBeNull();
+  expect(screen.queryByText("Por funcionário")).toBeNull();
   expect(screen.queryByLabelText("Setor")).toBeNull();
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
@@ -100,9 +100,8 @@ test("quem não vê nomes não vê título, filtro nem botão", async () => {
 test("sem apontamento no período, a seção diz", async () => {
   open({ people: [] });
   expect(await screen.findByText("Ninguém apontou no período.")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Produtividade por funcionário" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Por funcionário" })).toBeTruthy();
   expect(screen.queryByLabelText("Setor")).toBeNull();
-  expect(screen.queryByText(/Clique no nome/)).toBeNull();
 });
 
 test("a pessoa tem uma linha com os setores dela, e o filtro mostra só aquele setor sem consultar de novo", async () => {
@@ -115,15 +114,14 @@ test("a pessoa tem uma linha com os setores dela, e o filtro mostra só aquele s
     "2",
     "80",
     "2 h 40",
-    "0 h",
+    "0 min",
     "—",
   ]);
   expect(chosen()).toBe("Todos os setores");
-  expect(screen.getByText("Clique no nome para ver os apontamentos da pessoa.")).toBeTruthy();
   const reads = api.mock.calls.length;
   choose("corte");
   expect(names()).toEqual(["Pessoa Dois", "Pessoa Um"]);
-  expect(cells("Pessoa Um")).toEqual(["Pessoa UmCorte", "100", "0", "2", "50", "1 h 40", "0 h", "—"]);
+  expect(cells("Pessoa Um")).toEqual(["Pessoa UmCorte", "100", "0", "2", "50", "1 h 40", "0 min", "—"]);
   choose("pintura");
   expect(names()).toEqual(["Pessoa Um"]);
   expect(api.mock.calls).toHaveLength(reads);
@@ -249,8 +247,11 @@ test("a mudança que relê o relatório relê também a lista aberta", async () 
   expect(listed()).toHaveLength(1);
   backend.people = [{ ...first, output: output(170) }];
   backend.reports = () => ({ items: [done("r2", 95), done("r1", 75)], next: null });
+  fireEvent.click(screen.getByRole("tab", { name: "Manutenção das máquinas" }));
   await click(/^Estornar Limpeza/);
   await click("Estornar manutenção");
+  // A pessoa aberta continua aberta ao voltar para a aba dela.
+  fireEvent.click(screen.getByRole("tab", { name: "Produtividade" }));
   await waitFor(() => expect(cells("Pessoa Um")[1]).toBe("170"));
   await waitFor(() => expect(listed()).toHaveLength(2));
 });

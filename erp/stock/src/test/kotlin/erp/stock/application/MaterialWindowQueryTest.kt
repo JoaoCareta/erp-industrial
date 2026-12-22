@@ -10,6 +10,7 @@ import erp.stock.api.MaterialBalance
 import erp.stock.api.MaterialStock
 import erp.stock.api.StockAlert
 import erp.stock.api.StockMaterial
+import erp.stock.domain.MaterialTotals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -54,6 +55,8 @@ class MaterialWindowQueryTest {
         override fun reservedByMaterial(plant: PlantId, material: UUID?) = mapOf(paper.id to BigDecimal("2"))
 
         override fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal> = error("fora do caso")
+
+        override fun current(plant: PlantId): Map<UUID, MaterialTotals> = error("fora do caso")
 
         override fun negative(plant: PlantId): List<StockAlert> = error("fora do caso")
 

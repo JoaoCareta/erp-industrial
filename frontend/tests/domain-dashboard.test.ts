@@ -4,8 +4,6 @@ import {
   eventAmount,
   eventGroups,
   eventTotal,
-  isFinalAssembly,
-  partColor,
   plural,
   type ShiftEvent,
 } from "../packages/dashboard/src/domain/indicators";
@@ -146,25 +144,6 @@ describe("indicadores", () => {
     const moved = (quantity: string, unit: string) => ({ ...event(quantity), unit });
     expect(eventAmount(moved("-1", "kits"))).toBe("-1\u00a0unidade");
     expect(eventAmount(moved("1200", "peças"))).toBe("1.200\u00a0peças");
-  });
-
-  test("cor pela palavra inteira", () => {
-    expect(["Peça Branca", "TAMPO BRANCO", "Aba dourada", "Aro Dourado", "verde-musgo"].map(partColor)).toEqual([
-      "white",
-      "white",
-      "gold",
-      "gold",
-      "green",
-    ]);
-    expect(partColor("Douradinha")).toBeUndefined();
-    expect(partColor("")).toBeUndefined();
-  });
-
-  test("montagem final entre colchetes", () => {
-    const yes = ["[montagem final]", "  [ Montagem   Final ]  ", "[montagem final ]", "[ montagem final]"];
-    expect(yes.map(isFinalAssembly)).toEqual([true, true, true, true]);
-    const no = ["[montagem final] x", "x[montagem final]", "[montagemfinal]", "montagem final", "[montagem final"];
-    expect(no.map(isFinalAssembly)).toEqual([false, false, false, false, false]);
   });
 
   test("plural simples", () => {

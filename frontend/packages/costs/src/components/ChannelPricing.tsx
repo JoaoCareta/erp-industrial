@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import type { CostedProduct } from "../api";
 import type { Channel, Offer, PreparedSale, WriteChannel } from "../domain/pricing";
 import { Negotiation } from "./Negotiation";
-import type { Costing } from "./SimulationForm";
+import type { Costing } from "./useSimulation";
 
 export type PricingProps = {
   channels: Channel[];

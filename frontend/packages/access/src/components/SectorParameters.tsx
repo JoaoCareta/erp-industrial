@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { parameterKinds, type ParameterKind, type SectorParameter } from "@erp/shared/domain/parameters";
+import { stageName } from "@erp/shared/navigation/routes";
 import type { DirectorySector } from "../domain/administration";
 import { nameProblem } from "./EditorParts";
 import type { Administration } from "./useAdministration";
@@ -17,10 +18,14 @@ const nameKey = (name: string) =>
     .replaceAll(/\p{M}+/gu, "")
     .toLocaleLowerCase("pt-BR");
 
-/** Os nomes que aparecem mais de uma vez, sem caixa nem acento; o vazio fica com a frase da linha ([nameProblem]). */
-function repeatedNames(rows: Row[]) {
-  const keys = rows.map((row) => nameKey(row.name)).filter(Boolean);
-  return new Set(keys.filter((key, index) => keys.indexOf(key) !== index));
+/** A recusa do nome de cada linha, ou vazio: em branco, longo demais ou repetido, sem diferenciar caixa nem acento. */
+function rowProblems(rows: Row[], tried: boolean) {
+  const keys = rows.map((row) => nameKey(row.name));
+  const repeated = (key: string) => tried && keys.indexOf(key) !== keys.lastIndexOf(key);
+  return rows.map(
+    (row, index) =>
+      nameProblem(row.name, `do parâmetro ${index + 1}`, tried, NAME_MAX) || (repeated(keys[index]) ? REPEATED : ""),
+  );
 }
 
 /** Os campos que o cartão da etapa do setor mostra na ficha; grava a lista inteira. */
@@ -28,21 +33,23 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
   const [rows, setRows] = useState<Row[]>(sector.parameters.map((p, key) => ({ ...p, key })));
   // Depois da primeira tentativa, a recusa acompanha a lista: marca os repetidos e o nome em branco, e sai quando eles somem.
   const [tried, setTried] = useState(false);
-  const repeated = tried ? repeatedNames(rows) : new Set<string>();
-  const problems = rows.map((row, index) => nameProblem(row.name, `do parâmetro ${index + 1}`, tried, NAME_MAX));
+  const problems = rowProblems(rows, tried);
+  const problemId = useId();
   const replace = (next: Row) => setRows(rows.map((row) => (row.key === next.key ? next : row)));
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setTried(true);
-    if (problems.some(Boolean) || repeatedNames(rows).size) {
+    const refused = rowProblems(rows, true).findIndex(Boolean);
+    if (refused >= 0) {
       admin.clearMessage();
+      e.currentTarget.querySelector<HTMLInputElement>(`[name="p${refused}"]`)?.focus();
       return;
     }
     const parameters = rows.map(({ kind, name }) => ({ kind, name: name.trim() }));
     void admin.submit({ kind: "sectors", mode: "edit", item: { id: sector.id }, data: { parameters } });
   }
   return (
-    <form className="ua-sector-parameters" aria-label={`Parâmetros de ${sector.name}`} onSubmit={save}>
+    <form className="ua-sector-parameters" aria-label={`Parâmetros de ${stageName(sector.name)}`} onSubmit={save}>
       <div className="ua-parameter-grid">
         {rows.length > 0 && (
           <>
@@ -64,12 +71,21 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
                 </option>
               ))}
             </select>
-            <input
-              aria-label={`Nome do parâmetro ${index + 1}`}
-              aria-invalid={!!problems[index] || repeated.has(nameKey(row.name)) || undefined}
-              value={row.name}
-              onChange={(e) => replace({ ...row, name: e.target.value })}
-            />
+            <div>
+              <input
+                name={"p" + index}
+                aria-label={`Nome do parâmetro ${index + 1}`}
+                aria-invalid={!!problems[index] || undefined}
+                aria-describedby={problems[index] ? problemId + index : undefined}
+                value={row.name}
+                onChange={(e) => replace({ ...row, name: e.target.value })}
+              />
+              {problems[index] && (
+                <span id={problemId + index} role="alert" className="ua-field-error">
+                  {problems[index]}
+                </span>
+              )}
+            </div>
             <button
               type="button"
               aria-label={`Remover parâmetro ${index + 1}`}
@@ -87,23 +103,10 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
         >
           <span aria-hidden="true">+ </span>Incluir parâmetro
         </button>
-        <button type="submit" className="ua-primary" disabled={admin.busy}>
+        <button type="submit" className="ua-primary" disabled={admin.busy} aria-busy={admin.busy}>
           Salvar parâmetros
         </button>
       </div>
-      {problems.map(
-        (problem, index) =>
-          problem && (
-            <p key={rows[index].key} role="alert" className="ua-field-error">
-              {problem}
-            </p>
-          ),
-      )}
-      {repeated.size > 0 && (
-        <p role="alert" className="ua-hint">
-          {REPEATED}
-        </p>
-      )}
     </form>
   );
 }

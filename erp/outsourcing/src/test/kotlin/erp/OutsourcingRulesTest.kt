@@ -5,6 +5,7 @@ import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
+import erp.outsourcing.domain.LotState
 import erp.outsourcing.domain.PieceService
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
@@ -76,13 +77,14 @@ class OutsourcingRulesTest {
                 """"supplements":[{"id":"$key","date":"2026-11-12","quantity":1,"note":"Reposição"}],"lotNumber":3,""" +
                 """"releaseOnCompletion":true,"target":{"material":"$key","unit":"$key"},"stepIndex":null,""" +
                 """"releaseEvent":null,"closure":null,""" +
-                """"delivered":6,"pending":0,"serviceOnReturned":"9.00","withPartner":4}""",
+                """"delivered":6,"pending":0,"serviceOnReturned":"9.00","state":"closed","withPartner":4}""",
             json.writeValueAsString(completion),
         )
         val physical = completion.copy(releasedOn = null, supplements = emptyList(), releaseOnCompletion = false, target = null)
         assertEquals(
             head + """"releasedOn":null,""" + returned + """"supplements":[],"lotNumber":3,"releaseOnCompletion":false,"target":null,""" +
-                """"stepIndex":1,"releaseEvent":null,"closure":null,"delivered":6,"pending":3,"serviceOnReturned":"9.00","withPartner":3}""",
+                """"stepIndex":1,"releaseEvent":null,"closure":null,"delivered":6,"pending":3,"serviceOnReturned":"9.00",""" +
+                """"state":"partial","withPartner":3}""",
             json.writeValueAsString(physical.copy(stepIndex = 1)),
         )
         assertEquals("kit", ContractUnit.KIT.toString())
@@ -430,5 +432,18 @@ class OutsourcingRulesTest {
         )) {
             assertThrows<DomainError.Invalid> { invalid() }
         }
+    }
+
+    /** Auditoria de UI: o lote está aberto até a primeira peça voltar, parcial até nada mais ser esperado, e então encerrado. */
+    @Test fun theLotStateFollowsWhatIsStillExpected() {
+        fun back(returned: Int, lost: Int) = Delivery(id(), lotDay.plusDays(1), returned, lost, "Retorno")
+        fun state(vararg deliveries: Delivery) = externalLot(5, completion = true, deliveries.toList()).state
+        assertEquals(LotState.OPEN, state())
+        assertEquals(LotState.OPEN, state(back(0, 2)))
+        assertEquals(LotState.PARTIAL, state(back(3, 0)))
+        assertEquals(LotState.PARTIAL, state(back(4, 1)))
+        assertEquals(LotState.CLOSED, state(back(5, 0)))
+        assertEquals(LotState.entries, LotState.entries.map { LotState.parse(it.key) })
+        assertEquals("Situação do lote inválida", assertThrows<DomainError.Invalid> { LotState.parse("aberto") }.message)
     }
 }

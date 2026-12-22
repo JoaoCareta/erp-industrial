@@ -1,7 +1,9 @@
+import type { components } from "@erp/shared/api/schema";
 import { formatDate } from "@erp/shared/format/dates";
 import { currency, money, priceOf } from "@erp/shared/format/money";
 import { pluralOf } from "@erp/shared/domain/plural";
 import { shareOf } from "@erp/shared/format/quantity";
+import { routes } from "@erp/shared/navigation/routes";
 import { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
 /**
@@ -17,8 +19,17 @@ export type SourceOrder = {
   kits: boolean;
 };
 export type ContractUnit = "piece" | "kit";
+/** `open`: nada voltou; `partial`: voltou parte e ainda há pendente; `closed`: completo, liberado ou encerrado com a perda. */
+export type LotState = "open" | "partial" | "closed";
+export const stateLabels: Record<LotState, string> = { open: "Em aberto", partial: "Parcial", closed: "Encerrado" };
+
+/** A lista de lotes: `state` são as situações separadas por vírgula, como o servidor as recebe; vazio são todas. */
+export type LotFilter = { q: string; state: string };
+/** Os lotes que ainda têm o que receber: é com eles que a tela abre. */
+export const OPEN_LOTS = "open,partial";
 export type Shipment = {
   id: string;
+  state: LotState;
   number: number;
   lotNumber: number;
   piece: string;
@@ -65,6 +76,14 @@ export function serviceOptions(orders: SourceOrder[], label: (number: number) =>
       ),
     ];
   });
+}
+
+/** A ficha em que a peça da OS se liga ao cadastro: a do subproduto, a do kit ou a do produto que a OS faz. */
+export function sheetOfOrder(
+  order: Pick<components["schemas"]["ProductionOrder"], "productId" | "output" | "bundleLines">,
+) {
+  if (order.output) return routes.engineeringSheet("subproduct", order.output.materialId);
+  return routes.engineeringSheet(order.bundleLines?.length ? "bundle" : "product", order.productId);
 }
 
 /** Peças das OS sem vínculo com o cadastro, fora das escolhas da remessa. */
@@ -131,6 +150,12 @@ export type LotSummary = {
 export function lost(lot: Shipment): number {
   return lot.deliveries.reduce((n, d) => n + d.lost, 0);
 }
+
+/** "Falta voltar 2 de 3 produtos"; sem pendente, nada. */
+export const pendingText = (lot: Shipment) =>
+  lot.pending > 0
+    ? "Falta voltar " + lot.pending + " de " + lot.quantity + " " + unitOf(lot.contractUnit, lot.quantity)
+    : null;
 
 export function completion(lot: Shipment): string {
   return shareOf(lot.delivered, lot.quantity);

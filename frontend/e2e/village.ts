@@ -107,5 +107,5 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
     data: { revision: 1 },
   });
   expect(await publication.json()).toBe(1);
-  return { productId, stock };
+  return { productId, productCode: prefix + "-VM", stock };
 }

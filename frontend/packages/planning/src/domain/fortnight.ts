@@ -85,13 +85,12 @@ export function suggestionText(area: FortnightArea, item: FortnightItem): string
   return isZero(item.suggestion) ? null : AREAS[area].verb + " " + amount(item, item.suggestion);
 }
 
-export function pendingOf(items: FortnightItem[]) {
-  return items.filter((item) => !isZero(item.suggestion)).length;
-}
+/** Os itens da área que pedem compra, produção ou montagem. */
+export const pendingOf = (items: FortnightItem[]) => items.filter((item) => !isZero(item.suggestion));
 
 /** "4 a comprar" ou "tudo em dia". */
 export function areaCount(area: FortnightArea, items: FortnightItem[]): string {
-  const pending = pendingOf(items);
+  const pending = pendingOf(items).length;
   return pending ? pending + " " + AREAS[area].pending : "tudo em dia";
 }
 

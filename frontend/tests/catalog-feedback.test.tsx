@@ -10,7 +10,15 @@ afterEach(cleanup);
 const unit = { id: "un", kind: "unit", value: { code: "UN", name: "Unidade", active: true, dimension: "contagem" } };
 const category = { id: "cat", kind: "category", value: { code: "CAT", name: "Chapas", active: true, dimension: "" } };
 const raw = { id: "mdf", code: "MDF", name: "Placa MDF", unitId: "un", unitCode: "UN", canReceive: true };
-const stockMaterial = { ...raw, category: "raw", usedIn: [] };
+const stockMaterial = {
+  ...raw,
+  category: "raw",
+  usedIn: [],
+  physical: "0",
+  reserved: "0",
+  available: "0",
+  opened: true,
+};
 
 /** API em memória: o catálogo responde às leituras e `write` decide o resultado da gravação. */
 function catalogApi(write: (path: string, body: { code: string }) => unknown, materials = [stockMaterial]) {
@@ -34,7 +42,7 @@ const submit = (name = "Salvar cadastro") =>
 async function openCatalog(api: ReturnType<typeof catalogApi>) {
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
   type("Tipo", "unit");
   type("Código", "KG");
   type("Descrição", "Quilo");
@@ -47,10 +55,21 @@ test("confirma o cadastro novo e a alteração dentro do painel", async () => {
   await submit();
   const panel = document.querySelector(".catalog-panel") as HTMLElement;
   expect(within(panel).getByRole("status").textContent).toBe("Cadastro salvo: KG · Quilo");
+  expect(document.activeElement).toBe(within(panel).getByRole("status"));
   expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("");
   fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
   await submit("Salvar alterações");
   expect(within(panel).getAllByRole("status").at(-1)?.textContent).toBe("Alterações salvas: UN · Unidade");
+});
+
+// Validação de 22/12: o item clicado no fim da lista abria um formulário fora da vista, com o foco preso na linha.
+test("clicar num item da lista leva a tela e o foco ao formulário dele", async () => {
+  await openCatalog(catalogApi(() => ({})));
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
+  expect(scroll.mock.contexts).toEqual([document.querySelector(".catalog-panel")]);
+  expect(document.activeElement).toBe(screen.getByLabelText("Código"));
+  scroll.mockRestore();
 });
 
 test("mostra o erro do servidor no painel e mantém o que foi digitado", async () => {
@@ -87,7 +106,7 @@ test("avisa na página o produto novo depois de fechar o painel", async () => {
   const api = catalogApi((path, body) => ({ id: "p2", kind: "product", value: body }));
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
   type("Código", "P2");
   type("Descrição", "Kit novo");
   await submit();
@@ -108,7 +127,7 @@ test.each([
   fireEvent.click(screen.getByRole("button", { name: button }));
   expect(await screen.findByRole("heading", { name: "Cadastros" })).toBeTruthy();
   expect((screen.getByLabelText("Tipo") as HTMLSelectElement).value).toBe(kind);
-  fireEvent.click(screen.getByRole("button", { name: "Fechar cadastros" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar cadastro" }));
   expect(screen.queryByRole("heading", { name: "Cadastros" })).toBeNull();
 });
 
@@ -129,7 +148,8 @@ test("o estoque relê a lista e abre o material cadastrado", async () => {
   type("Unidade de referência", "un");
   await submit();
   expect(screen.getByText("Cadastro salvo: PIN · Pinus")).toBeTruthy();
-  expect((screen.getByLabelText("Material") as HTMLSelectElement).value).toBe("pinus");
+  // O item recém-cadastrado abre no lugar da tabela, com o saldo.
+  expect(await screen.findByRole("heading", { name: "Pinus" })).toBeTruthy();
 });
 
 test.each([
@@ -172,14 +192,108 @@ test("quem só consulta o estoque não vê o botão de cadastro", async () => {
   expect(screen.queryByRole("button", { name: /Cadastrar/ })).toBeNull();
 });
 
-test("a falha ao ler o catálogo aparece no aviso da página, e Fechar cadastros recolhe o painel", async () => {
+test("a falha ao ler o catálogo diz o que faltou e oferece Tentar novamente", async () => {
   const api = catalogApi(() => ({}));
   api.mockRejectedValueOnce(new Error("Catálogo indisponível."));
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
-  expect(await screen.findByText("Catálogo indisponível.")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
-  fireEvent.click(screen.getByRole("button", { name: "Fechar cadastros" }));
+  expect(await screen.findByText(/Não foi possível carregar os cadastros e as fichas/)).toBeTruthy();
+  expect(screen.queryByRole("tab")).toBeNull();
+  await submit("Tentar novamente");
+  expect(screen.getByRole("tab", { name: "Produto", selected: true })).toBeTruthy();
+  expect(screen.queryByText(/Não foi possível carregar/)).toBeNull();
+});
+
+test("Cancelar cadastro fecha o painel e devolve o foco ao botão que o abriu", async () => {
+  renderWithPlant(<EngineeringPage />, { api: catalogApi(() => ({})), actions: ["engineering.edit"] });
+  const opener = await screen.findByRole("button", { name: "Cadastros" });
+  await act(async () => {});
+  opener.focus();
+  fireEvent.click(opener);
+  expect(document.activeElement).toBe(screen.getByLabelText("Tipo"));
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar cadastro" }));
   expect(document.querySelector(".catalog-panel")).toBeNull();
+  expect(document.activeElement).toBe(opener);
+});
+
+test.each([
+  ["Produto", "Novo produto", "Produto cadastrado: ", "product"],
+  ["Kit", "Novo kit", "Kit cadastrado: ", "product"],
+  ["Subproduto", "Novo subproduto", "Subproduto cadastrado: ", "material"],
+  ["Peça", "Nova peça", "Peça cadastrada: ", "part"],
+])("na aba %s, %s cadastra o tipo dela e abre a ficha do item criado", async (tab, button, confirmation, stored) => {
+  const created: unknown[] = [];
+  const base = catalogApi((_, body) => {
+    const item = { id: "novo", kind: stored, value: body };
+    created.push(item);
+    return item;
+  });
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (!method && path === "catalog/" + stored) return [...created];
+    if (!method && path.endsWith("/draft")) return { draft: null };
+    return base(path, method, body);
+  });
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("tab", { name: tab }));
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  type("Código", "N-1");
+  type("Descrição", "Item novo");
+  if (stored === "material") {
+    type("Família do material", "cat");
+    type("Unidade de referência", "un");
+  }
+  await submit();
+  expect(document.querySelector(".catalog-panel")).toBeNull();
+  expect(screen.getByText(confirmation + "N-1 · Item novo. Monte a ficha abaixo.")).toBeTruthy();
+  // O botão que abriu o painel saiu com a ficha anterior: o foco vai para a confirmação.
+  expect(document.activeElement?.textContent).toBe(confirmation + "N-1 · Item novo. Monte a ficha abaixo.");
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: tab }).value).toBe("N-1 · Item novo");
+});
+
+test("a lista de cadastros é uma tabela com unidade e situação, e diz quando a busca não acha nada", async () => {
+  const value = { code: "PIN", name: "Pinus", active: false, unitId: "un", categoryId: "cat" };
+  const base = catalogApi(() => ({}));
+  const api = vi.fn(async (path: string) =>
+    path === "catalog/material" ? [{ id: "pinus", kind: "material", value }] : base(path),
+  );
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
+  const table = screen.getByRole("table", { name: "Itens cadastrados · Matéria-prima" });
+  expect(
+    within(table)
+      .getAllByRole("columnheader")
+      .map((head) => head.textContent),
+  ).toEqual(["Código", "Descrição", "Unidade", "Situação"]);
+  expect(
+    within(table)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual(["PIN", "Pinus", "UN", "Inativo"]);
+  type("Filtrar itens cadastrados", "carvalho");
+  expect(screen.getByText("Nenhum item com esse código ou descrição.")).toBeTruthy();
+  type("Tipo", "part");
+  expect(screen.getByText("Nenhum item cadastrado neste tipo.")).toBeTruthy();
+});
+
+test("o cadastro em branco diz o que falta debaixo de cada campo e leva ao primeiro", async () => {
+  const write = vi.fn();
+  renderWithPlant(<EngineeringPage />, { api: catalogApi(write), actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
+  await submit();
+  expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+    "Informe código.",
+    "Informe descrição.",
+    "Escolha a família do material.",
+    "Escolha a unidade de referência.",
+  ]);
+  const code = screen.getByLabelText("Código");
+  expect(document.activeElement).toBe(code);
+  expect(code.getAttribute("aria-invalid")).toBe("true");
+  type("Código", "MP-1");
+  expect(screen.queryByText("Informe código.")).toBeNull();
+  expect(write).not.toHaveBeenCalled();
 });
 
 test("o + ao lado da unidade cadastra a unidade nova e já a escolhe no material", async () => {
@@ -196,7 +310,7 @@ test("o + ao lado da unidade cadastra a unidade nova e já a escolhe no material
   });
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
   type("Tipo", "material");
   fireEvent.click(screen.getByRole("button", { name: "Cadastrar nova unidade" }));
   const dialog = screen.getByRole("dialog", { name: "Nova unidade de referência" });
@@ -240,7 +354,7 @@ async function editUnit(
 ) {
   renderWithPlant(<EngineeringPage />, { api, actions });
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
   type("Tipo", "unit");
   fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
 }
@@ -282,7 +396,7 @@ test("cadastro em uso: a recusa do servidor aparece no painel e o item continua 
   expect(screen.getByText(/Editando UN · Unidade/)).toBeTruthy();
 });
 
-test("excluído pelo cadastro do estoque, o material sai do menu de materiais", async () => {
+test("excluído pelo cadastro do estoque, o material sai da tabela de saldos", async () => {
   const pine = { id: "pinus", kind: "material", value: { code: "PIN", name: "Pinus", active: true, dimension: "" } };
   let catalog = [pine];
   let materials = [stockMaterial, { ...stockMaterial, id: "pinus", code: "PIN", name: "Pinus" }];
@@ -305,15 +419,15 @@ test("excluído pelo cadastro do estoque, o material sai do menu de materiais", 
     fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
   });
   expect(screen.getByText("Cadastro excluído: PIN · Pinus")).toBeTruthy();
-  const menu = screen.getByLabelText("Material") as HTMLSelectElement;
-  expect([...menu.options].map((option) => option.value)).toEqual(["", "mdf"]);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar cadastro" }));
+  expect(screen.getAllByRole("button", { name: /^Ver / }).map((button) => button.textContent)).toEqual(["Placa MDF"]);
 });
 
 /** Abre o cadastro de matéria-prima da Engenharia e preenche o material Pinus, na unidade UN. */
 async function newMaterial(api: ReturnType<typeof catalogApi>, actions: string[]) {
   renderWithPlant(<EngineeringPage />, { api, actions: actions as never[] });
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
   type("Tipo", "material");
   type("Código", "PIN");
   type("Descrição", "Pinus");
@@ -398,7 +512,7 @@ test("o subproduto com ficha publicada não leva preço no cadastro: o aviso diz
   });
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit", "purchases.write"] });
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
   type("Tipo", "subproduct");
   fireEvent.click(screen.getByRole("button", { name: "PBP · Placa branca pintada" }));
   const notice = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado.";
@@ -461,7 +575,7 @@ function pricedApi(inUse: unknown, writes: [string, unknown][]) {
 async function editPinus(api: ReturnType<typeof pricedApi>, actions = ["engineering.edit", "purchases.write"]) {
   renderWithPlant(<EngineeringPage />, { api, actions: actions as never[] });
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
   type("Tipo", "material");
   fireEvent.click(screen.getByRole("button", { name: "PIN · Pinus" }));
 }
@@ -520,11 +634,11 @@ test("o item inativo aparece marcado como inativo em Itens cadastrados", async (
   const api = vi.fn(async (path: string) => (path === "catalog/unit" ? [unit, off] : []));
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
   type("Tipo", "unit");
-  const inactive = screen.getByRole("button", { name: "CX · Caixa · inativo" });
-  expect(inactive.classList.contains("catalog-inactive")).toBe(true);
-  expect(screen.getByRole("button", { name: "UN · Unidade" }).classList.contains("catalog-inactive")).toBe(false);
+  expect(screen.getByRole("button", { name: "CX · Caixa · inativo" })).toBeTruthy();
+  expect(screen.getByRole("row", { name: /CX.*Inativo$/ })).toBeTruthy();
+  expect(screen.getByRole("row", { name: /UN.*Ativo$/ })).toBeTruthy();
 });
 
 test("a mensagem do item salvo some ao abrir outro item: o painel fala sempre do que está na tela", async () => {
@@ -535,7 +649,7 @@ test("a mensagem do item salvo some ao abrir outro item: o painel fala sempre do
   });
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
   type("Tipo", "unit");
   fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
   await submit("Salvar alterações");

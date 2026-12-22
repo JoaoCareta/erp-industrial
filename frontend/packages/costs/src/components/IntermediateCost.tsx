@@ -5,6 +5,7 @@ import { orderNumber } from "@erp/shared/format/order";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { DataTable } from "@erp/shared/ui/DataTable";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -19,7 +20,7 @@ function EstimateCorrection({ orderId, result }: Readonly<{ orderId: string; res
   const api = useApi();
   if (!usePermission("admin.open")) return null;
   return (
-    <details>
+    <details className="action-disclosure">
       <summary>Corrigir estimativa de custo</summary>
       <EntryForm
         command={"costs.estimate.correction:" + orderId}
@@ -89,14 +90,19 @@ function Costed({ cost, unitCode }: Readonly<{ cost: Valuation & { estimatedUnit
       {cost.consumptions.length > 0 && (
         <details>
           <summary>Custos dos consumos vinculados</summary>
-          <ul>
-            {cost.consumptions.map((c) => (
-              <li key={c.movementId}>
-                {[orderNumber(c.orderNumber), displayQuantity(c.quantity, unitCode), money(c.value)].join(" · ")}
-                {" · Ajuste " + money(c.adjustment)}
-              </li>
-            ))}
-          </ul>
+          <DataTable
+            label="Custos dos consumos vinculados"
+            columns={["OS", "Quantidade", "Valor", "Ajuste"]}
+            rows={cost.consumptions.map((c) => ({
+              id: c.movementId,
+              cells: [
+                orderNumber(c.orderNumber),
+                displayQuantity(c.quantity, unitCode),
+                money(c.value),
+                money(c.adjustment),
+              ],
+            }))}
+          />
         </details>
       )}
     </>
@@ -113,7 +119,7 @@ function CostBody({
   const api = useApi();
   const cost = result.value;
   if (cost === "error")
-    return <ReadError retry={result.reload} message="Não foi possível carregar os dados da produção." />;
+    return <ReadError retry={result.reload} message="Não foi possível carregar o custeio da produção interna." />;
   if (!cost) return <StatusLine>Consultando custos…</StatusLine>;
   const { estimatedUnitCost } = cost;
   // Os valores tomam o lugar do formulário, e a área mantém a confirmação da estimativa registrada logo abaixo deles.

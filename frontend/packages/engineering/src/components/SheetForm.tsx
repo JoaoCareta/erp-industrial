@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { SectorCheck } from "./SectorSteps";
+import { SheetOutcome } from "./SheetOutcome";
 import type { Outcome } from "./useRun";
 
 type Props = {
@@ -48,7 +48,7 @@ export function SheetForm({ canPublish, submit, cancel, saved, children }: Reado
           Cancelar edição
         </button>
       </div>
-      {saved.text && <StatusLine refusal={saved.refusal}>{saved.text}</StatusLine>}
+      <SheetOutcome outcome={saved} />
     </form>
   );
 }

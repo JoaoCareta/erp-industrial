@@ -14,7 +14,9 @@ function failureDelay(error: unknown, crowd: (crowded: boolean) => void): number
 }
 
 /**
- * Revalida o painel após o primeiro cursor e seus avanços. A pausa entre pedidos agrupa lançamentos sucessivos.
+ * Revalida o painel quando o cursor da fábrica avança. O primeiro cursor da abertura só marca o ponto de partida: os blocos
+ * acabaram de ler, e reler ali dobrava todas as consultas (o que mudar nesse instante chega na releitura de 30 s).
+ * A pausa entre pedidos agrupa lançamentos sucessivos.
  * Com o painel aberto em telas demais, o servidor recusa a espera (409): esta tela continua com a releitura de 30 s,
  * tenta a espera de novo no mesmo intervalo e devolve `true` enquanto estiver nessa situação.
  */
@@ -25,6 +27,7 @@ export function useDashboardChanges(api: ApiClient, update: () => void, enabled 
     let controller: AbortController | undefined;
     let timer: number | undefined;
     let revision = "";
+    let opening = true;
     function stop() {
       window.clearTimeout(timer);
       controller?.abort();
@@ -39,11 +42,12 @@ export function useDashboardChanges(api: ApiClient, update: () => void, enabled 
         setCrowded(false);
         if (next.revision !== revision) {
           revision = next.revision;
-          update();
+          if (!opening) update();
         }
       } catch (error) {
         delay = failureDelay(error, setCrowded);
       }
+      opening = false;
       if (!signal.aborted) timer = window.setTimeout(() => void poll(signal), delay);
     }
     function connect() {

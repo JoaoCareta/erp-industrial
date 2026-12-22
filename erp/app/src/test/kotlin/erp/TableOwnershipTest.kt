@@ -84,7 +84,7 @@ class TableOwnershipTest {
                 "stage_report_author",
             ),
             "productivity" to setOf("machine", "machine_plan", "machine_maintenance", "machine_maintenance_reversal"),
-            "purchasing" to setOf("material_purchase", "material_price", "purchasing_shift_event"),
+            "purchasing" to setOf("material_purchase", "material_price", "purchase_reversal", "purchasing_shift_event"),
             "sales" to setOf(
                 "product_sale",
                 "sale_dispatch",
@@ -186,7 +186,8 @@ class TableOwnershipTest {
             "kit_correction_author", "order_label", "production_order", "production_shift_event", "production_stage_name",
             "production_stage_report", "stage_report_author", "production_report_material", "production_report_reversal",
             "production_report_worked_fix", "production_closure_material",
-            "material_purchase", "purchasing_shift_event", "product_sale", "sale_dispatch", "sale_return_event", "sale_inspection_reversal",
+            "material_purchase", "purchase_reversal", "purchasing_shift_event", "product_sale", "sale_dispatch", "sale_return_event",
+            "sale_inspection_reversal",
             "sales_management_posting", "sales_shift_event", "assembly_component", "assembly_receipt", "assembly_separation",
             "assembly_separation_balance", "internal_consumption", "internal_receipt", "internal_receipt_author", "stock_movement",
             "stock_reservation", "stock_reversal", "machine_maintenance", "machine_maintenance_reversal", "bundle_component",

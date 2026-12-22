@@ -27,12 +27,16 @@ export function NewChannel({ id, channels, busy, add, cancel }: Readonly<Props>)
   useEffect(() => input.current?.focus(), []);
   const long = name.trim().length > CHANNEL_NAME_MAX;
   const message = error || (long ? NAME_LONG : "");
+  function refuse(text: string) {
+    setError(text);
+    input.current?.focus();
+  }
   async function submit() {
     const trimmed = name.trim();
     const taken = channels.some((c) => channelNameKey(c.name) === channelNameKey(trimmed));
-    if (!trimmed) return setError(NAME_MISSING);
-    if (long) return;
-    if (taken) return setError(NAME_TAKEN);
+    if (!trimmed) return refuse(NAME_MISSING);
+    if (long) return input.current?.focus();
+    if (taken) return refuse(NAME_TAKEN);
     setError("");
     try {
       await add(trimmed);
@@ -60,20 +64,25 @@ export function NewChannel({ id, channels, busy, add, cancel }: Readonly<Props>)
         value={name}
         disabled={busy}
         aria-invalid={error === NAME_MISSING || error === NAME_TAKEN || long}
+        aria-describedby={message ? id + "-error" : undefined}
         onChange={(e) => {
           setName(e.target.value);
           setError("");
         }}
       />
+      {message && (
+        <p id={id + "-error"} className="field-error" role="alert">
+          {message}
+        </p>
+      )}
       <div className="price-actions">
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={busy} aria-busy={busy}>
           Adicionar e habilitar
         </button>
         <button type="button" disabled={busy} onClick={cancel}>
           Cancelar
         </button>
       </div>
-      {message && <p role="alert">{message}</p>}
     </form>
   );
 }

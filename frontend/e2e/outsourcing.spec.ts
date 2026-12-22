@@ -52,9 +52,9 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   const orderId = await releaseKitOrder(page.request, authorization);
   const partner = "Montagem " + randomUUID().slice(0, 8);
   await page.getByRole("button", { name: "Terceiros", exact: true }).click();
-  await page.getByText("Nova remessa", { exact: true }).click();
+  await page.getByRole("button", { name: "Nova remessa", exact: true }).click();
   await page.getByLabel("OS e serviço").selectOption(orderId + "|kit");
-  await page.getByRole("combobox", { name: "Terceiro", exact: true }).and(page.locator("input")).fill(partner);
+  await page.getByRole("combobox", { name: "Terceiro", exact: true }).fill(partner);
   await page.getByLabel("Data de envio").fill("2026-11-26");
   await page.getByLabel("Quantidade enviada").fill("100");
   await page.getByLabel("Valor unitário do serviço").fill("2.00");
@@ -100,6 +100,13 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   await expect(lot.getByText("95% concluído")).toBeVisible();
   await expect(lot.getByText("A entregar", { exact: true }).locator("..")).toContainText("5 produtos");
   await expect(lot.getByText("A liberação aguarda a conclusão do lote.")).toBeVisible();
+  // A lista abre com os lotes em aberto e diz, sem abrir o lote, o que falta voltar.
+  const listed = page
+    .getByRole("navigation", { name: "Lotes de terceiros" })
+    .getByRole("button")
+    .filter({ hasText: partner });
+  await expect(listed).toContainText("Parcial");
+  await expect(listed).toContainText("Falta voltar 5 de 100 produtos");
   expect(await period(partialDate)).toEqual(beforePartial);
   expect(await period(completionDate)).toEqual(beforeCompletion);
 
@@ -143,6 +150,8 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   await expect(lot.getByText("100% concluído")).toBeVisible();
   await expect(lot.getByText("A entregar", { exact: true }).locator("..")).toContainText("0 produtos");
   await expect(lot.getByText("R$ 200,00 liberados em 30/11/2026")).toBeVisible();
+  // Encerrado, o lote sai dos lotes em aberto e continua no detalhe.
+  await expect(listed).toHaveCount(0);
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
   expect(await period(partialDate)).toEqual(beforePartial);
@@ -160,31 +169,22 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   expect(await kits.json()).toMatchObject({ received: 100, remaining: 0, stock: 100 });
 
   // O resumo por terceiro manda pagar o mesmo valor da Gestão; as enviadas contam as 5 do complemento.
+  await page.getByRole("tab", { name: "Resumo", exact: true }).click();
   await page.getByLabel("De", { exact: true }).fill(completionDate);
   await page.getByLabel("Até", { exact: true }).fill(completionDate);
   const summary = page
     .getByRole("table", { name: "Resumo por terceiro" })
     .getByRole("row")
     .filter({ hasText: partner });
-  await expect(summary.getByRole("cell")).toHaveText([
-    partner,
-    "1",
-    "—",
-    "—",
-    "—",
-    "—",
-    "105",
-    "100",
-    "5",
-    "0",
-    "R$ 200,00",
-  ]);
+  // Sem lote por peça na fábrica, as colunas de Peças não aparecem.
+  await expect(summary.getByRole("cell")).toHaveText([partner, "1", "105", "100", "5", "0", "R$ 200,00"]);
   await summary.getByRole("button", { name: partner }).click();
   const lots = page.getByRole("table", { name: "Lotes de " + partner }).getByRole("row");
   await expect(lots.filter({ hasText: "Total de" }).getByRole("cell").last()).toHaveText("R$ 200,00");
 
   await dashboard.click();
-  await expect(services.locator("time")).toBeVisible();
+  await expect(services.getByRole("heading")).toBeVisible();
+  await expect(services.getByText("Consultando…")).toHaveCount(0);
   await expect(partnerRow).toHaveCount(0);
   await page.getByLabel("Início do período").fill(completionDate);
   await page.getByLabel("Fim do período").fill(completionDate);

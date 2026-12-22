@@ -2,7 +2,9 @@ import React from "react";
 import { decimalFromNumber } from "@erp/shared/domain/decimal";
 import { timeName } from "@erp/shared/domain/parameters";
 import { displayQuantity } from "@erp/shared/format/quantity";
-import { itemsOf, type Catalog, type Kind } from "../domain/catalog";
+import { DataTable } from "@erp/shared/ui/DataTable";
+import { stageName } from "@erp/shared/navigation/routes";
+import { itemsOf, type Catalog, type FormKind, type Kind } from "../domain/catalog";
 import {
   editSubproduct,
   firstSubproduct,
@@ -14,13 +16,22 @@ import {
 } from "../domain/subproduct";
 import { minutesText, timeText, unitWords, yieldText, type Words } from "../domain/cycle";
 import { filledSubproduct } from "../domain/filled";
-import { normalizeSteps, stepMinutes } from "../domain/sheet";
+import { normalizeSteps, stepMinutes, type RouteStep } from "../domain/sheet";
 import { ItemSheetPage } from "./ItemSheetPage";
 import { SubproductEditor } from "./SubproductEditor";
 import { useItemSheet, type SheetModel } from "./useItemSheet";
 import type { Run } from "./useRun";
 
-type Props = { all: Catalog; catalog: React.ReactNode; run: Run; onCatalog: (kind: Kind) => void };
+type Props = {
+  all: Catalog;
+  /** O subproduto recém-cadastrado, que abre com a primeira ficha em branco. */
+  initial: string;
+  /** O subproduto pedido pelo endereço, que abre com a ficha dele. */
+  requested: string;
+  run: Run;
+  onCatalog: (kind: Kind) => void;
+  onNew: (kind: FormKind) => void;
+};
 
 const model: SheetModel<EditableSubproduct, PublishedSubproduct> = {
   owner: "subproducts",
@@ -35,54 +46,66 @@ function amountText(line: PublishedSubproduct["materials"][number], unit: string
   return displayQuantity(decimalFromNumber(line.perUnit ?? 0), unit);
 }
 
+const text = (label: string) => ({ label, text: true }) as const;
+
+/** O tempo da etapa por unidade e, abaixo, o parâmetro que vale para várias unidades de uma vez. */
+const stepMinutesCell = (step: RouteStep) => (
+  <>
+    {minutesText(stepMinutes(step))}{" "}
+    {step.parameters?.map(
+      (p) =>
+        (p.every ?? 1) > 1 && (
+          <small key={p.name}>
+            {timeName(p.name)} {timeText(p, "unidade")}
+          </small>
+        ),
+    )}
+  </>
+);
+
 function PublishedSubproduct({ view, words }: Readonly<{ view: SubproductSnapshot; words: Words }>) {
   const { sheet, materials } = view;
   const steps = normalizeSteps(sheet.steps, sheet.stageMinutes, []);
   return (
-    <article className="published-sheet">
-      <h3>
-        {view.subproduct.value.name} · V{view.version}
-      </h3>
-      <ul>
-        {sheet.materials.map((m, i) => (
-          <li key={m.materialId}>
-            {materials[i].material.value.name} · {amountText(m, materials[i].unit.value.code, words)} · Consumido em{" "}
-            {materialStep(m.step, steps)}
-          </li>
-        ))}
-        {steps.map((step) => (
-          <li key={step.name}>
-            {step.name} · {minutesText(stepMinutes(step))}
-            {step.parameters?.map(
-              (p) =>
-                (p.every ?? 1) > 1 && (
-                  <small key={p.name}>
-                    {" "}
-                    · {timeName(p.name)} {timeText(p, "unidade")}
-                  </small>
-                ),
-            )}
-          </li>
-        ))}
-      </ul>
+    <article className="published-sheet" aria-label={"Composição da V" + view.version}>
+      <DataTable
+        label="Insumos do subproduto"
+        columns={["Insumo", "Quantidade por unidade", ...(steps.length ? [text("Consumido em")] : [])]}
+        rows={sheet.materials.map((m, i) => ({
+          id: m.materialId,
+          cells: [
+            materials[i].material.value.name,
+            amountText(m, materials[i].unit.value.code, words),
+            ...(steps.length ? [stageName(materialStep(m.step, steps))] : []),
+          ],
+        }))}
+      />
+      {steps.length > 0 && (
+        <DataTable
+          label="Roteiro do subproduto"
+          columns={["Etapa", "Tempo por unidade"]}
+          rows={steps.map((step) => ({ id: step.name, cells: [stageName(step.name), stepMinutesCell(step)] }))}
+        />
+      )}
     </article>
   );
 }
 
 /** Ficha do subproduto: os insumos, as etapas que a fábrica faz e o custo por unidade calculado. */
-export function SubproductSheetPage({ all, catalog, run, onCatalog }: Readonly<Props>) {
-  const state = useItemSheet<EditableSubproduct, PublishedSubproduct, SubproductSnapshot>(run, model);
+export function SubproductSheetPage({ all, initial, requested, run, onCatalog, onNew }: Readonly<Props>) {
+  const state = useItemSheet<EditableSubproduct, PublishedSubproduct, SubproductSnapshot>(run, model, initial);
   const unitId = all.material.find((m) => m.id === state.item)?.value.unitId;
   const words = unitWords(all.unit.find((u) => u.id === unitId));
   return (
     <ItemSheetPage
-      title="Ficha do subproduto e roteiro"
-      intro="Selecione um subproduto para consultar os insumos e as etapas de cada unidade."
       label="Subproduto"
+      create="Novo subproduto"
+      onNew={() => onNew("subproduct")}
+      name={state.view?.subproduct.value.name ?? ""}
       owners={itemsOf(all, "subproduct")}
+      requested={requested}
       per="unidade"
       state={state}
-      catalog={catalog}
       removal={(version) =>
         "Ela sai da Engenharia, da Nova OS e de Custos, e não volta. As OS já criadas com a V" +
         version +

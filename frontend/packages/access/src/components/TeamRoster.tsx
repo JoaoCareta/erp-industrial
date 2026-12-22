@@ -1,92 +1,142 @@
-import React, { useState } from "react";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
-import { useRead } from "@erp/shared/reads/useRead";
+import React, { useMemo, useState } from "react";
+import type { ApiClient } from "@erp/shared/api/http";
+import { counted } from "@erp/shared/domain/plural";
+import { stageName } from "@erp/shared/navigation/routes";
 import { useLiveRefresh } from "@erp/shared/reads/useLiveRefresh";
-import { usePlantSession } from "@erp/shared/session/PlantSession";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useNavigate, usePermission, usePlantSession, type Sector } from "@erp/shared/session/PlantSession";
+import { DataTable } from "@erp/shared/ui/DataTable";
+import { ReadError } from "@erp/shared/ui/ReadError";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Loading } from "@erp/shared/ui/Loading";
 import { accessPaths, type TeamMember } from "../api";
 import { initials } from "../domain/initials";
-import { counted } from "@erp/shared/domain/plural";
 import "../team.css";
 
-type Sector = { id: string; name: string };
+/** A equipe de um setor; sem `members`, a leitura dela falhou. */
+type SectorTeam = { sector: Sector; members?: TeamMember[] };
 
-/** Pessoas de todos os setores liberados para quem consulta; o setor é só um filtro. Relida ao voltar para a aba. */
+/** Uma leitura só para a tela: a falha de um setor não esconde os outros nem repete o aviso. */
+const everyTeam =
+  (api: ApiClient, sectors: Sector[]) =>
+  (_path: string, _method?: string, _body?: unknown, signal?: AbortSignal): Promise<SectorTeam[]> =>
+    Promise.all(
+      sectors.map((sector) =>
+        api<TeamMember[]>(accessPaths.team(sector.id), "GET", undefined, signal).then(
+          (members) => ({ sector, members }),
+          () => ({ sector }),
+        ),
+      ),
+    );
+
+/** Pessoas de todos os setores liberados para quem consulta; o setor e o nome filtram. Relida ao voltar para a aba. */
 export function TeamRoster() {
-  const { sectors } = usePlantSession().plant;
+  const { api, plant } = usePlantSession();
+  const { sectors } = plant;
+  const { revision } = useLiveRefresh();
+  const read = useMemo(() => everyTeam(api, sectors) as ApiClient, [api, sectors]);
+  const path = "sectors/" + sectors.map((sector) => sector.id).join();
+  const { value, reload } = useRead<SectorTeam[]>(read, path, revision);
   const [id, setId] = useState("");
+  const [search, setSearch] = useState("");
   if (!sectors.length)
     return (
       <div className="team-query">
         <h2>Nenhum setor liberado para consulta</h2>
       </div>
     );
-  const shown = id ? sectors.filter((s) => s.id === id) : sectors;
+  const teams = Array.isArray(value) ? value.filter(({ sector }) => !id || sector.id === id) : [];
+  const failed = teams.filter((team) => !team.members).map(({ sector }) => stageName(sector.name));
+  const which = failed.length < teams.length ? ` de ${failed.join(", ")}` : "";
   return (
     <>
-      {sectors.length > 1 && (
-        <div className="team-query">
+      <div className="team-query row pricing-fields">
+        {sectors.length > 1 && (
           <label>
             {"Setor"}
             <select value={id} onChange={(e) => setId(e.target.value)}>
               <option value="">Todos os setores</option>
               {sectors.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name}
+                  {stageName(s.name)}
                 </option>
               ))}
             </select>
           </label>
-        </div>
-      )}
-      {shown.map((sector) => (
-        <SectorTeam key={sector.id} sector={sector} />
-      ))}
+        )}
+        <label>
+          {"Pessoa"}
+          <input
+            type="search"
+            placeholder="Buscar por nome"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <ManageTeams />
+      </div>
+      {value === null && <Loading>Carregando equipe…</Loading>}
+      {failed.length > 0 && <ReadError retry={reload} message={`Não foi possível carregar a equipe${which}.`} />}
+      {teams.length > failed.length && <Members teams={teams} search={search} />}
     </>
   );
 }
 
-function SectorTeam({ sector }: Readonly<{ sector: Sector }>) {
-  const { api } = usePlantSession();
-  const { revision } = useLiveRefresh();
-  const team = useRead<TeamMember[]>(api, accessPaths.team(sector.id), revision);
-  const members = team.value;
+/** Quem administra os acessos muda as equipes em Permissões. */
+function ManageTeams() {
+  const navigate = useNavigate();
+  if (!usePermission("access.operations")) return null;
   return (
-    <section className="team-sector" aria-label={"Equipe de " + sector.name}>
-      <h2>Equipe de {sector.name}</h2>
-      {members === null && (
-        <p className="team-loading">
-          <output>Carregando equipe…</output>
-        </p>
-      )}
-      {members === "error" && (
-        <div role="alert" className="team-error">
-          <p>Não foi possível carregar a equipe.</p>
-          <button onClick={team.reload}>Tentar novamente</button>
-        </div>
-      )}
-      {Array.isArray(members) && <Members members={members} />}
-    </section>
+    <button type="button" onClick={() => navigate({ page: "access", tab: "teams" })}>
+      Gerenciar equipes
+    </button>
   );
 }
 
-function Members({ members }: Readonly<{ members: TeamMember[] }>) {
-  if (!members.length) return <StatusLine>Equipe vazia</StatusLine>;
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replaceAll(/\p{M}+/gu, "")
+    .toLocaleLowerCase("pt-BR");
+
+/** Uma linha por pessoa em cada setor; os setores sem ninguém ficam juntos numa linha só. */
+function Members({ teams, search }: Readonly<{ teams: SectorTeam[]; search: string }>) {
+  const rows = teams.flatMap(({ sector, members = [] }) => members.map((member) => ({ sector, member })));
+  if (!rows.length) return <StatusLine>Equipe vazia</StatusLine>;
+  const wanted = plain(search.trim());
+  const found = rows.filter(({ member }) => plain(member.name).includes(wanted));
+  const empty = teams.filter((team) => team.members?.length === 0).map(({ sector }) => stageName(sector.name));
   return (
     <>
-      <p className="team-count">{counted(members.length, "pessoa", "pessoas")}</p>
-      <ul className="team-roster" aria-label="Pessoas da equipe">
-        {members.map((member) => (
-          <li key={member.id}>
-            <span className="team-initials" aria-hidden="true">
-              {initials(member.name)}
-            </span>
-            <div>
-              <strong>{member.name}</strong>
-              <span className="team-role">{member.role ?? "Função não informada"}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <p className="team-count">{counted(new Set(found.map(({ member }) => member.id)).size, "pessoa", "pessoas")}</p>
+      {found.length > 0 ? (
+        <div className="team-roster-table">
+          <DataTable
+            label="Pessoas da equipe"
+            columns={["Pessoa", { label: "Função", text: true }, { label: "Setor", text: true }]}
+            rows={found.map(({ sector, member }) => ({
+              id: sector.id + "|" + member.id,
+              cells: [
+                <span className="team-person" key="name">
+                  <span className="team-initials" aria-hidden="true">
+                    {initials(member.name)}
+                  </span>
+                  <strong>{member.name}</strong>
+                </span>,
+                member.role ?? "Função não informada",
+                stageName(sector.name),
+              ],
+            }))}
+          />
+        </div>
+      ) : (
+        <p>Nenhuma pessoa encontrada.</p>
+      )}
+      {empty.length > 0 && (
+        <p className="team-empty">
+          Sem pessoas ({empty.length}): {empty.join(", ")}
+        </p>
+      )}
     </>
   );
 }

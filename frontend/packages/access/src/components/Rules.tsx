@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { stageName } from "@erp/shared/navigation/routes";
 import {
   inherited,
   isAllowed,
@@ -35,7 +36,7 @@ export function Rules({
   const setAll = (keys: string[], value: boolean) =>
     change(keys.reduce((next, key) => setAllowed(next, { key, sectorId }, value, base(key)), rules));
   return (
-    <section className="ua-block">
+    <section className="ua-rules">
       <div className="ua-heading">
         <h3>Permissões por módulo</h3>
         <label>
@@ -44,7 +45,7 @@ export function Rules({
             <option value="">Todos os setores da unidade</option>
             {directory.sectors.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name}
+                {stageName(s.name)}
               </option>
             ))}
           </select>

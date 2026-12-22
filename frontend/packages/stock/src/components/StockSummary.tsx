@@ -1,19 +1,13 @@
-import React from "react";
+import React, { type Ref } from "react";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { stockPaths } from "../api";
+import type { BalanceCell } from "../domain/balances";
 import { relationLabels, usedInLabels } from "../domain/categories";
 import type { StockCategory, StockItem, UsedIn } from "../domain/movements";
 
-const iconPaths: Record<StockCategory, string> = {
-  raw: "M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
-  subproduct: "M2 11l9-5 11 6-9 5z M2 11v3l11 6 9-5v-3 M13 17v3",
-  part: "M4 4h16v16H4z M9 9h6v6H9z",
-  product: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5",
-};
-
-/** Foto cadastrada na Engenharia ou o ícone da categoria quando o item não tem foto. */
-function ItemPhoto({ item, category }: Readonly<{ item: StockItem; category: StockCategory }>) {
+/** Foto cadastrada na Engenharia; sem foto, o cartão não guarda lugar para ela. */
+function ItemPhoto({ item }: Readonly<{ item: StockItem }>) {
   const photo = useRead<{ dataUrl: string | null }>(useApi(), stockPaths.photo(item.id));
   if (photo.value === "error")
     return (
@@ -24,79 +18,54 @@ function ItemPhoto({ item, category }: Readonly<{ item: StockItem; category: Sto
         </button>
       </div>
     );
+  if (!photo.value?.dataUrl) return null;
   return (
     <div className="stock-photo">
-      {photo.value?.dataUrl ? (
-        <img src={photo.value.dataUrl} alt={"Foto de " + item.name} />
-      ) : (
-        <svg
-          viewBox="0 0 24 24"
-          width="40"
-          height="40"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d={iconPaths[category]} />
-        </svg>
-      )}
+      <img src={photo.value.dataUrl} alt={"Foto de " + item.name} />
     </div>
   );
 }
 
 type Summary = {
   item: StockItem;
-  category: StockCategory;
-  physical: string;
-  reserved: string;
-  available: string;
-  /** O livre ficou abaixo de zero: a baixa passou do saldo e o estoque precisa de uma entrada. */
-  negative?: boolean;
-  /** Preço por unidade em uso e o físico a esse preço, já formatados; só para quem vê os custos. */
-  prices?: { unitCode: string; unit: string; total: string } | null;
+  /** O título recebe o foco quando o item é aberto. */
+  heading: Ref<HTMLHeadingElement>;
+  balances: BalanceCell[];
+  /** De onde o saldo veio, em letra menor, como as peças produzidas e as usadas na montagem. */
+  origin?: BalanceCell[];
+  /** A peça não tem foto no cadastro. */
+  photo?: boolean;
 };
 
-export function StockSummary({ item, category, physical, reserved, available, negative, prices }: Readonly<Summary>) {
+const Balances = ({ label, cells }: Readonly<{ label: string; cells: BalanceCell[] }>) => (
+  <dl className="stock-summary-balances" aria-label={label}>
+    {cells.map((cell) => (
+      <div key={cell.label}>
+        <dt>{cell.label}</dt>
+        <dd className={cell.short ? "is-short" : undefined}>{cell.text}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** O mesmo cartão de saldo nas quatro abas. */
+export function StockSummary({ item, heading, balances, origin, photo = true }: Readonly<Summary>) {
   return (
     <div className="stock-summary">
-      <ItemPhoto item={item} category={category} />
+      {photo && <ItemPhoto item={item} />}
       <div className="stock-identity">
         <small>{item.code}</small>
-        <h2>{item.name}</h2>
-        {negative && (
+        <h2 ref={heading} tabIndex={-1}>
+          {item.name}
+        </h2>
+        {/* Abaixo de zero, a baixa passou do saldo e o estoque precisa de uma entrada. */}
+        {balances.some((cell) => cell.short) && (
           <p className="stock-negative" role="alert">
             Estoque negativo
           </p>
         )}
-        <dl className="stock-summary-balances" aria-label="Saldos do item">
-          <div>
-            <dt>Físico</dt>
-            <dd>{physical}</dd>
-          </div>
-          <div>
-            <dt>Reservado</dt>
-            <dd>{reserved}</dd>
-          </div>
-          <div className="stock-available">
-            <dt>Disponível</dt>
-            <dd>{available}</dd>
-          </div>
-          {prices && (
-            <>
-              <div>
-                <dt>Preço por {prices.unitCode}</dt>
-                <dd>{prices.unit}</dd>
-              </div>
-              <div>
-                <dt>Preço total</dt>
-                <dd>{prices.total}</dd>
-              </div>
-            </>
-          )}
-        </dl>
+        <Balances label="Saldos do item" cells={balances} />
+        {origin && <Balances label="Origem do saldo" cells={origin} />}
       </div>
     </div>
   );

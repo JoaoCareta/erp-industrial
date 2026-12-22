@@ -8,6 +8,7 @@ import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import { eachText } from "../domain/cycle";
 import type { PartLine } from "../domain/part";
 import { PER_CYCLE_MAX } from "../domain/sheet";
+import { Refusable } from "./Refusable";
 
 type Props = { line: PartLine; unit: string | undefined; replace: (line: PartLine) => void };
 
@@ -45,7 +46,7 @@ function YieldFields({ line, unit = "unidade", replace }: Readonly<Props>) {
 export function AmountChoice({ yields, choose }: Readonly<{ yields: boolean; choose: (yields: boolean) => void }>) {
   const group = useId();
   return (
-    <div className="row">
+    <div className="amount-choice">
       <label>
         <input type="radio" name={group} checked={!yields} onChange={() => choose(false)} /> Quantidade
       </label>
@@ -56,6 +57,26 @@ export function AmountChoice({ yields, choose }: Readonly<{ yields: boolean; cho
   );
 }
 
+type QuantityProps = { label: string; value: string; unit: string | undefined; change: (value: string) => void };
+
+/** A quantidade de matéria-prima, com até 4 casas, e a unidade ao lado. */
+export const QuantityField = ({ label, value, unit, change }: Readonly<QuantityProps>) => (
+  <div className="line-quantity">
+    <Refusable missing="Informe a quantidade.">
+      <label>
+        {label}{" "}
+        <AmountInput
+          required
+          places={SHEET_QUANTITY_DIGITS}
+          value={moneyText(value, SHEET_QUANTITY_DIGITS)}
+          onValue={change}
+        />
+      </label>
+    </Refusable>
+    <span className="sheet-line-unit">{unit}</span>
+  </div>
+);
+
 /** Quanto do insumo vai em cada peça: a quantidade ou o rendimento. Trocar de um para o outro limpa o rendimento. */
 export function InputAmount({ line, unit, replace }: Readonly<Props>) {
   const choose = (yields: boolean) => replace({ ...line, yields, piecesPerUnit: undefined, unitsPerCycle: undefined });
@@ -63,17 +84,16 @@ export function InputAmount({ line, unit, replace }: Readonly<Props>) {
     <>
       <AmountChoice yields={line.yields} choose={choose} />
       {line.yields ? (
-        <YieldFields line={line} unit={unit} replace={replace} />
+        <Refusable missing="Informe o rendimento.">
+          <YieldFields line={line} unit={unit} replace={replace} />
+        </Refusable>
       ) : (
-        <label>
-          Quantidade por peça{" "}
-          <AmountInput
-            required
-            places={SHEET_QUANTITY_DIGITS}
-            value={moneyText(line.perPiece, SHEET_QUANTITY_DIGITS)}
-            onValue={(perPiece) => replace({ ...line, perPiece })}
-          />
-        </label>
+        <QuantityField
+          label="Quantidade por peça"
+          value={line.perPiece}
+          unit={unit}
+          change={(perPiece) => replace({ ...line, perPiece })}
+        />
       )}
     </>
   );

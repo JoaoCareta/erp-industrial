@@ -57,8 +57,8 @@ class StageProjection(
     }
 
     /**
-     * Visão setorial guarda só as etapas permitidas; materiais, insumos das peças, falta, encerramento e intermediário valem para
-     * a OS inteira.
+     * Visão setorial guarda só as etapas permitidas; materiais, insumos das peças, falta, encerramento, intermediário e o já
+     * conferido valem para a OS inteira.
      */
     fun order(order: OrderView): OrderView? {
         if (unrestricted) return fullOrder(order)
@@ -76,6 +76,7 @@ class StageProjection(
             output = null,
             partial = true,
             shortages = emptyList(),
+            checked = null,
         )
     }
 

@@ -8,6 +8,7 @@ import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
 import erp.access.domain.Sector
+import erp.access.domain.SectorUsage
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -98,14 +99,25 @@ class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper, pr
         )
     }
 
-    override fun sectorInUse(plant: PlantId, id: String) = db.one(
-        """select exists(select 1 from access_team where plant_id=? and sector_id=?)
-            or exists(select 1 from person_rule where plant_id=? and sector_id=?)
-            or exists(select 1 from team_member where plant_id=? and sector_id=?)
-            or exists(select 1 from assignment where plant_id=? and sector_id=?)""",
-        Boolean::class.java,
-        plant.value, id, plant.value, id, plant.value, id, plant.value, id,
-    )
+    override fun sectorUsage(plant: PlantId): Map<String, SectorUsage> = db.query(
+        """select sector_id,sum(teams) teams,sum(people) people,sum(links) links from (
+                select sector_id,count(*) teams,0 people,0 links from access_team where plant_id=? group by sector_id
+                union all
+                select sector_id,0,count(distinct account_id),0 from person_rule
+                    where plant_id=? and sector_id is not null group by sector_id
+                union all
+                select sector_id,0,0,count(*) from (
+                    select sector_id,account_id from team_member where plant_id=?
+                    union
+                    select sector_id,account_id from assignment where plant_id=? and sector_id is not null
+                ) legacy group by sector_id
+            ) used group by sector_id""",
+        { row, _ -> row.getString("sector_id") to SectorUsage(row.getInt("teams"), row.getInt("people"), row.getInt("links")) },
+        plant.value,
+        plant.value,
+        plant.value,
+        plant.value,
+    ).toMap()
 
     override fun removeSector(plant: PlantId, id: String) {
         db.update("delete from sector where plant_id=? and id=?", plant.value, id)

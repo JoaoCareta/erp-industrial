@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, stepSectors, stepTime } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, openSheet, stepSectors, stepTime } from "./catalog";
 
 /**
  * Composição, Fase 2: a placa branca pintada do plano. 1 PL de placa crua (R$ 39,60) e 0,15 L de tinta (R$ 30,00 o L)
@@ -40,10 +40,7 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   expect(rate.ok(), await rate.text()).toBe(true);
 
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
-  // O rótulo de um <select> embrulhado inclui o texto das opções no Playwright: o campo se acha pelo papel.
-  const select = (name: string) => page.getByRole("combobox", { name, exact: true });
-  await select("Ficha de").selectOption("subproduct");
-  await select("Subproduto").selectOption(painted);
+  await openSheet(page, "Subproduto", "PBP-" + suffix, "Placa branca pintada " + suffix);
   const choose = async (index: number, code: string, name: string) => {
     await page
       .getByLabel("Insumo do subproduto", { exact: true })

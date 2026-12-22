@@ -5,7 +5,7 @@ import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { OutsourcingPage } from "../packages/outsourcing/src";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
-import { emptyStatement, withoutPartners } from "./support/withoutPartners";
+import { OPEN_LOTS_PATH, withoutPartners } from "./support/withoutPartners";
 
 // Os casos de vendas e custos com campos ocultos estão em channel-visibility.test.tsx.
 afterEach(cleanup);
@@ -36,15 +36,14 @@ test.each([
         accountId: "p",
         units: [{ id: "f", groupName: "Grupo", name: "Fábrica", actions, managed: true, sectors: [] }],
       });
-    if (path.includes("/outsourcing/statement")) return Response.json(emptyStatement);
-    return Response.json(path.endsWith("/outsourcing") ? { items: [], next: null } : []);
+    return Response.json(path.endsWith("/" + OPEN_LOTS_PATH) ? { items: [], next: null } : []);
   });
   vi.stubGlobal("fetch", fetch);
   try {
     render(<Workspace token={async () => "access"} logout={() => {}} />);
     await screen.findByRole("heading", { name: heading });
-    if (heading === "Terceiros") await screen.findByText("Nenhum lote liberado no período.");
-    const reads = ["/summary", "/partners", "", "/statement"].map((route) => "/api/units/f/outsourcing" + route);
+    if (heading === "Terceiros") await screen.findByText("Nenhum lote em aberto.");
+    const reads = ["/partners", ""].map((route) => "/api/units/f/outsourcing" + route);
     expect(paths.filter((p) => p !== "/api/me/context").map((p) => p.split("?")[0])).toEqual(
       heading === "Terceiros" ? reads : [],
     );
@@ -73,8 +72,9 @@ test("compras exibe fornecedores, materiais e quantidades quando o gasto está o
   renderWithPlant(<PurchasesPage />, { api });
   fireEvent.change(await screen.findByLabelText("Material"), { target: { value: "m" } });
   await screen.findByText("Quantidade: 12 UN");
-  expect(await screen.findByText(/Metal · Chapa · 12/)).toBeTruthy();
-  expect(screen.queryByText(/R\$|Gasto|Último preço/)).toBeNull();
+  // Sem os valores, as colunas deles não aparecem vazias.
+  expect(await screen.findByRole("row", { name: "01/12/2026 Metal Chapa 12 UN Válida" })).toBeTruthy();
+  expect(screen.queryByText(/R\$|Gasto|Último preço|Total|Preço por unidade/)).toBeNull();
 });
 
 const hiddenLot = {
@@ -95,7 +95,7 @@ const hiddenLot = {
 test("remessa sem valores conserva lotes e histórico físico", async () => {
   const lot = { ...hiddenLot, quantity: 20, delivered: 5, pending: 15, withPartner: 15, releasedOn: null };
   renderWithPlant(<OutsourcingPage lotId="l" />, {
-    api: withoutPartners(reading({ outsourcing: { items: [lot], next: null }, "outsourcing/summary": [] })),
+    api: withoutPartners(reading({ [OPEN_LOTS_PATH]: { items: [lot], next: null }, "outsourcing/summary": [] })),
   });
   await screen.findByRole("heading", { name: "Entregas recebidas" });
   expect(screen.queryByText(/R\$/)).toBeNull();
@@ -104,7 +104,7 @@ test("remessa sem valores conserva lotes e histórico físico", async () => {
 test("lote liberado mantém a data de liberação com preço oculto", async () => {
   const lot = { ...hiddenLot, quantity: 2, delivered: 2, pending: 0, withPartner: 0, releasedOn: "2026-12-02" };
   renderWithPlant(<OutsourcingPage lotId="l" />, {
-    api: withoutPartners(reading({ outsourcing: { items: [lot], next: null }, "outsourcing/summary": [] })),
+    api: withoutPartners(reading({ [OPEN_LOTS_PATH]: { items: [lot], next: null }, "outsourcing/summary": [] })),
   });
   await screen.findByText("Serviço liberado em 02/12/2026");
   expect(screen.queryByText(/R\$/)).toBeNull();

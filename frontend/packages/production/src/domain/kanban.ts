@@ -29,6 +29,9 @@ export function routeOrder(routes: string[][]): string[] {
   return placed;
 }
 
+/** "pintura" e "Pintura" são a mesma etapa: só o apontamento e os links usam o nome gravado de cada cartão. */
+const sameCase = (key: string) => key.toLocaleLowerCase("pt-BR");
+
 /**
  * Um lote parcial ocupa várias etapas ao mesmo tempo. Cada raia mostra só as peças disponíveis nela, do lote ou do
  * excedente, ou com terceiros nela (R1-07), e a etapa com início aberto, mesmo sem peças: quem iniciou ainda o cancela. A raia é o roteiro mais o nome, na ordem dos roteiros ([routeOrder]); as do produto vêm depois das das peças. Com roteiro do produto (o trecho vem mesmo sem etapa visível ao
@@ -41,9 +44,10 @@ export function lanesFor(orders: Execution[]): Lane[] {
   for (const order of orders) {
     const routed = order.pieces.some((piece) => piece.product);
     for (const piece of order.pieces) {
-      sequences.push(piece.steps.map((step) => stageFilter(step.name, piece.product)));
-      for (const step of piece.steps) {
-        const key = stageFilter(step.name, piece.product);
+      const keys = piece.steps.map((step) => sameCase(stageFilter(step.name, piece.product)));
+      sequences.push(keys);
+      for (const [i, step] of piece.steps.entries()) {
+        const key = keys[i];
         const lane = routes.get(key) ?? { name: step.name, cards: [], finished: false, product: piece.product };
         routes.set(key, lane);
         const counts = [step.available, step.excess, step.withPartner];
@@ -59,4 +63,38 @@ export function lanesFor(orders: Execution[]): Lane[] {
   return [...lanes.filter((lane) => !lane.product), ...lanes.filter((lane) => lane.product), finished];
 }
 
+/** A identidade do cartão no quadro: a peça da OS numa etapa, ou no Concluído. */
+export const cardKey = ({ orderId, pieceIndex, stepIndex, finished }: WorkTarget) =>
+  [orderId, pieceIndex, stepIndex, finished ? "done" : "step"].join("/");
+
+export const targetOf = ({ order, piece, step, finished }: Card): WorkTarget => ({
+  orderId: order.orderId,
+  pieceIndex: piece.pieceIndex,
+  stepIndex: step.stepIndex,
+  finished,
+});
+
+/**
+ * O caminho das peças apontadas em [from]: até o cartão da próxima etapa da mesma peça ou, na última, o do Concluído. O
+ * cartão apontado some quando esvazia; a raia dele fica.
+ */
+export function journey(lanes: Lane[], from: WorkTarget): { card: string; to: string; lane: string } | undefined {
+  const next = lanes
+    .flatMap((lane) => lane.cards)
+    .filter(({ order, piece }) => order.orderId === from.orderId && piece.pieceIndex === from.pieceIndex)
+    .filter(({ step, finished }) => finished || step.stepIndex > from.stepIndex)
+    .sort((a, b) => Number(a.finished) - Number(b.finished) || a.step.stepIndex - b.step.stepIndex)
+    .at(0);
+  const left = next?.piece.steps.find((step) => step.stepIndex === from.stepIndex);
+  if (!next || !left) return undefined;
+  const lane = chosenLane(lanes, stageFilter(left.name, next.piece.product));
+  return { card: cardKey(from), to: cardKey(targetOf(next)), lane };
+}
+
 export const laneKey = (lane: Lane) => stageFilter(lane.finished ? null : lane.name, lane.product);
+
+/** A chave da raia que o filtro [stage] pede, em qualquer das grafias da etapa; sem raia dela, o próprio filtro. */
+export function chosenLane(lanes: Lane[], stage: string): string {
+  const lane = lanes.find((candidate) => sameCase(laneKey(candidate)) === sameCase(stage));
+  return lane ? laneKey(lane) : stage;
+}

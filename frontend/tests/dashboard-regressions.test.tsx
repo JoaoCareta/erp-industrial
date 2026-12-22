@@ -9,6 +9,11 @@ import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
 
+/** O texto inteiro do elemento: o valor que muda ao vivo fica num elemento dentro dele. */
+const plain = (element: Element) => (element.textContent ?? "").replace(/\s+/g, " ");
+const whole = (text: string) => (_: string, element: Element | null) =>
+  !!element && plain(element) === text && [...element.children].every((child) => plain(child) !== text);
+
 function deferred<T>() {
   let resolve!: (result: T) => void;
   const promise = new Promise<T>((done) => {
@@ -40,23 +45,25 @@ test("a resposta negada da fábrica anterior preserva o painel e os valores da f
   vi.stubGlobal("fetch", fetch);
   render(<AppShell token={async () => "regional"} logout={() => {}} />);
 
+  const unitNames: Record<string, string> = { "1": "Birigui", "2": "Araçatuba" };
   async function showDashboard(unit: string) {
-    fireEvent.change(await screen.findByLabelText("Trocar unidade"), { target: { value: unit } });
-    fireEvent.click(await screen.findByRole("button", { name: "Painel do turno" }));
+    const first = screen.queryByLabelText("Trocar unidade") === null;
+    if (first) fireEvent.click(await screen.findByRole("button", { name: unitNames[unit] }));
+    else fireEvent.change(screen.getByLabelText("Trocar unidade"), { target: { value: unit } });
   }
   await showDashboard("1");
   await waitFor(() =>
     expect(fetch.mock.calls.some(([url]) => url.includes("/units/1/dashboard/management/sales?"))).toBe(true),
   );
   await showDashboard("2");
-  await screen.findByText("Total líquido · R$ 125,00");
+  await screen.findByText(whole("Total líquido · R$ 125,00"));
 
   await act(async () => {
     revoked.resolve(new Response(null, { status: 403 }));
   });
   expect(screen.getByRole("heading", { name: "Painel do turno" })).toBeTruthy();
   expect((screen.getByLabelText("Trocar unidade") as HTMLSelectElement).value).toBe("2");
-  expect(screen.getByText("Total líquido · R$ 125,00")).toBeTruthy();
+  expect(screen.getByText(whole("Total líquido · R$ 125,00"))).toBeTruthy();
 });
 
 test("o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior", async () => {
@@ -103,13 +110,13 @@ test("o painel usa o dia da fábrica e descarta valores e movimentos de um perí
   await act(async () => {
     fireEvent.change(start, { target: { value: "2026-11-27" } });
   });
-  expect(screen.getByText("Total líquido · R$ 320,00")).toBeTruthy();
+  expect(screen.getByText(whole("Total líquido · R$ 320,00"))).toBeTruthy();
   await act(async () => {
     oldMovements.resolve([movement("venda-antiga", "2")]);
     oldSales.resolve({ total: "80", entries: [] });
   });
-  expect(screen.getByText("Total líquido · R$ 320,00")).toBeTruthy();
-  fireEvent.click(screen.getByText("Produtos vendidos · 8 · data da venda"));
+  expect(screen.getByText(whole("Total líquido · R$ 320,00"))).toBeTruthy();
+  fireEvent.click(screen.getByText(whole("Produtos vendidos · 8 · data da venda")));
   fireEvent.click(screen.getByRole("button", { name: "Abrir venda" }));
   expect(open).toHaveBeenCalledWith({ page: "sales", saleId: "venda-do-período" });
 });
@@ -133,7 +140,7 @@ test("preenchimento automático aplica as duas datas e mantém o período ao atu
   const reads = () => api.mock.calls.filter(([path]) => path === query).length;
   expect(reads()).toBe(1);
   await act(async () => {
-    fireEvent.click(screen.getByText("Atualizar painel"));
+    fireEvent.click(screen.getByText("Atualizar"));
   });
   expect(reads()).toBe(2);
 });
@@ -168,21 +175,21 @@ test("uma atualização do material substitui o vencimento anterior e cancela a 
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1000);
   });
-  expect(alerts.getByRole("button", { name: "Placa" })).toBeTruthy();
+  expect(alerts.getByRole("button", { name: "Placa", hidden: true })).toBeTruthy();
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Atualizar painel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
   });
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1001);
   });
   expect(materials).toHaveBeenCalledTimes(2);
-  expect(alerts.getByRole("button", { name: "Placa" })).toBeTruthy();
+  expect(alerts.getByRole("button", { name: "Placa", hidden: true })).toBeTruthy();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(4000);
   });
   expect(materials).toHaveBeenCalledTimes(3);
-  expect(alerts.queryByRole("button", { name: "Placa" })).toBeNull();
-  expect(alerts.getByRole("button", { name: "Chapa" })).toBeTruthy();
+  expect(alerts.queryByRole("button", { name: "Placa", hidden: true })).toBeNull();
+  expect(alerts.getByRole("button", { name: "Chapa", hidden: true })).toBeTruthy();
   panel.unmount();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(3000);
@@ -207,7 +214,7 @@ test("o grupo Kits vendidos diz que a venda cancelada fica de fora", () => {
     api: vi.fn(),
     actions: ["sales.read"],
   });
-  fireEvent.click(screen.getByText("Produtos vendidos · 2 · data da venda"));
+  fireEvent.click(screen.getByText(whole("Produtos vendidos · 2 · data da venda")));
   expect(
     screen.getByText("Quantidade dos pedidos pela data da venda registrada; a venda cancelada fica de fora."),
   ).toBeTruthy();
@@ -281,7 +288,7 @@ test("o período recusado marca as datas, e a Gestão diz que espera um período
   await act(async () => {
     fireEvent.change(dates[0], { target: { value: "2099-12-13" } });
   });
-  expect(screen.getByText("Confira as datas do período.")).toBeTruthy();
+  expect(screen.getByText("A data final vem antes da inicial.")).toBeTruthy();
   expect(dates.map((date) => date.getAttribute("aria-invalid"))).toEqual(["true", "true"]);
   expect(screen.getByRole("heading", { name: "Gestão" })).toBeTruthy();
   expect(screen.getByText("Os indicadores da Gestão aguardam um período válido.")).toBeTruthy();

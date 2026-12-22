@@ -16,6 +16,7 @@ import erp.production.api.SeparableOrder
 import erp.production.api.SeparationRoute
 import erp.production.api.StageReport
 import erp.production.domain.MaterialNeed
+import erp.production.domain.OrderFilter
 import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
@@ -26,6 +27,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.CompletedParts
+import erp.stock.api.InternalProductionStock
 import erp.stock.api.OrderNumbers
 import erp.stock.api.OrderParts
 import erp.stock.api.Separation
@@ -108,6 +110,7 @@ class OrderService(
     private val reservations: StockReservations,
     private val external: ExternalKitBacklog,
     private val assembly: AssemblyStock,
+    private val internal: InternalProductionStock,
 ) : ProductionOrders,
     CompletedParts {
     fun aggregate(plant: PlantId, id: UUID, lock: Boolean = false): ProductionOrder = orders.required(plant, id, lock)
@@ -119,7 +122,14 @@ class OrderService(
 
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 
-    fun page(plant: PlantId, before: Long?, limit: Int): List<OrderView> = views(plant, orders.page(plant, before, limit))
+    /** A página com o andamento de cada OS: o que já foi conferido dela ([OrderView.checked]), numa leitura por destino. */
+    fun page(plant: PlantId, filter: OrderFilter, before: Long?, limit: Int): List<OrderView> {
+        val page = orders.page(plant, filter, before, limit)
+        val (intermediate, kits) = page.partition { it.producesIntermediate }
+        val checked = internal.settled(plant, intermediate.map { it.id }) +
+            receipts.received(plant, kits.map { it.id }).mapValues { it.value.toLong() }
+        return views(plant, page).map { it.copy(checked = checked.getOrDefault(it.id, 0)) }
+    }
 
     override fun get(plant: PlantId, id: UUID): OrderView = views(plant, listOf(aggregate(plant, id))).single()
 

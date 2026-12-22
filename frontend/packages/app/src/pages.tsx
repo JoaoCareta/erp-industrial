@@ -1,17 +1,66 @@
-import React, { type ReactNode } from "react";
-import { TeamRoster, UserAdministration } from "@erp/access";
-import { PriceSimulation, type PreparedSale } from "@erp/costs";
-import { ShiftDashboard } from "@erp/dashboard";
-import { EngineeringPage } from "@erp/engineering";
-import { OutsourcingPage } from "@erp/outsourcing";
-import { PlanningPage } from "@erp/planning";
-import { KanbanBoard, NewOrder, OrderDetail, OrderList } from "@erp/production";
-import { ProductivityPage } from "@erp/productivity";
-import { PurchasesPage } from "@erp/purchasing";
-import { SalesPage } from "@erp/sales";
-import { StockPage } from "@erp/stock";
+import React, { lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import type { PreparedSale } from "@erp/costs";
 import type { Page, Route } from "@erp/shared/navigation/routes";
 import { allows, usePlantSession } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
+import { Loading } from "@erp/shared/ui/Loading";
+
+/** O módulo não baixou: sem rede ou uma versão nova no ar com a aba antiga aberta. Recarregar resolve os dois. */
+const NotLoaded = () => (
+  <ReadError
+    message="Não foi possível abrir a tela. Confira a rede e tente de novo."
+    retry={() => window.location.reload()}
+  />
+);
+
+/** Cada módulo só é baixado quando a tela dele abre: [pick] escolhe o componente do pacote. */
+const page = <M, P>(load: () => Promise<M>, pick: (module: M) => ComponentType<P>) =>
+  lazy(async () => ({ default: await load().then(pick, (): ComponentType<P> => NotLoaded) }));
+
+const access = () => import("@erp/access");
+const production = () => import("@erp/production");
+const TeamRoster = page(access, (m) => m.TeamRoster);
+const UserAdministration = page(access, (m) => m.UserAdministration);
+const PriceSimulation = page(
+  () => import("@erp/costs"),
+  (m) => m.PriceSimulation,
+);
+const ShiftDashboard = page(
+  () => import("@erp/dashboard"),
+  (m) => m.ShiftDashboard,
+);
+const EngineeringPage = page(
+  () => import("@erp/engineering"),
+  (m) => m.EngineeringPage,
+);
+const OutsourcingPage = page(
+  () => import("@erp/outsourcing"),
+  (m) => m.OutsourcingPage,
+);
+const PlanningPage = page(
+  () => import("@erp/planning"),
+  (m) => m.PlanningPage,
+);
+const KanbanBoard = page(production, (m) => m.KanbanBoard);
+const NewOrder = page(production, (m) => m.NewOrder);
+const OrderDetail = page(production, (m) => m.OrderDetail);
+const OrderList = page(production, (m) => m.OrderList);
+const ProductivityPage = page(
+  () => import("@erp/productivity"),
+  (m) => m.ProductivityPage,
+);
+const PurchasesPage = page(
+  () => import("@erp/purchasing"),
+  (m) => m.PurchasesPage,
+);
+const SalesPage = page(
+  () => import("@erp/sales"),
+  (m) => m.SalesPage,
+);
+const StockPage = page(
+  () => import("@erp/stock"),
+  (m) => m.StockPage,
+);
 
 /** Venda preparada em Custos e preços: `prepare` abre Vendas com ela, `consume` a descarta após o registro. */
 export type SaleDraft = {
@@ -42,7 +91,7 @@ const screens: Screens = {
       <TeamRoster />
     </section>
   ),
-  access: () => <UserAdministration />,
+  access: ({ tab }) => <UserAdministration key={tab} tab={tab} />,
   dashboard: () => <ShiftDashboard />,
   productivity: () => <ProductivityPage />,
   costs: (_, sale) => <CostsPage sale={sale} />,
@@ -54,7 +103,7 @@ const screens: Screens = {
   sales: ({ saleId, dispatchId }, sale) => (
     <SalesPage saleId={saleId} dispatchId={dispatchId} initialDraft={sale.draft} onDraftConsumed={sale.consume} />
   ),
-  engineering: () => <EngineeringPage />,
+  engineering: ({ sheet, itemId }) => <EngineeringPage sheet={sheet} itemId={itemId} />,
   stock: ({ materialId }) => <StockPage materialId={materialId} />,
   kanban: ({ orderId, stage }) => <KanbanBoard orderId={orderId} stage={stage} />,
   orders: () => <OrderList />,
@@ -64,7 +113,7 @@ const screens: Screens = {
   order: ({ orderId }) => <OrderDetail key={orderId} orderId={orderId} />,
 };
 
-export function PageContent({ route, sale }: { route: Route; sale: SaleDraft }) {
+export function PageContent({ route, sale }: Readonly<{ route: Route; sale: SaleDraft }>) {
   const render = screens[route.page] as (route: Route, sale: SaleDraft) => ReactNode;
-  return render(route, sale);
+  return <Suspense fallback={<Loading>Abrindo a tela…</Loading>}>{render(route, sale)}</Suspense>;
 }

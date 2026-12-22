@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { ApiError } from "../packages/shared/src/api/http";
 import type { Action } from "../packages/shared/src/session/PlantSession";
+import { pickSheet } from "./support/pickSheet";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const item = (id: string, name: string, more: object = {}) => ({
@@ -17,18 +18,16 @@ const raw = item("mdf", "MDF", { unitId: "pl" });
 const plate = item("pl", "Placa");
 const input = { material: raw, unit: plate, category: plate };
 
-/** As três fichas com a mesma exclusão: a opção de "Ficha de", o campo que escolhe o cadastro e a ficha publicada. */
+/** As três fichas com a mesma exclusão: a aba, o campo que escolhe o cadastro e a ficha publicada. */
 const sheets = {
   products: {
     owner: village,
-    label: "Produto pai",
-    kind: "product",
+    label: "Produto",
     view: { product: village, sheet: { pieces: [], materials: [] }, parts: [], materials: [] },
   },
   parts: {
     owner: wheel,
     label: "Peça",
-    kind: "part",
     view: {
       part: wheel,
       sheet: { inputs: [{ materialId: "mdf", unitId: "pl", perPiece: 1 }], steps: [{ name: "Corte" }] },
@@ -38,7 +37,6 @@ const sheets = {
   subproducts: {
     owner: painted,
     label: "Subproduto",
-    kind: "subproduct",
     view: {
       subproduct: painted,
       sheet: { materials: [{ materialId: "mdf", unitId: "pl", perUnit: 1 }], steps: [{ name: "Pintura" }] },
@@ -55,7 +53,7 @@ const click = (name: string) =>
 
 /** Abre a ficha de [path] com as [versions] publicadas; [refusal] é a recusa do servidor à exclusão. */
 async function open(path: keyof typeof sheets, versions: number[], actions = all, refusal = "") {
-  const { owner, label, kind, view } = sheets[path];
+  const { owner, label, view } = sheets[path];
   const remove = vi.fn();
   let left = versions;
   const reads: Record<string, unknown> = {
@@ -82,11 +80,8 @@ async function open(path: keyof typeof sheets, versions: number[], actions = all
     return reads[asked] ?? [];
   });
   renderWithPlant(<EngineeringPage />, { actions, api });
-  await screen.findByRole("option", { name: "Vila Natalina" });
-  fireEvent.change(screen.getByLabelText("Ficha de", { exact: true }), { target: { value: kind } });
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value: owner.id } });
-  });
+  fireEvent.click(await screen.findByRole("tab", { name: label }));
+  await pickSheet(label, owner.value.code + " · " + owner.value.name);
   return { remove };
 }
 
@@ -153,7 +148,7 @@ test("com a ficha em edição, a versão não pode ser excluída", async () => {
 });
 
 test.each([
-  ["products", "product", "Vila Natalina", "Produto pai"],
+  ["products", "product", "Vila Natalina", "Produto"],
   ["parts", "part", "Roda", "Peça"],
 ] as const)("%s: o cadastro excluído com a ficha aberta leva a ficha junto", async (path, kind, name, label) => {
   const { remove } = await open(path, [1]);
@@ -164,7 +159,8 @@ test.each([
   const dialog = screen.getByRole("dialog", { name: "Excluir cadastro?" });
   expect(dialog.textContent).toContain("será excluído de vez, com as versões e os rascunhos da ficha dele. Para só");
   await click("Excluir");
+  await click("Cancelar cadastro");
   expect(remove).toHaveBeenCalledExactlyOnceWith("catalog/" + kind + "/" + sheets[path].owner.id);
   expect(screen.queryByRole("button", { name: "Consultar V1" })).toBeNull();
-  expect(screen.getByLabelText<HTMLSelectElement>(label, { exact: true }).value).toBe("");
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: label }).value).toBe("");
 });

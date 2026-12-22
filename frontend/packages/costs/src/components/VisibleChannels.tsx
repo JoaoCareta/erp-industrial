@@ -9,7 +9,7 @@ function Rates({ channel }: Readonly<{ channel: Channel }>) {
         const amount = channel.rates[key];
         return (
           amount != null && (
-            <div key={key}>
+            <div className="price-row" key={key}>
               <dt>{rateLabels[key]}</dt>
               <dd>{key === "fixed" ? currency(amount) : percent(amount)}</dd>
             </div>
@@ -17,7 +17,7 @@ function Rates({ channel }: Readonly<{ channel: Channel }>) {
         );
       })}
       {channel.fixedOverride != null && (
-        <div>
+        <div className="price-row">
           <dt>Taxa fixa do produto</dt>
           <dd>{currency(channel.fixedOverride)}</dd>
         </div>
@@ -37,7 +37,7 @@ export function VisibleChannels({ channels }: Readonly<{ channels: Channel[] }>)
           <h4>{channel.name}</h4>
           <dl>
             {channel.visibleFields?.prices && channel.ref != null && (
-              <div>
+              <div className="price-row">
                 <dt>Preço de referência</dt>
                 <dd>{currency(channel.ref)}</dd>
               </div>

@@ -133,6 +133,22 @@ class BundleOrderFlowTest @Autowired constructor(
 
     private fun capacity() = read("$units/planning/products/${ninja.id}/versions/1/capacity")["kits"].longValue()
 
+    /** Auditoria de UI, item 90: antes de criar a OS, a prévia diz os produtos prontos que o lote leva, além da caixa. */
+    @Test fun thePreviewOfABundleShowsItsProducts() {
+        factory()
+        val preview = "$orders/materials?productId=${ninja.id}&version=1&quantity=45"
+        val rows = read(preview).values().map { row ->
+            listOf("name", "unitCode", "required", "available", "shortage").map { row[it].stringValue() }
+        }
+        assertEquals(
+            listOf(listOf("Bandana", "", "45", "40", "5"), listOf("Shuriken", "", "90", "100", "0")),
+            rows.take(2),
+        )
+        assertEquals(listOf("Caixa", "CX-$code"), rows.last().take(2))
+        separate(released(30), 25)
+        assertEquals("15", read(preview).values().first()["available"].stringValue())
+    }
+
     @Test fun aBundleSeparationTakesTheProductsOutOfTheAvailable() {
         factory()
         val order = released(30)

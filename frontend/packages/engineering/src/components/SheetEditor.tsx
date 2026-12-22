@@ -3,6 +3,7 @@ import type { Catalog, Kind } from "../domain/catalog";
 import { blankBundled, blankPiece, isBundled, isPiece, type EditableSheet, type SheetItem } from "../domain/sheet";
 import { RouteEditor } from "./RouteEditor";
 import { SheetForm } from "./SheetForm";
+import { LinesHead } from "./SheetLine";
 import { SheetLineFields } from "./SheetLineFields";
 import type { Outcome } from "./useRun";
 
@@ -39,7 +40,8 @@ export function SheetEditor(props: Readonly<Props>) {
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === key ? { key, item } : line)) });
   return (
     <SheetForm canPublish={canPublish} submit={submit} cancel={cancel} saved={saved}>
-      <h3>{bundle ? "Composição do kit" : "Composição do produto"}</h3>
+      <h3 tabIndex={-1}>{bundle ? "Composição do kit" : "Composição do produto"}</h3>
+      <LinesHead kind="item" titles={["Tipo", "Item", "Quantidade por unidade"]} />
       {sheet.lines.map(({ key, item }, index) => (
         <SheetLineFields
           key={key}

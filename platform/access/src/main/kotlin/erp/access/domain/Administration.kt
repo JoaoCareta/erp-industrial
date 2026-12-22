@@ -236,7 +236,7 @@ data class PersonEntry(
 data class DirectoryView(
     val capabilities: List<Capability>,
     val teams: List<AdminTeam>,
-    val sectors: List<PlantSector>,
+    val sectors: List<AdminSector>,
     val modules: List<PermissionModule>,
     val profiles: List<AdminProfile> = emptyList(),
 )

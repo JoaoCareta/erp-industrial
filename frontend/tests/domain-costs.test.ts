@@ -3,7 +3,7 @@ import {
   actualRate,
   asUnits,
   channelNameKey,
-  costInputsRefusal,
+  costInputsRefusals,
   isPartial,
   isPercent,
   negotiate,
@@ -174,53 +174,71 @@ describe("settingChanges", () => {
   const keys = ["commission", "fixed", "ref", "fixedOverride"] as const;
 
   test("valores iguais não geram mudança", () => {
-    expect(settingChanges(channel, keys, reader({ commission: "20", fixed: "4.00", ref: "28.00" }))).toEqual({});
+    expect(settingChanges(channel, keys, reader({ commission: "20", fixed: "4.00", ref: "28.00" }))).toEqual({
+      fields: {},
+      refusals: {},
+    });
   });
 
   test("só os campos alterados, inclusive taxa fixa zero e texto vazio", () => {
     const read = reader({ commission: "25.5", fixed: "200.00", ref: "28", fixedOverride: "0" });
-    expect(settingChanges(channel, keys, read)).toStrictEqual({ commission: 2550, fixed: 20000, fixedOverride: 0 });
-    expect(settingChanges(channel, ["commission"], reader({}))).toStrictEqual({ commission: null });
+    expect(settingChanges(channel, keys, read)).toStrictEqual({
+      fields: { commission: 2550, fixed: 20000, fixedOverride: 0 },
+      refusals: {},
+    });
+    expect(settingChanges(channel, ["commission"], reader({}))).toStrictEqual({
+      fields: { commission: null },
+      refusals: {},
+    });
   });
 
-  test("percentual acima de 100% ou valor acima do teto anula tudo, com o campo e o motivo de cada um", () => {
-    expect(settingChanges(channel, ["tax"], reader({ tax: "100" }))).toStrictEqual({ tax: 10000 });
-    expect(settingChanges(channel, ["commission", "tax"], reader({ commission: "20", tax: "100.01" }))).toStrictEqual({
-      refused: "tax",
-      text: "Informe um percentual de até 100%.",
+  test("percentual acima de 100% ou valor acima do teto é recusado, com o motivo de cada campo", () => {
+    expect(settingChanges(channel, ["tax"], reader({ tax: "100" }))).toStrictEqual({
+      fields: { tax: 10000 },
+      refusals: {},
     });
+    expect(settingChanges(channel, ["commission", "tax"], reader({ commission: "20", tax: "100.01" }))).toStrictEqual({
+      fields: {},
+      refusals: { tax: "Informe um percentual de até 100%." },
+    });
+    // Todas as recusas de uma vez: a pessoa corrige os dois campos antes de salvar de novo.
+    const both = settingChanges(channel, ["commission", "tax"], reader({ commission: "101", tax: "-1" }));
+    expect(Object.keys(both.refusals)).toEqual(["commission", "tax"]);
     expect(settingChanges(channel, ["fixed"], reader({ fixed: "abc" }))).toStrictEqual({
-      refused: "fixed",
-      text: "Informe um valor de até R$\u00a01.000.000.000,00.",
+      fields: {},
+      refusals: { fixed: "Informe um valor de até R$\u00a01.000.000.000,00." },
     });
   });
 
   /** Terceiro dia, Q1-05: o campo do canal mantém o "-" digitado, e a recusa diz que o negativo não vale. */
   test("o valor negativo é recusado com a frase de percentual ou de valor, antes de qualquer outra conferência", () => {
     expect(settingChanges(channel, ["commission"], reader({ commission: "-5" }))).toStrictEqual({
-      refused: "commission",
-      text: "Informe um percentual sem o sinal de menos.",
+      fields: {},
+      refusals: { commission: "Informe um percentual sem o sinal de menos." },
     });
     expect(settingChanges(channel, ["tax"], reader({ tax: "-0.5" }))).toStrictEqual({
-      refused: "tax",
-      text: "Informe um percentual sem o sinal de menos.",
+      fields: {},
+      refusals: { tax: "Informe um percentual sem o sinal de menos." },
     });
     expect(settingChanges(channel, ["fixed"], reader({ fixed: "-1" }))).toStrictEqual({
-      refused: "fixed",
-      text: "Informe um valor sem o sinal de menos.",
+      fields: {},
+      refusals: { fixed: "Informe um valor sem o sinal de menos." },
     });
     expect(settingChanges(channel, ["ref"], reader({ ref: "-" }))).toStrictEqual({
-      refused: "ref",
-      text: "Informe um valor sem o sinal de menos.",
+      fields: {},
+      refusals: { ref: "Informe um valor sem o sinal de menos." },
     });
   });
 
   test("referência zero é inválida", () => {
     expect(settingChanges(channel, ["ref"], reader({ ref: "0" }))).toStrictEqual({
-      refused: "ref",
-      text: "Informe um preço de referência maior que zero.",
+      fields: {},
+      refusals: { ref: "Informe um preço de referência maior que zero." },
     });
-    expect(settingChanges(channel, ["ref"], reader({ ref: "0.01" }))).toStrictEqual({ ref: 1 });
+    expect(settingChanges(channel, ["ref"], reader({ ref: "0.01" }))).toStrictEqual({
+      fields: { ref: 1 },
+      refusals: {},
+    });
   });
 });
 
@@ -347,18 +365,24 @@ test("visão parcial quando algum campo financeiro está oculto", () => {
 });
 
 /** Dia na fábrica, A1-32: o custo por kit recusa antes de enviar o valor acima do teto, com o campo a marcar. */
-test("custo por kit: o R$/hora ou o serviço externo acima do teto é recusado com o campo; o vazio fica com o navegador", () => {
+test("custo por kit: diz de uma vez cada R$/hora e o serviço externo vazio ou acima do teto", () => {
   const over = "1000000000.01";
   const inputs = (rate: string, external: string) => ({
     method: "average",
     external,
-    stages: [{ name: "Corte", rate }],
+    stages: [
+      { name: "Corte", rate },
+      { name: "Pintura", rate: "0" },
+    ],
   });
-  const refusal = { text: "Informe um valor de até R$ 1.000.000.000,00." };
-  expect(costInputsRefusal(inputs("10", "1000000000"))).toBeNull();
-  expect(costInputsRefusal(inputs("", ""))).toBeNull();
-  expect(costInputsRefusal(inputs(over, over))).toEqual({ field: "r0", ...refusal });
-  expect(costInputsRefusal(inputs("10", over))).toEqual({ field: "external", ...refusal });
+  const refusal = "Informe um valor de até R$\u00a01.000.000.000,00.";
+  expect(costInputsRefusals(inputs("10", "1000000000"))).toEqual({});
+  expect(costInputsRefusals(inputs("", ""))).toEqual({
+    r0: "Informe o R$/hora.",
+    external: "Informe o valor; sem serviço externo, use zero.",
+  });
+  expect(costInputsRefusals(inputs(over, over))).toEqual({ r0: refusal, external: refusal });
+  expect(costInputsRefusals(inputs("10", over))).toEqual({ external: refusal });
 });
 /** Dia na fábrica, A1-31: a chave do nome do canal, como a do servidor. */
 test("o nome do canal compara sem caixa, acento nem espaço nas pontas", () => {

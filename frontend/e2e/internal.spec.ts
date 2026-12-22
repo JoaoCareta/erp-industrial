@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, finishRouting, loginToFactory } from "./catalog";
+import { addCatalogItem, countingUnit, finishRouting, loginToFactory, openBalance } from "./catalog";
 
 test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais", async ({ page }) => {
   test.slow();
@@ -57,6 +57,7 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   const path = await release(producer, 1, 100);
   await finishRouting(page.request, authorization, path);
   await page.setViewportSize({ width: 768, height: 1024 });
+  await page.getByRole("button", { name: /^Menu · / }).click();
   await button("Ordens de produção").click();
   await page.getByRole("button", { name: new RegExp(producerName) }).click();
   await page.getByLabel("Custo provisório por unidade (R$)").fill("4");
@@ -85,14 +86,15 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   await page.getByLabel("Unidades aprovadas").fill("2");
   await button("Confirmar conferência").click();
   await expect(page.getByText("R$ 240,00", { exact: true }).first()).toBeVisible();
-  await page.getByText("Encerrar OS", { exact: true }).click();
+  await button("Encerrar OS").click();
   await page.getByLabel("Motivo do encerramento").fill("Fim do ensaio");
   await page.getByLabel("Custo total apurado (R$)").fill("300");
   await button("Confirmar encerramento").click();
   await expect(page.getByRole("heading", { name: "OS encerrada" })).toBeVisible();
   await expect(page.getByText("R$ 250,00", { exact: true })).toBeVisible();
   await page.getByText("Custos dos consumos vinculados").click();
-  await expect(page.getByText(/R\$\s50,00 · Ajuste R\$\s10,00/)).toBeVisible();
+  const linked = page.getByRole("table", { name: "Custos dos consumos vinculados" });
+  await expect(linked.getByRole("row", { name: /10 PL R\$\s50,00 R\$\s10,00/ })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 740 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const replay = await page.request.put(path + "/closure", {
@@ -100,9 +102,10 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
     data: { reason: "Fim do ensaio", totalCost: "300.00" },
   });
   expect(replay.ok()).toBe(true);
+  await page.getByRole("button", { name: /^Menu · / }).click();
   await button("Estoque").click();
   await page.getByRole("tab", { name: "Subprodutos", exact: true }).click();
-  await page.getByRole("combobox", { name: "Subproduto", exact: true }).selectOption(materialId);
+  await openBalance(page, materialId);
   const photo = page.getByRole("img", { name: "Foto de Placa intermediária " + prefix });
   // O servidor grava a foto codificada de novo; o formato e o tamanho se mantêm.
   await expect(photo).toHaveAttribute("src", /^data:image\/png;base64,/);
@@ -117,7 +120,7 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   await expect(page.getByRole("row").filter({ hasText: "Consumo da produção" })).toContainText("-10 PL");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole("tab", { name: "Produtos", exact: true }).click();
-  await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(consumer);
+  await openBalance(page, consumer);
   await expect(page.getByRole("heading", { name: "Kit consumidor " + prefix })).toBeVisible();
   await expect(page.getByRole("region", { name: "Subprodutos utilizados" })).toContainText(
     "Placa intermediária " + prefix,

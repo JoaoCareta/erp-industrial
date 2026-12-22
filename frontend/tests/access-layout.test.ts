@@ -9,8 +9,7 @@ test("o nome longo sem espaço quebra dentro do cartão e do formulário, sem es
   expect(css).toContain(".ua-card, .ua-form { min-width: 0; overflow-wrap: anywhere;");
 });
 
-/** Revalidação RAN04: palavra curta nunca parte; o Histórico rola dentro da caixa e a lista Pessoas tem coluna larga. */
-test("o Histórico e a lista Pessoas não partem palavra curta", () => {
-  expect(css).toContain(".ua-history { display: block; overflow-x: auto;");
+/** Revalidação RAN04: palavra curta nunca parte; a lista Pessoas tem coluna larga e, na tela estreita, várias. O Histórico é a tabela comum, que rola na própria caixa. */
+test("a lista Pessoas não parte palavra curta", () => {
   expect(css).toContain(".ua-person-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }");
 });

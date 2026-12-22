@@ -1,11 +1,14 @@
 import React from "react";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
+import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Item, Kind } from "../domain/catalog";
 import type { Words } from "../domain/cycle";
 import { blankSubproductLine, materialStep, type EditableSubproduct, type SubproductLine } from "../domain/subproduct";
 import "../engineering.css";
 import { MaterialAmount } from "./MaterialAmount";
+import { Refusable } from "./Refusable";
 import { RouteEditor } from "./RouteEditor";
+import { LinesHead, RemoveLine } from "./SheetLine";
 
 type Props = {
   sheet: EditableSubproduct;
@@ -32,17 +35,19 @@ type LineProps = Pick<Props, "all" | "words" | "onCatalog"> & {
  */
 function MaterialFields({ line, items, steps, legend, all, words, replace, remove, onCatalog }: Readonly<LineProps>) {
   return (
-    <fieldset>
+    <fieldset className="sheet-line input-line">
       <legend>{legend}</legend>
-      <ItemSearch
-        label="Insumo do subproduto"
-        items={items}
-        id={line.materialId}
-        choose={(id) =>
-          replace({ ...line, materialId: id, unitId: all.material.find((m) => m.id === id)?.value.unitId ?? "" })
-        }
-        create={{ label: "Cadastrar material", open: () => onCatalog("material") }}
-      />
+      <Refusable missing="Escolha o insumo na lista.">
+        <ItemSearch
+          label="Insumo do subproduto"
+          items={items}
+          id={line.materialId}
+          choose={(id) =>
+            replace({ ...line, materialId: id, unitId: all.material.find((m) => m.id === id)?.value.unitId ?? "" })
+          }
+          create={{ label: "Cadastrar material", open: () => onCatalog("material") }}
+        />
+      </Refusable>
       <MaterialAmount
         line={line}
         unit={all.unit.find((u) => u.id === line.unitId)?.value.code}
@@ -55,15 +60,13 @@ function MaterialFields({ line, items, steps, legend, all, words, replace, remov
           <select value={materialStep(line.step, steps)} onChange={(e) => replace({ ...line, step: e.target.value })}>
             {steps.map(({ name }) => (
               <option key={name} value={name}>
-                {name}
+                {stageName(name)}
               </option>
             ))}
           </select>
         </label>
       )}
-      <button type="button" className="sheet-line-remove" onClick={remove}>
-        Remover insumo
-      </button>
+      <RemoveLine what="insumo" legend={legend} blank={!line.materialId} remove={remove} />
     </fieldset>
   );
 }
@@ -75,8 +78,12 @@ export function SubproductEditor({ sheet, subproduct, words, all, change, onCata
   const items = all.material.filter((m) => m.id !== subproduct);
   return (
     <>
-      <h3>Composição do subproduto</h3>
+      <h3 tabIndex={-1}>Composição do subproduto</h3>
       <p>Quantidades e minutos por unidade do subproduto.</p>
+      <LinesHead
+        kind="input"
+        titles={["Insumo", "Informar por", "Quantidade", ...(sheet.steps.length ? ["Consumido em"] : [])]}
+      />
       {sheet.lines.map((line, index) => (
         <MaterialFields
           key={line.key}

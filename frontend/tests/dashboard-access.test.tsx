@@ -157,9 +157,11 @@ test("trocar a fábrica ou revogar Gestão em sessão aberta retira os valores e
   });
   vi.stubGlobal("fetch", fetch);
   render(<Workspace token={token} logout={() => {}} />);
+  const unitNames: Record<string, string> = { a: "Birigui", b: "Araçatuba" };
   async function choose(unit: string) {
-    fireEvent.change(await screen.findByLabelText("Trocar unidade"), { target: { value: unit } });
-    fireEvent.click(await screen.findByRole("button", { name: "Painel do turno" }));
+    const first = screen.queryByLabelText("Trocar unidade") === null;
+    if (first) fireEvent.click(await screen.findByRole("button", { name: unitNames[unit] }));
+    else fireEvent.change(screen.getByLabelText("Trocar unidade"), { target: { value: unit } });
     await screen.findByText("0 etapas com ordens liberadas.");
   }
   await choose("a");
@@ -170,7 +172,7 @@ test("trocar a fábrica ou revogar Gestão em sessão aberta retira os valores e
   await choose("a");
   await screen.findByText(/R\$ 320,00/);
   manager = false;
-  fireEvent.click(screen.getByRole("button", { name: "Atualizar painel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
   await waitFor(() => expect(screen.queryByText(/R\$ 320,00/)).toBeNull());
   fireEvent.click(await screen.findByRole("button", { name: "Painel do turno" }));
   await screen.findByText("0 etapas com ordens liberadas.");

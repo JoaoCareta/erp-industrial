@@ -11,7 +11,7 @@
 .ua-section small {
   display: block;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-s);
 }
 .ua-heading,
 .ua-tools {
@@ -29,7 +29,7 @@
 }
 .ua-directory {
   display: grid;
-  grid-template-columns: minmax(10rem, 0.65fr) minmax(0, 1.5fr);
+  grid-template-columns: minmax(16rem, 0.65fr) minmax(0, 1.5fr);
   gap: 1rem;
   align-items: start;
 }
@@ -52,8 +52,7 @@
 .ua-cards,
 .ua-form,
 .ua-block,
-.ua-form > fieldset,
-.ua-ticket {
+.ua-form > fieldset {
   display: grid;
   align-content: start;
   gap: 0.9rem;
@@ -75,34 +74,19 @@
   background: var(--panel-inset);
   border-color: var(--accent);
 }
-.ua-avatar {
-  display: grid;
-  place-items: center;
-  color: var(--accent);
-  background: var(--field);
-  width: 2rem;
-  height: 2rem;
-  flex: none;
-  border-radius: 0.4rem;
-}
 .ua-person-list button small {
   font-weight: 400;
 }
-.ua-effective > div,
-.ua-ticket dl > div {
+.ua-effective > div {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 0.5rem;
   border-bottom: 1px solid var(--edge);
   padding: 0.6rem 0;
 }
-.ua-effective > div:last-child,
-.ua-ticket dl > div:last-child {
+.ua-effective > div:last-child {
   border: 0;
-}
-.ua-effective > div {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .ua-effective dd {
   display: grid;
@@ -120,18 +104,20 @@
   height: 1rem;
   margin-top: 0.15em;
 }
-.ua-ticket dd {
-  text-align: right;
-}
 .ua-cards {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
 }
+/* Editar e Excluir ficam no pé do cartão, na mesma altura em toda a fileira e com a mesma largura. */
 .ua-cards > .ua-card {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 0.6rem;
 }
-.ua-ticket,
+.ua-cards .ua-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: auto;
+}
 .ua-block {
   border-top: 1px solid var(--edge);
   padding-top: 1rem;
@@ -142,10 +128,6 @@
   border-color: var(--accent);
   color: var(--canvas);
   font-weight: 700;
-}
-.ua-section button.ua-danger {
-  color: #ffb7af;
-  border-color: #965f65;
 }
 .ua-form {
   max-width: 65rem;
@@ -166,7 +148,7 @@
   font-weight: 650;
 }
 .ua-form > fieldset > legend {
-  font-size: 1.4rem;
+  font-size: var(--text-xl);
   padding-bottom: 1rem;
 }
 .ua-form fieldset fieldset > legend {
@@ -187,7 +169,6 @@
 .ua-form :is(input:not([type="checkbox"]), select) {
   width: 100%;
   min-width: 0;
-  max-width: 100%;
   margin: 0;
 }
 .ua-form input[type="checkbox"] {
@@ -211,7 +192,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.8rem;
-  min-height: 2.65rem;
+  min-height: var(--control-height);
 }
 .ua-form :is(.ua-check, .ua-checks label, .ua-shift-days label) {
   display: flex;
@@ -233,8 +214,10 @@
 }
 .ua-form summary {
   cursor: pointer;
-  padding: 0.45rem 0;
   font-weight: 600;
+}
+.ua-form details:not(.action-disclosure) > summary {
+  padding: 0.45rem 0;
 }
 .ua-feedback {
   display: flex;
@@ -249,24 +232,18 @@
   scroll-margin-block: 5rem;
 }
 .ua-feedback[role="alert"] {
-  border-color: #ffb7af;
+  border-color: var(--danger);
 }
 .ua-field-error {
   display: block;
-  color: #ffb7af;
-  font-size: 0.9rem;
+  color: var(--danger);
+  font-size: var(--text-s);
 }
 /* O campo de número já disse a faixa: a recusa ao salvar seria a mesma frase de novo. */
 .field-refusal + .ua-field-error {
   display: none;
 }
-@media (max-width: 42rem) {
-  .ua-shift {
-    grid-template-columns: 1fr 1fr;
-  }
-  .ua-shift > :first-child {
-    grid-column: 1/-1;
-  }
+@media (max-width: 900px) {
   .ua-directory {
     grid-template-columns: 1fr;
   }
@@ -274,7 +251,15 @@
   .ua-person-list {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   }
-  .ua-person-list h3 {
+  .ua-person-list > :is(h3, input, p, output, .order-error, .page-nav) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 42rem) {
+  .ua-shift {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ua-shift > :first-child {
     grid-column: 1/-1;
   }
   .ua-form .ua-heading {
@@ -287,7 +272,7 @@
   .ua-checks label,
   .ua-shift-days label,
   .ua-check {
-    min-height: 44px;
+    min-height: var(--control-height);
   }
 }
 .ua-sectors {
@@ -296,12 +281,12 @@
   padding: 0;
   display: grid;
   gap: 0.4rem;
-  max-width: 58rem;
+  max-width: 68rem;
 }
 /* Colunas fixas: a caixa de seleção não anda quando o "Excluir" aparece ou some. */
 .ua-sectors > li {
   display: grid;
-  grid-template-columns: minmax(11rem, 1fr) 15rem 11rem 6.5rem;
+  grid-template-columns: minmax(11rem, 1fr) 12rem 11rem 16rem;
   align-items: center;
   gap: 0.5rem 1rem;
   min-height: 2.6rem;
@@ -318,6 +303,9 @@
   width: 100%;
   min-height: 2.4rem;
   padding-block: 0.3rem;
+}
+.ua-sectors > li > button.danger {
+  width: 6.5rem;
 }
 .ua-sector-office {
   display: inline-flex;
@@ -338,12 +326,12 @@
 .ua-parameter-grid {
   display: grid;
   grid-template-columns: 12rem minmax(12rem, 1fr) 11.5rem;
-  align-items: center;
+  align-items: start;
   gap: 0.5rem 0.75rem;
 }
 .ua-parameter-grid > span {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-s);
 }
 .ua-parameter-grid :is(input, select, button) {
   width: 100%;
@@ -354,6 +342,16 @@
   grid-column: 1 / 3;
   justify-self: start;
   width: 12rem;
+}
+@media (pointer: coarse) {
+  .ua-sectors > li > button {
+    min-height: var(--control-height);
+  }
+}
+@media (max-width: 900px) {
+  .ua-sectors > li {
+    grid-template-columns: minmax(7rem, 1fr) 10.5rem 10rem 8rem;
+  }
 }
 @media (max-width: 760px) {
   .ua-sectors > li,
@@ -380,7 +378,7 @@
 .ua-new-sector label.ua-sector-office {
   display: inline-flex;
   flex: none;
-  min-height: 2.65rem;
+  min-height: var(--control-height);
 }
 .ua-new-sector .ua-field-error {
   flex-basis: 100%;
@@ -393,20 +391,139 @@
   color: var(--muted);
 }
 
-/* Histórico de acessos: rola na horizontal dentro da própria caixa em vez de espremer as colunas (revalidação RAN04). */
-.ua-history {
-  display: block;
+/* Histórico: os filtros numa linha só, alinhados pelo pé; a data não quebra e a situação tem uma largura só. */
+.ua-history-filter,
+.ua-history-filter .shift-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1.5rem;
+}
+.ua-history-filter label {
+  margin: 0;
+}
+.ua-history-filter select {
+  width: 16rem;
+  max-width: 100%;
+}
+.ua-history-filter .shift-dates span {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+@media (max-width: 42rem) {
+  .ua-history-filter :is(.ua-history-person, .shift-dates, select) {
+    width: 100%;
+  }
+  .ua-history-filter .shift-dates label {
+    flex: 1;
+  }
+  .ua-history-filter .shift-dates input {
+    width: 100%;
+  }
+}
+.ua-when {
+  white-space: nowrap;
+}
+.ua-history th:nth-child(2) {
+  /* "Administrador" cabe inteiro; a célula de texto quebraria a palavra em 768 px. */
+  min-width: 8.5rem;
+}
+.ua-history .status-tag {
+  width: 9rem;
+}
+
+/* Prévia: o desenho das raias e dos cartões do Kanban (kanban.css, de production), sem os cartões abrirem. */
+.ua-lanes {
+  display: flex;
+  gap: 0.65rem;
   overflow-x: auto;
-  border-collapse: collapse;
-  width: 100%;
+  overscroll-behavior-inline: contain;
+  padding-bottom: 1rem;
 }
-.ua-history th,
-.ua-history td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--edge);
-  text-align: left;
-  vertical-align: top;
+.ua-lane {
+  --lane-color: var(--link);
+  flex: 1 0 11rem;
+  min-height: 16rem;
+  padding: 0.55rem;
+  border: 1px solid var(--edge);
+  border-top: 0.2rem solid var(--lane-color);
+  border-radius: 0.25rem;
+  background: var(--panel-inset);
 }
-.ua-history tr.ua-denied td {
-  color: #ffb7af;
+.ua-lane[data-tone="done"] {
+  --lane-color: var(--success-fill);
+}
+.ua-lane header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.6rem 0.15rem 1rem;
+}
+.ua-lane header h3 {
+  margin: 0;
+  font-size: var(--text-m);
+}
+.ua-lane header span {
+  padding: 0.05rem 0.45rem;
+  border-radius: 100px;
+  background: var(--field);
+  font-size: var(--text-xs);
+}
+.ua-lane-empty {
+  padding: 0.35rem 0.15rem;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.ua-ticket {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.8rem 0.72rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.ua-ticket + .ua-ticket {
+  margin-top: 0.5rem;
+}
+.ua-ticket > span {
+  font-weight: 600;
+}
+.ua-ticket > .ua-ticket-order {
+  color: var(--link);
+  font:
+    600 0.8125rem ui-monospace,
+    Consolas,
+    monospace;
+}
+.ua-ticket > .ua-ticket-product {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+.ua-ticket > .ua-ticket-count {
+  margin-top: 0.3rem;
+  font-size: var(--text-s);
+}
+.ua-ticket > .ua-ticket-count > small {
+  display: block;
+  color: inherit;
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+/* No computador, a etapa sem peças mostra só o nome e o zero, como no Kanban. */
+@media (min-width: 40.01rem) {
+  .ua-lane[data-empty] {
+    flex: none;
+    width: min-content;
+    min-width: 7.5rem;
+    max-width: 13rem;
+  }
+  .ua-lane-empty {
+    display: none;
+  }
 }

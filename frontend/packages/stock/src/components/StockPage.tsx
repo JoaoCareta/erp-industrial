@@ -1,87 +1,25 @@
 import React, { useState } from "react";
+import { flushSync } from "react-dom";
 import { useRead } from "@erp/shared/reads/useRead";
 import { CatalogRegistration } from "@erp/engineering";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
-import { ReadError } from "@erp/shared/ui/ReadError";
-import { stockPaths, type PartStockRow } from "../api";
-import { categoryList, categoryLabels, itemLabels } from "../domain/categories";
-import { STOCK_READ_ERROR, type StockCategory, type StockItem, type StockMaterial } from "../domain/movements";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { Tabs } from "@erp/shared/ui/Tabs";
+import { stockPaths, type PartStockRow, type StockProduct } from "../api";
+import { itemLabels, stockTabs } from "../domain/categories";
+import type { StockCategory, StockMaterial } from "../domain/movements";
 import "../stock.css";
+import { openerId } from "./BalanceTable";
 import { MaterialStock } from "./MaterialStock";
 import { PartStock } from "./PartStock";
-import { PartFilter, PartTable } from "./PartTable";
 import { ProductStock } from "./ProductStock";
-import { StockTabs } from "./StockTabs";
-import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { StockList, type StockReads } from "./StockList";
 
-type Reading<T> = { value: T | "error" | null; reload: () => void; refresh: () => void };
-
-type Picker = {
-  tab: StockCategory;
-  list: StockItem[] | "error" | null;
-  retry: () => void;
-  selected: string;
-  select: (id: string) => void;
-};
-
-function ItemPicker({ tab, list, retry, selected, select }: Readonly<Picker>) {
-  const label = itemLabels[tab];
-  const lower = label.toLocaleLowerCase("pt-BR");
-  if (!list) return <StatusLine>Carregando {categoryLabels[tab].toLocaleLowerCase("pt-BR")}…</StatusLine>;
-  if (list === "error") return <ReadError retry={retry} message={STOCK_READ_ERROR} />;
-  if (!list.length) return <p>Nenhum {lower} disponível para esta unidade.</p>;
-  return (
-    <label className="stock-picker">
-      {label}
-      <select value={selected} onChange={(e) => select(e.target.value)}>
-        <option value="">Escolha um {lower}</option>
-        {list.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.code} · {item.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-type Parts = { read: Reading<PartStockRow[]>; product: string; setProduct: (id: string) => void };
-
-function Chooser({ parts, ...picker }: Readonly<Picker & { parts: Parts }>) {
-  if (picker.tab !== "part") return <ItemPicker {...picker} />;
-  return <PartFilter rows={parts.read.value} product={parts.product} choose={parts.setProduct} />;
-}
-
-function ItemDetail({
-  tab,
-  list,
-  selected,
-  material,
-  parts,
-  select,
-}: Readonly<Pick<Picker, "tab" | "list" | "selected" | "select"> & { material?: StockMaterial; parts: Parts }>) {
-  if (tab === "part")
-    return (
-      <>
-        <PartTable
-          rows={parts.read.value}
-          retry={parts.read.reload}
-          product={parts.product}
-          selected={selected}
-          select={select}
-        />
-        {selected && <PartStock key={selected} partId={selected} changed={parts.read.refresh} />}
-      </>
-    );
-  if (tab !== "product") return material ? <MaterialStock key={material.id} material={material} /> : null;
-  const product = Array.isArray(list) ? list.find((item) => item.id === selected) : undefined;
-  return product ? <ProductStock key={product.id} item={product} /> : null;
-}
+const PANEL = "stock-category-panel";
 
 /** Tipo inicial do cadastro da Engenharia aberto em cada aba. */
 const registrationKinds = { raw: "material", subproduct: "subproduct", product: "product", part: "part" } as const;
 
-/** Estoque por categoria: matéria-prima, subprodutos e produtos acabados. */
 type Registered = { id: string; kind: string; value: { isSubproduct?: boolean } };
 
 /** Aba do item recém-cadastrado; outros tipos de cadastro não aparecem no Estoque. */
@@ -91,72 +29,112 @@ export function registeredTab(item: Registered): StockCategory | null {
   return item.value.isSubproduct ? "subproduct" : "raw";
 }
 
-/** Saldo das peças, lido só enquanto a aba Peças está aberta. */
-function usePartRows(tab: StockCategory) {
-  return useRead<PartStockRow[]>(useApi(), tab === "part" ? stockPaths.parts : null);
+const pick = <T extends { id: string }>(list: T[] | "error" | null, id: string) =>
+  Array.isArray(list) ? list.find((item) => item.id === id) : undefined;
+
+/** O item aberto; nulo enquanto a lista não o traz: a leitura, a falha e a lista continuam à vista. */
+function openedItem(tab: StockCategory, reads: StockReads, selected: string, changed: () => void) {
+  if (!selected) return null;
+  if (tab === "part") return <PartStock partId={selected} changed={changed} />;
+  if (tab === "product") {
+    const product = pick(reads.products, selected);
+    return product ? <ProductStock item={product} changed={changed} /> : null;
+  }
+  const material = pick(reads.materials, selected);
+  return material ? <MaterialStock material={material} changed={changed} /> : null;
 }
 
-export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>) {
+/** Os produtos e as peças são lidos só enquanto a aba deles está aberta; os materiais dizem a aba do item do endereço. */
+function useStockReads(materialId: string) {
   const api = useApi();
-  const materials = useRead<StockMaterial[]>(api, stockPaths.materials);
   const [selected, setSelected] = useState(materialId);
-  const [chosenTab, setChosenTab] = useState<StockCategory | null>(null);
+  const [chosen, setChosen] = useState<StockCategory | null>(null);
+  const materials = useRead<StockMaterial[]>(api, stockPaths.materials);
+  // Um material aberto pelo painel do turno pertence à categoria devolvida pela Engenharia.
+  const tab = chosen ?? pick(materials.value, selected)?.category ?? "raw";
+  const products = useRead<StockProduct[]>(api, tab === "product" ? stockPaths.products : null);
+  const parts = useRead<PartStockRow[]>(api, tab === "part" ? stockPaths.parts : null);
+  const all = [materials, products, parts];
+  return {
+    tab,
+    selected,
+    select: setSelected,
+    open(next: StockCategory, id = "") {
+      setChosen(next);
+      setSelected(id);
+    },
+    reads: { materials: materials.value, products: products.value, parts: parts.value },
+    refresh: () => all.forEach((read) => read.refresh()),
+    retry: { raw: materials, subproduct: materials, product: products, part: parts }[tab].reload,
+  };
+}
+
+/** Estoque por categoria: a tabela de saldos da aba e, no lugar dela, o item aberto. */
+export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>) {
+  const { tab, selected, select, open, reads, refresh, retry } = useStockReads(materialId);
   // Cadastrar grava no catálogo da Engenharia, que exige `engineering.edit`.
   const canRegister = usePermission("engineering.edit");
   const [registering, setRegistering] = useState(false);
-  const loaded = Array.isArray(materials.value) ? materials.value : null;
-  const material = loaded?.find((item) => item.id === selected);
-  // Um material aberto pelo painel do turno pertence à categoria devolvida pela Engenharia.
-  const tab = chosenTab ?? material?.category ?? "raw";
-  const products = useRead<StockItem[]>(api, tab === "product" ? stockPaths.products : null);
-  const [product, setProduct] = useState("");
-  const read = usePartRows(tab);
-  const parts = { read, product, setProduct };
-  const catalog = tab === "product" ? products : materials;
-  const list = categoryList(tab, loaded, catalog.value);
-  const picker = { tab, list, retry: catalog.reload, selected, select: setSelected };
-  function choose(next: StockCategory) {
-    if (next === tab) return;
-    setSelected("");
-    setProduct("");
-    setChosenTab(next);
-    setRegistering(false);
-  }
+  const [notice, setNotice] = useState("");
   /** Relê as listas e abre o item recém-gravado na aba da sua categoria. */
-  function registered(item: Registered) {
-    materials.refresh();
-    products.refresh();
-    read.refresh();
-    const tab = registeredTab(item);
-    if (!tab) return;
-    setChosenTab(tab);
-    setSelected(item.id);
+  function registered(item: Registered, text: string) {
+    setNotice(text);
+    setRegistering(false);
+    refresh();
+    const next = registeredTab(item);
+    if (next) open(next, item.id);
   }
+  function choose(next: StockCategory) {
+    setRegistering(false);
+    setNotice("");
+    if (next !== tab) open(next);
+  }
+  /** O foco volta ao item na tabela, que precisa estar à vista de novo para o receber. */
+  function back() {
+    flushSync(() => select(""));
+    document.getElementById(openerId(selected))?.focus();
+  }
+  const opened = openedItem(tab, reads, selected, refresh);
   return (
     <>
-      <StockTabs tab={tab} choose={choose} />
-      <div id="stock-category-panel" role="tabpanel" aria-labelledby={"stock-tab-" + tab}>
-        <div className="stock-toolbar">
-          <Chooser {...picker} parts={parts} />
-          {canRegister && !registering && (
-            <button type="button" onClick={() => setRegistering(true)}>
-              Cadastrar {itemLabels[tab].toLocaleLowerCase("pt-BR")}
-            </button>
-          )}
-        </div>
-        {registering && (
+      <Tabs label="Categoria de estoque" tabs={stockTabs} current={tab} choose={choose} panel={PANEL} />
+      <div id={PANEL} role="tabpanel" aria-labelledby={PANEL + "-tab-" + tab}>
+        {registering ? (
           <CatalogRegistration
             initialKind={registrationKinds[tab]}
             onSaved={registered}
-            onRemoved={() => {
-              materials.refresh();
-              products.refresh();
-              read.refresh();
-            }}
+            onChanged={refresh}
             close={() => setRegistering(false)}
           />
+        ) : (
+          <>
+            <StatusLine>{notice}</StatusLine>
+            {/* Escondida, e não desmontada: a busca e o filtro continuam na volta. */}
+            <div hidden={opened !== null}>
+              <StockList key={tab} tab={tab} reads={reads} retry={retry} select={select}>
+                {canRegister && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotice("");
+                      setRegistering(true);
+                    }}
+                  >
+                    Cadastrar {itemLabels[tab].toLocaleLowerCase("pt-BR")}
+                  </button>
+                )}
+              </StockList>
+            </div>
+            {opened && (
+              <div key={selected} className="stock-opened">
+                <button type="button" onClick={back}>
+                  Voltar à lista
+                </button>
+                {opened}
+              </div>
+            )}
+          </>
         )}
-        <ItemDetail tab={tab} list={list} selected={selected} select={setSelected} material={material} parts={parts} />
       </div>
     </>
   );

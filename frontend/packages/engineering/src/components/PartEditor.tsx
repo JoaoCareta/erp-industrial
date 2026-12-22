@@ -1,11 +1,14 @@
 import React, { useMemo } from "react";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
+import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Kind } from "../domain/catalog";
 import { consumedAt, inputsAt, withInput, withPartRoute, type EditablePart, type PartLine } from "../domain/part";
 import type { RouteStep } from "../domain/sheet";
 import "../engineering.css";
 import { InputAmount } from "./InputAmount";
 import { PieceRouteFields } from "./PieceRouteFields";
+import { Refusable } from "./Refusable";
+import { LinesHead, RemoveLine } from "./SheetLine";
 import { PartInputs } from "./StepUnit";
 
 type Props = {
@@ -26,32 +29,31 @@ type LineProps = Pick<Props, "all" | "onCatalog"> & {
 function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: Readonly<LineProps>) {
   const unit = all.unit.find((u) => u.id === line.unitId)?.value.code;
   return (
-    <fieldset>
+    <fieldset className="sheet-line input-line">
       <legend>{legend}</legend>
-      <ItemSearch
-        label="Insumo da peça"
-        items={all.material}
-        id={line.materialId}
-        choose={(id) =>
-          replace({ ...line, materialId: id, unitId: all.material.find((m) => m.id === id)?.value.unitId ?? "" })
-        }
-        create={{ label: "Cadastrar material", open: () => onCatalog("material") }}
-      />
+      <Refusable missing="Escolha o insumo na lista.">
+        <ItemSearch
+          label="Insumo da peça"
+          items={all.material}
+          id={line.materialId}
+          choose={(id) =>
+            replace({ ...line, materialId: id, unitId: all.material.find((m) => m.id === id)?.value.unitId ?? "" })
+          }
+          create={{ label: "Cadastrar material", open: () => onCatalog("material") }}
+        />
+      </Refusable>
       <InputAmount line={line} unit={unit} replace={replace} />
-      {!line.yields && <span className="sheet-line-unit">{unit}</span>}
       <label>
         Consumido em{" "}
         <select value={consumedAt(line, steps)} onChange={(e) => replace({ ...line, step: e.target.value })}>
           {steps.map(({ name }) => (
             <option key={name} value={name}>
-              {name}
+              {stageName(name)}
             </option>
           ))}
         </select>
       </label>
-      <button type="button" className="sheet-line-remove" onClick={remove}>
-        Remover insumo
-      </button>
+      <RemoveLine what="insumo" legend={legend} blank={!line.materialId} remove={remove} />
     </fieldset>
   );
 }
@@ -67,8 +69,9 @@ export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
   );
   return (
     <>
-      <h3>Composição da peça</h3>
+      <h3 tabIndex={-1}>Composição da peça</h3>
       <p>Quantidades e minutos por peça.</p>
+      <LinesHead kind="input" titles={["Insumo", "Informar por", "Quantidade", "Consumido em"]} />
       {sheet.lines.map((line, index) => (
         <InputFields
           key={line.key}

@@ -1,10 +1,12 @@
 :root {
   color-scheme: dark;
-  /* Reserva o espaço da barra de rolagem para o cabeçalho não mudar de posição entre telas. */
-  scrollbar-gutter: stable;
+  /* A barra de rolagem sempre presente: o cabeçalho não muda de posição entre telas e vai até a borda. */
+  overflow-y: scroll;
   --canvas: #0b1927;
   --bar: #102437;
   --panel: #132c40;
+  /* O fundo em que a tabela está, para a sombra da rolagem. */
+  --surface: var(--canvas);
   --panel-inset: #102335;
   --field: #162f44;
   --edge: #304d62;
@@ -13,6 +15,34 @@
   --muted: #b0c4d4;
   --link: #9fcaff;
   --accent: #ffc400;
+  --accent-hover: #ffda4d;
+  --on-accent: #171c21;
+  /* Excluir, estornar e campo recusado; o texto do aviso é o --alert. */
+  --danger: #ffb7af;
+  --danger-edge: #965f65;
+  --danger-panel: #3a2430;
+  --alert: #ffc2b7;
+  --success: #93e4c1;
+  --success-fill: #84d9ae;
+  --success-edge: #2f6b55;
+  --success-panel: #183e33;
+  /* Pede atenção (rascunho, prazo): nunca um número comum. */
+  --warning: #ffdb63;
+  --warning-panel: #413820;
+  --chip: #1b384c;
+  /* Três níveis de profundidade: a raia e o bloco, o cartão, e o que flutua (janela, lista de busca); o fio de luz vem de cima. */
+  --rise-1: inset 0 1px rgb(237 244 250 / 5%);
+  --rise-2: inset 0 1px rgb(237 244 250 / 8%), 0 0.4rem 1rem -0.55rem rgb(0 0 0 / 55%);
+  --rise-3: inset 0 1px rgb(237 244 250 / 14%), 0 1.6rem 3.5rem -0.75rem rgb(0 0 0 / 80%);
+  --hover: #1c3c55;
+  /* Os seis tamanhos de letra do ERP: nota, apoio, texto, destaque, seção e título da tela. */
+  --text-xs: 0.8125rem;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.2rem;
+  --text-xl: clamp(1.3rem, 2vw, 1.5rem);
+  --text-title: clamp(1.85rem, 3vw, 2.75rem);
+  --control-height: 2.65rem;
   --page-gutter: clamp(1rem, 3.4vw, 3.5rem);
   --section-gap: clamp(1.5rem, 2.5vw, 2.5rem);
   font:
@@ -44,15 +74,15 @@ h3 {
 }
 h1 {
   margin-bottom: var(--section-gap);
-  font-size: clamp(1.85rem, 3vw, 2.75rem);
+  font-size: var(--text-title);
   letter-spacing: -0.035em;
 }
 h2 {
-  font-size: clamp(1.2rem, 2vw, 1.55rem);
+  font-size: var(--text-xl);
   letter-spacing: -0.02em;
 }
 h3 {
-  font-size: 1.15rem;
+  font-size: var(--text-l);
 }
 p {
   color: var(--muted);
@@ -97,18 +127,16 @@ p:has(> output:empty) {
   white-space: nowrap;
 }
 .station-brand strong {
-  font-size: 1.35rem;
+  font-size: var(--text-l);
   letter-spacing: -0.04em;
 }
 .station-brand span {
   padding-left: 0.8rem;
   border-left: 1px solid var(--edge);
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--text-s);
 }
-.station-nav,
 .row,
-.sheet-toolbar,
 .route-choices,
 .route-preview {
   display: flex;
@@ -146,12 +174,12 @@ p:has(> output:empty) {
 .station-context dt,
 .station-context .unit-picker {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
 }
 .station-context dd {
   margin: 0;
   overflow-x: auto;
-  font-size: 0.9rem;
+  font-size: var(--text-s);
   font-weight: 600;
 }
 .station-context .unit-picker {
@@ -164,16 +192,80 @@ p:has(> output:empty) {
   width: 100%;
 }
 .station-nav {
-  /* Os 13 módulos cabem numa linha: a partir de 1280 px com a Segoe UI, e de 1572 px com a letra mais larga do Linux. */
-  gap: 0.25rem clamp(0.75rem, 0.9vw, 1.5rem);
+  /* Os 13 módulos, em três grupos, cabem numa linha a partir de 1280 px com a Segoe UI. */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem clamp(0.6rem, 0.8vw, 1.25rem);
   border-top: 1px solid var(--edge);
   padding-block: 0.375rem;
+}
+/* Um fieldset sem a moldura dele: só junta os itens do mesmo uso. */
+.station-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem clamp(0.6rem, 0.8vw, 1.25rem);
+}
+.station-group + .station-group {
+  padding-inline-start: clamp(0.6rem, 0.8vw, 1.25rem);
+  border-inline-start: 1px solid var(--edge);
+}
+.station-group > span {
+  display: none;
+}
+.station-menu {
+  display: none;
+}
+.skip-link {
+  position: absolute;
+  z-index: 5;
+  inset: 0.5rem auto auto 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.3rem;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+}
+.workspace-content:focus {
+  outline: none;
+}
+/* Aviso da estação, como a troca de tela por falta de permissão. */
+.station-notice {
+  margin-block-end: 1.25rem;
+  padding: 0.75rem 1rem;
+  border-inline-start: 3px solid var(--warning);
+  background: var(--panel-inset);
+  color: var(--text);
+}
+.workspace-content > p + button {
+  margin-block-start: 1rem;
+}
+.unit-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.unit-choices button {
+  min-width: min(16rem, 100%);
+  min-height: 3.5rem;
+  text-align: left;
 }
 .station-nav button {
   position: relative;
   padding: 0.4rem 0.1rem;
   white-space: nowrap;
-  font-size: 0.9rem;
+  font-size: var(--text-s);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -203,6 +295,17 @@ fieldset,
   border: 1px solid var(--edge);
   border-radius: 0.4rem;
   background: var(--panel);
+  box-shadow: var(--rise-2);
+  --surface: var(--panel);
+}
+/* Um cartão só no primeiro nível: dentro dele, seção e grupo de campos se separam por título e espaço. */
+:where(section:not(.engineering-workspace), fieldset, .entry-form) :is(section, fieldset),
+:where(section:not(.engineering-workspace), fieldset) .entry-form {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 /* O legend flutua para dentro do cartão, alinhado aos campos, em vez de cortar a borda do fieldset. */
 legend {
@@ -221,6 +324,7 @@ legend + * {
   padding: 0;
   border: 0;
   background: transparent;
+  box-shadow: none;
 }
 .entry-form > p:has(> output) {
   margin: 0.75rem 0 0;
@@ -243,8 +347,7 @@ legend + * {
 .engineering-workspace > details {
   background: var(--panel-inset);
 }
-:is(.workspace-content, .engineering-workspace, .stock-detail) > * + :is(h2, section, form, details),
-.stock-detail > * + .stock-ledger {
+:is(.workspace-content, .engineering-workspace, .stock-detail) > * + :is(h2, section, form, details) {
   margin-block-start: var(--section-gap);
 }
 .workspace-content > h2 {
@@ -281,7 +384,7 @@ button,
 select,
 input:not([type="checkbox"], [type="radio"]) {
   max-width: 100%;
-  min-height: 2.65rem;
+  min-height: var(--control-height);
   border: 1px solid var(--control-edge);
   border-radius: 0.3rem;
   padding: 0.5rem 0.8rem;
@@ -294,7 +397,7 @@ button {
 }
 button:hover:enabled {
   border-color: var(--link);
-  background: #1c3c55;
+  background: var(--hover);
 }
 button[aria-pressed="true"] {
   color: var(--accent);
@@ -306,29 +409,50 @@ fieldset:disabled button {
   cursor: default;
   opacity: 0.62;
 }
-button[type="submit"]:not([value="save"]),
-.sheet-toolbar > button {
-  color: #171c21;
+button[type="submit"]:not([value="save"], .danger) {
+  color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
 }
-button[type="submit"]:not([value="save"]):hover:enabled,
-.sheet-toolbar > button:hover:enabled {
-  background: #ffda4d;
-  border-color: #ffda4d;
+button[type="submit"]:not([value="save"], .danger):hover:enabled {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+/* Excluir, remover e estornar: o mesmo vermelho em todas as telas, na linha e na janela de confirmação. */
+button.danger {
+  color: var(--danger);
+  border-color: var(--danger-edge);
+}
+button.danger:hover:enabled {
+  border-color: var(--danger);
+  background: var(--danger-panel);
 }
 input,
 select {
   min-width: 0;
   color: var(--text);
   background: var(--field);
-  font-size: 1rem;
+  font-size: var(--text-m);
 }
 input::placeholder {
   color: var(--muted);
 }
-input[type="number"] {
+/* A largura segue o tipo do campo, não o conteúdo: o nome comprido não empurra os vizinhos. */
+select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+label:has(> select) {
+  max-width: min(28rem, 100%);
+}
+input[type="number"],
+:where(input[inputmode="decimal"]) {
   width: 8.5rem;
+}
+input[type="date"] {
+  width: 10rem;
+  height: var(--control-height);
 }
 input:is([type="checkbox"], [type="radio"]) {
   width: 1rem;
@@ -355,7 +479,7 @@ label {
   gap: 0.3rem;
   margin: 0.35rem 0.75rem 0.65rem 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-s);
 }
 /* A opção (rádio) fica na mesma linha do texto dela, como a caixa de marcar. */
 label:has(> input[type="radio"]) {
@@ -363,9 +487,6 @@ label:has(> input[type="radio"]) {
   align-items: center;
   gap: 0.5rem;
   color: var(--text);
-}
-select {
-  cursor: pointer;
 }
 .unit-picker select {
   max-width: min(20rem, 100%);
@@ -376,35 +497,13 @@ select {
 }
 .team-query select {
   width: 100%;
-  height: 42px;
+  height: var(--control-height);
   min-height: 0;
-}
-.team-sector {
-  margin-top: 1.4rem;
-}
-.team-sector h2 {
-  margin: 0;
-  font-size: 1.1rem;
 }
 .team-count {
   margin: 1.15rem 0 0.45rem;
   color: var(--muted);
-  font-size: 0.9rem;
-}
-.team-roster,
-.route-preview,
-.catalog-panel ul {
-  margin: 0;
-  list-style: none;
-  padding: 0;
-}
-.team-roster li {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.85rem 0;
-  border-top: 1px solid var(--edge);
-  overflow-wrap: anywhere;
+  font-size: var(--text-s);
 }
 .team-initials {
   display: grid;
@@ -413,35 +512,23 @@ select {
   height: 2.65rem;
   border: 1px solid var(--edge);
   border-radius: 50%;
-  color: #cee6fa;
-  background: #1a384f;
+  color: var(--text);
+  background: var(--chip);
   font-weight: 650;
 }
-.team-role {
-  display: block;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-.team-query + p:has(> output),
-.team-error {
+.team-query + p:has(> output) {
   margin-top: 1rem;
 }
-.team-error {
-  border-left: 3px solid #f5a496;
+.order-error {
+  border-left: 3px solid var(--danger);
   padding-left: 1rem;
 }
-.team-error button {
-  margin-top: 0.55rem;
-}
-.sheet-toolbar,
-.catalog-panel form {
-  align-items: flex-end;
-  margin: 1.25rem 0;
+.order-error p {
+  color: var(--alert);
 }
 .pricing-fields {
   align-items: flex-end;
 }
-.sheet-toolbar label,
 .catalog-panel form label,
 .pricing-fields label {
   margin: 0;
@@ -456,10 +543,7 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.65rem;
-}
-.sheet-toolbar select {
-  min-width: min(16rem, 100%);
+  min-height: var(--control-height);
 }
 .catalog-panel,
 .sheet-editor fieldset {
@@ -471,6 +555,8 @@ select {
 .catalog-panel form {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
+  margin: 1.25rem 0;
   gap: 0.7rem;
   padding: 1rem 1.25rem;
   border: 1px solid var(--edge);
@@ -508,13 +594,15 @@ select {
   border: 1px solid var(--control-edge);
   border-radius: 0.4rem;
   background: var(--panel);
+  box-shadow: var(--rise-3);
 }
 .unit-dialog label {
   margin: 0;
 }
 .unit-dialog::backdrop,
 .confirm-dialog::backdrop {
-  background: rgb(11 25 39 / 80%);
+  background: rgb(11 25 39 / 72%);
+  backdrop-filter: blur(5px);
 }
 .unit-dialog :is(h3, .unit-dialog-existing) {
   flex-basis: 100%;
@@ -527,10 +615,7 @@ select {
 }
 .unit-dialog-existing {
   color: var(--muted);
-  font-size: 0.9rem;
-}
-.catalog-panel li + li {
-  margin-top: 0.35rem;
+  font-size: var(--text-s);
 }
 .sheet-editor {
   margin-block-start: 1.25rem;
@@ -568,6 +653,8 @@ select {
 }
 /* Os cartões das etapas ficam um embaixo do outro; a alça de arrastar é o nome da etapa. */
 .route-preview {
+  padding: 0;
+  list-style: none;
   flex-direction: column;
   align-items: stretch;
 }
@@ -628,6 +715,7 @@ select {
   padding: 0.4rem;
   border: 1px solid var(--control-edge);
   background: var(--field);
+  box-shadow: var(--rise-3);
 }
 .search-results button {
   width: 100%;
@@ -646,29 +734,9 @@ table {
   width: 100%;
   border-collapse: collapse;
 }
-.stock-balances {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  gap: 0.8rem;
-  margin: 0.75rem 0 1.25rem;
-}
-.stock-balances > div {
-  padding: 1rem;
-  background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 0.4rem;
-}
-.stock-balances dt {
-  color: var(--muted);
-}
-.stock-balances dd {
-  margin: 0.5rem 0 0;
-  font-size: 1.5rem;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-.stock-balances > :last-child dd {
-  color: var(--accent);
+/* O número comum é branco; só o que falta tem cor. */
+.is-short {
+  color: var(--danger);
 }
 .stock-form {
   display: flex;
@@ -689,21 +757,7 @@ table {
 }
 .stock-form [role="alert"] {
   flex-basis: 100%;
-  color: #ffc2b7;
-}
-.stock-ledger {
-  max-width: 100%;
-  overflow-x: auto;
-}
-.stock-ledger small {
-  display: block;
-  color: var(--muted);
-}
-.stock-ledger a {
-  color: var(--link);
-}
-.stock-ledger tr:target {
-  background: var(--panel);
+  color: var(--alert);
 }
 .stock-detail > p:has(> output) {
   color: var(--link);
@@ -718,7 +772,7 @@ caption {
 }
 /*
  * A célula nunca parte palavra: a coluna fica com a largura da maior palavra, e a tabela larga rola dentro da própria
- * caixa (.table-scroll, .industrial-table, .stock-ledger, .shift-table-scroll, .ua-history), sem esticar a página.
+ * caixa (.table-scroll, .industrial-table, .shift-table-scroll, .ua-history), sem esticar a página.
  */
 td,
 th {
@@ -735,53 +789,96 @@ th {
 }
 th {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-s);
 }
 
-@media (max-width: 30rem) {
-  .stock-ledger :is(th, td) {
-    padding: 0.55rem 0.3rem;
-    font-size: 0.82rem;
-  }
-  .stock-ledger th,
-  .stock-ledger button {
-    white-space: nowrap;
-  }
-  .stock-ledger button {
-    padding-inline: 0.5rem;
-  }
-}
-
-@media (max-width: 42rem) {
+/* No celular o menu fica recolhido num botão com o nome da tela aberta. */
+@media (max-width: 48rem) {
   .station-identity {
-    align-items: stretch;
-    flex-direction: column;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.75rem;
+    padding-block: 0.6rem;
   }
-}
-@media (max-width: 26rem) {
-  .station-context,
+  .station-brand span {
+    display: none;
+  }
+  .station-controls {
+    flex: 1;
+    justify-content: flex-end;
+  }
   .station-context dl {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 0.3rem;
+    align-items: flex-end;
+    gap: 0;
   }
-  .station-context dl > div {
+  .station-context dt {
+    display: none;
+  }
+  .station-context dd {
+    font-size: var(--text-xs);
+    line-height: 1.3;
+  }
+  .station-menu {
     display: flex;
-    align-items: baseline;
-    gap: 0.4rem;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    margin-block-end: 0.6rem;
+  }
+  .station-menu::after {
+    content: "▾";
+  }
+  .station-menu[aria-expanded="true"]::after {
+    content: "▴";
+  }
+  .station-menu[aria-expanded="false"] + .station-nav {
+    display: none;
+  }
+  .station-nav {
+    display: grid;
+    gap: 0.75rem;
+    padding-block: 0.75rem;
+  }
+  .station-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1rem;
+  }
+  .station-group > span {
+    display: block;
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .station-group + .station-group {
+    padding: 0.75rem 0 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--edge);
+  }
+  .station-nav button {
+    min-height: 44px;
+    text-align: left;
   }
 }
 @media (pointer: coarse) {
+  :root {
+    --control-height: 44px;
+  }
   .station-controls :is(button, select),
-  .station-nav button {
+  .station-nav button,
+  details > summary,
+  .text-action {
     min-height: 44px;
+  }
+  details > summary {
+    align-content: center;
   }
 }
 @media (max-width: 38rem) {
   .workspace-content {
     padding-block: 1.5rem;
   }
-  .sheet-toolbar,
   .catalog-panel form {
     gap: 0.55rem;
   }
@@ -805,7 +902,7 @@ th {
 }
 /* O campo que a tela recusa (aria-invalid="true") tem a borda de erro dos Cadastros em qualquer tela; o válido, nunca. */
 :is(input, select, textarea)[aria-invalid="true"] {
-  border-color: #ffb7af;
+  border-color: var(--danger);
 }
 /* O aviso do número inteiro recusado (IntegerInput) e a recusa do formulário de lançamento (StatusLine `refusal`): o
    visual de erro dos Cadastros, numa linha só. */
@@ -814,6 +911,207 @@ th {
   flex-basis: 100%;
   margin-block: 0.35rem;
   padding-inline-start: 0.6rem;
-  border-inline-start: 3px solid #ffb7af;
-  color: #ffc2b7;
+  border-inline-start: 3px solid var(--danger);
+  color: var(--alert);
+}
+
+/*
+ * A tabela comum (DataTable): texto à esquerda, número à direita com o cabeçalho junto, e lista rotulada no celular. Onde
+ * ela rola, a sombra na borda diz que há mais colunas.
+ */
+.shift-table-scroll,
+.table-scroll,
+.industrial-table {
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right / 2.5rem 100% no-repeat local,
+    linear-gradient(to right, rgb(0 0 0 / 45%), transparent) left / 0.8rem 100% no-repeat scroll,
+    linear-gradient(to left, rgb(0 0 0 / 45%), transparent) right / 0.8rem 100% no-repeat scroll;
+}
+.shift-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.shift-table td,
+.shift-table th {
+  text-align: right;
+  padding: 0.5rem 0.3rem;
+  border-bottom: 1px solid var(--edge);
+}
+.shift-table th {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.shift-table td:first-child,
+.shift-table th:first-child {
+  text-align: left;
+}
+.shift-table :is(td, th)[data-text] {
+  text-align: left;
+}
+/* O nome comprido quebra na própria coluna, em vez de empurrar os números para fora. */
+.shift-table td:is(:first-child, [data-text]) {
+  overflow-wrap: anywhere;
+  min-width: 7rem;
+}
+.shift-table td:first-child {
+  min-width: 10rem;
+}
+.shift-table :is(td, th) {
+  padding-inline: 0.6rem;
+}
+.shift-table tr[data-void] td:not(:last-child) {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.shift-table small {
+  display: block;
+}
+.shift-table button:not(.danger, .plain) {
+  background: transparent;
+  color: var(--link);
+  text-align: left;
+  min-height: min(var(--control-height), 44px);
+  border: 0;
+  text-decoration: underline;
+  padding: 0.15rem 0;
+}
+.numeric {
+  text-align: right;
+}
+@media (max-width: 34rem) {
+  .shift-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .shift-table,
+  .shift-table tbody,
+  .shift-table tr {
+    display: block;
+  }
+  .shift-table tr {
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--edge);
+  }
+  .shift-table td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    border: 0;
+    padding: 0.2rem 0;
+  }
+  .shift-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 55%;
+  }
+  .shift-table td[data-text] {
+    text-align: right;
+  }
+}
+/* Abas: Estoque, Custos, Engenharia, Ordens e Permissões usam o mesmo desenho (Tabs). */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(0.25rem, 2vw, 1.5rem);
+  margin-block-end: 1rem;
+  border-block-end: 1px solid var(--edge);
+}
+.tabs [role="tab"] {
+  padding: 0.55rem clamp(0.3rem, 1vw, 0.75rem);
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  background: transparent;
+}
+/* No celular, as quatro abas de Estoque e de Permissões cabem numa linha só. */
+@media (max-width: 34rem) {
+  .tabs [role="tab"] {
+    font-size: var(--text-s);
+  }
+}
+.tabs [aria-selected="true"] {
+  box-shadow: inset 0 -3px var(--accent);
+  color: var(--text);
+}
+/* A mensagem fica logo abaixo do campo recusado; o anel de foco dele também é de erro. */
+.entry-field {
+  display: inline-grid;
+  max-width: 100%;
+  vertical-align: top;
+}
+.field-error {
+  max-width: 20rem;
+  margin: -0.35rem 0.75rem 0.65rem 0;
+  color: var(--alert);
+  font-size: var(--text-s);
+}
+/* A mensagem e a opção comprida não alargam o campo: com erro, os vizinhos ficam onde estavam. */
+.entry-field > .field-error {
+  contain: inline-size;
+}
+.entry-field:has(> label > select) {
+  max-width: min(28.75rem, 100%);
+}
+:is(input, select, textarea)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--danger);
+}
+/* Título da tela com a ação principal e a hora da leitura na mesma linha. */
+.page-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+.page-actions > :first-child {
+  margin-block-end: 0;
+  margin-inline-end: auto;
+}
+/* A ação que abre um formulário tem cara de botão, com o alvo de toque inteiro. */
+.action-disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 0.3rem;
+  background: var(--field);
+}
+.action-disclosure > summary:hover {
+  border-color: var(--link);
+  background: var(--hover);
+}
+/* Situação numa coluna: a mesma borda esquerda e a mesma largura em todas as linhas. */
+.status-tag {
+  display: inline-block;
+  width: 6.5rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.25rem;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-align: left;
+}
+.status-tag[data-tone="attention"] {
+  color: var(--warning);
+  border-color: currentcolor;
+  background: var(--warning-panel);
+}
+.status-tag[data-tone="done"] {
+  color: var(--success);
+  border-color: currentcolor;
+  background: var(--success-panel);
+}
+.status-tag[data-tone="danger"] {
+  color: var(--danger);
+  border-color: currentcolor;
 }

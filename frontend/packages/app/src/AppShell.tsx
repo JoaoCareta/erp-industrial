@@ -3,12 +3,12 @@ import { ApiError, createHttpClient, Status } from "@erp/shared/api/http";
 import type { Plant } from "@erp/shared/session/PlantSession";
 import { forgetPlant, rememberPlant, rememberedPlant } from "./plantPreference";
 import { PlantWorkspace, StationHeader } from "./PlantWorkspace";
+import { allowedRoute } from "./menu";
 import { useRoute } from "./navigation";
+import { NoUnit, UnitChoices, UnitPicker, type Context } from "./UnitChoice";
 
 /** Intervalo da conferência do contexto da sessão, com a aba visível. */
 const CONTEXT_CHECK_MS = 10_000;
-
-type Context = { accountId: string; units: Plant[] };
 
 /** O primeiro acesso sem rede (ou com o servidor fora do ar); a conferência seguinte tenta de novo sozinha. */
 const OFFLINE = "Sem conexão com o servidor. A tela volta sozinha quando a rede voltar.";
@@ -86,26 +86,6 @@ function useAccountContext(token: () => Promise<string>) {
   return { api, context, selected, choose, message };
 }
 
-type Picker = { context: Context; selected: string; choose: (id: string) => void };
-
-function UnitPicker({ context, selected, choose }: Readonly<Picker>) {
-  return (
-    <label className="unit-picker">
-      Trocar unidade{" "}
-      <select value={selected} onChange={(e) => choose(e.target.value)}>
-        <option value="" disabled>
-          Escolha uma unidade
-        </option>
-        {context.units.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function SignOutIcon() {
   return (
     <svg
@@ -179,28 +159,29 @@ function statusText(message: string, context: Context | null): string {
   return context.units.length ? "Escolha uma unidade" : "Nenhuma unidade liberada";
 }
 
-export function AppShell({ token, logout }: Readonly<{ token: () => Promise<string>; logout: () => void }>) {
+type ShellProps = { token: () => Promise<string>; logout: () => void; user?: string };
+
+export function AppShell({ token, logout, user }: Readonly<ShellProps>) {
   const { api, context, selected, choose, message } = useAccountContext(token);
-  const { route, navigate, replace } = useRoute();
+  const { route, previous, denied, navigate, replace } = useRoute();
   const plant = context?.units.find((p) => p.id === selected);
-  const picker = context && context.units.length > 1 && (
-    <UnitPicker
-      context={context}
-      selected={selected}
-      choose={(id) => {
-        choose(id);
-        navigate({ page: "team" });
-      }}
-    />
-  );
+  /** Outra unidade abre no Painel dela, ou na primeira tela liberada. */
+  const pick = (id: string) => {
+    const unit = context?.units.find((p) => p.id === id);
+    choose(id);
+    navigate((unit && allowedRoute({ page: "dashboard" }, unit)) ?? { page: "dashboard" });
+  };
+  const several = context !== null && context.units.length > 1;
+  const picker = several && <UnitPicker context={context} selected={selected} choose={pick} />;
   const controls = <Controls context={context} plant={plant} picker={picker} logout={logout} />;
   if (context && plant) {
     return (
       <PlantWorkspace
         key={context.accountId + "/" + plant.id + "/" + accessRevision(plant)}
-        session={{ plant, accountId: context.accountId, api, navigate }}
+        session={{ plant, accountId: context.accountId, api, navigate, previous }}
         route={route}
         redirect={replace}
+        denied={denied}
         controls={controls}
       />
     );
@@ -212,8 +193,8 @@ export function AppShell({ token, logout }: Readonly<{ token: () => Promise<stri
         <h1 key={message || (context ? "ready" : "loading")} className="workspace-status">
           {statusText(message, context)}
         </h1>
-        {picker}
-        {context?.units.length === 0 && <p>Fale com o administrador para solicitar acesso.</p>}
+        {several && <UnitChoices context={context} choose={choose} />}
+        {context?.units.length === 0 && <NoUnit user={user} logout={logout} />}
       </main>
     </>
   );

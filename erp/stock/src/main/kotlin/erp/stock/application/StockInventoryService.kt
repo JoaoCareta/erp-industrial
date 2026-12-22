@@ -18,6 +18,7 @@ import erp.stock.api.MaterialStock
 import erp.stock.api.PricesInUse
 import erp.stock.api.PurchaseOrigins
 import erp.stock.api.StockMaterial
+import erp.stock.domain.MaterialTotals
 import erp.stock.domain.StockValue
 import erp.stock.domain.purchasedEntries
 import erp.stock.domain.requireManualEntry
@@ -38,8 +39,19 @@ enum class StockCategory(override val key: String) : Keyed {
 /** Uma ficha vigente que usa o material: a do subproduto, a da peça ou a do produto (composição, 4.9). */
 data class UsedIn(@get:JsonUnwrapped val item: StockItemReference, val kind: SheetKind)
 
-/** Material com a classificação do estoque e as fichas vigentes que o usam ([usedIn]), na ordem subproduto, peça, produto. */
-data class InventoryMaterial(@get:JsonUnwrapped val material: StockMaterial, val category: StockCategory, val usedIn: List<UsedIn>)
+/**
+ * Material com a classificação do estoque, as fichas vigentes que o usam ([usedIn]), na ordem subproduto, peça, produto, e o saldo
+ * de hoje na fábrica ([totals]).
+ */
+data class InventoryMaterial(
+    @get:JsonUnwrapped val material: StockMaterial,
+    val category: StockCategory,
+    val usedIn: List<UsedIn>,
+    @get:JsonUnwrapped val totals: MaterialTotals,
+)
+
+/** Produto da lista do estoque com o saldo dele na fábrica, o mesmo de [InventoryProduct]. */
+data class ListedProduct(@get:JsonUnwrapped val item: StockItemReference, @get:JsonUnwrapped val balance: KitBalance)
 
 data class InventoryProduct(@get:JsonUnwrapped val balance: KitBalance, val subproducts: List<StockItemReference>)
 
@@ -53,13 +65,15 @@ class StockInventoryService(
     private val catalog: StockCatalog,
     private val prices: PricesInUse,
     private val origins: PurchaseOrigins,
+    private val windows: MaterialWindows,
 ) {
     fun materials(group: GroupId, plant: PlantId): List<InventoryMaterial> {
         val intermediate = catalog.subproducts(group)
         val byInput = catalog.materialUses(group).groupBy({ it.input.id }) { UsedIn(it.parent, it.sheet) }
+        val totals = windows.current(plant)
         return stock.list(group, plant).map { material ->
             val category = if (material.id in intermediate) StockCategory.SUBPRODUCT else StockCategory.RAW
-            InventoryMaterial(material, category, byInput[material.id].orEmpty())
+            InventoryMaterial(material, category, byInput[material.id].orEmpty(), totals[material.id] ?: MaterialTotals.UNMOVED)
         }
     }
 
@@ -83,11 +97,17 @@ class StockInventoryService(
         )
     }
 
-    fun products(group: GroupId, plant: PlantId, product: UUID? = null): List<StockItemReference> =
+    fun products(group: GroupId, plant: PlantId): List<ListedProduct> {
+        val listed = references(group, plant)
+        val balances = finished.balances(plant, listed.map { it.id })
+        return listed.map { ListedProduct(it, balances.getValue(it.id)) }
+    }
+
+    private fun references(group: GroupId, plant: PlantId, product: UUID? = null): List<StockItemReference> =
         catalog.finishedProducts(group, accounts.products(plant, product), product)
 
     fun productBalance(group: GroupId, plant: PlantId, product: UUID): InventoryProduct {
-        if (products(group, plant, product).isEmpty()) notFound("Produto ausente")
+        if (references(group, plant, product).isEmpty()) notFound("Produto ausente")
         val intermediate = catalog.subproducts(group)
         val used = catalog.materialUses(group, product).map { it.input }.filter { it.id in intermediate }
         return InventoryProduct(finished.balance(plant, product), used)

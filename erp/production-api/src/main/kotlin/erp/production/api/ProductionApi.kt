@@ -99,6 +99,8 @@ data class OrderView(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val productSteps: List<RouteStep> = emptyList(),
     /** Kit de produtos (ADR 0028): os produtos por unidade do kit; vazia na OS que não é de kit. */
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<OrderBundleLine> = emptyList(),
+    /** As unidades do lote já conferidas (no subproduto, aprovadas e perdidas): só na lista das OS, para quem vê a OS inteira. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val checked: Long? = null,
 ) {
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
 }

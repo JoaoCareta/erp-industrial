@@ -1,7 +1,9 @@
 import React, { useContext, useId, type ButtonHTMLAttributes } from "react";
+import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Kind } from "../domain/catalog";
 import type { RouteStep } from "../domain/sheet";
 import { OutsideParameters } from "./OutsideParameters";
+import { RemoveButton } from "./RemoveButton";
 import { SectorFields } from "./SectorFields";
 import { SectorCheck, SectorSteps } from "./SectorSteps";
 
@@ -22,19 +24,29 @@ type Props = {
 export function StepCard({ step, handle, update, remove, all, onCatalog }: Readonly<Props>) {
   const sectors = useContext(SectorSteps);
   const sector = sectors.find((s) => s.id === step.sectorId);
-  const refusal = useContext(SectorCheck) && !step.sectorId ? "Escolha o setor da etapa " + step.name + "." : "";
+  const refusal =
+    useContext(SectorCheck) && !step.sectorId ? "Escolha o setor da etapa " + stageName(step.name) + "." : "";
   const hint = useId();
   return (
     <li>
       <fieldset className="route-step">
         <legend>
           <button type="button" title="Arraste ou use as setas ↑ e ↓ do teclado para mudar a ordem" {...handle}>
-            {step.name}
+            {stageName(step.name)}
           </button>
         </legend>
-        <button type="button" className="step-remove" onClick={remove}>
-          Excluir etapa
-        </button>
+        <RemoveButton
+          label="Excluir etapa"
+          className="step-remove"
+          blank={!step.sectorId && !step.parameters?.length}
+          title={"Excluir a etapa " + stageName(step.name) + "?"}
+          confirm="Excluir"
+          cancel="Manter etapa"
+          remove={remove}
+        >
+          Ela sai do roteiro desta ficha em edição, com o setor e os tempos informados nela. A versão publicada não
+          muda.
+        </RemoveButton>
         <label>
           Setor{" "}
           <select
@@ -48,7 +60,7 @@ export function StepCard({ step, handle, update, remove, all, onCatalog }: Reado
             {step.sectorId && !sector && <option value={step.sectorId}>{step.sectorId} (fora da lista)</option>}
             {sectors.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name}
+                {stageName(s.name)}
               </option>
             ))}
           </select>

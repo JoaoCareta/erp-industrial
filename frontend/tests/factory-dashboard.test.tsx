@@ -104,7 +104,7 @@ test("saldos têm origem selecionada, datas só alteram movimentos e valores rec
   fireEvent.change(screen.getByLabelText("Início do período"), { target: { value: "2026-01-01" } });
   await waitFor(() => expect(api.mock.calls.some(([p]) => p.includes("management/sales?from=2026-01-01"))).toBe(true));
   expect(count()).toBe(initial);
-  fireEvent.click(screen.getByRole("button", { name: "Atualizar painel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
   await waitFor(() => expect(count()).toBe(initial * 2));
 });
 test("o painel mostra o alerta de estoque negativo com material, OS e quanto falta", async () => {
@@ -274,4 +274,61 @@ test("a quinzena relê sozinha na meia-noite da fábrica, sem aguardar outra mov
   } finally {
     vi.useRealTimers();
   }
+});
+
+/** Auditoria de UI, item 81: o saldo negativo da etapa diz o motivo e leva aos cartões dela. */
+test("a etapa com saldo negativo tem a cor de falta e o motivo", async () => {
+  const rows = [
+    { stage: "montagem", product: true, cardCount: 1, quantity: "-2" },
+    { stage: "Corte", cardCount: 1, quantity: "4" },
+  ];
+  const api = vi.fn(async (path: string) => (path.endsWith("/stages") ? { asOf, rows } : []));
+  const { navigate } = renderWithPlant(<ShiftDashboard />, { api, actions: ["production.read"] });
+  const reason = await screen.findByText("apontado além do disponível");
+  expect(reason.parentElement?.className).toBe("is-short");
+  expect(reason.parentElement?.textContent).toContain("-2");
+  expect(screen.getAllByText("apontado além do disponível")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Montagem (produto)" }));
+  expect(navigate).toHaveBeenCalledWith({ page: "kanban", stage: "#product:montagem" });
+});
+
+test("etapas que só diferem na maiúscula viram uma linha, com a soma; peça e produto continuam separados", async () => {
+  const rows = [
+    { stage: "pintura", cardCount: 1, quantity: "13835058042397261827" },
+    { stage: "Corte", cardCount: 1, quantity: "4" },
+    { stage: "Pintura", cardCount: 2, quantity: "3" },
+    { stage: "Pintura", product: true, cardCount: 1, quantity: "5" },
+    { stage: null, cardCount: 3, quantity: "6" },
+  ];
+  const api = vi.fn(async (path: string) => (path.endsWith("/stages") ? { asOf, rows } : []));
+  const { navigate } = renderWithPlant(<ShiftDashboard />, { api, actions: ["production.read"] });
+  const stages = await screen.findByRole("region", { name: "Produção por etapa" });
+  await within(stages).findByRole("button", { name: "Pintura" });
+  const lines = within(stages)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    );
+  expect(lines).toEqual([
+    ["Pintura", "3", "13.835.058.042.397.261.830"],
+    ["Corte", "1", "4"],
+    ["Pintura (produto)", "1", "5"],
+    ["Concluídas", "3", "6"],
+  ]);
+  fireEvent.click(within(stages).getByRole("button", { name: "Pintura" }));
+  expect(navigate).toHaveBeenCalledWith({ page: "kanban", stage: "pintura" });
+});
+
+test("a capacidade sem nenhum produto pronto diz isso e guarda os zerados num grupo", async () => {
+  const rows = [{ productId: "a", productName: "Vila", version: 1, kits: 0, limitingParts: ["Casinha"] }];
+  const api = vi.fn(async (path: string) => (path.endsWith("/assembly") ? { asOf, rows } : []));
+  renderWithPlant(<ShiftDashboard />, { api, actions: ["planning.read"] });
+  expect(await screen.findByText("Nenhum produto dá para montar com o estoque livre.")).toBeTruthy();
+  expect(screen.getByText("Sem peças para montar · 1 produto").closest("details")?.open).toBe(false);
+  expect(screen.queryByText(/Versões antigas/)).toBeNull();
+  // Uma hora só na tela, ao lado de "Atualizar" (item 22).
+  expect(await screen.findAllByText(/^Atualizado às/)).toHaveLength(1);
 });

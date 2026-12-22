@@ -13,7 +13,12 @@ export function ReadError({
   message?: string;
   refusal?: string | null;
 }>) {
-  if (refusal !== null) return <p role="alert">{refusal}</p>;
+  if (refusal !== null)
+    return (
+      <p role="alert" className="field-refusal">
+        {refusal}
+      </p>
+    );
   return (
     <div role="alert" className="order-error">
       <p>{message}</p>

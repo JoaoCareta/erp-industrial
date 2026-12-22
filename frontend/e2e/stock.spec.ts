@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { addCatalogItem, countingUnit, finishRouting, loginToFactory, negativeMaterial } from "./catalog";
+import { addCatalogItem, countingUnit, finishRouting, loginToFactory, negativeMaterial, openBalance } from "./catalog";
 import { plant, prepareVillage } from "./village";
 
 test("inventário inicial preserva 100 placas após perder a resposta e reenviar", async ({ page }, testInfo) => {
@@ -22,7 +22,7 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   });
 
   const stock = page.getByRole("button", { name: "Estoque", exact: true });
-  const material = page.getByRole("combobox", { name: "Material", exact: true });
+  const search = page.getByRole("searchbox", { name: "Buscar por código ou nome", exact: true });
   const amount = page.getByLabel("Quantidade inicial", { exact: true });
   const history = page.getByRole("table", { name: "Extrato de movimentos" });
   async function expectBalances(physical: number) {
@@ -43,15 +43,15 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   await page.emulateMedia({ reducedMotion: "reduce" });
   await stock.click();
   await expect(page.getByRole("main")).toHaveCSS("animation-name", "none");
-  // O botão de cadastro fica à direita do menu de materiais, com topo e base alinhados aos do menu.
-  // Enquanto a lista carrega, o botão segue a linha "Carregando…" no lugar do menu: só mede depois que o menu chegou.
+  // O botão de cadastro fica à direita da busca, com topo e base alinhados aos do campo.
+  // Enquanto a lista carrega, a busca não aparece: só mede depois que ela chegou.
   const register = page.getByRole("button", { name: "Cadastrar material", exact: true });
-  await expect(material).toBeVisible();
-  const [menu, button] = await Promise.all([material.boundingBox(), register.boundingBox()]);
-  expect(button?.x).toBeGreaterThan((menu?.x ?? 0) + (menu?.width ?? 0));
-  expect(Math.abs((button?.y ?? 0) - (menu?.y ?? 0))).toBeLessThanOrEqual(1);
-  expect(Math.abs((button?.height ?? 0) - (menu?.height ?? 0))).toBeLessThanOrEqual(1);
-  await material.selectOption(materialId);
+  await expect(search).toBeVisible();
+  const [field, button] = await Promise.all([search.boundingBox(), register.boundingBox()]);
+  expect(button?.x).toBeGreaterThan((field?.x ?? 0) + (field?.width ?? 0));
+  expect(Math.abs((button?.y ?? 0) - (field?.y ?? 0))).toBeLessThanOrEqual(1);
+  expect(Math.abs((button?.height ?? 0) - (field?.height ?? 0))).toBeLessThanOrEqual(1);
+  await openBalance(page, materialId);
   await amount.fill("100");
 
   // Commit the first PUT to the real database, then drop its response before it reaches the app.
@@ -80,7 +80,7 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await stock.click();
   await expect(page.getByRole("main")).not.toHaveCSS("animation-name", "none");
-  await material.selectOption(materialId);
+  await openBalance(page, materialId);
   await expect(history.getByRole("row")).toHaveCount(2);
   await expect(history.getByRole("cell", { name: "100 " + unitCode, exact: true })).toBeVisible();
   await expectBalances(100);
@@ -145,7 +145,7 @@ test("o preço em uso de Compras aparece no Estoque só para leitura", async ({ 
   expect(price.ok(), await price.text()).toBe(true);
 
   await page.getByRole("button", { name: "Estoque", exact: true }).click();
-  await page.getByRole("combobox", { name: "Material", exact: true }).selectOption(materialId);
+  await openBalance(page, materialId);
   await expect(
     page.getByText(/^Preço em uso: R\$\s35,90 por PL · digitado em \d{2}\/\d{2}\/\d{4}\. O preço muda em Compras\.$/),
   ).toBeVisible();
@@ -176,14 +176,17 @@ test("peças da Vila Natalina produzidas na OS aparecem no Estoque e o administr
   await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
   // O nome da Vila se repete no banco do E2E: só o id escolhe a certa, e só ela fica na tabela.
   const row = page.getByRole("row").filter({ has: page.getByText("Chalé A Branca", { exact: true }) });
-  await expect(row.getByRole("cell").nth(1)).toHaveText("10");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("10 peças");
   await row.getByRole("button", { name: "Ver Chalé A Branca", exact: true }).click();
-  await expect(page.getByText("Produzidas nas OS 10", { exact: false })).toBeVisible();
+  const origin = page.getByLabel("Origem do saldo", { exact: true }).getByText("Produzidas nas OS", { exact: true });
+  await expect(origin.locator("xpath=following-sibling::dd")).toHaveText("10 peças");
   await page.getByLabel("Operação", { exact: true }).selectOption({ label: "Inventário inicial" });
   await page.getByLabel("Quantidade de peças", { exact: true }).fill("5");
   await page.getByLabel("Motivo", { exact: true }).fill("Contagem do dia");
   await page.getByRole("button", { name: "Lançar movimento", exact: true }).click();
-  await expect(row.getByRole("cell").nth(1)).toHaveText("15");
+  await expect(page.getByText("Registro confirmado.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Voltar à lista", exact: true }).click();
+  await expect(row.getByRole("cell").nth(1)).toHaveText("15 peças");
 });
 
 test("o responsável do estoque, sem administração, lança peças por etapa e o administrador lança com custo", async ({
@@ -221,10 +224,12 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
     if (cost) await session.getByLabel("Custo unitário (R$)", { exact: true }).fill(cost);
     await session.getByLabel("Motivo", { exact: true }).fill("Contagem por etapa");
     await session.getByRole("button", { name: "Lançar movimento", exact: true }).click();
+    await expect(session.getByText("Registro confirmado.", { exact: true })).toBeVisible();
+    await session.getByRole("button", { name: "Voltar à lista", exact: true }).click();
     const row = session
       .getByRole("row")
       .filter({ has: session.getByText("Chalé A Branca · " + stage, { exact: true }) });
-    await expect(row.getByRole("cell").nth(1)).toHaveText(quantity);
+    await expect(row.getByRole("cell").nth(1)).toHaveText(quantity + " peças");
     return row;
   };
 
@@ -250,7 +255,6 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
 test("o material que a produção deixou negativo volta ao saldo pela devolução de apontamento", async ({ page }) => {
   const authorization = await loginToFactory(page);
   const { materialId, ledger, order, reportId } = await negativeMaterial(page.request, authorization);
-  const material = page.getByRole("combobox", { name: "Material", exact: true });
   const history = page.getByRole("table", { name: "Extrato de movimentos" });
   const negative = page.getByRole("alert").filter({ hasText: "Estoque negativo" });
   const expectBalances = async (balances: [string, string][]) => {
@@ -263,7 +267,7 @@ test("o material que a produção deixou negativo volta ao saldo pela devoluçã
       ).toHaveText(quantity);
   };
   await page.getByRole("button", { name: "Estoque", exact: true }).click();
-  await material.selectOption(materialId);
+  await openBalance(page, materialId);
   await expect(negative).toBeVisible();
   await expectBalances([
     ["Físico", "-2 PL"],
@@ -277,7 +281,7 @@ test("o material que a produção deixou negativo volta ao saldo pela devoluçã
   expect(reversal.ok(), await reversal.text()).toBe(true);
   await page.reload();
   await page.getByRole("button", { name: "Estoque", exact: true }).click();
-  await material.selectOption(materialId);
+  await openBalance(page, materialId);
   // A devolução desfaz a baixa: a reserva da OS volta a 5,5 PL e o resto ao livre, sem "Estornar" na linha.
   await expectBalances([
     ["Físico", "10 PL"],

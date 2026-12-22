@@ -6,10 +6,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { allowedRoute, visibleMenu } from "../packages/app/src/menu";
 import { checkNotNull } from "./support/checkNotNull";
+import { pickSheet } from "./support/pickSheet";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  vi.resetModules();
 });
 const button = (name: string) => screen.getByRole("button", { name });
 const click = async (name: string) => {
@@ -51,10 +51,23 @@ test("estação de turno identifica o portal e o módulo em uso", async () => {
   expect(banner.getByText("ERP Fábrica")).toBeTruthy();
   expect(banner.getByText("Estação de turno")).toBeTruthy();
   const menu = within(await screen.findByRole("navigation", { name: "Menu principal" }));
-  expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
-  await click("Engenharia");
+  // Sem página no endereço, abre a primeira tela liberada, e não a Equipe; nada diz que faltou acesso.
   expect(menu.getByRole("button", { name: "Engenharia", current: "page" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Engenharia", level: 1 })).toBeTruthy();
+  expect(screen.queryByText(/Você não tem acesso/)).toBeNull();
+  await waitFor(() => expect(document.title).toBe("Engenharia · ERP Fábrica"));
+  expect(screen.getByRole("button", { name: "Menu · Engenharia", expanded: false })).toBeTruthy();
+  await click("Menu · Engenharia");
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  const toggle = screen.getByRole("button", { name: "Menu · Engenharia", expanded: false });
+  expect(document.activeElement).toBe(toggle);
+  await click("Menu · Engenharia");
+  await click("Equipe");
+  expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Menu · Equipe", expanded: false })).toBeTruthy();
+  expect(document.title).toBe("Equipe · ERP Fábrica");
+  fireEvent.click(screen.getByRole("link", { name: "Pular para o conteúdo" }));
+  expect(document.activeElement).toBe(screen.getByRole("main"));
 });
 /** Dia na fábrica A1-16: a tela proibida aberta pelo endereço troca o endereço pelo da tela aberta, sem entrada nova. */
 test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que abriu", async () => {
@@ -63,11 +76,13 @@ test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que a
   useFetch(() => []);
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
   const menu = within(await screen.findByRole("navigation", { name: "Menu principal" }));
-  expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
-  await waitFor(() => expect(window.location.search).toBe("?page=team"));
+  expect(await menu.findByRole("button", { name: "Engenharia", current: "page" })).toBeTruthy();
+  await waitFor(() => expect(window.location.search).toBe("?page=engineering"));
   expect(window.history).toHaveLength(entries);
-  await click("Engenharia");
-  expect(window.location.search).toBe("?page=engineering");
+  expect(screen.getByText("Você não tem acesso a Vendas. Peça ao administrador.")).toBeTruthy();
+  await click("Equipe");
+  expect(screen.queryByText(/Você não tem acesso/)).toBeNull();
+  expect(window.location.search).toBe("?page=team");
   expect(window.history).toHaveLength(entries + 1);
 });
 test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
@@ -77,6 +92,7 @@ test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   const pendingTeam = new Promise<unknown[]>((resolve) => {
     finish = resolve;
   });
+  window.history.replaceState(null, "", "/?page=team");
   useFetch(() => pendingTeam);
   render(<Workspace token={token} logout={logout} />);
   await screen.findByText("Carregando equipe…");
@@ -136,17 +152,17 @@ test("seleção de unidade, setores e revogação", async () => {
     ),
   );
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
-  await screen.findByLabelText("Trocar unidade");
+  // A primeira escolha é um botão por unidade.
+  fireEvent.click(await screen.findByRole("button", { name: u.name }));
   const groupAtSignOut = () =>
     within(checkNotNull(button("Sair").parentElement, "grupo do botão Sair")).getByRole("definition").textContent;
-  field("Trocar unidade", u.id);
   expect(groupAtSignOut()).toBe(u.groupName);
   field("Trocar unidade", otherUnit.id);
   expect(groupAtSignOut()).toBe(otherUnit.groupName);
   await screen.findByText("Bruno");
   expect(screen.getByText("Ana")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Equipe de Corte" })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Equipe de Pintura" })).toBeTruthy();
+  expect(screen.getByRole("row", { name: /Ana.*Corte$/ })).toBeTruthy();
+  expect(screen.getByRole("row", { name: /Bruno.*Pintura$/ })).toBeTruthy();
   field("Setor", "corte");
   await screen.findByText("Ana");
   expect(screen.queryByText("Bruno")).toBeNull();
@@ -155,6 +171,7 @@ test("seleção de unidade, setores e revogação", async () => {
     window.dispatchEvent(new Event("focus"));
   });
   await screen.findByText("Nenhuma unidade liberada");
+  expect(screen.getByRole("button", { name: "Entrar com outra conta" })).toBeTruthy();
   expect(screen.queryByText("Ana")).toBeNull();
 });
 test("entrada indisponível e conta suspensa", async () => {
@@ -226,15 +243,13 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
     return { id: "draft", revision: 1 };
   });
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
-  await screen.findByRole("button", { name: "Engenharia" });
-  await click("Engenharia");
-  await click("Novo");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Cadastros" }).matches(":disabled")).toBe(false));
+  await click("Cadastros");
   field("Tipo", "category");
   await click("category · category");
   expect(screen.getByText(/Editando category · category/)).toBeTruthy();
   field("Descrição", "Madeira");
   await click("Salvar alterações");
-  await click("Limpar campos");
   field("Tipo", "unit");
   field("Código", "kg");
   field("Descrição", "Quilo");
@@ -249,16 +264,14 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await click("Salvar cadastro");
   field("Filtrar itens cadastrados", "sem resultados");
   expect(screen.queryByText("material · material")).toBeNull();
-  await act(async () => {
-    field("Produto pai", "product");
-  });
-  await click("Fechar cadastros");
+  await click("Cancelar cadastro");
+  await pickSheet("Produto", "product · product");
   await click("Remover peça");
   await click("Adicionar item");
   field("Peça do produto", "part");
   await click("part · part");
   await click("Cadastrar peça");
-  await click("Fechar cadastros");
+  await click("Cancelar cadastro");
   const line = (name: string) => within(screen.getByRole("group", { name }));
   const perKit = (name: string, value?: string) => {
     const input = line(name).getByLabelText<HTMLInputElement>("Quantidade por unidade");
@@ -282,7 +295,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   field("Item direto", "material");
   await click("material · material");
   await click("Cadastrar matéria-prima");
-  await click("Fechar cadastros");
+  await click("Cancelar cadastro");
   perKit("Item direto 1", "0.5");
   await click("Salvar rascunho");
   perKit("Peça 1", "3");
@@ -290,34 +303,25 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await click("Salvar rascunho");
   await click("Publicar ficha");
   await click("Consultar V1");
-  expect(screen.getByText("product · V1")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "product · V1" })).toBeTruthy();
   await click("Editar composição");
   expect(perKit("Peça 1")).toBe("2");
   expect(perKit("Item direto 1")).toBe("0,5");
   field("Item direto", "");
-  await act(async () => {
-    field("Produto pai", "second-product");
-  });
+  await pickSheet("Produto", "KIT2 · Segundo kit");
   field("Peça do produto", "part");
   await click("part · part");
   perKit("Peça 1", "4");
   await click("Publicar ficha");
-  expect(screen.getByText("Segundo kit · V1")).toBeTruthy();
-  await act(async () => {
-    field("Produto pai", "product");
-  });
-  expect(screen.getByText("product · V1")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Segundo kit · V1" })).toBeTruthy();
+  await pickSheet("Produto", "product · product");
+  expect(screen.getByRole("heading", { name: "product · V1" })).toBeTruthy();
   await click("Editar composição");
   expect(perKit("Peça 1")).toBe("2");
-  await act(async () => {
-    field("Produto pai", "second-product");
-  });
+  await pickSheet("Produto", "KIT2 · Segundo kit");
   await click("Editar composição");
   expect(perKit("Peça 1")).toBe("4");
-  await act(async () => {
-    field("Produto pai", "");
-  });
-  await click("Novo");
+  await click("Novo produto");
   field("Código", "P2");
   field("Descrição", "Kit novo");
   await click("Salvar cadastro");
@@ -337,6 +341,8 @@ test("inicialização OIDC, renovação e saída", async () => {
   }));
   document.body.innerHTML = '<div id="root"></div>';
   useFetch(() => []);
+  window.history.replaceState(null, "", "/?page=team");
+  vi.resetModules();
   await act(async () => {
     await import("../packages/app/src/main");
   });
@@ -344,6 +350,19 @@ test("inicialização OIDC, renovação e saída", async () => {
   await click("Sair");
   expect(updateToken).toHaveBeenCalledWith(15);
   expect(logout).toHaveBeenCalled();
+});
+/** Uma versão nova no ar com a aba antiga aberta: o arquivo do módulo já não existe, e a tela não pode ficar em branco. */
+test("o módulo que não baixa oferece nova tentativa", async () => {
+  vi.resetModules();
+  vi.doMock("../packages/engineering/src", () => {
+    throw new Error("Failed to fetch dynamically imported module");
+  });
+  const { AppShell } = await import("../packages/app/src/AppShell");
+  useFetch(() => []);
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  expect(await screen.findByText("Não foi possível abrir a tela. Confira a rede e tente de novo.")).toBeTruthy();
+  expect(button("Tentar novamente")).toBeTruthy();
+  vi.doUnmock("../packages/engineering/src");
 });
 test("login indisponível", async () => {
   vi.doMock("keycloak-js", () => ({
@@ -354,25 +373,27 @@ test("login indisponível", async () => {
     },
   }));
   document.body.innerHTML = '<div id="root"></div>';
+  vi.resetModules();
   await act(async () => {
     await import("../packages/app/src/main");
   });
-  await waitFor(() => expect(screen.getByText(/Login indisponível/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Login indisponível" })).toBeTruthy());
+  expect(button("Tentar novamente")).toBeTruthy();
 });
 test("o item Equipe só aparece para quem tem algum setor para consultar", () => {
   const pages = (sectors: typeof plant.sectors, managed = false) =>
     visibleMenu({ ...plant, sectors, managed, actions: ["engineering.read", "team.open"] }).map((e) => e.page);
   expect(pages([])).toEqual(["engineering"]);
   expect(pages([], true)).toEqual([]);
-  expect(pages(plant.sectors)).toEqual(["team", "engineering"]);
+  expect(pages(plant.sectors)).toEqual(["engineering", "team"]);
   expect(pages(plant.sectors, true)).toEqual(["team"]);
 });
 test("Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada", () => {
   const pages = (actions: Parameters<typeof visibleMenu>[0]["actions"], managed = false) =>
     visibleMenu({ ...plant, sectors: [], managed, actions }).map((e) => e.page);
-  expect(pages(["stock.read", "production.read"])).toEqual(["stock", "kanban", "orders"]);
+  expect(pages(["stock.read", "production.read"])).toEqual(["kanban", "orders", "stock"]);
   expect(pages(["stock.unit", "orders.open"])).toEqual([]);
-  expect(pages(["stock.unit", "orders.open"], true)).toEqual(["stock", "orders"]);
+  expect(pages(["stock.unit", "orders.open"], true)).toEqual(["orders", "stock"]);
   expect(pages(["stock.read", "stock.open", "production.read"], true)).toEqual([]);
 });
 /** Varredura V07: a tela de nova OS, mesmo aberta pelo endereço, exige criar OS, como o botão "Nova OS". */
@@ -395,8 +416,7 @@ test("a nova OS pelo endereço só abre para quem cria OS", () => {
 test("o nome longo de setor quebra na Equipe e nos Setores", () => {
   const source = (file: string) => readFileSync(resolve(__dirname, "../packages/access/src", file), "utf8");
   const css = (file: string) => source(file).replace(/\s+/g, " ");
-  expect(css("team.css")).toContain(".team-sector h2 { overflow-wrap: anywhere; }");
-  expect(css("team.css")).toContain(".team-roster li > div { min-width: 0; }");
+  expect(css("team.css")).toContain(".team-person strong { min-width: 0; overflow-wrap: anywhere; }");
   expect(css("administration.css")).toContain(
     ".ua-sectors > li > span:first-child { min-width: 0; overflow-wrap: anywhere; }",
   );

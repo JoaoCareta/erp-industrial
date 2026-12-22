@@ -39,6 +39,9 @@ const view = {
   bundles: [item("Kit Ninja", null, "15"), item("Kit Samurai com espada e bandana", null, "0")],
 };
 
+/** Da tela larga ao celular, com os pontos em que a tabela perde as barras e vira cartão. */
+const NARROWING = [1440, 1240, 1200, 1100, 980, 960, 900, 820, 768, 700, 640, 375];
+
 /**
  * Em cada área, a célula de cada coluna (a pílula da Sugestão, o bloco da Tendência, o número) tem a mesma borda esquerda
  * e a mesma largura em todas as linhas: a regra das colunas alinhadas.
@@ -63,6 +66,21 @@ async function expectColumnsAligned(page: Page, areas: string[]) {
         expect(Math.abs(box.left - rows[0][column].left), name + " coluna " + column).toBeLessThanOrEqual(0.5);
         expect(Math.abs(box.width - rows[0][column].width), name + " coluna " + column).toBeLessThanOrEqual(0.5);
       });
+  }
+}
+
+/** Com largura, a mesma coluna fica no mesmo ponto nas cinco tabelas, mesmo na área que não tem uma delas. */
+async function expectSameColumnsInEveryArea(page: Page, areas: string[]) {
+  const tables = await page
+    .getByRole("region", { name: "Tendência e sugestão da quinzena" })
+    .locator("thead tr")
+    .evaluateAll((rows) => rows.map((tr) => Array.from(tr.children, (cell) => cell.getBoundingClientRect().left)));
+  expect(tables).toHaveLength(areas.length);
+  for (const [i, lefts] of tables.entries()) {
+    expect(lefts, areas[i]).toHaveLength(tables[0].length);
+    lefts.forEach((left, column) =>
+      expect(Math.abs(left - tables[0][column]), areas[i] + " coluna " + column).toBeLessThanOrEqual(0.5),
+    );
   }
 }
 
@@ -102,8 +120,9 @@ test("a quinzena alinha pílulas, tendências e números por coluna no Planejame
   for (const width of [1600, 1280, 1024]) {
     await expectNothingClipped(page, width);
     await expectColumnsAligned(page, areas);
+    if (width >= 1280) await expectSameColumnsInEveryArea(page, areas);
   }
-  for (const width of [768, 375]) await expectNothingClipped(page, width);
+  for (const width of NARROWING) await expectNothingClipped(page, width);
   await page.setViewportSize({ width: 1600, height: 900 });
   await section.getByRole("button", { name: "Kunai", exact: true }).click();
   await expect(section.getByRole("heading", { name: "Por que produzir 69 Kunai?" })).toBeVisible();
@@ -114,10 +133,17 @@ test("a quinzena alinha pílulas, tendências e números por coluna no Planejame
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "Painel do turno", exact: true }).click();
+  // O resumo do Painel: à vista, só o que tem sugestão; o item em dia de cada área abre em "Ver 1 em dia".
   await expect(section.getByRole("columnheader")).toHaveCount(4 * areas.length);
+  await expect(section.getByRole("button", { name: "Kunai", exact: true })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Bandana", exact: true })).toHaveCount(0);
+  const upToDate = section.getByText("Ver 1 em dia", { exact: true });
+  await expect(upToDate).toHaveCount(areas.length);
+  for (const area of await upToDate.all()) await area.click();
+  await expect(section.getByRole("button", { name: "Bandana", exact: true })).toBeVisible();
   for (const width of [1600, 1280, 1024]) {
     await expectNothingClipped(page, width);
     await expectColumnsAligned(page, areas);
   }
-  await expectNothingClipped(page, 375);
+  for (const width of NARROWING) await expectNothingClipped(page, width);
 });

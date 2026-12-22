@@ -2,7 +2,7 @@ import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { Execution } from "./domain/execution";
 import type { CreateIntent, ReceiptIntent, ReportIntent } from "./domain/intents";
 import type { Correction } from "./domain/corrections";
-import type { Order } from "./domain/order";
+import type { Order, OrderStatus } from "./domain/order";
 
 const orders = "production-orders";
 const order = (id: string) => urlPath(orders, id);
@@ -52,7 +52,9 @@ export type Adjustment = Correction & {
 };
 
 export const productionPaths = {
-  orders,
+  /** As ordens de uma situação; [search]: o número da OS ou parte do nome do produto. */
+  list: (status: OrderStatus, search: string) =>
+    orders + "?" + new URLSearchParams({ status, ...(search ? { q: search } : {}) }).toString(),
   products: orders + "/products",
   corrections: orders + "/corrections",
   kanban: orders + "/kanban",
@@ -63,6 +65,9 @@ export const productionPaths = {
   receiptLines: (id: string) => order(id) + "/receipt-lines",
   /** Necessário, disponível e falta de cada material da OS (composição, 5.4). */
   materials: (id: string) => order(id) + "/materials",
+  /** As OS da ficha na separação do Planejamento, com o que cada uma já separou. */
+  separations: (productId: string, version: number) =>
+    urlPath("planning", "products", productId, "versions", String(version), "orders"),
   /** Economia, Excesso e Economia líquida da OS, por material e etapa (Economia). */
   consumption: (id: string) => order(id) + "/consumption",
   /** O custo que o encerramento do intermediário calcula e o custo médio dos materiais (dia na fábrica, A2-24). */

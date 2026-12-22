@@ -6,6 +6,8 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
 import { PeriodFields } from "@erp/shared/ui/PeriodFields";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { RefreshButton } from "@erp/shared/ui/RefreshButton";
+import { Loading } from "@erp/shared/ui/Loading";
 import { dashboardAccess } from "../domain/access";
 import type { ShiftEvent } from "../domain/indicators";
 import { useDashboardChanges } from "../hooks/useDashboardChanges";
@@ -20,7 +22,7 @@ import "../dashboard.css";
 /** Movimentos do período, a consulta em andamento ou a falha com nova tentativa. */
 function PeriodResult({ value, reload }: Readonly<{ value: ShiftEvent[] | "error" | null; reload: () => void }>) {
   if (value === "error") return <ReadError retry={reload} message="Falha ao atualizar os movimentos do período." />;
-  if (!value) return <p>Consultando indicadores…</p>;
+  if (!value) return <Loading>Consultando indicadores…</Loading>;
   return <PeriodEvents events={value} />;
 }
 
@@ -51,7 +53,7 @@ function Management({ metrics, query, refresh, waiting }: Readonly<ManagementPro
 }
 
 /**
- * Painel do turno: situação atual e movimentos do período no calendário da fábrica. Revalida a cada
+ * Painel do turno: situação atual, a quinzena resumida e movimentos do período no calendário da fábrica. Revalida a cada
  * avanço da revisão da fábrica, no foco, ao voltar à aba e a cada 30 s com a aba visível.
  */
 export function ShiftDashboard() {
@@ -59,6 +61,7 @@ export function ShiftDashboard() {
   const { plant } = usePlantSession();
   const timeZone = useTimeZone();
   const [period, setPeriod] = useState(() => ({ from: todayIn(timeZone), until: todayIn(timeZone) }));
+  const [at, setAt] = useState<string | null>(null);
   const { revision: refresh, refresh: update } = useLiveRefresh(REFRESH_MS);
   const { whole, metrics: visible, periodNotice, canRead: can } = dashboardAccess(plant);
   const crowded = useDashboardChanges(api, update, whole);
@@ -68,21 +71,17 @@ export function ShiftDashboard() {
   // O período que o servidor recusa (fora de 2000 a 2100) mostra o motivo junto das datas; o painel fica de pé. As datas
   // ficam marcadas e a Gestão diz que espera um período válido, em vez de sumir (Terceiro dia, T1-14).
   const notice = problem ?? result.refusal;
-  const fortnight = can("planning.read") && can("stock.read");
-  const action = (
-    <span className="shift-actions">
-      {crowded && <span className="shift-note">atualizando a cada 30 s</span>}
-      <button onClick={update}>Atualizar painel</button>
-    </span>
-  );
   return (
     <div className="shift-dashboard">
-      {fortnight && <FortnightAreas path="dashboard/current/fortnight" refresh={refresh} compact action={action} />}
-      <div className="shift-title">
+      <div className="page-actions">
         <h2>Situação atual</h2>
-        {!fortnight && action}
+        {crowded && <span className="shift-note">atualizando a cada 30 s</span>}
+        <RefreshButton at={at} refresh={update} />
       </div>
-      <CurrentSituation refresh={refresh} />
+      <CurrentSituation refresh={refresh} onRead={setAt} />
+      {can("planning.read") && can("stock.read") && (
+        <FortnightAreas path="dashboard/current/fortnight" refresh={refresh} compact />
+      )}
       <h2>Movimentos do período</h2>
       {periodNotice ? (
         <p>{periodNotice}</p>

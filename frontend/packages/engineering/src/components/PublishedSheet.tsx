@@ -1,4 +1,6 @@
 import React from "react";
+import { DataTable, type TableColumn } from "@erp/shared/ui/DataTable";
+import { stageName } from "@erp/shared/navigation/routes";
 import {
   frozenPart,
   materialTotals,
@@ -10,7 +12,12 @@ import {
 } from "../domain/sheet";
 import { CyclePlanner } from "./CyclePlanner";
 
-const route = (steps: StoredStep[]) => steps.map(stepName).join(" → ");
+const route = (steps: StoredStep[]) => steps.map((step) => stageName(stepName(step))).join(" → ");
+/** As peças trazem as etapas e a versão da ficha delas; o kit de produtos não tem peças, e as colunas saem. */
+const pieceColumns: TableColumn[] = [
+  { label: "Etapas", text: true },
+  { label: "Ficha da peça", text: true },
+];
 const quantity = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
 
 /**
@@ -28,37 +35,40 @@ export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
   // O roteiro do produto conta kits.
   const kit = { name: view.product.value.name, quantity: 1, steps: normalizeSteps(productSteps, undefined, []) };
   const bundled = view.sheet.bundleLines ?? [];
+  const blank = pieces.length ? ["—", "—"] : [];
+  const rows = [
+    ...bundled.map((line, i) => ({
+      id: line.productId,
+      cells: [view.bundled?.[i]?.value.name, line.quantity, ...blank],
+    })),
+    ...view.sheet.pieces.map((p, i) => {
+      const frozen = frozenPart(view, p);
+      return {
+        id: p.partId,
+        cells: [pieces[i].name, p.quantity, route(pieces[i].steps), frozen ? "V" + frozen.version : "—"],
+      };
+    }),
+    ...materialTotals(view.sheet).map((m, i) => ({
+      id: m.materialId,
+      cells: [
+        view.materials[i].material.value.name,
+        quantity.format(m.quantity) + " " + view.materials[i].unit.value.code,
+        ...blank,
+      ],
+    })),
+  ];
   return (
-    <article className="published-sheet">
-      <h3>
-        {view.product.value.name} · V{view.version}
-      </h3>
+    <article className="published-sheet" aria-label={"Composição da V" + view.version}>
       {view.output && (
         <p>
           Intermediário produzido · {view.output.materialCode} · {view.output.materialName} ({view.output.unitCode})
         </p>
       )}
-      <ul>
-        {bundled.map((line, i) => (
-          <li key={line.productId}>
-            {view.bundled?.[i]?.value.name} · {line.quantity} por unidade
-          </li>
-        ))}
-        {view.sheet.pieces.map((p, i) => {
-          const frozen = frozenPart(view, p);
-          return (
-            <li key={p.partId}>
-              {pieces[i].name} · {p.quantity} por unidade · {route(pieces[i].steps)}
-              {frozen && " · ficha da peça V" + frozen.version}
-            </li>
-          );
-        })}
-        {materialTotals(view.sheet).map((m, i) => (
-          <li key={m.materialId}>
-            {view.materials[i].material.value.name} · {quantity.format(m.quantity)} {view.materials[i].unit.value.code}
-          </li>
-        ))}
-      </ul>
+      <DataTable
+        label="Composição"
+        columns={["Item", "Quantidade por unidade", ...(pieces.length ? pieceColumns : [])]}
+        rows={rows}
+      />
       {productSteps.length > 0 && (
         <p>
           {bundled.length ? "Roteiro do kit" : "Roteiro do produto"} · {route(productSteps)}

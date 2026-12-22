@@ -3,7 +3,7 @@ import type { ApiClient } from "../api/http";
 import type { components } from "../api/schema";
 import { COMMAND_PREFIX } from "../commands/useIdempotentCommand";
 import { DEFAULT_TIME_ZONE } from "../format/dates";
-import type { Navigate } from "../navigation/routes";
+import type { Navigate, Route } from "../navigation/routes";
 
 /**
  * Ação anunciada pela unidade, conferida pelo backend em cada pedido; a interface só esconde o que não será aceito.
@@ -32,6 +32,8 @@ export type PlantSession = {
   /** Cliente já prefixado com a unidade. */
   api: ApiClient;
   navigate: Navigate;
+  /** A tela de antes desta: a lista a que se volta devolve o foco ao item que foi aberto. */
+  previous?: Route;
 };
 
 export const PlantSessionContext = createContext<PlantSession | null>(null);
@@ -48,6 +50,11 @@ export function useApi(): ApiClient {
 
 export function useNavigate(): Navigate {
   return usePlantSession().navigate;
+}
+
+/** A tela anterior, para a lista devolver o foco ao item aberto. */
+export function usePreviousRoute(): Route | undefined {
+  return usePlantSession().previous;
 }
 
 export function usePermission(action: Action): boolean {

@@ -2,17 +2,18 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import type { PhotoChange } from "../domain/catalog";
+import { RemoveButton } from "./RemoveButton";
+
+import "../photo.css";
 
 /** 512 KiB, o teto da foto no back. */
 const PHOTO_MAX_BYTES = 524_288;
-
-import "../photo.css";
 
 const photoTypes = new Set(["image/png", "image/jpeg"]);
 
 function photoError(file: File): string {
   if (!photoTypes.has(file.type)) return "Escolha uma foto PNG ou JPEG.";
-  return file.size > PHOTO_MAX_BYTES ? "A foto deve ter até 512 KiB." : "";
+  return file.size > PHOTO_MAX_BYTES ? "A foto deve ter até 500 KB." : "";
 }
 
 type Props = { path: string | null; change?: PhotoChange; onChange: (photo?: PhotoChange) => void };
@@ -68,7 +69,7 @@ export function ItemPhotoField({ path, change, onChange }: Readonly<Props>) {
           onChange={(event) => choose(event.currentTarget)}
         />
       </label>
-      <small id={help}>Opcional. PNG ou JPEG, até 512 KiB e 4 megapixels.</small>
+      <small id={help}>Opcional. PNG ou JPEG, até 500 KB.</small>
       {error && (
         <p role="alert">
           {error}{" "}
@@ -87,16 +88,19 @@ export function ItemPhotoField({ path, change, onChange }: Readonly<Props>) {
       )}
       {url && <img alt="Foto do item" src={url} />}
       {url && (
-        <button
-          type="button"
-          onClick={() => {
+        <RemoveButton
+          label="Remover foto"
+          title="Remover foto?"
+          confirm="Remover"
+          cancel="Manter foto"
+          remove={() => {
             activeRead.current?.abort();
             report("");
             onChange({ dataUrl: null });
           }}
         >
-          Remover foto
-        </button>
+          A foto sai do cadastro quando você salvar.
+        </RemoveButton>
       )}
     </div>
   );

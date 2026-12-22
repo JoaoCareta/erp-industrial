@@ -3,27 +3,38 @@ package erp.production.adapters.persistence
 import erp.production.api.MaterialShortage
 import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
+import erp.production.domain.OrderFilter
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.shared.kernel.Actor
+import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Search
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
+/** A situação da OS em SQL, a mesma de `ProductionOrder.status`. */
+private const val STATUS = "case when closed_at is not null then 'closed' when released_at is null then 'draft' else 'released' end"
+
+/** A numeração da fábrica começa em 1: a busca que não é número de OS não acha nenhuma por ele. */
+private const val NO_NUMBER = 0L
+
 @Repository
 class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) : OrderRepository {
     private val order = orderRows(json)
 
-    override fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder> = db.query(
-        "select * from production_order where plant_id=? and plant_number<? order by plant_number desc limit ?",
-        order,
-        plant.value,
-        before ?: Long.MAX_VALUE,
-        limit,
-    )
+    override fun page(plant: PlantId, filter: OrderFilter, before: Long?, limit: Int): List<ProductionOrder> {
+        val found = filter.search?.let { listOf(filter.number ?: NO_NUMBER, Search.contains(it), Search.contains(it)) }
+        val (sql, args) = FilteredQuery("select * from production_order where plant_id=?", plant.value)
+            .and("plant_number<?", before)
+            .and("$STATUS=?", filter.status?.key)
+            .andAll("(plant_number=? or ${Search.like("product_name")} or ${Search.like("product_code")})", found)
+            .page("plant_number desc", limit)
+        return db.query(sql, order, *args)
+    }
 
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = ids.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(

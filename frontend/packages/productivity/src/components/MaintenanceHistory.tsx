@@ -3,6 +3,7 @@ import { byDate, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { Loading } from "@erp/shared/ui/Loading";
 import { productivityPaths, reverseMaintenance } from "../api";
 import { historyCells, historyColumns, reversalText, serviceName, type Maintenance } from "../domain/machines";
 import type { Period } from "../domain/productivity";
@@ -47,14 +48,19 @@ export function MaintenanceHistory({ period, revision, changed }: Readonly<Props
     changed();
   };
   const history = usePagedRead<Maintenance>(useApi(), productivityPaths.maintenance(period), revision, byDate);
-  if (history.items === "error") return <ReadError retry={history.reload} />;
+  if (history.items === "error")
+    return <ReadError retry={history.reload} message="Não foi possível carregar as manutenções do período." />;
   return (
     <div className="productivity-list">
-      <h3 ref={title} tabIndex={-1}>
+      <h2 ref={title} tabIndex={-1}>
         Manutenções do período
-      </h3>
+      </h2>
       {line}
-      {history.items ? <Entries items={history.items} changed={reversed} /> : <p>Consultando manutenções…</p>}
+      {history.items ? (
+        <Entries items={history.items} changed={reversed} />
+      ) : (
+        <Loading>Consultando manutenções…</Loading>
+      )}
       {history.nav}
     </div>
   );

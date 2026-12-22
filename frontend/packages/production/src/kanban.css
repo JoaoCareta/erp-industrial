@@ -2,25 +2,19 @@
 .work-detail {
   min-width: 0;
 }
-.kanban-title,
 .kanban-tools {
   display: flex;
-  align-items: center;
+  align-items: end;
   flex-wrap: wrap;
   gap: 0.8rem 1.4rem;
+  margin-block: 1rem 1.4rem;
 }
 .kanban-title {
-  justify-content: space-between;
-  padding-bottom: 1.5rem;
+  padding-bottom: 1rem;
   border-bottom: 1px solid var(--edge);
 }
-.kanban-title h1,
 .work-detail h1 {
   margin-bottom: 0.45rem;
-}
-.kanban-tools {
-  margin-block: 1rem 1.4rem;
-  align-items: end;
 }
 .kanban-tools label {
   margin: 0;
@@ -28,10 +22,12 @@
 .kanban-tools select {
   max-width: min(23rem, 100%);
 }
+/* A escolha de uma etapa só é do celular; no computador, o filtro. */
+.stage-picker {
+  display: none;
+}
 .kanban-lanes {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(13rem, 1fr);
+  display: flex;
   gap: 0.65rem;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -43,7 +39,8 @@
   scrollbar-color: var(--control-edge) var(--bar);
 }
 .kanban-lane {
-  --lane-color: #83b1df;
+  --lane-color: var(--link);
+  flex: 1 0 11rem;
   min-height: 16rem;
   max-height: clamp(24rem, calc(100svh - 22rem), 48rem);
   overflow-y: auto;
@@ -54,12 +51,10 @@
   border: 1px solid var(--edge);
   border-top: 0.2rem solid var(--lane-color);
   border-radius: 0.25rem;
-}
-.kanban-lane[data-tone="first"] {
-  --lane-color: var(--accent);
+  box-shadow: var(--rise-1);
 }
 .kanban-lane[data-tone="done"] {
-  --lane-color: #84dba7;
+  --lane-color: var(--success-fill);
 }
 .kanban-lane header {
   position: sticky;
@@ -67,19 +62,24 @@
   z-index: 1;
   background: var(--panel-inset);
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 0.5rem;
   padding: 0.6rem 0.15rem 1rem;
 }
+/* A palavra não se parte: sem espaço, o número desce; só a palavra maior que a raia inteira quebra. */
 .kanban-lane h2 {
-  font-size: 1.06rem;
+  flex: 1 1 min-content;
+  min-width: 0;
+  font-size: var(--text-m);
+  overflow-wrap: break-word;
 }
-.kanban-lane header span {
+.kanban-lane header > span {
   background: var(--field);
   border-radius: 100px;
   padding: 0.05rem 0.45rem;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 .work-card {
   display: grid;
@@ -89,6 +89,7 @@
   color: var(--text);
   border-color: var(--edge);
   background: var(--panel);
+  box-shadow: var(--rise-2);
   text-align: start;
 }
 .work-card + .work-card {
@@ -104,17 +105,23 @@
   overflow-wrap: anywhere;
 }
 .work-card .order-number {
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
 }
 .card-product,
 .lane-empty {
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--text-xs);
   font-weight: 400;
 }
 .card-quantity {
   margin-top: 0.3rem;
-  font-size: 0.88rem;
+  font-size: var(--text-s);
+}
+.card-quantity small,
+.work-totals dd small {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 400;
 }
 .card-progress {
   display: flex;
@@ -143,6 +150,21 @@
   border-radius: 0.4rem;
   background: var(--lane-color);
 }
+/* No computador, a etapa sem peças mostra só o nome e o zero, e a largura fica com as cheias. */
+@media (min-width: 40.01rem) {
+  .kanban-lane[data-empty] {
+    flex: none;
+    width: min-content;
+    min-width: 7.5rem;
+    max-width: 13rem;
+  }
+  .kanban-lane[data-empty] header {
+    flex-wrap: nowrap;
+  }
+  .lane-empty {
+    display: none;
+  }
+}
 .lane-empty {
   padding: 0.35rem 0.15rem;
 }
@@ -163,15 +185,13 @@
   border-top: 1px solid var(--edge);
   padding-top: 0.65rem;
 }
-.work-totals dt,
-.work-history time,
-.work-event small {
+.work-totals dt {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-s);
 }
 .work-totals dd {
   margin: 0.3rem 0 0;
-  font-size: 1.4rem;
+  font-size: var(--text-xl);
   font-weight: 650;
 }
 /* Dia na fábrica, A2-21: os valores da OS ficam abaixo dos totais da etapa, separados deles. */
@@ -180,16 +200,44 @@
   gap: 0.6rem;
   margin-top: 1.25rem;
 }
-.report-form,
+/*
+ * O formulário não gera caixa: a barra do Registrar gruda no pé da tela em relação ao cartão da etapa inteiro, então aparece
+ * já na primeira tela do celular, e não só quando o formulário chega.
+ */
+.report-form {
+  display: contents;
+}
+.report-fields {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  margin-top: 1.15rem;
+}
+.report-form label {
+  margin: 0;
+}
+.report-counts,
 .work-pending {
   display: flex;
   align-items: end;
   flex-wrap: wrap;
   gap: 0.85rem;
-  margin: 1.15rem 0 0.3rem;
 }
-.report-form label {
-  margin: 0;
+.report-counts .field-error {
+  flex-basis: 100%;
+  max-width: none;
+}
+.report-form .field-error {
+  margin: 0.35rem 0 0;
+}
+.work-pending {
+  margin-top: 1.15rem;
+}
+.report-bar {
+  margin-top: 1.15rem;
+}
+.report-bar p {
+  margin-block: 0 0.75rem;
 }
 /* As opções do excedente ficam lado a lado dentro do formulário, que zera a margem dos rótulos. */
 .excess-choice label {
@@ -198,33 +246,10 @@
 /* Cada "Consumo real de {material}" e o "Incluir material da OS" com espaço entre si: sem ele, os rótulos se encostam. */
 .consumption-fields label {
   margin-inline-end: 1.5rem;
-}
-.report-form p {
-  flex-basis: 100%;
+  vertical-align: top;
 }
 .work-amount input {
   width: 8rem;
-}
-.work-event {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: baseline;
-  gap: 0.2rem 1rem;
-  border-top: 1px solid var(--edge);
-  padding: 0.8rem 0;
-}
-.work-event small {
-  grid-column: 1/-1;
-}
-/* O Estornar (ou a marca de estornado) abre a linha seguinte na coluna da data, do tamanho do texto: nenhuma coluna o estica,
-   nem a larga do celular. */
-.work-event > button,
-.work-event > em {
-  grid-column: 1;
-  justify-self: start;
-}
-.work-detail [role="alert"] {
-  color: #ffc5b9;
 }
 /* Início e fim da tarefa: o cartão diz desde quando a etapa está em andamento, com um ponto verde, e quem iniciou embaixo. */
 .card-running {
@@ -232,8 +257,8 @@
   grid-template-columns: auto 1fr;
   align-items: center;
   column-gap: 0.45rem;
-  color: #93e4c1;
-  font-size: 0.84rem;
+  color: var(--success);
+  font-size: var(--text-xs);
 }
 .card-running::before {
   content: "";
@@ -241,7 +266,7 @@
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: #93e4c1;
+  background: var(--success);
 }
 .card-running small {
   grid-column: 2;
@@ -263,13 +288,13 @@
   flex-basis: 100%;
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-s);
 }
 .task-clock[data-running] {
-  border-color: #2f6b55;
+  border-color: var(--success-edge);
 }
 .task-clock[data-running] .order-label {
-  color: #93e4c1;
+  color: var(--success);
 }
 .task-clock div {
   display: grid;
@@ -277,11 +302,11 @@
   margin-right: auto;
 }
 .task-clock strong {
-  font-size: 1.2rem;
+  font-size: var(--text-l);
 }
 .task-clock small {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-s);
 }
 /* O "Quanto tempo levou" fica na linha das peças, como mais um campo, sem o cartão do fieldset. Os campos ficam com espaço
    entre si: o formulário zera a margem dos rótulos e, sem o espaço, o "h" encosta no campo dos minutos (no celular, os dois
@@ -289,6 +314,7 @@
 .typed-time {
   display: flex;
   flex-wrap: wrap;
+  align-items: end;
   column-gap: 1.25rem;
   row-gap: 0.4rem;
   margin: 0;
@@ -299,12 +325,16 @@
 .typed-time legend {
   margin: 0.35rem 0 0.3rem;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-s);
   font-weight: inherit;
 }
 .typed-time p {
   flex-basis: 100%;
-  margin: 0 0 0.3rem;
+  max-width: none;
+}
+/* Horas e minutos com a mesma largura. */
+.typed-time input {
+  width: 5rem;
 }
 .typed-time label {
   margin: 0;
@@ -317,13 +347,14 @@
   justify-content: space-between;
   gap: 0.75rem;
 }
-/* O valor não quebra ("7 h") e o botão tem largura fixa, igual em toda linha. */
+/* O valor não quebra ("7 h"); o botão e o "Estornado" têm a mesma largura e a mesma borda esquerda em toda linha. */
 .worked-cell > span {
   white-space: nowrap;
 }
-.worked-cell > button {
+.worked-cell > :is(button, strong) {
   flex: none;
   min-width: 8.5rem;
+  text-align: left;
   white-space: nowrap;
 }
 /* O editor aberto: o par campo + unidade fica junto e os botões ficam afastados dos campos. */
@@ -336,34 +367,100 @@
 .worked-cell .typed-time span {
   white-space: nowrap;
 }
-.work-event .event-time {
-  grid-column: 1/-1;
-  justify-self: start;
-  margin: 0.3rem 0;
-  color: #93e4c1;
-  font-size: 0.85rem;
-}
 @media (max-width: 40rem) {
-  .kanban-lanes {
-    grid-auto-columns: minmax(12.5rem, 78%);
+  .stage-filter,
+  .kanban-lane:not([data-phone]) {
+    display: none;
   }
-  .kanban-tools label,
+  .stage-picker {
+    display: block;
+  }
+  .kanban-tools label {
+    flex: 1 1 100%;
+  }
   .kanban-tools select {
-    max-width: 100%;
+    width: 100%;
+    max-width: none;
   }
-  .work-event {
-    grid-template-columns: 1fr auto;
+  .kanban-lane {
+    flex: 1 1 100%;
+    min-height: 0;
+    max-height: none;
   }
-  .work-event time {
-    grid-column: 1/-1;
+}
+@media (max-width: 48rem) {
+  /* O alto da etapa em poucas linhas: a peça, a OS e os números, cada um ao lado do nome. */
+  .work-detail .order-summary {
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+  }
+  .work-detail h1 {
+    font-size: var(--text-xl);
+    margin-bottom: 0.2rem;
+  }
+  .work-detail .order-subtitle {
+    gap: 0.2rem 0.75rem;
+    margin-top: 0;
+  }
+  .work-detail .order-subtitle > :last-child {
+    padding: 0;
+    border: 0;
+  }
+  .work-detail .order-lot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.6rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .work-detail .order-lot strong {
+    font-size: var(--text-m);
   }
   .work-totals {
-    gap: 0.6rem;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .work-totals div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1rem;
+    padding-block: 0.35rem;
+  }
+  .work-totals dd {
+    margin: 0;
+    font-size: var(--text-m);
+    text-align: right;
+  }
+  /* O Registrar no pé da tela, com a largura do cartão; a folga do alvo de rolagem deixa o campo focado acima dele. */
+  html:has(.report-bar) {
+    scroll-padding-bottom: 7rem;
+  }
+  .report-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 1rem calc(-1 * clamp(1rem, 2.1vw, 2rem)) calc(-1 * clamp(1rem, 2.1vw, 2rem));
+    padding: 0.75rem clamp(1rem, 2.1vw, 2rem);
+    border-top: 1px solid var(--edge);
+    background: var(--panel);
+  }
+  .report-bar button {
+    width: 100%;
   }
 }
-@media (min-width: 80rem) {
-  .kanban-lanes {
-    grid-auto-columns: minmax(10.8rem, 1fr);
+/* Os controles do apontamento, usados de luva na fábrica. */
+@media (pointer: coarse) {
+  .report-form :is(input:not([type="radio"]), select, button),
+  .task-clock button,
+  .work-pending button {
+    min-height: 3rem;
+  }
+  .work-order-link {
+    min-height: var(--control-height);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -372,10 +469,8 @@
   .kanban-lane,
   .work-card,
   .work-detail section,
-  .report-form,
   .work-amount,
-  .work-pending,
-  .work-event {
+  .work-pending {
     animation: station-panel-in 180ms var(--motion-enter);
   }
   .work-detail p:has(> output),

@@ -33,8 +33,14 @@ test("a nova tentativa apaga a mensagem da anterior enquanto grava: só fica a d
   await send();
   expect(submit).toHaveBeenCalledTimes(2);
   expect(screen.queryByText(/Entrada recusada/)).toBeNull();
+  // O botão corre enquanto grava e mostra o ✓ quando a confirmação chega.
+  const button = screen.getByRole("button", { name: "Registrar entrada" });
+  expect(button.getAttribute("aria-busy")).toBe("true");
+  expect(button.dataset.done).toBe("false");
   await act(async () => saving({}));
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+  expect(button.getAttribute("aria-busy")).toBe("false");
+  expect(button.dataset.done).toBe("true");
 });
 
 /** Revalidação R2CN01: a última ação tira o formulário da tela, e a confirmação dela fica no lugar até a área reabrir. */

@@ -17,9 +17,11 @@ function serve() {
   const reads = vi.fn();
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (path: string) => {
+    vi.fn(async (path: string, init?: RequestInit) => {
       if (path === "/api/me/context") return new Response(JSON.stringify({ accountId: "a", units: [plant] }));
       if (path.endsWith("/catalog/category")) reads();
+      if (init?.method === "POST")
+        return new Response(JSON.stringify({ id: "novo", value: JSON.parse(String(init.body)) }));
       return new Response("[]");
     }),
   );
@@ -34,15 +36,14 @@ const click = async (name: string) => {
 
 async function openEngineering() {
   render(<AppShell token={async () => "jwt"} logout={() => {}} />);
-  await screen.findByRole("button", { name: "Engenharia" });
-  await click("Engenharia");
+  await screen.findByRole("button", { name: "Novo produto" });
 }
 
 test("clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado", async () => {
   const reads = serve();
   await openEngineering();
   await waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
-  await click("Novo");
+  await click("Novo produto");
   expect(screen.getByRole("heading", { name: "Cadastros" })).toBeTruthy();
   await click("Engenharia");
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -53,7 +54,7 @@ test("clicar de novo na aba aberta recarrega a tela sem perguntar quando nada fo
 test("com um cadastro alterado e não salvo, pergunta antes de recarregar e descarta só na confirmação", async () => {
   const reads = serve();
   await openEngineering();
-  await click("Novo");
+  await click("Novo produto");
   fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
   await click("Engenharia");
   expect(screen.getByRole("dialog", { name: "Recarregar a tela?" })).toBeTruthy();
@@ -69,7 +70,7 @@ test("com um cadastro alterado e não salvo, pergunta antes de recarregar e desc
 test("com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação", async () => {
   serve();
   await openEngineering();
-  await click("Novo");
+  await click("Novo produto");
   fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
   await click("Equipe");
   expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
@@ -88,12 +89,12 @@ test("com um cadastro alterado e não salvo, pergunta antes de trocar de aba e s
 test("formulário enviado ou fechado não conta como alteração pendente", async () => {
   serve();
   await openEngineering();
-  await click("Novo");
+  await click("Novo produto");
   fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
   await click("Cancelar cadastro");
   await click("Engenharia");
   expect(screen.queryByRole("dialog")).toBeNull();
-  await click("Novo");
+  await click("Novo produto");
   fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-2" } });
   await act(async () => {
     fireEvent.submit(screen.getByLabelText("Código").closest("form") as HTMLFormElement);

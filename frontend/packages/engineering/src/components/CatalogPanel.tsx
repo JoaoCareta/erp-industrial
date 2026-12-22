@@ -16,11 +16,16 @@ import {
   type Kind,
   type PhotoChange,
 } from "../domain/catalog";
-import { ActiveCheckbox, CodeInput, ReferenceSelects, SaveFeedback, TextInput, useSaveFeedback } from "./CatalogFields";
+import { ActiveCheckbox, ReferenceSelects } from "./CatalogFields";
 import { ItemPhotoField } from "./ItemPhotoField";
 import { useMaterialPrice } from "./MaterialPriceField";
 import { CatalogList } from "./CatalogList";
-import { RemoveItem } from "./RemoveItem";
+import { PanelActions } from "./PanelActions";
+import { SaveFeedback, useSaveFeedback } from "./saveFeedback";
+import { CodeInput, TextInput } from "./TextInput";
+
+/** O cadastro aceito, já com o preço: o tipo escolhido, se é novo e o texto da confirmação. */
+export type Saved = { item: Item; kind: FormKind; created: boolean; text: string };
 
 type Props = {
   all: Catalog;
@@ -29,6 +34,8 @@ type Props = {
   save: (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => Promise<Item>;
   /** Exclui de vez um cadastro sem uso; o servidor recusa o que já está em ficha, estoque ou outro registro. */
   remove: (kind: Kind, id: string) => Promise<void>;
+  /** Depois do cadastro aceito por inteiro. Se quem abriu fechar o painel aqui, a confirmação aparece lá. */
+  saved?: (saved: Saved) => void;
   close: () => void;
 };
 
@@ -47,8 +54,14 @@ function KindSelect({ kind, choose }: Readonly<{ kind: FormKind; choose: (next: 
   );
 }
 
+/** Leva a tela ao alto do painel, com o foco no primeiro [field] dele. */
+function showPanel(panel: HTMLElement | null, field: "select" | "input") {
+  panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+  panel?.querySelector(field)?.focus({ preventScroll: true });
+}
+
 /** Cadastros de categorias, unidades, matérias-primas, subprodutos, produtos e peças. */
-export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly<Props>) {
+export function CatalogPanel({ all, initialKind, save, remove, saved, close }: Readonly<Props>) {
   const canEdit = usePermission("engineering.edit");
   const [kind, setKind] = useState<FormKind>(initialKind);
   const [value, setValue] = useState<ItemValue>(blankValue);
@@ -63,11 +76,8 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
   const unitCode = all.unit.find((u) => u.id === value.unitId)?.value.code;
   const price = useMaterialPrice(kind, unitCode, editing);
   const panel = useRef<HTMLElement>(null);
-  // Aberto por um botão longe do topo (Cadastrar peça na composição), o painel vem até quem clicou.
-  useEffect(() => {
-    panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    panel.current?.querySelector("select")?.focus({ preventScroll: true });
-  }, []);
+  // Aberto por um botão longe do topo (Cadastrar peça na composição), a tela vai até o painel.
+  useEffect(() => showPanel(panel.current, "select"), []);
   /** Esquece o que era do item anterior: foto escolhida, preço digitado e a mensagem do último envio. */
   const forget = () => {
     clear();
@@ -81,13 +91,11 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
     setId("");
     setQuery("");
   };
-  const items = itemsOf(all, kind);
   const removeEditing = (item: Item) =>
     send(remove(stored, item.id), "Cadastro excluído: " + item.value.code + " · " + item.value.name, reset);
   return (
     <section className="catalog-panel" ref={panel}>
       <h2>Cadastros</h2>
-      <button onClick={close}>Fechar cadastros</button>
       <form
         onChange={clear}
         onSubmit={(e) => {
@@ -95,11 +103,14 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
           const classified = withClassification(kind, value);
           const done = (editing ? "Alterações salvas: " : "Cadastro salvo: ") + value.code + " · " + value.name;
           const body = photo === undefined ? classified : { ...classified, photo };
-          const saved = price.check().then(() => save(stored, id, body));
+          const recorded = price.check().then(() => save(stored, id, body));
           send(
-            saved.then((item) => price.save(item, reset)),
-            (note) => done + note,
-            reset,
+            recorded.then(async (item) => ({ item, note: await price.save(item, reset) })),
+            ({ note }) => done + note,
+            (text, { item }) => {
+              reset();
+              saved?.({ item, kind, created: !editing, text });
+            },
           );
         }}
       >
@@ -139,26 +150,25 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
             {editing && (
               <p className="catalog-editing">
                 <output>
-                  Editando {editing.value.code} · {editing.value.name}. Para cadastrar um item novo, use Limpar campos.
+                  Editando {editing.value.code} · {editing.value.name}.
                 </output>
               </p>
             )}
-            <button type="submit" disabled={saving}>
-              {editing ? "Salvar alterações" : "Salvar cadastro"}
-            </button>
-            <button type="button" onClick={reset}>
-              Limpar campos
-            </button>
-            <button type="button" onClick={close}>
-              Cancelar cadastro
-            </button>
-            {editing && <RemoveItem item={editing} kind={kind} disabled={saving} remove={removeEditing} />}
+            <PanelActions
+              item={editing}
+              kind={kind}
+              disabled={saving}
+              remove={removeEditing}
+              reset={reset}
+              close={close}
+            />
             <SaveFeedback feedback={feedback} />
           </>
         )}
       </form>
       <CatalogList
-        items={items}
+        items={itemsOf(all, kind)}
+        units={stored === "material" ? all.unit : undefined}
         label={formLabels[kind]}
         selected={id}
         query={query}
@@ -167,6 +177,8 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
           forget();
           setId(i.id);
           setValue(i.value);
+          // O item clicado no fim da lista abre no formulário, que fica no alto.
+          showPanel(panel.current, "input");
         }}
       />
     </section>

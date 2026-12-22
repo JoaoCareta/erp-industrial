@@ -369,4 +369,11 @@ class StockDomainTest {
         assertNull(StockValue.of(q("3"), PriceInUse.CALCULATED))
         assertNull(StockValue.of(q("3"), null))
     }
+
+    /** Auditoria de UI: a lista mostra o saldo de cada material, e o que nunca foi lançado não se confunde com o saldo zerado. */
+    @Test fun theListedTotalsSeparateNeverCountedFromZero() {
+        assertEquals(q("7.5"), MaterialTotals(q("10"), q("2.5"), opened = true).available)
+        assertEquals(q("-3"), MaterialTotals(q("0"), q("3"), opened = false).available)
+        assertEquals(MaterialTotals(q("0"), q("0"), opened = false), MaterialTotals.UNMOVED)
+    }
 }

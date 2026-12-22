@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
 import { PriceSimulation } from "../packages/costs/src";
@@ -13,7 +13,7 @@ import { SalesPage } from "../packages/sales/src";
 import { ApiError } from "../packages/shared/src/api/http";
 import { EntryForm } from "../packages/shared/src/ui/EntryForm";
 import { renderWithPlant } from "./support/renderWithPlant";
-import { emptyStatement, withoutPartners } from "./support/withoutPartners";
+import { emptyStatement, OPEN_LOTS_PATH, withoutPartners } from "./support/withoutPartners";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
 import { fortnightItem, fortnightView } from "./support/fortnight";
@@ -85,10 +85,11 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
   await field("Data inicial", "2026-11-26");
   await field("Data final", "2026-11-28");
   await screen.findByText(/Custo médio: R\$ 14,00/);
-  await send("Confirmar estorno");
+  fireEvent.click(screen.getByRole("button", { name: "Estornar" }));
+  await send("Estornar compra");
   await waitFor(() => expect(m.fn).toHaveBeenCalledWith("purchases/p1/reversal", "PUT"));
   await field("Pesquisar fornecedor", "outra");
-  await waitFor(() => expect(screen.queryByText(/· Serraria/)).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("row", { name: /Serraria/ })).toBeNull());
   expect(m.fn).toHaveBeenCalledWith(
     "purchases?materialId=mdf&supplier=outra&from=2026-11-26&until=2026-11-28",
     "GET",
@@ -117,7 +118,7 @@ test("a origem de um estorno no painel abre a compra correspondente", async () =
         },
   );
   const view = show(<PurchasesPage purchaseId="invoice" />, m.fn);
-  await screen.findByText(/Serraria.*Estornada/);
+  await screen.findByRole("row", { name: /Serraria.*Estornada/ });
   expect(screen.queryByText(/Outro fornecedor/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
   expect(view.navigate).toHaveBeenCalledWith({ page: "purchases" });
@@ -161,7 +162,7 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
         ? [{ contractUnit: "piece", lots: 2, planned: 200, delivered: 120, pending: 40, lost: 0 }]
         : p.startsWith("outsourcing?q=")
           ? page([])
-          : p === "outsourcing"
+          : p === OPEN_LOTS_PATH
             ? page([s, { ...s, id: "done" }])
             : s,
   );
@@ -169,6 +170,7 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   expect(
     await screen.findByText(/Peças da OS sem vínculo com o cadastro não vão a terceiros: OS-0007 · Eixo/),
   ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Nova remessa" }));
   expect(screen.queryByRole("option", { name: /Eixo/ })).toBeNull();
   // R1-07: a remessa por peça escolhe a etapa que o terceiro faz.
   expect(screen.getByRole("option", { name: "OS-0007 · Kit · Roda · Pintura por peça" })).toBeTruthy();
@@ -236,7 +238,7 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
   );
   show(<OutsourcingPage lotId="kit" />, withoutPartners(m.fn), ["outsourcing.write"]);
   expect(await screen.findByText("95% concluído")).toBeTruthy();
-  expect(screen.getByText("Semana ISO do envio · 53/2020")).toBeTruthy();
+  expect(screen.getByText(/Envio em 03\/01\/2021 · Semana 53 de 2020/)).toBeTruthy();
   expect(screen.getByText(/liberação aguarda/i)).toBeTruthy();
   await field("Data do complemento", "2026-11-30");
   await field("Quantidade de reposição", "5");
@@ -244,10 +246,10 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
   await send("Registrar complemento");
   await sent(m.fn, "kit/supplements/", { date: "2026-11-30", quantity: 5, note: "Reposição" });
   expect(await screen.findByText("Complemento do lote 104 registrado.")).toBeTruthy();
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Detalhe do lote" }));
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Lote 104 · Vila" }));
   fireEvent.click(await screen.findByRole("button", { name: /Lote 103/ }));
   expect(await screen.findByText(/R\$ 200,00 liberados/)).toBeTruthy();
-  expect(screen.getByText("Semana ISO do envio · 1/2025")).toBeTruthy();
+  expect(screen.getByText(/Semana 1 de 2025/)).toBeTruthy();
   expect(screen.getByText(/Substituição de avarias/)).toBeTruthy();
   await field("OS e serviço", "os|kit");
   fireEvent.change(await screen.findByLabelText("Terceiro", { selector: "input" }), { target: { value: "Oficina" } });
@@ -467,6 +469,8 @@ test("consulta de montagem recupera as OS e permite conferir uma separação can
   fireEvent.click(screen.getByRole("button", { name: "Abrir conferências da OS" }));
   expect(open).toHaveBeenCalledWith({ page: "order", orderId: "os" });
 });
+/** O texto do elemento com o espaço comum no lugar do que prende o "R$" ao número. */
+const spaced = (element: Element) => element.textContent?.replaceAll("\u00a0", " ");
 test("custos exigem taxas por etapa e identificam material sem compra", async () => {
   let fail = true;
   const fn = vi.fn(async (p: string) =>
@@ -499,20 +503,34 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   await screen.findByRole("alert");
   fail = false;
   await send("Calcular custo");
-  await screen.findByText(/MDF · 1 PL × sem custo = pendente/);
-  expect(screen.getByText("R$ 6,40", { exact: true })).toBeTruthy();
+  await screen.findByText("R$ 6,40", { exact: true });
+  const line = (name: string) => {
+    const cells = within(screen.getByRole("table", { name: "Como o custo foi calculado" }));
+    const row = checkNotNull(cells.getByRole("cell", { name }).closest("tr"), name);
+    return within(row)
+      .getAllByRole("cell")
+      .slice(1)
+      .map((cell) => spaced(cell));
+  };
+  expect(line("MDF")).toEqual(["1 PL", "Sem custo", "Pendente"]);
   // O servidor manda o preço por unidade já em centavos; o total usa o preço exato (8 × 0,045 = 0,36).
-  expect(screen.getByText(/Parafuso · 8 un × R\$ 0,05 = R\$ 0,36/)).toBeTruthy();
-  expect(screen.getByText(/Cola · 1 un × R\$ 0,04 = R\$ 0,04/)).toBeTruthy();
+  expect(line("Parafuso")).toEqual(["8 un", "R$ 0,05", "R$ 0,36"]);
+  expect(line("Cola")).toEqual(["1 un", "R$ 0,04", "R$ 0,04"]);
   expect(screen.getByRole("status").textContent).toBe(
     "Valor parcial, sem MDF: esses materiais não têm compra registrada nem preço digitado. Lance uma compra ou informe o preço por unidade em Compras.",
   );
-  expect(screen.getByText(/Corte · 6 min × R\$ 60,00\/h ÷ 60 = R\$ 6,00/)).toBeTruthy();
-  expect(screen.getByText(/Materiais: pendente · Mão de obra: R\$ 6,00/)).toBeTruthy();
+  expect(line("Corte")).toEqual(["6 min", "R$ 60,00/h", "R$ 6,00"]);
   // Revalidação R3AN04: a memória do custo quebra o nome longo sem espaço dentro da caixa (regra em costs.css).
-  expect(screen.getByText("Custo direto por unidade").closest("section")?.className).toBe("quote-memory");
+  const summary = checkNotNull(screen.getByText("Custo direto por unidade").closest("section"), "resumo");
+  expect(summary.className).toBe("quote-memory");
+  expect([...summary.querySelectorAll(".price-row")].map(spaced)).toEqual([
+    "MateriaisPendente",
+    "Mão de obraR$ 6,00",
+    "Serviço externoR$ 0,00",
+  ]);
+  // O custo antigo sai na hora: a tela nunca mostra um valor que não bate com os campos.
   await field("Custo dos materiais", "last");
-  expect(screen.queryByText("Custo direto por unidade")).toBeNull();
+  expect(screen.queryByText("R$ 6,40", { exact: true })).toBeNull();
 });
 test("o subproduto com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta", async () => {
   const fn = vi.fn(async (p: string) =>
@@ -554,9 +572,20 @@ test("o subproduto com ficha publicada entra pelo custo calculado; o indetermina
   await field("Produto e versão", "toy|1");
   await field("R$/hora em Corte", "60");
   await send("Calcular custo");
-  await screen.findByText(/Placa branca pintada · 0,5 PL × R\$ 49,10 \(custo calculado\) = R\$ 24,55/);
-  expect(screen.getByText(/Placa preta pintada · 1 PL × sem custo \(custo calculado\) = pendente/)).toBeTruthy();
-  expect(screen.getByText(/Caixa · 1 CX × R\$ 2,00 = R\$ 2,00/)).toBeTruthy();
+  const table = await screen.findByRole("table", { name: "Como o custo foi calculado" });
+  const rows = within(table)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => spaced(cell)),
+    );
+  expect(rows.slice(0, 3)).toEqual([
+    ["Placa branca pintadacusto calculado da ficha", "0,5 PL", "R$ 49,10", "R$ 24,55"],
+    ["Placa preta pintadacusto calculado da ficha", "1 PL", "Sem custo", "Pendente"],
+    ["Caixa", "1 CX", "R$ 2,00", "R$ 2,00"],
+  ]);
   expect(screen.getByRole("status").textContent).toBe(
     "Valor parcial, sem o custo calculado de Placa preta pintada. Custo indeterminado: falta o R$/hora de Pintura.",
   );
@@ -583,7 +612,7 @@ test("painel filtra datas, abre origem e só exibe áreas autorizadas", async ()
         ],
   );
   const { navigate: open } = show(<ShiftDashboard />, m.fn, ["production.read", "planning.read"]);
-  await screen.findByText(/Produtos conferidos líquidos · 30/);
+  await screen.findByText("Produtos conferidos líquidos ·", { exact: false, selector: "summary" });
   fireEvent.click(screen.getByRole("button", { name: "Abrir OS", hidden: true }));
   expect(open).toHaveBeenCalledWith({ page: "order", orderId: "os" });
   fireEvent.click(await screen.findByRole("button", { name: "Kit · V1" }));
@@ -595,7 +624,7 @@ test("painel filtra datas, abre origem e só exibe áreas autorizadas", async ()
   await screen.findByText("O período máximo é de 1 ano.");
   await field("Início do período", "2026-01-01");
   await field("Fim do período", "2026-11-27");
-  await screen.findByText(/Produtos conferidos líquidos · 30/);
+  await screen.findByText("Produtos conferidos líquidos ·", { exact: false, selector: "summary" });
 });
 test("correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa", async () => {
   const m = mock((p) =>
@@ -678,7 +707,7 @@ test("a recontagem refeita com a divergência aberta diz o efeito antes de confi
           ]),
   );
   show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
-  expect(await screen.findByText(/· Refeita: Eram 12/)).toBeTruthy();
+  expect(await screen.findByRole("cell", { name: "Refeita: Eram 12" })).toBeTruthy();
   await field("Conferência original", "rec|0");
   await field("Quantidade recontada", "12");
   const close =
@@ -779,10 +808,12 @@ test("conferências do intermediário mostram data, conferente e quantidades, se
   const output = { materialId: "mdf", materialCode: "MDF", materialName: "Placa", unitId: "un", unitCode: "PL" };
   show(<IntermediateReceipt orderId="os" output={output} canReceive={false} refresh={() => {}} />, m.fn);
   // Revalidação RCN03: a quantidade com a unidade do intermediário e o singular com 1.
-  const line = (await screen.findByText(/58 PL aprovadas/)).closest("li");
-  expect(line?.textContent).toBe("27/11/2026, 09:30 · Ana · 58 PL aprovadas · 2 perdidas");
-  const one = (await screen.findByText(/1 PL aprovada /)).closest("li");
-  expect(one?.textContent).toBe("27/11/2026, 10:30 · Bia · 1 PL aprovada · 1 perdida");
+  const table = await screen.findByRole("table", { name: "Conferências registradas" });
+  const rows = within(table).getAllByRole("row");
+  expect(rows.slice(1).map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent))).toEqual([
+    ["27/11/2026, 09:30", "Ana", "58 PL", "2"],
+    ["27/11/2026, 10:30", "Bia", "1 PL", "1"],
+  ]);
   expect(screen.queryByText(/c3f2a/)).toBeNull();
 });
 test("lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva", async () => {
@@ -817,21 +848,7 @@ test("lançamento retoma a mesma chave após perder resposta e descarta rejeiç�
   expect(submit.mock.calls[0]).toEqual(submit.mock.calls[1]);
   expect(sessionStorage.getItem(storageKey)).toBeNull();
 });
-test("só o administrador corrige o inventário inicial de kits, com motivo", async () => {
-  const m = mock((p) => (p === "sales/products" ? [{ ...product, balance }] : page([])));
-  show(<SalesPage />, m.fn, ["stock.write"]);
-  expect(await screen.findByText("Inventário inicial de acabados")).toBeTruthy();
-  expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
-  cleanup();
-  show(<SalesPage />, m.fn, ["stock.write", "admin.open"]);
-  fireEvent.click(await screen.findByText("Corrigir inventário inicial"));
-  await field("Produto da correção", "toy");
-  await field("Saldo inicial correto", "10");
-  await field("Motivo da correção", "Digitação");
-  await send("Corrigir inventário");
-  await sent(m.fn, "sales/products/toy/opening/correction", { quantity: 10, reason: "Digitação" });
-});
-test("vendas abre inventário inicial e filtra o histórico", async () => {
+test("vendas filtra o histórico; o inventário inicial de acabados fica em Estoque", async () => {
   const m = mock((p) =>
     p === "sales/products"
       ? [{ ...product, balance }]
@@ -853,13 +870,10 @@ test("vendas abre inventário inicial e filtra o histórico", async () => {
           },
   );
   show(<SalesPage />, m.fn, ["stock.write"]);
-  await field("Produto do inventário", "toy");
-  await field("Saldo inicial", "12");
-  await send("Registrar inventário");
-  await sent(m.fn, "sales/products/toy/opening/", { quantity: 12 });
-  expect(await screen.findByText(/· Loja/)).toBeTruthy();
+  expect(await screen.findByRole("row", { name: /Loja/ })).toBeTruthy();
+  expect(screen.queryByText(/inventário/i)).toBeNull();
   await field("Filtrar por produto, canal ou data", "Inexistente");
-  await waitFor(() => expect(screen.queryByText(/· Loja/)).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("row", { name: /Loja/ })).toBeNull());
   expect(m.fn).toHaveBeenCalledWith("sales?q=Inexistente", "GET", undefined, expect.anything());
 });
 
@@ -952,7 +966,9 @@ test("planejamento exige OS para simular e mostra a quinzena antes da ficha e da
                 parts: [{ partId: "r", name: "Roda", perKit: 2, ready: 12, reserved: 0, free: 12, kits: 5 }],
               },
   );
-  show(<PlanningPage sheet={sheet} />, m.fn, ["planning.write", "stock.read"]);
+  show(<PlanningPage />, m.fn, ["planning.write", "stock.read"]);
+  await screen.findByRole("option", { name: "Kit · V1" });
+  await field("Ficha publicada", "toy|1");
   const simulate = await screen.findByRole("button", { name: "Simular separação" });
   expect(simulate).toHaveProperty("disabled", true);
   expect(screen.getByText("Selecione uma OS para simular a separação.")).toBeTruthy();
@@ -1030,7 +1046,7 @@ test("a divergência conciliada confirma depois que o formulário sai da tela", 
   show(<KitRecount orderId="os" refresh={() => {}} />, fn);
   await field("Movimento que regularizou o saldo", "Entrada extra");
   await send("Conciliar divergência");
-  expect(await screen.findByText(/· Aplicada/)).toBeTruthy();
+  expect(await screen.findByRole("cell", { name: "Aplicada" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Conciliar divergência", hidden: true })).toBeNull();
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
 });

@@ -1,48 +1,82 @@
-/* As datas e as tabelas são as do Painel (.shift-*); as de manutenção têm texto, alinhado à esquerda. */
-.productivity > :is(p, details) {
+/* As datas e as tabelas são as do Painel (.shift-*). */
+.productivity-view:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.productivity-view > * + :is(h2, .productivity-list) {
+  margin-block-start: calc(var(--section-gap) - 1rem);
+}
+.productivity-view > p,
+.productivity-view > h2 {
+  margin-block-end: 0;
+}
+.productivity .tabs {
+  margin-block-end: 0;
+}
+.productivity-view > .productivity-notice {
   margin: 0;
 }
+.productivity-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  color: var(--warning);
+}
+/* As ações no alto, lado a lado; a aberta usa a linha inteira. */
+.productivity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+}
+.productivity-actions:empty {
+  display: none;
+}
+.productivity-actions > details[open] {
+  flex-basis: 100%;
+}
+/* No cadastro, o amarelo é só do primeiro formulário; a preventiva e as edições ficam neutras. */
+.productivity-registry :is(form + form, li form) > button[type="submit"]:not([value="save"], .danger) {
+  color: var(--text);
+  border-color: var(--control-edge);
+  background: var(--field);
+}
+.productivity-registry :is(form + form, li form) > button[type="submit"]:not([value="save"], .danger):hover:enabled {
+  border-color: var(--link);
+  background: var(--hover);
+}
+/* O botão que abre o formulário já diz o título dele. */
+.productivity-record legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .productivity [data-label="Produtividade"] {
-  font-size: 1.1rem;
+  font-size: var(--text-l);
   font-weight: 700;
 }
 .productivity .shift-table td {
   vertical-align: top;
 }
-.productivity-list .shift-table :is(td, th) {
-  text-align: left;
+.productivity .shift-table td small {
+  color: var(--muted);
 }
-.productivity-list > h3 {
+.productivity-list > :is(h2, h3) {
   margin-block-end: 0.5rem;
   scroll-margin-top: 1rem;
 }
-.productivity-list .late {
-  color: #ffb7af;
-}
 /* O botão da linha é um link na altura do texto. */
-.productivity .shift-table button {
+.productivity .shift-table button:not(.danger) {
   min-height: 0;
   padding: 0;
 }
 /* A linha da pessoa aberta fica marcada, como a peça aberta no Estoque: dois homônimos têm o mesmo título na lista. */
 .productivity tr:has(button[aria-expanded="true"]) {
   background: var(--panel);
-}
-/* O nome sem espaço quebra na coluna dele, em vez de espremer as outras. */
-.productivity
-  .shift-table
-  td:is(
-    [data-label="Setor"],
-    [data-label="Funcionário"],
-    [data-label="Máquina"],
-    [data-label="Preventiva"],
-    [data-label="Serviço"],
-    [data-label="Peça"],
-    [data-label="Etapa"],
-    [data-label="O que foi feito"]
-  ) {
-  overflow-wrap: anywhere;
-  min-width: 7rem;
 }
 /* O botão fica ao lado do último campo, na mesma linha dele. */
 .productivity .entry-form {
@@ -59,24 +93,30 @@
   margin: 0;
 }
 /* O nome comprido de uma máquina não toma a linha dos outros campos. */
-.productivity .entry-form label:has(> select) {
+.productivity .entry-form .entry-field:has(select) {
   max-width: min(100%, 24rem);
 }
 .productivity .entry-form label {
   margin: 0;
 }
-/* O campo de data é mais alto que os outros: com a mesma altura, os rótulos ficam na mesma linha. */
-.productivity .entry-form :is(input, select) {
-  min-height: 2.75rem;
+/* A recusa sob um campo cresce para baixo: os vizinhos e o botão continuam na linha dos campos. */
+.productivity .entry-form:has(.field-error) {
+  align-items: flex-start;
 }
-.productivity .entry-form label:has(> [name="note"]) {
+.productivity .entry-form:has(.field-error) > button {
+  margin-block-start: 1.65rem;
+}
+.productivity .entry-form .field-error {
+  margin: 0.35rem 0 0;
+}
+.productivity .entry-form .entry-field:has([name="note"]) {
   flex: 0 1 28rem;
   min-width: 0;
 }
-.productivity .entry-form input[name="note"] {
+.productivity .entry-form :is(select, input[name="note"]) {
   width: 100%;
 }
-.productivity > details > p {
+.productivity-actions > details > p {
   margin-block: 0 0.75rem;
 }
 .productivity-machines,
@@ -90,11 +130,20 @@
 .productivity-machines li {
   margin-block: 0.5rem;
 }
+/* Editar e Excluir começam no mesmo ponto na máquina e na preventiva, que tem o recuo a menos. */
 .productivity-machines .row > span {
+  flex: 0 0 min(28rem, 100%);
   overflow-wrap: anywhere;
+}
+.productivity-machines ul .row > span {
+  flex-basis: min(26.5rem, 100%);
 }
 .productivity .productivity-machines button {
   margin: 0;
+}
+/* "Editar" vira "Cancelar" na linha aberta: com a mesma largura, o Excluir não sai do lugar. */
+.productivity-machines .row > button {
+  min-width: 7rem;
 }
 .productivity-machines .entry-form {
   margin-block-start: 0.5rem;
@@ -107,5 +156,19 @@
   }
   .productivity [data-label="Funcionário"] button {
     text-align: right;
+  }
+}
+@media (pointer: coarse) {
+  .productivity .shift-table button:not(.danger) {
+    min-height: 44px;
+  }
+}
+/* O texto comprido que desce de linha no cartão continua à direita, como os outros valores. */
+@media (max-width: 34rem) {
+  .productivity .shift-table td {
+    justify-content: flex-end;
+  }
+  .productivity .shift-table td::before {
+    margin-inline-end: auto;
   }
 }

@@ -3,14 +3,15 @@ import { orderNumber } from "@erp/production";
 import { displayInteger, displayQuantity } from "@erp/shared/format/quantity";
 import { routes, stageFilter, stageLabel } from "@erp/shared/navigation/routes";
 import { useNavigate, usePlantSession } from "@erp/shared/session/PlantSession";
+import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { dashboardAccess } from "../domain/access";
 import { plural } from "../domain/indicators";
-import { AssemblyProduct, type AssemblyCapacity } from "./AssemblyProduct";
+import type { AssemblyCapacity } from "../domain/capacity";
+import { mergeStages, type Stage } from "../domain/stages";
+import { AssemblyList } from "./AssemblyList";
 import { SnapshotBlock } from "./SnapshotBlock";
 
-/** `product`: coluna do roteiro do produto, depois das colunas das peças. */
-type Stage = { stage: string | null; product?: boolean; cardCount: number; quantity: string };
 type StockAlert = { materialId: string; name: string; unitCode: string; free: string; orderNumber: number | null };
 type Lot = { shipmentId: string; lotNumber: number; orderNumber: number; quantity: number; pending: number };
 type Service = { partner: string; unit: string; openLots: number; pending: number; lots: Lot[] };
@@ -28,10 +29,21 @@ function StockAlerts({ rows }: Readonly<{ rows: StockAlert[] }>) {
             {a.name}
           </button>,
           a.orderNumber === null ? "—" : orderNumber(a.orderNumber),
-          displayQuantity(a.free.replace(/^-/, ""), a.unitCode),
+          <LiveValue key="short">{displayQuantity(a.free.replace(/^-/, ""), a.unitCode)}</LiveValue>,
         ],
       }))}
     />
+  );
+}
+
+/** O saldo negativo da etapa tem cor de falta e diz por quê; o nome da etapa abre os cartões dela no Kanban. */
+function StageQuantity({ quantity }: Readonly<{ quantity: string }>) {
+  if (!quantity.startsWith("-")) return <LiveValue>{displayInteger(quantity)}</LiveValue>;
+  return (
+    <span className="is-short">
+      <LiveValue>{displayInteger(quantity)}</LiveValue>
+      <small>apontado além do disponível</small>
+    </span>
   );
 }
 
@@ -40,14 +52,14 @@ function Stages({ rows }: Readonly<{ rows: Stage[] }>) {
   return (
     <DataTable
       columns={["Etapa", "Cartões", "Peças"]}
-      rows={rows.map((s) => ({
+      rows={mergeStages(rows).map((s) => ({
         id: JSON.stringify([s.stage, !!s.product]),
         cells: [
           <button key="stage" onClick={() => navigate(routes.kanban({ stage: stageFilter(s.stage, s.product) }))}>
             {s.stage === null ? "Concluídas" : stageLabel(s.stage, s.product)}
           </button>,
-          s.cardCount,
-          displayInteger(s.quantity),
+          <LiveValue key="cards">{String(s.cardCount)}</LiveValue>,
+          <StageQuantity key="quantity" quantity={s.quantity} />,
         ],
       }))}
     />
@@ -77,34 +89,48 @@ function Services({ rows }: Readonly<{ rows: Service[] }>) {
               ))}
             </ul>
           </details>,
-          r.openLots,
-          plural(r.pending, r.unit),
+          <LiveValue key="lots">{String(r.openLots)}</LiveValue>,
+          <LiveValue key="pending">{plural(r.pending, r.unit)}</LiveValue>,
         ],
       }))}
     />
   );
 }
 
+type Props = { refresh: number; onRead: (asOf: string) => void };
+
 /** Situação atual da fábrica; cada bloco aparece só com as leituras que ele exige. */
-export function CurrentSituation({ refresh }: Readonly<{ refresh: number }>) {
+export function CurrentSituation(props: Readonly<Props>) {
   const { plant } = usePlantSession();
   const can = dashboardAccess(plant).canRead;
   return (
     <div className="shift-grid">
-      {can("stock.read") && (
-        <SnapshotBlock<StockAlert>
-          refresh={refresh}
-          title="Estoque negativo"
-          source="stock-alerts"
-          empty="0 materiais com estoque negativo."
-          quiet
-        >
-          {(rows) => <StockAlerts rows={rows} />}
-        </SnapshotBlock>
-      )}
+      <div className="shift-stack">
+        {can("stock.read") && (
+          <SnapshotBlock<StockAlert>
+            {...props}
+            title="Estoque negativo"
+            source="stock-alerts"
+            empty="0 materiais com estoque negativo."
+            quiet
+          >
+            {(rows) => <StockAlerts rows={rows} />}
+          </SnapshotBlock>
+        )}
+        {can("outsourcing.read") && (
+          <SnapshotBlock<Service>
+            {...props}
+            title="Serviços de terceiros"
+            source="outsourcing"
+            empty="0 lotes em aberto."
+          >
+            {(rows) => <Services rows={rows} />}
+          </SnapshotBlock>
+        )}
+      </div>
       {can("production.read") && (
         <SnapshotBlock<Stage>
-          refresh={refresh}
+          {...props}
           title="Produção por etapa"
           source="stages"
           empty="0 etapas com ordens liberadas."
@@ -114,29 +140,12 @@ export function CurrentSituation({ refresh }: Readonly<{ refresh: number }>) {
       )}
       {can("planning.read") && (
         <SnapshotBlock<AssemblyCapacity>
-          refresh={refresh}
+          {...props}
           title="Capacidade de montagem"
           source="assembly"
           empty="0 fichas de montagem."
         >
-          {(rows) => (
-            <>
-              {rows.map((row) => (
-                <AssemblyProduct key={row.productId + "|" + row.version} row={row} />
-              ))}
-              <p className="shift-note">Cada capacidade considera o uso do estoque livre pelo produto selecionado.</p>
-            </>
-          )}
-        </SnapshotBlock>
-      )}
-      {can("outsourcing.read") && (
-        <SnapshotBlock<Service>
-          refresh={refresh}
-          title="Serviços de terceiros"
-          source="outsourcing"
-          empty="0 lotes em aberto."
-        >
-          {(rows) => <Services rows={rows} />}
+          {(rows) => <AssemblyList rows={rows} />}
         </SnapshotBlock>
       )}
     </div>

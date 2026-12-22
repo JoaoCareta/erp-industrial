@@ -281,4 +281,12 @@ class PurchasingRulesTest {
         val longer = assertThrows<DomainError.Invalid> { PurchasePeriod.summary(early.minusDays(1), LocalDate.parse("2026-01-10"), clock) }
         assertEquals("O período máximo é de 1 ano", longer.message)
     }
+
+    /** Auditoria de UI: o histórico filtra as compras que valem ou as estornadas; outra situação é recusada. */
+    @Test fun theHistoryStateIsValidOrReversed() {
+        assertEquals(listOf(PurchaseState.VALID, PurchaseState.REVERSED), listOf("valid", "reversed").map(PurchaseState::parse))
+        assertEquals(listOf("valid", "reversed"), PurchaseState.entries.map { "$it" })
+        val unknown = assertThrows<DomainError.Invalid> { PurchaseState.parse("all") }
+        assertEquals("Situação da compra inválida", unknown.message)
+    }
 }

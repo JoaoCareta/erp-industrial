@@ -17,44 +17,6 @@ export const available = (count: number, disputed = 0) =>
   ".";
 
 /**
- * O inventário inicial é lançado uma vez por produto, mesmo com 0 kits ([opened] vem do servidor, não do saldo); o que já
- * foi registrado só se corrige pela administração (Terceiro dia, Q1-06).
- */
-export const openingTaken =
-  (openings: Map<string, { opened: boolean; opening: number }>): Check =>
-  (values) => {
-    const taken = openings.get(values.productId);
-    return taken?.opened
-      ? {
-          name: "productId",
-          text:
-            "O inventário inicial deste produto já foi registrado (" +
-            kits(taken.opening) +
-            "); a correção é com a administração.",
-        }
-      : null;
-  };
-
-/** Os saldos de kits que a correção do inventário inicial confere; `disputed` são os kits retidos por recontagem. */
-type KitCounts = { opening: number; physical: number; reserved: number; disputed: number };
-
-/** O mínimo do inventário inicial que as vendas já comprometem: a correção não fica abaixo dele (Dia na fábrica, R1-08). */
-export const committedOpening = (b: KitCounts) => b.opening - (b.physical - b.reserved - b.disputed);
-
-/** A correção do inventário inicial abaixo do que as vendas comprometem, pelo mínimo de cada produto. O servidor recusa o mesmo. */
-export const coversSales =
-  (committed: Map<string, number>): Check =>
-  (values) => {
-    const least = committed.get(values.productId) ?? 0;
-    return Number(values.quantity) < least
-      ? {
-          name: "quantity",
-          text: "As vendas já comprometem " + kits(least) + ": o saldo inicial correto é de no mínimo " + least + ".",
-        }
-      : null;
-  };
-
-/**
  * A inspeção física cabe só nos kits estornados da remessa que ainda não foram inspecionados ([adjusted] − [inspected]),
  * contando aproveitáveis e avariados (Dia na fábrica, A1-36). O servidor recusa o mesmo.
  */

@@ -1,12 +1,14 @@
 import { pluralOf } from "@erp/shared/domain/plural";
-import { kits } from "@erp/shared/format/quantity";
+import { integerFormat, kits } from "@erp/shared/format/quantity";
 import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { DataTable, type TableColumn } from "@erp/shared/ui/DataTable";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 import {
   productionPaths,
   recount,
@@ -78,8 +80,19 @@ export function recountRefusal(
   return "A correção passa do lote da OS: as conferências somariam " + total + " de no máximo " + kits(lot) + ".";
 }
 
-/** A correção fechada na lista: aplicada, ou refeita com o motivo da recontagem que a substituiu (T2-11). */
-const closedText = (a: Adjustment) => (a.state === "replaced" ? " · Refeita: " + a.resolution : " · Aplicada");
+/** A situação da correção na tabela: a refeita leva o motivo da recontagem que a substituiu (T2-11). */
+function stateText({ state, resolution }: Adjustment) {
+  if (state === "pending") return "Divergência aberta";
+  return state === "replaced" ? "Refeita: " + resolution : "Aplicada";
+}
+
+const correctionColumns: TableColumn[] = [
+  "Quando",
+  { label: "Quem", text: true },
+  "Conferência",
+  { label: "Motivo", text: true },
+  { label: "Situação", text: true },
+];
 
 /**
  * Recontagem de uma conferência de produtos acabados. Saldo insuficiente abre divergência para conciliar; enquanto ela está
@@ -98,8 +111,8 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
     refresh();
   };
   if (lines.value === "error" || history.items === "error" || balance.value === "error")
-    return <ProductionError retry={reload} />;
-  if (!lines.value || !history.items || !balance.value) return <p>Consultando conferências…</p>;
+    return <ProductionError retry={reload} part="as conferências desta OS" />;
+  if (!lines.value || !history.items || !balance.value) return <StatusLine>Consultando conferências…</StatusLine>;
   const receipts = lines.value;
   const available = balance.value.stock;
   const lot = balance.value.received + balance.value.remaining + (balance.value.lost ?? 0);
@@ -108,7 +121,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
   const refusal = (v: Record<string, string>) =>
     recountRefusal(receipts, lot, { receipt: v.receipt, counted: v.counted }, open(v));
   return (
-    <details className="no-print">
+    <details className="action-disclosure no-print">
       <summary>Corrigir conferência</summary>
       <EntryForm
         command={"production.recount:" + orderId}
@@ -141,25 +154,34 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
         }}
         done={reload}
       />
-      <ul>
-        {history.items.map((a) => (
-          <li key={a.id}>
-            {a.prior} → {a.counted} · {a.reason} ·{" "}
-            <time dateTime={a.createdAt}>{formatDateTime(a.createdAt, timeZone)}</time> · {a.actor}
-            {a.state === "pending" ? <strong> Divergência aberta</strong> : closedText(a)}
-            {a.state === "pending" && <p>{pendingText(a)}</p>}
-            <EntryArea open={a.state === "pending"}>
-              <EntryForm
-                command={"production.resolve:" + orderId + ":" + a.id}
-                label="Conciliar divergência"
-                fields={[{ name: "reason", label: "Movimento que regularizou o saldo", maxLength: 500 }]}
-                submit={(_, body) => resolveCorrection(api, orderId, a.id, body)}
-                done={reload}
-              />
-            </EntryArea>
-          </li>
-        ))}
-      </ul>
+      {corrections.length > 0 && (
+        <DataTable
+          label="Correções da conferência"
+          columns={correctionColumns}
+          rows={corrections.map((a) => ({
+            id: a.id,
+            cells: [
+              formatDateTime(a.createdAt, timeZone),
+              a.actor,
+              integerFormat.format(a.prior) + " → " + kits(a.counted),
+              a.reason,
+              stateText(a),
+            ],
+          }))}
+        />
+      )}
+      {corrections.map((a) => (
+        <EntryArea key={a.id} open={a.state === "pending"}>
+          <p>{pendingText(a)}</p>
+          <EntryForm
+            command={"production.resolve:" + orderId + ":" + a.id}
+            label="Conciliar divergência"
+            fields={[{ name: "reason", label: "Movimento que regularizou o saldo", maxLength: 500 }]}
+            submit={(_, body) => resolveCorrection(api, orderId, a.id, body)}
+            done={reload}
+          />
+        </EntryArea>
+      ))}
       {history.nav}
     </details>
   );

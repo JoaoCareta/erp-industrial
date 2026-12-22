@@ -59,15 +59,20 @@ export function asUnits(raw: string, max = UNIT_PRICE_CENTS): number | null {
 export const limitRefusal = (percentage: boolean) =>
   percentage ? "Informe um percentual de até 100%." : "Informe um valor de até " + currency(UNIT_PRICE_CENTS) + ".";
 
-/**
- * O primeiro valor do custo por unidade acima do teto do preço unitário (o R$/hora de uma etapa, campo `r{i}`, ou o
- * serviço externo), com o campo a marcar e o motivo; nulo quando tudo cabe e a simulação pode ser enviada.
- */
-export function costInputsRefusal({ stages, external }: CostInputs): { field: string; text: string } | null {
-  const over = (value: string) => value !== "" && asUnits(value) === null;
-  const stage = stages.findIndex((s) => over(s.rate));
-  if (stage >= 0) return { field: "r" + stage, text: limitRefusal(false) };
-  return over(external) ? { field: "external", text: limitRefusal(false) } : null;
+/** O motivo de cada valor recusado do custo por unidade, pelo campo: `r{i}`, da etapa, e `external`. */
+export type InputRefusals = Partial<Record<string, string>>;
+
+/** O que falta ou passa do teto do preço unitário; vazio quando a simulação pode ser enviada. */
+export function costInputsRefusals({ stages, external }: CostInputs): InputRefusals {
+  const refusal = (value: string, missing: string) => {
+    if (!/^\d/.test(value)) return missing;
+    return asUnits(value) === null ? limitRefusal(false) : undefined;
+  };
+  const fields = [
+    ...stages.map((stage, i) => ["r" + i, refusal(stage.rate, "Informe o R$/hora.")] as const),
+    ["external", refusal(external, "Informe o valor; sem serviço externo, use zero.")] as const,
+  ];
+  return Object.fromEntries(fields.filter(([, text]) => text));
 }
 
 /** O campo do canal mantém o "-" digitado e recusa o negativo com a frase (Terceiro dia, Q1-05). */
@@ -84,25 +89,26 @@ export function settingValue(channel: Channel, key: SingleSetting) {
   return key === "ref" || key === "fixedOverride" ? channel[key] : channel.rates[key];
 }
 
-/** A recusa no editor do canal: o campo, para marcá-lo (`rates` quando ela vale para as taxas juntas), e o motivo. */
-export type SettingRefusal = { refused: Setting; text: string };
+type SettingValues = Partial<Record<SingleSetting, number | null>>;
 
-/** Só os campos alterados, ou a recusa do primeiro valor inválido; texto vazio volta a ficar pendente. */
-export function settingChanges(
-  channel: Channel,
-  keys: readonly SingleSetting[],
-  read: (key: string) => string,
-): Partial<Record<SingleSetting, number | null>> | SettingRefusal {
-  const fields: Partial<Record<SingleSetting, number | null>> = {};
+function settingRefusal(key: SingleSetting, raw: string, value: number | null) {
+  if (raw.startsWith("-")) return negativeRefusal(isPercent(key));
+  if (raw !== "" && value === null) return limitRefusal(isPercent(key));
+  return key === "ref" && value === 0 ? REFERENCE_REFUSAL : undefined;
+}
+
+/** Os campos alterados ([fields]) e o motivo de cada valor recusado; texto vazio volta a ficar pendente. */
+export function settingChanges(channel: Channel, keys: readonly SingleSetting[], read: (key: string) => string) {
+  const fields: SettingValues = {};
+  const refusals: Partial<Record<SingleSetting, string>> = {};
   for (const key of keys) {
     const raw = read(key);
-    if (raw.startsWith("-")) return { refused: key, text: negativeRefusal(isPercent(key)) };
     const value = asUnits(raw, isPercent(key) ? WHOLE_BPS : undefined);
-    if (raw !== "" && value === null) return { refused: key, text: limitRefusal(isPercent(key)) };
-    if (key === "ref" && value === 0) return { refused: key, text: REFERENCE_REFUSAL };
-    if (value !== settingValue(channel, key)) fields[key] = value;
+    const refusal = settingRefusal(key, raw, value);
+    if (refusal) refusals[key] = refusal;
+    else if (value !== settingValue(channel, key)) fields[key] = value;
   }
-  return fields;
+  return { fields, refusals };
 }
 
 export const offerInput = (offer: Offer, ref: number | null) =>

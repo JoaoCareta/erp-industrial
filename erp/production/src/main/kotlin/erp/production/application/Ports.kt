@@ -12,6 +12,7 @@ import erp.production.api.OrderPiece
 import erp.production.api.StageRef
 import erp.production.api.StageReport
 import erp.production.domain.KitRecount
+import erp.production.domain.OrderFilter
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
@@ -48,8 +49,8 @@ data class NewOrder(
 )
 
 interface OrderRepository {
-    /** Até [limit] OS com número menor que [before], da mais nova para a mais antiga. */
-    fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder>
+    /** Até [limit] OS que atendem ao [filter], com número menor que [before], da mais nova para a mais antiga. */
+    fun page(plant: PlantId, filter: OrderFilter, before: Long?, limit: Int): List<ProductionOrder>
 
     fun released(plant: PlantId): List<ProductionOrder>
 

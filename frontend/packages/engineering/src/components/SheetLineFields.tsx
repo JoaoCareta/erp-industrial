@@ -22,6 +22,8 @@ import {
 import { withKitQuantity } from "../domain/legacyCut";
 import "../engineering.css";
 import { PieceRouteFields } from "./PieceRouteFields";
+import { Refusable } from "./Refusable";
+import { RemoveLine } from "./SheetLine";
 
 type Props = {
   item: SheetItem;
@@ -34,18 +36,7 @@ type Props = {
 };
 
 function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace">>) {
-  if (isBundled(item))
-    return (
-      <IntegerInput
-        label="Quantidade por unidade"
-        min={1}
-        max={PIECES_PER_KIT_MAX}
-        required
-        value={item.quantity || undefined}
-        onInteger={(quantity) => replace({ ...item, quantity: quantity ?? 0 })}
-      />
-    );
-  if (isPiece(item))
+  if (isBundled(item) || isPiece(item))
     return (
       <IntegerInput
         label="Quantidade por unidade"
@@ -106,21 +97,23 @@ function BundledFields({
   onCatalog,
 }: Readonly<Props & { item: BundledProduct }>) {
   return (
-    <fieldset>
+    <fieldset className="sheet-line item-line">
       <legend>{legend}</legend>
       <TypeSelect item={item} bundle focus={focus} replace={replace} />
-      <ItemSearch
-        key={"product:" + item.productId}
-        label="Produto do kit"
-        items={all.product.filter((p) => !p.value.isBundle)}
-        id={item.productId}
-        choose={(id) => replace({ ...item, productId: id })}
-        create={{ label: "Cadastrar produto", open: () => onCatalog("product") }}
-      />
-      <QuantityInput item={item} replace={replace} />
-      <button type="button" className="sheet-line-remove" onClick={remove}>
-        Remover produto
-      </button>
+      <Refusable missing="Escolha o produto na lista.">
+        <ItemSearch
+          key={"product:" + item.productId}
+          label="Produto do kit"
+          items={all.product.filter((p) => !p.value.isBundle)}
+          id={item.productId}
+          choose={(id) => replace({ ...item, productId: id })}
+          create={{ label: "Cadastrar produto", open: () => onCatalog("product") }}
+        />
+      </Refusable>
+      <Refusable missing="Informe a quantidade.">
+        <QuantityInput item={item} replace={replace} />
+      </Refusable>
+      <RemoveLine what="produto" legend={legend} blank={!item.productId} remove={remove} />
     </fieldset>
   );
 }
@@ -151,27 +144,31 @@ function PieceOrMaterial(props: Readonly<Props & { item: Piece | MaterialLine; b
     replace(lineRoute(next));
   };
   return (
-    <fieldset>
+    <fieldset className="sheet-line item-line">
       <legend>{legend}</legend>
       <TypeSelect item={item} bundle={bundle} focus={focus} replace={replace} />
-      <ItemSearch
-        key={piece ? "part:" + item.partId : "material:" + item.materialId}
-        label={piece ? "Peça do produto" : "Item direto"}
-        items={piece ? all.part : all.material}
-        id={piece ? item.partId : item.materialId}
-        choose={(id) =>
-          replace(
-            piece
-              ? { ...item, partId: id }
-              : { ...item, materialId: id, unitId: all.material.find((m) => m.id === id)?.value.unitId || "" },
-          )
-        }
-        create={{
-          label: piece ? "Cadastrar peça" : "Cadastrar matéria-prima",
-          open: () => onCatalog(piece ? "part" : "material"),
-        }}
-      />
-      <QuantityInput item={item} replace={requantify} />
+      <Refusable missing={piece ? "Escolha a peça na lista." : "Escolha o item na lista."}>
+        <ItemSearch
+          key={piece ? "part:" + item.partId : "material:" + item.materialId}
+          label={piece ? "Peça do produto" : "Item direto"}
+          items={piece ? all.part : all.material}
+          id={piece ? item.partId : item.materialId}
+          choose={(id) =>
+            replace(
+              piece
+                ? { ...item, partId: id }
+                : { ...item, materialId: id, unitId: all.material.find((m) => m.id === id)?.value.unitId || "" },
+            )
+          }
+          create={{
+            label: piece ? "Cadastrar peça" : "Cadastrar matéria-prima",
+            open: () => onCatalog(piece ? "part" : "material"),
+          }}
+        />
+      </Refusable>
+      <Refusable missing="Informe a quantidade.">
+        <QuantityInput item={item} replace={requantify} />
+      </Refusable>
       {piece ? (
         isRouted(item) && (
           <>
@@ -185,9 +182,12 @@ function PieceOrMaterial(props: Readonly<Props & { item: Piece | MaterialLine; b
       ) : (
         <span className="sheet-line-unit">{all.unit.find((u) => u.id === item.unitId)?.value.code}</span>
       )}
-      <button type="button" className="sheet-line-remove" onClick={remove}>
-        {piece ? "Remover peça" : "Remover item direto"}
-      </button>
+      <RemoveLine
+        what={piece ? "peça" : "item direto"}
+        legend={legend}
+        blank={!(piece ? item.partId : item.materialId)}
+        remove={remove}
+      />
     </fieldset>
   );
 }

@@ -88,10 +88,15 @@ test("o arquivo que não dá para ler avisa dentro da caixa da prévia, como err
     await action();
   });
   const view = render(<MaterialPreview catalogs={async () => [materials, units]} run={run} />);
+  const opener = view.getByRole("button", { name: "Prévia de materiais" });
+  expect(view.queryByRole("region", { name: "Conferência da planilha de materiais" })).toBeNull();
+  fireEvent.click(opener);
+  expect(opener.getAttribute("aria-expanded")).toBe("true");
+  const box = view.getByRole("region", { name: "Conferência da planilha de materiais" });
   const input = view.getByLabelText(/Arquivo CSV/);
   fireEvent.change(input, { target: { files: [{ name: "materiais.csv", text: async () => "code,name" }] } });
   const alert = await view.findByRole("alert");
-  expect(alert.closest("details")?.textContent).toContain("Prévia de materiais");
+  expect(box.contains(alert)).toBe(true);
   expect(alert.textContent).toBe("materiais.csv: Use o cabeçalho código,descrição,unidade.");
   // Terceiro dia, Q2-01: o CSV ilegível também recusa com frase terminada em ponto.
   fireEvent.change(input, { target: { files: [{ name: "ilegivel.csv", text: async () => header + '\n"aberta,x' }] } });

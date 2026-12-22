@@ -2,11 +2,8 @@ import { expect, test } from "vitest";
 import {
   atMost,
   available,
-  committedOpening,
-  coversSales,
   firstOf,
   notBefore,
-  openingTaken,
   someReturned,
   withinAdjusted,
 } from "../packages/sales/src/domain/refusals";
@@ -41,26 +38,6 @@ test("a quantidade acima do limite diz quanto cabe; no limite, segue", () => {
   );
 });
 
-test("o inventário inicial já registrado recusa o produto, mesmo com 0 kits; sem registro, segue", () => {
-  const check = openingTaken(
-    new Map([
-      ["p", { opened: true, opening: 5 }],
-      ["zero", { opened: true, opening: 0 }],
-      ["novo", { opened: false, opening: 0 }],
-    ]),
-  );
-  expect(check({ productId: "p" })).toEqual({
-    name: "productId",
-    text: "O inventário inicial deste produto já foi registrado (5 unidades); a correção é com a administração.",
-  });
-  expect(check({ productId: "zero" })).toEqual({
-    name: "productId",
-    text: "O inventário inicial deste produto já foi registrado (0 unidades); a correção é com a administração.",
-  });
-  expect(check({ productId: "novo" })).toBeNull();
-  expect(check({ productId: "desconhecido" })).toBeNull();
-});
-
 test("a inspeção pede ao menos um kit, e a primeira recusa da lista vale", () => {
   expect(someReturned({ good: "0", damaged: "0" })).toEqual({
     name: "good",
@@ -85,26 +62,4 @@ test("a inspeção cabe nos kits estornados ainda não inspecionados, contando o
   );
   // As inspeções antigas podem passar dos estornados: o que cabe nunca fica negativo.
   expect(withinAdjusted(1, 3)({ good: "1", damaged: "0" })?.text).toMatch(/^A inspeção cabe até 0 unidades/);
-});
-
-/** Dia na fábrica, R1-08: a correção do inventário não fica abaixo do que as vendas já comprometem dele. */
-test("a correção abaixo do comprometido diz o mínimo; no mínimo, ou sem venda, segue", () => {
-  const balance = { opening: 5, physical: 5, reserved: 3, disputed: 0 };
-  expect(committedOpening(balance)).toBe(3);
-  expect(committedOpening({ opening: 10, physical: 8, reserved: 4, disputed: 2 })).toBe(8);
-  const check = coversSales(
-    new Map([
-      ["p", committedOpening(balance)],
-      ["one", 1],
-    ]),
-  );
-  expect(check({ productId: "p", quantity: "2" })).toEqual({
-    name: "quantity",
-    text: "As vendas já comprometem 3 unidades: o saldo inicial correto é de no mínimo 3.",
-  });
-  expect(check({ productId: "p", quantity: "3" })).toBeNull();
-  expect(check({ productId: "one", quantity: "0" })?.text).toBe(
-    "As vendas já comprometem 1 unidade: o saldo inicial correto é de no mínimo 1.",
-  );
-  expect(check({ productId: "other", quantity: "0" })).toBeNull();
 });

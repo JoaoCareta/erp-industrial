@@ -2,6 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { materialAccount, orderListPath } from "./support/production";
 
 /** Composição, 6.3: a falta de um subproduto com ficha publicada abre a OS dele, já preenchida com o que falta. */
 const kit = { productId: "vila", code: "VN2", name: "Vila Natalina 2", version: 1 };
@@ -75,7 +76,7 @@ function portal(
     "fetch",
     vi.fn(async (url: string) => {
       if (url === "/api/me/context") return new Response(JSON.stringify({ accountId: "operator", units }));
-      return new Response(JSON.stringify(replies[url.replace("/api/units/eduk/", "")] ?? []));
+      return new Response(JSON.stringify(replies[orderListPath(url.replace("/api/units/eduk/", ""))] ?? []));
     }),
   );
   render(<Workspace token={async () => "token"} logout={() => {}} />);
@@ -87,10 +88,17 @@ async function openOrder() {
   return screen.findByRole("region", { name: "Materiais da ordem" });
 }
 
+/** O aviso único de falta, no alto da OS, fora do quadro dos materiais. */
+async function openShortage() {
+  const materials = await openOrder();
+  const notice = await screen.findByRole("region", { name: "Faltam materiais" });
+  expect(materials.contains(notice)).toBe(false);
+  return notice;
+}
+
 test("a OS liberada com falta da placa pintada cria a OS de subproduto com a falta arredondada para cima", async () => {
   portal(order);
-  const materials = await openOrder();
-  const shortage = await within(materials).findByRole("region", { name: "Faltam materiais" });
+  const shortage = await openShortage();
   fireEvent.click(await within(shortage).findByRole("button", { name: "Criar OS de subproduto (4 PL)" }));
   expect(within(shortage).queryAllByRole("button")).toHaveLength(1);
   expect(await screen.findByRole("heading", { name: "Nova ordem de produção" })).toBeTruthy();
@@ -107,13 +115,12 @@ test("a OS liberada com falta da placa pintada cria a OS de subproduto com a fal
 test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de subproduto", async () => {
   const negative = [{ ...availability[0], available: "-2", shortage: "10" }];
   portal({ ...order, status: "draft", releasedAt: null, shortages: undefined }, undefined, negative);
-  const materials = await openOrder();
-  const notice = await within(materials).findByRole("region", { name: "Faltam materiais" });
+  const notice = await openShortage();
   expect(within(notice).getByText("10 PL de Placa branca pintada")).toBeTruthy();
   expect(
     within(notice).getByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
   ).toBeTruthy();
-  expect(await within(materials).findByRole("button", { name: "Criar OS de subproduto (12 PL)" })).toBeTruthy();
+  expect(await within(notice).findByRole("button", { name: "Criar OS de subproduto (12 PL)" })).toBeTruthy();
 });
 
 /**
@@ -123,7 +130,7 @@ test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de
 test("a OS liberada com falta segue somando o estoque negativo no atalho, como no rascunho", async () => {
   opened = [{ id: "pintura-1", number: 3, quantity: 2, status: "released", remaining: 2 }];
   portal(order, undefined, [{ ...availability[0], available: "-2", shortage: "10" }]);
-  const shortage = await within(await openOrder()).findByRole("region", { name: "Faltam materiais" });
+  const shortage = await openShortage();
   expect(
     await within(shortage).findByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
   ).toBeTruthy();
@@ -132,13 +139,12 @@ test("a OS liberada com falta segue somando o estoque negativo no atalho, como n
 
 test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece", async () => {
   portal({ ...order, status: "draft", releasedAt: null, shortages: undefined });
-  const materials = await openOrder();
-  expect(await within(materials).findByRole("button", { name: "Criar OS de subproduto (4 PL)" })).toBeTruthy();
+  expect(
+    await within(await openShortage()).findByRole("button", { name: "Criar OS de subproduto (4 PL)" }),
+  ).toBeTruthy();
   cleanup();
   portal({ ...order, status: "draft", releasedAt: null, shortages: undefined }, ["production.read"]);
-  const readOnly = await openOrder();
-  expect(await within(readOnly).findByRole("region", { name: "Faltam materiais" })).toBeTruthy();
-  expect(within(readOnly).queryByRole("button")).toBeNull();
+  expect(within(await openShortage()).queryByRole("button")).toBeNull();
 });
 
 /** Varredura V16: a OS de subproduto anda na unidade do subproduto, e não em kits: "Por PL" e "1 por PL". */
@@ -165,7 +171,7 @@ test("a OS de subproduto mostra o por unidade na unidade do subproduto, e não p
   };
   portal(subproduct);
   const materials = await openOrder();
-  expect(await within(materials).findByText("Por PL")).toBeTruthy();
+  expect((await materialAccount("Placa crua", materials)).values).toEqual({ "Por PL": "1 PL" });
   const pieces = screen.getByRole("region", { name: "Peças e roteiro" });
   expect(within(pieces).getByText(/1 por PL/)).toBeTruthy();
   expect(screen.queryByText(/por kit/i)).toBeNull();
@@ -182,8 +188,7 @@ test("a faixa de falta avisa das OS abertas do subproduto, com link, antes de of
     { id: "pintura-1", number: 3, quantity: 6, status: "released", remaining: 1 },
   ];
   portal(order);
-  const materials = await openOrder();
-  const shortage = await within(materials).findByRole("region", { name: "Faltam materiais" });
+  const shortage = await openShortage();
   const running = "Já há OS-0003 em andamento, que ainda entrega 1 PL";
   expect(await within(shortage).findByRole("button", { name: running })).toBeTruthy();
   expect(within(shortage).getByRole("button", { name: "Já há OS-0004 de 2 PL em rascunho" })).toBeTruthy();
@@ -195,7 +200,7 @@ test("a faixa de falta avisa das OS abertas do subproduto, com link, antes de of
   window.history.replaceState(null, "", "/");
   opened = [{ id: "pintura-1", number: 3, quantity: 6, status: "released", remaining: 4 }];
   portal(order);
-  const covered = await within(await openOrder()).findByRole("region", { name: "Faltam materiais" });
+  const covered = await openShortage();
   expect(
     await within(covered).findByRole("button", { name: "Já há OS-0003 em andamento, que ainda entrega 4 PL" }),
   ).toBeTruthy();

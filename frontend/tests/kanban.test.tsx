@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { checkNotNull } from "./support/checkNotNull";
+import { materialRow, orderListPath } from "./support/production";
 
 const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", sectors: [{ id: "corte", name: "Corte" }] };
 /** Economia: o previsto do disponível inteiro, que a tela reparte pelas peças apontadas (60 peças, 12 placas). */
@@ -83,7 +84,7 @@ function portal(handler: Handler, actions = ["production.read", "production.repo
             : url.includes("/planned-materials?")
               ? exact(url.replace("/api/units/eduk/", ""))
               : await handler(
-                  url.replace("/api/units/eduk/", ""),
+                  orderListPath(url.replace("/api/units/eduk/", "")),
                   checkNotNull(init.method, "método"),
                   init.body as string,
                 );
@@ -349,6 +350,37 @@ test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limp
   expect(await screen.findByRole("heading", { name: "Limpeza" })).toBeTruthy();
 });
 
+test("de volta ao quadro, as peças apontadas viajam para a etapa seguinte uma vez só, e a contagem mostra a mudança", async () => {
+  const animate = vi.fn(() => ({ finished: new Promise(() => {}) }));
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 40));
+  Object.assign(Element.prototype, { animate });
+  Object.assign(Range.prototype, { getBoundingClientRect: () => new DOMRect() });
+  let saved = false;
+  portal((path, method) => {
+    saved ||= method === "PUT";
+    if (path === board) return [saved ? afterCut : initial];
+    return saved ? afterCut : initial;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await click("Registrar apontamento");
+  await screen.findByText("Apontamento registrado.");
+  await click("Voltar ao Kanban");
+  await waitFor(() => expect(document.querySelectorAll(".travelling")).toHaveLength(1));
+  expect(document.querySelector<HTMLElement>(".travelling")?.dataset.card).toBe("vila/0/1/step");
+  const left = within(screen.getByRole("button", { name: cut })).getByText("240 disponíveis");
+  expect(left.dataset.before).toBe("300 disponíveis");
+  await click(cut);
+  await click("Voltar ao Kanban");
+  expect(document.querySelectorAll(".travelling")).toHaveLength(1);
+  document.querySelector(".travelling")?.remove();
+  Reflect.deleteProperty(Element.prototype, "animate");
+  Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+  vi.restoreAllMocks();
+});
+
 test("uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave", async () => {
   const attempts: string[] = [];
   const handler: Handler = (path, method, body) => {
@@ -515,12 +547,19 @@ test("a etapa do produto pede e mostra kits, não peças", async () => {
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {
   let reads = 0;
   portal(() => (++reads === 1 ? new Response("", { status: 503 }) : []));
-  await click("Kanban");
   await click("Tentar novamente");
   await screen.findByText("Nenhuma OS liberada nesta unidade.");
-  await click("Atualizar quadro");
-  await screen.findByText("Nenhuma OS liberada nesta unidade.");
-  expect(reads).toBe(3);
+  expect(screen.getByText(/^Atualizado às \d{2}:\d{2}$/)).toBeTruthy();
+  await click("Atualizar");
+  // Reler não apaga o quadro: ele fica à vista até a leitura nova chegar.
+  expect(screen.getByText("Nenhuma OS liberada nesta unidade.")).toBeTruthy();
+  await waitFor(() => expect(reads).toBe(3));
+});
+
+test("a falha do quadro diz qual parte não veio", async () => {
+  portal(() => new Response("", { status: 503 }));
+  expect(await screen.findByText("Não foi possível carregar o quadro de produção.")).toBeTruthy();
+  expect(screen.queryByText(/^Atualizado às/)).toBeNull();
 });
 
 test("valida quantidade e consumo, atualiza saldos recusados e registra uma etapa sem material", async () => {
@@ -608,7 +647,7 @@ test("ligação entre OS e quadro preserva a seleção e mostra as reservas apó
   await click("Tentar novamente");
   await screen.findByRole("heading", { name: "Em andamento" });
   expect(screen.getByText("Liberada", { exact: true })).toBeTruthy();
-  expect(screen.getByText("18 PL", { exact: true })).toBeTruthy();
+  expect((await materialRow("Placa branca"))["Reserva restante"]).toBe("18 PL");
   await click("Acompanhar etapas");
   expect(await screen.findByRole("button", { name: cut })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /OS-0002/ })).toBeNull();
@@ -844,7 +883,10 @@ test("o histórico da fábrica marca o apontamento estornado", async () => {
   );
   await click("Kanban");
   fireEvent.click(await screen.findByText("Histórico de apontamentos"));
-  expect(await screen.findByRole("row", { name: /Ana .* 60 0 Estornado/ })).toBeTruthy();
+  // Item 85: sem a coluna Situação, a marca fica junto do tempo, e a linha estornada sai riscada.
+  const reversed = await screen.findByRole("row", { name: /Ana .* 60 0 —\s?Estornado/ });
+  expect(reversed.dataset.void).toBe("true");
+  expect(screen.queryByRole("columnheader", { name: "Situação" })).toBeNull();
   expect(within(screen.getByRole("row", { name: /Bia/ })).queryByText("Estornado")).toBeNull();
 });
 
@@ -1170,7 +1212,7 @@ test("o aviso do excedente acima do lote some ao corrigir a quantidade", async (
 test("os rótulos do consumo real têm espaço entre si no cartão da etapa", () => {
   const css = readFileSync(resolve(__dirname, "../packages/production/src/kanban.css"), "utf8").replace(/\s+/g, " ");
   const reset = css.indexOf(".report-form label { margin: 0; }");
-  const spaced = css.indexOf(".consumption-fields label { margin-inline-end: 1.5rem; }");
+  const spaced = css.indexOf(".consumption-fields label { margin-inline-end: 1.5rem;");
   expect(reset).toBeGreaterThan(-1);
   expect(spaced).toBeGreaterThan(reset);
 });
@@ -1232,10 +1274,10 @@ test("Iniciar etapa mostra o tempo correndo, dispensa o tempo informado e o cart
   await click("Kanban");
   expect((await screen.findByRole("button", { name: cut })).querySelector(".card-running")).toBeNull();
   await click(cut);
-  const hint = await screen.findByText(/^Clique em/);
-  expect(hint.textContent).toBe(
-    "Clique em Iniciar etapa quando começar. Sem iniciar, informe no apontamento quanto tempo levou.",
-  );
+  expect(await screen.findByText("Sem iniciar, informe no apontamento quanto tempo levou.")).toBeTruthy();
+  // Item 6: um amarelo por passo; antes do início, o Registrar fica neutro.
+  expect(screen.getByRole("button", { name: "Iniciar etapa" }).className).toBe("order-action");
+  expect(screen.getByRole("button", { name: "Registrar apontamento" })).toHaveProperty("value", "save");
   expect(timeGroup()).toBeTruthy();
   expect(screen.queryByText(lunchNote)).toBeNull();
   await click("Iniciar etapa");
@@ -1246,6 +1288,7 @@ test("Iniciar etapa mostra o tempo correndo, dispensa o tempo informado e o cart
   expect(screen.getByText("O tempo para quando você registrar o apontamento.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Iniciar etapa" })).toBeNull();
   expect(timeGroup()).toBeNull();
+  expect(screen.getByRole("button", { name: "Registrar apontamento" })).toHaveProperty("value", "");
   expect(calls).toHaveLength(1);
   expect(calls[0]).toMatch(
     /^PUT production-orders\/vila\/stage-starts\/[0-9a-f-]{36} \{"pieceIndex":0,"stepIndex":0\}$/,
@@ -1254,6 +1297,23 @@ test("Iniciar etapa mostra o tempo correndo, dispensa o tempo informado e o cart
   const running = runningOf(await screen.findByRole("button", { name: cut }));
   expect(running.textContent).toBe("Em andamento desde 08:12Bruno e Elisa");
   expect(running.querySelector("small")?.textContent).toBe("Bruno e Elisa");
+});
+
+test("Iniciar etapa tira a recusa do envio anterior", async () => {
+  let work: object = unstarted;
+  portal((path) => {
+    if (path === board) return [work];
+    if (path !== execution) work = startedBy([{ since: startedAt, mine: true, id: "inicio-bruno" }]);
+    return work;
+  });
+  await click("Kanban");
+  await click(cut);
+  await screen.findByRole("button", { name: "Iniciar etapa" });
+  await click("Registrar apontamento");
+  expect(document.querySelectorAll(".field-error").length).toBeGreaterThan(0);
+  await click("Iniciar etapa");
+  expect(await screen.findByText("Em andamento")).toBeTruthy();
+  expect(document.querySelectorAll(".field-error")).toHaveLength(0);
 });
 
 test("o tempo correndo anda de minuto em minuto, e Cancelar início volta o Iniciar etapa e o tempo informado", async () => {
@@ -1391,7 +1451,10 @@ test("o apontamento de quem iniciou não leva o tempo e diz o tempo medido", asy
   await click(cut);
   await change("Peças concluídas", "60");
   await click("Registrar apontamento");
-  expect(await screen.findByText("Apontamento registrado. Tempo medido: 1 h 25.")).toBeTruthy();
+  const confirmed = await screen.findByText("Apontamento registrado. Tempo medido: 1 h 25.");
+  // O formulário saiu da tela com o foco: ele vai à confirmação, e não ao início da página.
+  expect(document.activeElement?.contains(confirmed)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
   expect(sent).toEqual({ pieceIndex: 0, stepIndex: 0, quantity: 60, consumption: [] });
   expect(await screen.findByRole("button", { name: "Iniciar etapa" })).toBeTruthy();
   expect(screen.getByText("Tempo medido: 1 h 25 · das 08:12 às 09:37")).toBeTruthy();
@@ -1612,4 +1675,98 @@ test("o apontamento estornado não oferece a correção; o sem tempo mostra o tr
   expect(within(old).getByText("—")).toBeTruthy();
   expect(within(old).getByRole("button", { name: "Corrigir tempo" })).toBeTruthy();
   expect(within(screen.getByRole("row", { name: /Caio/ })).getByText("0 min")).toBeTruthy();
+});
+
+const lane = (name: string) => screen.findByRole("region", { name });
+
+/** O endereço antigo filtra com qualquer grafia da etapa, e o cartão segue com o nome gravado nele. */
+test("o filtro do endereço vale para as duas grafias da etapa", async () => {
+  const other = structuredClone(afterCut);
+  other.orderId = "outra";
+  other.number = 2;
+  for (const step of other.pieces[0].steps) step.name = step.name.toLowerCase();
+  for (const stage of ["limpeza", "Limpeza"]) {
+    history.replaceState(null, "", "/?page=kanban&stage=" + stage);
+    portal(() => [afterCut, other]);
+    const cards = within(await lane("Limpeza")).getAllByRole("button");
+    expect(cards.map((card) => card.getAttribute("aria-label"))).toEqual([
+      "OS-0001 · Casinha Branca · Limpeza",
+      "OS-0002 · Casinha Branca · Limpeza",
+    ]);
+    expect(screen.queryByRole("region", { name: "Corte Laser" })).toBeNull();
+    const filter = screen.getByRole<HTMLSelectElement>("combobox", { name: "Filtrar por etapa" });
+    expect(filter.selectedOptions[0].textContent).toBe("Limpeza");
+    expect(within(filter).getAllByRole("option", { name: "Limpeza" })).toHaveLength(1);
+    cleanup();
+  }
+});
+
+/** Item 82: a raia vazia fica marcada (estreita no computador), e no celular aparece uma etapa por vez. */
+test("no celular a etapa que abre é a primeira com trabalho, e a escolha troca a etapa", async () => {
+  const cleaning = { ...afterCut.pieces[0].steps[1] };
+  const empty = { ...afterCut.pieces[0].steps[0], available: "0", starts: undefined };
+  const work = { ...afterCut, pieces: [{ ...afterCut.pieces[0], steps: [empty, cleaning] }] };
+  portal(() => [work]);
+  await click("Kanban");
+  const picker = await screen.findByRole("combobox", { name: "Etapa" });
+  expect([...picker.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+    "Corte Laser (0)",
+    "Limpeza (1)",
+    "Concluído (0)",
+  ]);
+  expect((await lane("Corte Laser")).dataset).toMatchObject({ empty: "true" });
+  expect((await lane("Corte Laser")).dataset.phone).toBeUndefined();
+  expect((await lane("Limpeza")).dataset.phone).toBe("true");
+  fireEvent.change(picker, { target: { value: "Corte Laser" } });
+  expect((await lane("Corte Laser")).dataset.phone).toBe("true");
+  expect(screen.getByText("Sem peças nesta etapa")).toBeTruthy();
+});
+
+/** Item 16: abrir a etapa leva o foco ao título, e voltar o devolve ao cartão. */
+test("abrir foca a peça e voltar foca o cartão de onde se saiu", async () => {
+  portal((path) => (path === board ? [initial] : initial));
+  await click("Kanban");
+  await click(cut);
+  expect(await screen.findByRole("heading", { name: "Casinha Branca" })).toBe(document.activeElement);
+  await click("Voltar ao Kanban");
+  expect(await screen.findByRole("button", { name: cut })).toBe(document.activeElement);
+  // O filtro redesenha os cartões, e o foco fica com quem filtra.
+  const filter = screen.getByRole("combobox", { name: "Filtrar por OS" });
+  filter.focus();
+  fireEvent.change(filter, { target: { value: "vila" } });
+  expect(document.activeElement).toBe(filter);
+});
+
+/** Item 81: apontado além do recebido não é um número comum, no cartão e na etapa. */
+test("o disponível negativo fica em alerta e diz o motivo", async () => {
+  const [first, second] = initial.pieces[0].steps;
+  const work = { ...initial, pieces: [{ ...initial.pieces[0], steps: [{ ...first, available: "-2" }, second] }] };
+  portal((path) => (path === board ? [work] : work));
+  await click("Kanban");
+  const card = await screen.findByRole("button", { name: cut });
+  const short = checkNotNull(card.querySelector(".is-short"), "alerta do cartão");
+  expect(short.textContent).toBe("-2 disponíveisApontado além do recebido. Confira.");
+  fireEvent.click(card);
+  const stage = await screen.findByRole("region", { name: "Etapa da peça" });
+  expect(stage.querySelector("dd.is-short")?.textContent).toBe("-2Apontado além do recebido. Confira.");
+});
+
+/** Item 8: o envio incompleto diz tudo de uma vez, cada recusa sob o seu campo, e o foco vai ao primeiro. */
+test("o apontamento sem peças, sem tempo e sem consumo recusa os três campos juntos", async () => {
+  portal((path) => (path === board ? [unstarted] : unstarted));
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "1");
+  await change(plateField, "");
+  await change("Peças concluídas", "");
+  await click("Registrar apontamento");
+  const refusals = (await screen.findAllByRole("alert")).map((alert) => alert.textContent);
+  expect(refusals).toHaveLength(3);
+  expect(refusals[0]).toMatch(/concluídas ou perdidas/);
+  expect(refusals[1]).toBe("Informe quanto tempo levou");
+  expect(refusals[2]).toMatch(/consumo real de cada material/);
+  const pieces = screen.getByLabelText("Peças concluídas");
+  expect(document.activeElement).toBe(pieces);
+  const described = document.getElementById(checkNotNull(pieces.getAttribute("aria-describedby"), "motivo"));
+  expect(described?.textContent).toBe(refusals[0]);
 });

@@ -1,7 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { ApiError, refusalDetail } from "@erp/shared/api/http";
 import { centsDecimal, moneyText, moneyValue } from "@erp/shared/format/money";
-import { AmountInput } from "@erp/shared/ui/AmountInput";
 import {
   isPercent,
   rateKeys,
@@ -11,11 +10,12 @@ import {
   type Channel,
   type ChannelPatch,
   type Setting,
-  type SettingRefusal,
   type SingleSetting,
   type WriteChannel,
 } from "../domain/pricing";
 import { formText } from "@erp/shared/ui/forms";
+import { CostField } from "./CostField";
+import { focusFirst } from "./focusFirst";
 
 const labels = {
   ...rateLabels,
@@ -33,57 +33,29 @@ const rateNote =
 
 type EditorProps = { id?: string; channel: Channel; setting: Setting; write: WriteChannel; close: () => void };
 
-function Field({
-  channel,
-  field,
-  first,
-  busy,
-  invalid,
-}: Readonly<{
-  channel: Channel;
-  field: SingleSetting;
-  first: boolean;
-  busy: boolean;
-  invalid: boolean;
-}>) {
-  const percentage = isPercent(field);
-  const value = settingValue(channel, field);
-  return (
-    <label>
-      {labels[field]} ({percentage ? "%" : "R$"})
-      <AmountInput
-        autoFocus={first}
-        keepSign
-        name={field}
-        defaultValue={value === null ? "" : moneyText(centsDecimal(value))}
-        disabled={busy}
-        aria-invalid={invalid}
-      />
-    </label>
-  );
-}
-
 /** Aparece logo abaixo da linha que o abriu: editar uma taxa pendente mantém o contexto comercial à vista. */
 export function ChannelEditor({ id, channel, setting, write, close }: Readonly<EditorProps>) {
   const productSetting = setting === "ref" || setting === "fixedOverride";
   const keys: readonly SingleSetting[] = setting === "rates" ? rateKeys : [setting];
-  // A recusa do servidor marca o campo quando o editor tem um só; a das taxas juntas (a soma) não aponta nenhum.
-  const [error, setError] = useState<SettingRefusal | null>(null);
+  const [refusals, setRefusals] = useState<Partial<Record<SingleSetting, string>>>({});
+  // A recusa das taxas juntas (a soma, no servidor) não aponta um campo.
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function save(form: HTMLFormElement) {
     const values = new FormData(form);
-    const fields = settingChanges(channel, keys, (key) => moneyValue(formText(values, key)));
-    if ("refused" in fields) return setError(fields);
+    const { fields, refusals } = settingChanges(channel, keys, (key) => moneyValue(formText(values, key)));
+    setRefusals(refusals);
+    if (Object.keys(refusals).length) return focusFirst(form, refusals);
     if (Object.keys(fields).length === 0) return close();
     setBusy(true);
-    setError(null);
     try {
       await write(channel.id, (productSetting ? fields : { rates: fields }) as ChannelPatch, productSetting);
       close();
     } catch (error_) {
       const fallback = "Não foi possível salvar. Confira os valores e tente novamente.";
       const text = error_ instanceof ApiError ? refusalDetail(error_, fallback) : fallback;
-      setError({ refused: keys.length === 1 ? keys[0] : setting, text });
+      if (keys.length === 1) setRefusals({ [keys[0]]: text });
+      else setError(text);
     } finally {
       setBusy(false);
     }
@@ -96,7 +68,10 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
       // O `pattern` dos campos barraria o "-" com bolha; quem recusa o negativo, com a frase, é a tela.
       noValidate
       // Corrigido o valor, a recusa e a marca do campo saem; o próximo Salvar confere de novo.
-      onChange={() => setError(null)}
+      onChange={() => {
+        setRefusals({});
+        setError("");
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         void save(event.currentTarget);
@@ -108,15 +83,27 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
           : "Padrão de " + channel.name + " para os produtos da unidade"}
         .
       </p>
-      <div className="price-fields">
-        {keys.map((key, i) => (
-          <Field key={key} channel={channel} field={key} first={i === 0} busy={busy} invalid={error?.refused === key} />
-        ))}
+      <div className="cost-fields">
+        {keys.map((key, i) => {
+          const value = settingValue(channel, key);
+          return (
+            <CostField
+              key={key}
+              label={`${labels[key]} (${isPercent(key) ? "%" : "R$"})`}
+              autoFocus={i === 0}
+              keepSign
+              name={key}
+              defaultValue={value === null ? "" : moneyText(centsDecimal(value))}
+              disabled={busy}
+              error={refusals[key]}
+            />
+          );
+        })}
       </div>
       <p className="price-note">{notes[setting] ?? rateNote}</p>
-      {error && <p role="alert">{error.text}</p>}
+      {error && <p role="alert">{error}</p>}
       <div className="price-actions">
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={busy} aria-busy={busy}>
           Salvar
         </button>
         <button type="button" disabled={busy} onClick={close}>

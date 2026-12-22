@@ -46,25 +46,5 @@ export function eventAmount({ quantity, unit }: ShiftEvent): string {
   return displayInteger(quantity) + "\u00a0" + pluralOf(Math.abs(Number(quantity)), one, many);
 }
 
-const partColors = new Map([
-  ["branca", "white"],
-  ["branco", "white"],
-  ["dourada", "gold"],
-  ["dourado", "gold"],
-  ["verde", "green"],
-]);
-
-/** Cor decorativa quando o nome do componente contém uma palavra de cor inteira. */
-export function partColor(name: string): string | undefined {
-  for (const word of name.toLocaleLowerCase("pt-BR").split(/[^\p{L}\p{N}]+/u)) {
-    const color = partColors.get(word);
-    if (color) return color;
-  }
-  return undefined;
-}
-
-/** A planilha identifica a montagem final com um nome entre colchetes na ficha publicada. */
-export const isFinalAssembly = (name: string) => /^\s*\[\s*montagem\s+final\s*\]\s*$/iu.test(name);
-
 /** `3 peças`, `1 peça`: unidades de serviço com plural simples. */
 export const plural = (count: number, unit: string) => counted(count, unit, unit + "s");

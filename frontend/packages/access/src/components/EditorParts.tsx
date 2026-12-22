@@ -15,7 +15,7 @@ export function EditorActions({
 }: Readonly<{ busy: boolean; onCancel: () => void; label: string }>) {
   return (
     <div className="ua-tools">
-      <button className="ua-primary" type="submit" disabled={busy}>
+      <button className="ua-primary" type="submit" disabled={busy} aria-busy={busy}>
         {busy ? "Salvando…" : label}
       </button>
       <button type="button" disabled={busy} onClick={onCancel}>

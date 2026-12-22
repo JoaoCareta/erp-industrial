@@ -38,7 +38,7 @@ async function edit(schedule: Schedule | null) {
     return Promise.resolve(method === "GET" ? directory : { ...team, body });
   });
   renderWithPlant(<UserAdministration />, { api, timeZone: "America/Sao_Paulo" });
-  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(await screen.findByRole("tab", { name: "Equipes e setores" }));
   const card = checkNotNull(screen.getByRole("heading", { name: "Laser" }).closest("section"), "cartão da equipe");
   const shown = Array.from(card.querySelectorAll(".ua-hours"), (line) => line.textContent);
   fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));

@@ -2,11 +2,12 @@ import React, { useState } from "react";
 import { centsDecimal, moneyText, moneyValue } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
-import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, saveBasePrice, type CostedProduct } from "../api";
 import { formText } from "@erp/shared/ui/forms";
 import { asUnits, limitRefusal } from "../domain/pricing";
+import { CostField } from "./CostField";
+import { focusFirst } from "./focusFirst";
 
 type Status = { ok: boolean; text: string } | null;
 
@@ -26,8 +27,12 @@ export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
     const text = moneyValue(formText(new FormData(form), "base"));
     const cents = text === "" ? null : asUnits(text);
     // O campo corta a 3ª casa: fora do formato só fica o valor acima do teto do servidor.
-    if (cents === 0) return setStatus({ ok: false, text: "Informe um preço maior que zero." });
-    if (text !== "" && cents === null) return setStatus({ ok: false, text: limitRefusal(false) });
+    const refusal = text !== "" && cents === null ? limitRefusal(false) : "";
+    const base = cents === 0 ? "Informe um preço maior que zero." : refusal;
+    if (base) {
+      setStatus({ ok: false, text: base });
+      return focusFirst(form, { base });
+    }
     setBusy(true);
     setStatus(null);
     try {
@@ -44,6 +49,7 @@ export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
     <form
       key={String(saved)}
       className="base-price"
+      noValidate
       // Mudar o valor começa outra ação: a recusa e a marca do campo saem, como no editor do canal.
       onChange={() => setStatus(null)}
       onSubmit={(e) => {
@@ -53,20 +59,22 @@ export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
     >
       <fieldset disabled={busy}>
         <legend>Preço de venda base</legend>
-        <div className="row pricing-fields">
-          <label>
-            Preço base por unidade (R$)
-            <AmountInput
-              name="base"
-              aria-invalid={status?.ok === false}
-              defaultValue={saved === null ? "" : moneyText(centsDecimal(saved))}
-            />
-          </label>
-          <button type="submit">Salvar preço base</button>
+        <div className="cost-fields">
+          <CostField
+            label="Preço base por unidade (R$)"
+            name="base"
+            hint="Vendas já sugere este valor nos canais sem preço de referência próprio."
+            error={status?.ok === false ? status.text : undefined}
+            defaultValue={saved === null ? "" : moneyText(centsDecimal(saved))}
+          />
+          <div>
+            <button type="submit" value="save">
+              Salvar preço base
+            </button>
+          </div>
         </div>
-        <p>Em Vendas, o preço unitário já vem com este valor nos canais sem preço de referência próprio.</p>
       </fieldset>
-      {status && (status.ok ? <output>{status.text}</output> : <p role="alert">{status.text}</p>)}
+      {status?.ok && <output>{status.text}</output>}
     </form>
   );
 }

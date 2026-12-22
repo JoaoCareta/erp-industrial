@@ -62,6 +62,8 @@ export type Order = CreateOrder & {
   output?: OutputMaterial | null;
   /** Liberada com falta: o que a liberação "mesmo assim" não reservou. Ausente sem falta. */
   shortages?: MaterialShortage[];
+  /** Unidades do lote já conferidas; só na lista das ordens, e ausente na visão do setor. */
+  checked?: number;
 };
 export const statusLabels: Record<OrderStatus, string> = {
   draft: "Rascunho",
@@ -86,9 +88,12 @@ export const releasedShortages = (
     available: Array.isArray(rows) ? rows.find((r) => r.materialId === s.materialId)?.available : undefined,
   }));
 
+/** A unidade de uma quantidade; o produto do kit na prévia da Nova OS vem sem código e se conta em unidades. */
+export const unitOf = (quantity: string, unitCode: string) => unitCode || lotUnit({ quantity: Number(quantity) });
+
 /** "4 PL de Placa branca pintada, 100 CX de Caixa". */
 export const shortageText = (items: MaterialShortage[]) =>
-  items.map((m) => displayQuantity(m.quantity, m.unitCode) + " de " + m.name).join(", ");
+  items.map((m) => displayQuantity(m.quantity, unitOf(m.quantity, m.unitCode)) + " de " + m.name).join(", ");
 
 /** Unidade do lote: o intermediário produzido ou unidades (também na visão parcial do setor); no singular para 1. */
 export function lotUnit(order: { output?: { unitCode: string } | null; partial?: boolean; quantity?: number }) {
@@ -253,6 +258,19 @@ export function closureLosses(rows: { materialId: string; loss: string }[]): Con
 }
 
 /**
+ * O saldo de cada material que a perda digitada deixa negativo: o disponível ([rows]) mais a sobra da OS, que volta ao livre,
+ * menos a perda. A perda vazia ou fora do formato não avisa.
+ */
+export function closureNegatives(lines: ClosureRow[], rows: MaterialAvailability[]) {
+  return lines.flatMap(({ materialId, name, unitCode, leftover, loss }) => {
+    const [typed, free] = [parseDecimal(loss), rows.find((row) => row.materialId === materialId)?.available];
+    if (!typed || !free || !/[1-9]/.test(typed)) return [];
+    const balance = quantityDifference(free, quantityDifference(typed, leftover));
+    return balance.startsWith("-") ? [{ materialId, name, balance: displayQuantity(balance, unitCode) }] : [];
+  });
+}
+
+/**
  * A sobra que volta ao livre depois da perda digitada: o servidor baixa a perda da reserva primeiro, então é
  * `max(sobra − perda, 0)`; a perda vazia ou fora do formato não desconta nada.
  */
@@ -262,3 +280,7 @@ export function closureLeftover(leftover: string, loss: string): string {
   const rest = quantityDifference(leftover, typed);
   return rest.startsWith("-") ? "0" : rest;
 }
+
+/** Conferido de total; a OS na visão do setor não traz o conferido, e a coluna sai quando nenhuma traz a OS inteira. */
+export const progressText = ({ checked, quantity }: Order) =>
+  checked === undefined ? "—" : integerFormat.format(checked) + " de " + integerFormat.format(quantity);

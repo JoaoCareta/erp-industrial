@@ -3,6 +3,7 @@ package erp.purchasing.domain
 import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
@@ -10,6 +11,8 @@ import erp.shared.kernel.Text
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import erp.shared.kernel.moneyText
 import erp.stock.api.PriceInUse
 import erp.stock.api.PriceSource
@@ -26,6 +29,19 @@ object PurchasePeriod {
         val start = from ?: end.minusYears(1)
         BusinessDate.period(start, end)
         return start to end
+    }
+}
+
+/** A situação de uma compra no filtro do histórico: a que vale ou a estornada ([Purchase.reversed]). */
+enum class PurchaseState(override val key: String) : Keyed {
+    VALID("valid"),
+    REVERSED("reversed"),
+    ;
+
+    override fun toString() = key
+
+    companion object {
+        fun parse(text: String) = ensureNotNull(keyed<PurchaseState>(text)) { "Situação da compra inválida" }
     }
 }
 

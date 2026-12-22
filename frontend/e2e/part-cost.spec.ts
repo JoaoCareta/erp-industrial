@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, stepCard, stepSectors, stepTime } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, openSheet, stepCard, stepSectors, stepTime } from "./catalog";
 
 /**
  * Composição, Fase 3: o Chalé leva 1/33 da placa branca pintada (subproduto de R$ 49,10, como no subproduct-cost.spec) e
@@ -33,7 +33,7 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
   const paint = await material("TB", "Tinta branca", liter);
   const glue = await material("COLA", "Cola", kilo);
   const painted = await material("PBP", "Placa branca pintada", plate, true);
-  const chalet = await addCatalogItem(page.request, authorization, "part", {
+  await addCatalogItem(page.request, authorization, "part", {
     code: "CHA-" + suffix,
     name: "Chalé " + suffix,
   });
@@ -73,8 +73,7 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
   const select = (name: string) => page.getByRole("combobox", { name, exact: true });
   // Campo pelo rótulo: os decimais (AmountInput) e os inteiros (IntegerInput) são textbox, não spinbutton.
   const field = (name: string) => page.getByLabel(name, { exact: true });
-  await select("Ficha de").selectOption("part");
-  await select("Peça").selectOption(chalet);
+  await openSheet(page, "Peça", "CHA-" + suffix, "Chalé " + suffix);
   const choose = async (index: number, code: string, name: string) => {
     await page
       .getByRole("textbox", { name: "Insumo da peça", exact: true })

@@ -1,5 +1,10 @@
 import React from "react";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
+import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
+
+type Kind = "people" | "teams" | "profiles";
+
+const nouns: Record<Kind, string> = { people: "usuário", teams: "equipe", profiles: "perfil" };
 
 /**
  * Dia na fábrica, A1-18 e R1-12: quantos perdem os acessos do perfil ou da equipe, no número certo; sem ninguém, só isso.
@@ -18,48 +23,26 @@ function lost(kind: "teams" | "profiles", users: number) {
   return `${who} os acessos ${kind === "profiles" ? "dele" : "concedidos por esta equipe"}. ${kept}`;
 }
 
-/**
- * Deletion only happens after this explicit confirmation; people keep authorship as "(Removido)". [users] is how many people
- * use the profile or belong to the team.
- */
+/** A exclusão só sai depois desta janela. [users]: quantos usam o perfil ou estão na equipe. */
 export function DeleteConfirmation({
   name,
   kind,
-  busy,
   users = 0,
   confirm,
-  cancel,
-}: Readonly<{
-  name: string;
-  kind: "people" | "teams" | "profiles";
-  busy: boolean;
-  users?: number;
-  confirm: () => void;
-  cancel: () => void;
-}>) {
+  close,
+}: Readonly<{ name: string; kind: Kind; users?: number; confirm: () => void; close: () => void }>) {
   return (
-    <section className="ua-card ua-detail">
-      <h2>Excluir {name}?</h2>
-      {kind === "people" && (
-        <>
-          <p>A conta perderá o acesso ao ERP. Seus registros manterão a autoria.</p>
-          <div>
-            <small>Nome nos registros após excluir</small>
-            <p>
-              <strong>{name} (Removido)</strong>
-            </p>
-          </div>
-        </>
-      )}
-      {kind !== "people" && <p>{lost(kind, users)}</p>}
-      <div className="ua-tools">
-        <button className="ua-danger" disabled={busy} onClick={confirm}>
-          Confirmar exclusão
-        </button>
-        <button disabled={busy} onClick={cancel}>
-          Cancelar
-        </button>
-      </div>
-    </section>
+    <ConfirmDialog
+      danger
+      title={`Excluir ${name}?`}
+      confirm={"Excluir " + nouns[kind]}
+      cancel={"Manter " + nouns[kind]}
+      onConfirm={confirm}
+      close={close}
+    >
+      {kind === "people"
+        ? `A conta perde o acesso ao ERP. O que a pessoa registrou continua, com o nome “${name} (Removido)”.`
+        : lost(kind, users)}
+    </ConfirmDialog>
   );
 }

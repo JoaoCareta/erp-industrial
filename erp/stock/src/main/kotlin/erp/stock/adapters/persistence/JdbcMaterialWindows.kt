@@ -20,6 +20,7 @@ import erp.stock.application.MaterialWindows
 import erp.stock.application.NewMovement
 import erp.stock.application.Reservations
 import erp.stock.domain.InternalLot
+import erp.stock.domain.MaterialTotals
 import erp.stock.domain.StockAccount
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -79,6 +80,23 @@ class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
         plant.value,
         material == null,
         material,
+    ).toMap()
+
+    override fun current(plant: PlantId): Map<UUID, MaterialTotals> = db.query(
+        """select material_id,sum(physical) physical,sum(reserved) reserved,max(moved) opened from (
+                select material_id,quantity physical,0 reserved,1 moved from stock_movement where plant_id=?
+                union all
+                select material_id,0,quantity-consumed-relinquished,0 from stock_reservation where plant_id=?
+            ) balance group by material_id""",
+        { row, _ ->
+            row.getObject("material_id", UUID::class.java) to MaterialTotals(
+                Quantity.of(row.getBigDecimal("physical")),
+                Quantity.of(row.getBigDecimal("reserved")),
+                row.getBoolean("opened"),
+            )
+        },
+        plant.value,
+        plant.value,
     ).toMap()
 
     override fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal> =

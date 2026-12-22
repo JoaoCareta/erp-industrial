@@ -12,19 +12,19 @@ async function login(page: Page, user: string) {
 
 async function checkModuleHeader(page: Page) {
   const labels = [
-    "Equipe",
-    "Permissões",
     "Painel do turno",
-    "Produtividade",
-    "Custos e preços",
-    "Planejamento",
-    "Terceiros",
-    "Compras",
-    "Vendas",
-    "Engenharia",
-    "Estoque",
     "Kanban",
     "Ordens de produção",
+    "Estoque",
+    "Planejamento",
+    "Compras",
+    "Vendas",
+    "Terceiros",
+    "Custos e preços",
+    "Engenharia",
+    "Produtividade",
+    "Equipe",
+    "Permissões",
   ];
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   const buttons = menu.getByRole("button");
@@ -32,6 +32,12 @@ async function checkModuleHeader(page: Page) {
   await expect(buttons).toHaveCount(labels.length);
   for (const width of [320, 736, 1572]) {
     await page.setViewportSize({ width, height: 800 });
+    // Até 768 px o menu fica recolhido no botão com o nome da tela aberta.
+    const collapsed = page.getByRole("button", { name: /^Menu · /, expanded: false });
+    if (await collapsed.isVisible()) {
+      await expect(menu).toBeHidden();
+      await collapsed.click();
+    }
     const [context, logout, navigation, content] = (
       await Promise.all([
         banner.locator(".station-context").boundingBox(),
@@ -79,9 +85,9 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   await expect(page.getByRole("banner").locator('dt:text-is("Unidade") + dd')).toHaveText("Mundo Eduk");
   await expect(page.getByRole("button", { name: "Equipe", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Atualizar equipe" })).toHaveCount(0);
-  const member = page.getByRole("listitem").filter({ hasText: "Ana" });
+  const member = page.getByRole("table", { name: "Pessoas da equipe" }).getByRole("row").filter({ hasText: "Ana" });
   await expect(member.getByText("A", { exact: true })).toBeVisible();
-  await expect(member.getByText("Líder", { exact: true })).toBeVisible();
+  await expect(member.getByRole("cell", { name: "Líder", exact: true })).toBeVisible();
   const foreign = await page.request.get("/api/units/eduk/sectors/pintura/team", {
     headers: { authorization: headers.authorization },
   });
@@ -90,9 +96,20 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
     baseURL: process.env.WEB_ORIGIN || "http://localhost:18081",
   });
   await login(admin, "admin");
+  await admin.getByRole("button", { name: "Equipe", exact: true }).click();
   const sector = admin.getByRole("combobox", { name: "Setor", exact: true });
   await expect(sector).toHaveCSS("width", "210px");
-  await expect(sector).toHaveCSS("height", "42px");
+  // A busca e o botão ao lado ficam na linha do campo Setor, com a mesma altura.
+  const field = checkNotNull(await sector.boundingBox(), "caixa do Setor");
+  for (const beside of [
+    admin.getByRole("searchbox", { name: "Pessoa", exact: true }),
+    admin.getByRole("button", { name: "Gerenciar equipes", exact: true }),
+  ]) {
+    const box = checkNotNull(await beside.boundingBox(), "caixa ao lado do Setor");
+    expect(Math.abs(box.y - field.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.height - field.height)).toBeLessThanOrEqual(1);
+    expect(box.x).toBeGreaterThanOrEqual(field.x + field.width);
+  }
   await sector.selectOption("corte");
   await expect(admin.getByText("Ana", { exact: true })).toBeVisible();
   await expect(admin.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
@@ -141,10 +158,15 @@ test("funcionário sem concessão", async ({ page }) => {
 
 test("regional escolhe e retoma a unidade", async ({ page }) => {
   await login(page, "regional");
+  // A primeira escolha é um botão por unidade; depois, a troca fica no cabeçalho e abre a primeira tela da outra.
+  await page.getByRole("button", { name: /Birigui/ }).click();
   const select = page.getByLabel("Trocar unidade");
-  await select.selectOption("birigui");
+  await expect(select).toHaveValue("birigui");
+  const team = page.getByRole("button", { name: "Equipe", exact: true });
+  await team.click();
   await expect(page.getByText("Líder Birigui", { exact: true })).toBeVisible();
   await select.selectOption("aracatuba");
+  await team.click();
   await expect(page.getByText("Líder Araçatuba", { exact: true })).toBeVisible();
   await expect(page.getByText("Líder Birigui", { exact: true })).toHaveCount(0);
   await page.reload();
@@ -154,7 +176,8 @@ test("regional escolhe e retoma a unidade", async ({ page }) => {
 
 test("troca de operador no mesmo posto", async ({ page }) => {
   await login(page, "regional");
-  await page.getByLabel("Trocar unidade").selectOption("aracatuba");
+  await page.getByRole("button", { name: /Araçatuba/ }).click();
+  await page.getByRole("button", { name: "Equipe", exact: true }).click();
   const previousMember = page.getByText("Líder Araçatuba", { exact: true });
   await expect(previousMember).toBeVisible();
   await page.getByRole("button", { name: "Sair" }).click();

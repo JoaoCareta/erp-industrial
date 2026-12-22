@@ -3,6 +3,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { toJson } from "../packages/shared/src/api/http";
+import { pickSheet } from "./support/pickSheet";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 /** Kit de produtos (ADR 0028): o Kit Ninja leva Bandanas e Shurikens, a caixa e a etapa Embalagem. */
@@ -13,8 +14,6 @@ const carton = { id: "cx", value: { code: "CX", name: "Caixa", active: true, uni
 const unit = { id: "un", value: { code: "UN", name: "Unidade", active: true } };
 const packing = { name: "Embalagem", sectorId: "montagem", parameters: [] };
 const button = (name: string) => screen.getByRole("button", { name });
-const change = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 
 const line = (
   name: string,
@@ -55,12 +54,10 @@ async function openBundle(more: Record<string, unknown> = {}) {
       return (reads[path] ?? []) as T;
     },
   });
-  await screen.findByRole("option", { name: "Bandana" });
-  change("Ficha de", "bundle");
-  expect(screen.getAllByRole("option").map((o) => o.textContent)).not.toContain("Bandana");
-  await act(async () => {
-    change("Kit", "ninja");
-  });
+  fireEvent.click(await screen.findByRole("tab", { name: "Kit" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Kit" }), { target: { value: "Bandana" } });
+  expect(screen.getByText("Nenhum item encontrado")).toBeTruthy();
+  await pickSheet("Kit", "KN · Kit Ninja");
   return write;
 }
 
@@ -130,9 +127,10 @@ test("a versão publicada do kit mostra os produtos e o custo deles, com a ficha
     "costs/items/ninja?method=average": { cost },
   });
   const sheet = screen.getByRole("article");
-  expect(within(sheet).getByText("Bandana · 1 por unidade")).toBeTruthy();
-  expect(within(sheet).getByText("Shuriken · 2 por unidade")).toBeTruthy();
+  expect(within(sheet).getByRole("row", { name: "Bandana 1" })).toBeTruthy();
+  expect(within(sheet).getByRole("row", { name: "Shuriken 2" })).toBeTruthy();
   expect(within(sheet).getByText("Roteiro do kit · Embalagem")).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Materiais do kit (calculado)" })).toBeTruthy();
   const kit = within(await screen.findByRole("region", { name: "Custo do kit" }));
   expect(kit.getByText("Produtos").nextSibling?.textContent).toBe("Indeterminado");
   expect(kit.getByRole("alert").textContent).toBe("Custo indeterminado: falta a ficha publicada de Shuriken.");

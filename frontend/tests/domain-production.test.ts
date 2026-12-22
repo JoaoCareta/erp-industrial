@@ -26,7 +26,14 @@ import {
   splitReport,
 } from "../packages/production/src/domain/excess";
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
-import { finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
+import {
+  chosenLane,
+  finishedLabel,
+  journey,
+  laneKey,
+  lanesFor,
+  stageLabel,
+} from "../packages/production/src/domain/kanban";
 import {
   clockLine,
   idleStep,
@@ -402,13 +409,37 @@ describe("kanban", () => {
     expect(lanesFor([{ ...order, pieces: [ended] }])[1].cards).toEqual([]);
   });
 
+  /** Validação da auditoria de UI: "pintura" e "Pintura" gravadas em fichas diferentes são uma raia só. */
+  test("etapas que só diferem na maiúscula ficam na mesma raia, com o nome gravado em cada cartão", () => {
+    const piece = (pieceIndex: number, names: string[], product?: boolean) => ({
+      ...{ pieceIndex, name: "P" + pieceIndex, total: "4", product },
+      steps: names.map((name, i) => step(i, name, "0", "4")),
+    });
+    const lower: Execution = { ...execution, orderId: "o1", pieces: [piece(0, ["corte", "pintura"])] };
+    const upper: Execution = {
+      ...{ ...execution, orderId: "o2" },
+      pieces: [piece(0, ["Corte", "Pintura", "Montagem"]), piece(1, ["PINTURA"], true)],
+    };
+    const lanes = lanesFor([lower, upper]);
+    expect(lanes.map((lane) => stageLabel(lane.name, lane.product))).toEqual([
+      ...["Corte", "Pintura", "Montagem", "PINTURA (produto)", "Concluído"],
+    ]);
+    expect(lanes[1].cards.map((card) => card.order.orderId + " " + card.step.name)).toEqual([
+      "o1 pintura",
+      "o2 Pintura",
+    ]);
+    for (const stage of ["pintura", "Pintura", "PINTURA"]) expect(chosenLane(lanes, stage)).toBe("pintura");
+    expect(chosenLane(lanes, "#product:pintura")).toBe("#product:PINTURA");
+    expect([chosenLane(lanes, ""), chosenLane(lanes, "Lixa")]).toEqual(["", "Lixa"]);
+  });
+
   test("chave da raia", () => {
     expect(laneKey({ name: "Concluído", cards: [], finished: true })).toBe("#finished");
     expect(laneKey({ name: "corte", cards: [], finished: false })).toBe("corte");
     expect(laneKey({ name: "#corte", cards: [], finished: false })).toBe("##corte");
     expect(laneKey({ name: "corte", cards: [], finished: false, product: true })).toBe("#product:corte");
-    expect(stageLabel("corte", true)).toBe("corte (produto)");
-    expect(stageLabel("corte")).toBe("corte");
+    expect(stageLabel("corte", true)).toBe("Corte (produto)");
+    expect(stageLabel("corte")).toBe("Corte");
   });
 
   test("raias do produto vêm depois das peças mesmo com o mesmo nome", () => {
@@ -437,6 +468,21 @@ describe("kanban", () => {
     // O setor que não vê o roteiro do produto recebe o trecho vazio: as peças prontas não viram kits concluídos.
     const sector: Execution = { ...routed, pieces: [piece, { ...kit, steps: [], includesLastStep: false }] };
     expect(lanesFor([sector]).at(-1)?.cards).toEqual([]);
+  });
+  test("as peças apontadas vão para a próxima etapa da mesma peça ou, na última, para o Concluído", () => {
+    const piece = (steps: Execution["pieces"][0]["steps"]) => ({ pieceIndex: 0, name: "A", total: "4", steps });
+    const from = { orderId: execution.orderId, pieceIndex: 0, stepIndex: 0 };
+    const id = execution.orderId;
+    const path = (steps: Execution["pieces"][0]["steps"], stepIndex = 0) =>
+      journey(lanesFor([{ ...execution, pieces: [piece(steps)] }]), { ...from, stepIndex });
+    // O cartão apontado esvaziou e saiu do quadro: a viagem parte da raia dele, na grafia dela.
+    expect(path([step(0, "Corte", "4", "0"), step(1, "Pintura", "0", "4")])).toEqual({
+      card: `${id}/0/0/step`,
+      to: `${id}/0/1/step`,
+      lane: "Corte",
+    });
+    expect(path([step(0, "Corte", "4", "0"), step(1, "Pintura", "2", "2")], 1)?.to).toBe(`${id}/0/1/done`);
+    expect(path([step(0, "Corte", "0", "4"), step(1, "Pintura", "0", "0")])).toBeUndefined();
   });
 
   /**

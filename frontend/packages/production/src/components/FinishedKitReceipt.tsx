@@ -1,5 +1,5 @@
-import { kits } from "@erp/shared/format/quantity";
-import React, { useState } from "react";
+import { integerFormat, kits } from "@erp/shared/format/quantity";
+import React, { useState, type ReactNode } from "react";
 import { refusalDetail } from "@erp/shared/api/http";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
@@ -12,7 +12,17 @@ import { ProductionError } from "./common";
 import { FinishedReceiptForm } from "./FinishedReceiptForm";
 
 /** [bundle]: a OS do kit de produtos, em que a perda devolve os produtos da unidade ao estoque de acabados (A1). */
-type Props = { orderId: string; canReceive: boolean; closed?: boolean; bundle?: boolean; onReceived?: () => void };
+type Props = {
+  orderId: string;
+  canReceive: boolean;
+  closed?: boolean;
+  bundle?: boolean;
+  onReceived?: () => void;
+  /** Muda depois de uma correção: o saldo relê e a confirmação da conferência anterior sai. */
+  revision?: number;
+  /** A correção da conferência, dentro do mesmo cartão. */
+  children?: ReactNode;
+};
 
 /** A linha "Perdidas depois do roteiro" (A1), só quando a OS tem essa perda. */
 const finishedLoss = (totals: FinishedBalance): [string, number][] =>
@@ -22,7 +32,7 @@ function Rows({ rows }: Readonly<{ rows: [string, number][] }>) {
   return rows.map(([label, value]) => (
     <div key={label}>
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd>{integerFormat.format(value)}</dd>
     </div>
   ));
 }
@@ -57,7 +67,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
       <dl className="order-log">
         <div>
           <dt>Recebidas desta OS</dt>
-          <dd>{totals.received}</dd>
+          <dd>{integerFormat.format(totals.received)}</dd>
         </div>
         {closed ? (
           <ClosedTotals totals={totals} />
@@ -93,14 +103,18 @@ export function FinishedKitReceipt({
   closed = false,
   bundle = false,
   onReceived,
+  revision = 0,
+  children,
 }: Readonly<Props>) {
   const api = useApi();
-  const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId));
+  const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId), revision);
   const command = useIdempotentCommand(useCommandKey("production.receive", orderId), parseReceipt);
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState("");
   const [lost, setLost] = useState("0");
-  const [message, setMessage] = useState("");
+  const [said, setSaid] = useState({ text: "", revision });
+  const setMessage = (text: string) => setSaid({ text, revision });
+  const message = said.revision === revision ? said.text : "";
   const batch = command.pending;
   async function receive() {
     setMessage("");
@@ -123,10 +137,9 @@ export function FinishedKitReceipt({
   const totals = balance.value;
   return (
     <section className="order-stage finished-kits" aria-label="Conferência de acabados">
-      <span className="order-label">Estoque de acabados</span>
       <h2>Conferência de produtos acabados</h2>
       {totals === "error" ? (
-        <ProductionError retry={balance.reload} />
+        <ProductionError retry={balance.reload} part="a conferência de acabados" />
       ) : (
         totals && (
           <>
@@ -154,6 +167,7 @@ export function FinishedKitReceipt({
           <output>{message}</output>
         </p>
       )}
+      {children}
     </section>
   );
 }

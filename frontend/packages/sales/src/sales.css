@@ -1,4 +1,59 @@
-/* A venda cancelada no histórico: a descrição riscada e a situação dita ao lado (Dia na fábrica, A1-35). */
-.sale-cancelled > span {
-  text-decoration: line-through;
+/* A venda aberta continua marcada na lista. */
+.sale-history tr:has(button[aria-pressed="true"]) {
+  background: var(--panel-inset);
+  box-shadow: inset 3px 0 var(--accent);
+}
+/* A data não precisa da largura de um nome, e no tablet a tabela aperta para nenhuma coluna ficar cortada. */
+.sale-history .shift-table td:first-child,
+.sale-detail .shift-table td:first-child {
+  min-width: 0;
+  white-space: nowrap;
+}
+@media (min-width: 34.01rem) and (max-width: 56rem) {
+  .sale-history .shift-table {
+    font-size: var(--text-s);
+  }
+  .sale-history .shift-table :is(td, th) {
+    padding-inline: 0.3rem;
+  }
+  .sale-history .shift-table td[data-text] {
+    min-width: 5rem;
+  }
+  .sale-history .shift-table td[data-label="Situação"] {
+    min-width: 5.75rem;
+  }
+}
+/* O botão do formulário que cancela ou estorna: o mesmo vermelho do botão da janela. */
+.sale-danger button[type="submit"]:not([value="save"], .danger) {
+  color: var(--danger);
+  border-color: var(--danger-edge);
+  background: var(--field);
+}
+.sale-danger button[type="submit"]:not([value="save"], .danger):hover:enabled {
+  border-color: var(--danger);
+  background: var(--danger-panel);
+}
+/* O botão que não é a próxima ação da venda: neutro, para o amarelo ser um só. */
+.sale-later button[type="submit"]:not([value="save"], .danger) {
+  color: var(--text);
+  border-color: var(--control-edge);
+  background: var(--field);
+}
+.sale-later button[type="submit"]:not([value="save"], .danger):hover:enabled {
+  border-color: var(--link);
+  background: var(--hover);
+}
+.action-disclosure:has(> .sale-danger) > summary {
+  color: var(--danger);
+  border-color: var(--danger-edge);
+}
+.sale-history,
+.finished-stock > details {
+  margin-block-start: 1rem;
+}
+.sale-detail h2 {
+  scroll-margin-top: 1rem;
+}
+.sale-detail > :is(p, label, form, details, .shift-table-scroll, .sale-danger) {
+  margin-block: 0.75rem;
 }

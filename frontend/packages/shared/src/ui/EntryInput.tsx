@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React, { useId, type ReactNode } from "react";
 import { todayIn } from "../format/dates";
 import { moneyText } from "../format/money";
 import { useTimeZone } from "../session/PlantSession";
@@ -11,10 +11,29 @@ type InputProps = {
   field: EntryField;
   stored?: string;
   storedLabel?: string;
-  invalid?: boolean;
+  /** Por que o valor não serve; aparece logo abaixo do campo. */
+  refusal?: string;
   /** O navegador recusou o campo (vazio, `min`, `max` ou formato) antes do envio. */
   onInvalid?: React.FormEventHandler<HTMLInputElement | HTMLSelectElement>;
 };
+
+/** O que o leitor de tela precisa para ligar o campo à mensagem dele. */
+type Marks = { "aria-invalid": boolean; "aria-describedby"?: string };
+
+/** O campo com o motivo da recusa logo abaixo, fora do rótulo para não entrar no nome dele. */
+function Field({ refusal, children }: Readonly<{ refusal?: string; children: (marks: Marks) => ReactNode }>) {
+  const id = useId();
+  return (
+    <span className="entry-field">
+      {children({ "aria-invalid": refusal !== undefined, "aria-describedby": refusal && id })}
+      {refusal && (
+        <span id={id} className="field-error">
+          {refusal}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** Um envio pendente com valor que saiu das opções (canal desabilitado) continua visível e reenviável. */
 function EntrySelect({
@@ -22,16 +41,16 @@ function EntrySelect({
   stored,
   storedLabel,
   options,
-  invalid,
+  marks,
   onInvalid,
-}: Readonly<InputProps & { options: { value: string; label: string }[] }>) {
+}: Readonly<InputProps & { marks: Marks; options: { value: string; label: string }[] }>) {
   const missing = stored !== undefined && stored !== "" && !options.some((o) => o.value === stored);
   return (
     <label>
       {field.label}
       <select
         aria-label={field.label}
-        aria-invalid={invalid}
+        {...marks}
         required
         name={field.name}
         onInvalid={onInvalid}
@@ -59,7 +78,11 @@ function useBounds(field: EntryField): { min?: string; max?: string } {
 /** Inteiro usa o teclado numérico; os demais seguem o tipo do campo. */
 const inputType = (kind: EntryField["kind"]) => (kind === "integer" ? "number" : (kind ?? "text"));
 
-export function EntryInput({ field, stored, storedLabel, invalid = false, onInvalid }: Readonly<InputProps>) {
+export function EntryInput(props: Readonly<InputProps>) {
+  return <Field refusal={props.refusal}>{(marks) => <EntryControl {...props} marks={marks} />}</Field>;
+}
+
+function EntryControl({ field, stored, storedLabel, marks, onInvalid }: Readonly<InputProps & { marks: Marks }>) {
   const bounds = useBounds(field);
   const suggestions = useId();
   if (field.options)
@@ -69,7 +92,7 @@ export function EntryInput({ field, stored, storedLabel, invalid = false, onInva
         stored={stored}
         storedLabel={storedLabel}
         options={field.options}
-        invalid={invalid}
+        marks={marks}
         onInvalid={onInvalid}
       />
     );
@@ -81,7 +104,7 @@ export function EntryInput({ field, stored, storedLabel, invalid = false, onInva
         <AmountInput
           required={!field.optional}
           name={field.name}
-          aria-invalid={invalid}
+          {...marks}
           onInvalid={onInvalid}
           defaultValue={moneyText(stored ?? field.defaultValue ?? "")}
         />
@@ -99,7 +122,7 @@ export function EntryInput({ field, stored, storedLabel, invalid = false, onInva
         step={field.kind === "integer" ? "1" : undefined}
         min={bounds.min}
         max={bounds.max}
-        aria-invalid={invalid}
+        {...marks}
         onInvalid={onInvalid}
         defaultValue={stored ?? field.defaultValue ?? ""}
       />

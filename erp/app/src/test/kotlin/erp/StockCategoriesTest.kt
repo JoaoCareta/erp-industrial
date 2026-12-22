@@ -16,10 +16,12 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -135,6 +137,8 @@ class StockCategoriesTest @Autowired constructor(
         assertEquals(product.value.name, historical["name"].stringValue())
         val balance = read(route)
         assertEquals(listOf(11L, 2L, 8L), listOf("physical", "reserved", "available").map { balance[it].longValue() })
+        // Auditoria de UI: a lista já traz o mesmo saldo da tela do produto.
+        assertEquals(listOf(11L, 2L, 8L), listOf("physical", "reserved", "available").map { historical[it].longValue() })
         val second = "stock-" + UUID.randomUUID()
         db.update("insert into plant(id,group_id,name) values(?,?,?)", second, group.value, second)
         read(route, 404, second)
@@ -145,5 +149,37 @@ class StockCategoriesTest @Autowired constructor(
         read("products/${foreign.id}", 404)
         read("products", 403, "birigui")
         read(route, 403, "birigui")
+    }
+
+    /** Auditoria de UI: cada material da lista traz o saldo da fábrica, e o que ela nunca contou não se confunde com o zerado. */
+    @Test fun theMaterialListCarriesTheBalanceAndTellsNeverCountedFromZero() {
+        val category = item(Kind.CATEGORY, "Tintas").id
+        val unit = item(Kind.UNIT, "Litro").id
+        val (stocked, emptied, never) = listOf("Tinta azul", "Tinta verde", "Tinta rosa").map { item(Kind.MATERIAL, it, unit, category).id }
+        fun send(path: String, body: Map<String, Any>) = mvc.put("/api/units/eduk/stock/materials/$path") {
+            with(actor)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(body)
+        }.andExpect { status { isOk() } }
+        send("$stocked/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "10.5"))
+        val receipt = UUID.randomUUID()
+        send("$emptied/receipts/$receipt", mapOf("unitId" to unit, "quantity" to "3"))
+        send("$emptied/reversals/${UUID.randomUUID()}", mapOf("sourceId" to receipt))
+        db.update(
+            """insert into stock_reservation(plant_id,order_id,material_id,quantity,consumed,relinquished) values('eduk',?,?,4,1,0.5)""",
+            UUID.randomUUID(),
+            stocked,
+        )
+        val rows = read("materials").values().associateBy { it["id"].stringValue() }
+        fun totals(material: UUID) = rows.getValue(material.toString()).let { row ->
+            listOf("physical", "reserved", "available").map { row[it].stringValue() } + row["opened"].booleanValue()
+        }
+        assertEquals(listOf("10.5", "2.5", "8", true), totals(stocked))
+        assertEquals(listOf("0", "0", "0", true), totals(emptied))
+        assertEquals(listOf("0", "0", "0", false), totals(never))
+        val detail = read("materials/$stocked")
+        assertEquals(totals(stocked).dropLast(1), listOf("physical", "reserved", "available").map { detail[it].stringValue() })
+        assertEquals(detail["unitCode"], rows.getValue(stocked.toString())["unitCode"])
+        read("materials", 403, "birigui")
     }
 }

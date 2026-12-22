@@ -2,6 +2,7 @@ import React from "react";
 import { formatDate, formatDateTime } from "@erp/shared/format/dates";
 import { routes } from "@erp/shared/navigation/routes";
 import { usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
+import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { dashboardAccess } from "../domain/access";
 import { eventAmount, eventGroups, eventTotal, type ShiftEvent } from "../domain/indicators";
 
@@ -33,21 +34,23 @@ export function PeriodEvents({ events }: Readonly<{ events: ShiftEvent[] }>) {
           return (
             <details key={kind}>
               <summary>
-                {label} · {eventTotal(kind, rows)}
+                {label} · <LiveValue>{eventTotal(kind, rows)}</LiveValue>
                 {kind === "sale" && " · data da venda"}
               </summary>
               {kind === "sale" && (
                 <p>Quantidade dos pedidos pela data da venda registrada; a venda cancelada fica de fora.</p>
               )}
               {rows.length ? (
-                <ul>
+                <ul className="shift-postings">
                   {rows.map((e) => (
                     <li key={e.sourceId}>
-                      <time dateTime={e.date}>
-                        {e.date.includes("T") ? formatDateTime(e.date, timeZone) : formatDate(e.date)}
-                      </time>
-                      {" · "}
-                      {e.label} · {eventAmount(e)}
+                      <span>
+                        <time dateTime={e.date}>
+                          {e.date.includes("T") ? formatDateTime(e.date, timeZone) : formatDate(e.date)}
+                        </time>
+                        {" · "}
+                        {e.label} · {eventAmount(e)}
+                      </span>
                       <EventLink event={e} kind={kind} />
                     </li>
                   ))}

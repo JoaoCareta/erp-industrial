@@ -1,6 +1,7 @@
 import { pluralOf } from "@erp/shared/domain/plural";
 import { INT_MAX } from "@erp/shared/commands/intent";
 import { integerFormat } from "@erp/shared/format/quantity";
+import { stageName } from "@erp/shared/navigation/routes";
 import type { Execution, ExcessTo, PieceProgress, ReportData, StageReport, StepProgress } from "./execution";
 import type { Card } from "./kanban";
 
@@ -115,7 +116,7 @@ const reportTotals = ({ quantity, lost, excess, excessLost }: ReportData) => ({
 export function excessRoute(piece: PieceProgress, step: StepProgress): { last: boolean; next: string | null } {
   const last = piece.includesLastStep !== false && piece.steps.at(-1)?.stepIndex === step.stepIndex;
   const next = last ? undefined : piece.steps.find((s) => s.stepIndex === step.stepIndex + 1);
-  return { last, next: next?.name ?? null };
+  return { last, next: next ? stageName(next.name) : null };
 }
 
 /** `100` ou `100 + 5 excedente`: o lote disponível no cartão e o excedente além dele; o concluído só conta o lote. */
@@ -138,6 +139,10 @@ export function cardCount(card: Card): string {
   const one = step.available === "1" && (step.excess ?? "0") === "0";
   return cardAmount(card) + (one ? " disponível" : " disponíveis");
 }
+
+/** Mais peças apontadas do que a etapa recebeu (um estorno na etapa anterior, por exemplo): o disponível fica negativo. */
+export const overReported = (step: Pick<StepProgress, "available">) => step.available.startsWith("-");
+export const overReportedNote = "Apontado além do recebido. Confira.";
 
 /** `5 do estoque`: as peças que a OS recebeu do estoque nesta etapa, já contadas no disponível. */
 export const fromStockNote = (step: StepProgress) =>

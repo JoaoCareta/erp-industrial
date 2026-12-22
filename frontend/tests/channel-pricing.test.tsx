@@ -54,6 +54,8 @@ function fixture(
   canSell = true,
   down: string[] = [],
   wrap = (sheet: React.ReactElement) => sheet,
+  /** As etapas em outras grafias, nas fichas da fábrica e na do produto, e as taxas já salvas. */
+  spelled?: { stages: string[]; rates: Record<string, string> },
 ) {
   const rows: Channel[] = initial ?? [
     structuredClone(channel),
@@ -66,7 +68,7 @@ function fixture(
     },
   ];
   const unavailable = new Set<string>(down);
-  let rates: Record<string, string> = {};
+  let rates = spelled?.rates ?? {};
   let base: number | null = null;
   const api = vi.fn(async (path: string, method?: string, body?: any) => {
     if (unavailable.has(path)) throw Error("Falha de conexão");
@@ -77,8 +79,8 @@ function fixture(
       return { price: base };
     }
     if (path === "costs/products") return [{ productId: "p", name: "Relógio", version: 1 }];
-    if (path === "costs/stages") return ["Verniz da placa", "Pintura", "Corte"];
-    if (path.endsWith("/stages")) return ["Corte"];
+    if (path === "costs/stages") return spelled?.stages ?? ["Verniz da placa", "Pintura", "Corte"];
+    if (path.endsWith("/stages")) return spelled?.stages ?? ["Corte"];
     if (path.endsWith("/simulation"))
       return {
         materials: [],
@@ -112,7 +114,9 @@ function fixture(
   });
   return { api, prepare, rows, unavailable };
 }
-const button = (name: string) => screen.getByRole("button", { name });
+/** As duas seções da ficha são abas; o resto são botões. */
+const sections = ["Custo do produto", "Preços por canal"];
+const button = (name: string) => screen.getByRole(sections.includes(name) ? "tab" : "button", { name });
 async function openProduct() {
   await screen.findByRole("option", { name: "Relógio · V1" });
   fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "p|1" } });
@@ -127,7 +131,7 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
   expect(api).not.toHaveBeenCalledWith("costs/stage-rates", "PUT", expect.anything());
   expect(api).toHaveBeenCalledWith("costs/products/p/versions/1/simulation", "POST", {
     method: "average",
-    external: "0",
+    external: "0.00",
     stages: [{ name: "Corte", rate: "10" }],
   });
   fireEvent.click(button("Preços por canal"));
@@ -156,11 +160,7 @@ test("sem custo calculado, o resumo do canal leva à aba Custo do produto", asyn
     "Calcule o custo na aba Custo do produto para estimar o resultado.",
   );
   fireEvent.click(within(summary).getByRole("button", { name: "Abrir a aba Custo do produto" }));
-  expect(
-    within(screen.getByRole("group", { name: "Seções da ficha" }))
-      .getByRole("button", { name: "Custo do produto" })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
+  expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Custo do produto");
   expect(screen.getByLabelText("R$/hora em Corte")).toBeTruthy();
   fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
   click("Calcular custo");
@@ -201,6 +201,7 @@ test("o serviço externo acima do teto diz o limite, marca o campo e não envia 
   expect(external().getAttribute("aria-invalid")).toBe("false");
 });
 
+const focused = (label: string) => expect(document.activeElement).toBe(screen.getByLabelText(label, { exact: true }));
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 const click = (label: string) => fireEvent.click(button(label));
@@ -217,7 +218,7 @@ async function saveForm(setting: string) {
 test("configura taxas por unidade, habilita canais e inclui um novo com um identificador estável", async () => {
   const { rows, unavailable } = fixture([structuredClone(unconfigured), structuredClone(channel)]);
   click("Configurar canais");
-  const trigger = await screen.findByRole("button", { name: "Configurar taxas de Mercado Livre" });
+  const trigger = await screen.findByRole("button", { name: "Taxas de Mercado Livre" });
   fireEvent.click(trigger);
   let form = screen.getByRole("form", { name: "Editar Taxas e imposto" });
   expect(trigger.closest(".channel-row")?.nextElementSibling).toBe(form);
@@ -352,6 +353,7 @@ test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   fireEvent.submit(form);
   await within(form).findByText("Informe um valor de até R$ 1.000.000.000,00.");
   expect([invalid("Comissão (%)"), invalid("Taxa fixa (R$)")]).toEqual(["false", "true"]);
+  focused("Taxa fixa (R$)");
   click("Voltar à ficha");
   await openProduct();
   await chooseChannel("shopee");
@@ -370,7 +372,7 @@ test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   click("Custo do produto");
   change("R$/hora em Corte", "0");
   click("Calcular custo");
-  await screen.findByRole("heading", { name: "Custo direto por unidade" });
+  await screen.findAllByText("R$ 6,16");
   click("Preços por canal");
   change("Ajustar por", "margin");
   change("Margem desejada (%)", "30");
@@ -386,7 +388,7 @@ test("a recusa atrasada da margem anterior é ignorada: só a resposta do valor 
   click("Custo do produto");
   change("R$/hora em Corte", "0");
   click("Calcular custo");
-  await screen.findByRole("heading", { name: "Custo direto por unidade" });
+  await screen.findAllByText("R$ 6,16");
   click("Preços por canal");
   change("Ajustar por", "margin");
   change("Margem desejada (%)", "80");
@@ -455,7 +457,7 @@ test("sugere preço pela API com base industrial integral e soma fixa sem contam
   click("Custo do produto");
   change("R$/hora em Corte", "0");
   click("Calcular custo");
-  await screen.findByRole("heading", { name: "Custo direto por unidade" });
+  await screen.findAllByText("R$ 6,16");
   click("Preços por canal");
   change("Margem desejada (%)", "30");
   const endpoint = "costs/products/p/versions/1/simulation";
@@ -468,7 +470,7 @@ test("sugere preço pela API com base industrial integral e soma fixa sem contam
   expect(api).toHaveBeenCalledWith(endpoint, "POST", {
     method: "average",
     stages: [{ name: "Corte", rate: "0" }],
-    external: "0",
+    external: "0.00",
     channel: "Shopee",
     commission: "20.00",
     tax: "11.00",
@@ -554,93 +556,119 @@ test("editores ficam abaixo da linha escolhida e o preço negociado sobrevive à
   expect((screen.getByLabelText("Preço final (R$)") as HTMLInputElement).value).toBe("17");
 });
 
-test("a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o ponto virando vírgula", async () => {
+const factoryRates = () => screen.findByRole("form", { name: "R$/hora das etapas" });
+/** Grava o R$/hora da fábrica na lista de etapas, o único lugar que grava. */
+async function saveRate(stage: string, value: string) {
+  const form = await factoryRates();
+  fireEvent.change(within(form).getByLabelText(`${stage} (R$/hora)`), { target: { value } });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  await within(form).findByText("R$/hora das etapas salvo para a fábrica.");
+}
+const simulations = (api: ReturnType<typeof fixture>["api"]) =>
+  api.mock.calls.filter(([path]) => path.endsWith("/simulation")).map(([, , body]) => body);
+
+/** Auditoria de UI, item 56: com o R$/hora da fábrica completo, o custo já vem calculado ao escolher o produto. */
+test("com o R$/hora da fábrica salvo, o custo aparece assim que o produto é escolhido", async () => {
   const { api } = fixture();
+  await saveRate("Corte", "12.345");
   await openProduct();
-  const rate = screen.getByLabelText("R$/hora em Corte") as HTMLInputElement;
-  fireEvent.change(rate, { target: { value: "12.345" } });
-  expect(rate.value).toBe("12,34");
-  fireEvent.click(button("Calcular custo"));
-  await screen.findByText("R$ 6,16");
-  expect(api).not.toHaveBeenCalledWith("costs/stage-rates", "PUT", expect.anything());
-  fireEvent.click(button("Salvar R$/hora"));
-  await screen.findByText("R$/hora salvo para a fábrica.");
-  expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { Corte: "12.34" });
-  fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "" } });
-  fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "p|1" } });
-  expect(((await screen.findByLabelText("R$/hora em Corte")) as HTMLInputElement).value).toBe("12,34");
+  expect(screen.getByLabelText<HTMLInputElement>("R$/hora em Corte").value).toBe("12,34");
+  const summary = within(checkNotNull(screen.getByText("Custo direto por unidade").closest("section"), "resumo"));
+  expect(await summary.findByText("R$ 6,16")).toBeTruthy();
+  expect(summary.getByText("R$ 4,50")).toBeTruthy();
+  expect(summary.getByText("R$ 1,66")).toBeTruthy();
+  expect(simulations(api)).toEqual([
+    { method: "average", external: "0.00", stages: [{ name: "Corte", rate: "12.34" }] },
+  ]);
 });
 
-/** O R$/hora salvo na ficha do produto vale para a fábrica: a lista de etapas mostra o novo valor sem sair da tela. */
+test("sem o R$/hora de uma etapa o custo não é pedido, e Calcular custo diz o que falta em cada campo", async () => {
+  const { api } = fixture();
+  await openProduct();
+  expect(screen.getByText("Preencha o R$/hora de cada etapa para ver o custo.")).toBeTruthy();
+  change("Serviço externo por unidade (R$)", "");
+  click("Calcular custo");
+  expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+    "Informe o R$/hora.",
+    "Informe o valor; sem serviço externo, use zero.",
+  ]);
+  expect(screen.getByLabelText("R$/hora em Corte").getAttribute("aria-invalid")).toBe("true");
+  focused("R$/hora em Corte");
+  expect(simulations(api)).toEqual([]);
+});
+
+/** Item 56: a conta segue a digitação, uma vez só quando ela para; a resposta atrasada de um valor antigo não volta. */
+test("mudar um valor recalcula sozinho e ignora a resposta do valor anterior", async () => {
+  const { api } = fixture();
+  await openProduct();
+  const answer = checkNotNull(api.getMockImplementation(), "a API do fixture");
+  let finish = () => {};
+  const quote = await answer("costs/products/p/versions/1/simulation", "POST", {});
+  const late = new Promise<typeof quote>(
+    (resolve) => (finish = () => resolve(Object.assign({}, quote, { direct: "99.00" }))),
+  );
+  api.mockImplementation((path, method, body) =>
+    path.endsWith("/simulation") && body.stages[0].rate === "10" ? late : answer(path, method, body),
+  );
+  change("R$/hora em Corte", "1");
+  change("R$/hora em Corte", "10");
+  expect(screen.getByText("Calculando…")).toBeTruthy();
+  await waitFor(() => expect(simulations(api)).toHaveLength(1), { timeout: 2000 });
+  change("R$/hora em Corte", "20");
+  await act(async () => finish());
+  expect(screen.queryByText("R$ 99,00")).toBeNull();
+  expect(await screen.findByText("R$ 6,16", undefined, { timeout: 2000 })).toBeTruthy();
+  expect(simulations(api).map((body) => body.stages[0].rate)).toEqual(["10", "20"]);
+});
+
 /**
- * Pedido do usuário (U1, 11/12/2026): o botão fica ao lado do último campo, na linha `row pricing-fields` (alinhada pelo pé,
- * o topo do botão no topo do campo, não no do rótulo), e a confirmação ou a recusa ficam abaixo, fora da linha.
+ * Pedido do usuário (U1, 11/12/2026): o botão fica ao lado do último campo, na linha dos campos e não na dos rótulos; a
+ * recusa de cada campo fica na terceira linha da grade e não o desalinha.
  */
 test("Salvar R$/hora das etapas fica na linha dos campos, ao lado do último", async () => {
   fixture();
-  await openProduct();
-  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
+  const form = await factoryRates();
   const save = within(form).getByRole("button", { name: "Salvar R$/hora das etapas" });
-  const row = checkNotNull(save.closest(".row.pricing-fields"), "linha dos campos");
+  const row = checkNotNull(save.closest(".cost-fields"), "linha dos campos");
   const labels = within(form).getAllByLabelText(/\(R\$\/hora\)$/);
   expect(labels.every((input) => row.contains(input))).toBe(true);
-  expect(checkNotNull(labels.at(-1), "último campo").closest("label")?.nextElementSibling).toBe(save);
-});
-test("o R$/hora salvo no custo do produto aparece na hora em R$/hora das etapas", async () => {
-  fixture();
-  await openProduct();
-  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
-  expect(within(form).getByLabelText<HTMLInputElement>("Corte (R$/hora)").value).toBe("");
-  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "12,5" } });
-  fireEvent.click(button("Salvar R$/hora"));
-  await screen.findByText("R$/hora salvo para a fábrica.");
-  await waitFor(() => expect(within(form).getByLabelText<HTMLInputElement>("Corte (R$/hora)").value).toBe("12,5"));
+  const last = checkNotNull(labels.at(-1), "último campo").closest(".cost-fields > div");
+  expect(last?.nextElementSibling).toBe(save.parentElement);
 });
 
-/**
- * O R$/hora salvo na lista de etapas da fábrica volta na hora ao custo do produto aberto, e o custo calculado com a taxa
- * anterior sai: a tela nunca mostra um custo que não bate com os campos.
- */
-test("o R$/hora salvo em R$/hora das etapas aparece na hora no custo do produto e descarta o custo calculado", async () => {
-  fixture();
-  await openProduct();
-  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
-  fireEvent.click(button("Calcular custo"));
-  await screen.findByText("R$ 6,16");
-  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
-  fireEvent.change(within(form).getByLabelText("Corte (R$/hora)"), { target: { value: "20" } });
-  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
-  await within(form).findByText("R$/hora das etapas salvo para a fábrica.");
-  await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("R$/hora em Corte").value).toBe("20"));
-  expect(screen.queryByText("R$ 6,16")).toBeNull();
-});
-
-/**
- * Salvar R$/hora no custo do produto grava só as etapas que mudaram: o que foi salvo na lista da fábrica não volta ao valor
- * antigo sem aviso.
- */
-test("salvar o R$/hora no custo do produto não desfaz o salvo em R$/hora das etapas", async () => {
+/** Auditoria de UI, item 57: no produto o valor só refaz a conta; o link leva ao único lugar que grava. */
+test("Alterar para a fábrica abre o R$/hora das etapas, e o produto não grava a taxa", async () => {
   const { api } = fixture();
   await openProduct();
-  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
-  fireEvent.change(within(form).getByLabelText("Corte (R$/hora)"), { target: { value: "20" } });
-  fireEvent.change(within(form).getByLabelText("Pintura (R$/hora)"), { target: { value: "30" } });
-  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
-  await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("R$/hora em Corte").value).toBe("20"));
-  const puts = () => api.mock.calls.filter(([path, method]) => path === "costs/stage-rates" && method === "PUT");
-  fireEvent.click(button("Salvar R$/hora"));
-  await screen.findByText("Nenhum R$/hora alterado.");
-  expect(puts()).toHaveLength(1);
-  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "25" } });
-  fireEvent.click(button("Salvar R$/hora"));
-  await screen.findByText("R$/hora salvo para a fábrica.");
-  expect(puts().at(-1)).toEqual(["costs/stage-rates", "PUT", { Corte: "25" }]);
-  await waitFor(() => expect(within(form).getByLabelText<HTMLInputElement>("Corte (R$/hora)").value).toBe("25"));
-  expect(within(form).getByLabelText<HTMLInputElement>("Pintura (R$/hora)").value).toBe("30");
+  const block = checkNotNull((await factoryRates()).closest("details"), "bloco do R$/hora");
+  expect(block.open).toBe(false);
+  expect(screen.queryByRole("button", { name: "Salvar R$/hora" })).toBeNull();
+  change("R$/hora em Corte", "10");
+  click("Alterar para a fábrica");
+  expect(block.open).toBe(true);
+  expect(document.activeElement).toBe(block.querySelector("summary"));
+  await screen.findByText("R$ 6,16", undefined, { timeout: 2000 });
+  expect(api).not.toHaveBeenCalledWith("costs/stage-rates", "PUT", expect.anything());
 });
 
-/** Salvar o R$/hora é um envio do formulário: o aviso de informações não salvas não pergunta pelo que já foi salvo. */
-test("salvar o R$/hora conta como envio e a tela não fica com informação não salva", async () => {
+/**
+ * O R$/hora salvo na lista de etapas da fábrica volta na hora ao custo do produto aberto, e o custo é refeito com ele: a
+ * tela nunca mostra um custo que não bate com os campos.
+ */
+test("o R$/hora salvo em R$/hora das etapas aparece na hora no custo do produto e refaz o custo", async () => {
+  const { api } = fixture();
+  await openProduct();
+  change("R$/hora em Corte", "10");
+  click("Calcular custo");
+  await screen.findByText("R$ 6,16");
+  await saveRate("Corte", "20");
+  await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("R$/hora em Corte").value).toBe("20"));
+  await waitFor(() => expect(simulations(api).at(-1).stages).toEqual([{ name: "Corte", rate: "20" }]));
+  expect(await screen.findByText("R$ 6,16")).toBeTruthy();
+});
+
+/** A conta é só um teste: o que se digitou nela não faz a tela perguntar por informação não salva. */
+test("o valor testado no custo do produto não fica como informação não salva", async () => {
   const guard = { pending: () => false };
   function Guarded({ children }: Readonly<{ children: React.ReactNode }>) {
     const edits = useUnsavedEdits();
@@ -649,32 +677,28 @@ test("salvar o R$/hora conta como envio e a tela não fica com informação não
   }
   fixture(undefined, true, true, [], (sheet) => <Guarded>{sheet}</Guarded>);
   await openProduct();
-  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "12" } });
-  expect(guard.pending()).toBe(true);
-  fireEvent.click(button("Salvar R$/hora"));
-  await screen.findByText("R$/hora salvo para a fábrica.");
+  change("R$/hora em Corte", "12");
+  await screen.findByText("R$ 6,16", undefined, { timeout: 2000 });
   expect(guard.pending()).toBe(false);
-  expect(screen.queryByText("R$ 6,16")).toBeNull();
 });
 
 test("o R$/hora acima do teto para na tela com o campo marcado, e a recusa do servidor vem com o motivo dele", async () => {
   const { api } = fixture();
   await openProduct();
   const puts = () => api.mock.calls.filter(([path, method]) => path === "costs/stage-rates" && method === "PUT");
-  const product = () => screen.getByLabelText("R$/hora em Corte");
-  const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
-  const listed = () => within(form).getByLabelText("Corte (R$/hora)");
-  const cap = "Informe o R$/hora de Corte de até R$ 1.000.000.000,00.";
-  fireEvent.change(product(), { target: { value: "99999999999999" } });
-  fireEvent.click(button("Salvar R$/hora"));
-  expect(await screen.findByText(cap)).toBeTruthy();
-  expect(product().getAttribute("aria-invalid")).toBe("true");
-  fireEvent.change(listed(), { target: { value: "99999999999999" } });
-  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
-  expect(await within(form).findByText(cap)).toBeTruthy();
-  expect(listed().getAttribute("aria-invalid")).toBe("true");
+  const form = await factoryRates();
+  const listed = (stage = "Corte") => within(form).getByLabelText(stage + " (R$/hora)");
+  const save = () => fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  const cap = "Informe um valor de até R$ 1.000.000.000,00.";
+  // Cada etapa recusada diz o motivo sob o próprio campo, todas de uma vez.
+  for (const stage of ["Corte", "Pintura"]) fireEvent.change(listed(stage), { target: { value: "99999999999999" } });
+  save();
+  expect(await within(form).findAllByText(cap)).toHaveLength(2);
+  expect(document.activeElement).toBe(listed());
+  expect([listed(), listed("Pintura")].map((input) => input.getAttribute("aria-invalid"))).toEqual(["true", "true"]);
   expect(puts()).toEqual([]);
   // Corrigido o valor, a recusa e a marca saem antes de salvar de novo.
+  fireEvent.change(listed("Pintura"), { target: { value: "" } });
   fireEvent.change(listed(), { target: { value: "20" } });
   expect(within(form).queryByText(cap)).toBeNull();
   expect(listed().getAttribute("aria-invalid")).toBe("false");
@@ -684,9 +708,14 @@ test("o R$/hora acima do teto para na tela com o campo marcado, e a recusa do se
     if (path === "costs/stage-rates" && method === "PUT") throw new ApiError(400, reason);
     return answer(path, method, body);
   });
-  fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
+  save();
   expect(await within(form).findByText(reason)).toBeTruthy();
   expect(listed().getAttribute("aria-invalid")).toBe("true");
+  // Com várias etapas o servidor não diz qual: o motivo fica embaixo do formulário e nenhum campo é marcado.
+  fireEvent.change(listed("Pintura"), { target: { value: "30" } });
+  save();
+  expect((await within(form).findByRole("alert")).textContent).toBe(reason);
+  expect(listed().getAttribute("aria-invalid")).toBe("false");
 });
 
 test("quem só simula calcula o custo sem salvar o R$/hora da fábrica", async () => {
@@ -719,9 +748,62 @@ test("R$/hora das etapas lista todas as etapas e salva só as preenchidas que mu
   expect(api.mock.calls.filter(([path, method]) => path === "costs/stage-rates" && method === "PUT")).toHaveLength(1);
 });
 
+const spelled = (stages: string[], rates: Record<string, string>) =>
+  fixture(undefined, true, true, [], undefined, { stages, rates });
+const rateFields = async () =>
+  (await within(await factoryRates()).findAllByRole<HTMLInputElement>("textbox")).map((field) => [
+    field.closest("label")?.textContent,
+    field.value,
+  ]);
+
+/** Auditoria de UI, item 21: "pintura" e "Pintura" são a mesma etapa, e o R$/hora dela é um só. */
+test("etapas que só diferem na maiúscula têm um R$/hora só, gravado em todas as grafias", async () => {
+  const { api } = spelled(["Pintura", "corte", "pintura"], { Pintura: "20.00" });
+  expect(await rateFields()).toEqual([
+    ["Corte (R$/hora)", ""],
+    ["Pintura (R$/hora)", "20,00"],
+  ]);
+  await saveRate("Pintura", "25");
+  await waitFor(() => expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { pintura: "25", Pintura: "25" }));
+});
+
+test("as grafias com R$/hora diferente ficam em campos separados até a pessoa igualar os valores", async () => {
+  const { api } = spelled(["Pintura", "pintura"], { Pintura: "20.00", pintura: "30.00" });
+  expect(await rateFields()).toEqual([
+    ["pintura (R$/hora)", "30,00"],
+    ["Pintura (R$/hora)", "20,00"],
+  ]);
+  await saveRate("pintura", "20");
+  await waitFor(() => expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { pintura: "20" }));
+  await waitFor(async () => expect(await rateFields()).toEqual([["Pintura (R$/hora)", "20"]]));
+});
+
+test("no custo do produto, as grafias da etapa são uma linha só e a conta recebe todas", async () => {
+  const { api } = spelled(["Corte", "corte"], { corte: "20.00" });
+  await openProduct();
+  expect(screen.getByLabelText<HTMLInputElement>("R$/hora em Corte").value).toBe("20,00");
+  await waitFor(() =>
+    expect(simulations(api).at(-1).stages).toEqual([
+      { name: "Corte", rate: "20.00" },
+      { name: "corte", rate: "20.00" },
+    ]),
+  );
+});
+
+/** Auditoria de UI, item 21: sem produto, o bloco fechado divide a linha com Configurar canais; aberto, vai para baixo. */
+test("sem produto escolhido, R$/hora das etapas vem logo depois de Configurar canais", async () => {
+  fixture();
+  const block = checkNotNull((await factoryRates()).closest("details"), "bloco do R$/hora");
+  const empty = checkNotNull(block.previousElementSibling, "ficha vazia");
+  expect(empty.matches("div:empty")).toBe(true);
+  expect(empty.previousElementSibling).toBe(button("Configurar canais"));
+  await openProduct();
+  expect(block.previousElementSibling?.matches("div:empty")).toBe(false);
+});
+
 test("R$/hora das etapas sem leitura tenta de novo e avisa quando não salva", async () => {
   const { unavailable } = fixture(undefined, true, true, ["costs/stages"]);
-  await screen.findByText("Não foi possível carregar as etapas.");
+  await screen.findByText("Não foi possível carregar o R$/hora das etapas.");
   unavailable.clear();
   fireEvent.click(button("Tentar novamente"));
   const form = await screen.findByRole("form", { name: "R$/hora das etapas" });
@@ -743,6 +825,7 @@ test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal 
     click("Salvar preço base");
     expect((await screen.findByRole("alert")).textContent).toBe(text);
     expect(base().getAttribute("aria-invalid")).toBe("true");
+    focused("Preço base por unidade (R$)");
   }
   click("Configurar canais");
   await screen.findByRole("button", { name: "Adicionar canal" });
@@ -755,8 +838,10 @@ test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal 
     ["Shópee", "Já existe um canal com esse nome."],
   ]) {
     change("Nome do canal", typed);
+    button("Adicionar e habilitar").focus();
     click("Adicionar e habilitar");
     expect(screen.getByRole("alert").textContent).toBe(text);
+    focused("Nome do canal");
     expect(name().getAttribute("aria-invalid")).toBe("true");
   }
 });

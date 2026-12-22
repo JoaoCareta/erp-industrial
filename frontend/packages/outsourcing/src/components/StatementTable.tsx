@@ -7,10 +7,10 @@ import type { Column } from "../domain/statement";
 function TopHeader({ columns }: Readonly<{ columns: Column[] }>) {
   return (
     <tr>
-      {columns.map(({ label, group }, i) => {
+      {columns.map(({ label, group, text }, i) => {
         if (!group)
           return (
-            <th scope="col" rowSpan={2} key={label}>
+            <th scope="col" rowSpan={2} key={label} data-text={text}>
               {label}
             </th>
           );
@@ -27,9 +27,9 @@ function TopHeader({ columns }: Readonly<{ columns: Column[] }>) {
 
 function Cells({ columns, cells }: Readonly<{ columns: Column[]; cells: ReactNode[] }>) {
   return cells.map((cell, i) => {
-    const { label, narrow = label } = columns[i];
+    const { label, narrow = label, text } = columns[i];
     return (
-      <td key={narrow} data-label={narrow}>
+      <td key={narrow} data-label={narrow} data-text={text}>
         {cell}
       </td>
     );

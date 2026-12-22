@@ -9,6 +9,7 @@ import {
 } from "../domain/administration";
 import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { formText } from "@erp/shared/ui/forms";
+import { goTo } from "@erp/shared/ui/goTo";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 
 /**
@@ -62,9 +63,10 @@ export function ProfileEditor({
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     setTried(true);
-    if (nameProblem(formText(data, "name"), PROFILE)) return;
     const granted = offeredRights(modules, rights);
     setEmpty(!granted.length);
+    if (nameProblem(formText(data, "name"), PROFILE))
+      return e.currentTarget.querySelector<HTMLInputElement>('[name="name"]')?.focus();
     if (!granted.length) return;
     onSave({
       name: formText(data, "name").trim(),
@@ -78,19 +80,16 @@ export function ProfileEditor({
     setEmpty(false);
   };
   return (
-    <form className="ua-form" onSubmit={submit}>
+    <form className="ua-form" noValidate onSubmit={submit}>
       <fieldset disabled={busy}>
-        <legend>{profile ? "Editar perfil" : "Criar perfil"}</legend>
+        <legend tabIndex={-1} ref={goTo}>
+          {profile ? "Editar perfil" : "Criar perfil"}
+        </legend>
         <div className="ua-grid">
           <NameField label="Nome do perfil" of={PROFILE} defaultValue={profile?.name} naming={naming} tried={tried} />
           <label>
             {"Onde vale"}
-            <select
-              required
-              name="scope"
-              value={scope}
-              onChange={(e) => setScope(e.currentTarget.value as ProfileScope)}
-            >
+            <select name="scope" value={scope} onChange={(e) => setScope(e.currentTarget.value as ProfileScope)}>
               {(Object.keys(scopeLabels) as ProfileScope[]).map((scope) => (
                 <option key={scope} value={scope}>
                   {scopeLabels[scope]}

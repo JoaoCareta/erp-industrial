@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { toJson } from "../packages/shared/src/api/http";
 import type { Action } from "../packages/shared/src/session/PlantSession";
+import { pickSheet } from "./support/pickSheet";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const item = (id: string, code: string, name: string, more: object = {}) => ({
@@ -72,7 +73,7 @@ const cost = {
 };
 const button = (name: string) => screen.getByRole("button", { name });
 const change = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.change(screen.getByLabelText(label, { exact: true, selector: "input, select" }), { target: { value } });
 const consumedIn = () => screen.getAllByLabelText<HTMLSelectElement>("Consumido em").map((select) => select.value);
 
 /** Os campos do setor Montagem: o tempo vai na etapa; a Cola, material, vai nos insumos da peça (decisão D1). */
@@ -115,11 +116,8 @@ async function openPart(versions: number[], actions: Action[], costs: Record<str
     return reads[path] ?? [];
   });
   renderWithPlant(<EngineeringPage />, { actions, api, managed: true });
-  change("Ficha de", "part");
-  await screen.findByRole("option", { name: "Chalé" });
-  await act(async () => {
-    change("Peça", "chale");
-  });
+  fireEvent.click(screen.getByRole("tab", { name: "Peça" }));
+  await pickSheet("Peça", "CHA · Chalé");
   return { write, api };
 }
 
@@ -176,12 +174,16 @@ test("o cartão da etapa cria o insumo já consumido nela", async () => {
 test("a versão publicada mostra os insumos, onde são consumidos e o custo por peça", async () => {
   await openPart([1], ["costs.open"], { "costs/items/chale?method=average": cost });
   const published = screen.getByRole("article");
-  expect(
-    within(published).getByText("Placa branca pintada · 1 PL a cada 33 peças, de 2 em 2 · Consumido em corte"),
-  ).toBeTruthy();
-  expect(within(published).getByText("Cola · 0,002 KG · Consumido em montagem")).toBeTruthy();
-  expect(within(published).getByText("Roteiro: corte → montagem")).toBeTruthy();
-  expect(within(published).getByText("Tempo de corte · 57 min a cada 66 peças")).toBeTruthy();
+  const inputs = within(within(published).getByRole("table", { name: "Insumos da peça" }));
+  expect(inputs.getByRole("row", { name: "Placa branca pintada 1 PL a cada 33 peças, de 2 em 2 Corte" })).toBeTruthy();
+  expect(inputs.getByRole("row", { name: "Cola 0,002 KG Montagem" })).toBeTruthy();
+  const route = within(within(published).getByRole("table", { name: "Roteiro da peça" }));
+  expect(route.getByRole("row", { name: "Corte Tempo de corte · 57 min a cada 66 peças" })).toBeTruthy();
+  expect(route.getByRole("row", { name: /^Montagem/ })).toBeTruthy();
+  // O custo total aparece logo no alto da ficha, ao lado do nome e da versão.
+  expect(screen.getByRole("heading", { name: "Chalé · V1" }).parentElement?.textContent).toMatch(
+    /Custo total por peça: R\$\s1,34/,
+  );
   const block = await screen.findByRole("region", { name: "Custo por peça" });
   expect(within(block).getByRole("columnheader", { name: "Por peça" })).toBeTruthy();
   expect(within(block).getByText("Total por peça")).toBeTruthy();
@@ -291,7 +293,7 @@ test("a versão publicada com o bloco do laser abre e grava pelos campos do clie
     "parts/chale/versions/1": { ...snapshot, sheet: old, materials: snapshot.materials.slice(0, 1) },
   });
   const published = within(screen.getByRole("article"));
-  expect(published.getByText(/1 PL a cada 237 peças, de 2 em 2 · Consumido em Corte a Laser/)).toBeTruthy();
+  expect(published.getByRole("row", { name: /1 PL a cada 237 peças, de 2 em 2 Corte a Laser/ })).toBeTruthy();
   expect(published.getByText("Tempo de corte · 120 min a cada 474 peças")).toBeTruthy();
   fireEvent.click(button("Editar composição"));
   const value = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
@@ -322,7 +324,7 @@ test("a versão publicada mostra o rendimento do insumo e o tempo por ciclo da e
   await openPart([1], [], { "parts/chale/versions/1": version });
   const published = within(screen.getByRole("article"));
   expect(
-    published.getByText("MDF CRÚ 6MM · 1 PL a cada 237 peças, de 2 em 2 · Consumido em Corte a Laser"),
+    published.getByRole("row", { name: "MDF CRÚ 6MM 1 PL a cada 237 peças, de 2 em 2 Corte a Laser" }),
   ).toBeTruthy();
   expect(published.getByText("Tempo de corte · 120 min a cada 474 peças")).toBeTruthy();
   expect(published.getByText("Montar · 2 min por peça")).toBeTruthy();
@@ -337,9 +339,7 @@ test("a etapa nova digitada numa peça vira opção na outra; tirá-la do roteir
   expect(consumedIn()).toEqual(["Serigrafia"]);
   fireEvent.click(screen.getByRole("checkbox", { name: "Serigrafia" }));
   expect(consumedIn()).toEqual(["Corte Laser"]);
-  await act(async () => {
-    change("Peça", "casinha");
-  });
+  await pickSheet("Peça", "CAS · Casinha");
   const serigraphy = screen.getByRole<HTMLInputElement>("checkbox", { name: "Serigrafia" });
   expect(serigraphy.checked).toBe(false);
 });
@@ -352,8 +352,8 @@ test("a peça republicada lista os produtos que usam a ficha anterior e publica 
   const latest = { "parts/chale/versions/2": { ...snapshot, version: 2 }, "parts/chale/outdated-products": outdated };
   const { write, api } = await openPart([1, 2], ["engineering.publish"], latest);
   const block = await screen.findByRole("region", { name: "Produtos desatualizados" });
-  expect(within(block).getByText("Vila Natalina 2 · V3 usa a ficha V1 desta peça")).toBeTruthy();
-  const village = within(block).getAllByRole("listitem")[1];
+  expect(within(block).getByRole("row", { name: /^Vila Natalina 2 V3 V1/ })).toBeTruthy();
+  const village = within(block).getByRole("row", { name: /^Vila Natalina 2/ });
   await act(async () => {
     fireEvent.click(within(village).getByRole("button", { name: "Publicar nova versão" }));
   });
@@ -390,7 +390,7 @@ test("o rascunho da peça com mais de duas casas retomado e publicado grava ante
   const filled = within(screen.getByRole("note", { name: "Rascunho salvo" })).getAllByRole("listitem");
   expect(filled.map((block) => block.textContent)).toEqual([
     "Insumos: Placa branca pintada, Cola",
-    "Etapas: corte, montagem",
+    "Etapas: Corte, Montagem",
   ]);
   expect(screen.getByDisplayValue("0,1333")).toBeTruthy();
   await act(async () => {

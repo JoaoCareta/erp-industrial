@@ -10,6 +10,7 @@ import erp.production.domain.ProductionOrder
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AvailableMaterials
+import erp.stock.api.FinishedStock
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -26,14 +27,26 @@ class ReleasePreview(
     private val stock: AvailableMaterials,
     private val stockParts: OrderStockParts,
     private val receipts: ReceiptService,
+    private val finished: FinishedStock,
 ) {
     /** A prévia da OS [id]; a já liberada não recebe peças de novo e mostra o necessário inteiro diante do livre. */
     fun availability(group: GroupId, plant: PlantId, id: UUID): List<MaterialAvailability> =
         availability(group, plant, orders.required(plant, id))
 
-    /** A mesma conta antes de criar a OS: [quantity] kits da [version] de [product]. */
-    fun availability(group: GroupId, plant: PlantId, product: UUID, version: Int, quantity: Int): List<MaterialAvailability> =
-        availability(group, plant, catalog.sheet(group, product, version).draftOrder(ProductionOrder.lot(quantity)))
+    /**
+     * A mesma conta antes de criar a OS: [quantity] kits da [version] de [product]. No kit de produtos (ADR 0028), antes dos
+     * materiais vêm os produtos prontos que o lote leva.
+     */
+    fun availability(group: GroupId, plant: PlantId, product: UUID, version: Int, quantity: Int): List<MaterialAvailability> {
+        val order = catalog.sheet(group, product, version).draftOrder(ProductionOrder.lot(quantity))
+        return products(plant, order) + availability(group, plant, order)
+    }
+
+    private fun products(plant: PlantId, order: ProductionOrder): List<MaterialAvailability> {
+        if (!order.bundle) return emptyList()
+        val lines = order.bundleLines
+        return PartNeeds.products(lines, order.quantity, finished.balances(plant, lines.map { it.productId }))
+    }
 
     /**
      * As OS abertas do subproduto [product] que ainda entregam, com quanto: a faixa de falta avisa delas antes de oferecer outra

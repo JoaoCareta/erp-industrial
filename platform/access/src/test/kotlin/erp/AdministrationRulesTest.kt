@@ -4,9 +4,11 @@ import erp.access.api.PlantSector
 import erp.access.api.auditSegment
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminProfile
+import erp.access.domain.AdminSector
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditAction
 import erp.access.domain.AuditEntry
+import erp.access.domain.AuditFilter
 import erp.access.domain.AuditPage
 import erp.access.domain.Capability
 import erp.access.domain.Decision
@@ -24,6 +26,7 @@ import erp.access.domain.ProfileScope
 import erp.access.domain.Sector
 import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
+import erp.access.domain.SectorUsage
 import erp.access.domain.TeamInput
 import erp.access.domain.changed
 import erp.access.domain.citedIds
@@ -45,6 +48,7 @@ import erp.access.domain.teamChanges
 import erp.access.domain.validatePermissionKey
 import erp.access.domain.validateRuleRequirements
 import erp.access.domain.validateRules
+import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.SectorParameter
@@ -61,6 +65,8 @@ import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 /** Regras da ficha de administração, sem banco: validação, repetição idempotente e trilha de auditoria. */
@@ -452,7 +458,10 @@ class AdministrationRulesTest {
         val view = DirectoryView(
             listOf(Capability.PEOPLE_WRITE),
             listOf(AdminTeam(uuid(1), "Corte A", "corte", setOf("planning.open"), setOf(uuid(2)), 3, listOf("Ana"))),
-            listOf(PlantSector("corte", "Corte", parameters = listOf(SectorParameter(ParameterKind.NUMBER, "Espessura")))),
+            AdminSector.of(
+                listOf(PlantSector("corte", "Corte", parameters = listOf(SectorParameter(ParameterKind.NUMBER, "Espessura")))),
+                mapOf("corte" to SectorUsage(teams = 1, people = 2, links = 0)),
+            ),
             PermissionCatalog.modules.filter { it.id == "planning" },
             listOf(AdminProfile(uuid(3), "Líder", "Turno", "unit", setOf("planning.open"), 2, members = 5)),
         )
@@ -461,7 +470,8 @@ class AdministrationRulesTest {
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
                 """"memberIds":["${uuid(2)}"],"revision":3,"memberNames":["Ana"],"schedule":null}],""" +
                 """"sectors":[{"id":"corte","name":"Corte","productionStep":true,""" +
-                """"parameters":[{"kind":"number","name":"Espessura"}]}],""" +
+                """"parameters":[{"kind":"number","name":"Espessura"}],""" +
+                """"usage":{"teams":1,"people":2,"links":0,"inUse":true}}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[""" +
                 """{"key":"planning.open","label":"Consultar","bySector":false,"requires":[]},""" +
                 """{"key":"planning.write","label":"Separar peças para montagem","bySector":false,"requires":["planning.open"]}],""" +
@@ -668,11 +678,13 @@ class AdministrationRulesTest {
         }
         assertEquals(null, PlantSector("corte", "Corte").changed(SectorChange(true)))
         assertEquals(PlantSector("corte", "Corte", false), PlantSector("corte", "Corte").changed(SectorChange(false)))
-        assertDoesNotThrow { requireSectorUnused(false) }
-        assertEquals(
-            "Setor em uso por equipes ou regras pessoais",
-            assertThrows<DomainError.Conflict> { requireSectorUnused(true) }.message,
-        )
+        assertDoesNotThrow { requireSectorUnused(null) }
+        assertDoesNotThrow { requireSectorUnused(SectorUsage.UNUSED) }
+        assertEquals(SectorUsage.UNUSED, AdminSector.of(listOf(PlantSector("corte", "Corte")), emptyMap()).single().usage)
+        for (usage in listOf(SectorUsage(1, 0, 0), SectorUsage(0, 1, 0), SectorUsage(0, 0, 1))) {
+            val refused = assertThrows<DomainError.Conflict> { requireSectorUnused(usage) }
+            assertEquals("Setor em uso por equipes ou regras pessoais", refused.message)
+        }
     }
 
     @Test fun anIdentityChangeKnowsWhatChangedAndKeepsTheLoginRequired() {
@@ -727,5 +739,20 @@ class AdministrationRulesTest {
         assertDoesNotThrow { IdentityChange(prior, PersonInput("Bia")).requirePasswordReset({ error("não consulta") }) { true } }
         assertDoesNotThrow { requireFreeLogin(false) }
         assertEquals("Login já cadastrado", assertThrows<DomainError.Conflict> { requireFreeLogin(true) }.message)
+    }
+
+    /** Auditoria de UI: o período do histórico são dias inteiros da fábrica, e a data fora da faixa vale como o limite dela. */
+    @Test fun theHistoryPeriodCoversWholePlantDays() {
+        val zone = { ZoneId.of("America/Sao_Paulo") }
+        val day = LocalDate.parse("2026-12-22")
+        assertEquals(
+            AuditFilter(uuid(1), Instant.parse("2026-12-22T03:00:00Z"), Instant.parse("2026-12-23T03:00:00Z")),
+            AuditFilter.of(uuid(1), day, day, zone),
+        )
+        assertEquals(AuditFilter(null, null, null), AuditFilter.of(null, null, null) { error("sem período, não lê o fuso") })
+        val whole = AuditFilter.of(null, BusinessDate.FIRST, BusinessDate.LAST_QUERY, zone)
+        assertEquals(whole, AuditFilter.of(null, LocalDate.MIN, LocalDate.MAX, zone))
+        val inverted = assertThrows<DomainError.Invalid> { AuditFilter.of(null, day, day.minusDays(1), zone) }
+        assertEquals("A data inicial não pode ser posterior à data final", inverted.message)
     }
 }

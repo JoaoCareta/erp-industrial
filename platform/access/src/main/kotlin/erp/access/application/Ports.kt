@@ -4,6 +4,7 @@ import erp.access.api.PlantSector
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditEntry
+import erp.access.domain.AuditFilter
 import erp.access.domain.Authority
 import erp.access.domain.JoiningMember
 import erp.access.domain.PersonEntry
@@ -14,6 +15,7 @@ import erp.access.domain.ProfileInput
 import erp.access.domain.RevisionFacts
 import erp.access.domain.Sector
 import erp.access.domain.SectorSchedule
+import erp.access.domain.SectorUsage
 import erp.access.domain.TeamMember
 import erp.access.domain.TeamSchedule
 import erp.access.domain.TenantAddress
@@ -169,8 +171,8 @@ interface TeamRepository {
     /** Grava as marcas e os parâmetros do setor. */
     fun updateSector(plant: PlantId, sector: PlantSector)
 
-    /** Equipes, regras pessoais e vínculos antigos que ainda apontam para o setor. */
-    fun sectorInUse(plant: PlantId, id: String): Boolean
+    /** O uso de cada setor que equipes, regras pessoais ou vínculos antigos ainda apontam, numa consulta só. */
+    fun sectorUsage(plant: PlantId): Map<String, SectorUsage>
 
     fun removeSector(plant: PlantId, id: String)
 }
@@ -224,8 +226,11 @@ interface AuditLog {
     /** Negativas iguais (mesma pessoa, ação e alvo) dentro de um minuto somam num contador em vez de criar linhas (P4.8). */
     fun denied(actor: Actor, action: String, target: String, reason: String)
 
-    /** Linhas da fábrica e as do grupo sem fábrica (como o login), anteriores ao id [before], da mais recente para a mais antiga. */
-    fun history(group: GroupId, plant: PlantId, before: Long?, limit: Int): List<AuditEntry>
+    /**
+     * Linhas da fábrica e as do grupo sem fábrica (como o login) que atendem ao [filter], anteriores ao id [before], da mais
+     * recente para a mais antiga.
+     */
+    fun history(group: GroupId, plant: PlantId, filter: AuditFilter, before: Long?, limit: Int): List<AuditEntry>
 
     /**
      * O nome dos perfis e equipes excluídos entre [ids] (o arquivo em `removed_record`) e dos setores excluídos entre

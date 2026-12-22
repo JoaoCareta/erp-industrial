@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { addCatalogItem, finishRouting, loginToFactory, stepSectors } from "./catalog";
+import {
+  addCatalogItem,
+  finishRouting,
+  loginToFactory,
+  openBalance,
+  openSheet,
+  sheetLine,
+  stepSectors,
+} from "./catalog";
 import { checkNotNull } from "../tests/support/checkNotNull";
 import { plant, prepareVillage, productName } from "./village";
 
@@ -30,11 +38,11 @@ async function checkCycleLoad(page: Page) {
   for (const [name, required, cuts, minutes] of expectedLoads) {
     const cells = load
       .getByRole("row")
-      .filter({ has: page.getByText(name + " · Tempo de corte", { exact: true }) })
+      .filter({ has: page.getByRole("cell", { name: name + " Tempo de corte", exact: true }) })
       .getByRole("cell");
-    await expect(cells.nth(2)).toHaveText(String(required));
-    await expect(cells.nth(3)).toHaveText(String(cuts));
-    await expect(cells.nth(5)).toHaveText(String(minutes));
+    await expect(cells.nth(3)).toHaveText(String(required));
+    await expect(cells.nth(4)).toHaveText(String(cuts));
+    await expect(cells.nth(6)).toHaveText(String(minutes));
   }
   await expect(page.getByText("2.458 min · 40 h 58 min", { exact: true })).toBeVisible();
 }
@@ -43,11 +51,11 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   test.slow(); // Publish a 12-line sheet and open stock for each material before exercising the UI.
   const authorization = await loginToFactory(page);
   const headers = { authorization };
-  const { productId, stock } = await prepareVillage(page.request, authorization);
+  const { productId, productCode, stock } = await prepareVillage(page.request, authorization);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await button("Engenharia").click();
-  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
+  await openSheet(page, "Produto", productCode, productName);
   await checkCycleLoad(page);
   await button("Ordens de produção").click();
   await button("Nova OS").click();
@@ -115,9 +123,10 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await expect(page.locator(".order-confirm")).not.toHaveCSS("animation-name", "none");
   await button("Confirmar liberação").click();
   await expect(page.getByText("Liberada", { exact: true }).first()).toBeVisible();
+  // A linha de cada material diz a reserva; nada foi consumido, então a reserva restante é o lote inteiro.
   const materialsPanel = page.getByRole("region", { name: "Materiais da ordem" });
   for (const amount of ["30 PL", "19,5 PL", "3 PL", "150 CX"]) {
-    await expect(materialsPanel.getByText(amount, { exact: true })).toBeVisible();
+    await expect(materialsPanel.getByRole("cell", { name: amount, exact: true })).toBeVisible();
   }
   const release = await page.request.put(creation.url() + "/release", { headers });
   expect(await release.json()).toMatchObject({ status: "released", id: draft.id, version: 1 });
@@ -136,8 +145,9 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
     fullPage: true,
     animations: "disabled",
   });
+  await page.getByRole("button", { name: /^Menu · / }).click();
   await button("Estoque").click();
-  await page.getByRole("combobox", { name: "Material", exact: true }).selectOption(stock[0].materialId);
+  await openBalance(page, stock[0].materialId);
   for (const [label, quantity] of [
     ["Físico", "100 PL"],
     ["Reservado", "30 PL"],
@@ -157,11 +167,11 @@ test("o planejamento por ciclo da Vila feita pelas fichas das peças lê o corte
 }) => {
   test.slow(); // Publish twelve part sheets and the product before exercising the UI.
   const authorization = await loginToFactory(page);
-  const { productId } = await prepareVillage(page.request, authorization, true);
+  const { productCode } = await prepareVillage(page.request, authorization, true);
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
-  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
-  const route = "Chalé A Branca · 1 por unidade · Corte Laser → Limpeza → Emb. Parcial · ficha da peça V1";
-  await expect(page.getByText(route, { exact: true })).toBeVisible();
+  await openSheet(page, "Produto", productCode, productName);
+  const route = "Corte Laser → Limpeza → Emb. Parcial";
+  await expect(sheetLine(page, "Chalé A Branca")).toHaveText(["Chalé A Branca", "1", route, "V1"]);
   await checkCycleLoad(page);
 });
 
@@ -259,7 +269,15 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   await button("Kanban").click();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
+  // No celular aparece uma etapa por vez: a primeira com trabalho, até a pessoa escolher outra.
+  const stage = page.getByRole("combobox", { name: "Etapa", exact: true });
+  await expect(card("Corte Laser")).toBeVisible();
+  await expect(card("Limpeza")).toBeHidden();
+  await stage.selectOption("Limpeza");
+  await expect(card("Corte Laser")).toBeHidden();
   await card("Limpeza").click();
+  // O Registrar fica no pé da tela, sem rolar.
+  await expect(button("Registrar apontamento")).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".work-detail")).toHaveCSS("animation-name", "none");
   await expect(page.getByRole("group", { name: "Quanto tempo levou", exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -272,9 +290,11 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   await button("Abrir OS").click();
   await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();
   await button("Acompanhar etapas").click();
+  await stage.selectOption("Limpeza");
   await expect(card("Limpeza")).toBeVisible();
+  await page.getByRole("button", { name: /^Menu · / }).click();
   await button("Estoque").click();
-  await page.getByRole("combobox", { name: "Material", exact: true }).selectOption(stock[0].materialId);
+  await openBalance(page, stock[0].materialId);
   for (const [label, quantity] of [
     ["Físico", "88 PL"],
     ["Reservado", "18 PL"],
@@ -302,7 +322,7 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await expect(page.locator("form.order-confirm")).not.toHaveCSS("animation-name", "none");
   await page.getByRole("spinbutton", { name: "Unidades conferidas", exact: true }).fill("30");
   await page.getByRole("button", { name: "Confirmar entrada" }).click();
-  await expect(page.getByRole("status")).toContainText("Entrada confirmada de 30 unidades");
+  await expect(page.getByRole("status").filter({ hasText: "Entrada confirmada de 30 unidades" })).toBeVisible();
   await expect(page.getByText("Liberada", { exact: true })).toBeVisible();
   expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toEqual({
     received: 30,
@@ -332,9 +352,9 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await page.getByLabel("Quantidade", { exact: true }).fill("10");
   await page.getByLabel("Preço unitário (R$)", { exact: true }).fill("12.50");
   await button("Registrar venda").click();
-  const sale = page.getByRole("listitem").filter({ hasText: channel });
+  const sale = page.getByRole("table", { name: "Histórico de vendas" }).getByRole("row").filter({ hasText: channel });
   await expect(sale).toContainText("125,00");
-  await sale.getByRole("button").click();
+  await sale.getByRole("button", { name: /^Abrir venda de 27\/11\/2026, / }).click();
   const details = page.getByRole("region", { name: "Venda selecionada" });
   await details.getByLabel("Data da expedição").fill("2026-11-27");
   await details.getByLabel("Unidades a expedir").fill("10");
@@ -349,7 +369,7 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await expect(page.getByText(/Saldo projetado: 18/)).toBeVisible();
   await button("Confirmar correção").click();
   await expect(page.getByText("18 unidades", { exact: true })).toBeVisible();
-  await page.getByText("Encerrar OS", { exact: true }).click();
+  await button("Encerrar OS").click();
   await page.getByLabel("Motivo do encerramento").fill("Fim do lote");
   await button("Confirmar encerramento").click();
   await expect(page.getByText("Encerrada", { exact: true }).first()).toBeVisible();
@@ -443,7 +463,7 @@ test("o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe
   await button("Conferir produtos").click();
   await page.getByRole("spinbutton", { name: "Unidades conferidas", exact: true }).fill("10");
   await button("Confirmar entrada").click();
-  await expect(page.getByRole("status")).toContainText("Entrada confirmada de 10 unidades");
+  await expect(page.getByRole("status").filter({ hasText: "Entrada confirmada de 10 unidades" })).toBeVisible();
   expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toMatchObject({
     received: 10,
     remaining: 0,
@@ -514,12 +534,13 @@ test("o excedente do corte vai para o estoque e a OS liberada antes o recebe na 
     const stage = page
       .getByRole("row")
       .filter({ has: page.getByText("Casinha Branca · Corte Laser", { exact: true }) });
-    await expect(stage.getByRole("cell").nth(1)).toHaveText("0");
-    await expect(stage.getByRole("cell").nth(3)).toHaveText("0");
+    await expect(stage.getByRole("cell").nth(1)).toHaveText("0 peças");
+    await expect(stage.getByRole("cell").nth(3)).toHaveText("0 peças");
     await button("Ver Casinha Branca").click();
     // Revisão 8: o movimento de sistema diz qual OS mandou o excedente e qual recebeu a reserva.
-    await expect(page.getByText("Excedente da " + second + " · Corte Laser · 5 ")).toBeVisible();
-    await expect(page.getByText("Reserva automática para " + first + " · Corte Laser · ")).toBeVisible();
+    const history = page.getByRole("table", { name: "Histórico da peça" }).getByRole("row");
+    await expect(history.filter({ hasText: "Excedente da " + second + " · Corte Laser" })).toContainText("5");
+    await expect(history.filter({ hasText: "Reserva automática para " + first + " · Corte Laser" })).toBeVisible();
   });
 });
 
@@ -603,7 +624,7 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
     await expect(materials).toBeVisible();
     await badge.click();
     await expect(consumptionTab).toHaveAttribute("aria-selected", "true");
-    await expect(plateRow.getByRole("cell")).toHaveText(["2 PL", "1,5 PL", "-0,5 PL", "-R$ 5,00"]);
+    await expect(plateRow.getByRole("cell")).toHaveText(["2,0 PL", "1,5 PL", "-0,5 PL", "-R$ 5,00"]);
     // O display: grid das colunas não pode vencer o [hidden] da aba Ordem.
     await expect(materials).toBeHidden();
     await orderTab.click();
@@ -614,17 +635,17 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
   await test.step("os Apontamentos da OS ficam abaixo de Peças e roteiro, sem cobrir a seção", async () => {
     const pieces = page.getByRole("region", { name: "Peças e roteiro", exact: true });
     const reports = page.getByRole("region", { name: "Apontamentos", exact: true });
-    await expect(reports.getByText("Casinha Branca · Corte Laser", { exact: true }).first()).toBeVisible();
+    await expect(reports.getByRole("row", { name: /Casinha Branca Corte Laser/ }).first()).toBeVisible();
     const routing = checkNotNull(await pieces.boundingBox(), "caixa de Peças e roteiro");
     const history = checkNotNull(await reports.boundingBox(), "caixa dos Apontamentos");
     expect(history.y).toBeGreaterThanOrEqual(routing.y + routing.height);
   });
 
   await test.step("o encerramento confere a perda de um quarto de placa, que entra como excesso", async () => {
-    await page.getByText("Encerrar OS", { exact: true }).click();
+    await button("Encerrar OS").click();
     const review = page.getByRole("table", { name: "Conferência dos materiais" });
     const row = review.getByRole("row").filter({ has: page.getByRole("rowheader", { name: plate, exact: true }) });
-    await expect(row.getByRole("cell").first()).toHaveText("2 PL");
+    await expect(row.getByRole("cell").first()).toHaveText("2,0 PL");
     await page.getByLabel("Perda de " + plate, { exact: true }).fill("0,25");
     await page.getByLabel("Motivo do encerramento").fill("Fim do lote");
     await button("Confirmar encerramento").click();
@@ -632,10 +653,10 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
     for (const text of ["Economia R$ 5,00", "Excesso R$ 2,50", "Economia líquida R$ 2,50"])
       await expect(badge).toContainText(text);
     await consumptionTab.click();
-    await expect(plateRow.getByRole("cell")).toHaveText(["2 PL", "1,75 PL", "-0,25 PL", "-R$ 2,50"]);
+    await expect(plateRow.getByRole("cell")).toHaveText(["2,00 PL", "1,75 PL", "-0,25 PL", "-R$ 2,50"]);
     await plateRow.getByRole("button", { name: plate, exact: true }).click();
     const closure = consumption.getByRole("row").filter({ has: page.getByRole("cell", { name: "Encerramento" }) });
-    await expect(closure.getByRole("cell")).toHaveText(["Encerramento", "0 PL", "0,25 PL", "0,25 PL", "R$ 2,50"]);
+    await expect(closure.getByRole("cell")).toHaveText(["Encerramento", "0,00 PL", "0,25 PL", "0,25 PL", "R$ 2,50"]);
     expect(Number((await balance()).physical)).toBe(100 - 1.5 - 0.25);
   });
 });

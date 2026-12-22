@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { toJson } from "../packages/shared/src/api/http";
 import type { Action } from "../packages/shared/src/session/PlantSession";
+import { pickSheet } from "./support/pickSheet";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const item = (id: string, code: string, name: string, more: object = {}) => ({
@@ -60,7 +61,7 @@ const cost = (version: number | null, method: string) => ({
 });
 const button = (name: string) => screen.getByRole("button", { name });
 const change = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  fireEvent.change(screen.getByLabelText(label, { exact: true, selector: "input, select" }), { target: { value } });
 
 /** Os campos do setor Pintura: o tempo vai na etapa; a Tinta, material, vai nos insumos do subproduto. */
 const paintFields = [
@@ -98,17 +99,15 @@ async function openSubproduct(
     return reads[path] ?? [];
   });
   renderWithPlant(<EngineeringPage />, { actions, api, managed });
-  change("Ficha de", "subproduct");
-  await screen.findByRole("option", { name: "Placa branca pintada" });
-  await act(async () => {
-    change("Subproduto", "pintada");
-  });
+  fireEvent.click(screen.getByRole("tab", { name: "Subproduto" }));
+  await pickSheet("Subproduto", "PBP · Placa branca pintada");
   return { write, api };
 }
 
 test("a ficha do subproduto leva os insumos, as etapas com tempo e sem material, e grava rascunho e publicação", async () => {
   const { write } = await openSubproduct([], ["engineering.edit", "engineering.publish"]);
-  expect(screen.queryByRole("option", { name: "Placa crua" })).toBeNull();
+  change("Subproduto", "Placa crua");
+  expect(screen.getByText("Nenhum item encontrado")).toBeTruthy();
   change("Insumo do subproduto", "a");
   fireEvent.click(button("TB · Tinta branca"));
   change("Quantidade por unidade", "0.15");
@@ -139,9 +138,7 @@ test("a ficha do subproduto leva os insumos, as etapas com tempo e sem material,
 /** ADR 0027: a placa branca entra na verde; a lista só deixa de fora a ficha aberta, que não pode levar a si mesma. */
 test("um subproduto entra como insumo de outro, menos nele mesmo", async () => {
   const { write } = await openSubproduct([], ["engineering.edit"]);
-  await act(async () => {
-    change("Subproduto", "verde");
-  });
+  await pickSheet("Subproduto", "PVP · Placa verde pintada");
   expect(screen.getByRole("group", { name: "Insumo 1" })).toBeTruthy();
   change("Insumo do subproduto", "pintada");
   expect(screen.queryByRole("button", { name: "PVP · Placa verde pintada" })).toBeNull();
@@ -164,7 +161,7 @@ test("o insumo que falta é cadastrado no meio da ficha, que continua como estav
   fireEvent.click(button("Cadastrar material"));
   expect(await screen.findByRole("heading", { name: "Cadastros" })).toBeTruthy();
   expect(screen.getByLabelText<HTMLSelectElement>("Tipo").value).toBe("material");
-  fireEvent.click(button("Fechar cadastros"));
+  fireEvent.click(button("Cancelar cadastro"));
   expect(screen.getByLabelText<HTMLInputElement>("Insumo do subproduto").value).toBe("TB · Tinta branca");
 });
 
@@ -221,7 +218,7 @@ test("a versão publicada mostra o rendimento como foi digitado", async () => {
   const version = { ...snapshot, sheet: { ...snapshot.sheet, materials: [first, yields] } };
   await openSubproduct([1], ["engineering.open"], { "subproducts/pintada/versions/1": version });
   const published = within(screen.getByRole("article"));
-  expect(published.getByText("Tinta branca · 1 L a cada 270 placas · Consumido em pintura")).toBeTruthy();
+  expect(published.getByRole("row", { name: "Tinta branca 1 L a cada 270 placas Pintura" })).toBeTruthy();
 });
 
 /**
@@ -272,8 +269,10 @@ test("a versão publicada diz o ciclo digitado ao lado dos minutos por unidade",
   const time = { kind: "time", name: "Tempo de corte", minutes: 120, every: 474 };
   const cut = { ...snapshot, sheet: { ...snapshot.sheet, steps: [{ name: "Corte", parameters: [time] }] } };
   await openSubproduct([1], ["engineering.open"], { "subproducts/pintada/versions/1": cut });
-  const line = within(screen.getByRole("article")).getByText(/^Corte · /);
-  expect(line.textContent).toBe("Corte · 0,253165 min · Tempo de corte 120 min a cada 474 unidades");
+  const steps = within(screen.getByRole("table", { name: "Roteiro do subproduto" }));
+  expect(
+    steps.getByRole("row", { name: "Corte 0,253165 min Tempo de corte 120 min a cada 474 unidades" }),
+  ).toBeTruthy();
 });
 
 test("a versão publicada mostra a composição e o custo por unidade a quem vê custos", async () => {
@@ -288,9 +287,9 @@ test("a versão publicada mostra a composição e o custo por unidade a quem vê
   );
   const published = screen.getByRole("article");
   // Dia na fábrica, A2-25: sem etapa marcada, o insumo é consumido na primeira.
-  expect(within(published).getByText("Placa crua · 1 PL · Consumido em pintura")).toBeTruthy();
-  expect(within(published).getByText("Tinta branca · 0,15 L · Consumido em pintura")).toBeTruthy();
-  expect(within(published).getByText("pintura · 10 min")).toBeTruthy();
+  expect(within(published).getByRole("row", { name: "Placa crua 1 PL Pintura" })).toBeTruthy();
+  expect(within(published).getByRole("row", { name: "Tinta branca 0,15 L Pintura" })).toBeTruthy();
+  expect(within(published).getByRole("row", { name: "Pintura 10 min" })).toBeTruthy();
   const block = await screen.findByRole("region", { name: "Custo por unidade" });
   expect(within(block).getByText("Custo indeterminado: falta o preço de Tinta branca.")).toBeTruthy();
   expect(within(block).getAllByText("R$ 39,60")).toHaveLength(2);

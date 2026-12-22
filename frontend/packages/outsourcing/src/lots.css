@@ -1,7 +1,32 @@
-.lot-overview,
-.lot-section {
-  min-width: 0;
-  margin-bottom: 1rem;
+/* As abas ocupam a linha do alto, com "Nova remessa" no fim dela. */
+.lot-top {
+  margin-block-end: 1.25rem;
+}
+.lot-top > .tabs {
+  flex: 1;
+}
+/* A ação da tela; com o formulário aberto, o amarelo passa para o botão que registra. */
+.lot-new[aria-expanded="false"] {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.lot-new[aria-expanded="false"]:hover:enabled {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+/* O botão que não é a próxima ação do lote: neutro, para o amarelo ser um só. */
+.lot-later button[type="submit"]:not([value="save"], .danger) {
+  color: var(--text);
+  border-color: var(--control-edge);
+  background: var(--field);
+}
+.lot-later button[type="submit"]:not([value="save"], .danger):hover:enabled {
+  border-color: var(--link);
+  background: var(--hover);
+}
+.lot-warning {
+  margin-block-end: 0.75rem;
 }
 .lot-numbers {
   display: flex;
@@ -21,34 +46,27 @@
   border: 0;
 }
 .lot-numbers dt,
-.lot-layout nav span {
-  font-size: 0.85rem;
+.lot-layout nav button > span:not(.status-tag) {
+  font-size: var(--text-s);
   color: var(--muted);
 }
 .lot-numbers dd {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--text-l);
   font-weight: 650;
 }
 .lot-numbers small {
-  font-size: 0.83rem;
+  font-size: var(--text-s);
   font-weight: 400;
 }
-/* Resumo por terceiro: usa as tabelas do Painel (.shift-table), com as peças e os kits em grupos separados. */
-.lot-statement .shift-dates {
+/* Resumo por terceiro: usa as tabelas do Painel (.shift-table), com as peças e os produtos em grupos separados. */
+.lot-statement .pricing-fields {
   margin-block: 1rem 1.75rem;
 }
-/* O campo de data é mais alto que o seletor: com a mesma altura, os rótulos ficam na mesma linha. */
-.lot-statement .shift-dates :is(input, select) {
-  min-height: 2.75rem;
-}
 /* Títulos aos quais a tela rola (goTo): param com um respiro do alto. */
-.lot-section > h2,
+.lot-detail h2,
 .lot-statement h3 {
   scroll-margin-top: 1rem;
-}
-.lot-statement .shift-dates select {
-  max-width: 24rem;
 }
 .lot-statement [data-label="Lote e OS"] button {
   white-space: nowrap;
@@ -81,12 +99,48 @@
 .lot-statement tfoot td {
   font-weight: 650;
 }
-@media (min-width: 34.01rem) {
+/* Com o notebook ou o tablet, a tabela aperta; a que tem lote a lote, ou peças e produtos juntos, vira ficha antes. */
+@media (min-width: 34.01rem) and (max-width: 80rem) {
   .lot-statement .shift-table {
-    min-width: 54rem;
+    font-size: var(--text-s);
   }
-  .lot-statement th:first-child {
-    min-width: 9rem;
+  .lot-statement .shift-table :is(td, th) {
+    padding-inline: 0.35rem;
+  }
+  .lot-statement .shift-table td:is(:first-child, [data-text]) {
+    min-width: 5rem;
+  }
+}
+@media (min-width: 34.01rem) and (max-width: 63.99rem) {
+  .lot-statement .shift-table:is([aria-label^="Lotes de"], :has(th[colspan] + th[colspan])) {
+    & thead {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    &,
+    & :is(tbody, tfoot, tr) {
+      display: block;
+    }
+    & tr {
+      padding: 0.6rem 0;
+      border-block-start: 1px solid var(--edge);
+    }
+    & td {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.2rem 0;
+      border: 0;
+      text-align: right;
+    }
+    & td:empty {
+      display: none;
+    }
+    & td::before {
+      content: attr(data-label);
+      color: var(--muted);
+      text-align: left;
+    }
   }
 }
 @media (max-width: 34rem) {
@@ -100,7 +154,9 @@
 .lot-layout {
   display: grid;
   grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.75fr);
+  align-items: start;
   gap: 0.85rem;
+  margin-block-start: 1rem;
 }
 .lot-layout nav {
   display: grid;
@@ -110,7 +166,12 @@
 .lot-layout nav button {
   text-align: start;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
   overflow-wrap: anywhere;
+}
+.lot-layout nav button > span:not(.status-tag) {
+  grid-column: 1 / -1;
 }
 .lot-detail {
   min-width: 0;
@@ -127,9 +188,8 @@
   gap: 0.45rem 1rem;
   flex-wrap: wrap;
 }
-.lot-detail header > strong,
-.lot-payment {
-  color: var(--accent);
+.lot-detail header > strong[data-state="closed"] {
+  color: var(--success);
 }
 .lot-history {
   list-style: none;
@@ -142,17 +202,34 @@
 .lot-payment {
   margin-block: 0.75rem;
   padding: 0.65rem;
+  color: var(--text);
   background: var(--field);
-  border-inline-start: 3px solid var(--accent);
 }
-.lot-detail fieldset {
-  min-width: 0;
+/* Dentro do cartão do lote, o formulário não ganha outra moldura, e o botão que o abre já é o título dele. */
+.lot-detail .entry-form {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
-@media (max-width: 42rem) {
+.lot-detail legend {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+}
+.lot-detail > .action-disclosure {
+  margin-block: 0.75rem;
+}
+@media (max-width: 48rem) {
   .lot-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* De dois em dois, sem o quarto número sobrar sozinho e recuado na linha de baixo. */
   .lot-numbers > div {
-    flex-basis: 6rem;
+    flex: 0 0 50%;
+  }
+  .lot-numbers > div:nth-child(odd) {
+    padding-inline-start: 0;
+    border: 0;
   }
 }

@@ -8,6 +8,7 @@ import { useApi, useAllowed, useNavigate, useTimeZone } from "@erp/shared/sessio
 import { LastAction } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { Loading } from "@erp/shared/ui/Loading";
 import {
   purchasePaths,
   registerPurchase,
@@ -17,7 +18,7 @@ import {
   type PurchaseSummary,
 } from "../api";
 import { MaterialPrice } from "./MaterialPrice";
-import { Filters } from "./PurchaseFilters";
+import { Filters, noFilter } from "./PurchaseFilters";
 import { History } from "./PurchaseHistory";
 
 function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMaterial[]; done: () => void }>) {
@@ -58,7 +59,14 @@ type SummaryProps = {
 /** Resumo do material filtrado, com o preço em uso; a página o relê a cada mudança de filtro e a cada registro. */
 function Summary({ summary, material, unit, revision }: Readonly<SummaryProps>) {
   const s = summary.value;
-  if (s === "error") return <ReadError retry={summary.reload} refusal={summary.refusal} />;
+  if (s === "error")
+    return (
+      <ReadError
+        message="Não foi possível carregar o resumo do material."
+        retry={summary.reload}
+        refusal={summary.refusal}
+      />
+    );
   if (!s) return null;
   return (
     <>
@@ -118,7 +126,7 @@ export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchase
   const navigate = useNavigate();
   const canWrite = useAllowed("purchases.write.unit", "purchases.write");
   const materials = useRead<PurchaseMaterial[]>(api, purchasePaths.materials);
-  const [filter, setFilter] = useState<PurchaseFilter>({ material: "", supplier: "", from: "", until: "" });
+  const [filter, setFilter] = useState(noFilter);
   const supplier = useDebounced(filter.supplier.trim());
   const history = usePagedRead<Purchase>(api, purchasePaths.purchases({ ...filter, supplier }, selected));
   const [revision, setRevision] = useState(0);
@@ -130,24 +138,22 @@ export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchase
     history.refresh();
     setRevision((n) => n + 1);
   };
-  if (materials.value === "error" || history.items === "error")
-    return (
-      <ReadError
-        retry={() => {
-          materials.reload();
-          reload();
-        }}
-      />
-    );
-  if (!materials.value || !history.items) return <p>Consultando compras…</p>;
+  if (materials.value === "error")
+    return <ReadError message="Não foi possível carregar as matérias-primas." retry={materials.reload} />;
+  if (!materials.value || !history.items) return <Loading>Consultando compras…</Loading>;
   const all = materials.value;
+  const searched = Object.values({ ...filter, supplier }).some(Boolean);
   const unit = unitOf(all, filter.material);
   // O registro e cada estorno do histórico são ações da mesma tela: só a confirmação da última fica (V09).
   return (
     <LastAction>
       {canWrite && <PurchaseForm materials={all} done={reload} />}
       <h2>Histórico de compras</h2>
-      {selected && <button onClick={() => navigate({ page: "purchases" })}>Ver todas as compras</button>}
+      {selected && (
+        <button type="button" onClick={() => navigate({ page: "purchases" })}>
+          Ver todas as compras
+        </button>
+      )}
       <Filters
         filter={filter}
         materials={all}
@@ -157,10 +163,9 @@ export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchase
       />
       {summaryPath && <Summary summary={summary} material={filter.material} unit={unit} revision={revision} />}
       <History
-        purchases={history.items}
-        refused={refused}
-        selected={selected}
-        searched={Object.values({ ...filter, supplier }).some(Boolean)}
+        list={history}
+        selected={selected !== ""}
+        clear={searched ? () => setFilter(noFilter) : undefined}
         materials={all}
         done={reload}
       />

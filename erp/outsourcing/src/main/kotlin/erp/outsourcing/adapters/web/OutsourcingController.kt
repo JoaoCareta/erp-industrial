@@ -18,6 +18,7 @@ import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.LotPeriod
+import erp.outsourcing.domain.LotState
 import erp.outsourcing.domain.PartnerStatement
 import erp.outsourcing.domain.PieceService
 import erp.outsourcing.domain.Supplement
@@ -82,9 +83,12 @@ class OutsourcingController(
         @RequestParam(defaultValue = "dispatch") by: String,
         @RequestParam(required = false) from: LocalDate?,
         @RequestParam(required = false) until: LocalDate?,
+        @RequestParam(required = false) state: List<String>?,
         @RequestParam(required = false) after: String?,
-    ): Page<Shipment> =
-        outsourcing.list(PlantId(plant), scope(PlantId(plant)), LotQuery(Search.of(q), partner, LotPeriod.of(by, from, until)), after)
+    ): Page<Shipment> {
+        val query = LotQuery(Search.of(q), partner, LotPeriod.of(by, from, until), state?.map(LotState::parse)?.ifEmpty { null })
+        return outsourcing.list(PlantId(plant), scope(PlantId(plant)), query, after)
+    }
 
     /** Os terceiros já usados nas remessas: só os nomes, que a lista já mostra. */
     @ScopedProjection

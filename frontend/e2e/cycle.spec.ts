@@ -1,6 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, publishSheet, stepCard, stepSectors, stepTime } from "./catalog";
+import {
+  addCatalogItem,
+  countingUnit,
+  loginToFactory,
+  openSheet,
+  publishSheet,
+  stepCard,
+  stepSectors,
+  stepTime,
+} from "./catalog";
 import { plant } from "./village";
 
 /**
@@ -40,11 +49,9 @@ test("a peça só com os campos do setor reserva por ciclo, custa a fração exa
   await put("/stock/materials/" + board + "/opening/" + randomUUID(), { unitId, quantity: "10" });
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const select = (name: string) => page.getByRole("combobox", { name, exact: true });
   const field = (name: string) => page.getByLabel(name, { exact: true });
   await button("Engenharia").click();
-  await select("Ficha de").selectOption("part");
-  await select("Peça").selectOption(strips);
+  await openSheet(page, "Peça", "TIRAS-" + suffix, "Tiras Laterais " + suffix);
   await page.getByRole("textbox", { name: "Insumo da peça", exact: true }).fill("PLC-" + suffix);
   await button("PLC-" + suffix + " · Placa crua " + suffix).click();
   await page.getByRole("radio", { name: "Rendimento", exact: true }).check();
@@ -82,14 +89,16 @@ test("a peça só com os campos do setor reserva por ciclo, custa a fração exa
 
   await page.reload();
   await button("Engenharia").click();
-  await select("Produto pai").selectOption(productId);
+  await openSheet(page, "Produto", "KIT-" + suffix, "Kit das tiras " + suffix);
   await page.getByText("Planejamento por ciclo", { exact: true }).click();
   await field("Quantidade de unidades").fill("3");
   const load = page.getByRole("table", { name: step + " · carga por ciclo da ficha publicada" });
-  await expect(load.locator("tbody td")).toHaveText(["1.700", "45", "3", "1", "0,0265", "45"]);
+  const strip = "Tiras Laterais " + suffix + " Tempo";
+  await expect(load.locator("tbody td")).toHaveText([strip, "1.700", "45", "3", "1", "0,0265", "45"]);
 
   await button("Ordens de produção").click();
   await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
   const materials = page.getByRole("region", { name: "Materiais da ordem" });
+  await materials.getByRole("button", { name: "Ver conta de Placa crua " + suffix, exact: true }).click();
   await expect(materials.getByText("Necessário arredondado: sai de 2 em 2 PL.", { exact: true })).toBeVisible();
 });

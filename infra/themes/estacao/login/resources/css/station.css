@@ -16,8 +16,10 @@
   row-gap: clamp(32px, 7vh, 80px);
 }
 
+/* O PatternFly afasta a marca 15 px no celular; aqui ela fica na margem do título. */
 .login-pf-page #kc-header {
   margin: 0;
+  padding: 0;
   text-align: left;
 }
 
@@ -62,7 +64,10 @@
   text-align: left;
 }
 
-.login-pf-page label { color: #d8e6f0; }
+.login-pf-page label { margin-bottom: 8px; color: #d8e6f0; }
+.login-pf-page .pf-c-form__helper-text { display: block; margin-top: 8px; }
+/* A senha e o botão de exibir formam um campo só, sem o branco do PatternFly aparecendo nos cantos. */
+.login-pf-page .pf-c-input-group { background: transparent; }
 .login-pf-page .pf-c-form-control,
 .login-pf-page .pf-c-input-group .pf-c-button {
   height: 3rem;
@@ -72,6 +77,8 @@
   color: #f2f6fb;
 }
 .login-pf-page .pf-c-input-group .pf-c-button::after { border: 0; }
+.login-pf-page .pf-c-input-group .pf-c-form-control { border-radius: 4px 0 0 4px; }
+.login-pf-page .pf-c-input-group .pf-c-button { border-radius: 0 4px 4px 0; }
 .login-pf-page #kc-login {
   min-height: 3rem;
   border: 0;
@@ -83,7 +90,7 @@
 .login-pf-page #kc-login:hover { background: #ffd143; }
 .login-pf-page #kc-login:active { background: #efad00; }
 .login-pf-page a { color: #a5cfff; }
-.login-pf-page :focus-visible { outline: 3px solid #8bc8ff; outline-offset: 3px; }
+.login-pf-page :focus-visible { position: relative; z-index: 1; outline: 3px solid #ffc000; outline-offset: 3px; }
 .login-pf-page .pf-c-form__helper-text.pf-m-error { color: #ffb9ae; }
 .login-pf-page #kc-info-wrapper { background: #142b3d; color: #edf4fa; }
 

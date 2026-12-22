@@ -43,7 +43,13 @@ export function ConfirmedAction({ label, of, title, confirm, cancel, children, a
   }
   return (
     <>
-      <button type="button" aria-label={label + " " + of} disabled={busy} onClick={() => setConfirming(true)}>
+      <button
+        type="button"
+        className="danger"
+        aria-label={label + " " + of}
+        disabled={busy}
+        onClick={() => setConfirming(true)}
+      >
         {label}
       </button>
       {failure && <StatusLine refusal>{failure}</StatusLine>}
@@ -51,6 +57,7 @@ export function ConfirmedAction({ label, of, title, confirm, cancel, children, a
       {confirming &&
         createPortal(
           <ConfirmDialog
+            danger
             title={title}
             confirm={confirm}
             cancel={cancel}

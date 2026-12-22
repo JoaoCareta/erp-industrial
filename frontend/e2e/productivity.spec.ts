@@ -47,11 +47,13 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   await until.fill(today);
   await page.getByLabel("Início do período", { exact: true }).fill(today);
   const row = page.getByRole("row").filter({ hasText: sector });
-  await expect(row.first()).toContainText("Cadastre o horário em Permissões › Equipes");
+  // Sem horário, o setor só tem o que produziu, e o aviso acima da tabela leva ao cadastro.
+  await expect(row.first().getByRole("cell")).toHaveText([sector, "120", "0", "—", "—", "—", "6 h", "—"]);
+  await expect(page.getByText(/^\d+ setor(es)? sem horário: sem ele não há horas nem produtividade\.$/)).toBeVisible();
 
   // O horário entra pela tela da equipe: todos os dias, das 7h às 16h com 1 h de almoço.
-  await button("Permissões").click();
-  await button("Gerenciar equipes").click();
+  await button("Cadastrar horários").click();
+  await page.getByRole("tab", { name: "Equipes e setores", exact: true }).click();
   await button("Criar equipe").click();
   await page.getByLabel("Nome da equipe", { exact: true }).fill("Turno " + suffix);
   await page.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: sector });
@@ -90,6 +92,8 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   const reported = page.getByRole("row").filter({ hasText: "Chassi" }).getByRole("cell");
   await expect(reported).toHaveText([/^\d\d\//, "Chassi", sector, "120", "0", "—", "30 min · informado"]);
 
+  const view = (label: string) => page.getByRole("tab", { name: label, exact: true }).click();
+  await view("Manutenção das máquinas");
   await page.getByText("Cadastrar máquina ou preventiva", { exact: true }).click();
   const form = (label: string) => page.locator("form").filter({ has: button(label) });
   await form("Cadastrar máquina").getByLabel("Nome da máquina", { exact: true }).fill(machine);
@@ -105,7 +109,21 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   const upkeep = page.getByRole("row").filter({ hasText: machine }).filter({ hasText: "a cada 7 dias" });
   await expect(upkeep).toContainText("Vencida há");
 
+  // Um botão amarelo por vez: um no cadastro, e abrir o registro recolhe o cadastro.
+  const accented = () =>
+    page.locator(".productivity-actions button[type=submit]").evaluateAll((buttons) => {
+      const accent = document.createElement("i");
+      accent.style.color = "var(--accent)";
+      document.body.append(accent);
+      const { color } = getComputedStyle(accent);
+      accent.remove();
+      return buttons
+        .filter((button) => button.checkVisibility() && getComputedStyle(button).backgroundColor === color)
+        .map((button) => button.textContent);
+    });
+  await expect.poll(accented).toEqual(["Cadastrar máquina"]);
   await page.locator("summary").getByText("Registrar manutenção", { exact: true }).click();
+  await expect.poll(accented).toEqual(["Registrar manutenção"]);
   await form("Registrar manutenção").getByLabel("Máquina", { exact: true }).selectOption({ label: option });
   await form("Registrar manutenção")
     .getByLabel("Serviço", { exact: true })
@@ -114,20 +132,26 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   await form("Registrar manutenção").getByLabel("O que foi feito", { exact: true }).fill("Lentes limpas");
   await button("Registrar manutenção").click();
   await expect(page.getByText("Manutenção registrada.")).toBeVisible();
-  await percent("100%");
   await expect(upkeep).toContainText("Em 7 dias");
+  await view("Produtividade");
+  await percent("100%");
 
+  await view("Manutenção das máquinas");
   await button("Estornar Limpeza das lentes (preventiva) de " + machine).click();
   await page.getByRole("dialog").getByRole("button", { name: "Estornar manutenção", exact: true }).click();
-  await percent("75%");
   await expect(upkeep).toContainText("Vencida há");
   await expect(page.getByRole("row").filter({ hasText: machine }).filter({ hasText: "Lentes limpas" })).toContainText(
     "Estornada",
   );
+  await view("Produtividade");
+  await percent("75%");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  for (const label of ["Produtividade", "Manutenção das máquinas"]) {
+    await view(label);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, label).toBeLessThanOrEqual(0);
+  }
 });

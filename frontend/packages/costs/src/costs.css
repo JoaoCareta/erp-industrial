@@ -20,32 +20,57 @@
   /* Mesma margem inferior do rótulo vizinho: as bases do seletor e do botão coincidem. */
   margin: 0 0 0.65rem;
 }
-.cost-tabs,
-.price-actions,
-.price-fields {
+/* Sem produto escolhido, o R$/hora das etapas fica na linha de Configurar canais; aberto, ocupa a largura toda embaixo. */
+.cost-ficha > div:empty {
+  display: none;
+}
+.cost-ficha > div:empty + .action-disclosure:not([open]) {
+  flex: 0 0 auto;
+  margin: 0 0 0.65rem;
+}
+.price-actions {
   display: flex;
   align-items: end;
   flex-wrap: wrap;
   gap: 0.65rem;
   margin: 0.75rem 0;
 }
-.cost-tabs {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  border-bottom: 1px solid var(--edge);
-  gap: 1.2rem;
+/* Três linhas comuns (rótulo, campo e recusa ou dica): o botão fica na linha do campo mesmo quando há recusa embaixo. */
+.cost-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0.3rem 0.75rem;
+  margin: 0.75rem 0;
 }
-.cost-tabs button {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding-inline: 0.1rem;
+.cost-fields > div,
+.cost-fields label {
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  margin: 0;
 }
-.cost-tabs button[aria-pressed="true"] {
-  border-bottom: 3px solid var(--accent);
-  background: transparent;
+.cost-fields > div {
+  grid-row: span 3;
+}
+.cost-fields label {
+  grid-row: 1 / 3;
+  align-items: end;
+}
+.cost-fields :is(input, select, button) {
+  width: 100%;
+  margin: 0;
+}
+.cost-fields button {
+  grid-row: 2;
+}
+.cost-fields p {
+  grid-row: 3;
+  margin: 0;
+}
+.cost-fields p:not(.field-error),
+.cost-hint {
+  color: var(--muted);
+  font-size: var(--text-s);
 }
 .cost-columns {
   display: grid;
@@ -61,8 +86,43 @@
 .cost-columns h3 {
   margin-bottom: 0.55rem;
 }
-.price-fields label {
+/* O custo acompanha a rolagem enquanto se mudam os valores. */
+.cost-simulation {
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+}
+.cost-simulation > .quote-memory {
+  position: sticky;
+  top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  background: var(--panel);
+}
+/* O R$/hora perto do nome da etapa, sem atravessar a tela com o olho. */
+.cost-simulation .shift-table-scroll {
+  max-width: 36rem;
+}
+.cost-simulation .shift-table input {
+  width: 9rem;
   margin: 0;
+  text-align: right;
+}
+.cost-rate {
+  display: grid;
+  justify-items: end;
+}
+.cost-rate .field-error {
+  margin: 0.25rem 0 0;
+}
+.quote-lines {
+  margin-top: 1.25rem;
+}
+.cost-totals {
+  max-width: 28rem;
+  margin-left: auto;
+}
+.cost-totals dd {
+  font-weight: 650;
 }
 .price-row {
   display: flex;
@@ -83,21 +143,24 @@
 .price-row small,
 .channel-row small {
   display: block;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   color: var(--muted);
+}
+.channel-row small[data-pending] {
+  color: var(--warning);
 }
 .price-result {
   display: block;
   margin: 0.4rem 0;
-  font-size: 1.8rem;
+  font-size: var(--text-xl);
 }
-/* O resultado negativo (prejuízo) com o destaque de alerta do Estoque negativo. */
+/* O resultado negativo (prejuízo) em vermelho; o amarelo é só de ação e atenção. */
 .price-loss {
-  color: var(--accent);
+  color: var(--danger);
 }
 .price-loss + p {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--danger);
 }
 .price-use {
   margin-top: 1rem;
@@ -109,8 +172,13 @@
   color: var(--link);
   text-decoration: underline;
   text-underline-offset: 0.18em;
-  padding: 0.1rem 0.2rem;
-  font-size: 0.86rem;
+  padding: 0.1rem 0;
+  font-size: var(--text-s);
+}
+@media (pointer: coarse) {
+  .price-link {
+    min-height: var(--control-height);
+  }
 }
 .cost-ficha details {
   margin-top: 0.75rem;
@@ -124,7 +192,7 @@
 }
 .price-editor p,
 .price-note {
-  font-size: 0.87rem;
+  font-size: var(--text-s);
 }
 .price-editor .price-actions {
   margin-bottom: 0;
@@ -163,7 +231,7 @@
   align-items: center;
   gap: 0.4rem;
   margin: 0;
-  min-height: 2.65rem;
+  min-height: var(--control-height);
   cursor: pointer;
 }
 .channel-toggle input[type="checkbox"] {
@@ -212,6 +280,30 @@
   .cost-columns {
     grid-template-columns: 1fr;
   }
+  /* Preso no alto e baixo: os três valores lado a lado deixam os campos aparecerem com o teclado aberto. */
+  .cost-simulation > .quote-memory {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 0.2rem 0.75rem;
+    order: -1;
+    top: 0;
+    z-index: 1;
+    padding: 0.7rem 1rem;
+  }
+  .cost-simulation > .quote-memory > :not(.price-row) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .cost-simulation .price-row {
+    display: block;
+    padding: 0;
+    border: 0;
+    font-size: var(--text-s);
+  }
+  .cost-simulation .price-row > * {
+    display: block;
+    text-align: left;
+  }
 }
 @container (max-width:26rem) {
   .channel-row {
@@ -220,19 +312,19 @@
   }
   .channel-toggle,
   .channel-row > button {
-    font-size: 0.82rem;
-  }
-  .price-fields {
-    align-items: stretch;
+    font-size: var(--text-xs);
   }
   .price-row {
     gap: 0.5rem;
   }
 }
-/* A recusa com o visual de erro dos Cadastros: vermelha, com a borda à esquerda; a borda do campo recusado vem do base.css. */
-.cost-columns [role="alert"],
-.price-editor [role="alert"] {
+/* A recusa que não é de um campo, com o visual de erro dos Cadastros: vermelha, com a borda à esquerda; a borda do campo recusado vem do base.css. */
+:is(.cost-columns, .price-editor) [role="alert"]:not(.field-error) {
   padding-inline-start: 0.9rem;
-  border-inline-start: 3px solid #ffb7af;
-  color: #ffc2b7;
+  border-inline-start: 3px solid var(--danger);
+  color: var(--alert);
+}
+/* Abre já na altura final: "Alterar para a fábrica" rola até aqui, e a abertura animada deixava o bloco no pé da tela. */
+.cost-ficha > .action-disclosure::details-content {
+  transition: none;
 }

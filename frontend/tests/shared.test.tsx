@@ -26,7 +26,7 @@ import { money, moneyText } from "../packages/shared/src/format/money";
 import { displayQuantity, entryCovering, kits } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
 import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
-import type { Route } from "../packages/shared/src/navigation/routes";
+import { routes, type Route } from "../packages/shared/src/navigation/routes";
 import { checkNotNull } from "./support/checkNotNull";
 import { quiet } from "../packages/shared/src/ui/forms";
 import { keyed } from "../packages/shared/src/ui/keyed";
@@ -195,6 +195,8 @@ describe("rotas na URL", () => {
     { page: "kanban", stage: "#finished" },
     { page: "order", orderId: "os/1" },
     { page: "stock", materialId: "mdf" },
+    { page: "access", tab: "teams" },
+    routes.engineeringSheet("bundle", "ninja"),
     { page: "newOrder", productId: "pintada", quantity: 4 },
   ];
   test.each(samples)("ida e volta de %o", (route) => {
@@ -203,10 +205,12 @@ describe("rotas na URL", () => {
   test("parâmetros inválidos caem na página-base", () => {
     expect(fromSearch("?page=planning&productId=vila&version=0")).toEqual({ page: "planning" });
     expect(fromSearch("?page=order")).toEqual({ page: "orders" });
+    expect(fromSearch("?page=access&tab=outra")).toEqual({ page: "access" });
+    expect(fromSearch("?page=engineering&sheet=outra&itemId=ninja")).toEqual({ page: "engineering" });
     expect(fromSearch("?page=newOrder&productId=pintada&quantity=0")).toEqual({ page: "newOrder" });
     expect(fromSearch("?page=newOrder&quantity=4")).toEqual({ page: "newOrder" });
-    expect(fromSearch("?page=toString")).toEqual({ page: "team" });
-    expect(fromSearch("")).toEqual({ page: "team" });
+    expect(fromSearch("?page=toString")).toEqual({ page: "dashboard" });
+    expect(fromSearch("")).toEqual({ page: "dashboard" });
   });
 });
 
@@ -347,7 +351,7 @@ describe("formatos e chaves", () => {
 test("o campo recusado tem a borda de erro do base.css, sem regra repetida nos contextos", () => {
   const css = (file: string) => readFileSync(resolve(__dirname, "../packages", file), "utf8").replace(/\s+/g, " ");
   expect(css("shared/src/ui/base.css")).toContain(
-    ':is(input, select, textarea)[aria-invalid="true"] { border-color: #ffb7af; }',
+    ':is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }',
   );
   expect(css("shared/src/ui/base.css")).toContain(".field-refusal {");
   for (const file of ["costs/src/costs.css", "engineering/src/engineering.css"]) {
@@ -372,12 +376,12 @@ test("toda tabela rola na própria caixa e a célula não parte palavra", () => 
   expect(flat("shared/src/ui/base.css")).toContain(
     ".table-scroll { position: relative; max-width: 100%; overflow-x: auto; }",
   );
-  const boxes =
-    /table-scroll|industrial-table|stock-ledger|shift-table-scroll|ua-history|print-routing|component-table/;
+  const boxes = /table-scroll|industrial-table|shift-table-scroll|ua-history|print-routing|component-table/;
   const tables = readdirSync(packages, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(".tsx") && !file.includes("node_modules"))
     .filter((file) => flat(file).includes("<table"));
-  expect(tables.length).toBeGreaterThan(10);
+  // A maioria das telas usa a DataTable; as que sobram têm cabeçalho em grupos, linha que abre ou folha impressa.
+  expect(tables.length).toBeGreaterThan(5);
   expect(tables.filter((file) => !boxes.test(flat(file)))).toEqual([]);
 });
 

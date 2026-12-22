@@ -1,47 +1,25 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { IntermediateCost } from "@erp/costs";
-import { integerFormat } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
-import { lotUnit, statusLabels, type ClosureRow, type ConsumptionSummary, type Order } from "../domain/order";
+import { followOrder } from "../domain/listView";
+import type { ConsumptionSummary, Order } from "../domain/order";
 import { ClosureReview, closureRows } from "./ClosureReview";
 import { BackToOrders, Unopened } from "./common";
 import { ConsumptionBadge } from "./ConsumptionBadge";
-import { OrderConsumption, ORDER_PANEL, OrderTabs, type OrderTab } from "./OrderConsumption";
+import { OrderConsumption } from "./OrderConsumption";
 import { OrderMaterials } from "./OrderMaterials";
+import { OrderPanel, type OrderTab } from "./OrderPanel";
 import { OrderPieces } from "./OrderPieces";
 import { Receipts, useCostsShown } from "./OrderReceipts";
 import { OrderRelease } from "./OrderRelease";
+import { OrderActions, OrderSummary } from "./OrderSummary";
+import { ShortageNotice } from "./ShortageNotice";
 import { StageHistory } from "./StageHistory";
-
-function Summary({ order }: Readonly<{ order: Order }>) {
-  return (
-    <div className="order-summary">
-      <div>
-        <div className="order-heading">
-          <h1>{order.productName}</h1>
-          <span className="order-badge" aria-live="polite" data-status={order.status}>
-            {statusLabels[order.status]}
-          </span>
-        </div>
-        <div className="order-subtitle">
-          <strong className="order-number">{orderNumber(order.number)}</strong>
-          <span>{order.productCode}</span>
-          <span>Ficha técnica V{order.version}</span>
-        </div>
-      </div>
-      <div className="order-lot">
-        <span className="order-label">Lote de produção</span>
-        <strong>
-          {integerFormat.format(order.quantity)} {lotUnit(order)}
-        </strong>
-      </div>
-    </div>
-  );
-}
+import { useShortages } from "./useShortages";
 
 type Loaded = {
   order: Order;
@@ -50,53 +28,12 @@ type Loaded = {
   reload: () => void;
 };
 
-/** A conferência do encerramento, quando o consumo e as reservas da OS já chegaram (Economia). */
-type Sections = { closure: ClosureRow[] | null };
-
-/**
- * Custeio do intermediário e encerramento. Quem encerra sem ver custos encerra também o intermediário, e o ERP grava o custo
- * que calcula (dia na fábrica, A2-23).
- */
-function CostAndClosure({
-  order,
-  reload,
-  lines,
-  closure,
-  estimated,
-}: Pick<Loaded, "order" | "reload"> & Sections & { lines: number; estimated: () => void }) {
-  const canClose = usePermission("production.close");
-  const canCost = useCostsShown(order);
-  const output = order.output;
-  return (
-    <>
-      {output && canCost && (
-        <IntermediateCost
-          key={order.status}
-          orderId={order.id}
-          unitCode={output.unitCode}
-          canEstimate={canClose && order.status !== "closed"}
-          revision={lines}
-          onEstimated={estimated}
-        />
-      )}
-      <EntryArea open={canClose && order.status === "released" && !!closure}>
-        {closure && (
-          <ClosureReview
-            key={closure.map((row) => row.materialId + row.leftover).join()}
-            order={order}
-            defaults={closure}
-            costs={canCost}
-            done={reload}
-          />
-        )}
-      </EntryArea>
-    </>
-  );
-}
-
-function ExecutionSections({ order, reload, closure }: Readonly<Pick<Loaded, "order" | "reload"> & Sections>) {
+/** Custeio do intermediário e conferências, que se releem uma à outra. */
+function ExecutionSections({ order }: Readonly<{ order: Order }>) {
   const [lines, setLines] = useState(0);
   const [receipts, setReceipts] = useState(0);
+  const canClose = usePermission("production.close");
+  const canCost = useCostsShown(order);
   const revisions = {
     lines,
     receipts,
@@ -105,13 +42,16 @@ function ExecutionSections({ order, reload, closure }: Readonly<Pick<Loaded, "or
   };
   return (
     <>
-      <CostAndClosure
-        order={order}
-        reload={reload}
-        lines={lines}
-        closure={closure}
-        estimated={revisions.refreshReceipts}
-      />
+      {order.output && canCost && (
+        <IntermediateCost
+          key={order.status}
+          orderId={order.id}
+          unitCode={order.output.unitCode}
+          canEstimate={canClose && order.status !== "closed"}
+          revision={lines}
+          onEstimated={revisions.refreshReceipts}
+        />
+      )}
       <Receipts order={order} revisions={revisions} />
     </>
   );
@@ -135,13 +75,62 @@ function OrderReports({
   return <StageHistory work={progress} reversed={done} notice={notice} started={() => setNotice("")} locked={closed} />;
 }
 
+/** O encerramento, aberto pelo botão do alto; [available]: a pessoa encerra e a conferência dos materiais já chegou. */
+function ClosureArea({
+  order,
+  available,
+  closure,
+  hidden,
+  done,
+}: Readonly<{
+  order: Order;
+  available: boolean;
+  closure: ReturnType<typeof closureRows>;
+  hidden: boolean;
+  done: () => void;
+}>) {
+  const costs = useCostsShown(order);
+  return (
+    <EntryArea open={available}>
+      {closure && (
+        <ClosureReview
+          key={closure.map((row) => row.materialId + row.leftover).join()}
+          order={order}
+          defaults={closure}
+          costs={costs}
+          hidden={hidden}
+          done={done}
+        />
+      )}
+    </EntryArea>
+  );
+}
+
+/** O título da janela é o número da OS (ao sair, a casca repõe o da tela), e a lista volta na aba em que ela está. */
+function useOpenedOrder(order: Order) {
+  const title = orderNumber(order.number) + " · ERP Fábrica";
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+  useEffect(() => {
+    followOrder(order);
+  }, [order]);
+}
+
+const hasReports = (progress: Loaded["progress"]["value"]) =>
+  !!progress && progress !== "error" && progress.reports.length > 0;
+
 function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
-  const started = !!progress.value && progress.value !== "error" && progress.value.reports.length > 0;
   const tracked = !order.partial && order.status !== "draft";
   const consumption = useRead<ConsumptionSummary>(useApi(), tracked ? productionPaths.consumption(order.id) : null);
   const [tab, setTab] = useState<OrderTab>("order");
+  const [closing, setClosing] = useState(false);
+  const shortages = useShortages(order);
   const summary = consumption.value;
-  const panel = tracked ? { role: "tabpanel", id: ORDER_PANEL + "-order", "aria-labelledby": "order-tab-order" } : {};
+  const closure = closureRows(summary, progress.value);
+  const canClose = usePermission("production.close") && !order.partial && order.status === "released" && !!closure;
+  useOpenedOrder(order);
+  const showsClosure = closing && tab === "order";
   const closed = () => {
     reload();
     consumption.refresh();
@@ -153,34 +142,43 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
   };
   return (
     <div className="order-detail">
-      <BackToOrders />
-      <button type="button" onClick={() => window.print()}>
-        Imprimir OS
-      </button>
-      <Summary order={order} />
+      <OrderActions
+        closing={canClose ? showsClosure : null}
+        close={() => {
+          setClosing(!showsClosure);
+          setTab("order");
+        }}
+      />
+      <OrderSummary order={order} />
+      <ShortageNotice items={shortages.items} actions />
       {summary && summary !== "error" && <ConsumptionBadge summary={summary} open={() => setTab("consumption")} />}
-      {tracked && <OrderTabs tab={tab} choose={setTab} />}
-      {tracked && (
-        <div
-          role="tabpanel"
-          id={ORDER_PANEL + "-consumption"}
-          aria-labelledby="order-tab-consumption"
-          hidden={tab !== "consumption"}
-        >
-          <OrderConsumption summary={summary} retry={consumption.reload} />
+      <OrderPanel
+        tracked={tracked}
+        tab={tab}
+        choose={setTab}
+        consumption={<OrderConsumption summary={summary} retry={consumption.reload} />}
+      >
+        <div hidden={tab !== "order"}>
+          <ClosureArea order={order} available={canClose} closure={closure} hidden={!closing} done={closed} />
         </div>
-      )}
-      <div className="order-columns" {...panel} hidden={tab !== "order"}>
-        <OrderRelease key={"stage-" + order.status} order={order} started={started} update={update} />
-        {!order.partial && (
-          <>
-            <OrderMaterials key={"materials-" + order.status} order={order} progress={progress} summary={summary} />
-            <ExecutionSections order={order} reload={closed} closure={closureRows(summary, progress.value)} />
-          </>
-        )}
-        <OrderPieces order={order} />
-        <OrderReports progress={progress.value} reversed={reversed} closed={order.status === "closed"} />
-      </div>
+        <div className="order-columns" hidden={tab !== "order"}>
+          <OrderRelease
+            key={"stage-" + order.status}
+            order={order}
+            started={hasReports(progress.value)}
+            lacking={shortages.items.length > 0}
+            update={update}
+          />
+          {!order.partial && (
+            <>
+              <OrderMaterials order={order} progress={progress} summary={summary} rows={shortages.rows} />
+              <ExecutionSections order={order} />
+            </>
+          )}
+          <OrderPieces order={order} />
+          <OrderReports progress={progress.value} reversed={reversed} closed={order.status === "closed"} />
+        </div>
+      </OrderPanel>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React from "react";
+import { zoneName } from "../format/dates";
 import { useTimeZone } from "../session/PlantSession";
 
 type Period = { from: string; until: string };
@@ -19,7 +20,7 @@ export function PeriodFields({ from, until, set, invalid }: Readonly<Props>) {
     <div className="shift-dates">
       {field("Início do período", "from", from)}
       {field("Fim do período", "until", until)}
-      <span>Calendário da fábrica · {timeZone}</span>
+      <span>Calendário da fábrica · {zoneName(timeZone)}</span>
     </div>
   );
 }

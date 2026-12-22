@@ -8,12 +8,12 @@ import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
-import erp.engineering.api.StockItemReference
 import erp.shared.kernel.Quantity
 import erp.shared.web.materialQuantity
 import erp.stock.api.Balance
 import erp.stock.application.InventoryMaterial
 import erp.stock.application.InventoryProduct
+import erp.stock.application.ListedProduct
 import erp.stock.application.MaterialLedgerService
 import erp.stock.application.StockInventoryService
 import org.springframework.web.bind.annotation.GetMapping
@@ -102,7 +102,7 @@ class ProductStockController(private val inventory: StockInventoryService) {
     @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Permission.STOCK_OPEN)
-    fun products(access: PlantAccess): List<StockItemReference> = inventory.products(access.group, access.plant)
+    fun products(access: PlantAccess): List<ListedProduct> = inventory.products(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/products/{productId}")

@@ -32,16 +32,15 @@ test("compra aberta pelo painel mantém a origem, permite voltar ao histórico e
     return { quantity: "0", amount: "0.00", last: null, average: null };
   });
   const view = renderWithPlant(<PurchasesPage purchaseId="second" />, { api });
-  const list = await screen.findByRole("list");
-  expect(within(list).getByText(/Serraria B.*Estornada/)).toBeTruthy();
-  expect(within(list).queryByText(/Serraria A/)).toBeNull();
+  expect(await screen.findByRole("row", { name: /Serraria B.*Estornada/ })).toBeTruthy();
+  expect(screen.queryByText("Serraria A")).toBeNull();
   // Terceiro dia, T1-09: "Ver todas as compras" muda o endereço (sem a compra), e recarregar continua com todas.
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
   expect(view.navigate).toHaveBeenCalledWith({ page: "purchases" });
   view.rerender(<PurchasesPage />);
-  expect(await within(list).findByText(/Serraria A/)).toBeTruthy();
+  expect(await screen.findByRole("row", { name: /Serraria A.*Válida/ })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Ver todas as compras" })).toBeNull();
-  expect(screen.queryByText("Estornar compra")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
   fireEvent.change(screen.getByLabelText("Material"), { target: { value: plate.id } });
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   await screen.findByText(/Último preço: — · Custo médio: —/);
@@ -146,25 +145,22 @@ test("painel com acesso parcial abre a compra histórica e distingue uma entrega
     actions: ["planning.read", "outsourcing.read", "purchases.read"],
   });
   const capacity = await screen.findByRole("region", { name: "Capacidade de montagem" });
-  const firstSheet = within(await within(capacity).findByRole("group", { name: "Kit · V1" }));
-  expect(firstSheet.getByText("0 unidades")).toBeTruthy();
-  expect(firstSheet.getByRole("heading", { name: "Componentes limitantes · 0" })).toBeTruthy();
-  expect(firstSheet.queryByRole("list")).toBeNull();
-  const nextSheet = within(capacity).getByRole("group", { name: "Kit · V2" });
-  expect(within(nextSheet).getByText("1 unidade")).toBeTruthy();
-  expect(within(nextSheet).getByRole("heading", { name: "Componentes limitantes · 6" })).toBeTruthy();
-  const tags = within(nextSheet).getAllByRole("listitem");
-  expect(tags.map((tag) => [tag.textContent, tag.getAttribute("data-color")])).toEqual([
-    ["Casinha Branca", "white"],
-    ["Moinho DOURADO", "gold"],
-    ["Árvore Verde", "green"],
-    ["Casinha Branca", "white"],
-    ["Montagem final", null],
-    ["Gabarito [MONTAGEM FINAL]", null],
-  ]);
-  expect(tags[4].querySelector('svg[aria-hidden="true"]')).toBeTruthy();
-  expect(tags[5].querySelector("svg")).toBeNull();
-  fireEvent.click(within(nextSheet).getByRole("button", { name: "Kit · V2" }));
+  // A versão em uso (V2) fica à vista; a antiga, recolhida e alcançável (auditoria de UI, item 44).
+  const inUse = await within(capacity).findByRole("row", { name: /Kit · V2/ });
+  expect(inUse.closest("details")).toBeNull();
+  expect(within(inUse).getByText("1 unidade")).toBeTruthy();
+  expect(
+    within(inUse).getByText(
+      "Casinha Branca, Moinho DOURADO, Árvore Verde, Casinha Branca, Montagem final, Gabarito [MONTAGEM FINAL]",
+    ),
+  ).toBeTruthy();
+  const older = within(capacity).getByText("Versões antigas · 1 ficha").closest("details");
+  expect(older?.open).toBe(false);
+  const previous = within(capacity).getByRole("row", { name: /Kit · V1/ });
+  expect(older?.contains(previous)).toBe(true);
+  expect(within(previous).getByText("0 unidades")).toBeTruthy();
+  expect(within(previous).getByText("—")).toBeTruthy();
+  fireEvent.click(within(inUse).getByRole("button", { name: "Kit · V2" }));
   expect(open).toHaveBeenCalledWith({ page: "planning", productId: "kit", version: 2 });
   const services = screen.getByRole("region", { name: "Serviços de terceiros" });
   expect(within(services).getByText("1 de 1 produto a entregar")).toBeTruthy();

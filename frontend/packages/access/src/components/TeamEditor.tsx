@@ -12,7 +12,10 @@ import {
 import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
 import { ScheduleFields, useSchedule } from "./ScheduleFields";
 import { usePeopleSearch } from "./usePeopleSearch";
+import { stageName } from "@erp/shared/navigation/routes";
 import { formText } from "@erp/shared/ui/forms";
+import { goTo } from "@erp/shared/ui/goTo";
+import { ReadError } from "@erp/shared/ui/ReadError";
 
 /** Integrantes escolhidos na lista paginada; quem está fora da página continua marcado. */
 function MemberPicker({
@@ -36,7 +39,9 @@ function MemberPicker({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
-      {people.items === "error" && <output>Lista de pessoas indisponível.</output>}
+      {people.items === "error" && (
+        <ReadError retry={people.reload} message="Não foi possível carregar a lista de pessoas." />
+      )}
       {people.items === null && <output>Consultando pessoas…</output>}
       {Array.isArray(people.items) && (
         <div className="ua-checks">
@@ -86,11 +91,11 @@ function SectorField({
         <option value="">Escolha um setor</option>
         {directory.sectors.map((s) => (
           <option key={s.id} value={s.id}>
-            {s.name}
+            {stageName(s.name)}
           </option>
         ))}
       </select>
-      {!directory.sectors.length && <small>Cadastre o setor na tela de equipes, no bloco Setores.</small>}
+      {!directory.sectors.length && <small>Cadastre o setor na aba Equipes e setores.</small>}
       {problem && (
         <small role="alert" className="ua-field-error">
           {problem}
@@ -140,7 +145,9 @@ export function TeamEditor({
   return (
     <form ref={form} className="ua-form" noValidate onSubmit={submit}>
       <fieldset disabled={busy}>
-        <legend>{team ? "Editar equipe" : "Criar equipe"}</legend>
+        <legend tabIndex={-1} ref={goTo}>
+          {team ? "Editar equipe" : "Criar equipe"}
+        </legend>
         <div className="ua-grid">
           <NameField label="Nome da equipe" of={TEAM} defaultValue={team?.name} naming={naming} tried={tried} />
           <SectorField directory={directory} sector={sector} problem={sectorProblem} change={setSector} />

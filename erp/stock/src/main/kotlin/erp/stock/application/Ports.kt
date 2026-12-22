@@ -21,6 +21,7 @@ import erp.stock.domain.BundleComponent
 import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.InternalLot
 import erp.stock.domain.LedgerEntry
+import erp.stock.domain.MaterialTotals
 import erp.stock.domain.PartEntry
 import erp.stock.domain.PartEvent
 import erp.stock.domain.PartMoveTotal
@@ -105,6 +106,9 @@ interface MaterialWindows {
 
     /** Os materiais da fábrica com o saldo livre negativo, numa consulta só, com a OS da baixa mais recente de cada um. */
     fun negative(plant: PlantId): List<StockAlert>
+
+    /** O saldo de hoje de cada material com movimento ou reserva na fábrica, numa consulta só. */
+    fun current(plant: PlantId): Map<UUID, MaterialTotals>
 
     /** Uma linha por baixa e por devolução no intervalo (start, end], esta no instante da baixa que desfaz. */
     fun uses(plant: PlantId, start: Instant, end: Instant): List<ItemUse>

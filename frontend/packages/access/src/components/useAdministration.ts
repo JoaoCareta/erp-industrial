@@ -57,8 +57,8 @@ function commandEntry({ mode, item, data }: DirectoryCommand, createId: string):
 }
 
 /** Screen navigation and directory commands; each command waits for the server and rereads the directory. */
-export function useAdministration(api: ApiClient, refresh: () => void) {
-  const [screen, setScreen] = useState<Screen>("people");
+export function useAdministration(api: ApiClient, refresh: () => void, start: Screen = "people") {
+  const [screen, setScreen] = useState<Screen>(start);
   const [personId, setPersonId] = useState("");
   const [teamId, setTeamId] = useState("");
   const [profileId, setProfileId] = useState("");
@@ -72,8 +72,13 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
   // Chave de reenvio da criação: a mesma até o servidor confirmar, para o reenvio devolver o que ela gravou.
   const createId = useRef(crypto.randomUUID());
   const pending = useRef(false);
-  function open(next: Screen) {
+  // Onde o foco para ao escolher uma pessoa ou voltar a uma lista; `visit` muda até na escolha repetida.
+  const [arrival, setArrival] = useState({ id: "", visit: 0 });
+  const arrive = (id: string) => setArrival((last) => ({ id, visit: last.visit + 1 }));
+  function open(next: Screen, landing = "") {
     if (pending.current) return;
+    // Quem desiste de um cadastro novo volta ao botão que o abriu, e não ao último cadastro editado.
+    arrive(landing && screen.startsWith("new") ? "new" : landing);
     if (next === "newPerson" || next === "newTeam" || next === "newProfile") createId.current = crypto.randomUUID();
     setFault(false);
     setMessage("");
@@ -86,6 +91,7 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
   }
   function select(id: string) {
     setPersonId(id);
+    arrive(id);
     setMessage("");
     setFault(false);
   }
@@ -154,6 +160,7 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     refusal,
     edited,
     clearMessage,
+    arrival,
     open,
     select,
     submit,

@@ -4,6 +4,7 @@ import { money } from "@erp/shared/format/money";
 import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useNavigate } from "@erp/shared/session/PlantSession";
+import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { ReadError } from "@erp/shared/ui/ReadError";
 
 type Posting = {
@@ -31,22 +32,31 @@ type PostingsProps = {
 /** Total e lançamentos do indicador, a consulta em andamento ou a falha com nova tentativa. */
 function Postings({ value, sales, open, reload }: Readonly<PostingsProps>) {
   if (value === "error")
-    return <ReadError retry={reload} message="Falha ao atualizar os lançamentos deste indicador." />;
+    return (
+      <ReadError
+        retry={reload}
+        message={`Não foi possível carregar o ${sales ? "valor das vendas expedidas" : "valor liberado a terceiros"}.`}
+      />
+    );
   if (!value) return <p>Consultando valores…</p>;
   return (
     <details>
-      <summary>Total líquido · {money(value.total)}</summary>
+      <summary>
+        Total líquido · <LiveValue>{money(value.total)}</LiveValue>
+      </summary>
       <p>
         {sales
           ? "Expedições pela data de saída e estornos pela data de reconhecimento."
           : "Valor integral na data da entrega que completa o lote."}
       </p>
       {value.entries.length ? (
-        <ul>
+        <ul className="shift-postings">
           {value.entries.map((e) => (
             <li key={e.sourceId + e.dispatchId + e.kind + e.id}>
-              <time dateTime={e.date}>{formatDate(e.date)}</time> · {kinds[e.kind]} · {e.quantity} ×{" "}
-              {money(e.unitPrice)} · <strong>{money(e.amount)}</strong>
+              <span>
+                <time dateTime={e.date}>{formatDate(e.date)}</time> · {kinds[e.kind]} · {e.quantity} ×{" "}
+                {money(e.unitPrice)} · <strong>{money(e.amount)}</strong>
+              </span>
               <button onClick={() => open(e)}>{e.label}</button>
             </li>
           ))}

@@ -1,10 +1,13 @@
+/** A ficha da Engenharia: a do produto, a do kit, a do subproduto ou a da peça. */
+export type EngineeringSheet = "product" | "bundle" | "subproduct" | "part";
+
 /**
  * Telas endereçáveis por URL. Os contextos navegam por estes objetos tipados, nunca por rótulos
  * em português nem por identificadores compostos em texto.
  */
 export type Route =
   | { page: "team" }
-  | { page: "access" }
+  | { page: "access"; tab?: "teams" }
   | { page: "dashboard" }
   | { page: "productivity" }
   | { page: "costs" }
@@ -12,7 +15,7 @@ export type Route =
   | { page: "outsourcing"; lotId?: string }
   | { page: "purchases"; purchaseId?: string }
   | { page: "sales"; saleId?: string; dispatchId?: string }
-  | { page: "engineering" }
+  | { page: "engineering"; sheet?: EngineeringSheet; itemId?: string }
   | { page: "stock"; materialId?: string }
   | { page: "kanban"; orderId?: string; stage?: string }
   | { page: "orders" }
@@ -25,6 +28,8 @@ export type Navigate = (route: Route) => void;
 export const routes = {
   stockMaterial: (materialId: string): Route => ({ page: "stock", materialId }),
   planningSheet: (productId: string, version: number): Route => ({ page: "planning", productId, version }),
+  /** A Engenharia já na ficha do item; o item que não existe ou não está ativo abre só a aba. */
+  engineeringSheet: (sheet: EngineeringSheet, itemId: string): Route => ({ page: "engineering", sheet, itemId }),
   outsourcingLot: (lotId: string): Route => ({ page: "outsourcing", lotId }),
   purchase: (purchaseId: string): Route => ({ page: "purchases", purchaseId }),
   sale: (saleId: string, dispatchId?: string): Route =>
@@ -36,7 +41,10 @@ export const routes = {
 };
 
 /** `Embalagem (produto)`: a etapa do roteiro do produto, distinta da etapa de peça com o mesmo nome. */
-export const stageLabel = (name: string, product?: boolean) => (product ? name + " (produto)" : name);
+export const stageLabel = (name: string, product?: boolean) => stageName(product ? name + " (produto)" : name);
+
+/** O nome do setor ou da etapa como título, igual em toda tela: "corte" cadastrado em minúscula aparece "Corte". */
+export const stageName = (name: string) => name.charAt(0).toLocaleUpperCase("pt-BR") + name.slice(1);
 
 /**
  * Os nomes livres do roteiro podem começar com `#`, inclusive uma etapa chamada `#finished`: o nome escapado começa com

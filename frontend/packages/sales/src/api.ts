@@ -7,8 +7,6 @@ export type FinishedProduct = {
   name: string;
   balance: {
     opening: number;
-    /** O inventário inicial já foi registrado, mesmo com 0 kits. */
-    opened: boolean;
     produced: number;
     sold: number;
     physical: number;
@@ -63,13 +61,6 @@ export const salesPaths = {
 };
 
 export const registerSale = (api: ApiClient, id: string, body: EntryValues) => api(sale(id), "PUT", body);
-
-export const registerOpening = (api: ApiClient, id: string, productId: string, quantity: unknown) =>
-  api(urlPath("sales", "products", productId, "opening", id), "PUT", { quantity });
-
-/** Só administrador: troca o inventário inicial já lançado, com motivo. */
-export const correctOpening = (api: ApiClient, productId: string, body: EntryValues) =>
-  api(urlPath("sales", "products", productId, "opening", "correction"), "PUT", body);
 
 export const ship = (api: ApiClient, saleId: string, id: string, body: EntryValues) =>
   api(dispatch(saleId, id), "PUT", body);

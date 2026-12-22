@@ -4,6 +4,7 @@ import erp.purchasing.application.PurchaseQuery
 import erp.purchasing.application.PurchaseRepository
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
+import erp.purchasing.domain.PurchaseState
 import erp.shared.kernel.Actor
 import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.IN_CHUNK
@@ -19,6 +20,10 @@ import org.springframework.stereotype.Repository
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
+
+/** A compra tem estorno: o mesmo de `Purchase.reversed`, pela visão `purchase_reversal`. */
+private const val REVERSED =
+    "exists(select 1 from purchase_reversal r where r.plant_id=material_purchase.plant_id and r.id=material_purchase.id)"
 
 @Repository
 class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
@@ -65,6 +70,7 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
             .and(Search.like("supplier"), query.supplier?.let(Search::contains))
             .and("purchase_date>=?", query.from)
             .and("purchase_date<=?", query.until)
+            .and("$REVERSED=?", query.state?.let { it == PurchaseState.REVERSED })
             .andAll("(purchase_date,created_at,id)<(?,?,?)", after)
             .page("purchase_date desc,created_at desc,id desc", Page.SIZE + 1)
         val rows = db.query(sql, { row, n -> purchase.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) }, *args)
