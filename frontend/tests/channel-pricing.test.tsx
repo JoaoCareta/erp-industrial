@@ -54,6 +54,8 @@ function fixture(
   canSell = true,
   down: string[] = [],
   wrap = (sheet: React.ReactElement) => sheet,
+  /** As etapas em outras grafias, nas fichas da fábrica e na do produto, e as taxas já salvas. */
+  spelled?: { stages: string[]; rates: Record<string, string> },
 ) {
   const rows: Channel[] = initial ?? [
     structuredClone(channel),
@@ -66,7 +68,7 @@ function fixture(
     },
   ];
   const unavailable = new Set<string>(down);
-  let rates: Record<string, string> = {};
+  let rates = spelled?.rates ?? {};
   let base: number | null = null;
   const api = vi.fn(async (path: string, method?: string, body?: any) => {
     if (unavailable.has(path)) throw Error("Falha de conexão");
@@ -77,8 +79,8 @@ function fixture(
       return { price: base };
     }
     if (path === "costs/products") return [{ productId: "p", name: "Relógio", version: 1 }];
-    if (path === "costs/stages") return ["Verniz da placa", "Pintura", "Corte"];
-    if (path.endsWith("/stages")) return ["Corte"];
+    if (path === "costs/stages") return spelled?.stages ?? ["Verniz da placa", "Pintura", "Corte"];
+    if (path.endsWith("/stages")) return spelled?.stages ?? ["Corte"];
     if (path.endsWith("/simulation"))
       return {
         materials: [],
@@ -744,6 +746,59 @@ test("R$/hora das etapas lista todas as etapas e salva só as preenchidas que mu
   fireEvent.click(within(form).getByRole("button", { name: "Salvar R$/hora das etapas" }));
   await within(form).findByText("Nenhum R$/hora alterado.");
   expect(api.mock.calls.filter(([path, method]) => path === "costs/stage-rates" && method === "PUT")).toHaveLength(1);
+});
+
+const spelled = (stages: string[], rates: Record<string, string>) =>
+  fixture(undefined, true, true, [], undefined, { stages, rates });
+const rateFields = async () =>
+  (await within(await factoryRates()).findAllByRole<HTMLInputElement>("textbox")).map((field) => [
+    field.closest("label")?.textContent,
+    field.value,
+  ]);
+
+/** Auditoria de UI, item 21: "pintura" e "Pintura" são a mesma etapa, e o R$/hora dela é um só. */
+test("etapas que só diferem na maiúscula têm um R$/hora só, gravado em todas as grafias", async () => {
+  const { api } = spelled(["Pintura", "corte", "pintura"], { Pintura: "20.00" });
+  expect(await rateFields()).toEqual([
+    ["Corte (R$/hora)", ""],
+    ["Pintura (R$/hora)", "20,00"],
+  ]);
+  await saveRate("Pintura", "25");
+  await waitFor(() => expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { pintura: "25", Pintura: "25" }));
+});
+
+test("as grafias com R$/hora diferente ficam em campos separados até a pessoa igualar os valores", async () => {
+  const { api } = spelled(["Pintura", "pintura"], { Pintura: "20.00", pintura: "30.00" });
+  expect(await rateFields()).toEqual([
+    ["pintura (R$/hora)", "30,00"],
+    ["Pintura (R$/hora)", "20,00"],
+  ]);
+  await saveRate("pintura", "20");
+  await waitFor(() => expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { pintura: "20" }));
+  await waitFor(async () => expect(await rateFields()).toEqual([["Pintura (R$/hora)", "20"]]));
+});
+
+test("no custo do produto, as grafias da etapa são uma linha só e a conta recebe todas", async () => {
+  const { api } = spelled(["Corte", "corte"], { corte: "20.00" });
+  await openProduct();
+  expect(screen.getByLabelText<HTMLInputElement>("R$/hora em Corte").value).toBe("20,00");
+  await waitFor(() =>
+    expect(simulations(api).at(-1).stages).toEqual([
+      { name: "Corte", rate: "20.00" },
+      { name: "corte", rate: "20.00" },
+    ]),
+  );
+});
+
+/** Auditoria de UI, item 21: sem produto, o bloco fechado divide a linha com Configurar canais; aberto, vai para baixo. */
+test("sem produto escolhido, R$/hora das etapas vem logo depois de Configurar canais", async () => {
+  fixture();
+  const block = checkNotNull((await factoryRates()).closest("details"), "bloco do R$/hora");
+  const empty = checkNotNull(block.previousElementSibling, "ficha vazia");
+  expect(empty.matches("div:empty")).toBe(true);
+  expect(empty.previousElementSibling).toBe(button("Configurar canais"));
+  await openProduct();
+  expect(block.previousElementSibling?.matches("div:empty")).toBe(false);
 });
 
 test("R$/hora das etapas sem leitura tenta de novo e avisa quando não salva", async () => {

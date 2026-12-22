@@ -590,7 +590,9 @@ test("a prévia pode falhar e ser consultada novamente, com campos retornados pe
       lanes: [
         {
           name: "Em andamento",
-          cards: [{ order: "OS-11", label: "Placas", fields: [{ label: "Responsável", value: "Ana (Removido)" }] }],
+          cards: [
+            { order: "OS-11", label: "Placas", fields: [{ label: "Preço de referência · Loja", value: "R$ 55,90" }] },
+          ],
         },
         { name: "Concluído", cards: [] },
       ],
@@ -600,11 +602,50 @@ test("a prévia pode falhar e ser consultada novamente, com campos retornados pe
   fireEvent.click(await screen.findByRole("button", { name: "Ver Kanban como Maria" }));
   await screen.findByText("Não foi possível carregar o Kanban de Maria.");
   fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
-  await screen.findByText("Responsável · Ana (Removido)");
-  // O quadro usa as raias do Kanban: a primeira, as seguintes e a de concluído.
+  // O valor que o servidor libera no setor da etapa aparece, como no cartão do Kanban da pessoa.
+  await screen.findByText("Preço de referência · Loja · R$ 55,90");
+  // O quadro usa as raias do Kanban: as das etapas e, em verde, a de concluído.
   const lane = (name: string) => screen.getByRole("heading", { name }).closest("section")?.dataset.tone;
-  expect([lane("Em andamento"), lane("Concluído")]).toEqual(["first", "done"]);
+  expect([lane("Em andamento"), lane("Concluído")]).toEqual([undefined, "done"]);
   expect(screen.getByText("Sem peças nesta etapa")).toBeDefined();
+});
+
+/** Auditoria de UI, item 42: a prévia tem o desenho do cartão do Kanban, só com o que o servidor manda. */
+test("o cartão da prévia diz a OS, a peça, o produto e os disponíveis, como no Kanban", async () => {
+  const card = (label: string, quantity: string, product = "Kit Vila") => ({
+    order: "OS-0012",
+    label,
+    fields: [
+      { label: "Quantidade", value: quantity },
+      { label: "Produto", value: product },
+      { label: "Responsável", value: "Ana" },
+    ],
+  });
+  const lanes = [
+    { name: "Corte", cards: [card("Árvore", "1200"), card("Casinha", "1"), card("Placa", "-2")] },
+    { name: "Montagem", product: true, cards: [card("Kit Vila", "3")] },
+    { name: "Concluído", cards: [card("Árvore", "40"), card("Placa", "1"), card("Kit Vila", "19")] },
+  ];
+  renderWithPlant(<UserAdministration />, {
+    api: server((path) => (path.endsWith("/preview") ? { available: true, lanes } : directory)),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Kanban como Maria" }));
+  const preview = await screen.findByRole("region", { name: "Kanban de Maria" });
+  const lines = (await within(preview).findAllByRole("article")).map((ticket) =>
+    [...ticket.children].map((line) => line.textContent),
+  );
+  expect(lines).toEqual([
+    ["OS-0012", "Árvore", "Kit Vila", "1.200 disponíveis"],
+    ["OS-0012", "Casinha", "Kit Vila", "1 disponível"],
+    ["OS-0012", "Placa", "Kit Vila", "-2 disponíveisApontado além do recebido. Confira."],
+    // O cartão do produto não repete o nome dele.
+    ["OS-0012", "Kit Vila", "3 disponíveis"],
+    ["OS-0012", "Árvore", "Kit Vila", "40 concluídas"],
+    ["OS-0012", "Placa", "Kit Vila", "1 concluída"],
+    ["OS-0012", "Kit Vila", "19 unidades concluídas"],
+  ]);
+  // Sem o andamento da etapa na resposta, nada de barra com número inventado.
+  expect(within(preview).queryByRole("progressbar")).toBeNull();
 });
 
 test("seleciona outro usuário e reflete o perfil e o resumo fornecidos", async () => {

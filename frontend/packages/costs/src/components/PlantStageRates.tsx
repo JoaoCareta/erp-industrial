@@ -1,49 +1,55 @@
 import React, { useState, type RefObject } from "react";
 import { ApiError, refusalDetail, type ApiClient } from "@erp/shared/api/http";
 import { moneyText, moneyValue } from "@erp/shared/format/money";
-import { stageName } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { formText } from "@erp/shared/ui/forms";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, saveStageRates } from "../api";
-import { asUnits, limitRefusal } from "../domain/pricing";
+import { asUnits, limitRefusal, type InputRefusals } from "../domain/pricing";
+import { stageFields, type Rates, type StageField } from "../domain/stages";
 import { CostField } from "./CostField";
 import { focusFirst } from "./focusFirst";
 
-type Rates = Record<string, string>;
-/** O retorno de salvar: a confirmação, ou a recusa. [stages]: o motivo de cada etapa, sob o campo dela. */
-type Outcome = { ok: boolean; text?: string; stages: Rates };
+/** O que mudou, por campo (`r0`, `r1`…): o valor e as grafias da etapa que ainda não o têm. */
+type Changes = Record<string, { rate: string; names: string[] }>;
+/** O retorno de salvar: a confirmação, ou a recusa. [refusals]: o motivo de cada etapa, sob o campo dela. */
+type Outcome = { ok: boolean; text?: string; refusals: InputRefusals };
 
 const RATES_FALLBACK = "Não foi possível salvar o R$/hora. Confira os valores e tente novamente.";
 
+const ratesOf = (changes: Changes): Rates =>
+  Object.fromEntries(Object.values(changes).flatMap(({ rate, names }) => names.map((name) => [name, rate])));
+
 /**
- * Grava as taxas que mudaram ([changed]) e devolve o que a tela diz. O R$/hora acima do teto do servidor (o do preço
+ * Grava as taxas que mudaram ([changes]) e devolve o que a tela diz. O R$/hora acima do teto do servidor (o do preço
  * unitário) para antes de enviar; a recusa do servidor vem com o motivo dele.
  */
-async function saveRates(api: ApiClient, changed: Rates): Promise<Outcome> {
-  const names = Object.keys(changed);
-  if (!names.length) return { ok: true, text: "Nenhum R$/hora alterado.", stages: {} };
-  const over = names.filter((name) => asUnits(changed[name]) === null);
-  if (over.length) return { ok: false, stages: Object.fromEntries(over.map((name) => [name, limitRefusal(false)])) };
+async function saveRates(api: ApiClient, changes: Changes): Promise<Outcome> {
+  const fields = Object.keys(changes);
+  if (!fields.length) return { ok: true, text: "Nenhum R$/hora alterado.", refusals: {} };
+  const over = fields.filter((field) => asUnits(changes[field].rate) === null);
+  if (over.length)
+    return { ok: false, refusals: Object.fromEntries(over.map((field) => [field, limitRefusal(false)])) };
   try {
-    await saveStageRates(api, changed);
-    return { ok: true, text: "R$/hora das etapas salvo para a fábrica.", stages: {} };
+    await saveStageRates(api, ratesOf(changes));
+    return { ok: true, text: "R$/hora das etapas salvo para a fábrica.", refusals: {} };
   } catch (error) {
     const text = error instanceof ApiError ? refusalDetail(error, RATES_FALLBACK) : RATES_FALLBACK;
     // Com uma etapa só, o motivo é dela; com várias, o servidor não aponta qual.
-    return names.length === 1 ? { ok: false, stages: { [names[0]]: text } } : { ok: false, text, stages: {} };
+    return fields.length === 1 ? { ok: false, refusals: { [fields[0]]: text } } : { ok: false, text, refusals: {} };
   }
 }
 
-/** As taxas preenchidas (campos `r0`, `r1`…, na ordem de [names]) que mudaram, por etapa, como o servidor as recebe. */
-function changedRates(form: HTMLFormElement, names: string[], saved: Rates) {
+/** Os campos preenchidos que mudaram, na ordem de [stages]; a etapa vai em toda grafia dela que tenha outro valor ou nenhum. */
+function changedRates(form: HTMLFormElement, stages: StageField[], saved: Rates): Changes {
   const data = new FormData(form);
-  return Object.fromEntries(
-    names
-      .map((name, i) => [name, moneyValue(formText(data, "r" + i))])
-      .filter(([name, rate]) => rate !== "" && (saved[name] === undefined || Number(rate) !== Number(saved[name]))),
-  );
+  const entries = stages.map(({ names }, i) => {
+    const rate = moneyValue(formText(data, "r" + i));
+    const stale = names.filter((name) => saved[name] === undefined || Number(rate) !== Number(saved[name]));
+    return ["r" + i, { rate, names: rate === "" ? [] : stale }] as const;
+  });
+  return Object.fromEntries(entries.filter(([, { names }]) => names.length));
 }
 
 type Props = {
@@ -53,8 +59,8 @@ type Props = {
 };
 
 /**
- * O único lugar que grava o R$/hora: cada etapa das fichas vigentes (kit, peça e subproduto), também a que nenhum kit usa.
- * Salva só as etapas preenchidas que mudaram; só para quem configura Custos. [onSaved] avisa o custo do produto aberto.
+ * O único lugar que grava o R$/hora: cada etapa das fichas vigentes (kit, peça e subproduto), também a que nenhum kit usa,
+ * num campo por nome. Salva só as etapas preenchidas que mudaram; só para quem configura Custos. [onSaved] avisa o custo do produto aberto.
  */
 export function PlantStageRates({ disclosure, onSaved }: Readonly<Props>) {
   const api = useApi();
@@ -70,19 +76,19 @@ export function PlantStageRates({ disclosure, onSaved }: Readonly<Props>) {
   }
   if (!stages.value || !saved.value) return <p>Consultando etapas…</p>;
   const rates = saved.value;
-  const names = [...stages.value].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const fields = stageFields(
+    [...stages.value].sort((a, b) => a.localeCompare(b, "pt-BR")),
+    rates,
+  );
   async function save(form: HTMLFormElement) {
-    const changed = changedRates(form, names, rates);
+    const changed = changedRates(form, fields, rates);
     setOutcome(null);
     const next = await saveRates(api, changed);
     setOutcome(next);
-    focusFirst(
-      form,
-      Object.fromEntries(Object.entries(next.stages).map(([name, text]) => ["r" + names.indexOf(name), text])),
-    );
+    focusFirst(form, next.refusals);
     if (next.ok && Object.keys(changed).length) {
       // O salvo vale na hora: um segundo clique antes de uma nova leitura não reenvia o mesmo valor.
-      saved.setValue({ ...rates, ...changed });
+      saved.setValue({ ...rates, ...ratesOf(changed) });
       onSaved();
     }
   }
@@ -99,16 +105,16 @@ export function PlantStageRates({ disclosure, onSaved }: Readonly<Props>) {
           void save(e.currentTarget);
         }}
       >
-        <p>{names.length ? "Vale para todos os produtos." : "Nenhuma ficha publicada tem etapa."}</p>
+        <p>{fields.length ? "Vale para todos os produtos." : "Nenhuma ficha publicada tem etapa."}</p>
         {/* O botão ao lado do último campo, com o topo no topo do campo e não no do rótulo (U1, 11/12/2026). */}
         <div className="cost-fields">
-          {names.map((name, i) => (
+          {fields.map(({ names, label, rate }, i) => (
             <CostField
-              key={name + "|" + rates[name]}
-              label={stageName(name) + " (R$/hora)"}
+              key={`${names[0]}|${rate}`}
+              label={label + " (R$/hora)"}
               name={"r" + i}
-              error={outcome?.stages[name]}
-              defaultValue={rates[name] ? moneyText(rates[name]) : ""}
+              error={outcome?.refusals["r" + i]}
+              defaultValue={rate ? moneyText(rate) : ""}
             />
           ))}
           <div>

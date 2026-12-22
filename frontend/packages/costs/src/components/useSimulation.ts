@@ -4,27 +4,35 @@ import { useApi } from "@erp/shared/session/PlantSession";
 import { formText } from "@erp/shared/ui/forms";
 import { simulate, type CostedProduct, type Quote } from "../api";
 import { costInputsRefusals, type CostInputs, type InputRefusals } from "../domain/pricing";
+import type { Rates, StageField } from "../domain/stages";
 import { focusFirst } from "./focusFirst";
 
 /** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
 export type Costing = { quote: Quote; inputs: CostInputs };
 
-function inputsOf(form: HTMLFormElement, stages: string[]): CostInputs {
+/** Os valores digitados, uma etapa por campo (`r{i}`). */
+function typedIn(form: HTMLFormElement, stages: StageField[]): CostInputs {
   const data = new FormData(form);
   return {
     method: formText(data, "method"),
     external: moneyValue(formText(data, "external")),
-    stages: stages.map((name, i) => ({ name, rate: moneyValue(formText(data, "r" + i)) })),
+    stages: stages.map(({ label }, i) => ({ name: label, rate: moneyValue(formText(data, "r" + i)) })),
   };
 }
+
+/** O servidor pede cada etapa como está na ficha: o valor do campo vai em todas as grafias dela. */
+const everySpelling = (typed: CostInputs, stages: StageField[]): CostInputs => ({
+  ...typed,
+  stages: typed.stages.flatMap(({ rate }, i) => stages[i].names.map((name) => ({ name, rate }))),
+});
 
 type Options = {
   product: CostedProduct;
   onCost: (value: Costing | null) => void;
   /** As etapas do produto, na ordem dos campos `r{i}`. */
-  names: string[];
+  stages: StageField[];
   /** O R$/hora da fábrica: outra leitura refaz a conta. */
-  rates: Record<string, string>;
+  rates: Rates;
 };
 
 /** Espera a digitação parar antes de refazer a conta. */
@@ -34,7 +42,7 @@ const SETTLE_MS = 500;
  * Calcula sozinho ao abrir e a cada mudança com tudo preenchido; "Calcular custo" calcula na hora e diz o que falta. Só a
  * resposta do último envio vale, e nada aqui é gravado.
  */
-export function useSimulation({ product, onCost, names, rates }: Options) {
+export function useSimulation({ product, onCost, stages, rates }: Options) {
   const api = useApi();
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef(0);
@@ -44,7 +52,7 @@ export function useSimulation({ product, onCost, names, rates }: Options) {
   const [failed, setFailed] = useState(false);
   /** Envia o formulário de verdade, para o que se testou aqui não ficar como informação não salva da tela. */
   function sendComplete() {
-    if (!form.current || Object.keys(costInputsRefusals(inputsOf(form.current, names))).length) return false;
+    if (!form.current || Object.keys(costInputsRefusals(typedIn(form.current, stages))).length) return false;
     form.current.requestSubmit();
     return true;
   }
@@ -64,12 +72,13 @@ export function useSimulation({ product, onCost, names, rates }: Options) {
   }
   async function submit() {
     if (!form.current) return;
-    const inputs = inputsOf(form.current, names);
-    const refused = costInputsRefusals(inputs);
+    const typed = typedIn(form.current, stages);
+    const refused = costInputsRefusals(typed);
     discard();
     setRefusals(refused);
     setWorking(!Object.keys(refused).length);
     if (Object.keys(refused).length) return focusFirst(form.current, refused);
+    const inputs = everySpelling(typed, stages);
     const current = sent.current;
     try {
       const quote = await simulate(api, product.productId, String(product.version), inputs);

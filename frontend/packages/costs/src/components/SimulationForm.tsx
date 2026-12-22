@@ -1,12 +1,12 @@
 import React from "react";
 import { moneyText } from "@erp/shared/format/money";
-import { stageName } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, type CostedProduct, type Quote } from "../api";
+import { stageFields, type Rates, type StageField } from "../domain/stages";
 import { CostField } from "./CostField";
 import { QuoteLines, QuoteSummary } from "./QuoteMemory";
 import { useSimulation, type Costing } from "./useSimulation";
@@ -25,15 +25,14 @@ export function ProductRoute({ product }: Readonly<{ product: CostedProduct }>) 
     <section>
       <h3>Roteiro do produto</h3>
       <ol>
-        {stages.value.map((stage) => (
-          <li key={stage}>{stageName(stage)}</li>
+        {stageFields(stages.value, {}).map(({ label }) => (
+          <li key={label}>{label}</li>
         ))}
       </ol>
     </section>
   );
 }
 
-type Rates = Record<string, string>;
 /** Um valor só: outro objeto a cada desenho refaria a conta sem parar. */
 const NO_RATES: Rates = {};
 type Props = {
@@ -58,12 +57,12 @@ export function CostForm(props: Readonly<Props>) {
   if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
   if (!stages.value || (keepsRates && saved.value === null)) return <p>Consultando roteiro…</p>;
   const rates = saved.value === null || saved.value === "error" ? NO_RATES : saved.value;
-  return <Simulation {...props} names={stages.value} rates={rates} />;
+  return <Simulation {...props} stages={stageFields(stages.value, rates)} rates={rates} />;
 }
 
 /** Os valores à esquerda e o custo ao lado, sempre à vista; a memória da conta embaixo. */
-function Simulation(props: Readonly<Props & { names: string[]; rates: Rates }>) {
-  const { quote, names, rates, openRates } = props;
+function Simulation(props: Readonly<Props & { stages: StageField[]; rates: Rates }>) {
+  const { quote, stages, openRates } = props;
   const { form, working, refusals, failed, changed, submit } = useSimulation(props);
   const missing = failed ? "" : "Preencha o R$/hora de cada etapa para ver o custo.";
   const note = working ? "Calculando…" : missing;
@@ -87,26 +86,20 @@ function Simulation(props: Readonly<Props & { names: string[]; rates: Rates }>) 
               <option value="last">Última compra</option>
             </select>
           </label>
-          {names.length > 0 && (
+          {stages.length > 0 && (
             <DataTable
               label="R$/hora desta conta"
               columns={["Etapa", "R$/hora"]}
-              rows={names.map((name, i) => ({
-                id: name,
+              rows={stages.map(({ names, label, rate }, i) => ({
+                id: names[0],
                 cells: [
-                  stageName(name),
-                  <RateInput
-                    key={rates[name] ?? ""}
-                    index={i}
-                    stage={stageName(name)}
-                    rate={rates[name]}
-                    error={refusals["r" + i]}
-                  />,
+                  label,
+                  <RateInput key={rate ?? ""} index={i} stage={label} rate={rate} error={refusals["r" + i]} />,
                 ],
               }))}
             />
           )}
-          {openRates && names.length > 0 && (
+          {openRates && stages.length > 0 && (
             <p className="cost-hint">
               Mudar o R$/hora aqui só refaz esta conta.{" "}
               <button type="button" className="price-link" onClick={openRates}>
