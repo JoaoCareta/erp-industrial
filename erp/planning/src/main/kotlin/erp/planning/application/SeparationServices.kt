@@ -81,7 +81,7 @@ class SeparationService(
         val order = orders.lock(plant, id)
         val selections = assembly.forOrder(plant, id)
         selections.firstOrNull { it.id == key }?.let { return AssemblyRules.replayed(it, kits) }
-        AssemblyRules.requireSeparable(order, orders.receivedKits(plant, id), selections, kits)
+        AssemblyRules.requireSeparable(order, orders.receivedKits(plant, listOf(id)).getValue(id), selections, kits)
         val parts = parts(group, order)
         val held = orders.separable(group, plant)[id]?.held.orEmpty()
         val fromHeld = AssemblyRules.fromHeld(kits, parts, held)

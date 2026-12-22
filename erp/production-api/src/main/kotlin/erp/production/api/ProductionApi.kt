@@ -288,10 +288,7 @@ interface ProductionOrders {
 
     fun lock(plant: PlantId, id: UUID): OrderView
 
-    /** Kits já conferidos da OS, depois das recontagens aplicadas: a leitura de várias com uma só. */
-    fun receivedKits(plant: PlantId, order: UUID): Int = receivedKits(plant, listOf(order)).getValue(order)
-
-    /** Os kits conferidos de cada OS pedida numa leitura só; a OS sem conferência fica com zero. */
+    /** Os kits já conferidos de cada OS, depois das recontagens aplicadas, numa leitura só; a OS sem conferência fica com zero. */
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
 
     /**
