@@ -1414,6 +1414,7 @@ ui|tests/production-finished-loss.test.tsx#a conferência com conferidas e perdi
 ui|tests/production-finished-loss.test.tsx#a intenção da conferência guarda a perda
 ui|tests/production-finished-loss.test.tsx#a perda recusada diz a frase do servidor
 ui|tests/production-finished-loss.test.tsx#a perda sem resposta reenvia as conferidas e as perdidas
+ui|tests/production-finished-loss.test.tsx#as conferidas em branco valem zero e o envio vazio diz a frase da tela
 ui|tests/production-finished-loss.test.tsx#conferidas e perdidas cabem juntas no Por conferir
 ui|tests/production-finished-loss.test.tsx#sem o roteiro do produto a conferência não tem o campo da perda
 ui|tests/production-intents.test.ts#apontamento offline aceita ajuste de sobra negativo

@@ -1,5 +1,5 @@
 import { kits } from "@erp/shared/format/quantity";
-import React from "react";
+import React, { useState } from "react";
 import { focusOnMount, quiet } from "@erp/shared/ui/forms";
 import type { ReceiptIntent } from "../domain/intents";
 
@@ -52,7 +52,6 @@ function Field({ label, min, max, value, batch, refused, change, focus = false }
       {label}{" "}
       <input
         ref={focus ? focusOnMount : undefined}
-        required
         type="number"
         min={min}
         max={max}
@@ -67,13 +66,19 @@ function Field({ label, min, max, value, batch, refused, change, focus = false }
   );
 }
 
-/**
- * A frase do envio digitado (terceiro dia, Q2-05): a frase é da tela, e o navegador não abre a bolha dele. Sem nada digitado ou
- * com a conferência pendente, nula.
- */
-function typedRefusal({ batch, amount, lost, max, lossAllowed }: Readonly<Props>): string | null {
-  if (batch || amount === "") return null;
+/** A frase do envio como está; nula com a conferência pendente, que reenvia os números dela. */
+function submitRefusal({ batch, amount, lost, max, lossAllowed }: Readonly<Props>): string | null {
+  if (batch) return null;
   return refusal(amount, lossAllowed ? lost : "0", max, lossAllowed);
+}
+
+/**
+ * A frase do envio digitado (terceiro dia, Q2-05): a frase é da tela, e o navegador não abre a bolha dele. Sem nada digitado,
+ * nula até a tentativa de envio; com a perda, as conferidas em branco valem 0 (validação do A1).
+ */
+function typedRefusal(props: Readonly<Props>): string | null {
+  const untouched = props.amount === "" && (!props.lossAllowed || props.lost === "0");
+  return untouched ? null : submitRefusal(props);
 }
 
 /** As conferidas e, na OS com o roteiro do produto, as perdidas depois dele (A1); o pendente mostra os números dele. */
@@ -100,7 +105,8 @@ function Fields({ props, refused }: Readonly<{ props: Readonly<Props>; refused: 
 /** A conferência de unidades: as conferidas e, na OS com o roteiro do produto, as perdidas depois dele (A1). */
 export function FinishedReceiptForm(props: Readonly<Props>) {
   const { batch, busy, editing, setEditing, receive } = props;
-  const why = typedRefusal(props);
+  const [tried, setTried] = useState(false);
+  const why = typedRefusal(props) ?? (tried ? submitRefusal(props) : null);
   if (!editing && !batch)
     return (
       <button className="order-action" onClick={() => setEditing(true)}>
@@ -112,7 +118,8 @@ export function FinishedReceiptForm(props: Readonly<Props>) {
       className="order-confirm order-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (why === null) receive();
+        if (submitRefusal(props) === null) receive();
+        else setTried(true);
       }}
     >
       <Fields props={props} refused={why !== null} />

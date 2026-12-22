@@ -111,6 +111,19 @@ test("conferidas e perdidas cabem juntas no Por conferir", async () => {
   expect(sent).toEqual([]);
 });
 
+/** A1, validação: as conferidas em branco valem 0 com a perda, e o envio sem nada diz a frase da tela, sem a bolha do navegador. */
+test("as conferidas em branco valem zero e o envio vazio diz a frase da tela", async () => {
+  const sent = receipt(open, () => afterLoss);
+  await press("Conferir produtos");
+  expect(screen.getByLabelText("Unidades conferidas").hasAttribute("required")).toBe(false);
+  await press("Confirmar entrada");
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe ao menos 1 unidade, conferida ou perdida.");
+  await type("Unidades perdidas", "1");
+  await press("Confirmar entrada");
+  expect(await screen.findByText("Perda apontada de 1 unidade.")).toBeTruthy();
+  expect(sent).toEqual([{ quantity: 0, lost: 1 }]);
+});
+
 /** A1: a perda sem resposta fica pendente com os dois números, e o reenvio repete o mesmo corpo. */
 test("a perda sem resposta reenvia as conferidas e as perdidas", async () => {
   let calls = 0;
