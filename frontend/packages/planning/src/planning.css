@@ -230,7 +230,7 @@
   font-size: 0.9rem;
 }
 .fortnight-area {
-  container: fortnight-full / inline-size;
+  container: fortnight-full fortnight-cards / inline-size;
   min-width: 0;
   margin: 0;
   padding: 1rem 1.5rem;
@@ -243,7 +243,8 @@
 }
 /* O resumo do Painel: um bloco por linha até a tabela caber inteira ao lado de outra. */
 .fortnight-compact {
-  grid-template-columns: repeat(auto-fit, minmax(min(42rem, 100%), 1fr));
+  container: fortnight-cards / inline-size;
+  grid-template-columns: repeat(auto-fit, minmax(min(43.25rem, 100%), 1fr));
 }
 .fortnight-compact .fortnight-area {
   container-name: fortnight-compact;
@@ -266,10 +267,6 @@
   font-size: 0.8125rem;
   color: var(--muted);
 }
-/* "-4,00 cx" não se parte no sinal nem antes da unidade. */
-.fortnight-table td:is(.fortnight-number, .fortnight-suggestion) {
-  white-space: nowrap;
-}
 .fortnight-table :is(.fortnight-name, .fortnight-trend, .fortnight-suggestion) {
   text-align: left;
 }
@@ -281,6 +278,7 @@
   display: block;
   /* O nome curto continua fácil de acertar com o dedo, e o comprido tem largura para ser lido. */
   min-width: 8rem;
+  overflow-wrap: anywhere;
   min-height: 2.5rem;
   padding: 0.15rem 0;
   border: 0;
@@ -350,7 +348,7 @@
   margin: 0.2rem 0;
 }
 /* Com espaço, a largura de cada coluna é fixa: as cinco tabelas ficam com os números na mesma vertical. */
-@container fortnight-full (min-width: 66rem) {
+@container fortnight-full (min-width: 67rem) {
   .fortnight-table {
     table-layout: fixed;
   }
@@ -364,27 +362,30 @@
     width: 12.75rem;
   }
 }
-@container fortnight-compact (min-width: 41rem) {
-  .fortnight-table {
+@container fortnight-cards (min-width: 52.01rem) {
+  .fortnight-compact .fortnight-table {
     table-layout: fixed;
   }
-  .fortnight-table .fortnight-number {
-    width: 8rem;
+  .fortnight-compact .fortnight-number {
+    width: 7.5rem;
   }
-  .fortnight-table .fortnight-trend {
-    width: 15.5rem;
+  .fortnight-compact .fortnight-trend {
+    width: 14.5rem;
   }
-  .fortnight-table .fortnight-suggestion {
-    width: 13rem;
+  .fortnight-compact .fortnight-suggestion {
+    width: 12.75rem;
   }
 }
-/* Mais estreita, saem primeiro as barras e as colunas sem dado da área. */
-@container (max-width: 65.99rem) {
+/* Mais estreita, saem as colunas sem dado da área e as barras; "-4,00 cx" não se parte no sinal nem antes da unidade. */
+@container fortnight-full (max-width: 66.99rem) {
   .fortnight-table .fortnight-gap {
     display: none;
   }
 }
-@container fortnight-full (max-width: 65.99rem) {
+@container fortnight-full (min-width: 52.01rem) and (max-width: 66.99rem) {
+  .fortnight-table td:is(.fortnight-number, .fortnight-suggestion) {
+    white-space: nowrap;
+  }
   .fortnight-table :is(.fortnight-trend, .fortnight-suggestion) {
     padding-inline-start: 0.65rem;
   }
@@ -395,32 +396,17 @@
     display: none;
   }
 }
-@container fortnight-compact (max-width: 40.99rem) {
-  .trend {
-    grid-template-columns: auto;
-  }
-  .trend svg {
-    display: none;
-  }
-}
-/* No tablet em pé, o respiro entre as colunas cede lugar para a tabela caber sem rolar. */
-@container fortnight-full (max-width: 48rem) {
-  .fortnight-table :is(th, td) {
-    padding-inline-end: 0.2rem;
-  }
-  .fortnight-table .fortnight-name {
-    padding-inline-start: 0.2rem;
-  }
-  .fortnight-table .fortnight-number {
-    padding-inline-start: 0.55rem;
-  }
-}
-/* No celular, cada item vira um cartão: a etiqueta com a largura do texto e o valor à direita. */
-@container (max-width: 34rem) {
+/* Onde a tabela não cabe inteira, cada item vira um cartão: a etiqueta com a largura do texto e o valor à direita. */
+@container fortnight-cards (max-width: 52rem) {
   .fortnight-table,
-  .fortnight-table tbody,
   .fortnight-table tr {
     display: block;
+  }
+  /* No tablet, dois cartões por linha: o valor não se afasta da etiqueta. */
+  .fortnight-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+    column-gap: 2rem;
   }
   .fortnight-table thead {
     position: absolute;
@@ -448,7 +434,6 @@
   /* As pílulas dos cartões têm a mesma largura; o texto comprido quebra dentro dela. */
   .fortnight-table .suggestion:not(.suggestion-ok) {
     width: min(11.5rem, 100%);
-    white-space: normal;
     text-align: center;
   }
   .fortnight-table td::before {

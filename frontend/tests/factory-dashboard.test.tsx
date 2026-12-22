@@ -292,6 +292,36 @@ test("a etapa com saldo negativo tem a cor de falta e o motivo", async () => {
   expect(navigate).toHaveBeenCalledWith({ page: "kanban", stage: "#product:montagem" });
 });
 
+test("etapas que só diferem na maiúscula viram uma linha, com a soma; peça e produto continuam separados", async () => {
+  const rows = [
+    { stage: "pintura", cardCount: 1, quantity: "13835058042397261827" },
+    { stage: "Corte", cardCount: 1, quantity: "4" },
+    { stage: "Pintura", cardCount: 2, quantity: "3" },
+    { stage: "Pintura", product: true, cardCount: 1, quantity: "5" },
+    { stage: null, cardCount: 3, quantity: "6" },
+  ];
+  const api = vi.fn(async (path: string) => (path.endsWith("/stages") ? { asOf, rows } : []));
+  const { navigate } = renderWithPlant(<ShiftDashboard />, { api, actions: ["production.read"] });
+  const stages = await screen.findByRole("region", { name: "Produção por etapa" });
+  await within(stages).findByRole("button", { name: "Pintura" });
+  const lines = within(stages)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    );
+  expect(lines).toEqual([
+    ["Pintura", "3", "13.835.058.042.397.261.830"],
+    ["Corte", "1", "4"],
+    ["Pintura (produto)", "1", "5"],
+    ["Concluídas", "3", "6"],
+  ]);
+  fireEvent.click(within(stages).getByRole("button", { name: "Pintura" }));
+  expect(navigate).toHaveBeenCalledWith({ page: "kanban", stage: "pintura" });
+});
+
 test("a capacidade sem nenhum produto pronto diz isso e guarda os zerados num grupo", async () => {
   const rows = [{ productId: "a", productName: "Vila", version: 1, kits: 0, limitingParts: ["Casinha"] }];
   const api = vi.fn(async (path: string) => (path.endsWith("/assembly") ? { asOf, rows } : []));

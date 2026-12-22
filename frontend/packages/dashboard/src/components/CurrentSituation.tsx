@@ -7,11 +7,10 @@ import { DataTable } from "@erp/shared/ui/DataTable";
 import { dashboardAccess } from "../domain/access";
 import { plural } from "../domain/indicators";
 import type { AssemblyCapacity } from "../domain/capacity";
+import { mergeStages, type Stage } from "../domain/stages";
 import { AssemblyList } from "./AssemblyList";
 import { SnapshotBlock } from "./SnapshotBlock";
 
-/** `product`: coluna do roteiro do produto, depois das colunas das peças. */
-type Stage = { stage: string | null; product?: boolean; cardCount: number; quantity: string };
 type StockAlert = { materialId: string; name: string; unitCode: string; free: string; orderNumber: number | null };
 type Lot = { shipmentId: string; lotNumber: number; orderNumber: number; quantity: number; pending: number };
 type Service = { partner: string; unit: string; openLots: number; pending: number; lots: Lot[] };
@@ -52,7 +51,7 @@ function Stages({ rows }: Readonly<{ rows: Stage[] }>) {
   return (
     <DataTable
       columns={["Etapa", "Cartões", "Peças"]}
-      rows={rows.map((s) => ({
+      rows={mergeStages(rows).map((s) => ({
         id: JSON.stringify([s.stage, !!s.product]),
         cells: [
           <button key="stage" onClick={() => navigate(routes.kanban({ stage: stageFilter(s.stage, s.product) }))}>

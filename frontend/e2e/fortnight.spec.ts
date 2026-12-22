@@ -39,6 +39,9 @@ const view = {
   bundles: [item("Kit Ninja", null, "15"), item("Kit Samurai com espada e bandana", null, "0")],
 };
 
+/** Da tela larga ao celular, com os pontos em que a tabela perde as barras e vira cartão. */
+const NARROWING = [1440, 1240, 1200, 1100, 980, 960, 900, 820, 768, 700, 640, 375];
+
 /**
  * Em cada área, a célula de cada coluna (a pílula da Sugestão, o bloco da Tendência, o número) tem a mesma borda esquerda
  * e a mesma largura em todas as linhas: a regra das colunas alinhadas.
@@ -119,7 +122,7 @@ test("a quinzena alinha pílulas, tendências e números por coluna no Planejame
     await expectColumnsAligned(page, areas);
     if (width >= 1280) await expectSameColumnsInEveryArea(page, areas);
   }
-  for (const width of [768, 375]) await expectNothingClipped(page, width);
+  for (const width of NARROWING) await expectNothingClipped(page, width);
   await page.setViewportSize({ width: 1600, height: 900 });
   await section.getByRole("button", { name: "Kunai", exact: true }).click();
   await expect(section.getByRole("heading", { name: "Por que produzir 69 Kunai?" })).toBeVisible();
@@ -142,5 +145,5 @@ test("a quinzena alinha pílulas, tendências e números por coluna no Planejame
     await expectNothingClipped(page, width);
     await expectColumnsAligned(page, areas);
   }
-  await expectNothingClipped(page, 375);
+  for (const width of NARROWING) await expectNothingClipped(page, width);
 });
