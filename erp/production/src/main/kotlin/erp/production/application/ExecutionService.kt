@@ -174,9 +174,11 @@ internal fun StockReservations.progress(plant: PlantId, order: ProductionOrder, 
 /** O que já cobre cada material das OS de [orders] liberadas com falta ([ProductionOrder.shortages]), para a falta que resta. */
 internal fun StockReservations.covered(plant: PlantId, orders: List<ProductionOrder>) = orders.short { reserved(plant, it) }
 
-/** A reserva inicial de cada material das OS de [orders], sem o que as peças do estoque pouparam (achado 12 do manual). */
-internal fun StockReservations.initialReserve(plant: PlantId, orders: List<ProductionOrder>) =
-    reserved(plant, orders.map { it.id }, initial = true)
+/** A reserva inicial de cada material das OS de [orders], sem o que as peças do estoque pouparam; vazia na OS sem reserva (achado 12). */
+internal fun StockReservations.initialReserve(plant: PlantId, orders: List<ProductionOrder>): Map<UUID, Map<UUID, Quantity>> {
+    val found = reserved(plant, orders.map { it.id }, initial = true)
+    return orders.associate { it.id to found[it.id].orEmpty() }
+}
 
 /** O que [read] traz das OS liberadas com falta; a OS sem falta não consulta o Estoque e fica de fora. */
 private fun List<ProductionOrder>.short(read: (List<UUID>) -> Map<UUID, Map<UUID, Quantity>>): Map<UUID, Map<UUID, Quantity>> {

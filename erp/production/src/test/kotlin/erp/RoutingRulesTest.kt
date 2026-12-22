@@ -173,6 +173,8 @@ class RoutingRulesTest {
         // peças do estoque pouparam parte dele (achado 12 do manual).
         assertEquals(listOf("5", "5", null), shown(order, "5", "5"))
         assertEquals(listOf("1", "1", null), shown(order, "1", "1"))
+        // O material sem linha de reserva (as peças o pouparam inteiro, sem inventário dele) não teve reserva nenhuma.
+        assertEquals("0", RoutingProgress.of(order, emptyList(), covered = emptyMap()).materials.single().initial.toString())
         // Encerrada, a reserva inicial continua a que a reserva cobriu, e não há falta a esperar.
         assertEquals(listOf("1", "0", null), shown(short.copy(closedAt = now), null, "1"))
     }

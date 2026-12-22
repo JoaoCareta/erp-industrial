@@ -127,8 +127,8 @@ class ExcessStockFlowTest @Autowired constructor(
         return anotherOrder()
     }
 
-    /** O kit publicado, com preço, taxas e [paintStock] L de tinta, sem OS. */
-    private fun published(paintStock: String = "300", output: Item? = null, paintPerKit: Any = 2) {
+    /** O kit publicado, com preço, taxas e [paintStock] L de tinta (nulo, a tinta nunca teve inventário), sem OS. */
+    private fun published(paintStock: String? = "300", output: Item? = null, paintPerKit: Any = 2) {
         fun time(name: String, minutes: Int) = mapOf("kind" to "time", "name" to name, "minutes" to minutes)
         val painting = mapOf(
             "kind" to "material",
@@ -144,6 +144,7 @@ class ExcessStockFlowTest @Autowired constructor(
         publish(product, steps, output)
         send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "1"))
         send("$units/costs/stage-rates", mapOf("Corte" to "60", "Pintura" to "30"))
+        paintStock ?: return
         send("$units/stock/materials/${paint.id}/opening/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to paintStock))
     }
 
@@ -673,6 +674,13 @@ class ExcessStockFlowTest @Autowired constructor(
         move("opening", "Corte", quantity = 4)
         assertEquals("192", initial(anotherOrder()))
         assertEquals("200", initial(anotherOrder()))
+    }
+
+    /** O mesmo achado 12 com a tinta sem inventário: sem conta no Estoque não há linha de reserva, e a reserva inicial é zero. */
+    @Test fun whatStockPartsSpareOfAMaterialWithoutInventoryIsNotReservedEither() {
+        published(paintStock = null)
+        move("opening", quantity = 100)
+        assertEquals("0", read("${anotherOrder()}/execution")["materials"].single()["initial"].stringValue())
     }
 
     /** A OS-1 recebeu 5 de A·Corte e usou 3; o encerramento devolve 2, que a OS-2 recebe. */

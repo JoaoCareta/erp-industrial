@@ -123,9 +123,9 @@ object RoutingProgress {
      * O andamento da OS: o saldo de cada etapa e, por material, a reserva inicial, o consumo e a reserva restante, que é a que
      * o Estoque ainda guarda para a OS ([left]): o reservado menos o baixado e o que voltou ao livre (as peças do estoque, a perda
      * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante. A reserva inicial é a que o
-     * Estoque reservou ([initial]), no máximo o necessário: o que as peças do estoque pouparam nunca foi reservado (achado 12 do
-     * manual). Na OS liberada com falta, enquanto ela espera, a falta que resta ([ProductionOrder.remaining], pelo [covered],
-     * `StockReservations.reserved`) vem no material.
+     * Estoque reservou ([initial]), no máximo o necessário: o que as peças do estoque pouparam nunca foi reservado, e o
+     * material sem linha de reserva não teve nenhuma (achado 12 do manual). Na OS liberada com falta, enquanto ela espera, a
+     * falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material.
      */
     fun of(
         order: ProductionOrder,
@@ -169,15 +169,13 @@ object RoutingProgress {
         val auto = order.materials.associate { it.materialId to Quantity.of(automatic[it.materialId] ?: BigDecimal.ZERO) }
         val adjusted = auto.mapValues { (id, automated) -> consumed.getOrDefault(id, Quantity.ZERO) - automated }
         val missing = covered?.takeIf { order.waits }?.let { order.remaining(it, adjusted) }.orEmpty().associateBy { it.materialId }
-        val short = order.shortages.map { it.materialId }.toSet()
         val materials = order.materials.map { material ->
             val id = material.materialId
-            val reserved = initial?.get(id) ?: Quantity.ZERO.takeIf { initial != null && id in short }
             MaterialProgress(
                 id,
                 material.name,
                 material.unitCode,
-                reserved?.let { minOf(it, material.required) } ?: material.required,
+                if (initial == null) material.required else minOf(initial[id] ?: Quantity.ZERO, material.required),
                 consumed.getOrDefault(id, Quantity.ZERO),
                 left[id] ?: Quantity.ZERO,
                 auto.getValue(id).takeIf { MaterialUse.isAutomatic(order, material) },
