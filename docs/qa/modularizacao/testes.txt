@@ -320,6 +320,7 @@ integration|erp.KitSeparationFlowTest#aKitLostInTheProductRouteTakesItsParts
 integration|erp.KitSeparationFlowTest#aLossAfterTheRouteFitsTheKitsToCheck
 integration|erp.KitSeparationFlowTest#aLossAfterTheRouteIsRecordedOnce
 integration|erp.KitSeparationFlowTest#aLossAfterTheRouteNeedsTheProductRoute
+integration|erp.KitSeparationFlowTest#aLossAtThePartnerDoesNotHideTheUnitTheFactoryMade
 integration|erp.KitSeparationFlowTest#aPieceLostAtThePartnerLeavesTheKitsItCompletes
 integration|erp.KitSeparationFlowTest#aSeparatedKitLostInTheRouteIsConsumedAndItsPartsDoNotComeBack
 integration|erp.KitSeparationFlowTest#aSeparatedKitTheAssemblyTookCannotBeCancelled
@@ -1318,6 +1319,7 @@ ui|tests/industrial.test.tsx#conferências do intermediário mostram data, confe
 ui|tests/industrial.test.tsx#consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura
 ui|tests/industrial.test.tsx#correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa
 ui|tests/industrial.test.tsx#corrigir conferência apaga a recusa anterior quando a recontagem muda
+ui|tests/industrial.test.tsx#corrigir conferência avisa antes de confirmar o total acima do que ficou pronto
 ui|tests/industrial.test.tsx#corrigir conferência avisa o total acima do lote e a recontagem igual antes de confirmar
 ui|tests/industrial.test.tsx#custos exigem taxas por etapa e identificam material sem compra
 ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes pela OS e libera o restante
@@ -2250,6 +2252,7 @@ unit|erp.PartnerStepsTest#thePartnerReadsAndTheLotYieldCoverEveryPiece
 unit|erp.PartnerStepsTest#thePiecesSentLeaveTheStageAndTheKanbanSaysHowManyAreWithThePartner
 unit|erp.PartnerStepsTest#theReversalDoesNotLeaveAStageNegativeCountingThePartner
 unit|erp.PartnerStepsTest#theRouteOfTheFindingEndsWithTheLotAndNeverAboveIt
+unit|erp.PartnerStepsTest#theSupplementDoesNotTakeTheKitTheAssemblyAlreadyMade
 unit|erp.PermissionRulesTest#aJoiningMemberKeepsTheRulesItsLegacyRecordShows
 unit|erp.PermissionRulesTest#eachOptionSaysWhatItNeedsToHold
 unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit

@@ -107,6 +107,7 @@ class OutsourcingRulesTest {
             "Quantidade acima do que a OS ainda pode mandar a terceiros: até 1 produto",
             conflict { kits.requireFits(order()) { 1 } }.message,
         )
+        assertEquals("Esta OS não tem mais produtos para mandar a terceiros", conflict { kits.requireFits(order()) { 0 } }.message)
         assertEquals(
             "A OS de subproduto não monta produto: envie as peças dela por peça",
             conflict { kits.requireFits(order(output = OrderOutput(id(), "M1", "Meio", id(), "un")), unread) }.message,

@@ -185,7 +185,7 @@ test.each([false, true])("o resumo da OS mostra a unidade perdida no terceiro (e
   receipt(totals, () => open, { closed });
   const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
   expect((await within(panel).findByText("Perdidas no terceiro")).nextElementSibling?.textContent).toBe("1");
-  expect(within(panel).getByLabelText<HTMLProgressElement>("Unidades conferidas no lote").max).toBe(3);
+  expect(within(panel).getByLabelText<HTMLProgressElement>("Unidades conferidas no lote").max).toBe(2);
   if (closed) expect(within(panel).getByText("Unidades não produzidas").nextElementSibling?.textContent).toBe("0");
 });
 

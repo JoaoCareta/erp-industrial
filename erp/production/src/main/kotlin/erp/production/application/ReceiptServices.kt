@@ -57,7 +57,6 @@ class ReceiptService(
         finished.free(plant, order.productId),
         ReceiptPolicy.routeLost(order, reported),
         order.finishedLost + ReceiptPolicy.partnerLost(order),
-        order.awayKits,
     )
 
     private fun balance(plant: PlantId, order: ProductionOrder, reported: List<StageReport>) =
@@ -97,17 +96,27 @@ class ReceiptService(
         return totals(plant, order, reports.forOrder(plant, order.id))
     }
 
-    /** O saldo da conferência, o que o roteiro terminou e, nos kits, o que a conferência interna aceita agora (T2-12). */
+    /**
+     * O saldo da conferência, o que já ficou pronto e, nos kits, o que a conferência interna aceita agora (T2-12). Os kits prontos
+     * são os recebidos, também os do terceiro, os perdidos depois do roteiro e os que ninguém conferiu.
+     */
     private fun totals(plant: PlantId, order: ProductionOrder, reported: List<StageReport>): ReceiptTotals {
         val balance = balance(plant, order, reported)
         val produced = RoutingProgress.finished(order, reported)
         if (order.producesIntermediate) return ReceiptTotals(balance, produced, balance.remaining.toLong())
         val separations = assembly.forOrder(plant, order.id)
+        val toReceive = maxOf(0, order.quantity - balance.received)
         val unchecked = ReceiptPolicy.unchecked(order, balance.received, external.returned(plant, order.id), separations, produced)
-        val withPartners = external.outstandingKits(plant, order.id)
-        val checkable = ReceiptPolicy.checkable(balance.remaining, withPartners, unchecked)
-        val partnerLost = ReceiptPolicy.partnerLost(order)
-        return ReceiptTotals(balance, produced, checkable, order.finishedLost, order.finishedLossAllowed, partnerLost)
+            .coerceIn(0, toReceive.toLong())
+        val checkable = ReceiptPolicy.checkable(toReceive, external.outstandingKits(plant, order.id), unchecked)
+        return ReceiptTotals(
+            ReceiptPolicy.withMade(balance, order.awayKits, unchecked),
+            balance.received + order.finishedLost + unchecked,
+            checkable,
+            order.finishedLost,
+            order.finishedLossAllowed,
+            ReceiptPolicy.partnerLost(order),
+        )
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -231,7 +240,8 @@ private fun FinishedStock.free(plant: PlantId, product: UUID) = Quantity.of(bala
 private fun ExternalKitBacklog.returned(plant: PlantId, order: UUID) = returnedKits(plant, listOf(order)).getOrDefault(order, 0L)
 
 /**
- * O saldo da conferência com o que o roteiro da OS terminou ([produced]): a OS encerrada separa dele o não produzido (R2-09).
+ * O saldo da conferência com o que a OS terminou ([produced], também o que o terceiro devolveu): a OS encerrada separa dele o não
+ * produzido (R2-09).
  * [checkable] é o "Por conferir" da OS de kits ([ReceiptPolicy.checkable], T2-12); no intermediário, o que falta do lote.
  * [finishedLost] são as unidades perdidas depois do roteiro do produto, que só a OS com ele aponta ([finishedLossAllowed], A1), e
  * [partnerLost], as que se perderam no terceiro que as montou.

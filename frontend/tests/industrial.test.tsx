@@ -759,6 +759,25 @@ test("corrigir conferência avisa o total acima do lote e a recontagem igual ant
   await send("Confirmar correção");
   await sent(m.fn, "os/corrections/", { receiptId: "five", revision: 0, counted: 7, reason: "Recontagem" });
 });
+/** Achado 13 do manual: a prévia não promete o ajuste acima do que a última etapa terminou, que o servidor recusa. */
+test("corrigir conferência avisa antes de confirmar o total acima do que ficou pronto", async () => {
+  const lines = [
+    { id: "three", quantity: 3, effective: 3, revision: 0, actor: "Ana", receivedAt: "2026-11-27T13:30:00Z" },
+  ];
+  const m = mock((p) => {
+    if (p.endsWith("receipt-lines")) return lines;
+    return p.endsWith("finished-receipts") ? { received: 3, remaining: 2, checkable: 0, stock: 3 } : page([]);
+  });
+  show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
+  await field("Conferência original", "three|0");
+  await field("Quantidade recontada", "4");
+  const refusal =
+    "A correção passa do que a última etapa do roteiro terminou: as conferências somariam 4 de no máximo 3 unidades. Aponte antes a produção que falta.";
+  expect(await screen.findByText(refusal)).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar correção" }).disabled).toBe(true);
+  await field("Quantidade recontada", "2");
+  expect(await screen.findByText("Ajuste de -1 unidade. Saldo projetado: 2.")).toBeTruthy();
+});
 /** Revalidação V09: depois da recusa do servidor, a nova recontagem tira a recusa antiga; fica só a prévia nova. */
 test("corrigir conferência apaga a recusa anterior quando a recontagem muda", async () => {
   const lines = [

@@ -55,8 +55,9 @@ class FinishedLossTest {
         val ten = Quantity.of(BigDecimal.TEN)
         assertEquals(FinishedBalance(5, 2, ten, 2, false), ReceiptPolicy.balance(10, 5, ten, 2, lostOutside = 1))
         assertEquals(FinishedBalance(9, 0, ten, 0, false), ReceiptPolicy.balance(10, 9, ten, 0, lostOutside = 2))
-        // Com o complemento ainda no terceiro, falta ao menos ele (achado 8 do manual).
-        assertEquals(FinishedBalance(9, 1, ten, 0, false), ReceiptPolicy.balance(10, 9, ten, 0, lostOutside = 1, away = 1))
+        // Falta ao menos o complemento que está no terceiro e o que ninguém conferiu (achado 8 do manual).
+        val replaced = ReceiptPolicy.balance(10, 8, ten, 0, lostOutside = 1)
+        assertEquals(listOf(1, 2), listOf(0L, 1L).map { ReceiptPolicy.withMade(replaced, away = it, unchecked = 1).remaining })
     }
 
     /** Só a OS de unidades com roteiro do produto lê a perda; sem ele, a unidade se forma na conferência. */

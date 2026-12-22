@@ -400,6 +400,34 @@ class KitSeparationFlowTest @Autowired constructor(
     }
 
     /**
+     * Validação dos achados 7 e 8 do manual: a OS de 3 unidades manda 2 ao terceiro, que devolve 1 e perde 1, e monta a 3ª. A da
+     * fábrica fica por conferir com o lote ainda aberto, com o complemento no terceiro e depois da volta dele; a Montagem não
+     * fica negativa, e a unidade montada e não conferida aparece como produzida.
+     */
+    @Test fun aLossAtThePartnerDoesNotHideTheUnitTheFactoryMade() {
+        publish()
+        opening(12)
+        val order = released(3)
+        val shipment = dispatch(order, mapOf("contractUnit" to "kit", "quantity" to 2))
+        back(shipment, returned = 1, lost = 1)
+        report(order, 1, 0, 1)
+        report(order, 1, 1, 1)
+        fun totals() = read("$orders/$order/finished-receipts").let { totals ->
+            listOf("received", "checkable", "remaining", "produced", "partnerLost").map { totals[it].longValue() }
+        }
+        assertEquals(listOf(1L, 1L, 1L, 2L, 1L), totals())
+        send("$shipment/supplements/${UUID.randomUUID()}", mapOf("date" to "2026-12-12", "quantity" to 1, "note" to "Reposição"))
+        assertEquals(listOf("0", "0"), assembly(order))
+        assertEquals(listOf(1L, 1L, 2L, 2L, 1L), totals())
+        back(shipment, returned = 1)
+        assertEquals(listOf(2L, 1L, 1L, 3L, 1L), totals())
+        receive(order, 1)
+        assertEquals(listOf(3L, 0L, 0L, 3L, 1L), totals())
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(0L, 0L, 0L, 12L, 0L), stock())
+    }
+
+    /**
      * Achados 7, 8 e 13 do manual: a OS de 3 unidades tem 2 separadas e vai inteira ao terceiro, que devolve 2 e perde 1. A
      * Montagem não oferece as unidades de novo, a conferência interna e a correção para mais são recusadas, o Planejamento não
      * tem o que separar, a perda aparece no resumo, as Paredes das 2 separadas saem uma vez só e a OS encerra.

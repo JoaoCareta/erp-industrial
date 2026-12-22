@@ -96,6 +96,12 @@ private fun stepLimit(over: String, unit: ContractUnit, step: String, waiting: L
     else -> "Nenhuma peça espera na etapa $step desta OS"
 }
 
+/** O limite dos produtos que a OS ainda manda ([limit]) na recusa; sem nenhum, ela diz isso em vez de "até 0 produtos". */
+private fun orderLimit(limit: Long) = when {
+    limit > 0 -> "Quantidade acima do que a OS ainda pode mandar a terceiros: até ${ContractUnit.KIT.count(limit)}"
+    else -> "Esta OS não tem mais produtos para mandar a terceiros"
+}
+
 /**
  * Pedido de envio a um terceiro. [stepIndex] é a etapa feita por ele; em kits, sem ela, ele faz todas e `pieceIndex` é -1, e com
  * ela a remessa passa ao roteiro do produto ([placed]).
@@ -163,8 +169,7 @@ data class Dispatch(
         }
         val limit = capacity()
         ensureNoConflict(quantity <= limit) {
-            step(order)?.let { stepLimit("Quantidade acima", unit, it, limit) }
-                ?: "Quantidade acima do que a OS ainda pode mandar a terceiros: até ${unit.count(maxOf(limit, 0))}"
+            step(order)?.let { stepLimit("Quantidade acima", unit, it, limit) } ?: orderLimit(limit)
         }
     }
 }

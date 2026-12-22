@@ -63,11 +63,11 @@ export function recountPreview(
 
 /**
  * A correção que o servidor recusaria, dita antes de confirmar: a recontagem igual à vigente ou as conferências acima do
- * [lot] da OS. Os kits com terceiros, que também saem do lote, só o servidor conhece.
+ * [lot] da OS ou do que ela terminou, as recebidas mais o "Por conferir" ([checkable], achado 13 do manual).
  */
 export function recountRefusal(
   receipts: ReceiptLine[],
-  lot: number,
+  { lot, checkable }: { lot: number; checkable?: number },
   { receipt, counted }: Recounted,
   open?: Adjustment,
 ): string {
@@ -75,9 +75,13 @@ export function recountRefusal(
   if (!line || !counted) return "";
   const delta = Number(counted) - line.effective;
   if (delta === 0 && !open) return "A quantidade recontada é igual à vigente desta conferência.";
-  const total = receipts.reduce((sum, r) => sum + r.effective, 0) + delta;
-  if (total <= lot) return "";
-  return "A correção passa do lote da OS: as conferências somariam " + total + " de no máximo " + kits(lot) + ".";
+  const checked = receipts.reduce((sum, r) => sum + r.effective, 0);
+  const total = checked + delta;
+  const sum = (most: number) => ": as conferências somariam " + total + " de no máximo " + kits(most) + ".";
+  if (total > lot) return "A correção passa do lote da OS" + sum(lot);
+  if (delta <= 0 || checkable === undefined || delta <= checkable) return "";
+  const made = sum(checked + checkable);
+  return "A correção passa do que a última etapa do roteiro terminou" + made + " Aponte antes a produção que falta.";
 }
 
 /** A situação da correção na tabela: a refeita leva o motivo da recontagem que a substituiu (T2-11). */
@@ -115,11 +119,12 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
   if (!lines.value || !history.items || !balance.value) return <StatusLine>Consultando conferências…</StatusLine>;
   const receipts = lines.value;
   const available = balance.value.stock;
-  const lot = balance.value.received + balance.value.remaining + (balance.value.lost ?? 0);
+  const { received, remaining, lost = 0, checkable } = balance.value;
+  const limits = { lot: received + remaining + lost, checkable };
   const corrections = history.items;
   const open = (v: Record<string, string>) => openDivergence(corrections, v.receipt);
   const refusal = (v: Record<string, string>) =>
-    recountRefusal(receipts, lot, { receipt: v.receipt, counted: v.counted }, open(v));
+    recountRefusal(receipts, limits, { receipt: v.receipt, counted: v.counted }, open(v));
   return (
     <details className="action-disclosure no-print">
       <summary>Corrigir conferência</summary>

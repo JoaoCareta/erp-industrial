@@ -23,13 +23,14 @@ internal object AssemblyQueue {
 
     /**
      * Dos kits mandados ao terceiro, os que saíram da fila da 1ª etapa do produto: até os separados que esperavam nela, das
-     * [separated] unidades que ela recebeu, mais os [kits] que as peças da OS fecharam. Os outros foram antes de haver peça
-     * pronta: o terceiro monta com as dele, e os que a OS fechar depois saem por eles.
+     * [separated] unidades que ela recebeu, mais os [kits] que as peças da OS fecharam, sem os que a etapa já tomou. Os outros
+     * foram antes de haver peça pronta, ou no complemento sem kit na fila: o terceiro monta com as dele, e os que a OS fechar
+     * depois saem por eles.
      */
     fun sent(order: ProductionOrder, reports: List<StageReport>, kits: Long, separated: Long): Long {
         if (order.sentKits == 0L) return 0
         val waiting = SeparatedKits.used(order.separations, out(order, reports)).values.sum() - taken(order, reports)
-        return minOf(order.sentKits, waiting.coerceIn(0, separated) + kits)
+        return (minOf(waiting, separated) + kits).coerceIn(0, order.sentKits)
     }
 
     /** Os kits que foram ao terceiro sem sair da fila da 1ª etapa do produto ([sent]). */

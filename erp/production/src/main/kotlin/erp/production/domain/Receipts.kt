@@ -51,11 +51,17 @@ fun ProductionOrder.withFinishedLoss(read: () -> Long) = if (finishedLossAllowed
 object ReceiptPolicy {
     /**
      * O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido, no roteiro ([lost]) ou fora dele
-     * ([lostOutside]: depois dele, A1, ou no terceiro), e ao menos os que ainda estão com o terceiro ([away]), que o complemento
-     * repõe; o excedente conferido não deixa negativo.
+     * ([lostOutside]: depois dele, A1, ou no terceiro); o excedente conferido não deixa negativo.
      */
-    fun balance(ordered: Int, received: Int, stock: Quantity, lost: Int, lostOutside: Long = 0, away: Long = 0) =
-        FinishedBalance(received, (ordered - received - lost - lostOutside).coerceAtLeast(away).toInt(), stock, lost, false)
+    fun balance(ordered: Int, received: Int, stock: Quantity, lost: Int, lostOutside: Long = 0) =
+        FinishedBalance(received, (ordered - received - lost - lostOutside).coerceAtLeast(0).toInt(), stock, lost, false)
+
+    /**
+     * O [balance] em que falta ao menos o que já existe e ninguém recebeu: os kits que estão com o terceiro ([away]) e os prontos
+     * sem conferência ([unchecked]). O complemento repõe a perda do terceiro, e ela deixa de sair do que falta (achado 8).
+     */
+    fun withMade(balance: FinishedBalance, away: Long, unchecked: Long) =
+        balance.copy(remaining = maxOf(balance.remaining.toLong(), away + unchecked).toInt())
 
     /** Kits perdidos na fábrica, no roteiro do produto (R2-02): não chegam à conferência, e "Por conferir" não os conta. */
     fun routeLost(order: ProductionOrder, reports: List<StageReport>): Int =
@@ -96,8 +102,9 @@ object ReceiptPolicy {
     }
 
     /**
-     * O "Por conferir" da OS de kits (T2-12): o que a conferência interna aceita agora, o lote que falta ([remaining]) sem os
-     * kits com terceiros ([withPartners]) e até o que o roteiro terminou e ninguém conferiu ([unchecked]).
+     * O "Por conferir" da OS de kits (T2-12): o que a conferência interna aceita agora, o lote sem os recebidos ([remaining]) nem
+     * os pendentes com terceiros ([withPartners]) e até o que o roteiro terminou e ninguém conferiu ([unchecked], sem os
+     * perdidos). Como em [acceptsKits], a perda não sai do [remaining]: a do terceiro já conta nos pendentes.
      */
     fun checkable(remaining: Int, withPartners: Long, unchecked: Long): Long = maxOf(0, minOf(remaining - withPartners, unchecked))
 

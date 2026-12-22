@@ -44,7 +44,7 @@ function Rows({ rows }: Readonly<{ rows: [string, number][] }>) {
 
 /**
  * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro, perdido depois dele (A1) ou
- * no terceiro e não produzido (R2-09): somam o lote com os recebidos.
+ * no terceiro e não produzido (R2-09): somam o lote com os recebidos. A perda no terceiro que o complemento repôs passa dele.
  */
 function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
   const lostAfter = totals.finishedLost ?? 0;
@@ -67,7 +67,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
       <progress
         aria-label="Unidades conferidas no lote"
         value={totals.received}
-        max={totals.received + totals.remaining + (totals.finishedLost ?? 0) + (totals.partnerLost ?? 0)}
+        max={totals.received + totals.remaining + (totals.finishedLost ?? 0)}
       />
       <dl className="order-log">
         <div>

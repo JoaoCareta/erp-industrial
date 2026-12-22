@@ -3,6 +3,7 @@ package erp
 import erp.production.api.OrderPiece
 import erp.production.api.PartnerStep
 import erp.production.api.StageReport
+import erp.production.domain.AssemblyQueue
 import erp.production.domain.KitCheck
 import erp.production.domain.LotYield
 import erp.production.domain.PartnerWork
@@ -177,6 +178,15 @@ class PartnerStepsTest {
         val feeding = SeparatedKits.requireSeparable(sent(0), emptyList(), 2, emptyMap())
         val fed = sent(0).withSeparations(listOf(Separation(UUID.randomUUID(), 2, 0, cancelled = false, assembledBefore = feeding)))
         assertEquals(q(0), step(fed, emptyList(), piece = 1)[0].available)
+    }
+
+    /** O complemento de um kit perdido não toma o que a Montagem já apontou: sem kit na fila, o terceiro monta com as peças dele. */
+    @Test fun theSupplementDoesNotTakeTheKitTheAssemblyAlreadyMade() {
+        val assembled = StageReport(UUID.randomUUID(), 1, 0, 1, emptyList(), null, now)
+        val made = listOf(assembled, report(1, 3), report(0, 3))
+        val supplied = order.copy(quantity = 3).withPartners(listOf(PartnerStep(-1, 0, 3, 1, 1, Money.ZERO)))
+        assertEquals(q(0), step(supplied, made, piece = 1)[0].available)
+        assertEquals(1L, AssemblyQueue.unbacked(supplied, made))
     }
 
     /** Sem roteiro do produto, as unidades separadas que foram ao terceiro também saem do que a conferência interna aceita. */
