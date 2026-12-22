@@ -1,17 +1,18 @@
-import React, { useRef, useState } from "react";
+import React from "react";
 import type { PreparedSale } from "@erp/costs";
 import { parseDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import { todayIn } from "@erp/shared/format/dates";
 import { money, moneyText } from "@erp/shared/format/money";
+import { kits } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
-import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
+import { useAllowed, useApi, useNavigate, useTimeZone } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { formText } from "@erp/shared/ui/forms";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { registerSale, salesPaths, type ProductChannelTerms, type SalesChannel } from "../api";
 import { atMost, available } from "../domain/refusals";
 import { feeSummary, termsOf } from "../domain/terms";
+import { ConfirmedEntry } from "./ConfirmedEntry";
 
 type Option = { value: string; label: string };
 type Values = Record<string, string>;
@@ -48,42 +49,24 @@ function freeSale(form: HTMLFormElement) {
   return parseDecimal(typed) !== null && parsePositiveDecimal(typed) === null;
 }
 
-/**
- * Decisão do dono (R3CN02): a venda grátis é aceita, mas só depois de confirmada numa janela; "Voltar" não envia e
- * mantém o formulário. O envio confirmado volta ao formulário, que segue o caminho de sempre.
- */
-function useFreeSaleConfirmation() {
-  const [form, setForm] = useState<HTMLFormElement | null>(null);
-  const confirmed = useRef(false);
-  const intercept = (e: React.FormEvent) => {
-    const target = e.target as HTMLFormElement;
-    if (confirmed.current || !freeSale(target)) {
-      confirmed.current = false;
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-    setForm(target);
-  };
-  const dialog = form && (
-    <ConfirmDialog
-      title="Registrar venda grátis?"
-      confirm="Registrar venda grátis"
-      cancel="Voltar"
-      onConfirm={() => {
-        confirmed.current = true;
-        form.requestSubmit();
-      }}
-      close={() => setForm(null)}
-    >
-      O total desta venda é R$ 0,00.
-    </ConfirmDialog>
-  );
-  return { intercept, dialog };
-}
-
 const draftKeyOf = (draft?: PreparedSale) =>
   draft && JSON.stringify([draft.productId, draft.channelId, draft.unitPrice, draft.referencePrice]);
+
+/** Sem canal habilitado não há venda nova: diz onde habilitar e leva até lá quem pode. */
+function NoChannels() {
+  const navigate = useNavigate();
+  const canOpen = useAllowed("costs.unit", "costs.read");
+  return (
+    <div className="row">
+      <p>Habilite um canal de venda em Custos e preços para registrar novas vendas.</p>
+      {canOpen && (
+        <button type="button" onClick={() => navigate({ page: "costs" })}>
+          Abrir Custos e preços
+        </button>
+      )}
+    </div>
+  );
+}
 
 /**
  * Congela o canal e o preço de referência quando o operador confirma. Os reenvios repetem essa carga
@@ -92,7 +75,6 @@ const draftKeyOf = (draft?: PreparedSale) =>
 export function RegisterSale({ products, availability, initialDraft, onDraftConsumed, refresh }: Props) {
   const api = useApi();
   const timeZone = useTimeZone();
-  const free = useFreeSaleConfirmation();
   const channels = useRead<SalesChannel[]>(api, salesPaths.channels);
   // Sem as condições (falha de leitura) a venda segue como antes: preço digitado e sem resumo de taxas.
   const read = useRead<ProductChannelTerms[]>(api, salesPaths.terms);
@@ -104,8 +86,15 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
   const draft = usableDraft(initialDraft, products, active);
   return (
     <>
-      {!active.length && <p>Habilite um canal de venda em Custos e preços para registrar novas vendas.</p>}
-      <div onSubmitCapture={free.intercept}>
+      {!active.length && <NoChannels />}
+      {/* Decisão do dono (R3CN02): a venda grátis é aceita, mas só depois de confirmada. */}
+      <ConfirmedEntry
+        when={freeSale}
+        title="Registrar venda grátis?"
+        effect="O total desta venda é R$ 0,00."
+        confirm="Registrar venda grátis"
+        cancel="Voltar"
+      >
         <EntryForm
           command="sales.sale"
           label="Registrar venda"
@@ -128,6 +117,14 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
               fill: (values) => moneyText(termsOf(terms, values.productId, values.channel)?.price ?? ""),
             },
           ]}
+          shown={{
+            after: "productId",
+            label: "Disponível",
+            value: (values) => {
+              const stock = availability.get(values.productId ?? draft?.productId);
+              return stock ? kits(stock.available) : "";
+            },
+          }}
           capture={(values) => {
             const channel = active.find((c) => c.id === values.channel);
             if (!channel) return null;
@@ -153,8 +150,7 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
           onDraftConfirmed={onDraftConsumed}
           done={refresh}
         />
-      </div>
-      {free.dialog}
+      </ConfirmedEntry>
     </>
   );
 }

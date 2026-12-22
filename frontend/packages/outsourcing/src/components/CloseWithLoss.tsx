@@ -50,7 +50,7 @@ export function CloseWithLoss({
   }
   return (
     <>
-      <button type="button" disabled={busy} onClick={() => setConfirming(true)}>
+      <button type="button" className="danger" disabled={busy} onClick={() => setConfirming(true)}>
         Encerrar com a perda
       </button>
       {confirming && (
@@ -58,6 +58,7 @@ export function CloseWithLoss({
           title={"Encerrar o lote " + lot.lotNumber + " com a perda?"}
           confirm="Confirmar encerramento"
           cancel="Manter lote aberto"
+          danger
           onConfirm={() => void close()}
           close={() => setConfirming(false)}
         >

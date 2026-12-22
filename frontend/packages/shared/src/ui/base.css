@@ -164,7 +164,7 @@ p:has(> output:empty) {
 .station-context dt,
 .station-context .unit-picker {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 .station-context dd {
   margin: 0;
@@ -422,8 +422,11 @@ input::placeholder {
 }
 /* A largura segue o tipo do campo, não o conteúdo: o nome comprido não empurra os vizinhos. */
 select {
-  max-width: min(28rem, 100%);
+  max-width: 100%;
   text-overflow: ellipsis;
+}
+label:has(> select) {
+  max-width: min(28rem, 100%);
 }
 input[type="number"],
 :where(input[inputmode="decimal"]) {
@@ -1012,7 +1015,7 @@ th {
   border-bottom: 1px solid var(--edge);
 }
 .shift-table th {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 .shift-table td:first-child,
@@ -1026,6 +1029,9 @@ th {
 .shift-table td:is(:first-child, [data-text]) {
   overflow-wrap: anywhere;
   min-width: 7rem;
+}
+.shift-table td:first-child {
+  min-width: 10rem;
 }
 .shift-table :is(td, th) {
   padding-inline: 0.6rem;
@@ -1041,7 +1047,7 @@ th {
   background: transparent;
   color: var(--link);
   text-align: left;
-  min-height: 2.5rem;
+  min-height: min(var(--control-height), 44px);
   border: 0;
   text-decoration: underline;
   padding: 0.15rem 0;

@@ -4,6 +4,7 @@ import { formatDate } from "@erp/shared/format/dates";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { reverseInspection, type Dispatch, type Inspection, type Sale } from "../api";
+import { ConfirmedEntry } from "./ConfirmedEntry";
 import { notBefore } from "../domain/refusals";
 import { date, reason } from "./fields";
 
@@ -34,23 +35,37 @@ export function InspectionList({
         <li key={inspection.id}>
           <span>{described(inspection)}</span>
           {!inspection.reversedOn && (
-            <details>
+            <details className="action-disclosure">
               <summary>Estornar inspeção</summary>
-              <EntryForm
-                command={"sales.reverseInspection:" + sale.id + ":" + inspection.id}
-                label="Estornar inspeção"
-                fields={[date("Data do estorno da inspeção", inspection.date), reason("Motivo do estorno da inspeção")]}
-                check={notBefore("date", "do estorno", inspection.date, "da inspeção")}
-                submit={(id, v) =>
-                  reverseInspection(
-                    api,
-                    { saleId: sale.id, dispatchId: dispatch.id, inspectionId: inspection.id },
-                    id,
-                    v,
-                  )
+              <ConfirmedEntry
+                danger
+                title="Estornar inspeção?"
+                effect={
+                  counted(inspection.good, "unidade aproveitável sai", "unidades aproveitáveis saem") +
+                  " do estoque de acabados, e a expedição volta a aceitar inspeção."
                 }
-                done={done}
-              />
+                confirm="Confirmar estorno da inspeção"
+                cancel="Manter inspeção"
+              >
+                <EntryForm
+                  command={"sales.reverseInspection:" + sale.id + ":" + inspection.id}
+                  label="Estornar inspeção"
+                  fields={[
+                    date("Data do estorno da inspeção", inspection.date),
+                    reason("Motivo do estorno da inspeção"),
+                  ]}
+                  check={notBefore("date", "do estorno", inspection.date, "da inspeção")}
+                  submit={(id, v) =>
+                    reverseInspection(
+                      api,
+                      { saleId: sale.id, dispatchId: dispatch.id, inspectionId: inspection.id },
+                      id,
+                      v,
+                    )
+                  }
+                  done={done}
+                />
+              </ConfirmedEntry>
             </details>
           )}
         </li>

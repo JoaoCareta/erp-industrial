@@ -30,8 +30,11 @@ export const openingFilter = (today: string): StatementFilter => ({
 /** O mesmo terceiro para o servidor: sem contar maiúscula nem acento. */
 export const samePartner = (a: string, b: string) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }) === 0;
 
-/** Coluna da tabela. `group` é o cabeçalho de cima; `narrow`, o rótulo na lista da tela estreita, com a unidade. */
-export type Column = { label: string; group?: string; narrow?: string };
+/**
+ * Coluna da tabela. `group` é o cabeçalho de cima; `narrow`, o rótulo na lista da tela estreita, com a unidade; `text`, a
+ * coluna de texto, à esquerda.
+ */
+export type Column = { label: string; group?: string; narrow?: string; text?: true };
 
 const pieces: Column[] = [
   { group: "Peças", label: "Enviadas", narrow: "Peças enviadas" },
@@ -46,23 +49,35 @@ const kits: Column[] = [
 const open = (group: string): Column => ({ group, label: "Em aberto hoje", narrow: group + " em aberto hoje" });
 const priced = (shown: boolean, ...labels: string[]): Column[] => (shown ? labels.map((label) => ({ label })) : []);
 
-export const partnerColumns = (prices: boolean): Column[] => [
+/** Os grupos de colunas à vista: o que não tem número nenhum na tabela fica de fora, em vez de só traços. */
+export type Shown = { pieces: boolean; kits: boolean };
+const when = <T>(shown: boolean, ...cells: T[]): T[] => (shown ? cells : []);
+
+/** No resumo, a unidade aparece com lote no período ou em aberto; na tabela de lotes, só com lote no período. */
+export const shownPartners = ({ pieces, kits }: PartnerTotals): Shown => ({
+  pieces: pieces !== null,
+  kits: kits !== null,
+});
+export const shownLots = ({ pieces, kits }: PartnerTotals): Shown => ({
+  pieces: !!pieces?.lots,
+  kits: !!kits?.lots,
+});
+
+export const partnerColumns = (prices: boolean, shown: Shown): Column[] => [
   { label: "Terceiro" },
   { label: "Lotes no período" },
-  ...pieces,
-  open("Peças"),
-  ...kits,
-  open("Produtos"),
+  ...when(shown.pieces, ...pieces, open("Peças")),
+  ...when(shown.kits, ...kits, open("Produtos")),
   ...priced(prices, "A pagar"),
 ];
 
-export const lotColumns = (prices: boolean): Column[] => [
+export const lotColumns = (prices: boolean, shown: Shown): Column[] => [
   { label: "Lote e OS" },
-  { label: "Serviço" },
-  { label: "Enviado em" },
-  { label: "Liberado em" },
-  ...pieces,
-  ...kits,
+  { label: "Serviço", text: true },
+  { label: "Enviado em", text: true },
+  { label: "Liberado em", text: true },
+  ...when(shown.pieces, ...pieces),
+  ...when(shown.kits, ...kits),
   ...priced(prices, "Valor unitário", "A pagar"),
 ];
 
@@ -76,22 +91,20 @@ const openNow = (unit: UnitMovement | null) => (unit ? numbers(unit.open) : [NON
 const amount = (value: string | null) => (value === null ? [] : [money(value)]);
 
 /** As células de um terceiro, ou do total, depois do nome. */
-export const partnerCells = (totals: PartnerTotals): string[] => [
+export const partnerCells = (totals: PartnerTotals, shown: Shown): string[] => [
   displayInteger(totals.lots),
-  ...inPeriod(totals.pieces),
-  ...openNow(totals.pieces),
-  ...inPeriod(totals.kits),
-  ...openNow(totals.kits),
+  ...when(shown.pieces, ...inPeriod(totals.pieces), ...openNow(totals.pieces)),
+  ...when(shown.kits, ...inPeriod(totals.kits), ...openNow(totals.kits)),
   ...amount(totals.payable),
 ];
 
 /** O total de um terceiro no pé da tabela de lotes dele: sem serviço, datas nem valor unitário. */
-export const lotTotalCells = ({ pieces, kits, payable }: PartnerTotals): string[] => [
+export const lotTotalCells = ({ pieces, kits, payable }: PartnerTotals, shown: Shown): string[] => [
   "",
   "",
   "",
-  ...inPeriod(pieces),
-  ...inPeriod(kits),
+  ...when(shown.pieces, ...inPeriod(pieces)),
+  ...when(shown.kits, ...inPeriod(kits)),
   ...(payable === null ? [] : ["", money(payable)]),
 ];
 
@@ -102,7 +115,7 @@ function payableText(lot: Shipment, service: string): string {
 }
 
 /** As células de um lote depois do número dele. */
-export function lotCells(lot: Shipment): string[] {
+export function lotCells(lot: Shipment, shown: Shown): string[] {
   const sent = lot.supplements.reduce((sum, s) => sum + s.quantity, lot.quantity);
   const moved = numbers(sent, lot.delivered, lost(lot));
   const kit = lot.contractUnit === "kit";
@@ -110,8 +123,8 @@ export function lotCells(lot: Shipment): string[] {
     lot.piece,
     formatDate(lot.date),
     lot.releasedOn ? formatDate(lot.releasedOn) : NONE,
-    ...(kit ? noMovement : moved),
-    ...(kit ? moved : noMovement),
+    ...when(shown.pieces, ...(kit ? noMovement : moved)),
+    ...when(shown.kits, ...(kit ? moved : noMovement)),
     ...(lot.unitPrice === null || lot.serviceOnReturned === null
       ? []
       : [money(lot.unitPrice), payableText(lot, lot.serviceOnReturned)]),

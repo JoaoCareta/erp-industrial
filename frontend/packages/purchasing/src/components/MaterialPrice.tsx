@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
   isCalculated,
   priceField,
@@ -28,6 +28,8 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
   const canWrite = useAllowed("purchases.write.unit", "purchases.write");
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
+  const errorId = useId();
+  const refused = status?.ok === false;
   async function save(form: HTMLFormElement) {
     const text = moneyValue(formText(new FormData(form), "unitPrice"));
     if (text === "") return setStatus({ ok: false, text: "Informe o preço por unidade." });
@@ -47,7 +49,7 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
     <>
       <p>Preço em uso: {priceInUseText(price, unit)}</p>
       {canWrite && !isCalculated(price) && (
-        <details>
+        <details className="action-disclosure">
           <summary>Alterar preço</summary>
           <form
             onSubmit={(e) => {
@@ -60,17 +62,28 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
                 <label>
                   Preço por unidade (R$ por {unit})
                   {/* A recusa marca o campo, como as outras de Compras (Terceiro dia, T1-10). */}
-                  <AmountInput name="unitPrice" defaultValue={priceField(price)} aria-invalid={status?.ok === false} />
+                  <AmountInput
+                    name="unitPrice"
+                    defaultValue={priceField(price)}
+                    aria-invalid={refused}
+                    aria-describedby={refused ? errorId : undefined}
+                  />
                 </label>
-                <button type="submit">Salvar preço</button>
+                <button type="submit" value="save">
+                  Salvar preço
+                </button>
               </div>
+              {refused && (
+                <p id={errorId} role="alert" className="field-error price-refusal">
+                  {status.text}
+                </p>
+              )}
               <p>Vale até uma compra com data do mesmo dia ou de depois; no mesmo dia, vale a compra.</p>
             </fieldset>
           </form>
         </details>
       )}
       {/* Mudou o preço em uso (a compra estornada, outra compra), a confirmação fica velha e sai. */}
-      {status?.ok === false && <p role="alert">{status.text}</p>}
       {status?.ok && priceInUseText(status.about, unit) === priceInUseText(price, unit) && (
         <output>{status.text}</output>
       )}

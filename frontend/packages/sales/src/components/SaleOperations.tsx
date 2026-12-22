@@ -6,6 +6,7 @@ import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { ConfirmedEntry } from "./ConfirmedEntry";
 import { cancelSale, salesPaths, ship, type Dispatch, type Sale } from "../api";
 import { atMost, firstOf, notBefore } from "../domain/refusals";
 import { DispatchOperations } from "./DispatchOperations";
@@ -31,7 +32,8 @@ export function SaleOperations({
   const timeZone = useTimeZone();
   const shipments = useRead<Dispatch[]>(api, salesPaths.dispatches(sale.id));
   const [active, setActive] = useState(dispatchId ?? "");
-  if (shipments.value === "error") return <ReadError retry={shipments.reload} />;
+  if (shipments.value === "error")
+    return <ReadError message="Não foi possível carregar as expedições da venda." retry={shipments.reload} />;
   if (!shipments.value) return <p>Consultando expedições…</p>;
   const dispatch = shipments.value.find((d) => d.id === active) ?? shipments.value[0];
   const done = () => {
@@ -68,16 +70,24 @@ export function SaleOperations({
             done={done}
           />
           {sale.shipped === 0 && (
-            <details>
+            <details className="action-disclosure">
               <summary>Cancelar venda antes da expedição</summary>
-              <EntryForm
-                command={"sales.cancel:" + sale.id}
-                label="Confirmar cancelamento"
-                fields={[date("Data do cancelamento", sale.date)]}
-                check={notBefore("date", "do cancelamento", sale.date, "da venda")}
-                submit={(_, v) => cancelSale(api, sale.id, v)}
-                done={done}
-              />
+              <ConfirmedEntry
+                danger
+                title="Cancelar venda?"
+                effect={"A reserva de " + kits(sale.quantity) + " volta ao disponível. A venda cancelada não reabre."}
+                confirm="Cancelar venda"
+                cancel="Manter venda"
+              >
+                <EntryForm
+                  command={"sales.cancel:" + sale.id}
+                  label="Confirmar cancelamento"
+                  fields={[date("Data do cancelamento", sale.date)]}
+                  check={notBefore("date", "do cancelamento", sale.date, "da venda")}
+                  submit={(_, v) => cancelSale(api, sale.id, v)}
+                  done={done}
+                />
+              </ConfirmedEntry>
             </details>
           )}
         </EntryArea>

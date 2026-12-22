@@ -17,8 +17,17 @@ export type SourceOrder = {
   kits: boolean;
 };
 export type ContractUnit = "piece" | "kit";
+/** `open`: nada voltou; `partial`: voltou parte e ainda há pendente; `closed`: completo, liberado ou encerrado com a perda. */
+export type LotState = "open" | "partial" | "closed";
+export const stateLabels: Record<LotState, string> = { open: "Em aberto", partial: "Parcial", closed: "Encerrado" };
+
+/** A lista de lotes: `state` são as situações separadas por vírgula, como o servidor as recebe; vazio são todas. */
+export type LotFilter = { q: string; state: string };
+/** Os lotes que ainda têm o que receber: é com eles que a tela abre. */
+export const OPEN_LOTS = "open,partial";
 export type Shipment = {
   id: string;
+  state: LotState;
   number: number;
   lotNumber: number;
   piece: string;
@@ -131,6 +140,12 @@ export type LotSummary = {
 export function lost(lot: Shipment): number {
   return lot.deliveries.reduce((n, d) => n + d.lost, 0);
 }
+
+/** "Falta voltar 2 de 3 produtos"; sem pendente, nada. */
+export const pendingText = (lot: Shipment) =>
+  lot.pending > 0
+    ? "Falta voltar " + lot.pending + " de " + lot.quantity + " " + unitOf(lot.contractUnit, lot.quantity)
+    : null;
 
 export function completion(lot: Shipment): string {
   return shareOf(lot.delivered, lot.quantity);

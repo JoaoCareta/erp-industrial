@@ -5,6 +5,17 @@
 .price-in-use-hint {
   display: block;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin-block: 0.35rem 0.5rem;
+}
+/* Abaixo da linha do campo e do botão, sem o recuo de quem fica dentro do rótulo. */
+.price-refusal {
+  margin-block-start: 0.35rem;
+}
+/* A mesma largura da etiqueta "Estornada" da mesma coluna. */
+.purchase-reverse {
+  width: 6.5rem;
+}
+.purchase-filters {
+  margin-block-end: 1rem;
 }

@@ -12,19 +12,19 @@ async function login(page: Page, user: string) {
 
 async function checkModuleHeader(page: Page) {
   const labels = [
-    "Equipe",
-    "Permissões",
     "Painel do turno",
-    "Produtividade",
-    "Custos e preços",
-    "Planejamento",
-    "Terceiros",
-    "Compras",
-    "Vendas",
-    "Engenharia",
-    "Estoque",
     "Kanban",
     "Ordens de produção",
+    "Estoque",
+    "Planejamento",
+    "Compras",
+    "Vendas",
+    "Terceiros",
+    "Custos e preços",
+    "Engenharia",
+    "Produtividade",
+    "Equipe",
+    "Permissões",
   ];
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   const buttons = menu.getByRole("button");
@@ -32,6 +32,12 @@ async function checkModuleHeader(page: Page) {
   await expect(buttons).toHaveCount(labels.length);
   for (const width of [320, 736, 1572]) {
     await page.setViewportSize({ width, height: 800 });
+    // Até 768 px o menu fica recolhido no botão com o nome da tela aberta.
+    const collapsed = page.getByRole("button", { name: /^Menu · /, expanded: false });
+    if (await collapsed.isVisible()) {
+      await expect(menu).toBeHidden();
+      await collapsed.click();
+    }
     const [context, logout, navigation, content] = (
       await Promise.all([
         banner.locator(".station-context").boundingBox(),
@@ -141,8 +147,10 @@ test("funcionário sem concessão", async ({ page }) => {
 
 test("regional escolhe e retoma a unidade", async ({ page }) => {
   await login(page, "regional");
+  // A primeira escolha é um botão por unidade; depois, a troca fica no cabeçalho e abre a primeira tela da outra.
+  await page.getByRole("button", { name: /Birigui/ }).click();
   const select = page.getByLabel("Trocar unidade");
-  await select.selectOption("birigui");
+  await expect(select).toHaveValue("birigui");
   await expect(page.getByText("Líder Birigui", { exact: true })).toBeVisible();
   await select.selectOption("aracatuba");
   await expect(page.getByText("Líder Araçatuba", { exact: true })).toBeVisible();
@@ -154,7 +162,7 @@ test("regional escolhe e retoma a unidade", async ({ page }) => {
 
 test("troca de operador no mesmo posto", async ({ page }) => {
   await login(page, "regional");
-  await page.getByLabel("Trocar unidade").selectOption("aracatuba");
+  await page.getByRole("button", { name: /Araçatuba/ }).click();
   const previousMember = page.getByText("Líder Araçatuba", { exact: true });
   await expect(previousMember).toBeVisible();
   await page.getByRole("button", { name: "Sair" }).click();

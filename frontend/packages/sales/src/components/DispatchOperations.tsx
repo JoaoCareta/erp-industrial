@@ -30,7 +30,7 @@ export function DispatchOperations({
   done,
 }: Readonly<{ sale: Sale; dispatch: Dispatch; done: () => void }>) {
   const api = useApi();
-  const { canSell, canOpen: canInspect } = useSalesAccess();
+  const { canSell, canInspect } = useSalesAccess();
   const ref = { saleId: sale.id, dispatchId: dispatch.id };
   const adjustable = dispatch.quantity - dispatch.adjusted;
   return (
@@ -41,7 +41,7 @@ export function DispatchOperations({
       </p>
       {canSell && (
         <EntryArea key={"adjust:" + dispatch.id} open={adjustable > 0}>
-          <details>
+          <details className="action-disclosure">
             <summary>Estorno comercial</summary>
             <EntryForm
               command={"sales.adjust:" + sale.id + ":" + dispatch.id}
@@ -66,7 +66,7 @@ export function DispatchOperations({
       )}
       {canInspect && (
         <EntryArea key={"inspect:" + dispatch.id} open={dispatch.inspected < dispatch.adjusted}>
-          <details>
+          <details className="action-disclosure">
             <summary>Inspeção física da devolução</summary>
             <EntryForm
               command={"sales.inspect:" + sale.id + ":" + dispatch.id}

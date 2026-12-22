@@ -1,8 +1,12 @@
 import React, { useState } from "react";
 import { priceField, type PriceInUse } from "@erp/shared/domain/priceInUse";
 import { withinYear } from "@erp/shared/format/dates";
-import type { PurchaseFilter, PurchaseMaterial } from "../api";
+import type { PurchaseFilter, PurchaseMaterial, PurchaseState } from "../api";
 import "../purchasing.css";
+
+export const noFilter: PurchaseFilter = { material: "", supplier: "", from: "", until: "", state: "" };
+
+const states: Record<PurchaseState, string> = { "": "Todas", valid: "Válidas", reversed: "Estornadas" };
 
 type Props = {
   filter: PurchaseFilter;
@@ -59,50 +63,62 @@ export function Filters({ filter, materials, price, unit, set }: Readonly<Props>
   const shown = !typed && filter.material !== "" && unitPrice !== "" ? price : null;
   return (
     <>
-      <label>
-        Material{" "}
-        <select value={filter.material} onChange={(e) => choose(e.target.value)}>
-          <option value="">Todos</option>
-          {materials.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Pesquisar fornecedor{" "}
-        <input
-          aria-invalid={refused.supplier}
-          value={shown ? (shown.supplier ?? "") : filter.supplier}
-          onChange={(e) =>
-            type({ ...filter, supplier: shown ? typedOver(e.target.value, shown.supplier ?? "") : e.target.value })
-          }
-        />
-      </label>
-      <label>
-        Data inicial{" "}
-        <input
-          type="date"
-          aria-invalid={refused.period}
-          value={shown ? (shown.date ?? "") : filter.from}
-          onChange={(e) => type({ ...filter, from: e.target.value })}
-        />
-      </label>
-      <label>
-        Data final{" "}
-        <input
-          type="date"
-          aria-invalid={refused.period}
-          value={filter.until}
-          onChange={(e) => type({ ...filter, until: e.target.value })}
-        />
-      </label>
-      {filter.material && unitPrice && (
-        <label className="price-in-use-field">
-          Preço em uso (R$ por {unit}) <input readOnly value={unitPrice} />
+      <div className="row pricing-fields purchase-filters">
+        <label>
+          Material{" "}
+          <select value={filter.material} onChange={(e) => choose(e.target.value)}>
+            <option value="">Todos</option>
+            {materials.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
         </label>
-      )}
+        <label>
+          Pesquisar fornecedor{" "}
+          <input
+            aria-invalid={refused.supplier}
+            value={shown ? (shown.supplier ?? "") : filter.supplier}
+            onChange={(e) =>
+              type({ ...filter, supplier: shown ? typedOver(e.target.value, shown.supplier ?? "") : e.target.value })
+            }
+          />
+        </label>
+        <label>
+          Data inicial{" "}
+          <input
+            type="date"
+            aria-invalid={refused.period}
+            value={shown ? (shown.date ?? "") : filter.from}
+            onChange={(e) => type({ ...filter, from: e.target.value })}
+          />
+        </label>
+        <label>
+          Data final{" "}
+          <input
+            type="date"
+            aria-invalid={refused.period}
+            value={filter.until}
+            onChange={(e) => type({ ...filter, until: e.target.value })}
+          />
+        </label>
+        <label>
+          Situação{" "}
+          <select value={filter.state} onChange={(e) => set({ ...filter, state: e.target.value as PurchaseState })}>
+            {Object.entries(states).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {filter.material && unitPrice && (
+          <label className="price-in-use-field">
+            Preço em uso (R$ por {unit}) <input readOnly value={unitPrice} />
+          </label>
+        )}
+      </div>
       {shown && <small className="price-in-use-hint">{PRICE_SHOWN}</small>}
     </>
   );

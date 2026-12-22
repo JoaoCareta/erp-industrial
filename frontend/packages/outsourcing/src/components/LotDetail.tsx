@@ -3,7 +3,6 @@ import { orderNumber } from "@erp/production";
 import { counted } from "@erp/shared/domain/plural";
 import { formatDate, isoWeek } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
-import { displayInteger } from "@erp/shared/format/quantity";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
@@ -16,39 +15,10 @@ import {
   returnCheck,
   supplementCheck,
   unitOf,
-  type ContractUnit,
   type Shipment,
 } from "../domain/lots";
 import { CloseWithLoss } from "./CloseWithLoss";
-
-export function LotQuantities({
-  unit,
-  planned,
-  delivered,
-  pending,
-  lost,
-}: {
-  unit: ContractUnit;
-  planned: number;
-  delivered: number;
-  pending: number;
-  lost: number;
-}) {
-  const rows: [string, number][] = [
-    ["Planejado", planned],
-    ["Entregue", delivered],
-    ["Perdas", lost],
-    ["A entregar", pending],
-  ];
-  return rows.map(([label, value]) => (
-    <div key={label}>
-      <dt>{label}</dt>
-      <dd>
-        {displayInteger(value)} <small>{unitOf(unit, value)}</small>
-      </dd>
-    </div>
-  ));
-}
+import { LotQuantities } from "./LotTotals";
 
 function History({ lot }: Readonly<{ lot: Shipment }>) {
   const unit = (count: number) => unitOf(lot.contractUnit, count);
@@ -92,13 +62,18 @@ function History({ lot }: Readonly<{ lot: Shipment }>) {
   );
 }
 
+/** "Semana 50 de 2026": a semana do envio, como a fábrica fala. */
+const weekText = (date: string) => "Semana " + isoWeek(date).replace("/", " de ");
+
 /** Lote enviado a terceiro: entregas, complementos, pagamento e os registros de retorno e reposição. */
 export function LotDetail({
   lot,
+  heading,
   refresh,
   focus,
 }: Readonly<{
   lot: Shipment;
+  heading: React.Ref<HTMLHeadingElement>;
   refresh: () => void;
   focus: () => void;
 }>) {
@@ -109,12 +84,14 @@ export function LotDetail({
     <article className="lot-detail">
       <header>
         <div>
+          <h2 ref={heading} tabIndex={-1}>
+            Lote {lot.lotNumber} · {lot.piece}
+          </h2>
           <p>
-            Lote {lot.lotNumber} · {lot.partner} · {orderNumber(lot.number)}
+            {lot.partner} · {orderNumber(lot.number)}
           </p>
-          <h3>{lot.piece}</h3>
           <p>
-            Envio em {formatDate(lot.date)}
+            Envio em {formatDate(lot.date)} · {weekText(lot.date)}
             {lot.unitPrice != null && (
               <>
                 {" "}
@@ -122,9 +99,8 @@ export function LotDetail({
               </>
             )}
           </p>
-          <p>Semana ISO do envio · {isoWeek(lot.date)}</p>
         </div>
-        <strong>{completion(lot)}% concluído</strong>
+        <strong data-state={lot.state}>{completion(lot)}% concluído</strong>
       </header>
       <dl className="lot-numbers">
         <LotQuantities
@@ -138,7 +114,7 @@ export function LotDetail({
       <History lot={lot} />
       {paymentText(lot) !== null && <p className="lot-payment">{paymentText(lot)}</p>}
       <EntryArea open={canWrite && lot.withPartner > 0}>
-        <details open>
+        <details className="action-disclosure" open>
           <summary>
             Registrar retorno ou perda · {lot.withPartner} {unitOf(lot.contractUnit, lot.withPartner)} com o terceiro
           </summary>
@@ -162,7 +138,7 @@ export function LotDetail({
         </details>
       </EntryArea>
       <EntryArea open={canWrite && remainingLoss > 0}>
-        <details>
+        <details className="action-disclosure">
           <summary>Repor perdas do lote {lot.lotNumber}</summary>
           <EntryForm
             command={"outsourcing.supplement:" + lot.id}

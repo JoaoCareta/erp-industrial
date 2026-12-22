@@ -377,7 +377,8 @@ test("toda tabela rola na própria caixa e a célula não parte palavra", () => 
   const tables = readdirSync(packages, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(".tsx") && !file.includes("node_modules"))
     .filter((file) => flat(file).includes("<table"));
-  expect(tables.length).toBeGreaterThan(10);
+  // A maioria das telas usa a DataTable; as que sobram têm cabeçalho em grupos, linha que abre ou folha impressa.
+  expect(tables.length).toBeGreaterThan(5);
   expect(tables.filter((file) => !boxes.test(flat(file)))).toEqual([]);
 });
 

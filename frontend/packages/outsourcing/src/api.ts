@@ -1,16 +1,19 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { LotFilter } from "./domain/lots";
 import type { StatementFilter } from "./domain/statement";
 
 const lot = (id: string) => urlPath("outsourcing", id);
 
-/** Os filtros do resumo na consulta; o campo vazio (todos os terceiros, data aberta) fica de fora. */
-const filtered = (path: string, filter: Partial<StatementFilter>) =>
-  path + "?" + new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== ""));
+/** Os filtros na consulta; o campo vazio (todos os terceiros, data aberta, todas as situações) fica de fora. */
+function filtered(path: string, filter: Partial<StatementFilter> | LotFilter) {
+  const params = new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== ""));
+  return params.size ? path + "?" + params : path;
+}
 
 export const outsourcingPaths = {
   orders: "outsourcing/orders",
   summary: "outsourcing/summary",
-  shipments: (q: string) => (q ? "outsourcing?q=" + encodeURIComponent(q) : "outsourcing"),
+  shipments: (filter: LotFilter) => filtered("outsourcing", filter),
   shipment: lot,
   partners: "outsourcing/partners",
   statement: ({ by, from, until }: StatementFilter) => filtered("outsourcing/statement", { by, from, until }),
