@@ -8,6 +8,7 @@ import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
+import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
@@ -61,6 +62,7 @@ class RecountService(
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
     private val reports: StageReports,
+    private val checks: ReceiptService,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
@@ -79,7 +81,7 @@ class RecountService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recount(plant: PlantId, id: UUID, key: UUID, request: RecountRequest, actor: Actor): Correction {
-        val order = orders.aggregate(plant, id, lock = true)
+        val order = external.routed(plant, orders.aggregate(plant, id, lock = true))
         val replay = recounts.find(plant, id, key)?.also {
             it.recount.requireSameRequest(request.receiptId, request.revision, request.counted, request.reason.text)
         }
@@ -102,6 +104,7 @@ class RecountService(
             lines.sumOf { it.effective.toLong() },
             capacity,
             finished.balance(plant, order.productId).available,
+            checks.unchecked(plant, order)(RoutingProgress.finished(order, reports.forOrder(plant, id))),
         )
         recounts.insert(plant, id, key, recount, actor)
         audit(actor, AuditedOperation.KIT_RECOUNT, plant, order, recount, request.reason.text)
@@ -112,7 +115,7 @@ class RecountService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun resolve(plant: PlantId, id: UUID, key: UUID, reason: Reason, actor: Actor): Correction {
-        val order = orders.aggregate(plant, id, lock = true)
+        val order = external.routed(plant, orders.aggregate(plant, id, lock = true))
         val stored = stored(plant, id, key)
         if (stored.recount.state == RecountState.PENDING) finished.lock(plant, order.productId)
         val stock = finished.balance(plant, order.productId)

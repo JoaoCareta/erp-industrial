@@ -7,22 +7,29 @@ import { useAllowed, useApi, useNavigate, useTimeZone } from "@erp/shared/sessio
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { dispatchLot, outsourcingPaths, readOrder } from "../api";
-import { serviceOf, serviceOptions, sheetOfOrder, unregisteredPieces, type SourceOrder } from "../domain/lots";
+import {
+  serviceOf,
+  serviceOptions,
+  sheetOfOrder,
+  unlinkedOrders,
+  unregisteredPieces,
+  type SourceOrder,
+} from "../domain/lots";
 
-const tabOf = (order: SourceOrder): Route => ({ page: "engineering", sheet: order.kits ? "product" : "subproduct" });
+const productTab: Route = { page: "engineering", sheet: "product" };
 
 /** Aviso das peças que ficam fora da remessa por não estarem ligadas ao cadastro, com o caminho até a ficha de cada OS. */
 function Unregistered({ orders }: Readonly<{ orders: SourceOrder[] }>) {
   const navigate = useNavigate();
   const canOpen = useAllowed("engineering.unit", "engineering.read");
   const api = useApi();
-  const pending = orders.filter((o) => o.pieces.some((p) => !p.registered));
+  const pending = unlinkedOrders(orders);
   if (pending.length === 0) return null;
-  // Quem não pode ler a OS inteira cai na aba certa da Engenharia, sem a ficha aberta.
+  // Quem não pode ler a OS inteira cai na aba dos produtos da Engenharia, sem a ficha aberta.
   const link = (order: SourceOrder) =>
     void readOrder(api, order.id).then(
-      (whole) => navigate(whole.partial ? tabOf(order) : sheetOfOrder(whole)),
-      () => navigate(tabOf(order)),
+      (whole) => navigate(whole.partial ? productTab : sheetOfOrder(whole)),
+      () => navigate(productTab),
     );
   return (
     <p className="lot-warning">

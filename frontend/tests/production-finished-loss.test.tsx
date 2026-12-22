@@ -179,6 +179,16 @@ test("a OS encerrada separa a perda depois do roteiro do produzido e não recebi
   expect(within(panel).getByText("Unidades não produzidas").nextElementSibling?.textContent).toBe("0");
 });
 
+/** Achado 8 do manual: a unidade perdida no terceiro aparece no resumo, com a OS aberta ou encerrada. */
+test.each([false, true])("o resumo da OS mostra a unidade perdida no terceiro (encerrada: %s)", async (closed) => {
+  const totals = { ...open, received: 2, produced: 2, remaining: 0, checkable: 0, partnerLost: 1 };
+  receipt(totals, () => open, { closed });
+  const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
+  expect((await within(panel).findByText("Perdidas no terceiro")).nextElementSibling?.textContent).toBe("1");
+  expect(within(panel).getByLabelText<HTMLProgressElement>("Unidades conferidas no lote").max).toBe(3);
+  if (closed) expect(within(panel).getByText("Unidades não produzidas").nextElementSibling?.textContent).toBe("0");
+});
+
 /** A1: a intenção guardada traz a perda só quando há; sem ela, a conferência pede ao menos 1 unidade, como antes. */
 test("a intenção da conferência guarda a perda", () => {
   expect(parseReceipt({ id: "o-1", quantity: 0, lost: 1 })).toStrictEqual({ id: "o-1", quantity: 0, lost: 1 });

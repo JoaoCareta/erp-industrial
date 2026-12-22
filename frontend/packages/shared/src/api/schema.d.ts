@@ -5582,6 +5582,11 @@ export interface paths {
                             finishedLost?: number;
                             /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1) */
                             finishedLossAllowed?: boolean;
+                            /**
+                             * Format: int64
+                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele (achado 8 do manual); saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
+                             */
+                            partnerLost?: number;
                         };
                     };
                 };
@@ -5689,6 +5694,11 @@ export interface paths {
                             finishedLost?: number;
                             /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1) */
                             finishedLossAllowed?: boolean;
+                            /**
+                             * Format: int64
+                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele (achado 8 do manual); saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
+                             */
+                            partnerLost?: number;
                         };
                     };
                 };
@@ -13418,7 +13428,7 @@ export interface components {
             /** Format: uuid */
             orderId: string;
             pieceIndex?: number;
-            /** @description Etapa da peça feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07). */
+            /** @description Etapa feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07). Na remessa por produto, índice no roteiro do produto; sem ela, o terceiro faz todas as etapas (achado 9 do manual). */
             stepIndex?: number;
             partner: string;
             /** Format: date */
@@ -13761,6 +13771,8 @@ export interface components {
             pieces: components["schemas"]["DispatchPiece"][];
             /** @description A OS monta produto; a de subproduto não, e só manda peças a terceiros. */
             kits: boolean;
+            /** @description Etapas do produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual). */
+            productSteps: string[];
         };
         ValidationError: {
             error: string;

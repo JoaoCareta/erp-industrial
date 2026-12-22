@@ -43,6 +43,9 @@ internal const val DELIVERED = "(select coalesce(sum(returned),0) from external_
 internal const val LOST = "(select coalesce(sum(lost),0) from external_return where $OF_LOT)"
 internal const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
 private const val BALANCE = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
+
+/** A remessa do kit em que o terceiro faz todas as etapas do produto; com etapa, ela segue no roteiro da OS (achado 9 do manual). */
+private const val WHOLE_KIT = "s.contract_unit='kit' and s.step_index is null"
 internal const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
 
 /** A situação do lote em SQL, a mesma de `ExternalLot.state`. */
@@ -150,7 +153,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     ).singleOrNull()
 
     override fun pendingKits(plant: PlantId, order: UUID): Long = db.one(
-        "select coalesce(sum($PENDING),0) from external_shipment s where s.plant_id=? and s.order_id=? and s.contract_unit='kit'",
+        "select coalesce(sum($PENDING),0) from external_shipment s where s.plant_id=? and s.order_id=? and $WHOLE_KIT",
         Long::class.java,
         plant.value,
         order,

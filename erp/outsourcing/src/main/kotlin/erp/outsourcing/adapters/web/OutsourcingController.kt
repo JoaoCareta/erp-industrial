@@ -43,7 +43,7 @@ import java.util.UUID
 data class ShipmentInput(
     val orderId: UUID,
     val pieceIndex: JsonNode? = null,
-    /** A etapa da peça feita pelo terceiro (R1-07), exigida na remessa por peça. */
+    /** A etapa feita pelo terceiro (R1-07), exigida na remessa por peça; na por kit, sem ela o terceiro faz todas. */
     val stepIndex: JsonNode? = null,
     val partner: String,
     val date: LocalDate,

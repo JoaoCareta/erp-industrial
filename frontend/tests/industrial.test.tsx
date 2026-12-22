@@ -156,6 +156,7 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
               { name: "Eixo", registered: false, steps: ["Corte"] },
             ],
             kits: true,
+            productSteps: [],
           },
         ]
       : p === "outsourcing/summary"
@@ -219,7 +220,7 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
   };
   const m = mock((p) =>
     p === "outsourcing/orders"
-      ? [{ id: "os", number: 7, productName: "Vila", pieces: [], kits: true }]
+      ? [{ id: "os", number: 7, productName: "Vila", pieces: [], kits: true, productSteps: [] }]
       : p === "outsourcing/summary"
         ? []
         : page([

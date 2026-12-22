@@ -305,6 +305,9 @@ interface ProductionOrders {
      * o que a remessa por etapa ainda pode mandar (dia na fábrica, R1-07). A etapa fora do roteiro da peça é recusada.
      */
     fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int): Long
+
+    /** Os kits da OS [id] que ainda podem ir a um terceiro: os que a 1ª etapa do roteiro do produto não tomou nem foram a ele. */
+    fun sendableKits(plant: PlantId, id: UUID): Long
 }
 
 /** As peças de uma OS de produto montadas numa conferência: as unidades conferidas × as peças por kit, no instante dela. */
@@ -333,6 +336,9 @@ interface KitReceiving {
 
     /** Na transação do chamador. Recebe kits entregues por terceiros dentro do saldo da OS. */
     fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String): FinishedBalance
+
+    /** Na transação do chamador, com a perda já gravada no lote: os kits separados que se perderam no terceiro saem da separação. */
+    fun loseExternal(plant: PlantId, order: UUID)
 }
 
 /**

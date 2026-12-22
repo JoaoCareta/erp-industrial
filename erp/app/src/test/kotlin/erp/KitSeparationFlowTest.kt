@@ -400,6 +400,74 @@ class KitSeparationFlowTest @Autowired constructor(
     }
 
     /**
+     * Achados 7, 8 e 13 do manual: a OS de 3 unidades tem 2 separadas e vai inteira ao terceiro, que devolve 2 e perde 1. A
+     * Montagem não oferece as unidades de novo, a conferência interna e a correção para mais são recusadas, o Planejamento não
+     * tem o que separar, a perda aparece no resumo, as Paredes das 2 separadas saem uma vez só e a OS encerra.
+     */
+    @Test fun separatedKitsMountedByAPartnerCountOnce() {
+        publish()
+        opening(12)
+        val other = released(1)
+        val order = released(3)
+        // As 12 prontas ficaram com as duas OS; a de 3 usa as dela na separação de 2 e deixa a 3ª para a peça própria.
+        send(separation(order), mapOf("quantity" to 2))
+        val first = dispatch(order, mapOf("contractUnit" to "kit", "quantity" to 2))
+        assertEquals(listOf("0", "0"), assembly(order))
+        val excess = mapOf("contractUnit" to "kit", "quantity" to 2, "orderId" to order, "partner" to "Montagens Rápidas")
+        refused(
+            "$units/outsourcing/${UUID.randomUUID()}",
+            "Quantidade acima do que a OS ainda pode mandar a terceiros: até 1 produto",
+            excess + mapOf("unitPrice" to "2", "date" to "2026-12-12"),
+        )
+        val second = dispatch(order, mapOf("contractUnit" to "kit", "quantity" to 1))
+        back(first, returned = 1, lost = 1)
+        back(second, returned = 1)
+        assertEquals(listOf("0", "0"), assembly(order))
+        report(order, 1, 0, 1, status = 409)
+        receive(order, 1, 409)
+        assertEquals(listOf(2, 0), listOf(checked(order).single(), choice(order)["remaining"].intValue()))
+        val totals = read("$orders/$order/finished-receipts")
+        val expected = mapOf("received" to 2L, "remaining" to 0L, "lost" to 0L, "partnerLost" to 1L, "checkable" to 0L)
+        assertEquals(expected, expected.keys.associateWith { totals[it].longValue() })
+        val line = read("$orders/$order/receipt-lines").values().first()
+        val raised = mapOf("receiptId" to line["id"].stringValue(), "revision" to line["revision"].intValue(), "counted" to 2)
+        send("$orders/$order/corrections/${UUID.randomUUID()}", raised + ("reason" to "Contagem"), 409)
+        send("$first/closure/${UUID.randomUUID()}")
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(4L, 4L, 0L, 8L), stock().take(4))
+        assertEquals(1, choice(other)["remaining"].intValue())
+    }
+
+    /**
+     * Achado 9 do manual (decisão de 22/12/2026: o material da etapa feita fora é do terceiro; a fábrica consome o das etapas
+     * antes e depois): o terceiro faz só a Montagem das 2 unidades separadas e devolve 1, que segue para a Embalagem da fábrica;
+     * a perdida lá sai da separação. A unidade embalada é conferida e a OS encerra.
+     */
+    @Test fun thePartnerDoesOneStepOfTheProductAndTheFactoryTheNext() {
+        publish()
+        opening(8)
+        val order = released(2)
+        send(separation(order), mapOf("quantity" to 2))
+        val choices = read("$units/outsourcing/orders").values().single()
+        assertEquals(listOf("Montagem", "Embalagem"), choices["productSteps"].values().map { it.stringValue() })
+        val shipment = dispatch(order, mapOf("contractUnit" to "kit", "stepIndex" to 0, "quantity" to 2))
+        assertEquals("Casinha · Montagem", read(shipment)["piece"].stringValue())
+        assertEquals(listOf("0", "0"), assembly(order))
+        assertEquals(listOf(0L, 0L, 0L, 8L), stock().take(4))
+        back(shipment, returned = 1, lost = 1)
+        // A devolvida não entra pronta no estoque: espera na Embalagem.
+        val before = read("$orders/$order/finished-receipts")
+        assertEquals(listOf(0L, 0L, 1L), listOf("stock", "checkable", "partnerLost").map { before[it].longValue() })
+        report(order, 1, 0, 1, status = 409)
+        report(order, 1, 1, 2, status = 409)
+        report(order, 1, 1, 1)
+        assertEquals(0L, receive(order, 1)["remaining"].longValue())
+        assertEquals(listOf(2, 0), listOf(checked(order).single(), choice(order)["remaining"].intValue()))
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(0L, 0L, 0L, 8L), stock().take(4))
+    }
+
+    /**
      * T2-09, o vizinho por peça: sem roteiro do produto, o terceiro corta as 8 Paredes da OS de 2 kits e perde 4 (a perda dele é
      * perda da etapa). As outras 4 fecham 1 kit: "Por conferir" é 1, e conferir 2 é recusado.
      */

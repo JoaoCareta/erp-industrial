@@ -9,12 +9,14 @@ import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
+import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
@@ -133,6 +135,90 @@ class PartnerStepsTest {
         val id = UUID.randomUUID()
         assertEquals(emptyList<StepTotal>(), PartnerWork.progress(mapOf(id to listOf(kit))))
         assertEquals(mapOf(id to 3L), PartnerWork.sentKits(mapOf(id to listOf(kit, PartnerStep(0, 1, 4, 0, 0, Money.ZERO)))))
+    }
+
+    /**
+     * Achado 7 do manual: a OS de 3 unidades tem 2 separadas e nenhuma peça própria; as 3 vão ao terceiro. As separadas saem da
+     * Montagem com elas, e a que volta ou se perde lá sai da separação: nada fica disponível, a conferir nem a separar.
+     */
+    @Test fun separatedKitsSentToThePartnerLeaveTheAssembly() {
+        val two = Separation(UUID.randomUUID(), 2, 0, cancelled = false)
+        fun kits(sent: Long, returned: Long = 0, lost: Long = 0) = listOf(PartnerStep(-1, 0, sent, returned, lost, Money.ZERO))
+        val three = order.copy(quantity = 3).withSeparations(listOf(two))
+        val away = three.withPartners(kits(sent = 2))
+        val assembly = step(away, emptyList(), piece = 1)[0]
+        assertEquals(listOf(q(0), q(0)), listOf(assembly.available, assembly.fromStock))
+        assertEquals(2, SeparatedKits.checkable(away, emptyList(), 2))
+        val refusal = assertThrows<DomainError.Conflict> { SeparatedKits.requireCancellable(away, emptyList(), two.id) }
+        assertEquals("As unidades desta separação já foram ao terceiro: ela sai com a devolução ou a perda delas", refusal.message)
+        // Voltou 1 e 1 se perdeu: a perdida sai da separação. A 3ª foi sem peças da OS, e não há mais o que separar.
+        val lost = three.withSeparations(listOf(two.copy(consumed = 1))).withPartners(kits(sent = 2, returned = 1, lost = 1))
+        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(lost, emptyList(), received = 1))
+        assertEquals(1, SeparatedKits.room(lost, emptyList(), emptyMap()))
+        val done = three.withSeparations(listOf(two.copy(consumed = 2, lost = 1))).withPartners(kits(sent = 3, returned = 2, lost = 1))
+        assertEquals(q(0), step(done, emptyList(), piece = 1)[0].available)
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(done, emptyList(), received = 2))
+        assertEquals(0, SeparatedKits.room(done, emptyList(), emptyMap()))
+        SeparatedKits.requireClosable(done, emptyList())
+        // As peças próprias que terminam depois não devolvem à separação a unidade perdida no terceiro.
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(done, listOf(report(1, 1), report(0, 1)), received = 2))
+    }
+
+    /**
+     * A unidade que foi ao terceiro sem peças da OS (o terceiro monta com as dele) e já voltou não leva a separação feita depois
+     * dela; a que ainda está lá leva.
+     */
+    @Test fun aSeparationMadeAfterTheReturnStaysInTheAssembly() {
+        fun sent(returned: Long) = order.copy(quantity = 3).withPartners(listOf(PartnerStep(-1, 0, 2, returned, 0, Money.ZERO)))
+        assertEquals(1, SeparatedKits.room(sent(2), emptyList(), emptyMap()))
+        val before = SeparatedKits.requireSeparable(sent(2), emptyList(), 1, emptyMap())
+        val third = sent(2).withSeparations(listOf(Separation(UUID.randomUUID(), 1, 0, cancelled = false, assembledBefore = before)))
+        assertEquals(q(1), step(third, emptyList(), piece = 1)[0].available)
+        val feeding = SeparatedKits.requireSeparable(sent(0), emptyList(), 2, emptyMap())
+        val fed = sent(0).withSeparations(listOf(Separation(UUID.randomUUID(), 2, 0, cancelled = false, assembledBefore = feeding)))
+        assertEquals(q(0), step(fed, emptyList(), piece = 1)[0].available)
+    }
+
+    /** Sem roteiro do produto, as unidades separadas que foram ao terceiro também saem do que a conferência interna aceita. */
+    @Test fun separatedKitsSentToThePartnerLeaveTheCheckWithoutARoute() {
+        val two = listOf(Separation(UUID.randomUUID(), 2, 1, cancelled = false))
+        val sent = order.copy(quantity = 3, productSteps = emptyList()).withPartners(listOf(PartnerStep(-1, 0, 2, 1, 1, Money.ZERO)))
+        assertEquals(0L, ReceiptPolicy.unchecked(sent, received = 1, returned = 1, two, finished = 0))
+    }
+
+    /**
+     * Achado 9 do manual (decisão de 22/12/2026): o terceiro faz só a Montagem do produto. As unidades saem dela, com as
+     * separadas primeiro, e as devolvidas seguem para a Embalagem da fábrica; a perdida lá é perda da etapa e sai da separação.
+     */
+    @Test fun thePartnerDoesOneStepOfTheProduct() {
+        val two = Separation(UUID.randomUUID(), 2, 0, cancelled = false)
+        fun montagem(sent: Long, returned: Long = 0, lost: Long = 0) = listOf(PartnerStep(1, 0, sent, returned, lost, Money.ZERO))
+        val three = order.copy(quantity = 3).withSeparations(listOf(two))
+        assertEquals(2, PartnerWork.waiting(three, emptyList(), 1, 0))
+        val away = three.withPartners(montagem(sent = 2))
+        assertEquals(listOf(q(0), q(2)), step(away, emptyList(), piece = 1)[0].let { listOf(it.available, it.withPartner) })
+        assertEquals(1L, PartnerWork.sendableKits(away, emptyList()))
+        val gone = assertThrows<DomainError.Conflict> { SeparatedKits.requireCancellable(away, emptyList(), two.id) }
+        assertEquals("As unidades desta separação já foram ao terceiro: ela sai com a devolução ou a perda delas", gone.message)
+        val pending = assertThrows<DomainError.Conflict> { away.close("Lote concluído", null, 0) }
+        assertEquals("Há produtos desta OS com terceiros", pending.message)
+        val back = three.withPartners(montagem(sent = 2, returned = 1, lost = 1))
+        assertEquals(q(1), step(back, emptyList(), piece = 1)[1].available)
+        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(back, emptyList(), received = 0))
+        assertEquals(listOf(0L, 1L), listOf(ReceiptPolicy.routeLost(back, emptyList()).toLong(), ReceiptPolicy.partnerLost(back)))
+        // As peças das unidades mandadas a uma etapa saem do estoque de peças no envio, como as que a fábrica monta.
+        val progress = PartnerWork.progress(mapOf(back.id to back.partnerSteps))
+        assertEquals(2L, ReceiptPolicy.out(back, progress))
+    }
+
+    /** Achado 11 da validação: a unidade que a Montagem já tomou não vai mais ao terceiro. */
+    @Test fun onlyTheKitsTheAssemblyDidNotTakeCanGoToThePartner() {
+        val three = order.copy(quantity = 3)
+        fun montagem(done: Int, lost: Int = 0) = StageReport(UUID.randomUUID(), 1, 0, done, emptyList(), null, now, lost)
+        val sent = three.withPartners(listOf(PartnerStep(-1, 0, 1, 1, 0, Money.ZERO)))
+        assertEquals(3L, PartnerWork.sendableKits(three, emptyList()))
+        assertEquals(0L, PartnerWork.sendableKits(three, listOf(montagem(2, lost = 1))))
+        assertEquals(1L, PartnerWork.sendableKits(sent, listOf(montagem(1))))
     }
 
     @Test fun theOrderDoesNotCloseWithPiecesAtThePartner() {

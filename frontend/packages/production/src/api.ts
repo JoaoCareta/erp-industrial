@@ -23,6 +23,8 @@ export type FinishedBalance = {
   /** As unidades perdidas depois do roteiro do produto; só a OS com [finishedLossAllowed] as aponta (A1). */
   finishedLost?: number;
   finishedLossAllowed?: boolean;
+  /** As unidades que se perderam no terceiro que as montou (achado 8 do manual). */
+  partnerLost?: number;
 };
 /** [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência exige (dia na fábrica, A2-20). */
 export type InternalBalance = {

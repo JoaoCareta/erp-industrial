@@ -40,21 +40,31 @@ class ReceiptService(
     private val route: SeparatedKitRoute,
     private val audit: OperationAudit,
 ) : KitReceiving {
-    override fun balance(plant: PlantId, order: OrderView): FinishedBalance = kits(plant, order, 0)
+    override fun balance(plant: PlantId, order: OrderView): FinishedBalance = ReceiptPolicy.balance(
+        order.quantity,
+        receipts.received(plant, order.id),
+        stock(plant, order.productId),
+        0,
+    )
+
+    private fun stock(plant: PlantId, product: UUID) = Quantity.of(finished.balance(plant, product).available.toBigDecimal())
 
     /**
-     * O saldo da OS de kits, sem os [lost] no roteiro do produto (R2-02) nem os perdidos depois dele ([finishedLost], A1) no que
-     * falta conferir.
+     * O saldo da OS de kits, sem os perdidos no roteiro do produto (R2-02), depois dele (A1) nem no terceiro no que falta
+     * conferir.
      */
-    private fun kits(plant: PlantId, order: OrderView, lost: Int, finishedLost: Long = 0): FinishedBalance {
-        val received = receipts.received(plant, order.id)
-        val stock = Quantity.of(finished.balance(plant, order.productId).available.toBigDecimal())
-        return ReceiptPolicy.balance(order.quantity, received, stock, lost, finishedLost)
-    }
+    private fun kits(plant: PlantId, order: ProductionOrder, reported: List<StageReport>) = ReceiptPolicy.balance(
+        order.quantity,
+        receipts.received(plant, order.id),
+        stock(plant, order.productId),
+        ReceiptPolicy.routeLost(order, reported),
+        order.finishedLost + ReceiptPolicy.partnerLost(order),
+        order.awayKits,
+    )
 
     private fun balance(plant: PlantId, order: ProductionOrder, reported: List<StageReport>) =
         order.output?.let { intermediates.balance(plant, order, it, reported) }
-            ?: kits(plant, order.view(), ReceiptPolicy.routeLost(order, reported), order.finishedLost)
+            ?: kits(plant, order, reported)
 
     /**
      * Para o total que o roteiro terminar, o que sobra depois da conferência desta OS: nos kits, sem os que voltaram de terceiros
@@ -101,12 +111,17 @@ class ReceiptService(
         val unchecked = ReceiptPolicy.unchecked(order, balance.received, returned(plant, order.id), separations, produced)
         val withPartners = external.outstandingKits(plant, order.id)
         val checkable = ReceiptPolicy.checkable(balance.remaining, withPartners, unchecked)
-        return ReceiptTotals(balance, produced, checkable, order.finishedLost, order.finishedLossAllowed)
+        val partnerLost = ReceiptPolicy.partnerLost(order)
+        return ReceiptTotals(balance, produced, checkable, order.finishedLost, order.finishedLossAllowed, partnerLost)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) =
         receiveKits(plant, routed(plant, order, lock = true), request, KitCheck(quantity), actor, actorName, external = true)
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    override fun loseExternal(plant: PlantId, order: UUID) =
+        route.lose(plant, assembly.separated(plant, routed(plant, order, lock = true)), reports.forOrder(plant, order))
 
     /**
      * A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. Na OS de unidades com
@@ -215,7 +230,8 @@ class ReceiptService(
 /**
  * O saldo da conferência com o que o roteiro da OS terminou ([produced]): a OS encerrada separa dele o não produzido (R2-09).
  * [checkable] é o "Por conferir" da OS de kits ([ReceiptPolicy.checkable], T2-12); no intermediário, o que falta do lote.
- * [finishedLost] são as unidades perdidas depois do roteiro do produto, que só a OS com ele aponta ([finishedLossAllowed], A1).
+ * [finishedLost] são as unidades perdidas depois do roteiro do produto, que só a OS com ele aponta ([finishedLossAllowed], A1), e
+ * [partnerLost], as que se perderam no terceiro que as montou.
  */
 data class ReceiptTotals(
     val balance: FinishedBalance,
@@ -223,6 +239,7 @@ data class ReceiptTotals(
     val checkable: Long,
     val finishedLost: Long = 0,
     val finishedLossAllowed: Boolean = false,
+    val partnerLost: Long = 0,
 )
 
 data class ReceiptLine(

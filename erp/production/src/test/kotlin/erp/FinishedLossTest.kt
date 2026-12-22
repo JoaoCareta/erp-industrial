@@ -53,8 +53,10 @@ class FinishedLossTest {
         assertEquals(2, ReceiptPolicy.routeLost(lost, reports))
         assertEquals(listOf(3L, 2L), listOf(routed, lost).map { ReceiptPolicy.unchecked(it, 5, 0, emptyList(), finished = 8) })
         val ten = Quantity.of(BigDecimal.TEN)
-        assertEquals(FinishedBalance(5, 2, ten, 2, false), ReceiptPolicy.balance(10, 5, ten, 2, finishedLost = 1))
-        assertEquals(FinishedBalance(9, 0, ten, 0, false), ReceiptPolicy.balance(10, 9, ten, 0, finishedLost = 2))
+        assertEquals(FinishedBalance(5, 2, ten, 2, false), ReceiptPolicy.balance(10, 5, ten, 2, lostOutside = 1))
+        assertEquals(FinishedBalance(9, 0, ten, 0, false), ReceiptPolicy.balance(10, 9, ten, 0, lostOutside = 2))
+        // Com o complemento ainda no terceiro, falta ao menos ele (achado 8 do manual).
+        assertEquals(FinishedBalance(9, 1, ten, 0, false), ReceiptPolicy.balance(10, 9, ten, 0, lostOutside = 1, away = 1))
     }
 
     /** Só a OS de unidades com roteiro do produto lê a perda; sem ele, a unidade se forma na conferência. */
@@ -78,9 +80,9 @@ class FinishedLossTest {
         val reports = listOf(packing(10))
         val open = routed.withSeparations(listOf(separation))
         conflict { SeparatedKits.requireClosable(open, reports) }
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(open, reports, received = 9, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(open, reports, received = 9))
         val lost = open.copy(finishedLost = 1)
-        assertEquals(mapOf(separation.id to 1), SeparatedKits.lost(lost, reports, received = 9, returned = 0))
+        assertEquals(mapOf(separation.id to 1), SeparatedKits.lost(lost, reports, received = 9))
         SeparatedKits.requireClosable(lost.withSeparations(listOf(separation.copy(consumed = 10, lost = 1))), reports)
     }
 
@@ -88,10 +90,10 @@ class FinishedLossTest {
     @Test fun aLossAfterTheRouteTakesTheOrdersOwnKitFirst() {
         val separation = Separation(id(), 5, 5, cancelled = false)
         val order = routed.withSeparations(listOf(separation)).copy(finishedLost = 1)
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(order, listOf(packing(10)), received = 9, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(order, listOf(packing(10)), received = 9))
         val open = routed.withSeparations(listOf(separation.copy(consumed = 4))).copy(finishedLost = 1)
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(open, listOf(packing(10)), received = 8, returned = 0))
-        assertEquals(mapOf(separation.id to 1), SeparatedKits.lost(open.copy(finishedLost = 2), listOf(packing(10)), 8, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(open, listOf(packing(10)), received = 8))
+        assertEquals(mapOf(separation.id to 1), SeparatedKits.lost(open.copy(finishedLost = 2), listOf(packing(10)), 8))
     }
 
     @Test fun aLossAfterTheRouteNeedsTheProductRoute() {

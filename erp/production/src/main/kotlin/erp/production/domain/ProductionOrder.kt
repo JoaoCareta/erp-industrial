@@ -140,6 +140,10 @@ data class ProductionOrder(
      * [partnerSteps], vem de Terceiros ([withPartners]).
      */
     val sentKits: Long = 0,
+    /** Dos [sentKits], os que ainda estão com o terceiro. */
+    val awayKits: Long = 0,
+    /** Dos [sentKits], os que se perderam lá. */
+    val partnerLostKits: Long = 0,
     /** Kit de produtos (ADR 0028): os produtos por unidade do kit, que a OS recebe só pela separação ([SeparatedKits]). */
     val bundleLines: List<OrderBundleLine> = emptyList(),
     /**
@@ -178,7 +182,13 @@ data class ProductionOrder(
     /** A OS com o que terceiros fazem nela: as etapas das peças ([partnerSteps]) e os kits da remessa por kit ([sentKits]). */
     fun withPartners(steps: List<PartnerStep>): ProductionOrder {
         val (kits, pieces) = steps.partition { PartnerWork.wholeKit(it) }
-        return copy(partnerSteps = pieces, sentKits = kits.sumOf { it.sent })
+        val lost = kits.sumOf { it.lost }
+        return copy(
+            partnerSteps = pieces,
+            sentKits = kits.sumOf { it.sent },
+            awayKits = kits.sumOf { it.sent - it.returned } - lost,
+            partnerLostKits = lost,
+        )
     }
 
     /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
@@ -241,7 +251,10 @@ data class ProductionOrder(
         if (closureReason == reason) return false
         ensureNoConflict(status == OrderStatus.RELEASED) { "A OS deve estar liberada" }
         ensureNoConflict(externalKits <= 0) { "Há produtos desta OS aguardando entrega de terceiros" }
-        ensureNoConflict(!PartnerWork.pending(this)) { "Há peças desta OS com terceiros" }
+        val away = PartnerWork.pending(this)
+        ensureNoConflict(away.isEmpty()) {
+            if (away.all { PartnerWork.inProduct(this, it) }) "Há produtos desta OS com terceiros" else "Há peças desta OS com terceiros"
+        }
         return true
     }
 
@@ -309,7 +322,7 @@ data class ProductionOrder(
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
         /**
-         * As peças dos kits separados que a 1ª etapa do roteiro do produto tomou e nenhuma conferência nem perda levou
+         * As peças dos kits separados que a 1ª etapa do roteiro do produto ou o terceiro tomou e nenhuma conferência nem perda levou
          * ([SeparatedKits.open]), por peça cadastrada (R2-07, decisão de 11/12/2026): saem da reserva das separações para as
          * usadas na montagem, como as do kit mandado ao terceiro. Como a separação, cada peça cadastrada da OS conta uma vez,
          * com as por kit da última linha dela.
@@ -320,7 +333,7 @@ data class ProductionOrder(
             separations: Map<UUID, List<Separation>>,
             legacy: (ProductionOrder) -> List<UUID?>,
         ): Map<UUID, Long> = orders.flatMap { order ->
-            val taken = ReceiptPolicy.taken(order, progress.getOrDefault(order.id, emptyList()))
+            val taken = ReceiptPolicy.out(order, progress.getOrDefault(order.id, emptyList()))
             val open = SeparatedKits.open(separations.getOrDefault(order.id, emptyList()), taken).values.sum()
             order.pieces.indices.associate { order.partOf(it) { legacy(order) } to open * order.pieces[it].perKit }.toList()
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }.filterValues { it > 0 }

@@ -3,6 +3,7 @@ package erp.outsourcing.domain
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.production.api.routeAt
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
@@ -64,17 +65,23 @@ data class Supplement(val id: UUID, val date: LocalDate, val quantity: Int, val 
     }
 }
 
-/** A peça da OS e a etapa dela que o terceiro faz, como chegam na remessa por peça (dia na fábrica, R1-07); no kit, nenhuma. */
+/**
+ * A peça da OS e a etapa dela que o terceiro faz, como chegam na remessa por peça (dia na fábrica, R1-07). No kit, só a etapa do
+ * roteiro do produto, ou nenhuma quando o terceiro faz todas (achado 9 do manual, decisão de 22/12/2026).
+ */
 data class PieceService(val pieceIndex: Int?, val stepIndex: Int?)
 
-/** A etapa [stepIndex] da peça [pieceIndex] (que existe na OS), quando existe no roteiro congelado nela. */
-private fun OrderView.stepAt(pieceIndex: Int, stepIndex: Int?) = stepIndex?.let { pieces[pieceIndex].steps.getOrNull(it) }
+/** A etapa [stepIndex] da peça [pieceIndex], ou do produto em `pieces.size`, quando existe no roteiro congelado na OS. */
+private fun OrderView.stepAt(pieceIndex: Int, stepIndex: Int?) =
+    stepIndex?.let { routeAt(pieces, productSteps, pieceIndex)?.getOrNull(it) }
 
-/** Nome do lote: a peça e a etapa feita pelo terceiro ("Porta · Pintura"), a peça do lote antigo ou, em kits, o produto da OS. */
+/**
+ * Nome do lote: a peça, ou o produto da OS em kits, e a etapa feita pelo terceiro ("Porta · Pintura"); sem etapa (o lote antigo
+ * por peça e o kit em que o terceiro faz todas), só a peça ou o produto.
+ */
 fun lotName(order: OrderView, unit: ContractUnit, pieceIndex: Int, stepIndex: Int?): String {
-    if (unit == ContractUnit.KIT) return order.productName
-    val piece = order.pieces[pieceIndex].name
-    return order.stepAt(pieceIndex, stepIndex)?.let { "$piece · ${it.name}" } ?: piece
+    val name = if (unit == ContractUnit.KIT) order.productName else order.pieces[pieceIndex].name
+    return order.stepAt(pieceIndex, stepIndex)?.let { "$name · ${it.name}" } ?: name
 }
 
 /** Kits que a OS ainda pode mandar a terceiros: os ainda a receber ([toReceive]) menos os que já estão com eles. */
@@ -82,14 +89,18 @@ fun kitsRoom(toReceive: Long, withPartners: Long): Long = toReceive - withPartne
 
 /**
  * O limite da etapa [step] da OS na recusa que começa por [over] ("Quantidade acima", "O complemento passa"): sem nenhuma peça
- * esperando nela ([waiting]), a recusa diz isso em vez de "até 0 peças" (Terceiro dia, T1-12).
+ * (ou produto, pela [unit]) esperando nela ([waiting]), a recusa diz isso em vez de "até 0 peças" (Terceiro dia, T1-12).
  */
-private fun stepLimit(over: String, step: String, waiting: Long) = when {
-    waiting > 0 -> "$over do que espera na etapa $step desta OS: até ${ContractUnit.PIECE.count(waiting)}"
+private fun stepLimit(over: String, unit: ContractUnit, step: String, waiting: Long) = when {
+    waiting > 0 -> "$over do que espera na etapa $step desta OS: até ${unit.count(waiting)}"
+    unit == ContractUnit.KIT -> "Nenhum produto espera na etapa $step desta OS"
     else -> "Nenhuma peça espera na etapa $step desta OS"
 }
 
-/** Pedido de envio a um terceiro. Em kits, `pieceIndex` é -1 e não há etapa; por peça, [stepIndex] é a etapa feita por ele. */
+/**
+ * Pedido de envio a um terceiro. [stepIndex] é a etapa feita por ele; em kits, sem ela, ele faz todas e `pieceIndex` é -1, e com
+ * ela a remessa passa ao roteiro do produto ([placed]).
+ */
 data class Dispatch(
     val orderId: UUID,
     val pieceIndex: Int,
@@ -114,20 +125,26 @@ data class Dispatch(
             val refusal = { "Confira o terceiro e o preço unitário (até ${Caps.text(Caps.UNIT_PRICE)})" }
             ensure(name.length in 1..Limits.NAME, refusal)
             val price = moneyText(unitPrice, Caps.UNIT_PRICE, refusal)
-            if (unit == ContractUnit.KIT) return Dispatch(orderId, -1, name, date, quantity, price, unit)
+            if (unit == ContractUnit.KIT) return Dispatch(orderId, -1, name, date, quantity, price, unit, service.stepIndex)
             val index = ensureNotNull(service.pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
             val step = ensureNotNull(service.stepIndex?.takeIf { it >= 0 }) { "Selecione a etapa feita pelo terceiro" }
             return Dispatch(orderId, index, name, date, quantity, price, unit, step)
         }
     }
 
+    /** A remessa na [order]: a do kit por etapa vai no índice do roteiro do produto, o que vem depois das peças. */
+    fun placed(order: OrderView): Dispatch =
+        if (unit == ContractUnit.KIT && stepIndex != null) copy(pieceIndex = order.pieces.size) else this
+
     /** A peça da OS que vai ao terceiro; em kits, nenhuma. */
     fun piece(order: OrderView): OrderPiece? =
         if (unit == ContractUnit.KIT) null else ensureNotNull(order.pieces.getOrNull(pieceIndex)) { "Peça ausente da OS" }
 
-    /** A etapa da peça que o terceiro faz; em kits, nenhuma. A etapa fora do roteiro da peça é recusada. */
-    fun step(order: OrderView): String? = piece(order)?.let {
-        ensureNotNull(order.stepAt(pieceIndex, stepIndex)) { "Etapa ausente no roteiro da peça" }.name
+    /** A etapa que o terceiro faz; em kits, nenhuma quando ele faz todas. A etapa fora do roteiro é recusada. */
+    fun step(order: OrderView): String? {
+        val piece = piece(order)
+        if (piece == null && stepIndex == null) return null
+        return ensureNotNull(order.stepAt(pieceIndex, stepIndex)) { "Etapa ausente no roteiro ${if (piece == null) "do produto" else "da peça"}" }.name
     }
 
     /** Nome gravado no lote ([lotName]). */
@@ -135,8 +152,8 @@ data class Dispatch(
 
     /**
      * Recusa o envio de OS não liberada, de kits de uma OS de intermediário (ela não produz kits) e acima de [capacity]: em
-     * kits, os a receber menos os que estão com terceiros; por peça, as que esperam na etapa feita pelo terceiro, já sem as que
-     * estão com eles nela (R1-07). Cada recusa diz o motivo e o limite; a capacidade só é lida depois das outras recusas.
+     * kits, os a receber menos os que estão com terceiros; por etapa, as peças ou os kits que esperam na etapa feita pelo
+     * terceiro, já sem os que estão com eles nela (R1-07). Cada recusa diz o motivo e o limite; a capacidade só é lida depois das outras recusas.
      */
     fun requireFits(order: OrderView, capacity: () -> Long) {
         ensureNoConflict(order.status == OrderStatus.RELEASED) { "A OS não está liberada: só OS liberada envia a terceiros" }
@@ -145,7 +162,7 @@ data class Dispatch(
         }
         val limit = capacity()
         ensureNoConflict(quantity <= limit) {
-            step(order)?.let { stepLimit("Quantidade acima", it, limit) }
+            step(order)?.let { stepLimit("Quantidade acima", unit, it, limit) }
                 ?: "Quantidade acima do que a OS ainda pode mandar a terceiros: até ${unit.count(maxOf(limit, 0))}"
         }
     }
@@ -191,7 +208,7 @@ data class ExternalLot(
     val releaseOnCompletion: Boolean,
     /** Material do catálogo que recebe as peças devolvidas, fixado no envio. */
     val target: ReturnTarget? = null,
-    /** A etapa da peça feita pelo terceiro (R1-07); nula em kits e nos lotes antigos por peça, que não mexem no roteiro. */
+    /** A etapa feita pelo terceiro (R1-07); nula em kits de que ele faz todas e nos lotes antigos por peça, fora do roteiro. */
     val stepIndex: Int? = null,
     /** A última devolução, que liberou o lote (ADR 0011, M5); no encerramento com a perda, a última que trouxe peças. */
     val releaseEvent: UUID? = null,
@@ -219,8 +236,8 @@ data class ExternalLot(
      */
     fun stocking(delivery: Delivery): ReturnTarget? = target.takeIf { unit == ContractUnit.PIECE && delivery.returned > 0 }
 
-    /** Kits prontos que esta devolução entrega à OS: só em kits, com kits devolvidos. */
-    fun kitsIn(delivery: Delivery): Int? = delivery.returned.takeIf { unit == ContractUnit.KIT && it > 0 }
+    /** Kits prontos que esta devolução entrega à OS: só em kits de que o terceiro fez todas as etapas, com kits devolvidos. */
+    fun kitsIn(delivery: Delivery): Int? = delivery.returned.takeIf { unit == ContractUnit.KIT && stepIndex == null && it > 0 }
 
     /** Uma repetição do envio só é aceita com os mesmos dados. */
     fun requireSameAs(dispatch: Dispatch) = ensureNoConflict(
@@ -284,7 +301,7 @@ data class ExternalLot(
         val step = stepIndex ?: return
         val queue = waiting(step)
         ensureNoConflict(supplement.quantity <= queue) {
-            stepLimit("O complemento passa", order.pieces[pieceIndex].steps[step].name, queue)
+            stepLimit("O complemento passa", unit, checkNotNull(order.stepAt(pieceIndex, step)).name, queue)
         }
     }
 
