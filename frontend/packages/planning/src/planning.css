@@ -92,6 +92,17 @@
 .replenishment-form .field-error {
   margin: 0.35rem 0 0;
 }
+/* As duas datas juntas: a recusa do período sai embaixo delas, sem alargar o par. */
+.replenishment-period {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 1rem;
+}
+.replenishment-period > .field-error {
+  grid-column: 1 / -1;
+  margin-block-start: -0.65rem;
+  contain: inline-size;
+}
 .replenishment-form input[name="threshold"] {
   width: 12rem;
 }
@@ -164,8 +175,11 @@
   .separations li {
     grid-template-columns: minmax(0, 1fr);
   }
-  .replenishment-form > .entry-field {
+  .replenishment-form > :is(.entry-field, .replenishment-period) {
     flex-basis: 100%;
+  }
+  .replenishment-period {
+    grid-template-columns: minmax(0, 1fr);
   }
   .component-table,
   .component-table tbody {
@@ -243,10 +257,9 @@
   container: fortnight-full fortnight-cards / inline-size;
   min-width: 0;
   margin: 0;
-  padding: 1rem 1.5rem;
-  background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 0.4rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 .fortnight-area h3 {
   margin: 0;
@@ -258,9 +271,6 @@
 }
 .fortnight-compact .fortnight-area {
   container-name: fortnight-compact;
-  padding: 0;
-  background: transparent;
-  border: 0;
 }
 .fortnight-table {
   width: 100%;
@@ -455,16 +465,6 @@
   }
   .fortnight-table td.fortnight-name::before {
     content: none;
-  }
-}
-@media (max-width: 800px) {
-  .fortnight-area {
-    padding-inline: 0.75rem;
-  }
-}
-@media (max-width: 600px) {
-  .fortnight-area {
-    padding: 0.75rem;
   }
 }
 @media (pointer: coarse) {

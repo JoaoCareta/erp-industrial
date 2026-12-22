@@ -37,6 +37,16 @@
 .productivity-actions > details[open] {
   flex-basis: 100%;
 }
+/* No cadastro, o amarelo é só do primeiro formulário; a preventiva e as edições ficam neutras. */
+.productivity-registry :is(form + form, li form) > button[type="submit"]:not([value="save"], .danger) {
+  color: var(--text);
+  border-color: var(--control-edge);
+  background: var(--field);
+}
+.productivity-registry :is(form + form, li form) > button[type="submit"]:not([value="save"], .danger):hover:enabled {
+  border-color: var(--link);
+  background: var(--hover);
+}
 /* O botão que abre o formulário já diz o título dele. */
 .productivity-record legend {
   position: absolute;

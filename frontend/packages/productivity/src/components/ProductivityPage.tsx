@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { periodProblem, todayIn } from "@erp/shared/format/dates";
+import { todayIn } from "@erp/shared/format/dates";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { LastAction } from "@erp/shared/ui/EntryArea";
@@ -8,7 +8,7 @@ import { ReadError } from "@erp/shared/ui/ReadError";
 import { Tabs, type Tab } from "@erp/shared/ui/Tabs";
 import { productivityPaths } from "../api";
 import type { MachineBoard } from "../domain/machines";
-import { openingPeriod, type Period, type Report } from "../domain/productivity";
+import { openingPeriod, periodRefusal, type Period, type Report } from "../domain/productivity";
 import { Machines } from "./Machines";
 import { MaintenanceHistory } from "./MaintenanceHistory";
 import { PeopleSection } from "./PeopleSection";
@@ -44,7 +44,7 @@ export function ProductivityPage() {
   // Cresce a cada registro da tela: a manutenção muda a conta, as próximas datas e o histórico.
   const [revision, setRevision] = useState(0);
   const changed = () => setRevision((n) => n + 1);
-  const problem = periodProblem(period.from, period.until);
+  const problem = periodRefusal(period);
   const report = useRead<Report>(api, problem ? null : productivityPaths.report(period), revision);
   const board = useRead<MachineBoard>(api, productivityPaths.machines, revision);
   const notice = problem ?? report.refusal;
@@ -52,13 +52,21 @@ export function ProductivityPage() {
     <LastAction>
       <div className="shift-dashboard productivity">
         <PeriodFields {...period} set={setPeriod} invalid={notice !== null} />
-        {notice && <p role={problem ? undefined : "alert"}>{notice}</p>}
+        {notice && (
+          <p role="alert" className="field-refusal">
+            {notice}
+          </p>
+        )}
         <Tabs label="Telas da Produtividade" tabs={VIEWS} current={view} choose={setView} panel={PANEL} />
         {/* As duas abas ficam montadas: trocar não apaga o que foi digitado nem fecha a pessoa aberta. */}
         <div id={PANEL} role="tabpanel" aria-labelledby={PANEL + "-tab-" + view}>
           <div className="productivity-view" hidden={view !== "output"}>
-            <h2>Por setor</h2>
-            {!notice && <SectorResult period={period} report={report.value} reload={report.reload} />}
+            {!notice && (
+              <>
+                <h2>Por setor</h2>
+                <SectorResult period={period} report={report.value} reload={report.reload} />
+              </>
+            )}
             <PeopleSection people={loaded(report.value)?.people} period={period} revision={revision} />
           </div>
           <div className="productivity-view" hidden={view !== "machines"}>

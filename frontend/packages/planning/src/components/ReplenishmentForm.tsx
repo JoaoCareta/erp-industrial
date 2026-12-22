@@ -18,15 +18,16 @@ const REFUSALS: Refusals = {
 
 const isField = (el: Element) => el instanceof HTMLInputElement || el instanceof HTMLSelectElement;
 
-type FieldProps = { label: string; refusal?: string; marked?: boolean; children: (marks: Marks) => ReactNode };
+type FieldProps = { label: string; refusal?: string; reason?: string; children: (marks: Marks) => ReactNode };
 
-/** O campo com o motivo da recusa logo abaixo; [marked]: recusado pelo servidor, que diz o motivo fora daqui. */
-function Field({ label, refusal, marked = false, children }: Readonly<FieldProps>) {
+/** O campo com o motivo da recusa logo abaixo; [reason]: o id do motivo que está fora dele, o do período. */
+function Field({ label, refusal, reason, children }: Readonly<FieldProps>) {
   const id = useId();
+  const described = refusal ? id : reason;
   return (
     <span className="entry-field">
       <label>
-        {label} {children({ "aria-invalid": refusal || marked ? true : undefined, "aria-describedby": refusal && id })}
+        {label} {children({ "aria-invalid": described ? true : undefined, "aria-describedby": described })}
       </label>
       {refusal && (
         <span id={id} className="field-error">
@@ -39,8 +40,8 @@ function Field({ label, refusal, marked = false, children }: Readonly<FieldProps
 
 type Props = {
   materials: { id: string; name: string }[];
-  /** O servidor recusou o período: as duas datas ficam marcadas até uma delas mudar. */
-  refused: boolean;
+  /** O motivo do servidor para recusar o período: sai sob as duas datas, marcadas até uma delas mudar. */
+  refused: string | null;
   edited: () => void;
   simulate: (query: URLSearchParams) => void;
 };
@@ -49,6 +50,8 @@ type Props = {
 export function ReplenishmentForm({ materials, refused, edited, simulate }: Readonly<Props>) {
   const week = currentWeek(useTimeZone());
   const [refusals, setRefusals] = useState<Refusals>({});
+  const id = useId();
+  const reason = refused === null ? undefined : id;
   function send(form: HTMLFormElement) {
     const wrong = Array.from(form.elements)
       .filter(isField)
@@ -89,12 +92,19 @@ export function ReplenishmentForm({ materials, refused, edited, simulate }: Read
           </select>
         )}
       </Field>
-      <Field label="De" refusal={refusals.from} marked={refused}>
-        {(marks) => <input name="from" defaultValue={week.from} type="date" required {...marks} />}
-      </Field>
-      <Field label="Até" refusal={refusals.until} marked={refused}>
-        {(marks) => <input name="until" defaultValue={week.until} type="date" required {...marks} />}
-      </Field>
+      <div className="replenishment-period">
+        <Field label="De" refusal={refusals.from} reason={reason}>
+          {(marks) => <input name="from" defaultValue={week.from} type="date" required {...marks} />}
+        </Field>
+        <Field label="Até" refusal={refusals.until} reason={reason}>
+          {(marks) => <input name="until" defaultValue={week.until} type="date" required {...marks} />}
+        </Field>
+        {refused !== null && (
+          <span id={id} role="alert" className="field-error">
+            {refused}
+          </span>
+        )}
+      </div>
       <Field label="Saldo de referência">
         {() => (
           <select name="basis" defaultValue="physical">

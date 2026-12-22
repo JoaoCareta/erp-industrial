@@ -119,7 +119,10 @@ test("o período errado não consulta, e o recusado pelo servidor mostra o motiv
   await screen.findByText("75%");
   const from = screen.getByLabelText("Início do período");
   fireEvent.change(from, { target: { value: daysBefore(today, -1) } });
-  expect(await screen.findByText("Confira as datas do período.")).toBeTruthy();
+  const refusal = await screen.findByRole("alert");
+  expect(refusal.textContent).toBe("A data final vem antes da inicial.");
+  expect(refusal.className).toBe("field-refusal");
+  expect(screen.queryByRole("heading", { name: "Por setor" })).toBeNull();
   expect(from.getAttribute("aria-invalid")).toBe("true");
   expect(screen.queryByText("Manutenções do período")).toBeNull();
   fireEvent.change(screen.getByLabelText("Fim do período"), { target: { value: "1999-12-31" } });
@@ -129,6 +132,7 @@ test("o período errado não consulta, e o recusado pelo servidor mostra o motiv
   fireEvent.change(screen.getByLabelText("Fim do período"), { target: { value: today } });
   fireEvent.change(from, { target: { value: today } });
   expect(await screen.findByText(/Hoje ainda está em andamento/)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Por setor" })).toBeTruthy();
   expect(api.mock.calls.some(([path]) => path === `productivity?from=${today}&until=${today}`)).toBe(true);
 });
 
@@ -227,6 +231,9 @@ test("a máquina e a preventiva cadastradas se editam no lugar e se excluem depo
   maintenance();
   const preventive = "Limpeza das lentes · a cada 7 dias";
   await screen.findByText("Cadastrar máquina ou preventiva");
+  // O mesmo nome: abrir o registro recolhe o cadastro, e o botão principal à vista é um só.
+  const groups = Array.from(document.querySelectorAll("details.action-disclosure"), (d) => d.getAttribute("name"));
+  expect(groups).toEqual(["machine-action", "machine-action"]);
   await click("Editar Laser 1 · Corte a Laser");
   type(formOf("Salvar máquina"), "Nome da máquina", "Laser grande");
   await click("Salvar máquina");

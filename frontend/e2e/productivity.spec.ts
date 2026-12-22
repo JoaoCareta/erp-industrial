@@ -109,7 +109,21 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   const upkeep = page.getByRole("row").filter({ hasText: machine }).filter({ hasText: "a cada 7 dias" });
   await expect(upkeep).toContainText("Vencida há");
 
+  // Um botão amarelo por vez: um no cadastro, e abrir o registro recolhe o cadastro.
+  const accented = () =>
+    page.locator(".productivity-actions button[type=submit]").evaluateAll((buttons) => {
+      const accent = document.createElement("i");
+      accent.style.color = "var(--accent)";
+      document.body.append(accent);
+      const { color } = getComputedStyle(accent);
+      accent.remove();
+      return buttons
+        .filter((button) => button.checkVisibility() && getComputedStyle(button).backgroundColor === color)
+        .map((button) => button.textContent);
+    });
+  expect(await accented()).toEqual(["Cadastrar máquina"]);
   await page.locator("summary").getByText("Registrar manutenção", { exact: true }).click();
+  expect(await accented()).toEqual(["Registrar manutenção"]);
   await form("Registrar manutenção").getByLabel("Máquina", { exact: true }).selectOption({ label: option });
   await form("Registrar manutenção")
     .getByLabel("Serviço", { exact: true })

@@ -54,8 +54,14 @@ test("o período recusado marca as duas datas; mudar uma data tira a recusa e a 
   await field("Até", "2026-12-01");
   submit("Simular reposição");
   expect((await screen.findByRole("alert")).textContent).toBe("A data final vem antes da inicial.");
-  expect(date("De").getAttribute("aria-invalid")).toBe("true");
-  expect(date("Até").getAttribute("aria-invalid")).toBe("true");
+  // O motivo sai sob as datas, no bloco delas, e as duas apontam para ele.
+  const reason = screen.getByRole("alert");
+  expect(reason.parentElement?.contains(date("De"))).toBe(true);
+  expect(reason.parentElement?.contains(screen.getByLabelText("Material"))).toBe(false);
+  for (const label of ["De", "Até"]) {
+    expect(date(label).getAttribute("aria-invalid")).toBe("true");
+    expect(date(label).getAttribute("aria-describedby")).toBe(reason.id);
+  }
   await field("De", "2026-11-30");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(date("De").getAttribute("aria-invalid")).toBeNull();

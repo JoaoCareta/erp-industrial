@@ -142,7 +142,7 @@ export function MachineForm({ machines, sectors, changed }: Readonly<Props>) {
   const api = useApi();
   const { title, announce, line } = useOutcome();
   return (
-    <details className="action-disclosure">
+    <details name="machine-action" className="action-disclosure productivity-registry">
       <summary>Cadastrar máquina ou preventiva</summary>
       <EntryForm
         command="maintenance.machine"

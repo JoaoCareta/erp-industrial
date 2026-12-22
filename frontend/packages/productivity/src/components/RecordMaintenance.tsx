@@ -6,10 +6,11 @@ import { maintenanceFields, type Machine } from "../domain/machines";
 
 type Props = { machines: Machine[]; today: string; changed: () => void };
 
+/** O `name` é o mesmo do cadastro (MachineForm): abrir um recolhe o outro, com o que foi digitado, e o amarelo é um só. */
 export function RecordMaintenance({ machines, today, changed }: Readonly<Props>) {
   const api = useApi();
   return (
-    <details className="action-disclosure productivity-record">
+    <details name="machine-action" className="action-disclosure productivity-record">
       <summary>Registrar manutenção</summary>
       <p>
         O tempo parada sai das horas do setor. Se a máquina parou por mais de um dia, faça um registro para cada dia.

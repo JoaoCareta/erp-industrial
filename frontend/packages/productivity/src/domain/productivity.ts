@@ -1,6 +1,6 @@
 import type { components } from "@erp/shared/api/schema";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
-import { formatDate } from "@erp/shared/format/dates";
+import { formatDate, periodProblem } from "@erp/shared/format/dates";
 import { workedTime } from "@erp/shared/format/hours";
 import { displayInteger } from "@erp/shared/format/quantity";
 import { stageName } from "@erp/shared/navigation/routes";
@@ -19,6 +19,11 @@ export const openingPeriod = (today: string): Period => ({
   from: today.slice(0, today.lastIndexOf("-")) + "-01",
   until: today,
 });
+
+/** O que impede a consulta do período, ou nulo; as datas invertidas têm a mesma frase da reposição. */
+export function periodRefusal({ from, until }: Period): string | null {
+  return until && from > until ? "A data final vem antes da inicial." : periodProblem(from, until);
+}
 
 export const sectorColumns = [
   "Setor",

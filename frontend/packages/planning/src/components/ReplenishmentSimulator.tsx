@@ -32,7 +32,7 @@ export function ReplenishmentSimulator() {
       <p>Compare o saldo de um material com o consumo de um período ou com um limite seu.</p>
       <ReplenishmentForm
         materials={loaded(materials.value) ?? []}
-        refused={result.refusal !== null && !edited}
+        refused={edited ? null : result.refusal}
         edited={() => setEdited(true)}
         simulate={(query) => {
           setEdited(false);
@@ -46,8 +46,8 @@ export function ReplenishmentSimulator() {
       {materials.value === "error" && (
         <ReadError retry={materials.reload} message="Não foi possível carregar a lista de materiais." />
       )}
-      {result.value === "error" && !(edited && result.refusal !== null) && (
-        <ReadError retry={result.reload} message="Não foi possível simular a reposição." refusal={result.refusal} />
+      {result.value === "error" && result.refusal === null && (
+        <ReadError retry={result.reload} message="Não foi possível simular a reposição." />
       )}
       {asked && result.value && result.value !== "error" && <Result value={result.value} asked={asked} />}
     </section>
