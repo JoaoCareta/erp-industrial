@@ -36,6 +36,7 @@ export function Receipts({ order, revisions: r }: Readonly<{ order: Order; revis
         key={"receipts-" + r.receipts}
         orderId={order.id}
         closed={order.status === "closed"}
+        bundle={!!order.bundleLines?.length}
         canReceive={canReceive}
         onReceived={r.refreshLines}
       />

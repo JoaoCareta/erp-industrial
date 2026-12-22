@@ -1,6 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, finishRouting, loginToFactory, stepSectors, stepTime } from "./catalog";
+import {
+  addCatalogItem,
+  countingUnit,
+  finishRouting,
+  loginToFactory,
+  publishSheet,
+  stepSectors,
+  stepTime,
+} from "./catalog";
 import { plant } from "./village";
 
 /**
@@ -95,4 +103,91 @@ test("monta o kit com os produtos do estoque de acabados e o kit entra no estoqu
   await expect(page.getByText("Usados em kits: 4 unidades.", { exact: true })).toBeVisible();
   await select("Produto").selectOption(ninja);
   await expect(page.getByText("2 unidades").first()).toBeVisible();
+});
+
+/**
+ * A1 (21/12/2026): os 2 kits separados passaram pela Embalagem e foram conferidos; a recontagem para 1 deixa 1 unidade
+ * separada sem conferência depois do roteiro, e o encerramento a espera. A conferência aponta a perda dela (0 conferidas e
+ * 1 perdida): "Por conferir" zera, os produtos voltam ao disponível de acabados e a OS encerra.
+ */
+test("a perda depois do roteiro devolve os produtos do kit e deixa a OS encerrar", async ({ page }) => {
+  test.slow(); // Publica a ficha, separa, aponta e confere pela API antes de apontar a perda na tela.
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const suffix = randomUUID().slice(0, 8);
+  const put = async (path: string, data?: object) => {
+    const response = await page.request.put(plant + path, { headers, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    const body = await response.text();
+    return body ? JSON.parse(body) : null;
+  };
+  const product = (code: string, name: string, isBundle = false) =>
+    addCatalogItem(page.request, authorization, "product", {
+      code: code + "-" + suffix,
+      name: name + " " + suffix,
+      isBundle,
+    });
+  const bandana = await product("BAN", "Bandana");
+  const shuriken = await product("SHU", "Shuriken");
+  const ninja = await product("KN", "Kit Ninja", true);
+  const box = await countingUnit(page.request, authorization, "CX", "Caixa");
+  const categoryId = await addCatalogItem(page.request, authorization, "category", {
+    code: "EMB-" + suffix,
+    name: "Embalagens " + suffix,
+  });
+  const carton = await addCatalogItem(page.request, authorization, "material", {
+    code: "CX-" + suffix,
+    name: "Caixa " + suffix,
+    categoryId,
+    unitId: box,
+  });
+  await stepSectors(page.request, authorization, ["Embalagem"]);
+  await put("/sales/products/" + bandana + "/opening/" + randomUUID(), { quantity: 5 });
+  await put("/sales/products/" + shuriken + "/opening/" + randomUUID(), { quantity: 10 });
+  await put("/stock/materials/" + carton + "/opening/" + randomUUID(), { unitId: box, quantity: "10" });
+  await publishSheet(page.request, authorization, "/products/" + ninja, {
+    pieces: [],
+    materials: [{ materialId: carton, unitId: box, quantity: 1 }],
+    productSteps: [{ name: "Embalagem", sectorId: "embalagem", parameters: [] }],
+    bundleLines: [
+      { productId: bandana, quantity: 1 },
+      { productId: shuriken, quantity: 2 },
+    ],
+  });
+
+  const orderId = randomUUID();
+  const order = "/production-orders/" + orderId;
+  await put(order, { productId: ninja, version: 1, quantity: 2 });
+  const number = "OS-" + String((await put(order + "/release")).number).padStart(4, "0");
+  await put("/planning/orders/" + orderId + "/separations/" + randomUUID(), { quantity: 2 });
+  await finishRouting(page.request, authorization, plant + order);
+  const receipt = randomUUID();
+  await put(order + "/finished-receipts/" + receipt, { quantity: 2 });
+  const recount = { receiptId: receipt, revision: 0, counted: 1, reason: "Contei de novo" };
+  expect((await put(order + "/corrections/" + randomUUID(), recount)).state).toBe("applied");
+  const closure = { reason: "Lote encerrado" };
+  const refused = await page.request.put(plant + order + "/closure", { headers, data: closure });
+  expect(refused.status()).toBe(409);
+
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const field = (name: string) => page.getByRole("spinbutton", { name, exact: true });
+  await button("Ordens de produção").click();
+  await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
+  const receipts = page.getByRole("region", { name: "Conferência de acabados" });
+  await button("Conferir produtos").click();
+  await field("Unidades conferidas").fill("0");
+  await field("Unidades perdidas").fill("1");
+  await button("Confirmar entrada").click();
+  await expect(receipts.getByRole("status")).toHaveText(
+    "Perda apontada de 1 unidade. Os produtos dela voltaram ao estoque de acabados.",
+  );
+  const row = (label: string) => receipts.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
+  await expect(row("Por conferir")).toHaveText("0");
+  await expect(row("Perdidas depois do roteiro")).toHaveText("1");
+
+  const products = await (await page.request.get(plant + "/sales/products", { headers })).json();
+  const available = (id: string) =>
+    products.find((p: { productId: string }) => p.productId === id).balance.available as number;
+  expect([available(bandana), available(shuriken)]).toEqual([4, 8]);
+  await put(order + "/closure", closure);
 });

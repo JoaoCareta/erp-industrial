@@ -11,7 +11,8 @@ const UNIT_MAX = 32;
 
 export type CreateIntent = { id: string; data: CreateOrder; productName: string; unit?: string };
 export type ReportIntent = { orderId: string; requestId: string; data: ReportData };
-export type ReceiptIntent = { id: string; quantity: number };
+/** A conferência de unidades; [lost] são as perdidas depois do roteiro do produto (A1), só quando há. */
+export type ReceiptIntent = { id: string; quantity: number; lost?: number };
 
 export function parseCreate(raw: unknown): CreateIntent | null {
   if (!isRecord(raw) || !isKey(raw.id) || !isText(raw.productName, PRODUCT_NAME_MAX) || !isRecord(raw.data))
@@ -90,6 +91,10 @@ export function parseReport(raw: unknown): ReportIntent | null {
   };
 }
 
+/** Conferidas e perdidas inteiras e somando ao menos uma unidade; a perda só volta quando há, e o reenvio repete o corpo. */
 export function parseReceipt(raw: unknown): ReceiptIntent | null {
-  return isRecord(raw) && isKey(raw.id) && isInteger(raw.quantity, 1) ? { id: raw.id, quantity: raw.quantity } : null;
+  if (!isRecord(raw) || !isKey(raw.id)) return null;
+  const { quantity, lost = 0 } = raw;
+  if (!isInteger(quantity, 0) || !isInteger(lost, 0) || quantity + lost < 1) return null;
+  return lost ? { id: raw.id, quantity, lost } : { id: raw.id, quantity };
 }
